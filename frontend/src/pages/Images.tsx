@@ -3,7 +3,7 @@ import {
   ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB,
   imageUrl, inputUrl,
 } from "../api";
-import { IconDownload, IconImage, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconX } from "../components/icons";
+import { IconCheck, IconDownload, IconImage, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { PaintMask } from "../components/PaintMask";
@@ -40,6 +40,13 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const [helperBusy, setHelperBusy] = useState(false);
   const [beforeHelper, setBeforeHelper] = useState<string | null>(null);
   const [open, setOpen] = useState<GalleryImage | null>(null);
+  // Select mode: pick many pictures, then delete / favorite / save / tag them together
+  const [selecting, setSelecting] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [askDelete, setAskDelete] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState("");
+  const [bulkErr, setBulkErr] = useState("");
   const [lastSeed, setLastSeed] = useState<number | null>(null);
   const [chars, setChars] = useState<Character[]>([]);
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
@@ -48,6 +55,78 @@ export function ImagesPage({ sys, refreshSys, go }: {
   useEffect(() => { reloadModels(); api.imageOptions().then(setOpts).catch(() => {}); }, [reloadModels]);
   const reloadGallery = useCallback(() => api.gallery(favs, undefined, filterChar, query).then(setGallery).catch(() => {}), [favs, filterChar, query]);
   useEffect(() => { reloadGallery(); }, [reloadGallery]);
+  useEffect(() => { setSel(new Set()); setAnchor(null); }, [favs, filterChar, query]);
+  const stopSelecting = useCallback(() => { setSelecting(false); setSel(new Set()); setAnchor(null); setBulkErr(""); }, []);
+  useEffect(() => {
+    if (!selecting) return;
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.("input, textarea, select, .modal")) return;
+      if (e.key === "Escape") stopSelecting();
+      if (e.key === "a" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setSel(new Set(gallery.map((g) => g.id))); }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [selecting, gallery, stopSelecting]);
+
+  function clickThumb(e: React.MouseEvent, g: GalleryImage, i: number) {
+    const multi = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (!selecting && !multi) { setOpen(g); return; }
+    if (!selecting) setSelecting(true);
+    setSel((old) => {
+      const next = new Set(old);
+      if (e.shiftKey && anchor != null) {  // shift-click: everything between the last click and this one
+        const [a, b] = anchor < i ? [anchor, i] : [i, anchor];
+        gallery.slice(a, b + 1).forEach((x) => next.add(x.id));
+      } else if (next.has(g.id)) next.delete(g.id);
+      else next.add(g.id);
+      return next;
+    });
+    setAnchor(i);
+  }
+
+  async function bulk(action: "delete" | "favorite" | "unfavorite" | "tag" | "untag", charId = "") {
+    const ids = gallery.filter((g) => sel.has(g.id)).map((g) => g.id);
+    if (!ids.length) return;
+    setBulkBusy(action); setBulkErr("");
+    try {
+      await api.bulkImages(ids, action, charId);
+      const hit = new Set(ids);
+      setGallery((all) => all.flatMap((g) => {
+        if (!hit.has(g.id)) return [g];
+        if (action === "delete") return [];
+        if (action === "favorite" || action === "unfavorite") {
+          if (favs && action === "unfavorite") return [];
+          return [{ ...g, favorite: action === "favorite" }];
+        }
+        const tagged = (g.params.tagged || []).filter((t: string) => t !== charId).concat(action === "tag" ? [charId] : []);
+        const ng = { ...g, params: { ...g.params, tagged } };
+        if (filterChar && filterChar === charId && action === "untag" && !(g.params.character_ids || []).includes(charId)) return [];
+        return [ng];
+      }));
+      if (action === "delete") { setSel(new Set()); setAnchor(null); setAskDelete(false); }
+    } catch (e: any) {
+      setBulkErr(e.message || String(e));
+    } finally { setBulkBusy(""); }
+  }
+
+  async function saveSelected() {
+    const picked = gallery.filter((g) => sel.has(g.id));
+    if (!picked.length) return;
+    setBulkBusy("save"); setBulkErr("");
+    try {
+      const a = document.createElement("a");
+      if (picked.length === 1) {
+        a.href = imageUrl(picked[0].id); a.download = picked[0].file;
+      } else {
+        a.href = URL.createObjectURL(await api.zipImages(picked.map((g) => g.id)));
+        a.download = "burrow-pictures.zip";
+        setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      }
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e: any) {
+      setBulkErr(e.message || String(e));
+    } finally { setBulkBusy(""); }
+  }
   useEffect(() => { save(STORE, { ...p, init_image: null }); }, [p]);
 
   const mains = useMemo(() => (models || []).filter((m) => m.kind === "checkpoint" || m.kind === "diffusion_model"), [models]);
@@ -332,11 +411,19 @@ export function ImagesPage({ sys, refreshSys, go }: {
           ))}
           <div className="row" style={{ marginBottom: 12 }}>
             <h2 className="grow" style={{ margin: 0 }}>Your pictures</h2>
+            {gallery.length > 0 && !selecting &&
+              <button className="btn small" onClick={() => setSelecting(true)} title="Pick several pictures to delete, favorite, save or tag together (tip: Shift-click picks a range)">
+                <IconCheck /> Select</button>}
             <div className="tabs" style={{ margin: 0, border: 0 }}>
               <button className={!favs ? "on" : ""} onClick={() => setFavs(false)}>All</button>
               <button className={favs ? "on" : ""} onClick={() => setFavs(true)}><IconStar className="ico filled" /> Favorites</button>
             </div>
           </div>
+          {selecting && <SelectBar count={sel.size} total={gallery.length} busy={bulkBusy} chars={chars}
+            onAll={() => setSel(new Set(gallery.map((g) => g.id)))} onNone={() => { setSel(new Set()); setAnchor(null); }}
+            onFav={(on) => bulk(on ? "favorite" : "unfavorite")} onSave={saveSelected}
+            onTag={(cid, on) => bulk(on ? "tag" : "untag", cid)} onDelete={() => setAskDelete(true)} onDone={stopSelecting} />}
+          {bulkErr && <ErrorNote>{bulkErr}</ErrorNote>}
           <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
             <select value={filterChar} onChange={(e) => setFilterChar(e.target.value)} title="Only pictures with this character">
               <option value="">Everyone</option>
@@ -347,11 +434,13 @@ export function ImagesPage({ sys, refreshSys, go }: {
           </div>
           {gallery.length === 0
             ? <div className="empty" style={{ padding: 40 }}>{filterChar || query ? "No pictures match." : favs ? "No favorites yet. Open a picture you love and press Favorite." : "Pictures you make show up here."}</div>
-            : <div className="gallery">
-              {gallery.map((g) => (
-                <button key={g.id} className="thumb" onClick={() => setOpen(g)} title={g.prompt}>
+            : <div className={"gallery" + (selecting ? " selecting" : "")}>
+              {gallery.map((g, i) => (
+                <button key={g.id} className={"thumb" + (sel.has(g.id) ? " picked" : "")} onClick={(e) => clickThumb(e, g, i)}
+                  title={selecting ? "Click to pick, Shift-click to pick a range" : g.prompt} aria-pressed={selecting ? sel.has(g.id) : undefined}>
                   <img src={imageUrl(g.id)} alt={g.prompt} loading="lazy" style={{ aspectRatio: `${g.width} / ${g.height}` }} />
                   {g.favorite && <span className="fav"><IconStar className="ico filled" /></span>}
+                  {selecting && <span className="pick-box">{sel.has(g.id) && <IconCheck />}</span>}
                 </button>
               ))}
             </div>}
@@ -360,6 +449,24 @@ export function ImagesPage({ sys, refreshSys, go }: {
               .then((more) => setGallery((g) => [...g, ...more]))}>Show older</button></div>}
         </div>
       </div>
+      {askDelete && (() => {
+        const n = gallery.filter((g) => sel.has(g.id)).length;
+        const faces = chars.filter((c) => c.portrait && sel.has(c.portrait)).map((c) => c.name);
+        return (
+          <Modal title={`Delete ${n} picture${n === 1 ? "" : "s"}?`} onClose={() => setAskDelete(false)}>
+            <div className="stack">
+              <p style={{ margin: 0 }}>They're removed from your PC for good. This can't be undone.</p>
+              <p className="hint" style={{ margin: 0 }}>If any of them are in a chat, that chat shows "This picture was deleted" with a Redo button.</p>
+              {faces.length > 0 && <p className="hint" style={{ margin: 0 }}>Used as the face of: {faces.join(", ")}. They'll go back to their plain avatar.</p>}
+              <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+                <button className="btn" onClick={() => setAskDelete(false)}>Keep them</button>
+                <button className="btn danger" disabled={!!bulkBusy} onClick={() => bulk("delete")}>
+                  {bulkBusy === "delete" ? <><span className="spinner" /> Deleting…</> : <><IconTrash /> Delete {n}</>}</button>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
       {open && <Lightbox img={open} onClose={() => setOpen(null)}
         onJob={(j) => { setJobs((js) => [j, ...js]); refreshSys(); setOpen(null); }}
         onChange={(g) => { setOpen(g); setGallery((all) => all.map((x) => x.id === g.id ? g : x)); }}
@@ -379,6 +486,37 @@ export function ImagesPage({ sys, refreshSys, go }: {
         }}
         onStart={async () => { const r = await api.galleryAsStart(open.id); setP((x) => ({ ...x, init_image: r.name })); setOpen(null); }} />}
     </>
+  );
+}
+
+function SelectBar({ count, total, busy, chars, onAll, onNone, onFav, onSave, onTag, onDelete, onDone }: {
+  count: number; total: number; busy: string; chars: Character[]; onAll: () => void; onNone: () => void;
+  onFav: (on: boolean) => void; onSave: () => void; onTag: (cid: string, on: boolean) => void; onDelete: () => void; onDone: () => void;
+}) {
+  const [tag, setTag] = useState("");
+  const none = count === 0 || !!busy;
+  return (
+    <div className="select-bar">
+      <b>{count} picked</b>
+      {count < total ? <button className="linkish" onClick={onAll}>Select all {total}</button>
+        : <button className="linkish" onClick={onNone}>Clear</button>}
+      <span className="sep" />
+      <button className="btn small" disabled={none} onClick={() => onFav(true)}><IconStar className="ico filled" /> Favorite</button>
+      <button className="btn small" disabled={none} onClick={() => onFav(false)}><IconStar className="ico" /> Unfavorite</button>
+      <button className="btn small" disabled={none} onClick={onSave} title={count > 1 ? "Saves one .zip file with all of them" : "Save to PC"}>
+        {busy === "save" ? <span className="spinner" /> : <IconDownload />} Save to PC</button>
+      {chars.length > 0 && <>
+        <select value={tag} onChange={(e) => setTag(e.target.value)} disabled={!!busy} title="Tag pictures to a character, so the character filter finds them">
+          <option value="">Tag to character…</option>
+          {chars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <button className="btn small" disabled={none || !tag} onClick={() => onTag(tag, true)}>Tag</button>
+        <button className="btn small" disabled={none || !tag} onClick={() => onTag(tag, false)} title="Removes tags you added by hand. Pictures drawn with the character stay linked to them.">Untag</button>
+      </>}
+      <span className="grow" />
+      <button className="btn small danger" disabled={none} onClick={onDelete}><IconTrash /> Delete</button>
+      <button className="btn small" onClick={onDone}>Done</button>
+    </div>
   );
 }
 

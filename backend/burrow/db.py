@@ -784,3 +784,19 @@ def set_image_favorite(iid: str, fav: bool) -> dict[str, Any] | None:
 def delete_image(iid: str) -> None:
     with tx() as conn:
         conn.execute("DELETE FROM images WHERE id = ?", (iid,))
+
+
+def tag_image(iid: str, character_id: str, on: bool) -> bool:
+    """Tag a picture to a character by hand (stored in params.tagged, so the "Everyone" filter finds it).
+    Untagging only removes hand-made tags: a picture drawn with a character keeps that link."""
+    with tx() as conn:
+        r = conn.execute("SELECT params FROM images WHERE id = ?", (iid,)).fetchone()
+        if r is None:
+            return False
+        params = json.loads(r[0] or "{}")
+        tagged = [t for t in params.get("tagged") or [] if t != character_id]
+        if on:
+            tagged.append(character_id)
+        params["tagged"] = tagged
+        conn.execute("UPDATE images SET params = ? WHERE id = ?", (json.dumps(params), iid))
+        return True

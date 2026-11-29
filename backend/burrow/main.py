@@ -1589,6 +1589,62 @@ def delete_image(iid: str) -> dict[str, bool]:
     return {"ok": True}
 
 
+class BulkIn(BaseModel):
+    ids: list[str] = Field(..., min_length=1, max_length=2000)
+    action: str  # delete | favorite | unfavorite | tag | untag
+    character_id: str = ""
+
+
+@app.post("/api/images/bulk")
+def bulk_images(b: BulkIn) -> dict[str, int]:
+    """Do one thing to many gallery pictures at once (the gallery's Select mode)."""
+    if b.action not in ("delete", "favorite", "unfavorite", "tag", "untag"):
+        raise HTTPException(400, "Unknown action.")
+    if b.action in ("tag", "untag") and not db.get_character(b.character_id):
+        raise _404("Character not found")
+    n = 0
+    for iid in dict.fromkeys(b.ids):
+        im = db.get_image(iid)
+        if not im:
+            continue
+        if b.action == "delete":
+            (config.GALLERY_DIR / im["file"]).unlink(missing_ok=True)
+            db.delete_image(iid)
+        elif b.action in ("favorite", "unfavorite"):
+            db.set_image_favorite(iid, b.action == "favorite")
+        else:
+            db.tag_image(iid, b.character_id, b.action == "tag")
+        n += 1
+    return {"count": n}
+
+
+class ZipIn(BaseModel):
+    ids: list[str] = Field(..., min_length=1, max_length=2000)
+
+
+@app.post("/api/images/zip")
+def zip_images(z: ZipIn) -> Response:
+    """The picked pictures as one .zip (pictures are already compressed, so they're only stored)."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    used: set[str] = set()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        for iid in dict.fromkeys(z.ids):
+            im = db.get_image(iid)
+            if not im or not (config.GALLERY_DIR / im["file"]).exists():
+                continue
+            name = Path(im["file"]).name
+            if name in used:
+                name = f"{iid}-{name}"
+            used.add(name)
+            zf.write(config.GALLERY_DIR / im["file"], name)
+    if not used:
+        raise _404("None of those pictures were found")
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="burrow-pictures.zip"'})
+
+
 class UploadIn(BaseModel):
     data: str  # a data: URL from the browser
 

@@ -324,6 +324,13 @@ export const api = {
       { text, model_id, style, people: people || null, character_ids: character_ids || [] }),
   favoriteImage: (id: string, favorite: boolean) => req<GalleryImage>("PATCH", `/api/images/${id}`, { favorite }),
   deleteImage: (id: string) => req("DELETE", `/api/images/${id}`),
+  bulkImages: (ids: string[], action: "delete" | "favorite" | "unfavorite" | "tag" | "untag", character_id = "") =>
+    req<{ count: number }>("POST", "/api/images/bulk", { ids, action, character_id }),
+  zipImages: async (ids: string[]): Promise<Blob> => {
+    const r = await fetch("/api/images/zip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+    if (!r.ok) throw new ApiError("Couldn't make the download. Try fewer pictures.");
+    return r.blob();
+  },
   uploadStart: (data: string) => req<{ name: string }>("POST", "/api/images/upload", { data }),
   galleryAsStart: (id: string) => req<{ name: string }>("POST", `/api/images/${id}/as-start`),
   stopImageEngine: () => req("POST", "/api/images/stop-engine"),
