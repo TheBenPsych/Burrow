@@ -1,0 +1,48 @@
+import os
+import struct
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).parent
+
+
+def write_gguf(path: Path, size_pad: int = 0) -> None:
+    """Write a tiny but valid GGUF header that looks like an 8B llama model."""
+    def s(x: str) -> bytes:
+        b = x.encode()
+        return struct.pack("<Q", len(b)) + b
+
+    kvs = [
+        (s("general.architecture") + struct.pack("<I", 8) + s("llama")),
+        (s("general.name") + struct.pack("<I", 8) + s("Test Llama")),
+        (s("llama.block_count") + struct.pack("<I", 4) + struct.pack("<I", 32)),
+        (s("llama.context_length") + struct.pack("<I", 4) + struct.pack("<I", 131072)),
+        (s("llama.embedding_length") + struct.pack("<I", 4) + struct.pack("<I", 4096)),
+        (s("llama.attention.head_count") + struct.pack("<I", 4) + struct.pack("<I", 32)),
+        (s("llama.attention.head_count_kv") + struct.pack("<I", 4) + struct.pack("<I", 8)),
+        # a big string array, like a vocabulary, that the reader must skip
+        (s("tokenizer.ggml.tokens") + struct.pack("<I", 9) + struct.pack("<I", 8) + struct.pack("<Q", 5000)
+         + b"".join(s(f"tok{i}") for i in range(5000))),
+        (s("tokenizer.chat_template") + struct.pack("<I", 8) + s("{{ messages }}")),
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"GGUF" + struct.pack("<I", 3) + struct.pack("<Q", 0) + struct.pack("<Q", len(kvs)))
+        for kv in kvs:
+            f.write(kv)
+        f.write(b"\0" * size_pad)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _env(tmp_path_factory):
+    root = tmp_path_factory.mktemp("burrow")
+    os.environ["BURROW_DATA_DIR"] = str(root / "data")
+    os.environ["BURROW_MODELS_DIR"] = str(root / "models")
+    os.environ["BURROW_LLAMA_PORT"] = "18081"
+    wrapper = root / "llama-server"
+    wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {HERE / 'fake_llama_server.py'} \"$@\"\n")
+    wrapper.chmod(0o755)
+    os.environ["LLAMA_SERVER_BIN"] = str(wrapper)
+    yield root

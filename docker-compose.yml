@@ -1,0 +1,27 @@
+# Burrow: started by "Start Burrow.bat". You never need to edit this file.
+name: burrow
+
+services:
+  burrow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: burrow-app:local
+    container_name: burrow
+    ports:
+      - "127.0.0.1:7700:7700"   # only this PC can open Burrow
+    volumes:
+      - burrow-data:/data       # chats, characters, settings
+      - burrow-models:/models   # downloaded models (kept inside Docker for fast loading)
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  burrow-data:
+  burrow-models:

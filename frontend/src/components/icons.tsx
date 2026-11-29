@@ -1,0 +1,28 @@
+const P = (d: string) => (props: { className?: string }) => (
+  <svg className={props.className ?? "ico"} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+);
+export const IconChat = P("M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z");
+export const IconBox = P("M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8");
+export const IconImage = P("M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01");
+export const IconVideo = P("M3 6h13v12H3zM16 10l5-3v10l-5-3");
+export const IconSpark = P("M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6");
+export const IconUsers = P("M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8");
+export const IconCog = P("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z");
+export const IconPlus = P("M12 5v14M5 12h14");
+export const IconX = P("M18 6 6 18M6 6l12 12");
+export const IconSend = P("M5 12h14M13 6l6 6-6 6");
+export const IconStop = P("M7 7h10v10H7z");
+export const IconRefresh = P("M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5");
+export const IconEdit = P("M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z");
+export const IconTrash = P("M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14");
+export const IconCopy = P("M9 9h11v11H9zM5 15H4V4h11v1");
+export const IconSliders = P("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6");
+export const IconDownload = P("M12 3v12M7 10l5 5 5-5M5 21h14");
+export const IconHeart = P("M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z");
+
+export const Logo = () => (
+  <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2b241c" />
+    <path d="M12 46c0-12 9-22 20-22s20 10 20 22" fill="none" stroke="#e8a75a" strokeWidth="6" strokeLinecap="round" />
+    <circle cx="32" cy="42" r="5" fill="#e8a75a" /></svg>
+);

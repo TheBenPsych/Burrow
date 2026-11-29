@@ -1,0 +1,247 @@
+"""Runs llama.cpp's llama-server as a child process: one chat model at a time.
+
+Unloading kills the process, which is the only 100% reliable way to give all of
+its VRAM back to the GPU. That is the foundation of Burrow's "never freeze" rule.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import signal
+import time
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx
+
+from . import config, db, fit, gguf, gpu
+
+
+class LoadError(RuntimeError):
+    def __init__(self, message: str, *, code: str = "load_failed", details: dict[str, Any] | None = None):
+        super().__init__(message)
+        self.code = code
+        self.details = details or {}
+
+
+_meta_cache: dict[str, dict[str, Any]] = {}
+
+
+def model_info(model: dict[str, Any]) -> dict[str, Any]:
+    """GGUF summary for an installed model (cached)."""
+    if model["id"] not in _meta_cache:
+        path = config.LLM_DIR / model["files"][0]
+        try:
+            _meta_cache[model["id"]] = gguf.summarize(gguf.read_metadata(path))
+        except (OSError, gguf.GGUFError):
+            _meta_cache[model["id"]] = {"kv_bytes_per_token": 0, "context_length": 0, "layers": 0}
+    return _meta_cache[model["id"]]
+
+
+def forget_model(model_id: str) -> None:
+    _meta_cache.pop(model_id, None)
+
+
+class LlamaManager:
+    def __init__(self) -> None:
+        self.proc: asyncio.subprocess.Process | None = None
+        self.state = "idle"  # idle | loading | ready | error
+        self.model_id: str | None = None
+        self.model_name: str | None = None
+        self.ctx = 0
+        self.gpu_layers = -1
+        self.est_mb = 0
+        self.error = ""
+        self.started_at = 0.0
+        self._lock = asyncio.Lock()
+        self._log_path = config.LOG_DIR / "llama-server.log"
+        self.base_url = f"http://127.0.0.1:{config.LLAMA_PORT}"
+
+    # ---------- status ----------
+
+    def status(self) -> dict[str, Any]:
+        if self.state == "ready" and self.proc and self.proc.returncode is not None:
+            self.state = "error"
+            self.error = "The chat engine stopped unexpectedly. " + self._log_tail()
+        return {
+            "state": self.state,
+            "model_id": self.model_id,
+            "model_name": self.model_name,
+            "ctx": self.ctx,
+            "gpu_layers": self.gpu_layers,
+            "est_mb": self.est_mb if self.state in ("loading", "ready") else 0,
+            "error": self.error,
+        }
+
+    def _log_tail(self, n: int = 12) -> str:
+        try:
+            lines = self._log_path.read_text(errors="replace").splitlines()
+        except OSError:
+            return ""
+        return "\n".join(lines[-n:])
+
+    # ---------- planning ----------
+
+    def plan(self, model: dict[str, Any], ctx: int) -> dict[str, Any]:
+        info = model_info(model)
+        kv = info.get("kv_bytes_per_token") or None
+        need = fit.estimate_mb(model["size_bytes"], ctx, kv)
+        g = gpu.status()
+        ours = self.est_mb if self.state in ("loading", "ready") else 0
+        budget = fit.live_budget_mb(g, ours)
+        level = fit.classify(need, budget)
+        plan: dict[str, Any] = {
+            "need_mb": need, "budget_mb": budget, "level": level, "message": fit.describe(level),
+            "max_context": info.get("context_length") or 0, "suggested_ctx": None, "partial_layers": None,
+        }
+        if level == "too_big" and budget > 0:
+            for c in (16384, 8192, 4096, 2048):
+                if c < ctx and fit.estimate_mb(model["size_bytes"], c, kv) <= budget:
+                    plan["suggested_ctx"] = c
+                    break
+            layers = info.get("layers") or 0
+            weights_mb = model["size_bytes"] / fit.MB
+            room = budget - (need - weights_mb)
+            if layers and room > 0:
+                plan["partial_layers"] = max(int(layers * room / weights_mb) - 1, 0)
+        return plan
+
+    # ---------- load / unload ----------
+
+    async def load(self, model_id: str, ctx: int = 8192, gpu_layers: int | None = None,
+                   force: bool = False) -> dict[str, Any]:
+        model = db.get_model(model_id)
+        if not model or model["kind"] != "llm":
+            raise LoadError("That model isn't installed.", code="not_found")
+        path = config.LLM_DIR / model["files"][0]
+        if not path.exists():
+            raise LoadError(f"Model file is missing: {model['files'][0]}", code="missing_file")
+
+        async with self._lock:
+            plan = self.plan(model, ctx)
+            if gpu_layers is None and plan["level"] == "too_big" and not force:
+                raise LoadError(
+                    f"{model['name']} needs about {plan['need_mb'] / 1024:.1f} GB of VRAM at this context size, "
+                    f"but only {plan['budget_mb'] / 1024:.1f} GB is safely free. Burrow stopped to protect your PC.",
+                    code="too_big", details=plan,
+                )
+            await self._stop()
+            self.state, self.error = "loading", ""
+            self.model_id, self.model_name, self.ctx = model_id, model["name"], ctx
+            self.gpu_layers = -1 if gpu_layers is None else gpu_layers
+            self.est_mb = plan["need_mb"] if gpu_layers is None else min(plan["need_mb"], plan["budget_mb"])
+
+            args = [
+                config.LLAMA_SERVER_BIN, "-m", str(path),
+                "--host", "127.0.0.1", "--port", str(config.LLAMA_PORT),
+                "-c", str(ctx), "-ngl", str(999 if gpu_layers is None else gpu_layers),
+                "--parallel", "1", "--jinja", "--no-webui",
+                "--cache-ram", "2048",  # cap the prompt cache in system RAM so Windows stays snappy
+            ]
+            log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
+            log.write("$ " + " ".join(args) + "\n")
+            log.flush()
+            try:
+                self.proc = await asyncio.create_subprocess_exec(
+                    *args, stdout=log, stderr=asyncio.subprocess.STDOUT, start_new_session=True,
+                    cwd=os.path.dirname(config.LLAMA_SERVER_BIN) or None,
+                )
+            except OSError as e:
+                self.state, self.error = "error", f"Couldn't start the chat engine: {e}"
+                raise LoadError(self.error) from e
+            finally:
+                log.close()
+            self.started_at = time.time()
+
+        ok = await self._wait_ready(timeout=900)
+        gpu.invalidate()
+        if not ok:
+            tail = self._log_tail()
+            await self.unload()
+            self.state = "error"
+            self.error = "The model failed to load.\n" + tail
+            raise LoadError(self.error)
+        self.state = "ready"
+        db.set_setting("last_model", {"model_id": model_id, "ctx": ctx, "gpu_layers": gpu_layers})
+        return self.status()
+
+    async def _wait_ready(self, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        async with httpx.AsyncClient(timeout=3) as client:
+            while time.monotonic() < deadline:
+                if self.proc is None or self.proc.returncode is not None:
+                    return False
+                try:
+                    r = await client.get(self.base_url + "/health")
+                    if r.status_code == 200:
+                        return True
+                except httpx.HTTPError:
+                    pass
+                await asyncio.sleep(0.5)
+        return False
+
+    async def _stop(self) -> None:
+        proc, self.proc = self.proc, None
+        if proc and proc.returncode is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=10)
+            except asyncio.TimeoutError:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                await proc.wait()
+        self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
+        gpu.invalidate()
+
+    async def unload(self) -> dict[str, Any]:
+        async with self._lock:
+            await self._stop()
+            self.error = ""
+        return self.status()
+
+    # ---------- chat ----------
+
+    async def chat_stream(self, messages: list[dict[str, str]], params: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+        if self.state != "ready":
+            raise LoadError("No chat model is loaded. Pick one from the menu at the top.", code="not_loaded")
+        body: dict[str, Any] = {"messages": messages, "stream": True}
+        for key in ("temperature", "top_p", "max_tokens", "min_p", "repeat_penalty", "top_k"):
+            if params.get(key) is not None:
+                body[key] = params[key]
+        async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
+            async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
+                if r.status_code != 200:
+                    text = (await r.aread()).decode(errors="replace")
+                    raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
+                async for line in r.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    for choice in chunk.get("choices", []):
+                        delta = choice.get("delta") or {}
+                        if delta.get("reasoning_content"):
+                            yield {"type": "reasoning", "text": delta["reasoning_content"]}
+                        if delta.get("content"):
+                            yield {"type": "content", "text": delta["content"]}
+                    if chunk.get("timings"):
+                        yield {"type": "timings", "timings": chunk["timings"]}
+
+    async def shutdown(self) -> None:
+        await self._stop()
+
+
+manager = LlamaManager()
+

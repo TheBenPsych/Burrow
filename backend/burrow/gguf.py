@@ -1,0 +1,99 @@
+"""Read the small metadata header of a .gguf file (no need to load the model)."""
+
+from __future__ import annotations
+
+import struct
+from pathlib import Path
+from typing import Any, BinaryIO
+
+_SCALAR = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q", 11: "<q", 12: "<d"}
+_STRING, _ARRAY = 8, 9
+
+
+class GGUFError(ValueError):
+    pass
+
+
+def _read(f: BinaryIO, fmt: str) -> Any:
+    size = struct.calcsize(fmt)
+    data = f.read(size)
+    if len(data) != size:
+        raise GGUFError("Unexpected end of file")
+    return struct.unpack(fmt, data)[0]
+
+
+def _read_str(f: BinaryIO) -> str:
+    n = _read(f, "<Q")
+    if n > 1 << 24:
+        raise GGUFError("String too long")
+    return f.read(n).decode("utf-8", errors="replace")
+
+
+def _read_value(f: BinaryIO, t: int, keep_arrays: bool) -> Any:
+    if t in _SCALAR:
+        return _read(f, _SCALAR[t])
+    if t == _STRING:
+        return _read_str(f)
+    if t == _ARRAY:
+        et = _read(f, "<I")
+        n = _read(f, "<Q")
+        if not keep_arrays or n > 4096:
+            # Skip big arrays such as the tokenizer vocabulary.
+            if et in _SCALAR:
+                f.seek(struct.calcsize(_SCALAR[et]) * n, 1)
+            elif et == _STRING:
+                for _ in range(n):
+                    f.seek(_read(f, "<Q"), 1)
+            else:
+                for _ in range(n):
+                    _read_value(f, et, False)
+            return None
+        return [_read_value(f, et, False) for _ in range(n)]
+    raise GGUFError(f"Unknown value type {t}")
+
+
+def read_metadata(path: str | Path) -> dict[str, Any]:
+    with open(path, "rb") as f:
+        if f.read(4) != b"GGUF":
+            raise GGUFError("Not a GGUF file")
+        version = _read(f, "<I")
+        if version == 1:
+            _read(f, "<I")
+            kv_count = _read(f, "<I")
+        else:
+            _read(f, "<Q")
+            kv_count = _read(f, "<Q")
+        meta: dict[str, Any] = {"gguf.version": version}
+        for _ in range(kv_count):
+            key = _read_str(f)
+            t = _read(f, "<I")
+            meta[key] = _read_value(f, t, keep_arrays=True)
+        return meta
+
+
+def _num(v: Any) -> float | None:
+    if isinstance(v, list):
+        vals = [x for x in v if isinstance(x, (int, float))]
+        return max(vals) if vals else None
+    return v if isinstance(v, (int, float)) else None
+
+
+def summarize(meta: dict[str, Any]) -> dict[str, Any]:
+    """Pull out what Burrow needs: architecture, size of the KV cache per token, max context."""
+    arch = meta.get("general.architecture", "")
+    g = lambda k: meta.get(f"{arch}.{k}")  # noqa: E731
+    layers = _num(g("block_count")) or 0
+    n_head = _num(g("attention.head_count")) or 0
+    n_kv = _num(g("attention.head_count_kv")) or n_head
+    emb = _num(g("embedding_length")) or 0
+    k_len = _num(g("attention.key_length")) or (emb / n_head if n_head else 0)
+    v_len = _num(g("attention.value_length")) or k_len
+    kv_bytes_per_token = int(layers * n_kv * (k_len + v_len) * 2) if layers and n_kv else 0
+    return {
+        "architecture": arch,
+        "name": meta.get("general.name", ""),
+        "context_length": int(_num(g("context_length")) or 0),
+        "layers": int(layers),
+        "kv_bytes_per_token": kv_bytes_per_token,
+        "has_chat_template": "tokenizer.chat_template" in meta,
+    }

@@ -1,0 +1,89 @@
+import { useEffect, useState } from "react";
+import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB } from "../api";
+
+const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536];
+
+export function ModelPicker({ sys, refresh, onGoModels }: {
+  sys: SystemInfo | null; refresh: () => void; onGoModels: () => void;
+}) {
+  const [models, setModels] = useState<InstalledModel[] | null>(null);
+  const [pick, setPick] = useState("");
+  const [ctx, setCtx] = useState(8192);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ msg: string; plan?: LoadPlan } | null>(null);
+  const llm = sys?.llm;
+
+  useEffect(() => {
+    api.models().then((m) => {
+      setModels(m);
+      setPick((p) => p || llm?.model_id || m[0]?.id || "");
+    }).catch(() => setModels([]));
+    api.settings().then((s) => setCtx((c) => (llm?.ctx || s.default_ctx || c))).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (llm?.model_id) setPick(llm.model_id);
+    if (llm?.ctx) setCtx(llm.ctx);
+  }, [llm?.model_id, llm?.ctx]);
+
+  const load = async (c = ctx, layers?: number | null) => {
+    if (!pick) return;
+    setBusy(true); setProblem(null);
+    try {
+      await api.load(pick, c, layers);
+      setCtx(c);
+    } catch (e) {
+      const err = e as ApiError;
+      setProblem({ msg: err.message, plan: err.code === "too_big" ? err.details : undefined });
+    } finally {
+      setBusy(false); refresh();
+    }
+  };
+  const unload = async () => { setBusy(true); try { await api.unload(); } finally { setBusy(false); refresh(); } };
+
+  if (models && models.length === 0) {
+    return <button className="btn primary" onClick={onGoModels}>Download a chat model</button>;
+  }
+  const loadedHere = llm?.model_id === pick && llm?.state === "ready" && llm.ctx === ctx;
+  const loading = busy || llm?.state === "loading";
+  return (
+    <div className="stack" style={{ gap: 6, alignItems: "flex-end" }}>
+      <div className="picker">
+        <select aria-label="Chat model" value={pick} onChange={(e) => setPick(e.target.value)} disabled={loading}>
+          {(models || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+        <select aria-label="Context size" value={ctx} onChange={(e) => setCtx(+e.target.value)} disabled={loading}
+          title="How much of the conversation the model can remember at once. Bigger uses more VRAM.">
+          {CTX_CHOICES.map((c) => <option key={c} value={c}>{c / 1024}k memory</option>)}
+        </select>
+        {loading ? <span className="btn" aria-busy><span className="spinner" /> Loading…</span>
+          : loadedHere ? <>
+            <span className="badge fits">● Ready</span>
+            <button className="btn small ghost" onClick={unload} title="Free up your GPU">Unload</button>
+          </> : <button className="btn primary" onClick={() => load()}>Load</button>}
+      </div>
+      {problem && (
+        <div className={"notice " + (problem.plan ? "warn" : "bad")} style={{ maxWidth: 560 }}>
+          {problem.msg}
+          {problem.plan && (
+            <div className="row wrap" style={{ marginTop: 10 }}>
+              {problem.plan.suggested_ctx && (
+                <button className="btn small" onClick={() => load(problem.plan!.suggested_ctx!)}>
+                  Use {problem.plan.suggested_ctx / 1024}k memory instead
+                </button>
+              )}
+              {problem.plan.partial_layers != null && problem.plan.partial_layers > 0 && (
+                <button className="btn small" onClick={() => load(ctx, problem.plan!.partial_layers)}
+                  title={`Puts part of the model in normal RAM. Needs about ${fmtGB(problem.plan.need_mb)} total.`}>
+                  Load partly on CPU (slower)
+                </button>
+              )}
+              <button className="btn small ghost" onClick={() => setProblem(null)}>Dismiss</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

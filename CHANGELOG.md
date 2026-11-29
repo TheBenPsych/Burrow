@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to Burrow. Newest first.
+
+## [0.1.0] – 2026-11-29 · Stage 1: chat + model manager
+
+### Added
+- App shell: sidebar with Chat, Characters, Models, Settings (Images, Video and LoRA training marked "Soon"),
+  and a live GPU memory bar showing what Burrow and other apps are using.
+- Chat with streaming replies, Stop, edit and resend, retry, delete, copy, collapsible "thought process" for
+  thinking models, per-chat instructions, creativity and reply length. Chats are saved and auto-named.
+- Characters: create, edit and delete personalities with a picture, instructions and a first message.
+  Comes with "Helpful Assistant" and "Storyteller".
+- Model manager: search Hugging Face GGUF models (trending, most downloaded, liked, new) with quick filters,
+  see every file's size, estimated VRAM and a fits / tight / too big badge, a ⭐ best pick, and 🖼 for files that
+  leave room for an image model. One-click downloads with progress, cancel and resume, split-file support,
+  disk-space check, update check, delete, and pick-up of `.gguf` files copied in by hand.
+- Freeze protection: one chat model at a time, VRAM estimate from the model's own metadata before loading,
+  refuses loads that won't fit (offers a smaller memory size or "partly on CPU" instead), and keeps 1.5 GB free.
+- Settings: optional Hugging Face token for gated models, default memory size and creativity.
+- One-double-click `Start Burrow.bat`, `Stop Burrow.bat` and `Burrow Logs.bat`.
+- Docker image built on llama.cpp's official CUDA 12 server image (build b12843).
