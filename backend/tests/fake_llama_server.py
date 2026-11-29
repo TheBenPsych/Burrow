@@ -42,6 +42,10 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         if last.startswith("[Continue"):
             reply = "and that is how the story ends."
+        if last.startswith("Character idea:"):
+            reply = ('Sure! ```json {"name": "Brakka", "avatar": "🔨", "description": "A grumpy elf blacksmith.", '
+                     '"system_prompt": "You are Brakka, a grumpy elf blacksmith.", "greeting": "What do you want?", '
+                     '"look": "elf, male, burly, short black hair, soot-stained leather apron"} ```')
         words = reply.split(" ")
         limit = body.get("max_tokens") or 10_000
         finish = "length" if len(words) > limit else "stop"

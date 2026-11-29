@@ -41,3 +41,6 @@ export const Logo = ({ small = false }: { small?: boolean }) => small ? (
   <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" aria-hidden="true">
     <path d="M6 52V32a26 26 0 0 1 52 0v20" /><path d="M17 52V34a15 15 0 0 1 30 0v18" /><path d="M27 52V37a5 5 0 0 1 10 0v15" /></svg>
 );
+export const IconClapper = P("M3 10h18v10H3zM3 10l2-5h14l2 5M8 5l-2 5M13 5l-2 5M18 5l-2 5");
+export const IconHelp = P("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01");
+export const IconLock = P("M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11");

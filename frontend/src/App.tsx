@@ -3,7 +3,7 @@ import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { GpuMeter } from "./components/GpuMeter";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
 import { SearchDialog } from "./components/SearchDialog";
-import { IconBox, IconCog, IconFolder, IconImage, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
+import { IconBox, IconCog, IconFolder, IconHelp, IconImage, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
@@ -13,6 +13,7 @@ import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
 import { SetupsPage } from "./pages/Setups";
 import { recApi } from "./recommend";
+import { HelpPage, TutorialModal, seen } from "./tutorials";
 
 function parseHash(): { page: string; id: string | null } {
   const [, page = "chat", id = null] = window.location.hash.replace(/^#/, "").split("/");
@@ -46,6 +47,7 @@ export function App() {
   const [dialog, setDialog] = useState<"update" | "shutdown" | null>(null);
   const [phase, setPhase] = useState<"running" | "updating" | "off">("running");
   const [updateFail, setUpdateFail] = useState("");
+  const [tour, setTour] = useState(() => !seen("welcome"));
 
   // If the page was reloaded in the middle of an update, go back to the progress screen.
   // If the last update failed (in the last day), show what went wrong in Settings.
@@ -139,6 +141,7 @@ export function App() {
       : <ProjectsPage go={go} onChanged={refreshConvs} />; break;
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
       onUpdate={() => setDialog("update")} updateFail={updateFail} />; break;
+    case "help": body = <HelpPage />; break;
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <ComingSoon title="Video" stage={5} text="Text-to-video and image-to-video." />; break;
     case "training": body = <ComingSoon title="LoRA training" stage={6} text="Train a LoRA so your characters always look the same." />; break;
@@ -207,6 +210,7 @@ export function App() {
         <GpuMeter sys={sys} />
         <div className="side-foot">
           <button className={"icon-btn" + (route.page === "settings" ? " on" : "")} title="Settings" aria-label="Settings" onClick={() => go("settings")}><IconCog /></button>
+          <button className={"icon-btn" + (route.page === "help" ? " on" : "")} title="Help and guides" aria-label="Help and guides" onClick={() => go("help")}><IconHelp /></button>
           {update?.available
             ? <button className="btn small primary upd" onClick={() => setDialog("update")}>Update to {update.latest}</button>
             : <span className="faint ver">v{sys?.version ?? ""}</span>}
@@ -226,6 +230,7 @@ export function App() {
       {phase === "updating" && sys && <Updating from={sys.version} minutes={update?.minutes}
         onFailed={(log) => { setUpdateFail(log); setPhase("running"); window.location.hash = "/settings"; }} />}
       {phase === "off" && <Goodbye />}
+      {tour && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}
     </div>
   );
 }

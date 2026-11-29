@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, recommend, safetensors_info, updater
+from . import cards
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
+app.include_router(cards.router)
 
 
 @app.exception_handler(llm.LoadError)
@@ -157,6 +159,8 @@ class CharacterIn(BaseModel):
     system_prompt: str = ""
     greeting: str = ""
     look: str = Field("", max_length=2000)  # appearance tags for pictures, reused word for word
+    look_recipe: dict[str, Any] | None = None  # locked look (see cards.py); None leaves it as it is
+    portrait: str | None = None
 
 
 @app.get("/api/characters")
@@ -166,12 +170,15 @@ def list_characters() -> list[dict[str, Any]]:
 
 @app.post("/api/characters")
 def create_character(c: CharacterIn) -> dict[str, Any]:
-    return db.create_character(c.model_dump())
+    out = db.create_character(c.model_dump())
+    if c.look_recipe or c.portrait:
+        out = db.update_character(out["id"], {"look_recipe": c.look_recipe, "portrait": c.portrait}) or out
+    return out
 
 
 @app.put("/api/characters/{cid}")
 def update_character(cid: str, c: CharacterIn) -> dict[str, Any]:
-    out = db.update_character(cid, c.model_dump())
+    out = db.update_character(cid, c.model_dump(exclude_none=True))
     if not out:
         raise _404("Character not found")
     return out
@@ -1253,7 +1260,7 @@ async def start_image_job(j: ImageJobIn) -> dict[str, Any]:
         raise HTTPException(400, "Unknown sampler")
     if j.scheduler and j.scheduler not in families.SCHEDULERS + ["linear_quadratic", "kl_optimal"]:
         raise HTTPException(400, "Unknown scheduler")
-    return images.manager.start(j.model_dump())
+    return images.manager.start(cards.apply_locked_looks(j.model_dump()))
 
 
 @app.get("/api/images/jobs")
