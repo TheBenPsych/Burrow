@@ -104,8 +104,7 @@ export function App() {
   return (
     <div className="app">
       <aside className="side">
-        {/* The logo slot: the new mark from the logo thread goes in components/icons.tsx → Logo. */}
-        <div className="brand"><span className="logo-slot"><Logo /></span>Burrow</div>
+                <div className="brand"><span className="logo-slot"><Logo /></span>Burrow</div>
         <button className="btn new-chat" onClick={() => go("chat")}><IconPlus className="ico" /> New chat</button>
         <nav className="nav">
           {nav.map((n) => (

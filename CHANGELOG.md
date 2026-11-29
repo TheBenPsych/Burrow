@@ -11,6 +11,7 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 - **Book-style text** for the AI's replies: stories show in an easy-to-read book font. You can switch it off in
   Settings → Appearance.
 - A **New chat** button at the top of the sidebar.
+- The new **Burrow logo** ("Tunnel": three arches going deeper) in the sidebar. It takes on your color scheme.
 
 ### Changes
 - A calmer, more modern look throughout: a cleaner sidebar with your recent chats, a centered conversation

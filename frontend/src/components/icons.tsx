@@ -23,9 +23,12 @@ export const IconSliders = P("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1
 export const IconDownload = P("M12 3v12M7 10l5 5 5-5M5 21h14");
 export const IconHeart = P("M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z");
 
-// Placeholder mark (single color, follows the color scheme). Replace with the chosen logo when it's picked.
-export const Logo = () => (
-  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
-    <path d="M12 50V32a20 20 0 0 1 40 0v18" /><path d="M6 50h52" />
-    <circle cx="32" cy="38" r="5" fill="currentColor" stroke="none" /></svg>
+// Burrow's "Tunnel" mark: three arches going deeper. Single color, follows the color scheme's accent.
+// The 28px sidebar slot uses the full mark; `small` is the simpler version for 20px and under.
+export const Logo = ({ small = false }: { small?: boolean }) => small ? (
+  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" aria-hidden="true">
+    <path d="M8 54V32a24 24 0 0 1 48 0v22" /><path d="M24 54V38a8 8 0 0 1 16 0v16" /></svg>
+) : (
+  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" aria-hidden="true">
+    <path d="M6 52V32a26 26 0 0 1 52 0v20" /><path d="M17 52V34a15 15 0 0 1 30 0v18" /><path d="M27 52V37a5 5 0 0 1 10 0v15" /></svg>
 );
