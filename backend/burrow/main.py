@@ -15,7 +15,8 @@ from pydantic import BaseModel, Field
 
 from . import config, db, downloads, fit, gpu, hf, llm
 
-DEFAULT_GEN = {"temperature": 0.8, "top_p": 0.95, "min_p": 0.05, "max_tokens": 1024}
+DEFAULT_GEN = {"temperature": 0.8, "top_p": 0.95, "min_p": 0.05, "max_tokens": 4096}
+CONTINUE_PROMPT = ("[Continue your last reply exactly where it stopped, mid-sentence if needed. Do not repeat anything and do not add any preamble.]")
 
 
 @asynccontextmanager
@@ -206,6 +207,7 @@ def edit_message(cid: str, mid: str, m: MessageEdit) -> dict[str, Any]:
 class ChatIn(BaseModel):
     content: str = ""
     regenerate: bool = False  # True: drop the last reply and write a new one
+    cont: bool = False  # True: keep writing the last reply where it stopped
 
 
 def _approx_tokens(text: str) -> int:
@@ -249,7 +251,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
 
     history = db.list_messages(cid)
     user_msg = None
-    if body.regenerate:
+    cont_msg = None
+    if body.cont:
+        if not history or history[-1]["role"] != "assistant":
+            raise HTTPException(400, "There's no reply to continue.")
+        cont_msg = history[-1]
+    elif body.regenerate:
         if history and history[-1]["role"] == "assistant":
             db.delete_messages_from(cid, history[-1]["id"])
             history = history[:-1]
@@ -264,9 +271,13 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
 
     gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {}), **(conv["settings"].get("generation") or {})}
     messages = build_prompt(conv, history, status["ctx"] or 4096, int(gen.get("max_tokens") or 1024))
+    if cont_msg:
+        messages.append({"role": "user", "content": CONTINUE_PROMPT})
 
     async def stream() -> AsyncIterator[str]:
-        content, reasoning = [], []
+        content: list[str] = []
+        reasoning: list[str] = []
+        finish = {"reason": ""}
         saved = False
 
         def save() -> dict[str, Any] | None:
@@ -275,9 +286,17 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 return None
             saved = True
             text = "".join(content)
+            truncated = finish["reason"] == "length"
+            if cont_msg:
+                if not text:
+                    return db.set_truncated(cont_msg["id"], truncated)
+                old = cont_msg["content"]
+                joiner = "" if (not old or old[-1].isspace() or text[0].isspace() or text[0] in ".,;:!?'\"") else " "
+                return db.update_message(cont_msg["id"], old + joiner + text, truncated)
             if not text and not reasoning:
                 return None
-            return db.add_message(cid, "assistant", text, "".join(reasoning), status["model_name"] or "")
+            msg = db.add_message(cid, "assistant", text, "".join(reasoning), status["model_name"] or "")
+            return db.set_truncated(msg["id"], truncated) if truncated else msg
 
         try:
             if user_msg:
@@ -287,9 +306,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     content.append(ev["text"])
                 elif ev["type"] == "reasoning":
                     reasoning.append(ev["text"])
+                elif ev["type"] == "finish":
+                    finish["reason"] = ev["reason"]
+                    continue
                 yield _sse(ev)
             msg = save()
-            yield _sse({"type": "done", "message": msg})
+            yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
         except llm.LoadError as e:
             save()
             yield _sse({"type": "error", "detail": str(e)})

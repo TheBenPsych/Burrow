@@ -2,6 +2,17 @@
 
 All notable changes to Burrow. Newest first.
 
+## [0.1.2] – 2026-11-29
+
+### Fixed
+- Long replies no longer get cut off so easily: the default reply length is now 4096 tokens (was 1024, and
+  "thinking" models used part of that for their thoughts).
+
+### Added
+- **Continue ▸** button when a reply hits the length limit, plus a "keep writing" button on the latest reply.
+  The continuation is added to the same message.
+- Storyteller is now first on the new-chat screen, marked "Best for stories".
+
 ## [0.1.1] – 2026-11-29
 
 ### Changed

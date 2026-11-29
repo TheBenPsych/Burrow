@@ -206,3 +206,25 @@ def test_parallel_download_with_ranges(client, monkeypatch):
     assert not dest.with_name(dest.name + ".part.json").exists()
     assert len(seen_ranges) == 1 + 10  # probe + 10 pieces
     client.delete(f"/api/models/{job['model_id']}")
+
+
+def test_cut_off_reply_can_continue(client):
+    model = next(m for m in client.get("/api/models").json() if m["repo"] == "someone/Test-GGUF")
+    client.post(f"/api/models/{model['id']}/load", json={"ctx": 4096})
+    conv = client.post("/api/conversations", json={}).json()
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"generation": {"max_tokens": 3}}})
+    events = sse(client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "tell me a story"}))
+    assert events[-1]["type"] == "done" and events[-1]["truncated"] is True
+    msg = events[-1]["message"]
+    assert msg["truncated"] == 1 and msg["content"].startswith("You said:")
+
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"generation": {"max_tokens": 500}}})
+    events = sse(client.post(f"/api/conversations/{conv['id']}/chat", json={"cont": True}))
+    done = events[-1]
+    assert done["truncated"] is False
+    assert done["message"]["id"] == msg["id"]  # same message, extended
+    assert done["message"]["content"].rstrip().endswith("how the story ends.")
+    assert done["message"]["truncated"] == 0
+    msgs = client.get(f"/api/conversations/{conv['id']}").json()["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]
+    client.post("/api/models/unload")

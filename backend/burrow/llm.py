@@ -231,6 +231,8 @@ class LlamaManager:
                     except json.JSONDecodeError:
                         continue
                     for choice in chunk.get("choices", []):
+                        if choice.get("finish_reason"):
+                            yield {"type": "finish", "reason": choice["finish_reason"]}
                         delta = choice.get("delta") or {}
                         if delta.get("reasoning_content"):
                             yield {"type": "reasoning", "text": delta["reasoning_content"]}

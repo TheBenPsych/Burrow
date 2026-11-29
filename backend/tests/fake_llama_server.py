@@ -37,11 +37,18 @@ class H(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        chunks = [{"reasoning_content": "Thinking about it..."}] + [{"content": w + " "} for w in reply.split(" ")]
+        if last.startswith("[Continue"):
+            reply = "and that is how the story ends."
+        words = reply.split(" ")
+        limit = body.get("max_tokens") or 10_000
+        finish = "length" if len(words) > limit else "stop"
+        chunks = [{"reasoning_content": "Thinking about it..."}] + [{"content": w + " "} for w in words[:limit]]
         for d in chunks:
             self.wfile.write(f"data: {json.dumps({'choices': [{'delta': d}]})}\n\n".encode())
             self.wfile.flush()
             time.sleep(0.03)
+        end = {"choices": [{"delta": {}, "finish_reason": finish}]}
+        self.wfile.write(f"data: {json.dumps(end)}\n\n".encode())
         self.wfile.write(b"data: [DONE]\n\n")
 
 

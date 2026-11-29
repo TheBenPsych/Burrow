@@ -11,7 +11,7 @@ export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatu
 export type Character = { id: string; name: string; avatar: string; description: string;
   system_prompt: string; greeting: string };
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
-  reasoning: string; model: string; created_at: number };
+  reasoning: string; model: string; created_at: number; truncated?: number };
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
   settings: Record<string, unknown>; updated_at: number; messages?: Message[] };
 export type FitLevel = "fits" | "tight" | "too_big" | "unknown";
@@ -104,11 +104,11 @@ export type ChatEvent =
   | { type: "content"; text: string }
   | { type: "reasoning"; text: string }
   | { type: "timings"; timings: Record<string, number> }
-  | { type: "done"; message: Message | null }
+  | { type: "done"; message: Message | null; truncated?: boolean }
   | { type: "error"; detail: string };
 
 /** Stream a chat reply. Call the returned abort() to stop early. */
-export function streamChat(cid: string, body: { content?: string; regenerate?: boolean },
+export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean },
   onEvent: (e: ChatEvent) => void): { done: Promise<void>; abort: () => void } {
   const ctrl = new AbortController();
   const done = (async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Character, Conversation, Message, SystemInfo, api, streamChat } from "../api";
-import { IconCopy, IconEdit, IconRefresh, IconSend, IconSliders, IconStop, IconTrash } from "../components/icons";
+import { IconCopy, IconEdit, IconPlay, IconRefresh, IconSend, IconSliders, IconStop, IconTrash } from "../components/icons";
 import { Markdown } from "../components/Markdown";
 import { ModelPicker } from "../components/ModelPicker";
 
@@ -17,6 +17,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
   const [error, setError] = useState("");
   const [drawer, setDrawer] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [contId, setContId] = useState<string | null>(null);
   const abortRef = useRef<(() => void) | undefined>(undefined);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -37,8 +38,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
   const character = chars.find((c) => c.id === conv?.character_id);
   const streaming = live !== null;
 
-  const run = (body: { content?: string; regenerate?: boolean }) => {
+  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean }, continuing?: string) => {
     if (!conv) return;
+    setContId(continuing ?? null);
     setError("");
     stick.current = true;
     setLive({ content: "", reasoning: "" });
@@ -53,6 +55,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
       abortRef.current = undefined;
       try { setConv(await api.conversation(conv.id)); } catch { /* ignore */ }
       setLive(null);
+      setContId(null);
       onConvsChanged();
     });
   };
@@ -66,6 +69,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
   };
 
   const regenerate = () => { if (ready && !streaming) run({ regenerate: true }); };
+  const keepGoing = (m: Message) => {
+    if (streaming) return;
+    if (!ready) { setError("Load a chat model first (top right)."); return; }
+    run({ cont: true }, m.id);
+  };
 
   const resendEdited = async (m: Message, content: string) => {
     if (!conv) return;
@@ -111,9 +119,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
               <div className="face">✨</div><strong>Blank chat</strong>
               <div className="desc">No character, no instructions.</div>
             </button>
-            {chars.map((c) => (
+            {[...chars].sort((a, b) => (b.name === "Storyteller" ? 1 : 0) - (a.name === "Storyteller" ? 1 : 0)).map((c) => (
               <button key={c.id} className="char" style={{ cursor: "pointer", textAlign: "left" }} onClick={() => start(c.id)}>
-                <div className="face">{c.avatar}</div><strong>{c.name}</strong>
+                <div className="row"><div className="face">{c.avatar}</div>
+                  {c.name === "Storyteller" && <span className="badge accent">Best for stories</span>}</div>
+                <strong>{c.name}</strong>
                 <div className="desc">{c.description}</div>
               </button>
             ))}
@@ -144,14 +154,16 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
             {msgs.length === 0 && !live && (
               <div className="empty"><div className="big">{character?.avatar ?? "💬"}</div>Say hello to start.</div>
             )}
-            {msgs.map((m) => (
+            {msgs.map((m, i) => (
               <MessageView key={m.id} m={m} avatar={character?.avatar} name={character?.name}
+                extra={contId === m.id && live ? live.content : undefined}
+                onContinue={i === msgs.length - 1 && m.role === "assistant" && !streaming ? () => keepGoing(m) : undefined}
                 editing={editing === m.id} onEdit={() => setEditing(m.id)} onCancelEdit={() => setEditing(null)}
                 onSaveEdit={(t) => (m.role === "user" ? resendEdited(m, t) : saveAssistantEdit(m, t))}
                 onRegenerate={m.id === lastAssistant?.id && msgs[msgs.length - 1]?.id === m.id && !streaming ? regenerate : undefined}
                 onDelete={streaming ? undefined : () => deleteFrom(m)} />
             ))}
-            {live && (
+            {live && !contId && (
               <div className="msg assistant">
                 <div className="av">{character?.avatar ?? "🦊"}</div>
                 <div className="bubble">
@@ -184,8 +196,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
   );
 }
 
-function MessageView({ m, avatar, name, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onDelete }: {
-  m: Message; avatar?: string; name?: string; editing: boolean; onEdit: () => void; onCancelEdit: () => void;
+function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete }: {
+  m: Message; avatar?: string; name?: string; extra?: string; onContinue?: () => void;
+  editing: boolean; onEdit: () => void; onCancelEdit: () => void;
   onSaveEdit: (t: string) => void; onRegenerate?: () => void; onDelete?: () => void;
 }) {
   const [draft, setDraft] = useState(m.content);
@@ -207,7 +220,13 @@ function MessageView({ m, avatar, name, editing, onEdit, onCancelEdit, onSaveEdi
         ) : isUser ? m.content : (
           <>
             {m.reasoning && <details className="think"><summary>Thought process</summary><div>{m.reasoning}</div></details>}
-            <Markdown text={m.content} />
+            <Markdown text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined} />
+            {m.truncated && onContinue ? (
+              <div className="row" style={{ marginTop: 10 }}>
+                <span className="hint">This reply hit the length limit.</span>
+                <button className="btn small primary" onClick={onContinue}>Continue ▸</button>
+              </div>
+            ) : null}
           </>
         )}
         {!editing && (
@@ -215,6 +234,7 @@ function MessageView({ m, avatar, name, editing, onEdit, onCancelEdit, onSaveEdi
             <button className="icon-btn" title="Copy" onClick={() => navigator.clipboard?.writeText(m.content)}><IconCopy /></button>
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}
+            {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}
             {onDelete && <button className="icon-btn" title="Delete this and everything after it" onClick={onDelete}><IconTrash /></button>}
           </div>
         )}

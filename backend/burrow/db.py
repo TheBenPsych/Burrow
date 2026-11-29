@@ -90,11 +90,19 @@ def connect() -> sqlite3.Connection:
             _conn.execute("PRAGMA foreign_keys = ON")
             _conn.execute("PRAGMA journal_mode = WAL")
             _conn.executescript(SCHEMA)
+            _migrate(_conn)
             if _conn.execute("SELECT COUNT(*) FROM characters").fetchone()[0] == 0:
                 for c in DEFAULT_CHARACTERS:
                     _insert_character(_conn, c)
             _conn.commit()
         return _conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after a database was first created."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(messages)")}
+    if "truncated" not in cols:
+        conn.execute("ALTER TABLE messages ADD COLUMN truncated INTEGER NOT NULL DEFAULT 0")
 
 
 def close() -> None:
@@ -261,9 +269,18 @@ def get_message(mid: str) -> dict[str, Any] | None:
         return row(conn.execute("SELECT * FROM messages WHERE id = ?", (mid,)).fetchone())
 
 
-def update_message(mid: str, content: str) -> None:
+def update_message(mid: str, content: str, truncated: bool | None = None) -> dict[str, Any] | None:
     with tx() as conn:
         conn.execute("UPDATE messages SET content = ? WHERE id = ?", (content, mid))
+        if truncated is not None:
+            conn.execute("UPDATE messages SET truncated = ? WHERE id = ?", (int(truncated), mid))
+        return row(conn.execute("SELECT * FROM messages WHERE id = ?", (mid,)).fetchone())
+
+
+def set_truncated(mid: str, truncated: bool) -> dict[str, Any] | None:
+    with tx() as conn:
+        conn.execute("UPDATE messages SET truncated = ? WHERE id = ?", (int(truncated), mid))
+        return row(conn.execute("SELECT * FROM messages WHERE id = ?", (mid,)).fetchone())
 
 
 def delete_messages_from(conv_id: str, mid: str) -> None:
