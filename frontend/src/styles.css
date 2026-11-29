@@ -1,7 +1,7 @@
 /* Colors come from theme.css (six Hearth schemes). */
 :root {
   --radius: 14px;
-  --font: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font: "Lexend Variable", "Lexend", "Segoe UI", system-ui, -apple-system, sans-serif;
   --serif: "Newsreader Variable", "Newsreader", Georgia, "Times New Roman", serif;
   --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, monospace;
   accent-color: var(--accent);
@@ -12,6 +12,7 @@ html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); }
 button, input, textarea, select { font: inherit; color: inherit; }
 a { color: var(--accent); }
+::placeholder { color: var(--faint); opacity: 1; }
 
 .app { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100%; }
 
@@ -24,7 +25,7 @@ a { color: var(--accent); }
 .nav button:hover { background: var(--panel-2); color: var(--text); }
 .nav button.on { background: var(--panel-2); color: var(--text); }
 .nav button.on .ico { color: var(--accent); }
-.nav button:disabled { cursor: default; opacity: .5; }
+.nav button:disabled { cursor: default; opacity: .7; }
 .nav button:disabled:hover { background: none; color: var(--muted); }
 .nav .soon { margin-left: auto; font-size: 11px; border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; }
 .ico { width: 18px; height: 18px; flex: none; }
@@ -233,7 +234,7 @@ details.advanced summary { cursor: pointer; color: var(--muted); user-select: no
    Calm sidebar with chat history, centered conversation column, soft rounded composer. */
 body { -webkit-font-smoothing: antialiased; }
 .side { padding: 6px 0 0; }
-.brand { font-family: var(--serif); font-weight: 500; font-size: 23px; letter-spacing: 0; padding: 16px 20px 12px; }
+.brand { font-family: var(--font); font-weight: 600; font-size: 23px; letter-spacing: 0; padding: 16px 20px 12px; }
 .brand .logo-slot { width: 28px; height: 28px; color: var(--accent); display: inline-flex; }
 .brand .logo-slot svg { width: 100%; height: 100%; }
 .new-chat { margin: 2px 12px 10px; justify-content: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px;
@@ -250,7 +251,7 @@ body { -webkit-font-smoothing: antialiased; }
 
 .topbar { border-bottom: 0; padding: 12px 24px; min-height: 58px; }
 .topbar h1 { font-size: 15px; font-weight: 500; color: var(--muted); }
-.page h1, .page-title { font-family: var(--serif); font-weight: 500; }
+.page h1, .page-title { font-family: var(--font); font-weight: 600; }
 .card { border-radius: 16px; }
 .item { border-radius: 16px; }
 .btn { border-radius: 10px; }
@@ -348,7 +349,7 @@ input[type=text], input[type=password], input[type=number], input[type=search], 
 /* home: blank chat, ready to type */
 .home { flex: 1; overflow-y: auto; display: flex; padding: 0 28px 10vh; min-height: 0; }
 .home-inner { width: 100%; max-width: 720px; margin: auto; }
-.home-hello { display: flex; align-items: center; justify-content: center; gap: 14px; font-family: var(--serif);
+.home-hello { display: flex; align-items: center; justify-content: center; gap: 14px; font-family: var(--font);
   font-size: clamp(28px, 4vw, 40px); font-weight: 400; margin-bottom: 26px; text-align: center; }
 .home-hello .logo-slot { width: 40px; height: 40px; color: var(--accent); display: inline-flex; flex: none; }
 .home-hello .logo-slot svg { width: 100%; height: 100%; }

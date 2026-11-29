@@ -45,7 +45,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
             </div>
             <label className="toggle" style={{ marginTop: 14 }}>
               <input type="checkbox" checked={book} onChange={(e) => { setBookText(e.target.checked); setBook(e.target.checked); }} />
-              Book-style text for the AI's replies (easier on the eyes for long stories)</label>
+              Book-style text for the AI's replies (an old-style book font instead of Lexend)</label>
           </div>
           <div className="card">
             <h2>Hugging Face token (optional)</h2>

@@ -3,6 +3,23 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.6] – 2026-11-29 · Easier-to-read text
+
+All text is now in **Lexend**, a font made for easy reading, and the grey text (menu items, labels, hints, small
+print) is now near-white so it stands out clearly. This update takes about 2 to 4 minutes. Your chats, pictures,
+characters and models are kept.
+
+### Changes
+- **New font: Lexend** everywhere: menus, buttons, headings, the Burrow name and the AI's replies. It's bundled with
+  the app, so it works offline.
+- **Brighter text in all six color schemes.** Grey text is now near-white in the dark schemes (Ember Night, Moss,
+  Dusk, Harbor) and near-black in the light ones (Paper Day, Sand Day). Main text stays the brightest, so you can
+  still tell headings from small print. Every scheme passes the strict (AAA) readability contrast check.
+- The grey hint inside the message box ("Load a chat model…") is easier to see too.
+- "Coming soon" menu items (Video, LoRA training) are less faded.
+- **Book-style text is now off by default.** If you liked the old book font for stories, turn it back on in
+  **Settings → Appearance → Book-style text**.
+
 ## [0.6.5] – 2026-11-29 · A character's look can't be lost by one click
 
 In 0.6.4 one click on a name under Pictures threw that person's look away for good. That's fixed, and the panel now
