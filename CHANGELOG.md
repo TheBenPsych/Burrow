@@ -3,6 +3,25 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.5.6] – 2026-11-29 · Memory, downloads and speed
+
+Keep your PC comfortable. This update takes about 2 to 5 minutes. Your chats, pictures, characters and models are
+kept.
+
+### Additions
+- **RAM on the memory bar.** The box at the bottom of the sidebar now shows normal memory (RAM) under graphics
+  memory (VRAM). It turns orange when RAM is running low.
+- **Free memory now.** One button under the memory bar unloads the chat model and the image engine, so a game or
+  another app gets your whole PC back. It waits if pictures are still being made.
+- **Pause and resume downloads.** Pause a download (nothing is lost) and resume it later, or use **Pause all** and
+  **Resume all**. Waiting downloads show their place in line and running ones show the time left.
+- **Disk cleanup.** Settings → Disk cleanup lists leftover pieces of cancelled downloads (tick and delete) and every
+  model biggest first, with when you last used it. Models not used for 30 days are marked **Unused**.
+- **Speed test.** Load a chat model and press **Speed test** in Models → My chat models to see how fast it writes
+  on your PC (tokens per second). The result also shows in the model menu.
+- **Favourite models.** Press the star next to a model to put it at the top of every model menu.
+- New "Memory and speed" and "Downloads and disk space" guides in Help.
+
 ## [0.5.5] – 2026-11-29 · Picture tools
 
 Fix, improve and find your pictures without starting over. This update takes about 2 to 5 minutes. Your chats,

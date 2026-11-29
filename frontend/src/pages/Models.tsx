@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, HubRepo, HubResult, InstalledModel, ModelUpdate, SystemInfo, api, fmtBytes, fmtGB, fmtNum } from "../api";
 import { ImageBrowse, ImageInstalled } from "./ImageModels";
-import { IconDownload, IconHeart, IconRefresh, IconTrash, IconX } from "../components/icons";
+import { IconDownload, IconGauge, IconHeart, IconPause, IconPlay, IconRefresh, IconStar, IconTrash, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { FirstTime } from "../tutorials";
 
 const QUICK = ["uncensored", "abliterated", "roleplay", "story", "Qwen", "Gemma", "Mistral"];
 
@@ -49,6 +50,7 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
       <div className="topbar"><h1>Models</h1></div>
       <div className="page narrow">
         <div>
+          <FirstTime id="memory" />
           <Downloads dls={dls} onChange={() => api.downloads().then(setDls)} />
           <div className="tabs">
             <button className={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
@@ -70,39 +72,62 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
 
 function Downloads({ dls, onChange }: { dls: Download[]; onChange: () => void }) {
   if (!dls.length) return null;
+  const live = dls.filter((d) => d.state === "queued" || d.state === "downloading").length;
+  const paused = dls.filter((d) => d.state === "paused").length;
   return (
     <div className="list" style={{ marginBottom: 20 }}>
+      {(live > 1 || paused > 1 || (live && paused)) && (
+        <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
+          {live > 0 && <button className="btn small ghost" onClick={() => api.pauseAll().then(onChange)}><IconPause /> Pause all</button>}
+          {paused > 0 && <button className="btn small ghost" onClick={() => api.resumeAll().then(onChange)}><IconPlay /> Resume all</button>}
+        </div>)}
       {dls.map((d) => {
         const pct = d.total ? Math.min(100, (d.downloaded / d.total) * 100) : 0;
         const active = d.state === "queued" || d.state === "downloading";
+        const left = d.speed > 0 && d.total > d.downloaded ? (d.total - d.downloaded) / d.speed : 0;
         return (
           <div key={d.id} className="item">
             <div className="grow">
               <div className="row"><span className="title grow">{d.name}</span>
                 <span className="sub">
-                  {d.state === "downloading" && `${fmtBytes(d.downloaded)} of ${fmtBytes(d.total)} · ${fmtBytes(d.speed)}/s`}
-                  {d.state === "queued" && "Waiting…"}
+                  {d.state === "downloading" && `${fmtBytes(d.downloaded)} of ${fmtBytes(d.total)} · ${fmtBytes(d.speed)}/s${left ? ` · ${fmtLeft(left)} left` : ""}`}
+                  {d.state === "queued" && (d.position && d.position > 1 ? `Waiting · #${d.position} in line` : "Starting next…")}
+                  {d.state === "paused" && `Paused · ${fmtBytes(d.total)}`}
                   {d.state === "done" && "✓ Installed"}
                   {d.state === "cancelled" && "Cancelled"}
                   {d.state === "error" && "Failed"}
                 </span></div>
-              {active && <div className="progress" style={{ marginTop: 8 }}><div style={{ width: `${pct}%` }} /></div>}
+              {(active || d.state === "paused") && <div className={"progress" + (d.state === "paused" ? " paused" : "")} style={{ marginTop: 8 }}><div style={{ width: `${pct}%` }} /></div>}
               {d.error && <div className="notice bad" style={{ marginTop: 8 }}>{d.error}</div>}
             </div>
-            {active
-              ? <button className="btn small" onClick={() => api.cancelDownload(d.id).then(onChange)}>Cancel</button>
-              : <>
-                {(d.state === "error" || d.state === "cancelled") &&
-                  <button className="btn small" onClick={() => api.retryDownload(d.id).then(onChange)}>Try again</button>}
-                <button className="icon-btn" title="Hide" onClick={() => api.clearDownload(d.id).then(onChange)}><IconX /></button>
-              </>}
+            <div className="dl-actions">
+              {active && <>
+                <button className="btn small" title="Stop for now. Nothing downloaded so far is lost." onClick={() => api.pauseDownload(d.id).then(onChange)}><IconPause /> Pause</button>
+                <button className="btn small ghost" onClick={() => api.cancelDownload(d.id).then(onChange)}>Cancel</button></>}
+              {d.state === "paused" && <button className="btn small primary" onClick={() => api.resumeDownload(d.id).then(onChange)}><IconPlay /> Resume</button>}
+              {(d.state === "error" || d.state === "cancelled") &&
+                <button className="btn small" onClick={() => api.retryDownload(d.id).then(onChange)}>Try again</button>}
+              {!active && <button className="icon-btn" title="Hide" onClick={() => api.clearDownload(d.id).then(onChange)}><IconX /></button>}
+            </div>
           </div>
         );
       })}
-      {dls.some((d) => d.state === "cancelled" || d.state === "error") &&
-        <div className="hint">Stopped downloads keep their progress: press Try again to carry on where they stopped.</div>}
+      {dls.some((d) => d.state === "cancelled" || d.state === "error" || d.state === "paused") &&
+        <div className="hint">Paused and stopped downloads keep their progress: press Resume or Try again to carry on where they stopped.
+          Unfinished pieces you no longer want can be removed in Settings → Disk cleanup.</div>}
     </div>
   );
+}
+
+function fmtLeft(s: number): string {
+  if (s < 60) return `${Math.ceil(s)}s`;
+  if (s < 3600) return `${Math.ceil(s / 60)} min`;
+  return `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`;
+}
+
+/** Favourites first, then the order they came in. */
+export function sortModels<T extends { meta?: { favorite?: boolean } }>(list: T[]): T[] {
+  return [...list].sort((a, b) => Number(!!b.meta?.favorite) - Number(!!a.meta?.favorite));
 }
 
 function FitBadge({ fit, text, need }: { fit: string; text: string; need: number }) {
@@ -129,6 +154,11 @@ function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
     setChecking(true);
     try { setUpdates(await api.updates()); } catch (e) { setErr((e as Error).message); } finally { setChecking(false); }
   };
+  const star = async (m: InstalledModel) => { await api.favorite(m.id, !m.meta?.favorite); reload(); };
+  const speedTest = async (m: InstalledModel) => {
+    setBusy("speed:" + m.id); setErr("");
+    try { await api.modelSpeed(m.id); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); reload(); }
+  };
   const load = async (m: InstalledModel) => {
     setBusy(m.id); setErr("");
     try { await api.load(m.id, sys?.llm.ctx || 8192); } catch (e) { setErr((e as Error).message); }
@@ -143,16 +173,25 @@ function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
       </div>
       {err && <div className="notice bad">{err}</div>}
       <div className="list">
-        {models.map((m) => {
+        {sortModels(models).map((m) => {
           const loaded = sys?.llm.model_id === m.id && sys.llm.state === "ready";
           const upd = updates?.[m.id];
+          const sp = m.meta?.speed;
           return (
             <div className="item" key={m.id}>
+              <button className={"icon-btn fav-btn" + (m.meta?.favorite ? " on" : "")} onClick={() => star(m)}
+                title={m.meta?.favorite ? "Favourite (shown first). Click to remove." : "Mark as a favourite: it goes to the top of every model list"}
+                aria-label="Favourite"><IconStar /></button>
               <div className="grow">
                 <div className="title">{m.name}</div>
                 <div className="sub">{m.repo === "local" ? "Added by hand" : m.repo} · {fmtBytes(m.size_bytes)}
                   {m.info.context_length ? ` · up to ${Math.round(m.info.context_length / 1024)}k memory` : ""}</div>
               </div>
+              {sp && <span className="badge speed-badge" title={`${sp.rating}. A token is about three quarters of a word. First word after ${sp.first_s}s. Tested ${new Date(sp.tested_at * 1000).toLocaleDateString()}${sp.ctx ? ` with ${sp.ctx / 1024}k memory` : ""}.`}>
+                {sp.tok_s} tok/s</span>}
+              {loaded && <button className="btn small ghost" disabled={!!busy} onClick={() => speedTest(m)}
+                title="Time a short reply to see how fast this model writes on your PC">
+                {busy === "speed:" + m.id ? <><span className="spinner" /> Testing…</> : <><IconGauge /> {sp ? "Test again" : "Speed test"}</>}</button>}
               <FitBadge fit={m.fit} text={m.fit_text} need={m.need_mb} />
               {upd?.update && <>
                 <span className={"badge " + (upd.fit || "accent")} title="A newer version of this file is on Hugging Face">

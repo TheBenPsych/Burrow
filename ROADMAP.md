@@ -55,9 +55,9 @@ Ben approved a list of 24 improvements on 2026-11-29. They ship in small batches
 | 13 | Image queue with time remaining | ✅ v0.5.5 |
 | 14 | Read aloud with a voice per character | Planned |
 | 15 | Talk to type | Planned |
-| 16 | Always-on memory bar with "Free memory now" | Planned |
-| 17 | Downloads: pause, resume, queue, disk cleanup | Planned |
-| 18 | Model speed test and favorites | Planned |
+| 16 | Always-on memory bar with "Free memory now" | ✅ v0.5.6 |
+| 17 | Downloads: pause, resume, queue, disk cleanup | ✅ v0.5.6 |
+| 18 | Model speed test and favorites | ✅ v0.5.6 |
 | 19 | One-click backup and restore | Planned |
 | 20 | PIN lock and blur pictures | Planned |
 | 21 | Use Burrow from your phone on home Wi-Fi | Planned |
