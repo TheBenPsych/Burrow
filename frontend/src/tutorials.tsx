@@ -97,6 +97,21 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "🚚", title: "Move to a faster drive", text: "Under Storage, open \"How to move everything to a faster drive\" for the steps. An NVMe SSD is fastest." },
     ],
   },
+  {
+    id: "memory", title: "Memory and speed", about: "The memory bar, Free memory now, speed tests and favourites.", page: "models", steps: [
+      { icon: "📊", title: "The memory bar", text: "The box at the bottom of the sidebar shows your graphics card memory (VRAM) and normal memory (RAM). The coloured part is Burrow, grey is other apps." },
+      { icon: "🧹", title: "Free memory now", text: "Want to play a game? Press \"Free memory now\". Burrow unloads the chat model and the image engine so the game gets your whole PC. Load the model again when you're back." },
+      { icon: "⏱️", title: "Speed test", text: "In Models → My chat models, load a model and press \"Speed test\". It shows how many tokens (about ¾ of a word each) it writes per second. 8 or more is comfortable to read along." },
+      { icon: "⭐", title: "Favourites", text: "Press the star next to a model to put it at the top of every model menu." },
+    ],
+  },
+  {
+    id: "downloads", title: "Downloads and disk space", about: "Pause, resume and clean up.", page: "models", steps: [
+      { icon: "⏸️", title: "Pause and resume", text: "Downloads run one at a time. Press Pause to stop one for now (nothing is lost) and Resume to carry on. \"Pause all\" stops everything, handy if you need your internet." },
+      { icon: "🔢", title: "Waiting in line", text: "Waiting downloads show their place in line, and running ones show how long is left." },
+      { icon: "🗑️", title: "Disk cleanup", text: "Settings → Disk cleanup lists leftover pieces of cancelled downloads, and your models biggest first with when you last used them. Nothing is deleted until you press a button." },
+    ],
+  },
 ];
 
 const KEY = (id: string) => `burrow.tut.${id}`;

@@ -208,7 +208,7 @@ export function App() {
             ))}
           </div>
         </div>
-        <GpuMeter sys={sys} />
+        <GpuMeter sys={sys} refresh={refreshSys} />
         <div className="side-foot">
           <button className={"icon-btn" + (route.page === "settings" ? " on" : "")} title="Settings" aria-label="Settings" onClick={() => go("settings")}><IconCog /></button>
           <button className={"icon-btn" + (route.page === "help" ? " on" : "")} title="Help and guides" aria-label="Help and guides" onClick={() => go("help")}><IconHelp /></button>

@@ -40,6 +40,9 @@
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.
   Write in plain words and Burrow turns it into a prompt your image model understands. Pictures in the queue show
   the time left.
+- 📊 **Memory bar**: VRAM and RAM always on screen, with a **Free memory now** button for when you want to game.
+  Downloads can be paused and resumed, a disk cleanup page finds leftovers, and a speed test shows how fast each
+  chat model writes on your PC.
 - 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
 - 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
@@ -116,6 +119,10 @@ Burrow's **Settings → Civitai API key**.
 | Start Burrow | Double-click **Start Burrow.bat** |
 | Stop Burrow and free your GPU | Click **Shut down** at the bottom left (or double-click **Stop Burrow.bat**). Your chats and models are kept. |
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
+| Give a game your whole PC | Press **Free memory now** under the memory bar at the bottom of the sidebar |
+| Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
+| Free up disk space | Settings → **Disk cleanup** |
+| See how fast a chat model is | Models → My chat models → load it → **Speed test** |
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |

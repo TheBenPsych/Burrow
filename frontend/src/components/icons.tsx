@@ -46,3 +46,6 @@ export const IconHelp = P("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9a2.5 2.5 0
 export const IconLock = P("M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11");
 export const IconBook = P("M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5ZM4 19a2 2 0 0 1 2-2h13M8 7h7");
 export const IconKey = P("M14 10a4 4 0 1 0-3.5 4L4 20.5V22h3v-2h2v-2h2l1.5-1.5A4 4 0 0 0 14 10ZM15 9h.01");
+export const IconStar = P("M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z");
+export const IconPause = P("M8 5v14M16 5v14");
+export const IconGauge = P("M12 14l4-4M3.5 18a9 9 0 1 1 17 0");

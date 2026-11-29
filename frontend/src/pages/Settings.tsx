@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { InstalledModel, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 import { StorageCard } from "../components/StorageCard";
+import { CleanupCard } from "../components/CleanupCard";
 import { TutorialModal } from "../tutorials";
 import { THEMES, getBookText, getTheme, setBookText, setTheme } from "../theme";
 
@@ -106,6 +107,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               </ol></div>}
           </div>
           <StorageCard />
+          <CleanupCard />
           <div className="card">
             <h2>Artifacts and building</h2>
             <label className="toggle">

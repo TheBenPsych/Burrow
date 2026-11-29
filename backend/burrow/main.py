@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import cards, image_tools, story
+from . import cards, image_tools, story, upkeep
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -45,6 +45,7 @@ app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
 app.include_router(cards.router)
 app.include_router(story.router)
 app.include_router(image_tools.router)
+app.include_router(upkeep.router)
 
 
 @app.exception_handler(llm.LoadError)
@@ -1020,7 +1021,9 @@ class LoadIn(BaseModel):
 
 @app.post("/api/models/{mid}/load")
 async def load_model(mid: str, body: LoadIn) -> dict[str, Any]:
-    return await swapper.load_chat(mid, body.ctx, body.gpu_layers, body.force)
+    out = await swapper.load_chat(mid, body.ctx, body.gpu_layers, body.force)
+    upkeep.mark_used(mid)
+    return out
 
 
 @app.post("/api/models/unload")
@@ -1427,7 +1430,9 @@ async def start_image_job(j: ImageJobIn) -> dict[str, Any]:
         raise HTTPException(400, "Unknown sampler")
     if j.scheduler and j.scheduler not in families.SCHEDULERS + ["linear_quadratic", "kl_optimal"]:
         raise HTTPException(400, "Unknown scheduler")
-    return images.manager.start(cards.apply_locked_looks(j.model_dump()))
+    job = images.manager.start(cards.apply_locked_looks(j.model_dump()))
+    upkeep.mark_used(j.model_id)
+    return job
 
 
 @app.get("/api/images/jobs")

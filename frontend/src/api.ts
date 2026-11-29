@@ -49,7 +49,7 @@ export type ContextInfo = { ctx: number; ctx_source: "loaded" | "resting" | "def
   summary: string; auto_compact: boolean; think: boolean };
 export type FitLevel = "fits" | "tight" | "too_big" | "unknown";
 export type InstalledModel = { id: string; repo: string; name: string; files: string[]; size_bytes: number;
-  need_mb: number; fit: FitLevel; fit_text: string; loaded: boolean;
+  need_mb: number; fit: FitLevel; fit_text: string; loaded: boolean; meta?: ModelMeta;
   info: { architecture?: string; context_length?: number; layers?: number } };
 export type HubResult = { repo: string; author: string; name: string; downloads: number; likes: number;
   updated: string; gated: boolean; tags: string[] };
@@ -60,7 +60,15 @@ export type HubFile = { key: string; files: string[]; size_bytes: number; oids: 
 export type HubRepo = { repo: string; gated: boolean; license: string; tags: string[]; budget_mb: number;
   ctx: number; files: HubFile[] };
 export type Download = { id: string; model_id: string; repo: string; name: string; total: number; kind?: "llm" | "image";
-  downloaded: number; speed: number; state: "queued" | "downloading" | "done" | "error" | "cancelled"; error: string };
+  downloaded: number; speed: number; state: "queued" | "downloading" | "done" | "error" | "cancelled" | "paused"; error: string;
+  position?: number };
+export type SpeedTest = { tok_s: number; tokens: number; first_s: number; rating: string; ctx?: number; tested_at: number };
+export type ModelMeta = { favorite?: boolean; speed?: SpeedTest; last_used?: number; [k: string]: any };
+export type Leftover = { path: string; name: string; size_bytes: number; why: string };
+export type CleanupModel = { id: string; kind: string; name: string; size_bytes: number; last_used: number;
+  installed_at: number; idle_days: number; unused: boolean };
+export type CleanupInfo = { leftovers: Leftover[]; leftover_bytes: number; models: CleanupModel[]; unused_bytes: number; old_days: number };
+export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb: number; message: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
   artifacts: boolean; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
@@ -227,6 +235,15 @@ export const api = {
   cancelDownload: (id: string) => req("POST", `/api/downloads/${id}/cancel`),
   clearDownload: (id: string) => req("DELETE", `/api/downloads/${id}`),
   retryDownload: (id: string) => req("POST", `/api/downloads/${id}/retry`),
+  pauseDownload: (id: string) => req<Download>("POST", `/api/downloads/${id}/pause`),
+  resumeDownload: (id: string) => req<Download>("POST", `/api/downloads/${id}/resume`),
+  pauseAll: () => req<{ paused: number }>("POST", "/api/downloads/pause-all"),
+  resumeAll: () => req<{ resumed: number }>("POST", "/api/downloads/resume-all"),
+  cleanup: () => req<CleanupInfo>("GET", "/api/cleanup"),
+  cleanFiles: (paths: string[]) => req<{ removed: number; freed_bytes: number }>("POST", "/api/cleanup", { paths }),
+  freeMemory: () => req<FreeResult>("POST", "/api/memory/free"),
+  modelSpeed: (id: string) => req<SpeedTest>("POST", `/api/models/${id}/speed-test`),
+  favorite: (id: string, favorite: boolean) => req("PUT", `/api/models/${id}/favorite`, { favorite }),
 
   imageModels: () => req<ImageModel[]>("GET", "/api/image-models"),
   scanImageModels: () => req<{ added: number }>("POST", "/api/image-models/scan"),

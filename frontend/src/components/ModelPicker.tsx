@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB } from "../api";
+import { sortModels } from "../pages/Models";
 
 const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536];
 
@@ -15,7 +16,7 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
 
   useEffect(() => {
     api.models().then((m) => {
-      setModels(m);
+      setModels(sortModels(m));
       setPick((p) => p || llm?.model_id || m[0]?.id || "");
     }).catch(() => setModels([]));
     api.settings().then((s) => setCtx((c) => (llm?.ctx || s.default_ctx || c))).catch(() => {});
@@ -52,7 +53,7 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
     <div className="stack" style={{ gap: 6, alignItems: "flex-end" }}>
       <div className="picker">
         <select aria-label="Chat model" value={pick} onChange={(e) => setPick(e.target.value)} disabled={loading}>
-          {(models || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          {(models || []).map((m) => <option key={m.id} value={m.id}>{m.meta?.favorite ? "★ " : ""}{m.name}{m.meta?.speed ? ` · ${m.meta.speed.tok_s} tok/s` : ""}</option>)}
         </select>
         <select aria-label="Context size" value={ctx} onChange={(e) => setCtx(+e.target.value)} disabled={loading}
           title="How much of the conversation the model can remember at once. Bigger uses more VRAM.">

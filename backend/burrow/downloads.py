@@ -73,6 +73,9 @@ class DownloadManager:
         return any(not t.done() for t in self._tasks.values())
 
     def list(self) -> list[dict[str, Any]]:
+        pos = self.positions()
+        for j in self.jobs.values():
+            j["position"] = pos.get(j["id"], 0)
         return sorted(self.jobs.values(), key=lambda j: j["created_at"], reverse=True)
 
     def start(self, repo: str, key: str, files: list[str], size_bytes: int, oids: dict[str, str],
@@ -81,6 +84,8 @@ class DownloadManager:
         for j in self.jobs.values():
             if j["model_id"] == mid and j["state"] in ("queued", "downloading"):
                 return j
+            if j["model_id"] == mid and j["state"] == "paused":
+                return self._add(j)  # asking again carries on a paused download
         self._check_space(size_bytes)
         items = [{"url": hf_url(repo, f), "dest": f"{repo_dir(repo)}/{f}"} for f in files]
         return self._add({
@@ -96,6 +101,8 @@ class DownloadManager:
         for j in self.jobs.values():
             if j["model_id"] == model_id and j["state"] in ("queued", "downloading"):
                 return j
+            if j["model_id"] == model_id and j["state"] == "paused":
+                return self._add(j)
         self._check_space(size_bytes)
         return self._add({
             "id": model_id, "model_id": model_id, "repo": repo, "key": "", "quant": "", "kind": "image",
@@ -109,7 +116,7 @@ class DownloadManager:
             return
         free = shutil.disk_usage(config.MODELS_DIR).free
         pending = sum(max(j["total"] - j["downloaded"], 0) for j in self.jobs.values()
-                      if j["state"] in ("queued", "downloading"))
+                      if j["state"] in ("queued", "downloading", "paused"))
         if free - pending < size_bytes + 2 * 1024 ** 3:
             waiting = f" (downloads already waiting need {pending / 1024 ** 3:.1f} GB of it)" if pending else ""
             raise hf.HubError(
@@ -118,14 +125,15 @@ class DownloadManager:
             )
 
     def retry(self, job_id: str) -> dict[str, Any] | None:
-        """Start a failed or cancelled download again. Whatever was already downloaded is kept and reused."""
+        """Start a failed, cancelled or paused download again. Whatever was already downloaded is kept and reused."""
         job = self.jobs.get(job_id)
-        if not job or job["state"] not in ("error", "cancelled"):
+        if not job or job["state"] not in ("error", "cancelled", "paused"):
             return job
         return self._add(job)
 
-    def _add(self, job: dict[str, Any]) -> dict[str, Any]:
-        job.update(downloaded=0, speed=0.0, state="queued", error="", created_at=time.time())
+    def _add(self, job: dict[str, Any], keep_order: bool = False) -> dict[str, Any]:
+        job.update(downloaded=0, speed=0.0, state="queued", error="",
+                   created_at=job["created_at"] if keep_order and job.get("created_at") else time.time())
         mid = job["id"]
         self.jobs[mid] = job
         self._tasks[mid] = asyncio.create_task(self._run(job))
@@ -141,6 +149,44 @@ class DownloadManager:
         job["state"] = "cancelled"
         return True
 
+    def pause(self, job_id: str) -> dict[str, Any] | None:
+        """Stop a download for now but keep everything it fetched, so Resume carries on from there."""
+        job = self.jobs.get(job_id)
+        if not job or job["state"] not in ("queued", "downloading"):
+            return job
+        job["state"] = "paused"
+        job["speed"] = 0.0
+        task = self._tasks.get(job_id)
+        if task and not task.done():
+            task.cancel()
+        return job
+
+    def pause_all(self) -> int:
+        live = [j["id"] for j in self.jobs.values() if j["state"] in ("queued", "downloading")]
+        for jid in live:
+            self.pause(jid)
+        return len(live)
+
+    def resume_all(self) -> int:
+        paused = sorted((j for j in self.jobs.values() if j["state"] == "paused"), key=lambda j: j["created_at"])
+        for j in paused:
+            self._add(j, keep_order=True)
+        return len(paused)
+
+    def positions(self) -> dict[str, int]:
+        """Place in line for each waiting download (1 = next to start)."""
+        waiting = sorted((j for j in self.jobs.values() if j["state"] == "queued"), key=lambda j: j["created_at"])
+        return {j["id"]: i + 1 for i, j in enumerate(waiting)}
+
+    def active_files(self) -> set[Path]:
+        """Files that a queued, running or paused download still needs (their partial pieces must be kept)."""
+        out: set[Path] = set()
+        for j in self.jobs.values():
+            if j["state"] in ("queued", "downloading", "paused"):
+                root = config.LLM_DIR if j["kind"] == "llm" else INCOMING_DIR
+                out.update((root / i["dest"]).resolve() for i in j["items"])
+        return out
+
     def clear(self, job_id: str) -> None:
         job = self.jobs.get(job_id)
         if job and job["state"] not in ("queued", "downloading"):
@@ -150,7 +196,7 @@ class DownloadManager:
     async def _run(self, job: dict[str, Any]) -> None:
         try:
             async with self._sem:
-                if job["state"] == "cancelled":
+                if job["state"] in ("cancelled", "paused"):
                     return
                 job["state"] = "downloading"
                 root = config.LLM_DIR if job["kind"] == "llm" else INCOMING_DIR
@@ -171,7 +217,9 @@ class DownloadManager:
                 job["downloaded"] = job["total"] = size
                 job["state"] = "done"
         except asyncio.CancelledError:
-            job["state"] = "cancelled"
+            # A paused download stays paused; one already resumed (a newer task) is left alone.
+            if job["state"] != "paused" and self._tasks.get(job["id"]) is asyncio.current_task():
+                job["state"] = "cancelled"
         except OSError as e:
             job["state"] = "error"
             job["error"] = DISK_FULL if e.errno in (errno.ENOSPC, errno.EDQUOT) else f"Couldn't save the file: {e}"

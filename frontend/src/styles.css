@@ -563,3 +563,16 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px;
 .wardrobe { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .wardrobe-col { display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 700px) { .wardrobe { grid-template-columns: 1fr; } }
+
+/* ---------- batch 4: memory bar, downloads, cleanup, speed ---------- */
+.meter.ram .ours { background: color-mix(in srgb, var(--accent) 60%, var(--muted)); }
+.meter.ram .low { background: var(--warn); }
+.gpu .free-mem { width: 100%; justify-content: center; margin-top: 8px; }
+.dl-actions { display: flex; gap: 6px; align-items: center; }
+.fav-btn { color: var(--faint); }
+.fav-btn.on { color: var(--accent); }
+.speed-badge { font-variant-numeric: tabular-nums; }
+.clean-list .item { gap: 10px; }
+.clean-list .item input[type=checkbox] { width: 16px; height: 16px; }
+.progress.paused > div { background: var(--faint); }
+.fav-btn.on svg { fill: currentColor; }
