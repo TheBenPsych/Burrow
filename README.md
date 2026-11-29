@@ -143,6 +143,13 @@ Chats, characters, settings and downloaded models are stored inside Docker (in v
 `burrow-models`), which makes models load much faster than from a normal Windows folder. They survive restarts and
 updates. Nothing is ever uploaded anywhere.
 
+**Moving to a faster drive.** Everything Burrow keeps lives in Docker's disk, a single file Docker Desktop keeps on
+one of your drives (usually C:). **Settings → Storage** shows how fast it is (**Test speed**) and, under **How to move
+everything to a faster drive**, the steps to move it: shut down Burrow, then in Docker Desktop go to **Settings (gear)
+→ Resources → Advanced → Disk image location**, click **Browse**, pick an empty folder on your fastest drive (an NVMe
+SSD is best) and click **Apply & restart**. Wait until Docker says *Engine running*, then start Burrow again. Where the
+Burrow folder itself (with Start Burrow.bat) sits doesn't change speed.
+
 ## Fast model swaps
 
 Burrow lets one big model use the whole graphics card at a time and swaps them for you. To make swaps fast it keeps

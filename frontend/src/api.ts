@@ -15,6 +15,10 @@ export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatu
   ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
   warm: { enabled: boolean; image_parked: boolean; note: string;
     preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } } };
+export type StorageLocation = { key: string; name: string; what: string; path: string; fs: string; fast: boolean;
+  used_bytes: number; size_complete: boolean; free_bytes: number; total_bytes: number };
+export type StorageInfo = { locations: StorageLocation[]; one_disk: boolean };
+export type SpeedResult = { key: string; read_mb_s: number; write_mb_s: number; rating: string; load_17gb_s: number };
 export type LastSwap = { to: "chat" | "image"; seconds: number; warm: boolean; at: number;
   steps: { text: string; seconds: number }[] };
 export type LookRecipe = { model_id?: string; style?: string; negative?: string; seed?: number; width?: number;
@@ -244,6 +248,8 @@ export const api = {
   uploadStart: (data: string) => req<{ name: string }>("POST", "/api/images/upload", { data }),
   galleryAsStart: (id: string) => req<{ name: string }>("POST", `/api/images/${id}/as-start`),
   stopImageEngine: () => req("POST", "/api/images/stop-engine"),
+  storage: () => req<StorageInfo>("GET", "/api/storage"),
+  speedTest: (key: string) => req<SpeedResult>("POST", `/api/storage/${key}/speed-test`),
   prepareImages: (model_id?: string) => req<{ engine: string; preload: boolean }>("POST", "/api/images/prepare", { model_id }),
 };
 

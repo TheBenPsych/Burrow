@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, recommend, safetensors_info, updater, warm
+from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, recommend, safetensors_info, storage, updater, warm
 from . import cards
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -95,6 +95,26 @@ async def system() -> dict[str, Any]:
         "ram_floor_mb": config.RAM_FLOOR_MB,
         "disk": {"free": du.free, "total": du.total},
     }
+
+
+# ---------------- storage ----------------
+
+@app.get("/api/storage")
+async def storage_overview() -> dict[str, Any]:
+    return await asyncio.to_thread(storage.overview)
+
+
+@app.post("/api/storage/{key}/speed-test")
+async def storage_speed_test(key: str) -> dict[str, Any]:
+    if swapper.lock.locked() or images.manager.busy() or llm.manager.status()["state"] == "loading" \
+            or downloads.manager.busy():
+        raise HTTPException(409, "Burrow is busy loading a model, making pictures or downloading. Try again when "
+                                 "it's done, so the test doesn't slow anything down (or get slowed down itself).")
+    warm.preloader.cancel(wait=1)
+    try:
+        return await asyncio.to_thread(storage.speed_test, key)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 # ---------------- settings ----------------

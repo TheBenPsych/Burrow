@@ -5,10 +5,15 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 
 ## [0.5.2] – 2026-11-29 · Faster model swaps and a Storage page
 
-Switching between chatting and making pictures is much quicker now, and the bar at the top shows exactly how long each
-swap took. This update takes about 2 to 5 minutes. Your chats, projects and models are kept.
+Switching between chatting and making pictures is much quicker now, the bar at the top shows exactly how long each
+swap took, and a new Storage page shows where everything is kept and how fast it is. This update takes about 2 to 5
+minutes. Your chats, projects and models are kept.
 
 ### Additions
+- **Settings → Storage.** See where your models, pictures, and chats and settings are kept, how much room they use,
+  how much is free, and whether they're on fast storage. **Test speed** measures a drive in a few seconds and tells you
+  how long a 17 GB chat model would take to load from it. **How to move everything to a faster drive** gives you the
+  click-by-click steps to move Docker's disk (where all of Burrow's files live) to your fastest drive.
 - **Live swap timer.** The bar at the top counts the seconds while models swap, then shows "✓ Chat model ready in
   3.2 s" for a few seconds. Hover over it to see how long each step took.
 - **Settings → Fast model swapping**: switch "Keep models warm in RAM" on or off, see how much RAM Burrow can use, and

@@ -11,6 +11,7 @@ backend/burrow/      FastAPI app (Python 3.12)
   images.py          picture job queue, gallery saving, helper-file checks
   vram.py            automatic swapping between the chat model and the picture engine (+ the "activity" banner)
   warm.py            keeps models warm in RAM (parked image engine, preloading into the page cache, RAM floor checks)
+  storage.py         Settings → Storage: locations, drive type, sizes, speed test
   civitai.py         Civitai search / model info (API key only ever sent to Civitai's own host)
   safetensors_info.py reads .safetensors headers to tell checkpoints, diffusion models, LoRAs and helpers apart
   fit.py, gguf.py    VRAM estimates (reads GGUF metadata)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
+import { StorageCard } from "../components/StorageCard";
 import { THEMES, getBookText, getTheme, setBookText, setTheme } from "../theme";
 
 export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }: {
@@ -101,6 +102,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
                 <li>Double-click <b>Start Burrow.bat</b> as usual. This tip goes away once Burrow can use {ramGb(sys.ram.total_mb)} GB.</li>
               </ol></div>}
           </div>
+          <StorageCard />
           <div className="card">
             <h2>Long chats</h2>
             <label className="toggle">

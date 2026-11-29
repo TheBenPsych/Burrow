@@ -427,3 +427,21 @@ def test_image_options(client):
     assert "euler" in o["samplers"] and set(o["families"]) >= {"sd15", "sdxl", "flux", "chroma", "zimage"}
     assert o["helpers"]["clip_l"]["installed"] is True
     assert o["styles"]["anime"]["recommended"]["civitai_model"] == 1277670
+
+
+def test_storage_page(client, monkeypatch, tmp_path):
+    from burrow import config, storage
+    mounts = tmp_path / "mounts"
+    mounts.write_text(f"overlay / overlay rw 0 0\nC:\\134 {config.GALLERY_DIR} 9p rw 0 0\n")
+    monkeypatch.setattr(storage, "MOUNTS", str(mounts))
+    r = client.get("/api/storage").json()
+    locs = {loc["key"]: loc for loc in r["locations"]}
+    assert set(locs) == {"models", "pictures", "data"}
+    assert locs["models"]["fast"] and locs["models"]["fs"] == "overlay"
+    assert not locs["pictures"]["fast"] and locs["pictures"]["fs"] == "9p"
+    assert locs["models"]["free_bytes"] > 0 and locs["models"]["used_bytes"] >= 0
+    monkeypatch.setattr(storage, "TEST_MB", 8)
+    t = client.post("/api/storage/models/speed-test").json()
+    assert t["read_mb_s"] > 0 and t["write_mb_s"] > 0 and t["rating"]
+    assert not list(config.MODELS_DIR.glob(".burrow-speedtest-*"))
+    assert client.post("/api/storage/nope/speed-test").status_code == 400
