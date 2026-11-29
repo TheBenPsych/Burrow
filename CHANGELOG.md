@@ -3,6 +3,17 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.4] – 2026-11-29 · Faster training on big cards
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept. Don't update
+while a training is running: it would stop it.
+
+### Performance fixes
+- **Training is about a third faster when the graphics card has room.** On a 24 GB card the trainer was only using
+  about 10 GB, because a memory saver (gradient checkpointing) was always on. It trades speed for memory. Burrow now
+  switches it off when there's clearly room, and if the card still runs out, it starts again with the saver on by
+  itself, so you don't have to do anything.
+
 ## [0.7.3] – 2026-11-29 · Faster training, and train the person, not the outfit
 
 A training option for characters you'll want in other clothes. This update takes about 2 to 4 minutes. Your chats,

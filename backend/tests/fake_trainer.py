@@ -33,7 +33,7 @@ if fail == "crash":
     print("Traceback (most recent call last):\nModuleNotFoundError: No module named 'library'", flush=True)
     sys.exit(1)
 for i in range(1, steps + 1):
-    if fail == "oom" and i == 3:
+    if (fail == "oom" or (fail == "oom_fast" and "gradient_checkpointing" not in flags)) and i == 3:
         print("torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB", flush=True)
         sys.exit(1)
     left = int((steps - i) * max(delay, 0.01))

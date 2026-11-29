@@ -233,3 +233,26 @@ def test_length_follows_the_number_of_pictures():
     assert training.preset_steps("quick", 19, 2) == 475
     assert training.preset_steps("quick", 10, 4) == 300  # never too short
     assert training.preset_steps("thorough", 60, 1) == 4000  # never endless
+
+
+def test_fast_mode_falls_back_to_the_memory_saver(client, monkeypatch):
+    from burrow import gpu, training
+    ch, _ = _locked(client, "Speedy")
+    client.post(f"/api/characters/{ch['id']}/training/collect", json={"count": 10})
+    wait_state(client, ch["id"], ["picking"])
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "total_mb": 24576, "used_mb": 600})
+    monkeypatch.setenv("FAKE_TRAIN_FAIL", "oom_fast")
+    client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
+    s = wait_state(client, ch["id"], ["done", "error"])
+    assert s["state"] == "done", s
+    assert s["settings"]["fast"] is False
+    log = training.LOG_FILE.read_text()
+    assert "fast (no memory saver)" in log and "starting again with the memory saver" in log
+    seen = json.loads(open(os.environ["FAKE_TRAIN_SEEN"]).read())
+    assert "gradient_checkpointing" in seen["flags"]
+    # plenty of room and no trouble: trains without the memory saver
+    monkeypatch.setenv("FAKE_TRAIN_FAIL", "")
+    client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
+    s = wait_state(client, ch["id"], ["done", "error"])
+    assert s["state"] == "done" and s["settings"]["fast"] is True
+    assert "gradient_checkpointing" not in json.loads(open(os.environ["FAKE_TRAIN_SEEN"]).read())["flags"]
