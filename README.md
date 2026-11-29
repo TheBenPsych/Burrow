@@ -5,8 +5,8 @@
 **Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and make pictures
 (videos are coming), all in one simple app. No node graphs, no command lines, no cloud.
 
-> **Status:** Stage 2 of 7 is done: chat, characters, pictures with LoRAs, the model manager, automatic model
-> swapping and one-click updates. See [ROADMAP.md](ROADMAP.md).
+> **Status:** Stages 1 and 2 are done (chat, characters, pictures with LoRAs, the model manager, automatic model
+> swapping, one-click updates) and Stage 4 has begun: the AI can draw pictures right in the chat. See [ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -24,6 +24,8 @@
 - 🪟 **Artifacts and pick lists**: ask for a web page, small app, mockup, diagram, idea board or long document and it
   appears live in a panel beside the chat, with versions, Copy, Download and Open in tab. The AI can also offer choices
   as buttons you click. Burrow can switch to the recommended Coding model for these jobs and back (optional).
+- 🖼️ **Pictures in chat**: the AI draws scenes right in the story, by itself or when you ask, and characters with a
+  saved look keep looking the same. Press **Draw this** under any reply to picture that moment.
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
 - 📚 **Lore book, chapters and group scenes**: notes that only reach the AI when their keywords come up, numbered
   chapters with automatic recaps, and chats with several characters taking turns.
@@ -136,6 +138,7 @@ Burrow's **Settings → Civitai API key**.
 | Talk instead of typing | Settings → Voice → **Install** next to Talk to type, then press the microphone in the message box |
 | Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
 | See how fast a chat model is | Models → My chat models → load it → **Speed test** |
+| Have the AI draw pictures in a chat | Make sure **Pictures** under the message box is lit, then ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |

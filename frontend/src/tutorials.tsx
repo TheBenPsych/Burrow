@@ -24,11 +24,12 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
-    id: "chat", icon: "chat", title: "Chatting", about: "Sending, regenerating, Continue, Think and the memory ring.", page: "chat", steps: [
+    id: "chat", icon: "chat", title: "Chatting", about: "Sending, regenerating, Continue, Think, Pictures and the memory ring.", page: "chat", steps: [
       { icon: "keyboard", title: "Type and send", text: "Type in the box and press Enter. Shift+Enter makes a new line." },
       { icon: "refresh", title: "Don't like a reply?", text: "Hover a reply and press the circle arrow to write a new one. Arrows under it switch between versions." },
       { icon: "play", title: "Cut off?", text: "If a long reply stops mid-sentence, press Continue and it carries on." },
       { icon: "bulb", title: "Think", text: "Think makes the AI plan before writing. Slower but more careful. It's off for Storyteller chats by default." },
+      { icon: "image", title: "Pictures", text: "When Pictures under the box is lit, the AI can draw scenes. Ask \"show me…\" or \"draw…\", or press the picture button under any reply to draw that moment." },
       { icon: "ring", title: "The memory ring", text: "The ring shows how full the AI's memory is. When it fills up, Burrow summarizes older messages by itself so the story can go on." },
     ],
   },

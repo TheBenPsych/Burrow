@@ -3,7 +3,8 @@ import { Character, ContextInfo, Conversation, Message, Project, SystemInfo, Ver
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer } from "../components/Composer";
-import { ReplyBody } from "../components/ReplyBody";
+import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
+import { ChatPicture, ChatPictures, PENDING } from "../pictures";
 import { TutorialModal, seen } from "../tutorials";
 import { ContextMeter } from "../components/ContextMeter";
 import { DirectorBox, DirectorPill } from "../components/DirectorNote";
@@ -11,7 +12,7 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { Markdown } from "../components/Markdown";
@@ -24,6 +25,9 @@ type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: nu
 
 /** A first message typed on the home screen or a project page, sent as soon as the new chat opens. */
 export const pendingFirst = new Map<string, string>();
+
+const PICTURES_NOTE = "Pictures is on: the AI can draw scenes right in the chat, by itself at big moments or whenever you " +
+  "ask (\"show me…\", \"draw…\"). Pictures are made after the reply is written. Characters with a saved look keep their look.";
 
 const THINK_NOTE = "Think first is on: the AI plans before it writes. Replies start slower (often 20 to 60 seconds) and the " +
   "thinking counts toward the reply length, so long stories may need Continue. Plots and logic stay more careful.";
@@ -106,6 +110,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [words, setWords] = useState(0);
   const [art, setArt] = useState<{ id: string; index: number | null } | null>(null);
   const [tut, setTut] = useState(false);
+  const [pics, setPics] = useState<ChatPictures | null>(null);
+  const [picNote, setPicNote] = useState(false);
   const artClosed = useRef(false);
   const autoKey = useRef("");  // closed by hand during this reply: don't pop it open again
   const abortRef = useRef<(() => void) | undefined>(undefined);
@@ -125,7 +131,17 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setFactsOpen(false); setFactsLater(false); setWords(0); setArt(null);
     api.conversation(convId).then(setConv).catch((e) => setError(e.message));
     refreshCtx();
+    setPics(null); setPicNote(false);
+    api.chatPictures(convId).then(setPics).catch(() => {});
   }, [convId, refreshCtx]);
+  const refreshPics = useCallback(() => { api.chatPictures(convId).then(setPics).catch(() => {}); }, [convId]);
+  // While pictures are being drawn, follow their progress.
+  const picsPending = !!pics?.items.some((p) => PENDING.includes(p.state));
+  useEffect(() => {
+    if (!picsPending) return;
+    const t = setInterval(refreshPics, 1500);
+    return () => clearInterval(t);
+  }, [picsPending, refreshPics]);
   useEffect(() => { refreshCtx(); }, [sys?.llm.ctx, sys?.llm.state, refreshCtx]);
   useEffect(() => {
     if (conv?.project_id) api.project(conv.project_id).then(setProject).catch(() => setProject(null));
@@ -165,6 +181,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       else if (ev.type === "content") setLive((l) => l && { ...l, content: l.content + ev.text, thinkEnd: l.thinkStart && !l.thinkEnd ? Date.now() : l.thinkEnd });
       else if (ev.type === "reasoning") setLive((l) => l && { ...l, reasoning: l.reasoning + ev.text, thinkStart: l.thinkStart ?? Date.now() });
       else if (ev.type === "step") setLive((l) => l && { ...l, steps: [...l.steps.filter((x) => x.id !== ev.id), { id: ev.id, text: ev.text, state: ev.state }] });
+      else if (ev.type === "pictures") refreshPics();
       else if (ev.type === "error") setError(ev.detail);
     });
     abortRef.current = s.abort;
@@ -180,6 +197,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       setLive(null);
       setContId(null);
       refreshCtx();
+      refreshPics();
       onConvsChanged();
       refreshSys();
     });
@@ -304,6 +322,38 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     refreshCtx();
   };
 
+  const picturesOn = !!pics?.on && !!pics.model;
+  const togglePictures = async () => {
+    if (!conv) return;
+    if (!pics?.model) { setPicNote(true); return; }
+    const on = !pics.on;
+    const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, pictures: on } });
+    setConv({ ...conv, ...c, messages: conv.messages });
+    setPics({ ...pics, on });
+    setPicNote(on);
+    refreshCtx();
+  };
+  const pickPictureModel = async (id: string) => {
+    if (!conv) return;
+    const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, picture_model: id || undefined } });
+    setConv({ ...conv, ...c, messages: conv.messages });
+    refreshPics();
+  };
+  const drawThis = async (m: Message) => {
+    if (!conv) return;
+    setError("");
+    try {
+      const p = await api.drawThis(conv.id, m.id);
+      setPics((x) => x && { ...x, items: [...x.items, p] });
+      refreshPics();
+    } catch (e) { setError((e as Error).message); }
+  };
+  const picHandlers: PictureHandlers = {
+    onRedo: async (p: ChatPicture) => { try { await api.redoPicture(p.id); } catch (e) { setError((e as Error).message); } refreshPics(); },
+    onCancel: async (p: ChatPicture) => { await api.cancelPicture(p.id).catch(() => {}); refreshPics(); },
+    onGoImages: () => go("models", "get-image"),
+  };
+
   const picker = <ModelPicker sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />;
 
   if (!conv) {
@@ -364,7 +414,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   editing={editing === m.id} onEdit={() => setEditing(m.id)} onCancelEdit={() => setEditing(null)}
                   onSaveEdit={(t) => (m.role === "user" ? resendEdited(m, t) : saveAssistantEdit(m, t))}
                   onRegenerate={m.id === lastAssistant?.id && msgs[msgs.length - 1]?.id === m.id && !streaming ? regenerate : undefined}
-                  onDelete={streaming ? undefined : () => deleteFrom(m)} />
+                  onDelete={streaming ? undefined : () => deleteFrom(m)}
+                  pictures={pics?.items.filter((p) => p.message_id === m.id)} picHandlers={picHandlers}
+                  onDraw={m.role === "assistant" && !streaming ? () => drawThis(m) : undefined} />
                 {conv.summary_upto === m.id && conv.summary && (
                   <div className="fold-line" title="The AI now reads a summary of everything above instead of the full text">
                     <span>Everything above is summarized for the AI</span></div>
@@ -410,6 +462,20 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             <button className="btn small" disabled={!ready} onClick={letSpeak} title="Let the next character talk without you writing anything">Let them talk</button></div>}
           {directorOpen && <DirectorBox conv={conv} onClose={() => setDirectorOpen(false)}
             onSaved={(c) => { setConv({ ...conv, ...c, messages: conv.messages }); refreshCtx(); }} />}
+          {picNote && (
+            <div className="think-note"><IconImage className="ico" />
+              {pics?.model ? (
+                <span>{PICTURES_NOTE} Picture model:{" "}
+                  <select value={pics.chosen} onChange={(e) => pickPictureModel(e.target.value)} style={{ width: "auto", display: "inline-block" }}>
+                    <option value="">Automatic ({pics.model.name})</option>
+                    {pics.models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select></span>
+              ) : (
+                <span>To draw pictures in chat you need an image model first.{" "}
+                  <button className="linkish" onClick={() => go("models", "get-image")}>Get one in Image models</button></span>
+              )}
+              <button className="icon-btn" onClick={() => setPicNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
+          )}
           {thinkNote && (
             <div className="think-note"><IconBulb className="ico" /><span>{THINK_NOTE}</span>
               <button className="icon-btn" onClick={() => setThinkNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
@@ -421,6 +487,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 title={think ? "Think first: ON. The AI plans before it writes (slower, more careful). Click to turn off."
                   : "Think first: OFF. Faster replies. Click to turn on (slower, more careful)."}>
                 <IconBulb className="ico" /> Think</button>
+              <button className={"pill" + (picturesOn ? " on" : "")} onClick={togglePictures} aria-pressed={picturesOn}
+                title={!pics?.model ? "Pictures: no image model yet. Click to see how to get one."
+                  : picturesOn ? `Pictures: ON. The AI can draw scenes in this chat (with ${pics.model.name}). Click to turn off.`
+                  : "Pictures: OFF. The AI only writes text. Click to let it draw scenes."}>
+                <IconImage className="ico" /> Pictures</button>
               <GroupPill conv={conv} open={groupOpen} onToggle={() => setGroupOpen(!groupOpen)} />
               <DirectorPill conv={conv} open={directorOpen} onToggle={() => setDirectorOpen(!directorOpen)} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
@@ -449,7 +520,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 }
 
 function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
-  versionOf, onOpen, onPick, openId }: {
+  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw }: {
+  pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void;
   m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
   versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
   onPick?: (t: string) => void; openId?: string | null;
@@ -477,7 +549,8 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
           <>
             {m.reasoning && <details className="think"><summary>Thought process</summary><div>{m.reasoning}</div></details>}
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
-              versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId} />
+              versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId}
+              pictures={pictures} picHandlers={picHandlers} />
             {m.truncated && onContinue ? (
               <div className="row" style={{ marginTop: 10 }}>
                 <span className="hint">This reply hit the length limit.</span>
@@ -492,6 +565,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {!isUser && <SpeakButton id={m.id} text={m.content} characterId={voiceChar} />}
             <button className="icon-btn" title="Copy" onClick={() => navigator.clipboard?.writeText(m.content)}><IconCopy /></button>
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
+            {onDraw && <button className="icon-btn" title="Draw this: make a picture of this part of the story" onClick={onDraw}><IconImage /></button>}
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}
             {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}
             {onDelete && <button className="icon-btn" title="Delete this and everything after it" onClick={onDelete}><IconTrash /></button>}

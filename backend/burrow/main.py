@@ -6,6 +6,7 @@ import asyncio
 import base64
 import binascii
 import json
+import re
 import shutil
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -18,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import backup, cards, diag, image_tools, lock, phone, story, upkeep, voice
+from . import backup, cards, diag, image_tools, lock, phone, pictures, story, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -54,6 +55,7 @@ app.include_router(phone.router)
 app.include_router(backup.router)
 app.include_router(diag.router)
 app.include_router(voice.router)
+app.include_router(pictures.router)
 app.middleware("http")(lock.middleware)
 
 
@@ -141,6 +143,7 @@ class SettingsIn(BaseModel):
     auto_compact: bool | None = None
     keep_warm: bool | None = None
     artifacts: bool | None = None
+    pictures: bool | None = None
     job_switch: bool | None = None
     builder_model: str | None = Field(None, max_length=300)
     default_ctx: int | None = Field(None, ge=512, le=262144)
@@ -164,6 +167,7 @@ def _settings() -> dict[str, Any]:
         "auto_compact": bool(db.get_setting("auto_compact", True)),
         "keep_warm": bool(db.get_setting("keep_warm", True)),
         "artifacts": bool(db.get_setting("artifacts", True)),
+        "pictures": bool(db.get_setting("pictures", True)),
         "job_switch": bool(db.get_setting("job_switch", True)),
         "builder_model": db.get_setting("builder_model", "auto") or "auto",
         "builder_auto": _builder_auto(),
@@ -205,6 +209,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             warm.preloader.cancel(wait=0)
     if s.artifacts is not None:
         db.set_setting("artifacts", s.artifacts)
+    if s.pictures is not None:
+        db.set_setting("pictures", s.pictures)
     if s.job_switch is not None:
         db.set_setting("job_switch", s.job_switch)
         if not s.job_switch:
@@ -673,11 +679,25 @@ def _words(text: str) -> int:
     return len(re.findall(r"[\w'’-]+", text))
 
 
+def _export_pictures(m: dict[str, Any], cid: str, fmt: str) -> str:
+    """Picture tags in an exported reply: the finished pictures in the book page, nothing in Markdown / text."""
+    if "<picture" not in m["content"] or m["role"] != "assistant":
+        return m["content"]
+    done = {p["idx"]: p["image_ids"] for p in pictures.list_for(cid) if p["message_id"] == m["id"] and p["state"] == "done"}
+    n = iter(range(10_000))
+
+    def put(_: Any) -> str:
+        ids = done.get(next(n)) or []
+        return "".join(f"\n\n@@PIC:{i}@@\n\n" for i in ids) if fmt == "html" else ""
+    return re.sub(r"\n{3,}", "\n\n", pictures.TAG_RE.sub(put, m["content"])).strip()
+
+
 def _export_body(convs: list[dict[str, Any]], mode: str, fmt: str, title: str, chapters_on: bool) -> str:
     import html as _html
     chapters = []
     for conv in convs:
         msgs = [m for m in db.list_messages(conv["id"]) if m["role"] in ("user", "assistant") and m["content"].strip()]
+        msgs = [{**m, "content": _export_pictures(m, conv["id"], fmt)} for m in msgs]
         ai = _ai_name(conv)
         if mode == "story":
             parts = [m["content"].strip() for m in msgs if m["role"] == "assistant"]
@@ -692,7 +712,9 @@ def _export_body(convs: list[dict[str, Any]], mode: str, fmt: str, title: str, c
         for name, parts in chapters:
             if not single:
                 body.append(f"<h2>{_html.escape(name)}</h2>")
-            body.extend(to_html(p) for p in parts)
+            body.extend(re.sub(r"<p>@@PIC:([0-9a-f]+)@@</p>",
+                               lambda m: f'<p class="pic"><img src="/api/images/{m.group(1)}/file" alt=""></p>', to_html(p))
+                        for p in parts)
         return EXPORT_HTML.replace("{title}", _html.escape(title)).replace("{body}", "\n".join(body))
     out = [title if fmt == "txt" else f"# {title}", ""]
     for name, parts in chapters:
@@ -707,7 +729,7 @@ EXPORT_HTML = """<!doctype html><html><head><meta charset="utf-8"><title>{title}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{max-width:40em;margin:3em auto;padding:0 1.2em;font:19px/1.7 Georgia,'Times New Roman',serif;color:#222;background:#fdfbf7}
 h1{font-weight:normal;text-align:center;margin-bottom:2em}h2{font-weight:normal;margin-top:3em;page-break-before:always}
-p{margin:0 0 1em;text-align:justify}blockquote{color:#555;border-left:3px solid #ccc;margin-left:0;padding-left:1em}
+p{margin:0 0 1em;text-align:justify}p.pic{text-align:center}p.pic img{max-width:100%;border-radius:6px}blockquote{color:#555;border-left:3px solid #ccc;margin-left:0;padding-left:1em}
 @media print{body{background:none;margin:0 auto}}</style></head>
 <body><h1>{title}</h1>
 {body}
@@ -940,6 +962,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     continue
                 yield _sse(ev)
             msg = save()
+            if pictures.setting_on(conv):  # draw the reply's <picture> tags now that the writing is done
+                pics = pictures.start_for_message(conv, msg or (db.get_message(cont_msg["id"]) if cont_msg else None))
+                if pics:
+                    yield _sse({"type": "pictures", "items": pics})
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
         except llm.LoadError as e:
             save()

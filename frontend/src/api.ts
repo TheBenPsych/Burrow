@@ -1,3 +1,4 @@
+import type { ChatPicture, ChatPictures } from "./pictures";
 export type Gpu = {
   available: boolean; reason?: string; name?: string;
   total_mb?: number; used_mb?: number; free_mb?: number; util_pct?: number; temp_c?: number;
@@ -72,7 +73,7 @@ export type CleanupInfo = { leftovers: Leftover[]; leftover_bytes: number; model
 export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb: number; message: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-  artifacts: boolean; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
+  artifacts: boolean; pictures: boolean; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
@@ -186,7 +187,7 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-    artifacts: boolean; job_switch: boolean; builder_model: string }>) =>
+    artifacts: boolean; pictures: boolean; job_switch: boolean; builder_model: string }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
 
@@ -230,6 +231,11 @@ export const api = {
     req<{ messages: Message[] }>("PATCH", `/api/conversations/${cid}/messages/${mid}`, { content }),
 
   context: (cid: string) => req<ContextInfo>("GET", `/api/conversations/${cid}/context`),
+  chatPictures: (cid: string) => req<ChatPictures>("GET", `/api/conversations/${cid}/pictures`),
+  drawThis: (cid: string, mid: string, prompt = "") =>
+    req<ChatPicture>("POST", `/api/conversations/${cid}/messages/${mid}/draw`, { prompt }),
+  redoPicture: (pid: string) => req<ChatPicture>("POST", `/api/pictures/${pid}/redo`),
+  cancelPicture: (pid: string) => req<{ ok: boolean }>("POST", `/api/pictures/${pid}/cancel`),
   compact: (cid: string) => req<ContextInfo & { folded: number }>("POST", `/api/conversations/${cid}/compact`),
   saveSummary: (cid: string, summary: string) => req<ContextInfo>("PUT", `/api/conversations/${cid}/summary`, { summary }),
   summaryToProject: (cid: string) => req<ProjectNote>("POST", `/api/conversations/${cid}/summary-to-project`),
@@ -338,6 +344,7 @@ export type ChatEvent =
   | { type: "done"; message: Message | null; truncated?: boolean }
   | { type: "status"; text: string }
   | { type: "step"; id: string; text: string; state: "active" | "done" | "error" }
+  | { type: "pictures"; items: ChatPicture[] }
   | { type: "error"; detail: string };
 
 /** Stream a chat reply. Call the returned abort() to stop early. */
