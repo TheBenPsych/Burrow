@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Character, Conversation, api } from "../api";
 import { IconUsers, IconX } from "./icons";
+import { Glyph } from "./glyphs";
 
 /** Group scenes: several characters in one chat. You choose who answers next, or leave it on Auto. */
 export const groupIds = (conv: Conversation | null): string[] =>
@@ -36,7 +37,7 @@ export function GroupPicker({ conv, chars, onSaved, onClose }: {
         <div className="chip-row">
           {chars.map((c) => (
             <button key={c.id} className={"chip" + (ids.includes(c.id) ? " on" : "")} onClick={() => toggle(c.id)}>
-              {c.avatar} {c.name}</button>
+              <Glyph v={c.avatar} label={c.name} /> {c.name}</button>
           ))}
         </div>
         <div className="row" style={{ marginTop: 6 }}>
@@ -56,7 +57,7 @@ export function NextSpeaker({ members, value, onChange }: { members: Character[]
       <span className="faint small">Who answers:</span>
       <button className={"chip" + (value === "" ? " on" : "")} onClick={() => onChange("")} title="Burrow picks: whoever you named, or the next in turn">Auto</button>
       {members.map((m) => (
-        <button key={m.id} className={"chip" + (value === m.id ? " on" : "")} onClick={() => onChange(m.id)}>{m.avatar} {m.name}</button>
+        <button key={m.id} className={"chip" + (value === m.id ? " on" : "")} onClick={() => onChange(m.id)}><Glyph v={m.avatar} label={m.name} /> {m.name}</button>
       ))}
     </div>
   );

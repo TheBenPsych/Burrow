@@ -3,6 +3,7 @@ import {
   CivitaiModel, HfImageRepo, HfImageResult, ImageModel, ImageOptions, ModelUpdate, api, fmtBytes, fmtGB, fmtNum,
 } from "../api";
 import { IconDownload, IconHeart, IconRefresh, IconTrash } from "../components/icons";
+import { GlyphSvg } from "../components/glyphs";
 import { Modal } from "../components/Modal";
 import { ErrorNote } from "../components/CopyForClaude";
 
@@ -32,7 +33,7 @@ export function ImageInstalled({ reloadKey, onGet, onStarted }: { reloadKey: num
 
   if (!models) return <div className="muted">Loading…</div>;
   if (!models.length) {
-    return <div className="empty"><div className="big">🎨</div>No image models yet.
+    return <div className="empty"><div className="big"><GlyphSvg name="palette" /></div>No image models yet.
       <div style={{ marginTop: 14 }}><button className="btn primary" onClick={onGet}>Find an image model</button></div></div>;
   }
   const groups: [string, ImageModel[]][] = [
@@ -216,7 +217,7 @@ function CivitaiModal({ m, adult, onClose, onStarted }: { m: CivitaiModel; adult
     <Modal title={m.name} onClose={onClose}>
       <div className="stack">
         <div className="row wrap" style={{ gap: 6 }}>
-          <a href={`https://civitai.com/models/${m.id}`} target="_blank" rel="noreferrer">View on Civitai ↗</a>
+          <a href={`https://civitai.com/models/${m.id}`} target="_blank" rel="noreferrer" className="ext-link">View on Civitai <GlyphSvg name="external" /></a>
           <span className="badge">{m.type === "lora" ? "LoRA" : "Model"}</span>
           {m.creator && <span className="badge">by {m.creator}</span>}
           {m.nsfw && <span className="badge tight">Adult content</span>}
@@ -254,7 +255,7 @@ function HfImageModal({ repo, onClose, onStarted }: { repo: string; onClose: () 
     <Modal title={repo.split("/")[1] ?? repo} onClose={onClose}>
       <div className="stack">
         <div className="row wrap" style={{ gap: 6 }}>
-          <a href={`https://huggingface.co/${repo}`} target="_blank" rel="noreferrer">View on Hugging Face ↗</a>
+          <a href={`https://huggingface.co/${repo}`} target="_blank" rel="noreferrer" className="ext-link">View on Hugging Face <GlyphSvg name="external" /></a>
           {data?.license && <span className="badge">License: {data.license}</span>}
           {data?.gated && <span className="badge tight">Login needed</span>}
         </div>

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { MODE_TEXT, RecInstallResult, RecOverview, RecProject, SLOT_LABEL, recApi } from "../recommend";
 import "../setups.css";
 import { ErrorNote } from "./CopyForClaude";
+import { Glyph } from "./glyphs";
+import { IconCheck, IconDownload, IconX } from "./icons";
 
 const FIT_TEXT: Record<string, string> = {
   fits: "Fits your card", tight: "Fits (just)", too_big: "Too big for your card", unknown: "", soon: "Coming in Stage 5",
@@ -33,7 +35,7 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
   return (
     <div className={"card setup-card" + (startHere ? " start-here" : "")}>
       <div className="setup-head">
-        <span className="setup-icon" aria-hidden>{project.icon}</span>
+        <span className="setup-icon" aria-hidden><Glyph v={project.icon} fallback="sparkles" /></span>
         <div className="grow">
           <h2>{project.label}
             {startHere && <span className="badge accent">Start here</span>}
@@ -54,7 +56,7 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
               {!p.soon && <span className="badge">{p.size_gb.toFixed(1)} GB</span>}
               {FIT_TEXT[p.fit] && <span className={"badge " + p.fit}>
                 {s.own_card || p.fit === "soon" ? FIT_TEXT[p.fit] : FIT_TEXT[p.fit].replace("your card", "this size")}</span>}
-              {p.installed && <span className="badge fits">✓ Downloaded</span>}
+              {p.installed && <span className="badge fits"><IconCheck className="ico" /> Downloaded</span>}
             </div>
             <div className="sub">{p.why}</div>
           </div>
@@ -78,10 +80,10 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
         <div className={"notice" + (result.results.some((r) => r.state === "error") ? " warn" : "")}>
           {result.results.map((r) => (
             <div key={r.slot}>
-              {r.state === "started" && `⬇ ${r.name}: downloading. Watch it on the Models page.`}
-              {r.state === "installed" && `✓ ${r.name}: already downloaded.`}
+              {r.state === "started" && <><IconDownload className="ico" /> {r.name}: downloading. Watch it on the Models page.</>}
+              {r.state === "installed" && <><IconCheck className="ico" /> {r.name}: already downloaded.</>}
               {r.state === "soon" && `${r.name}: arrives with video in Stage 5.`}
-              {r.state === "error" && `✗ ${r.name}: ${r.error}`}
+              {r.state === "error" && <><IconX className="ico" /> {r.name}: {r.error}</>}
             </div>
           ))}
         </div>
@@ -107,7 +109,7 @@ export function RecommendedSetup({ defaultProject = "allround" }: { defaultProje
         <div className="row wrap" style={{ gap: 6, margin: "10px 0" }}>
           {data.projects.filter((p) => !p.soon).map((p) => (
             <button key={p.id} type="button" className={"btn small" + (p.id === project.id ? " primary" : " ghost")}
-              onClick={() => setPick(p.id)}>{p.icon} {p.label}</button>
+              onClick={() => setPick(p.id)}><Glyph v={p.icon} fallback="sparkles" /> {p.label}</button>
           ))}
         </div>
         <SetupCard project={project} />

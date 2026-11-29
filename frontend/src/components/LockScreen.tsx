@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { Logo } from "./icons";
+import { IconSend, Logo } from "./icons";
+import { GlyphSvg } from "./glyphs";
 
 /** Shown when a PIN is set and this browser hasn't typed it yet (or pressed Lock). */
 export function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
@@ -28,9 +29,9 @@ export function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
           value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))} aria-label="PIN" disabled={busy} />
         <div className="pin-pad">
           {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => <button type="button" key={d} onClick={() => press(d)}>{d}</button>)}
-          <button type="button" onClick={() => setPin((p) => p.slice(0, -1))} aria-label="Delete">⌫</button>
+          <button type="button" onClick={() => setPin((p) => p.slice(0, -1))} aria-label="Delete"><GlyphSvg name="backspace" /></button>
           <button type="button" onClick={() => press("0")}>0</button>
-          <button type="submit" className="go" disabled={busy || pin.length < 4} aria-label="Open">→</button>
+          <button type="submit" className="go" disabled={busy || pin.length < 4} aria-label="Open"><IconSend /></button>
         </div>
         <label className="toggle" style={{ justifyContent: "center" }}>
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />

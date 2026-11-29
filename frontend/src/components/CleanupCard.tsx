@@ -32,7 +32,7 @@ export function CleanupCard() {
       <p className="hint" style={{ marginTop: 0 }}>Free up space. Burrow never deletes anything here unless you press a button.</p>
       {!info ? <div className="muted">Checking…</div> : <>
         <h3 style={{ margin: "6px 0" }}>Leftover pieces</h3>
-        {info.leftovers.length === 0 ? <div className="hint">Nothing left over. 👍</div> : <>
+        {info.leftovers.length === 0 ? <div className="hint">Nothing left over.</div> : <>
           <p className="hint">Pieces of downloads that were cancelled or failed. Downloads that are paused or still running are never listed here.</p>
           <div className="list clean-list">
             {info.leftovers.map((f) => (

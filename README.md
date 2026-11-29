@@ -53,7 +53,8 @@
   model, style, LoRAs and settings so they keep looking the same.
 - 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
   and shows each step at the top of the screen.
-- 🌗 **Six color schemes**, light and dark, in a calm, modern layout. Change it any time in **Settings → Appearance**.
+- 🌗 **Six color schemes**, light and dark, in a calm, modern layout, with Burrow's own line-drawn icons (no emoji) that
+  take on each scheme's colour. Change it any time in **Settings → Appearance**.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.
 

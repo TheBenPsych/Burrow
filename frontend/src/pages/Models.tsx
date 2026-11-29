@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, HubRepo, HubResult, InstalledModel, ModelUpdate, SystemInfo, api, fmtBytes, fmtGB, fmtNum } from "../api";
 import { ImageBrowse, ImageInstalled } from "./ImageModels";
-import { IconDownload, IconGauge, IconHeart, IconPause, IconPlay, IconRefresh, IconStar, IconTrash, IconX } from "../components/icons";
+import { IconCheck, IconDownload, IconGauge, IconHeart, IconImage, IconPause, IconPlay, IconRefresh, IconStar, IconTrash, IconX } from "../components/icons";
+import { GlyphSvg } from "../components/glyphs";
 import { Modal } from "../components/Modal";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
@@ -94,7 +95,7 @@ function Downloads({ dls, onChange }: { dls: Download[]; onChange: () => void })
                   {d.state === "downloading" && `${fmtBytes(d.downloaded)} of ${fmtBytes(d.total)} · ${fmtBytes(d.speed)}/s${left ? ` · ${fmtLeft(left)} left` : ""}`}
                   {d.state === "queued" && (d.position && d.position > 1 ? `Waiting · #${d.position} in line` : "Starting next…")}
                   {d.state === "paused" && `Paused · ${fmtBytes(d.total)}`}
-                  {d.state === "done" && "✓ Installed"}
+                  {d.state === "done" && <><IconCheck className="ico" /> Installed</>}
                   {d.state === "cancelled" && "Cancelled"}
                   {d.state === "error" && "Failed"}
                 </span></div>
@@ -133,7 +134,7 @@ export function sortModels<T extends { meta?: { favorite?: boolean } }>(list: T[
 
 function FitBadge({ fit, text, need }: { fit: string; text: string; need: number }) {
   return <span className={"badge " + fit} title={text}>
-    {fit === "fits" ? "✓" : fit === "tight" ? "!" : fit === "too_big" ? "✕" : "?"} {fmtGB(need)} VRAM</span>;
+    {fit === "fits" ? <IconCheck className="ico" /> : fit === "too_big" ? <IconX className="ico" /> : <GlyphSvg name={fit === "tight" ? "bolt" : "help"} />} {fmtGB(need)} VRAM</span>;
 }
 
 function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
@@ -148,7 +149,7 @@ function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
 
   if (!models) return <div className="muted">Loading…</div>;
   if (!models.length) {
-    return <div className="empty"><div className="big">📦</div>No models yet.
+    return <div className="empty"><div className="big"><GlyphSvg name="box" /></div>No models yet.
       <div style={{ marginTop: 14 }}><button className="btn primary" onClick={onGet}>Find a chat model</button></div></div>;
   }
   const check = async () => {
@@ -201,7 +202,7 @@ function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
                   setErr(""); try { await api.updateChatModel(m.id); onStarted(); reload(); refreshSys(); } catch (e) { setErr((e as Error).message); }
                 }}>Update</button></>}
               {upd && !upd.update && !upd.error && <span className="badge">Up to date</span>}
-              {loaded ? <span className="badge fits">● Loaded</span>
+              {loaded ? <span className="badge fits"><span className="dot" />Loaded</span>
                 : <button className="btn small" disabled={!!busy} onClick={() => load(m)}>{busy === m.id ? <><span className="spinner" /> Loading…</> : "Load"}</button>}
               <button className="icon-btn" title="Delete" onClick={() => setConfirm(m)}><IconTrash /></button>
             </div>
@@ -283,12 +284,12 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
     <Modal title={repo.split("/")[1] ?? repo} onClose={onClose}>
       <div className="stack">
         <div className="row wrap" style={{ gap: 6 }}>
-          <a href={`https://huggingface.co/${repo}`} target="_blank" rel="noreferrer">View on Hugging Face ↗</a>
+          <a href={`https://huggingface.co/${repo}`} target="_blank" rel="noreferrer" className="ext-link">View on Hugging Face <GlyphSvg name="external" /></a>
           {data?.license && <span className="badge">License: {data.license}</span>}
           {data?.gated && <span className="badge tight">Login needed</span>}
         </div>
         <div className="hint">Each file is the same model at a different quality. Bigger = smarter but uses more VRAM.
-          Q4_K_M is the usual sweet spot. ⭐ marks the best pick for your GPU (at 8k memory), and 🖼 means it
+          Q4_K_M is the usual sweet spot. <IconStar className="ico inline filled" /> marks the best pick for your GPU (at 8k memory), and <IconImage className="ico inline" /> means it
           leaves room to run an image model at the same time (for story mode).</div>
         {err && <ErrorNote>{err}</ErrorNote>}
         {!data && !err && <div className="muted"><span className="spinner" /> Loading files…</div>}
@@ -297,8 +298,8 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
           {data?.files.map((f) => (
             <div className="item" key={f.key} style={{ padding: "10px 12px" }}>
               <span className="quant">{f.quant}</span>
-              {f.recommended && <span title="Best pick for your GPU">⭐</span>}
-              {f.room_for_images && <span title="Leaves room for an image model at the same time">🖼</span>}
+              {f.recommended && <span className="file-flag" title="Best pick for your GPU"><IconStar className="ico filled" /></span>}
+              {f.room_for_images && <span className="file-flag" title="Leaves room for an image model at the same time"><IconImage className="ico" /></span>}
               <div className="grow sub">{fmtBytes(f.size_bytes)}{f.parts > 1 ? ` · ${f.parts} parts` : ""}</div>
               <FitBadge fit={f.fit} text={f.fit_text} need={f.need_mb} />
               {f.installed ? <span className="badge fits">Installed</span>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
+import { IconCheck, IconMic, IconPlay, IconSpeaker } from "./icons";
 import { fmtBytes } from "../api";
 import { VoiceStatus, speak, stopSpeaking, voiceApi, voiceStatus } from "../voice";
 import { ErrorNote } from "./CopyForClaude";
@@ -17,7 +18,7 @@ export function VoiceCard() {
     return () => clearInterval(t);
   }, [busy]);
   if (!st) return null;
-  const part = (key: "tts" | "stt", title: string, what: string, size: string) => {
+  const part = (key: "tts" | "stt", title: ReactNode, what: string, size: string) => {
     const p = st[key];
     return (
       <div className="item">
@@ -29,7 +30,7 @@ export function VoiceCard() {
           {p.state === "downloading" && <div className="hint" style={{ marginTop: 4 }}>{fmtBytes(p.done)} of {fmtBytes(p.total)}</div>}
           {p.error && <ErrorNote style={{ marginTop: 8 }}>{p.error}</ErrorNote>}
         </div>
-        {p.installed ? <span className="badge fits">✓ Installed</span>
+        {p.installed ? <span className="badge fits"><IconCheck className="ico" /> Installed</span>
           : <button className="btn small primary" disabled={p.state === "downloading"} onClick={() => voiceApi.install(key).then(setSt)}>
             {p.state === "downloading" ? "Downloading…" : `Install (${size})`}</button>}
       </div>
@@ -42,8 +43,8 @@ export function VoiceCard() {
       <p className="hint" style={{ marginTop: 0 }}>Hear replies read out, and talk instead of typing. Both run on your PC's processor, not the graphics card,
         so they never slow down or push out the chat and picture models. Nothing you say leaves your PC.</p>
       <div className="list">
-        {part("tts", "🔊 Read aloud", "Press the speaker under any reply. Each character can have their own voice (Characters → Edit).", "about 350 MB")}
-        {part("stt", "🎙️ Talk to type", "Press the microphone in the message box, talk, press it again. Works in many languages.", "about 490 MB")}
+        {part("tts", <><IconSpeaker className="ico" /> Read aloud</>, "Press the speaker under any reply. Each character can have their own voice (Characters → Edit).", "about 350 MB")}
+        {part("stt", <><IconMic className="ico" /> Talk to type</>, "Press the microphone in the message box, talk, press it again. Works in many languages.", "about 490 MB")}
       </div>
       {st.tts.installed && <>
         <div className="row wrap" style={{ gap: 10, marginTop: 14, alignItems: "flex-end" }}>
@@ -54,7 +55,7 @@ export function VoiceCard() {
           <label className="field" style={{ width: 150 }}><span>Speed {st.default.speed.toFixed(1)}×</span>
             <input type="range" min={0.7} max={1.4} step={0.1} value={st.default.speed}
               onChange={(e) => save({ default: { ...st.default, speed: +e.target.value } })} /></label>
-          <button className="btn small" onClick={() => speak("voice-try", SAMPLE, "", st.default)}>▶ Try it</button>
+          <button className="btn small" onClick={() => speak("voice-try", SAMPLE, "", st.default)}><IconPlay className="ico" /> Try it</button>
           <button className="btn small ghost" onClick={stopSpeaking}>Stop</button>
         </div>
         <label className="toggle" style={{ marginTop: 12 }}>

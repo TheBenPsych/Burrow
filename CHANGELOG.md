@@ -3,6 +3,31 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.5.9] – 2026-11-29 · Burrow's own icons
+
+A cleaner look: every emoji in the app is now one of Burrow's own line-drawn icons, in the same style as the Tunnel
+logo, and they change colour with your color scheme. This update takes about 2 to 4 minutes. Your chats, pictures,
+characters and models are kept.
+
+### Additions
+- **90 drawn icons.** Characters, projects, recommended setups, guides, buttons and badges all use them. Each sits
+  on a soft tile in your scheme's accent colour.
+- **New icon picker.** Characters → Edit and the project dialogs show a grid of icons to click instead of a list of
+  emoji. Characters get 24 to choose from (8 new ones: wolf, cat, ghost, skull, shield, heart, leaf and music) and
+  projects 20.
+- Each guide in Help has its own icon.
+
+### Changes
+- Your existing characters and projects keep their icon: Burrow swaps the old emoji for the matching drawing.
+  Anything it has no drawing for (for example from an imported character card) shows the character's first letter.
+- "Write it for me" now picks the character's icon from Burrow's list, so it always has a drawing.
+- Menus (dropdowns) show plain names without emoji.
+- Ticks, stars, arrows and dots in buttons and badges are drawn icons too, so they look the same on every PC.
+
+### Bug fixes
+- The soft accent colour behind picked chips, the swap banner and the AI's avatar was missing, so those showed no
+  tint. It's back in all six schemes.
+
 ## [0.5.8] – 2026-11-29 · Voice
 
 Hear your stories and talk instead of typing. This update takes about 3 to 6 minutes (it adds the voice engines).

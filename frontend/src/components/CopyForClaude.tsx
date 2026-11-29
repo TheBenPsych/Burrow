@@ -1,5 +1,6 @@
 import { CSSProperties, ReactNode, useState } from "react";
 import { api } from "../api";
+import { IconCheck } from "./icons";
 
 function where(): string {
   const h = window.location.hash.replace(/^#\/?/, "").split("/")[0];
@@ -35,7 +36,7 @@ export function CopyForClaude({ error = "", label = "Copy for Claude", className
   return <>
     <button className={className + " copy-claude"} onClick={go} disabled={state === "busy"}
       title="Copies a short report about this problem (no chats, no passwords). Paste it into your chat with Claude.">
-      {state === "busy" ? "Copying…" : state === "done" ? "Copied ✓ Paste it to Claude" : label}</button>
+      {state === "busy" ? "Copying…" : state === "done" ? <><IconCheck className="ico" /> Copied. Paste it to Claude</> : label}</button>
     {state === "fail" && <textarea className="copy-fallback" readOnly value={fallback} rows={6}
       onFocus={(e) => e.target.select()} aria-label="Problem report: select it all and copy" />}
   </>;
