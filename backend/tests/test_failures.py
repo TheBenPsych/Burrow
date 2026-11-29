@@ -386,3 +386,14 @@ def test_gpu_hiccup_is_read_again(monkeypatch):
     monkeypatch.setattr(gpu, "_cache", (0.0, {"available": True}))
     assert gpu.status(max_age=0)["available"] is True
     assert not answers
+
+
+def test_windows_launchers_stay_windows_friendly():
+    from burrow import updater
+    root = Path(__file__).parents[2]
+    for bat in root.glob("*.bat"):
+        raw = bat.read_bytes()
+        assert b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b""), f"{bat.name} must use CRLF line endings"
+        assert b'cd /d "%~dp0"' in raw, f"{bat.name} must work from folders with spaces in their names"
+    rebuild = (root / "Rebuild Burrow.bat").read_text()
+    assert f"github.com/{updater.REPO}/archive/refs/heads/{updater.BRANCH}.zip" in rebuild

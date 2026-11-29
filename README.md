@@ -15,7 +15,7 @@
 - 💬 **Chat** like ChatGPT, with replies that stream in word by word, a Stop button, edit, retry and full history.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
 - 📦 **Model manager**: search Hugging Face, see each file's size and **whether it fits your GPU before you download**,
-  download with a progress bar (cancel and resume any time), check for updates, delete.
+  download with a progress bar (cancel any time, and Try again resumes where it stopped), check for updates, delete.
 - 🛡️ **Freeze protection**: only one chat model is loaded at a time, Burrow refuses to load anything that would overfill
   your graphics card, and it always keeps 1.5 GB of VRAM free for Windows.
 - 🎨 **Pictures**: text-to-image and "start from a picture", with SDXL, Pony, Illustrious, NoobAI, SD 1.5, Flux.1,
@@ -91,7 +91,7 @@ Burrow's **Settings → Civitai API key**.
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
 | Keep a character looking the same | Characters → edit → fill in **Appearance for pictures**, then pick them on the Images page |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
-| Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks) |
+| Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks). It rebuilds from the newest version on GitHub |
 | Something broke | Double-click **Burrow Logs.bat**, copy the text, and paste it to Claude |
 
 ### Words you'll see

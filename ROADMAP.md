@@ -13,6 +13,12 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 6 | Simple LoRA training tab for consistent characters | Planned |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2) | Planned |
 
+## Reliability (v0.3.5)
+A bug hunt between stages: download retries and resume, cut-off file protection, disk-full messages, expired Civitai
+links, update rollback, stuck-update detection, chat/picture engine crash messages. Still open: Docker Desktop's
+disk can look emptier than your real C: drive (Burrow can't see the real free space from inside Docker), and
+checking downloaded files against their published checksums.
+
 ## Stage 3 plan (next)
 - Swap back faster: ask the picture engine to free its memory instead of restarting it, and pre-load the chat
   model while the last picture saves.

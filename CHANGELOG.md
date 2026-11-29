@@ -3,6 +3,58 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.3.5] – 2026-11-29 · Sturdier downloads, safer updates
+
+A bug hunt for things that break on real PCs: flaky internet, full disks, updates that go wrong, and engines that crash.
+This update takes about 2 to 5 minutes.
+
+### Additions
+- **Try again button for downloads.** A download that failed or was cancelled now has a Try again button. It carries on
+  from where it stopped instead of starting over.
+- **Updates now undo themselves if the new version won't start.** Burrow keeps a copy of the version you had. If the
+  new one doesn't come up healthy within a few minutes, it puts the old one back and tells you, with the new version's
+  last messages to send to Claude.
+
+### Changes
+- **Rebuild Burrow.bat** now builds the newest version from GitHub, so an older copy of the Burrow folder can't take
+  you back to an old version by accident. (If GitHub can't be reached, it uses the folder's files like before.)
+- **Burrow Logs.bat** works even if Docker Desktop isn't running yet (it tells you to start Burrow first) and no
+  longer depends on the files in the folder.
+- Start Burrow explains two more common problems: another program using Burrow's address (port 7700) and a full C: drive.
+
+### Performance fixes
+- Reading the graphics card's memory (nvidia-smi, which can be slow on Windows) no longer pauses the rest of Burrow,
+  so chat replies keep streaming smoothly while the page refreshes.
+- After each successful update, old copies of Burrow left behind by earlier updates are removed. They could quietly
+  use many GB of disk space.
+
+### Bug fixes
+- **Downloads survive a flaky connection.** Every download (big or small) now retries with growing pauses when the
+  connection drops or the server is busy, and picks up where it stopped. Before, small files had no retry at all.
+- **A download that gets cut off is never kept as "installed".** Before, a file whose connection closed early could be
+  saved as finished and then fail to load.
+- **A full disk now says so** ("Your disk is full…") instead of a cryptic error, and the free-space check before a
+  download counts the downloads already waiting in line.
+- **Long Civitai downloads no longer fail half way** when Civitai's download link expires: Burrow asks for a fresh one
+  and carries on.
+- A model file that's gone from Hugging Face or Civitai (HTTP 404) gets a clear message instead of several retries.
+- A chat model split into several files no longer shows up as installed while some of its parts are still downloading.
+- **The update can't be started twice.** Pressing Update while one is already running used to cancel it half way.
+- **The update screen no longer waits forever** if the updater disappears (for example the PC restarted or Docker
+  Desktop closed mid-update). It now says what happened and that you can press Update again.
+- The updater retries downloading the new version from GitHub, and explains when GitHub asks Burrow to slow down
+  instead of saying "Are you online?".
+- **Switching or unloading a chat model while one is still loading** no longer shows a false "failed to load" error or
+  stops the wrong model.
+- **If the chat engine crashes mid-reply** (usually out of memory), Burrow now says so and suggests a smaller context
+  or model, instead of silently ending the reply. What was written so far is kept.
+- A picture that gets stuck is stopped after 45 minutes instead of waiting forever, and a brief hiccup talking to the
+  image engine no longer fails the picture. A crash from running out of memory is explained.
+- If a chat message waits more than 10 minutes for pictures to finish, it now tells you, instead of stopping the
+  picture that was still being made.
+- A one-off hiccup reading the graphics card is checked again before Burrow decides it can't see the GPU (which would
+  turn off the "will it fit" checks).
+
 ## [0.3.4] – 2026-11-29
 
 ### Bug fixes
