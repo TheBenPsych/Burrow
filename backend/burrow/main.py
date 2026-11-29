@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import backup, cards, diag, image_tools, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, cards, cleanup, diag, image_tools, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -53,6 +53,7 @@ app.include_router(cards.router)
 app.include_router(story.router)
 app.include_router(image_tools.router)
 app.include_router(upkeep.router)
+app.include_router(cleanup.router)
 app.include_router(lock.router)
 app.include_router(phone.router)
 app.include_router(backup.router)

@@ -715,3 +715,27 @@ a.btn { text-decoration: none; }
 .bad-text { color: var(--bad); }
 .swap-banner.training { cursor: pointer; }
 .swap-banner.training .progress { width: 120px; }
+
+/* ---------- v0.7.2: space used and clean up ---------- */
+.use-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.use-bar > div { height: 100%; }
+.use-bar .yours, .dot.yours { background: var(--accent); }
+.use-bar .app, .dot.app { background: var(--faint); }
+.use-bar .safe, .dot.safe { background: var(--warn); }
+.use-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 10px; color: var(--muted); }
+.use-legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.use-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; }
+.use-row { display: flex; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.use-row:last-child { border-bottom: 0; }
+.yours-box { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.tabs-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.review-list { margin: 8px 0 4px; padding-left: 20px; max-height: 260px; overflow: auto; }
+.review-list li { margin-bottom: 4px; }
+.pic-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+.pic-tile { position: relative; display: block; border: 2px solid transparent; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--line); }
+.pic-tile.on { border-color: var(--bad); }
+.pic-tile.locked { cursor: not-allowed; opacity: .7; }
+.pic-tile img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.pic-tile input { position: absolute; top: 6px; left: 6px; width: 18px; height: 18px; }
+.pic-tile .tag { position: absolute; top: 6px; left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--bg); color: var(--text); }
+.pic-tile .size { position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; padding: 2px 6px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--text); }
