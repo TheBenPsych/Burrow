@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
+import { StorageCard } from "../components/StorageCard";
 import { THEMES, getBookText, getTheme, setBookText, setTheme } from "../theme";
 
 export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }: {
@@ -74,6 +75,35 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               model use the whole graphics card, so you can run bigger, better models. If you turn it off, Burrow refuses instead of swapping.</p>
           </div>
           <div className="card">
+            <h2>Fast model swapping</h2>
+            <label className="toggle">
+              <input type="checkbox" checked={s.keep_warm} onChange={(e) => save({ keep_warm: e.target.checked })} />
+              Keep models warm in RAM for faster swaps (recommended)</label>
+            <p className="hint">When chat needs the graphics card, Burrow moves the image model into your computer's RAM instead of
+              closing it, and it quietly reads the model you'll probably want next into spare RAM. Swaps then take a few seconds instead of
+              loading everything from the drive again. Burrow always leaves {((sys?.ram_floor_mb ?? 3072) / 1024).toFixed(0)} GB of RAM free,
+              and lets go of a warm model by itself if RAM gets low, so your PC stays responsive.</p>
+            {sys && sys.ram.total_mb > 0 && <div className="muted">
+              Burrow can use {(sys.ram.total_mb / 1024).toFixed(1)} GB of RAM ({(sys.ram.available_mb / 1024).toFixed(1)} GB free right now).
+              {sys.warm.image_parked && " The image model is warm in RAM."}
+              {sys.last_swap && ` Last swap: ${sys.last_swap.to === "chat" ? "to chat" : "to pictures"} in ${sys.last_swap.seconds.toFixed(1)} s.`}
+            </div>}
+            {sys?.warm.note && <div className="notice warn" style={{ marginTop: 10 }}>{sys.warm.note}</div>}
+            {sys && sys.ram.total_mb > 0 && sys.ram.total_mb < 20 * 1024 && <div className="notice" style={{ marginTop: 10 }}>
+              <b>Tip: give Burrow more RAM.</b> Windows only lets Docker use half of your PC's memory unless you say otherwise, so
+              Burrow often can't keep both models warm. To let it use more:
+              <ol style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+                <li>Find the whale icon near the clock (bottom right of your screen; click the small ^ arrow if you don't see it).
+                  Right-click it and choose <b>Quit Docker Desktop</b>.</li>
+                <li>Click this button: <button className="btn small" onClick={() => { navigator.clipboard?.writeText(ramCommand(sys.ram.total_mb)); setMsg("Copied ✓"); setTimeout(() => setMsg(""), 1500); }}>Copy the command</button></li>
+                <li>Click the Windows Start button, type <b>PowerShell</b>, and press Enter. A blue or black window opens.</li>
+                <li>Right-click inside that window to paste, then press Enter. It says <i>Done</i> when it's finished.
+                  (It keeps a backup of your old setting, called .wslconfig.burrow-backup.)</li>
+                <li>Double-click <b>Start Burrow.bat</b> as usual. This tip goes away once Burrow can use {ramGb(sys.ram.total_mb)} GB.</li>
+              </ol></div>}
+          </div>
+          <StorageCard />
+          <div className="card">
             <h2>Long chats</h2>
             <label className="toggle">
               <input type="checkbox" checked={s.auto_compact} onChange={(e) => save({ auto_compact: e.target.checked })} />
@@ -126,4 +156,24 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
       </div>
     </>
   );
+}
+
+/** What to give WSL: three quarters of the PC's RAM (Docker gets half by default, so the PC has about twice what we see). */
+function ramGb(seenMb: number): number {
+  return Math.max(8, Math.round((seenMb * 2 * 0.75) / 1024));
+}
+
+/** One PowerShell line that sets memory= in %UserProfile%\.wslconfig (keeping a backup) and restarts WSL. */
+function ramCommand(seenMb: number): string {
+  const gb = ramGb(seenMb);
+  return [
+    `$f="$env:USERPROFILE\\.wslconfig"`,
+    `if(Test-Path $f){Copy-Item $f "$f.burrow-backup" -Force;$t=Get-Content $f -Raw}else{$t=""}`,
+    `if($t -match '(?m)^\\s*memory\\s*='){$t=$t -replace '(?m)^\\s*memory\\s*=.*$','memory=${gb}GB'}` +
+      `elseif($t -match '(?m)^\\[wsl2\\]'){$t=$t -replace '(?m)^\\[wsl2\\][ \\t]*\\r?$',"[wsl2]\`r\`nmemory=${gb}GB"}` +
+      `else{$t=$t+"\`r\`n[wsl2]\`r\`nmemory=${gb}GB\`r\`n"}`,
+    `Set-Content $f $t -Encoding ascii`,
+    `wsl --shutdown`,
+    `"Done. Burrow can now use up to ${gb} GB of RAM."`,
+  ].join("; ");
 }

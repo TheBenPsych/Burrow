@@ -143,6 +143,40 @@ Chats, characters, settings and downloaded models are stored inside Docker (in v
 `burrow-models`), which makes models load much faster than from a normal Windows folder. They survive restarts and
 updates. Nothing is ever uploaded anywhere.
 
+**Moving to a faster drive.** Everything Burrow keeps lives in Docker's disk, a single file Docker Desktop keeps on
+one of your drives (usually C:). **Settings → Storage** shows how fast it is (**Test speed**) and, under **How to move
+everything to a faster drive**, the steps to move it: shut down Burrow, then in Docker Desktop go to **Settings (gear)
+→ Resources → Advanced → Disk image location**, click **Browse**, pick an empty folder on your fastest drive (an NVMe
+SSD is best) and click **Apply & restart**. Wait until Docker says *Engine running*, then start Burrow again. Where the
+Burrow folder itself (with Start Burrow.bat) sits doesn't change speed.
+
+## Fast model swaps
+
+Burrow lets one big model use the whole graphics card at a time and swaps them for you. To make swaps fast it keeps
+the other model "warm" in your computer's RAM and preloads the one you'll probably want next. The bar at the top
+shows how long each swap took. Rough times on an RTX 3090:
+
+| Swap | From the drive | Warm in RAM |
+| --- | --- | --- |
+| Pictures → chat (17 GB chat model) | 5 to 15 s | 2 to 5 s |
+| Chat → pictures (SDXL) | 15 to 60 s (engine start + load) | 2 to 4 s |
+
+**Give Burrow more RAM (recommended for 32 GB PCs).** Windows only lets Docker use half your RAM unless you say
+otherwise, which is often too little to keep both models warm. Burrow shows a tip in **Settings → Fast model swapping**
+when this is the case:
+
+1. Find the whale icon near the clock (bottom right; click the small **^** arrow if you don't see it). Right-click it
+   and choose **Quit Docker Desktop**.
+2. In Burrow's **Settings → Fast model swapping**, click **Copy the command**.
+3. Click the Windows **Start** button, type **PowerShell**, and press **Enter**.
+4. Right-click inside the window to paste, then press **Enter**. It says *Done* when it's finished. (It keeps a backup
+   of your old setting as `.wslconfig.burrow-backup` in your user folder.)
+5. Double-click **Start Burrow.bat** as usual.
+
+On a 32 GB PC this lets Docker use 23 GB and leaves 9 GB for Windows. To undo it, open your user folder
+(press **Win + R**, type `%UserProfile%`, press Enter), delete `.wslconfig`, rename `.wslconfig.burrow-backup` to
+`.wslconfig` (if you have one), and restart your PC.
+
 ---
 
 ## How it works (for the curious)

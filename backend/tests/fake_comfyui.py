@@ -59,6 +59,7 @@ OUT = Path(args.output_directory)
 INP = Path(args.input_directory)
 history: dict = {}
 interrupted: set = set()
+vram = {"held": 0}  # bytes PyTorch "holds": a model after a picture, nothing after /free
 
 
 def png(w, h):
@@ -106,6 +107,7 @@ def run(pid, prompt):
             history[pid] = {"outputs": {}, "status": {"status_str": "error", "completed": False, "messages": []}}
             return
         time.sleep(0.03)
+    vram["held"] = 2 * 1024 ** 3
     prefix = save["inputs"]["filename_prefix"]
     sub, stem = (prefix.rsplit("/", 1) if "/" in prefix else ("", prefix))
     (OUT / sub).mkdir(parents=True, exist_ok=True)
@@ -138,7 +140,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         p = urlparse(self.path).path
         if p == "/system_stats":
-            return self._json({"devices": [{"name": "fake", "torch_vram_total": 0}]})
+            return self._json({"devices": [{"name": "fake", "torch_vram_total": vram["held"]}]})
         if p.startswith("/history/"):
             pid = p.split("/")[-1]
             return self._json({pid: history[pid]} if pid in history else {})
@@ -161,7 +163,11 @@ class H(BaseHTTPRequestHandler):
         if p == "/interrupt":
             interrupted.add(body.get("prompt_id"))
             return self._json({})
-        if p in ("/queue", "/free"):
+        if p == "/free":
+            if body.get("unload_models") or body.get("free_memory"):
+                vram["held"] = 0
+            return self._json({})
+        if p == "/queue":
             return self._json({})
         self._json({}, 404)
 

@@ -69,6 +69,9 @@ class DownloadManager:
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._sem = asyncio.Semaphore(1)  # one at a time: kinder to your disk and connection
 
+    def busy(self) -> bool:
+        return any(not t.done() for t in self._tasks.values())
+
     def list(self) -> list[dict[str, Any]]:
         return sorted(self.jobs.values(), key=lambda j: j["created_at"], reverse=True)
 

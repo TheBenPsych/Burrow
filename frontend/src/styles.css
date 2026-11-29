@@ -159,6 +159,8 @@ details.think div { white-space: pre-wrap; border-left: 2px solid var(--line); p
 .modal h2 { font-size: 18px; margin-bottom: 16px; }
 
 /* ---------- model swapping banner ---------- */
+.swap-banner .swap-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.swap-banner.done { background: color-mix(in srgb, var(--accent) 8%, transparent); cursor: default; }
 .swap-banner { display: flex; align-items: center; gap: 10px; padding: 9px 22px; background: var(--accent-soft); border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); font-size: 14px; }
 
 /* ---------- images ---------- */
@@ -538,3 +540,8 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px;
   padding: 12px 14px; color: var(--text); cursor: pointer; font: inherit; }
 .tut-card:hover { border-color: var(--line-strong); }
 .tut-card .grow { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- settings: storage ---------- */
+.storage-list { display: flex; flex-direction: column; gap: 10px; }
+.storage-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.steps li { margin-bottom: 6px; }

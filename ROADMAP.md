@@ -7,11 +7,18 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | --- | --- | --- |
 | 1 | App shell, chat with history and characters, model download manager, basic freeze protection, one-click updates and shut down | ✅ Done (v0.2.0) |
 | 2 | Image generation (SDXL / Illustrious / Flux / Chroma / Z-Image), image-to-image, LoRA stacks, Civitai + Hugging Face downloads, Anime style, character looks, model update alerts, **basic automatic swapping** (pulled in early from Stage 3) | ✅ Done (v0.3.0) |
-| 3 | Full VRAM manager: smarter swapping (faster swap-back, keep both when they fit, queue-aware), RAM checks, per-model memory history | ⏭ Next |
+| 3 | Full VRAM manager: smarter swapping (faster swap-back, keep both when they fit, queue-aware), RAM checks, per-model memory history | 🚧 In progress (fast swaps + RAM checks in v0.5.2) |
 | 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | Planned |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
 | 6 | Simple LoRA training tab for consistent characters | Planned |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2) | Planned |
+
+## Faster swaps and Storage page (v0.5.2)
+The first part of Stage 3: the image engine is parked in RAM instead of closed, the next model is preloaded into spare
+RAM, a RAM watchdog lets go of warm models before the PC runs low, and the top bar times every swap. Settings → Storage
+shows each location, its drive type, size, free space and a speed test, with steps to move Docker's disk to a faster
+drive. Later: a choice to keep models in a separate Windows folder (slower) if C: fills up, and measured swap times
+over several runs.
 
 ## Recommended setups (v0.4.1)
 A "best models for your card" list for each kind of project (all-rounder, stories, anime, realistic, coding, and a
@@ -67,10 +74,11 @@ disk can look emptier than your real C: drive (Burrow can't see the real free sp
 checking downloaded files against their published checksums.
 
 ## Stage 3 plan (next)
-- Swap back faster: ask the picture engine to free its memory instead of restarting it, and pre-load the chat
-  model while the last picture saves.
+- ✅ Swap back faster: park the picture engine in RAM instead of restarting it, and preload the chat model while
+  you look at pictures (v0.5.2).
 - Show a live "what's on the graphics card" panel (chat model, image model, LoRAs) with one-click unload.
-- Check system RAM too (Docker/WSL gets half your RAM by default) and warn before big Flux-class models.
+- Check system RAM too (Docker/WSL gets half your RAM by default) and warn before big Flux-class models. (RAM
+  checks and the "give Burrow more RAM" tip shipped in v0.5.2; the Flux warning is still to do.)
 - Learn real VRAM use per model after the first run, instead of estimates.
 - GGUF image models (Flux / Z-Image in 6-8 GB) so a 12B chat model and pictures fit side by side.
 

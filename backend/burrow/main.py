@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, recommend, safetensors_info, updater
+from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, recommend, safetensors_info, storage, updater, warm
 from . import cards
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -30,7 +30,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     db.connect()
     scan_local_models()
     scan_image_models()
+    swapper.start_watchdog()
     yield
+    warm.preloader.cancel(wait=0)
     await images.manager.shutdown()
     await comfy.manager.shutdown()
     await llm.manager.shutdown()
@@ -90,8 +92,29 @@ async def system() -> dict[str, Any]:
                   "jobs_busy": images.manager.busy()},
         **swapper.status(),
         "safety_mb": config.VRAM_SAFETY_MB,
+        "ram_floor_mb": config.RAM_FLOOR_MB,
         "disk": {"free": du.free, "total": du.total},
     }
+
+
+# ---------------- storage ----------------
+
+@app.get("/api/storage")
+async def storage_overview() -> dict[str, Any]:
+    return await asyncio.to_thread(storage.overview)
+
+
+@app.post("/api/storage/{key}/speed-test")
+async def storage_speed_test(key: str) -> dict[str, Any]:
+    if swapper.lock.locked() or images.manager.busy() or llm.manager.status()["state"] == "loading" \
+            or downloads.manager.busy():
+        raise HTTPException(409, "Burrow is busy loading a model, making pictures or downloading. Try again when "
+                                 "it's done, so the test doesn't slow anything down (or get slowed down itself).")
+    warm.preloader.cancel(wait=1)
+    try:
+        return await asyncio.to_thread(storage.speed_test, key)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 # ---------------- settings ----------------
@@ -102,6 +125,7 @@ class SettingsIn(BaseModel):
     civitai_nsfw: bool | None = None
     auto_swap: bool | None = None
     auto_compact: bool | None = None
+    keep_warm: bool | None = None
     default_ctx: int | None = Field(None, ge=512, le=262144)
     generation: dict[str, Any] | None = None
 
@@ -121,6 +145,7 @@ def _settings() -> dict[str, Any]:
         "civitai_nsfw": bool(db.get_setting("civitai_nsfw", True)),
         "auto_swap": bool(db.get_setting("auto_swap", True)),
         "auto_compact": bool(db.get_setting("auto_compact", True)),
+        "keep_warm": bool(db.get_setting("keep_warm", True)),
         "default_ctx": db.get_setting("default_ctx", 8192),
         "generation": {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})},
     }
@@ -143,6 +168,10 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("auto_swap", s.auto_swap)
     if s.auto_compact is not None:
         db.set_setting("auto_compact", s.auto_compact)
+    if s.keep_warm is not None:
+        db.set_setting("keep_warm", s.keep_warm)
+        if not s.keep_warm:
+            warm.preloader.cancel(wait=0)
     if s.default_ctx is not None:
         db.set_setting("default_ctx", s.default_ctx)
     if s.generation is not None:
@@ -1286,6 +1315,40 @@ def image_job_preview(jid: str) -> Response:
         raise _404()
     kind = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
     return Response(data, media_type=kind, headers={"Cache-Control": "no-store"})
+
+
+class PrepareIn(BaseModel):
+    model_id: str | None = None
+
+
+ENGINE_START_MB = 2048  # VRAM the image engine needs just to be running, before any model
+
+
+@app.post("/api/images/prepare")
+async def prepare_images(body: PrepareIn) -> dict[str, Any]:
+    """The Images page is open: quietly get ready so the first picture starts sooner. Starts the image engine if
+    there's room for it next to the chat model, and preloads the picked model into spare RAM. Never swaps anything."""
+    out = {"engine": "skipped", "preload": False}
+    if not swapper.keep_warm() or images.manager.busy() or swapper.lock.locked() \
+            or llm.manager.status()["state"] == "loading":
+        return out
+    if body.model_id:
+        m = db.get_model(body.model_id)
+        if m and m["kind"] in ("checkpoint", "diffusion_model") and not comfy.manager.parked:
+            out["preload"] = warm.preloader.start([images.model_path(m)], f"image model {m['name']}")
+    if comfy.manager.running():
+        out["engine"] = "running"
+        return out
+    g = await asyncio.to_thread(gpu.status)
+    if g.get("available") and g["free_mb"] - config.VRAM_SAFETY_MB >= ENGINE_START_MB and warm.ram_ok(2048):
+        async def start() -> None:
+            try:
+                await comfy.manager.ensure_started()
+            except comfy.ComfyError:
+                pass  # shown on the Images page if it happens again when you make a picture
+        asyncio.create_task(start())
+        out["engine"] = "starting"
+    return out
 
 
 @app.post("/api/images/stop-engine")
