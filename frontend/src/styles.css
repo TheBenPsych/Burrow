@@ -165,7 +165,7 @@ details.think div { white-space: pre-wrap; border-left: 2px solid var(--line); p
 .swap-banner { display: flex; align-items: center; gap: 10px; padding: 9px 22px; background: var(--accent-soft); border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); font-size: 14px; }
 
 /* ---------- images ---------- */
-.img-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 380px minmax(0, 1fr); }
+.img-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 400px minmax(0, 1fr); }
 .img-controls { border-right: 1px solid var(--line); overflow-y: auto; padding: 18px 20px 30px; display: flex; flex-direction: column; }
 .img-controls textarea { resize: vertical; }
 .img-results { overflow-y: auto; padding: 18px 24px 40px; min-height: 0; }
@@ -328,7 +328,7 @@ input[type=text], input[type=password], input[type=number], input[type=search], 
 .side-scrim { display: none; }
 
 /* collapsed rail (desktop) */
-.app.collapsed .brand-name, .app.collapsed .lbl, .app.collapsed .side-scroll, .app.collapsed .gpu,
+.app.collapsed .brand-name, .app.collapsed .side .lbl, .app.collapsed .side-scroll, .app.collapsed .gpu,
 .app.collapsed .side-foot .ver, .app.collapsed .side-foot .upd, .app.collapsed .nav .soon { display: none; }
 .app.collapsed .side-top { flex-direction: column; padding: 10px 0 6px; }
 .app.collapsed .new-chat { margin: 4px auto 8px; padding: 6px; justify-content: center; }
@@ -762,3 +762,7 @@ a.btn { text-decoration: none; }
 .known-dot.how-maybe { background: var(--warn); }
 .known-dot.how-unlikely { background: var(--bad); }
 .known-note { font-size: 13px; color: var(--muted); margin-top: 6px; display: grid; gap: 3px; }
+/* Images side panel: small section headings between groups */
+.panel-sec { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+  border-top: 1px solid var(--line); padding-top: 14px; margin: 6px 0 12px; }
+.known-note { margin-top: 6px; }
