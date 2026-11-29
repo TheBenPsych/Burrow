@@ -3,12 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.3.1] – 2026-11-29 · New logo
+## [0.3.2] – 2026-11-29 · New logo
 
 ### Changes
 - **New Burrow logo**: the "Tunnel", three arches getting deeper like looking into a burrow. It shows in the
   browser tab and at the top of the README. The logo files (one-color versions that follow each color scheme,
   plus an app icon) are in `docs/brand/` and `frontend/public/`.
+## [0.3.1] – 2026-11-29
+
+### Additions
+- **The update screen now shows what's happening**: which step it's on (1 of 4 to 4 of 4), a progress bar with a
+  percentage, how long it's been running, and a live log of what Docker is doing. You can hide or show the log.
+- If you reload the page in the middle of an update, it goes straight back to the progress screen.
+
+### Changes
+- The update screen's time estimate now matches the update: small updates say 2 to 5 minutes, big ones (like
+  0.3.0's picture engine) say 10 to 30. The Update window shows the estimate before you start.
 
 ## [0.3.0] – 2026-11-29 · Stage 2: pictures and LoRAs
 
