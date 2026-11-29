@@ -18,14 +18,15 @@ export type Character = { id: string; name: string; avatar: string; description:
   system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string };
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
-  reasoning: string; model: string; created_at: number; truncated?: number };
+  reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string };
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
   settings: Record<string, unknown>; updated_at: number; messages?: Message[]; project_id?: string | null;
   summary?: string; summary_upto?: string; pinned?: boolean; created_at?: number; versions?: Versions; facts_upto?: string };
 export type VersionInfo = { id: string; first_at: number; preview: string };
 export type Versions = Record<string, VersionInfo[]>;
 export type SearchHit = { conversation_id: string; title: string; snippet: string; project_id: string | null; updated_at: number };
-export type ProjectNote = { id: string; project_id: string; title: string; content: string; enabled: boolean; created_at: number };
+export type ProjectNote = { id: string; project_id: string; title: string; content: string; enabled: boolean; created_at: number;
+  keys?: string };
 export type Project = { id: string; name: string; icon: string; description: string; instructions: string;
   character_id: string | null; character_ids: string[]; notes: ProjectNote[]; chat_count: number; pinned?: boolean;
   created_at: number; updated_at: number; conversations?: Conversation[] };
@@ -152,6 +153,9 @@ export const api = {
     req<ImageJob>("POST", `/api/characters/${id}/picture`, p),
   lockLook: (id: string, image_id: string) => req<Character>("POST", `/api/characters/${id}/lock-look`, { image_id }),
   unlockLook: (id: string) => req<Character>("DELETE", `/api/characters/${id}/lock-look`),
+  setGroup: (id: string, character_ids: string[]) => req<Conversation>("PUT", `/api/conversations/${id}/group`, { character_ids }),
+  nextChapter: (id: string, title = "") =>
+    req<{ conversation: Conversation; recap: ProjectNote | null; number: number }>("POST", `/api/conversations/${id}/next-chapter`, { title }),
   setPortrait: (id: string, image_id: string) => req<Character>("PUT", `/api/characters/${id}/portrait`, { image_id }),
 
   conversations: () => req<Conversation[]>("GET", "/api/conversations"),
@@ -181,9 +185,9 @@ export const api = {
   createProject: (p: ProjectIn) => req<Project>("POST", "/api/projects", p),
   patchProject: (id: string, p: ProjectIn) => req<Project>("PATCH", `/api/projects/${id}`, p),
   deleteProject: (id: string, deleteChats = false) => req("DELETE", `/api/projects/${id}?delete_chats=${deleteChats}`),
-  addNote: (pid: string, n: Partial<Pick<ProjectNote, "title" | "content" | "enabled">>) =>
+  addNote: (pid: string, n: Partial<Pick<ProjectNote, "title" | "content" | "enabled" | "keys">>) =>
     req<ProjectNote>("POST", `/api/projects/${pid}/notes`, n),
-  patchNote: (pid: string, nid: string, n: Partial<Pick<ProjectNote, "title" | "content" | "enabled">>) =>
+  patchNote: (pid: string, nid: string, n: Partial<Pick<ProjectNote, "title" | "content" | "enabled" | "keys">>) =>
     req<ProjectNote>("PATCH", `/api/projects/${pid}/notes/${nid}`, n),
   deleteNote: (pid: string, nid: string) => req("DELETE", `/api/projects/${pid}/notes/${nid}`),
 
@@ -247,6 +251,7 @@ export const inputUrl = (name: string) => `/api/images/input/${name}`;
 
 export type ChatEvent =
   | { type: "user"; message: Message }
+  | { type: "speaker"; id: string; name: string; avatar: string }
   | { type: "content"; text: string }
   | { type: "reasoning"; text: string }
   | { type: "timings"; timings: Record<string, number> }
@@ -256,7 +261,7 @@ export type ChatEvent =
   | { type: "error"; detail: string };
 
 /** Stream a chat reply. Call the returned abort() to stop early. */
-export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean },
+export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean },
   onEvent: (e: ChatEvent) => void): { done: Promise<void>; abort: () => void } {
   const ctrl = new AbortController();
   const done = (async () => {

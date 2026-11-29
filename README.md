@@ -22,6 +22,8 @@
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
   Write one from a single sentence ("a grumpy elf blacksmith"), or import character cards from SillyTavern and Chub.
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
+- 📚 **Lore book, chapters and group scenes**: notes that only reach the AI when their keywords come up, numbered
+  chapters with automatic recaps, and chats with several characters taking turns.
 - ❓ **Built-in guides**: a welcome tour, first-time tips, and a Help page (the **?** at the bottom left).
 - 🪄 **Recommended setups**: tell Burrow what you want to do (all-rounder, stories, anime, realistic pictures, coding)
   and it installs the best models for your graphics card in one click, standard or uncensored. The list is kept up to
@@ -119,6 +121,9 @@ Burrow's **Settings → Civitai API key**.
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
 | Make a character from one sentence | Characters → **New character** → type your idea → **Write it for me** → **Save** |
 | Use a character card from the internet | Characters → **Import card** → pick the .png or .json file |
+| Start the next chapter of a story | In a project chat, click **Next chapter** at the top |
+| Add a place or fact the AI only needs sometimes | Project → Notes → **Add** → fill in **Keywords** |
+| Have several characters in one scene | Click **Group** under the message box, tick the characters, **Start group scene** |
 | Steer where the story goes | Click **Director** under the message box, write a few words, **Save note** |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |

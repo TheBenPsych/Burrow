@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, recommend, safetensors_info, updater
-from . import cards
+from . import cards, story
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -40,6 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
 app.include_router(cards.router)
+app.include_router(story.router)
 
 
 @app.exception_handler(llm.LoadError)
@@ -206,6 +207,7 @@ class NoteIn(BaseModel):
     title: str | None = Field(None, max_length=200)
     content: str | None = Field(None, max_length=200_000)
     enabled: bool | None = None
+    keys: str | None = Field(None, max_length=1000)  # lore book keywords, comma-separated ('' = always sent)
 
 
 def _project_or_404(pid: str) -> dict[str, Any]:
@@ -252,7 +254,7 @@ def delete_project(pid: str, delete_chats: bool = False) -> dict[str, bool]:
 @app.post("/api/projects/{pid}/notes")
 def add_note(pid: str, n: NoteIn) -> dict[str, Any]:
     _project_or_404(pid)
-    return db.add_note(pid, n.title or "", n.content or "", True if n.enabled is None else n.enabled)
+    return db.add_note(pid, n.title or "", n.content or "", True if n.enabled is None else n.enabled, n.keys or "")
 
 
 @app.patch("/api/projects/{pid}/notes/{nid}")
@@ -392,6 +394,8 @@ class ChatIn(BaseModel):
     content: str = ""
     regenerate: bool = False  # True: drop the last reply and write a new one
     cont: bool = False  # True: keep writing the last reply where it stopped
+    speaker: str | None = None  # group scenes: which character answers (None = Burrow picks)
+    nudge: bool = False  # group scenes: the next character talks without a new message from you
 
 
 def _approx_tokens(text: str) -> int:
@@ -414,6 +418,14 @@ def build_prompt(conv: dict[str, Any], history: list[dict[str, Any]], ctx: int, 
         picked.append({"role": m["role"], "content": m["content"]})
         used += t
     picked.reverse()
+    # Some chat templates refuse two turns in a row from the same side (group scenes make that common): join them.
+    merged: list[dict[str, str]] = []
+    for m in picked:
+        if merged and merged[-1]["role"] == m["role"]:
+            merged[-1] = {"role": m["role"], "content": merged[-1]["content"] + "\n\n" + m["content"]}
+        else:
+            merged.append(m)
+    picked = merged
     # Most chat templates expect the first turn after the system prompt to be the user's.
     while picked and picked[0]["role"] == "assistant" and len(picked) > 1 and not system:
         picked.pop(0)
@@ -680,14 +692,20 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     history = db.list_messages(cid)
     user_msg = None
     cont_msg = None
+    members = ctxm.group_members(conv)
+    wanted = body.speaker
     if body.cont:
         if not history or history[-1]["role"] != "assistant":
             raise HTTPException(400, "There's no reply to continue.")
         cont_msg = history[-1]
     elif body.regenerate:
         if history and history[-1]["role"] == "assistant":
+            wanted = wanted or history[-1].get("speaker") or None  # a new version comes from the same character
             db.archive_tail(cid, history[-1]["id"])  # the old reply stays as another version
             history = history[:-1]
+    elif body.nudge:
+        if not members:
+            raise HTTPException(400, "Only group scenes can carry on without a message from you.")
     else:
         if not body.content.strip():
             raise HTTPException(400, "Message is empty")
@@ -701,6 +719,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
 
     project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
     gen = _gen(conv)
+    speaker = None
+    if members:
+        if cont_msg:
+            wanted = cont_msg.get("speaker") or wanted
+        speaker = ctxm.pick_speaker(members, history, wanted)
 
     async def stream() -> AsyncIterator[str]:
         content: list[str] = []
@@ -723,7 +746,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 return db.update_message(cont_msg["id"], old + joiner + text, truncated)
             if not text and not reasoning:
                 return None
-            msg = db.add_message(cid, "assistant", text, "".join(reasoning), status["model_name"] or "")
+            if speaker:
+                text = ctxm.strip_name(text, speaker["name"])
+            msg = db.add_message(cid, "assistant", text, "".join(reasoning), status["model_name"] or "",
+                                 speaker["id"] if speaker else "")
             return db.set_truncated(msg["id"], truncated) if truncated else msg
 
         def step(sid: str, text: str, state: str = "active") -> str:
@@ -732,6 +758,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         try:
             if user_msg:
                 yield _sse({"type": "user", "message": user_msg})
+            if speaker:
+                yield _sse({"type": "speaker", "id": speaker["id"], "name": speaker["name"], "avatar": speaker["avatar"]})
             if needs_swap:
                 name = (db.get_model((swapper.swapped_out or {}).get("model_id") or "") or {}).get("name", "")
                 yield step("swap", f"Swapping back to your chat model {name}".strip())
@@ -752,10 +780,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 except Exception as e:  # noqa: BLE001 - fall back to leaving the oldest messages out
                     yield step("compact", f"Couldn't summarize ({e}); leaving the oldest messages out instead", "error")
             done, recent, _ = ctxm.split_history(conv, history)
-            system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "")
-            messages = build_prompt(conv, recent, ctx, ctxm.reply_reserve(max_tokens, ctx), system)
+            system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker)
+            messages = build_prompt(conv, ctxm.label_turns(conv, recent), ctx, ctxm.reply_reserve(max_tokens, ctx), system)
             if cont_msg:
                 messages.append({"role": "user", "content": CONTINUE_PROMPT})
+            elif body.nudge and speaker:
+                messages.append({"role": "user", "content": f"[Carry on the scene. {speaker['name']} speaks next.]"})
             async for ev in llm.manager.chat_stream(messages, gen):
                 if ev["type"] == "content":
                     content.append(ev["text"])

@@ -27,6 +27,16 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [sure, setSure] = useState("");
+  const [lore, setLore] = useState<{ c: Character; lore: { title: string; keys: string[]; content: string }[] } | null>(null);
+  const makeWorld = async () => {
+    if (!lore) return;
+    try {
+      const p = await api.createProject({ name: `${lore.c.name}'s story`, icon: lore.c.avatar, character_id: lore.c.id, character_ids: [lore.c.id] });
+      for (const e of lore.lore) await api.addNote(p.id, { title: e.title, content: e.content, keys: e.keys.join(", ") });
+      setLore(null); setEdit(null);
+      window.location.hash = `/project/${p.id}`;
+    } catch (e) { setErr((e as Error).message); }
+  };
   const fileRef = useRef<HTMLInputElement>(null);
   const reload = () => api.characters().then(setChars).catch((e) => setErr(e.message));
   useEffect(() => { reload(); }, []);
@@ -48,7 +58,8 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
     setErr(""); setNote("");
     try {
       const c = await api.importCharacter(f.name, await readFile(f));
-      setNote(`Imported ${c.name}.` + (c.lore.length ? ` The card also had ${c.lore.length} lore entr${c.lore.length === 1 ? "y" : "ies"}; add ${c.name} to a project to use them.` : ""));
+      setNote(`Imported ${c.name}.`);
+      if (c.lore.length) setLore({ c, lore: c.lore });
       reload(); setEdit({ ...c });
     } catch (e) { setErr((e as Error).message); }
     if (fileRef.current) fileRef.current.value = "";
@@ -69,6 +80,9 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
             and how it looks in pictures. Start a chat with one and it stays in character.</p>
           {err && <div className="notice bad">{err}</div>}
           {note && <div className="notice good">{note}</div>}
+          {lore && <div className="notice good">{lore.c.name}'s card came with {lore.lore.length} lore entr{lore.lore.length === 1 ? "y" : "ies"} (places, people
+            and facts from their world). <button className="btn small primary" onClick={makeWorld}>Make a story project with them</button>
+            {" "}<button className="btn small ghost" onClick={() => setLore(null)}>No thanks</button></div>}
           <div className="chars">
             {chars.map((c) => (
               <div className="char" key={c.id}>

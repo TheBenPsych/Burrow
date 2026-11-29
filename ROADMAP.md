@@ -30,9 +30,9 @@ Ben approved a list of 24 improvements on 2026-11-29. They ship in small batches
 | 6 | Director's note | ✅ v0.5.1 |
 | 7 | Import SillyTavern / Chub character cards | ✅ v0.5.1 |
 | 23, 24 | First-run tour and built-in guides for every feature | ✅ v0.5.1 (new guides added with each feature) |
-| 3 | Lore book: notes that are only sent to the AI when their keywords come up (card lore imports into it) | Next |
-| 4 | Chapters inside a project | Next |
-| 5 | Group scenes with several characters | Next |
+| 3 | Lore book: notes that are only sent to the AI when their keywords come up (card lore imports into it) | ✅ v0.5.2 |
+| 4 | Chapters inside a project, with recaps | ✅ v0.5.2 |
+| 5 | Group scenes with several characters | ✅ v0.5.2 |
 | 8 | Gallery filtered by character / project, "use these settings again" | Planned |
 | 9 | One-click fixes: repaint an area, upscale, face / hand fix | Planned |
 | 10 | Plain English → anime tag prompt helper | Planned |

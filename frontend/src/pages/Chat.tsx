@@ -3,14 +3,16 @@ import { Character, ContextInfo, Conversation, Message, Project, SystemInfo, Ver
 import { Composer } from "../components/Composer";
 import { ContextMeter } from "../components/ContextMeter";
 import { DirectorBox, DirectorPill } from "../components/DirectorNote";
+import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Markdown } from "../components/Markdown";
 import { ModelPicker } from "../components/ModelPicker";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
-type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number } | null;
+type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
+  speaker?: { name: string; avatar: string } } | null;
 
 /** A first message typed on the home screen or a project page, sent as soon as the new chat opens. */
 export const pendingFirst = new Map<string, string>();
@@ -87,6 +89,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [contId, setContId] = useState<string | null>(null);
   const [thinkNote, setThinkNote] = useState(false);
   const [directorOpen, setDirectorOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [nextSpeaker, setNextSpeaker] = useState("");
+  const [chapterBusy, setChapterBusy] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
   const [factsLater, setFactsLater] = useState(false);
   const [words, setWords] = useState(0);
@@ -127,17 +132,21 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   }, [live?.thinkStart, live?.thinkEnd]);
 
   const character = chars.find((c) => c.id === conv?.character_id);
+  const members = groupIds(conv).map((id) => chars.find((c) => c.id === id)).filter((c): c is Character => !!c);
+  const speakerOf = (m: Message) => (m.speaker ? chars.find((c) => c.id === m.speaker) : undefined) ?? character;
+  const liveWho = live?.speaker ?? character;
   const streaming = live !== null;
   const think = typeof conv?.settings.think === "boolean" ? (conv.settings.think as boolean) : (ctxInfo?.think ?? true);
 
-  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean }, continuing?: string, c = conv) => {
+  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean }, continuing?: string, c = conv) => {
     if (!c) return;
     setContId(continuing ?? null);
     setError("");
     stick.current = true;
     setLive({ content: "", reasoning: "", steps: [] });
     const s = streamChat(c.id, body, (ev) => {
-      if (ev.type === "user") setConv((x) => x && { ...x, messages: [...(x.messages || []), ev.message] });
+      if (ev.type === "speaker") setLive((l) => l && { ...l, speaker: { name: ev.name, avatar: ev.avatar } });
+      else if (ev.type === "user") setConv((x) => x && { ...x, messages: [...(x.messages || []), ev.message] });
       else if (ev.type === "content") setLive((l) => l && { ...l, content: l.content + ev.text, thinkEnd: l.thinkStart && !l.thinkEnd ? Date.now() : l.thinkEnd });
       else if (ev.type === "reasoning") setLive((l) => l && { ...l, reasoning: l.reasoning + ev.text, thinkStart: l.thinkStart ?? Date.now() });
       else if (ev.type === "step") setLive((l) => l && { ...l, steps: [...l.steps.filter((x) => x.id !== ev.id), { id: ev.id, text: ev.text, state: ev.state }] });
@@ -167,10 +176,21 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (!t || streaming || !conv) return;
     if (!ready) { setError("Load a chat model first (top right)."); return; }
     setText("");
-    run({ content: t });
+    run({ content: t, speaker: nextSpeaker || null });
   };
 
-  const regenerate = () => { if (ready && !streaming) run({ regenerate: true }); };
+  const regenerate = () => { if (ready && !streaming) run({ regenerate: true, speaker: nextSpeaker || null }); };
+  // Group scenes: let a character speak without you writing anything.
+  const letSpeak = () => { if (ready && !streaming && conv) run({ nudge: true, speaker: nextSpeaker || null }); };
+  const nextChapter = async () => {
+    if (!conv || chapterBusy) return;
+    setChapterBusy(true); setError("");
+    try {
+      const r = await api.nextChapter(conv.id);
+      onConvsChanged();
+      go("chat", r.conversation.id);
+    } catch (e) { setError((e as Error).message); } finally { setChapterBusy(false); }
+  };
   const keepGoing = (m: Message) => {
     if (streaming) return;
     if (!ready) { setError("Load a chat model first (top right)."); return; }
@@ -249,6 +269,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         <button className={"icon-btn pin" + (conv.pinned ? " on" : "")} onClick={togglePin} title={conv.pinned ? "Unpin" : "Pin to the top of the sidebar"}
           aria-pressed={!!conv.pinned}><IconPin /></button>
         <ExportMenu cid={conv.id} />
+        {conv.project_id && <button className="btn ghost" onClick={nextChapter} disabled={chapterBusy || streaming}
+          title="Write a recap of this chapter into the project's notes and start the next chapter">
+          {chapterBusy ? <><span className="spinner" /> Writing recap…</> : <><IconBook /> Next chapter</>}</button>}
         {conv.project_id && <button className="btn ghost" onClick={() => setFactsOpen(true)} title="Find new facts in this chat and add them to the project's notes">
           <IconNote /> Story notes</button>}
         <button className={"icon-btn" + (drawer ? " on" : "")} onClick={() => setDrawer(!drawer)} title="Chat settings" aria-label="Chat settings">
@@ -267,7 +290,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             )}
             {msgs.map((m, i) => (
               <div key={m.id} style={{ display: "contents" }}>
-                <MessageView m={m} avatar={character?.avatar} name={character?.name}
+                <MessageView m={m} avatar={speakerOf(m)?.avatar} name={speakerOf(m)?.name}
                   versions={versionList(conv.versions?.[msgs[i - 1]?.id ?? ""], m)} onSwitch={switchTo}
                   extra={contId === m.id && live ? live.content : undefined}
                   onContinue={i === msgs.length - 1 && m.role === "assistant" && !streaming ? () => keepGoing(m) : undefined}
@@ -293,9 +316,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             )}
             {live && !contId && (live.content || live.reasoning) && (
               <div className="msg assistant">
-                {character && <div className="av">{character.avatar}</div>}
+                {liveWho && <div className="av">{liveWho.avatar}</div>}
                 <div className="bubble">
-                  {character && <div className="who">{character.name}</div>}
+                  {liveWho && <div className="who">{liveWho.name}</div>}
                   {live.reasoning && <details className="think"><summary>{live.thinkEnd ? `Thought for ${thinkSecs}s` : `Thinking… ${thinkSecs}s`}</summary><div>{live.reasoning}</div></details>}
                   {live.content && <Markdown text={live.content} streaming />}
                 </div>
@@ -312,7 +335,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <button className="btn small primary" onClick={() => setFactsOpen(true)}>Review</button>
               <button className="icon-btn" onClick={() => setFactsLater(true)} aria-label="Not now" title="Not now"><IconX className="ico" /></button></div>
           )}
-          <FirstTime id="chat" />
+          {members.length >= 2 ? <FirstTime id="group" /> : <FirstTime id="chat" />}
+          {groupOpen && <GroupPicker conv={conv} chars={chars} onClose={() => setGroupOpen(false)}
+            onSaved={(c) => { setConv({ ...conv, ...c, messages: conv.messages }); setNextSpeaker(""); refreshCtx(); }} />}
+          {members.length >= 2 && !streaming && <div className="next-row"><NextSpeaker members={members} value={nextSpeaker} onChange={setNextSpeaker} />
+            <button className="btn small" disabled={!ready} onClick={letSpeak} title="Let the next character talk without you writing anything">Let them talk</button></div>}
           {directorOpen && <DirectorBox conv={conv} onClose={() => setDirectorOpen(false)}
             onSaved={(c) => { setConv({ ...conv, ...c, messages: conv.messages }); refreshCtx(); }} />}
           {thinkNote && (
@@ -326,6 +353,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 title={think ? "Think first: ON. The AI plans before it writes (slower, more careful). Click to turn off."
                   : "Think first: OFF. Faster replies. Click to turn on (slower, more careful)."}>
                 <IconBulb className="ico" /> Think</button>
+              <GroupPill conv={conv} open={groupOpen} onToggle={() => setGroupOpen(!groupOpen)} />
               <DirectorPill conv={conv} open={directorOpen} onToggle={() => setDirectorOpen(!directorOpen)} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
             </>} />
