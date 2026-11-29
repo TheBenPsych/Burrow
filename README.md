@@ -1,4 +1,6 @@
-# 🦊 Burrow
+<p align="center"><img src="docs/brand/burrow-icon.svg" width="96" alt="Burrow logo"></p>
+
+# Burrow
 
 **Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and make pictures
 (videos are coming), all in one simple app. No node graphs, no command lines, no cloud.
