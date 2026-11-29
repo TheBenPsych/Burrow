@@ -3,6 +3,32 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.5.7] – 2026-11-29 · Backup, PIN lock and phone access
+
+Keep your stories safe and private, and use Burrow from your phone. This update takes about 2 to 5 minutes. Your
+chats, pictures, characters and models are kept.
+
+### Additions
+- **One-click backup.** Settings → Backup and restore → **Download backup** saves your chats, projects, characters,
+  settings and pictures in one .zip file. Models aren't included (they're huge), but the backup remembers which ones
+  you had.
+- **Restore.** Choose a backup file and Burrow puts everything back. Your installed models, PIN and phone setting stay
+  as they are, and a copy of how things were just before is kept.
+- **PIN lock.** Settings → Privacy → **Set a PIN**. Every browser and phone needs the PIN to open Burrow (this one is
+  remembered for 30 days). A lock button at the bottom of the sidebar locks it straight away. Wrong guesses slow down
+  after 5 tries. Forgot it? Help → "Backup, PIN and phone" has a one-line reset.
+- **Blur pictures.** Pictures stay blurry until you point at them or open them.
+- **Use from your phone.** With a PIN set, Settings → **Use from your phone** opens Burrow to your home Wi-Fi.
+  Burrow restarts once by itself, then shows the address to type into your phone's browser.
+- **Copy for Claude.** Every red error box (and Settings → Something not working?) has a button that copies a short
+  problem report: version, graphics card, what was loaded, recent errors and the end of the engine logs. It never
+  includes chats, pictures, tokens or your PIN. Paste it into your chat with Claude.
+- New "Backup, PIN and phone" guide in Help.
+
+### Changes
+- The port Burrow uses can now be opened to your home network from Settings. It stays this-PC-only unless you turn
+  phone access on, and updates keep whichever you chose.
+
 ## [0.5.6] – 2026-11-29 · Memory, downloads and speed
 
 Keep your PC comfortable. This update takes about 2 to 5 minutes. Your chats, pictures, characters and models are

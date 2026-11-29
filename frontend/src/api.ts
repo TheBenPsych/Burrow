@@ -132,6 +132,14 @@ export class ApiError extends Error {
   constructor(message: string, public code = "", public details: any = null) { super(message); }
 }
 
+/** The last few errors the page saw, for the "Copy for Claude" report. */
+export const recentErrors: string[] = [];
+export function noteError(msg: string, where = "") {
+  const t = new Date().toLocaleTimeString();
+  recentErrors.push(`${t} ${where ? where + ": " : ""}${msg}`.slice(0, 600));
+  if (recentErrors.length > 15) recentErrors.shift();
+}
+
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   let r: Response;
   try {
@@ -140,16 +148,36 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
+    noteError("Can't reach Burrow", `${method} ${path}`);
     throw new ApiError("Can't reach Burrow. Is it still running?");
   }
   if (!r.ok) {
     let data: any = {};
     try { data = await r.json(); } catch { /* not json */ }
+    if (r.status === 401 && data.code === "locked") window.dispatchEvent(new Event("burrow-locked"));
     const detail = typeof data.detail === "string" ? data.detail
       : Array.isArray(data.detail) ? data.detail.map((d: any) => d.msg).join(", ") : `Error ${r.status}`;
+    if (r.status !== 401) noteError(detail, `${method} ${path.split("?")[0]}`);
     throw new ApiError(detail, data.code, data.details);
   }
   return r.json();
+}
+
+export type LockStatus = { pin_set: boolean; unlocked: boolean; blur: boolean; wait_s: number };
+export type PhoneStatus = { available: boolean; wanted: boolean; on: boolean; pin_set: boolean; pending: boolean;
+  port: number; last_log: string; restarting?: boolean };
+export type BackupEstimate = { with_pictures: { pictures: number; size_bytes: number }; without_pictures: { pictures: number; size_bytes: number } };
+export type RestoreResult = { ok: boolean; pictures_added: number; from_version: string; created_at: number;
+  missing_models: string[]; saved_before: string };
+
+/** Send a backup .zip as the raw request body (it can be several GB, so no form). */
+export async function restoreBackup(file: File): Promise<RestoreResult> {
+  let r: Response;
+  try { r = await fetch("/api/restore", { method: "POST", headers: { "Content-Type": "application/zip" }, body: file }); }
+  catch { throw new ApiError("Can't reach Burrow. Is it still running?"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(typeof data.detail === "string" ? data.detail : `Error ${r.status}`);
+  return data;
 }
 
 export const api = {
@@ -241,6 +269,16 @@ export const api = {
   resumeAll: () => req<{ resumed: number }>("POST", "/api/downloads/resume-all"),
   cleanup: () => req<CleanupInfo>("GET", "/api/cleanup"),
   cleanFiles: (paths: string[]) => req<{ removed: number; freed_bytes: number }>("POST", "/api/cleanup", { paths }),
+  lockStatus: () => req<LockStatus>("GET", "/api/lock/status"),
+  unlock: (pin: string, remember: boolean) => req<{ ok: boolean }>("POST", "/api/lock/unlock", { pin, remember }),
+  lockNow: () => req("POST", "/api/lock/lock"),
+  setPin: (pin: string, current: string) => req<{ pin_set: boolean }>("PUT", "/api/lock/pin", { pin, current }),
+  setBlur: (blur: boolean) => req<{ blur: boolean }>("PUT", "/api/lock/blur", { blur }),
+  phone: () => req<PhoneStatus>("GET", "/api/phone"),
+  setPhone: (on: boolean) => req<PhoneStatus>("PUT", "/api/phone", { on }),
+  backupEstimate: () => req<BackupEstimate>("GET", "/api/backup/estimate"),
+  diagnostics: (error: string, where: string) =>
+    req<{ text: string }>("POST", "/api/diagnostics", { error, where, client_errors: recentErrors.slice(-10) }),
   freeMemory: () => req<FreeResult>("POST", "/api/memory/free"),
   modelSpeed: (id: string) => req<SpeedTest>("POST", `/api/models/${id}/speed-test`),
   favorite: (id: string, favorite: boolean) => req("PUT", `/api/models/${id}/favorite`, { favorite }),

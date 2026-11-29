@@ -155,6 +155,12 @@ def changelog_since(text: str, current: str) -> list[dict[str, str]]:
     return out
 
 
+def _bind() -> str:
+    """Keep phone access the way it was across an update."""
+    from . import phone  # late import: phone uses this module
+    return phone.bind_wanted()
+
+
 def docker_available() -> bool:
     return Path(DOCKER_SOCK).exists()
 
@@ -256,7 +262,7 @@ async def _apply() -> dict[str, Any]:
             "Image": ":".join(HELPER_IMAGE),
             "Entrypoint": ["sh", "-c"],
             "Cmd": [HELPER_SCRIPT],
-            "Env": [f"REPO={REPO}", f"BRANCH={BRANCH}", f"LOG=/data/logs/{UPDATE_LOG.name}", f"SELF={SELF_CONTAINER}",
+            "Env": [f"REPO={REPO}", f"BRANCH={BRANCH}", f"BURROW_BIND={_bind()}", f"LOG=/data/logs/{UPDATE_LOG.name}", f"SELF={SELF_CONTAINER}",
                     "COMPOSE_PROGRESS=plain", "BUILDKIT_PROGRESS=plain"],  # readable, line-by-line build log
             "HostConfig": {"VolumesFrom": [SELF_CONTAINER], "AutoRemove": True},
         })

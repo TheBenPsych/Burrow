@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { UpdateInfo, UpdateStatus, api } from "../api";
 import { Markdown } from "./Markdown";
 import { Modal } from "./Modal";
+import { ErrorNote } from "./CopyForClaude";
 
 function clock(s: number) {
   const m = Math.floor(s / 60);
@@ -101,7 +102,7 @@ export function UpdateDialog({ info, onClose, onStarted }: { info: UpdateInfo; o
         </div>
         {!info.can_update && <div className="notice warn">This copy of Burrow can't update itself yet. Download the newest
           version from GitHub and double-click <b>Start Burrow</b> once. After that, this button does everything.</div>}
-        {err && <div className="notice bad">{err}</div>}
+        {err && <ErrorNote>{err}</ErrorNote>}
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button className="btn ghost" onClick={onClose}>Later</button>
           <button className="btn primary" disabled={busy || !info.can_update} onClick={go}>

@@ -4,7 +4,7 @@ import { GpuMeter } from "./components/GpuMeter";
 import { SwapBanner } from "./components/SwapBanner";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
 import { SearchDialog } from "./components/SearchDialog";
-import { IconBox, IconCog, IconFolder, IconHelp, IconImage, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
+import { IconBox, IconCog, IconFolder, IconHelp, IconImage, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
@@ -15,6 +15,7 @@ import { SettingsPage } from "./pages/Settings";
 import { SetupsPage } from "./pages/Setups";
 import { recApi } from "./recommend";
 import { HelpPage, TutorialModal, seen } from "./tutorials";
+import { LockScreen } from "./components/LockScreen";
 
 function parseHash(): { page: string; id: string | null } {
   const [, page = "chat", id = null] = window.location.hash.replace(/^#/, "").split("/");
@@ -49,6 +50,19 @@ export function App() {
   const [phase, setPhase] = useState<"running" | "updating" | "off">("running");
   const [updateFail, setUpdateFail] = useState("");
   const [tour, setTour] = useState(() => !seen("welcome"));
+  const [locked, setLocked] = useState(false);
+  const [pinSet, setPinSet] = useState(false);
+  useEffect(() => {
+    const check = () => api.lockStatus().then((l) => {
+      setPinSet(l.pin_set); setLocked(l.pin_set && !l.unlocked);
+      document.body.classList.toggle("blur-pics", l.blur);
+    }).catch(() => {});
+    check();
+    const onLocked = () => setLocked(true);
+    window.addEventListener("burrow-locked", onLocked);
+    window.addEventListener("burrow-lock-changed", check);
+    return () => { window.removeEventListener("burrow-locked", onLocked); window.removeEventListener("burrow-lock-changed", check); };
+  }, []);
 
   // If the page was reloaded in the middle of an update, go back to the progress screen.
   // If the last update failed (in the last day), show what went wrong in Settings.
@@ -153,6 +167,7 @@ export function App() {
   }
 
   const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project");
+  if (locked) return <LockScreen onUnlocked={() => window.location.reload()} />;
   return (
     <div className={"app" + (collapsed ? " collapsed" : "")}>
       {!collapsed && <div className="side-scrim" onClick={toggleSide} />}
@@ -211,6 +226,8 @@ export function App() {
         <GpuMeter sys={sys} refresh={refreshSys} />
         <div className="side-foot">
           <button className={"icon-btn" + (route.page === "settings" ? " on" : "")} title="Settings" aria-label="Settings" onClick={() => go("settings")}><IconCog /></button>
+          {pinSet && <button className="icon-btn" title="Lock Burrow (the PIN is needed to open it again)" aria-label="Lock"
+            onClick={() => api.lockNow().finally(() => setLocked(true))}><IconLock /></button>}
           <button className={"icon-btn" + (route.page === "help" ? " on" : "")} title="Help and guides" aria-label="Help and guides" onClick={() => go("help")}><IconHelp /></button>
           {update?.available
             ? <button className="btn small primary upd" onClick={() => setDialog("update")}>Update to {update.latest}</button>

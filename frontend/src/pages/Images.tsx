@@ -7,6 +7,7 @@ import { IconDownload, IconImage, IconPlus, IconRefresh, IconStop, IconTrash, Ic
 import { Modal } from "../components/Modal";
 import { PaintMask } from "../components/PaintMask";
 import { FirstTime } from "../tutorials";
+import { ErrorNote } from "../components/CopyForClaude";
 
 const STORE = "burrow.images.form.v1";
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -128,7 +129,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
             <button className="btn primary" onClick={async () => { try { await api.downloadCivitaiModel(1277670); go("models", "images"); } catch (e) { setErr({ msg: (e as Error).message }); } }}>
               <IconDownload /> Get JANKU v7 for anime (6.5 GB)</button>
             <button className="btn" onClick={() => go("models", "get-image")}>Browse image models</button></div>
-          {err && <div className="notice bad" style={{ marginTop: 14 }}>{err.msg}</div>}
+          {err && <ErrorNote style={{ marginTop: 14 }}>{err.msg}</ErrorNote>}
         </div></div>
       </>
     );
@@ -475,7 +476,7 @@ function StartPicture({ name, denoise, onChange }: { name: string | null; denois
           <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => take(e.target.files?.[0])} />
         </div>
       )}
-      {err && <div className="notice bad" style={{ marginTop: 6 }}>{err}</div>}
+      {err && <ErrorNote style={{ marginTop: 6 }}>{err}</ErrorNote>}
     </div>
   );
 }
@@ -577,7 +578,7 @@ function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart, onJob }:
           <label className="field"><span>{fix === "custom" ? "What should be there instead?" : "Anything to add? (optional)"}</span>
             <input type="text" value={extra} onChange={(e) => setExtra(e.target.value)}
               placeholder={fix === "custom" ? "e.g. a red scarf, an open window, a sword" : "e.g. smiling, green eyes"} /></label>
-          {err && <div className="notice bad">{err}</div>}
+          {err && <ErrorNote>{err}</ErrorNote>}
           <div className="row">
             <button className="btn ghost" onClick={() => { setPaint(false); setMask(null); }}>Back</button>
             <span className="grow" />
@@ -607,7 +608,7 @@ function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart, onJob }:
           <button className="btn small" disabled={!!busy} onClick={() => tool("upscale")} title="Twice the size, with sharper detail">🔍 Upscale 2×</button>
           <button className="btn small" disabled={!!busy} onClick={() => setPaint(true)} title="Paint over a face, hands or anything else and have just that part redrawn">🖌️ Fix an area</button>
         </div>
-        {err && <div className="notice bad">{err}</div>}
+        {err && <ErrorNote>{err}</ErrorNote>}
         <div className="muted" style={{ whiteSpace: "pre-wrap" }}>{img.prompt}</div>
         <div className="hint">
           {[q.model_name, `${img.width}×${img.height}`, q.seed != null && `seed ${q.seed}`, q.steps && `${q.steps} steps`,

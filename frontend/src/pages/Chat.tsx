@@ -13,6 +13,7 @@ import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFo
 import { Modal } from "../components/Modal";
 import { Markdown } from "../components/Markdown";
 import { ModelPicker } from "../components/ModelPicker";
+import { ErrorNote } from "../components/CopyForClaude";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
 type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
@@ -70,7 +71,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
             ))}
           </div>
           {chosen?.greeting && <div className="hint center">{chosen.name} will open with: "{chosen.greeting}"</div>}
-          {error && <div className="notice bad" style={{ marginTop: 16 }}>{error}</div>}
+          {error && <ErrorNote style={{ marginTop: 16 }}>{error}</ErrorNote>}
         </div>
       </div>
     </>
@@ -297,7 +298,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 
   if (!conv) {
     return (<><div className="topbar"><h1 />{picker}</div>
-      <div className="page narrow">{error ? <div className="notice bad">{error}</div> : <div className="empty"><span className="spinner" /></div>}</div></>);
+      <div className="page narrow">{error ? <ErrorNote>{error}</ErrorNote> : <div className="empty"><span className="spinner" /></div>}</div></>);
   }
 
   const msgs = conv.messages || [];
@@ -381,8 +382,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 </div>
               </div>
             )}
-            {error && <div className="notice bad">{error}</div>}
-            {sys?.llm.state === "error" && sys.llm.error && <div className="notice bad">{sys.llm.error}</div>}
+            {error && <ErrorNote>{error}</ErrorNote>}
+            {sys?.llm.state === "error" && sys.llm.error && <ErrorNote>{sys.llm.error}</ErrorNote>}
           </div>
         </div>
         <div className="composer">
@@ -620,7 +621,7 @@ function FactsDialog({ conv, ready, onClose, onSaved }: {
   return (
     <Modal title="New story facts" onClose={onClose}>
       {state === "loading" && <div className="row muted"><span className="spinner" /> Reading the new part of this chat… (this can take a minute)</div>}
-      {state === "error" && <div className="notice bad">{err}</div>}
+      {state === "error" && <ErrorNote>{err}</ErrorNote>}
       {state === "pick" && (facts.length === 0 ? (
         <>
           <p className="muted">Nothing new worth saving was found since last time.</p>
@@ -638,7 +639,7 @@ function FactsDialog({ conv, ready, onClose, onSaved }: {
               </label>
             ))}
           </div>
-          {err && <div className="notice bad">{err}</div>}
+          {err && <ErrorNote>{err}</ErrorNote>}
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn primary" onClick={save}>Add {facts.filter((f) => f.on).length} to Story facts</button>
             <button className="btn ghost" onClick={onClose}>Cancel</button>

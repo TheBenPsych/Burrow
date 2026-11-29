@@ -58,6 +58,7 @@ COPY backend/requirements.txt /tmp/requirements.txt
 RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
 
 COPY backend/burrow /opt/burrow/burrow
+COPY docker-compose.yml /opt/burrow/docker-compose.yml
 COPY --from=ui /ui/dist /opt/burrow/static
 
 ENV PATH=/opt/venv/bin:$PATH \

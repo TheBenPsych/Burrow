@@ -112,6 +112,17 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "🗑️", title: "Disk cleanup", text: "Settings → Disk cleanup lists leftover pieces of cancelled downloads, and your models biggest first with when you last used them. Nothing is deleted until you press a button." },
     ],
   },
+  {
+    id: "privacy", title: "Backup, PIN and phone", about: "Keep your stories safe and private, and use Burrow from your phone.", page: "settings", steps: [
+      { icon: "💾", title: "Back up", text: "Settings → Backup and restore → Download backup. You get one .zip file with your chats, characters, projects, settings and pictures. Copy it to a USB stick or another drive now and then." },
+      { icon: "♻️", title: "Restore", text: "Same place: Choose a backup file, then Yes, restore it. Your installed models, PIN and phone setting stay as they are." },
+      { icon: "🔒", title: "PIN lock", text: "Settings → Privacy → Set a PIN. Anyone who opens Burrow needs it. The lock button at the bottom of the sidebar locks it straight away." },
+      { icon: "🌫️", title: "Blur pictures", text: "Settings → Privacy → Blur pictures. Pictures stay blurry until you point at them or open them." },
+      { icon: "📱", title: "Use from your phone", text: "Set a PIN, then Settings → Use from your phone. Burrow restarts once, then shows the address to type into your phone's browser." },
+      { icon: "🆘", title: "Forgot your PIN?", text: "Click Start, type PowerShell, press Enter, then type: docker exec burrow python -m burrow.lock --reset and press Enter. Then double-click Stop Burrow and Start Burrow. The PIN is gone and phone access is off." },
+      { icon: "📋", title: "Something broke?", text: "Every red error box has a Copy for Claude button (also in Settings). Press it and paste into your chat with Claude. No chats, pictures or passwords are included." },
+    ],
+  },
 ];
 
 const KEY = (id: string) => `burrow.tut.${id}`;

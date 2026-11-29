@@ -1,0 +1,108 @@
+"""'Copy for Claude': a plain-text report of what Burrow was doing when something went wrong.
+
+The report has the version, the graphics card, what's loaded, memory and disk, the last errors Burrow logged and the
+ends of the engine logs. It never includes tokens, your PIN, chats or prompts. Paths to your home folder are hidden.
+"""
+
+from __future__ import annotations
+
+import collections
+import logging
+import re
+import shutil
+import time
+import traceback
+from typing import Any
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from . import comfy, config, db, gpu, images, llm, warm
+
+router = APIRouter()
+
+_recent: collections.deque[str] = collections.deque(maxlen=30)
+SECRETS = re.compile(r"(hf_[A-Za-z0-9]{8,}|(?:token|key|pin|password)[\"']?\s*[:=]\s*[\"']?[^\s\"',}]+)", re.I)
+
+
+class _Ring(logging.Handler):
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.levelno < logging.WARNING:
+            return
+        try:
+            text = f"{time.strftime('%H:%M:%S', time.localtime(record.created))} {record.levelname} {record.getMessage()}"
+            if record.exc_info:
+                text += "\n" + "".join(traceback.format_exception(*record.exc_info)[-6:])
+            _recent.append(text[-3000:])
+        except Exception:  # noqa: BLE001 - logging must never break anything
+            pass
+
+
+_handler = _Ring()
+for name in ("", "uvicorn.error", "burrow"):
+    logging.getLogger(name).addHandler(_handler)
+
+
+def scrub(text: str) -> str:
+    return SECRETS.sub("[hidden]", text)
+
+
+def _tail(path: Any, n: int) -> str:
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return "(no log yet)"
+    return "\n".join(lines[-n:]) or "(empty)"
+
+
+SAFE_SETTINGS = ("default_ctx", "auto_swap", "auto_compact", "keep_warm", "artifacts", "job_switch", "builder_model",
+                 "civitai_nsfw", "blur_images", "phone_access")
+
+
+class ReportIn(BaseModel):
+    error: str = Field("", max_length=8000)       # the message you saw
+    where: str = Field("", max_length=200)        # which page
+    client_errors: list[str] = Field([], max_length=20)  # recent errors the page itself saw
+
+
+def report(body: ReportIn) -> str:
+    g = gpu.status()
+    st = llm.manager.status()
+    ram = warm.ram()
+    du = shutil.disk_usage(config.MODELS_DIR)
+    settings = {k: db.get_setting(k) for k in SAFE_SETTINGS if db.get_setting(k) is not None}
+    jobs = [f"{j['state']} {j.get('error', '')[:200]}".strip() for j in images.manager.list()[:5]]
+    parts = [
+        "Burrow problem report (made with the Copy for Claude button)",
+        f"Version: {config.VERSION}   Time: {time.strftime('%Y-%m-%d %H:%M:%S')}",
+        f"Page: {body.where or '?'}",
+        "",
+        "## What I saw",
+        body.error.strip() or "(no message)",
+        "",
+        "## Computer",
+        f"GPU: {g.get('name', 'not detected')} · VRAM used {g.get('used_mb', '?')} of {g.get('total_mb', '?')} MB"
+        + ("" if g.get("available") else f" · {g.get('reason', '')}"),
+        f"RAM available {ram['available_mb']} of {ram['total_mb']} MB · Disk free {du.free // 1024 ** 3} GB",
+        "",
+        "## What was loaded",
+        f"Chat: {st['state']} {st.get('model_name') or ''} ctx={st.get('ctx')} layers={st.get('gpu_layers')}"
+        + (f"\nChat error: {st['error']}" if st.get("error") else ""),
+        f"Image engine: {comfy.manager.status()}",
+        "Recent picture jobs: " + ("; ".join(jobs) if jobs else "none"),
+        f"Settings: {settings}",
+    ]
+    if body.client_errors:
+        parts += ["", "## Recent errors on the page", *body.client_errors[-10:]]
+    if _recent:
+        parts += ["", "## Recent errors in Burrow", *list(_recent)[-10:]]
+    parts += ["", "## Chat engine log (end)", _tail(config.LOG_DIR / "llama-server.log", 25),
+              "", "## Image engine log (end)", _tail(config.LOG_DIR / "comfyui.log", 25)]
+    text = "\n".join(parts)
+    text = re.sub(r"/(?:home|Users|root)/[^/\s]+", "/~", text)
+    return scrub(text)[-30000:]
+
+
+@router.post("/api/diagnostics")
+def diagnostics(body: ReportIn) -> dict[str, str]:
+    return {"text": "```\n" + report(body) + "\n```"}

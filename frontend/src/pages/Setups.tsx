@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { SetupCard } from "../components/RecommendedSetup";
 import { IconRefresh } from "../components/icons";
 import { RecOverview, recApi } from "../recommend";
+import { ErrorNote } from "../components/CopyForClaude";
 
 export function SetupsPage({ go }: { go: (page: string, id?: string) => void }) {
   const [data, setData] = useState<RecOverview | null>(null);
@@ -30,7 +31,7 @@ export function SetupsPage({ go }: { go: (page: string, id?: string) => void }) 
           <p className="muted" style={{ marginTop: 0 }}>
             Not sure which models to get? Pick what you want to do and Burrow downloads the best models for your graphics card,
             with the right settings. The list is updated on GitHub as better models come out, and Burrow checks it every day.</p>
-          {err && <div className="notice bad">{err}</div>}
+          {err && <ErrorNote>{err}</ErrorNote>}
           {data && <>
             <div className="setup-bar">
               <div className="seg" role="radiogroup" aria-label="Censorship">

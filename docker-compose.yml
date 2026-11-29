@@ -9,7 +9,11 @@ services:
     image: burrow-app:local
     container_name: burrow
     ports:
-      - "127.0.0.1:7700:7700"   # only this PC can open Burrow
+      # Only this PC can open Burrow. Settings -> "Use from your phone" switches this to your home network
+      # (it needs a PIN first). You never need to change it here.
+      - "${BURROW_BIND:-127.0.0.1}:7700:7700"
+    environment:
+      - BURROW_BIND=${BURROW_BIND:-127.0.0.1}
     labels:
       burrow.layout: "3"        # Start Burrow.bat rebuilds if the running copy is older than this
     volumes:
