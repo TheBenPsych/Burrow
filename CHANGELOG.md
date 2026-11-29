@@ -3,6 +3,31 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.11] – 2026-11-29 · Two people, two separate looks
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Each person gets their own side of the picture.** With two or three people in one picture, Burrow now draws
+  each person in their own part, left to right in the order they're named. Each part gets only that person's look,
+  and a trained look (LoRA) is only used on its own person. Before, everyone's tags went into one list and a trained
+  look changed the whole picture, so Maren's scar and wrinkles showed up on Albedo's face. Works with SDXL models
+  (Illustrious, Pony, NoobAI, JANKU) and SD 1.5, in chats and on the Images page when you pick two or three
+  characters. You can turn it off in Settings → Pictures in chat.
+- **Faces are touched up one person at a time.** In a picture of two or three people, every face that isn't a
+  close-up is redrawn, each with only its own person's look and trained look.
+
+### Changes
+- **The AI writes one line per person.** When it draws two or three people it now writes the shared scene first,
+  then a line for each person (for example `Maren: holding teacup, wary smile`) with only what that person does.
+  Draw this works the same way.
+- **Two or three people are drawn wide** (1216 × 832) unless the AI asks for another shape. Before, this only
+  happened when both people were saved characters.
+
+### Bug fixes
+- Clothes asked for one person ("Albedo in a black dress") no longer take the usual outfit off the other person.
+- If the image engine ever refuses the split picture, Burrow draws it the old way instead of failing.
+
 ## [0.7.10] – 2026-11-29 · Group scenes from the start screen
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

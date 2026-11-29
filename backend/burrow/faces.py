@@ -216,7 +216,11 @@ def detect(path: Path) -> list[tuple[int, int, int, int, float]]:
         return []
 
 
-def touch_up_boxes(path: Path, size: tuple[int, int] | None = None) -> list[list[int]]:
+GROUP_SMALL = 0.34  # with two or three people every face but a real close-up is redrawn, each with its own look
+
+
+def touch_up_boxes(path: Path, size: tuple[int, int] | None = None, small: float = SMALL,
+                   limit: int = MAX_FACES) -> list[list[int]]:
     """The squares to redraw: around each face that is too small to have come out well. [[x, y, side, side]] in
     picture pixels, with room around the face so the new one blends into hair and neck."""
     faces = detect(path)
@@ -228,15 +232,16 @@ def touch_up_boxes(path: Path, size: tuple[int, int] | None = None) -> list[list
         if img is None:
             return []
         size = (img.shape[1], img.shape[0])
-    return boxes_for(faces, size)
+    return boxes_for(faces, size, small, limit)
 
 
-def boxes_for(faces: list[tuple[int, int, int, int, float]], size: tuple[int, int]) -> list[list[int]]:
+def boxes_for(faces: list[tuple[int, int, int, int, float]], size: tuple[int, int], small: float = SMALL,
+              limit: int = MAX_FACES) -> list[list[int]]:
     w, h = size
     out: list[list[int]] = []
     for x, y, fw, fh, _score in faces:
         face = max(fw, fh)
-        if face < TINY or face >= SMALL * max(w, h):
+        if face < TINY or face >= small * max(w, h):
             continue
         side = min(int(face * 2.0) // 8 * 8, w // 8 * 8, h // 8 * 8)
         if side < 48:
@@ -246,6 +251,6 @@ def boxes_for(faces: list[tuple[int, int, int, int, float]], size: tuple[int, in
         if any(abs(bx - o[0]) < o[2] and abs(by - o[1]) < o[2] for o in out):  # overlapping squares would fight
             continue
         out.append([bx, by, side, side])
-        if len(out) >= MAX_FACES:
+        if len(out) >= limit:
             break
     return out

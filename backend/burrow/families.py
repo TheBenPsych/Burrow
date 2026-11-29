@@ -150,33 +150,65 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
     if vae is None:
         raise ValueError("This model needs a VAE file")
 
-    for lora in job.get("loras") or []:
-        s = float(lora.get("strength", 1.0))
-        ll = g.add("LoraLoader", model=model, clip=clip, lora_name=lora["file"], strength_model=s,
-                   strength_clip=float(lora.get("strength_clip", s)))
-        model, clip = out(ll, 0), out(ll, 1)
+    def add_loras(model: list[Any], clip: list[Any], loras: list[dict[str, Any]]) -> tuple[list[Any], list[Any]]:
+        for lora in loras:
+            s = float(lora.get("strength", 1.0))
+            ll = g.add("LoraLoader", model=model, clip=clip, lora_name=lora["file"], strength_model=s,
+                       strength_clip=float(lora.get("strength_clip", s)))
+            model, clip = out(ll, 0), out(ll, 1)
+        return model, clip
 
-    clip_skip = int(job.get("clip_skip") or 1)
-    if fam.get("clip_skip") and clip_skip > 1:
-        clip = out(g.add("CLIPSetLastLayer", clip=clip, stop_at_clip_layer=-clip_skip))
-    ms = fam.get("model_sampling")
-    if ms:
-        setting = ms.get("setting", "shift")
-        model = out(g.add(ms["node"], model=model, **{setting: float(job.get(setting) or fam["defaults"].get(setting, 3.0))}))
+    def finish(model: list[Any], clip: list[Any]) -> tuple[list[Any], list[Any]]:
+        clip_skip = int(job.get("clip_skip") or 1)
+        if fam.get("clip_skip") and clip_skip > 1:
+            clip = out(g.add("CLIPSetLastLayer", clip=clip, stop_at_clip_layer=-clip_skip))
+        ms = fam.get("model_sampling")
+        if ms:
+            setting = ms.get("setting", "shift")
+            model = out(g.add(ms["node"], model=model,
+                              **{setting: float(job.get(setting) or fam["defaults"].get(setting, 3.0))}))
+        return model, clip
+
+    raw_model, raw_clip = add_loras(model, clip, job.get("loras") or [])
+    model, clip = finish(raw_model, raw_clip)
 
     pos = out(g.add("CLIPTextEncode", text=job["prompt"], clip=clip))
     if fam.get("guidance_node") and job.get("guidance") is not None and job.get("variant") != "schnell":
         pos = out(g.add("FluxGuidance", conditioning=pos, guidance=float(job["guidance"])))
-    neg = out(g.add("CLIPTextEncode", text=job.get("negative", "") if fam["negative"] else "", clip=clip))
+    neg_text = job.get("negative", "") if fam["negative"] else ""
+    neg = out(g.add("CLIPTextEncode", text=neg_text, clip=clip))
+
+    # Two or three people: each one is described (and drawn with their own trained look) only in their own part of
+    # the picture, so one person's scar, hair or outfit can't end up on the other. See draw_regions().
+    regions = job.get("regions") or []
+    region_parts: dict[int, tuple[list[Any], list[Any], list[Any]]] = {}
+
+    def region_part(i: int, text: str) -> tuple[list[Any], list[Any], list[Any]]:
+        """(model, positive, negative) for person i: their own LoRAs on top of the shared ones, their own words."""
+        r = regions[i]
+        if r.get("loras"):
+            m, c = finish(*add_loras(raw_model, raw_clip, r["loras"]))
+            n = out(g.add("CLIPTextEncode", text=neg_text, clip=c))
+        else:
+            m, c, n = model, clip, neg
+        return m, out(g.add("CLIPTextEncode", text=text, clip=c)), n
 
     if job.get("detail_boxes"):  # face touch-up: redraw small squares of a finished picture at full size
         base = out(g.add("LoadImage", image=job["init_image"]))
         side = int(job.get("detail_size") or 1024)
+        owners = job.get("detail_regions") or []
         for n, (x, y, bw, bh) in enumerate(job["detail_boxes"]):
+            who = owners[n] if n < len(owners) else -1
+            if 0 <= who < len(regions):  # this face belongs to one person: redraw it with only their look
+                if who not in region_parts:
+                    region_parts[who] = region_part(who, regions[who]["prompt"])
+                f_model, f_pos, f_neg = region_parts[who]
+            else:
+                f_model, f_pos, f_neg = model, pos, neg
             crop = out(g.add("ImageCrop", image=base, width=int(bw), height=int(bh), x=int(x), y=int(y)))
             big = out(g.add("ImageScale", image=crop, upscale_method="lanczos", width=side, height=side, crop="disabled"))
-            ks = g.add("KSampler", model=model, seed=int(job["seed"]) + n, steps=int(job["steps"]), cfg=float(job["cfg"]),
-                       sampler_name=job["sampler"], scheduler=job["scheduler"], positive=pos, negative=neg,
+            ks = g.add("KSampler", model=f_model, seed=int(job["seed"]) + n, steps=int(job["steps"]), cfg=float(job["cfg"]),
+                       sampler_name=job["sampler"], scheduler=job["scheduler"], positive=f_pos, negative=f_neg,
                        latent_image=out(g.add("VAEEncode", pixels=big, vae=vae)), denoise=float(job.get("denoise", 0.4)))
             new = out(g.add("VAEDecode", samples=out(ks), vae=vae))
             new = out(g.add("ImageScale", image=new, upscale_method="lanczos", width=int(bw), height=int(bh), crop="disabled"))
@@ -206,16 +238,67 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
         cls = "EmptySD3LatentImage" if fam["latent"] == "sd3" else "EmptyLatentImage"
         latent = out(g.add(cls, width=w, height=h, batch_size=batch))
 
+    use_regions = bool(regions) and img is None
+    if use_regions:  # the shared scene everywhere (a little weaker), each person's own words only in their part
+        masks = [region_mask(g, w, h, int(r["x"]), int(r["w"])) for r in regions]
+        pos = out(g.add("ConditioningSetMask", conditioning=pos, strength=SCENE_WEIGHT, set_cond_area="default",
+                        mask=out(g.add("SolidMask", value=1.0, width=w, height=h))))
+        for r, m in zip(regions, masks):
+            c = out(g.add("CLIPTextEncode", text=r["prompt"], clip=clip))
+            c = out(g.add("ConditioningSetMask", conditioning=c, strength=1.0, set_cond_area="default", mask=m))
+            pos = out(g.add("ConditioningCombine", conditioning_1=pos, conditioning_2=c))
     ks = g.add("KSampler", model=model, seed=int(job["seed"]), steps=int(job["steps"]), cfg=float(job["cfg"]),
                sampler_name=job["sampler"], scheduler=job["scheduler"], positive=pos, negative=neg,
                latent_image=latent, denoise=denoise)
-    pixels = out(g.add("VAEDecode", samples=out(ks), vae=vae))
+    samples = out(ks)
+    if use_regions:
+        # A person with their own trained look (LoRA): redraw only their part with it, so it never touches anyone else
+        for i, (r, m) in enumerate(zip(regions, masks)):
+            if not r.get("loras"):
+                continue
+            r_model, r_pos, r_neg = region_part(i, r["prompt"])
+            samples = out(g.add("KSampler", model=r_model, seed=int(job["seed"]) + 1 + i, steps=int(job["steps"]),
+                                cfg=float(job["cfg"]), sampler_name=job["sampler"], scheduler=job["scheduler"],
+                                positive=r_pos, negative=r_neg, denoise=REGION_DENOISE,
+                                latent_image=out(g.add("SetLatentNoiseMask", samples=samples, mask=m))))
+    pixels = out(g.add("VAEDecode", samples=samples, vae=vae))
     if mask is not None and img is not None:  # paste the new part back so the rest stays pixel-for-pixel the same
         dest = out(g.add("RepeatImageBatch", image=img, amount=batch)) if batch > 1 else img
         pixels = out(g.add("ImageCompositeMasked", destination=dest, source=pixels, x=0, y=0, resize_source=False,
                            mask=mask))
     g.add("SaveImage", images=pixels, filename_prefix=job.get("prefix", "burrow"))
     return g.nodes
+
+
+SCENE_WEIGHT = 0.5  # how much the shared scene still counts inside each person's part (keeps the picture as one)
+REGION_DENOISE = 0.5  # how much of a person's part their own trained look redraws
+
+
+def region_spans(n: int, width: int) -> list[tuple[int, int]]:
+    """Side-by-side parts of the picture, one per person, left to right: [(x, width)] in pixels. Neighbours overlap a
+    little (with soft edges) so there's no seam down the middle."""
+    overlap = max(16, width // 24) // 8 * 8
+    step = width / max(n, 1)
+    spans = []
+    for i in range(n):
+        x0 = 0 if i == 0 else max(0, int(i * step) - overlap) // 8 * 8
+        x1 = width if i == n - 1 else min(width, int((i + 1) * step) + overlap) // 8 * 8
+        spans.append((x0, x1 - x0))
+    return spans
+
+
+def region_of(x_center: float, width: int, n: int) -> int:
+    """Which person's part a point is in (by the middle of each part)."""
+    return min(max(int(x_center / max(width, 1) * n), 0), n - 1)
+
+
+def region_mask(g: Graph, w: int, h: int, x: int, rw: int) -> list[Any]:
+    """A mask that's white over one person's part, fading out softly towards the neighbours."""
+    edge = max(8, w // 16)
+    piece = out(g.add("FeatherMask", mask=out(g.add("SolidMask", value=1.0, width=rw, height=h)),
+                      left=edge if x > 0 else 0, top=0, right=edge if x + rw < w else 0, bottom=0))
+    return out(g.add("MaskComposite", destination=out(g.add("SolidMask", value=0.0, width=w, height=h)),
+                     source=piece, x=x, y=0, operation="add"))
 
 
 def compose_prompt(style: str | None, prompt: str, negative: str, looks: list[str], people: str = "",

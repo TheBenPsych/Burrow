@@ -26,7 +26,8 @@
   appears live in a panel beside the chat, with versions, Copy, Download and Open in tab. The AI can also offer choices
   as buttons you click. Burrow can switch to the recommended Coding model for these jobs and back (optional).
 - 🖼️ **Pictures in chat**: the AI draws scenes right in the story, by itself or when you ask, and characters with a
-  saved look keep looking the same. Press **Draw this** under any reply to picture that moment.
+  saved look keep looking the same, and with two or three people each one is drawn in their own part of the picture
+  so their looks never mix. Press **Draw this** under any reply to picture that moment.
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
 - 📚 **Lore book, chapters and group scenes**: notes that only reach the AI when their keywords come up, numbered
   chapters with automatic recaps, and chats with several characters taking turns.

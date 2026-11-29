@@ -1,0 +1,199 @@
+"""Two or three people in one picture: each person drawn in their own part, so their looks never mix (v0.7.11)."""
+import json
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from conftest import write_safetensors
+from test_images import SDXL, SDXL_LORA
+
+ALBEDO = "albedo (overlord), long black hair, yellow eyes, white horns, black wings, white dress"
+MAREN = "adult, old woman, silver hair, long braid, grey eyes, scar on cheek, red scarf, blue overalls"
+
+
+@pytest.fixture(scope="module")
+def client():
+    from burrow import config, main
+    write_safetensors(config.IMAGE_DIR / "checkpoints" / "regions-janku-test.safetensors", SDXL)
+    write_safetensors(config.IMAGE_DIR / "loras" / "maren_burrow.safetensors", SDXL_LORA)
+    with TestClient(main.app) as c:
+        c.post("/api/image-models/scan")
+        yield c
+        c.post("/api/images/stop-engine")
+
+
+def wait_job(client, jid, timeout=30):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        job = next(j for j in client.get("/api/images/jobs").json() if j["id"] == jid)
+        if job["state"] in ("done", "error", "cancelled"):
+            return job
+        time.sleep(0.2)
+    raise AssertionError(f"job stuck: {job}")
+
+
+def last_workflow():
+    from burrow import config
+    return json.loads((config.COMFY_WORK_DIR / "last_prompt.json").read_text())
+
+
+def texts(wf):
+    return [n["inputs"]["text"] for n in wf.values() if n["class_type"] == "CLIPTextEncode"]
+
+
+def test_split_people_lines():
+    from burrow import pictures
+    scene, extras = pictures.split_people(
+        "2girls, kitchen table, tea, upper body Maren: holding teacup, wary smile Albedo: calm stare, (red eyes:1.2)",
+        ["Maren", "Albedo"])
+    assert scene == "2girls, kitchen table, tea, upper body"
+    assert extras == {"Maren": "holding teacup, wary smile", "Albedo": "calm stare, (red eyes:1.2)"}
+    # first names work, and a description without lines stays whole
+    assert pictures.split_people("2girls, cafe; mika: waving", ["Mika Sato", "Daichi"])[1] == {"Mika Sato": "waving"}
+    assert pictures.split_people("2girls, cafe, (smile:1.1)", ["Mika", "Daichi"]) == ("2girls, cafe, (smile:1.1)", {})
+
+
+def test_spans_cover_the_picture_and_faces_find_their_person():
+    from burrow import families, images
+    spans = families.region_spans(2, 1216)
+    assert spans[0][0] == 0 and spans[-1][0] + spans[-1][1] == 1216 and spans[0][1] > 608  # a soft overlap
+    assert all(x % 8 == 0 and w % 8 == 0 for x, w in families.region_spans(3, 1216))
+    # as many faces as people: matched left to right even if someone leans over the middle
+    assert images.face_owners([[700, 100, 200, 200], [500, 90, 180, 180]], 1216, 2) == [1, 0]
+    # an extra face: each goes to the part its middle is in
+    assert images.face_owners([[100, 0, 100, 100], [900, 0, 100, 100], [1000, 0, 100, 100]], 1216, 2) == [0, 1, 1]
+
+
+def test_two_people_each_get_their_own_part_and_lora(client, monkeypatch):
+    from burrow import db, faces, images, pictures
+    model = next(m for m in client.get("/api/image-models").json() if "regions-janku" in m["files"][0])
+    lora = next(m for m in db.list_models("lora") if "maren_burrow" in m["files"][0])
+    maren = client.post("/api/characters", json={"name": "Maren", "look": MAREN}).json()
+    db.update_character(maren["id"], {"trained": {"lora_id": lora["id"], "trigger": "maren_burrow", "strength": 0.8}})
+    conv = client.post("/api/conversations", json={}).json()
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {
+        "picture_model": model["id"], "picture_looks": {"Albedo": ALBEDO}}})
+    conv = db.get_conversation(conv["id"])
+
+    # the chat model wrote both looks into one list, plus a line per person
+    p = pictures.job_params(conv, "2girls, sitting, kitchen table, tea, silver hair, scar on cheek, white horns "
+                                  "Maren: holding teacup, wary smile Albedo: calm stare", "Maren, Albedo")
+    assert (p["width"], p["height"]) == (1216, 832)  # two people: wide
+    assert [r["name"] for r in p["regions"]] == ["Maren", "Albedo"]
+    assert p["regions"][0]["character_id"] == maren["id"] and p["regions"][1]["look"] == ALBEDO
+    assert p["regions"][1]["extra"] == "calm stare"
+    assert any(lo["id"] == lora["id"] for lo in p["loras"])  # Maren's trained look comes along...
+
+    seen = []
+    monkeypatch.setattr(faces, "touch_up_boxes", lambda path, size=None, small=faces.SMALL, limit=2: (
+        seen.append((small, limit)) or [[800, 100, 200, 200], [200, 120, 200, 200]]))
+    msg = db.add_message(conv["id"], "assistant", "<picture who=\"Maren, Albedo\">2girls, sitting, kitchen table, tea, "
+                         "silver hair, scar on cheek, white horns\nMaren: holding teacup\nAlbedo: calm stare</picture>")
+    pic = client.post(f"/api/conversations/{conv['id']}/messages/{msg['id']}/draw", json={"index": 0}).json()
+    deadline = time.time() + 30
+    while pictures.get(pic["id"])["state"] in pictures.PENDING and time.time() < deadline:
+        time.sleep(0.2)
+    pic = pictures.get(pic["id"])
+    assert pic["state"] == "done", pic
+    assert seen == [(faces.GROUP_SMALL, 3)]  # every face that isn't a close-up, up to one per person (+1)
+    image = db.get_image(pic["image_ids"][0])
+    assert image["params"]["people_split"] == ["Maren", "Albedo"] and image["params"]["faces_fixed"] == 2
+    assert "regions" not in image["params"]
+
+    # the touch-up: Albedo's face (right) is redrawn with only her words and without Maren's LoRA
+    wf = last_workflow()
+    ks = [n for n in wf.values() if n["class_type"] == "KSampler"]
+    assert len(ks) == 2
+    for k in ks:
+        pos = wf[k["inputs"]["positive"][0]]["inputs"]["text"]
+        lora_used = wf[k["inputs"]["model"][0]]["class_type"] == "LoraLoader"
+        if "white horns" in pos:
+            assert "scar on cheek" not in pos and "silver hair" not in pos and not lora_used
+        else:
+            assert "scar on cheek" in pos and "maren_burrow" in pos and "white horns" not in pos and lora_used
+
+    # the first drawing: the scene is shared, each look only in its own masked part, the LoRA only in Maren's part
+    first = db.get_image(image["params"]["before_touchup"])
+    assert first["params"]["superseded"]
+    assert "scar on cheek" not in first["prompt"] and "white horns" not in first["prompt"]
+    assert "2girls" in first["prompt"] and "kitchen table" in first["prompt"]
+
+
+def test_the_first_drawing_workflow(client):
+    """Build the first drawing's workflow directly and check its shape."""
+    from burrow import families
+    wf = families.build_workflow({
+        "family": "sdxl", "loader": "checkpoint", "model_file": "regions-janku-test.safetensors", "text_encoders": [],
+        "vae_file": None, "loras": [], "prompt": "masterpiece, 2girls, kitchen", "negative": "child",
+        "width": 1216, "height": 832, "batch": 1, "seed": 5, "steps": 28, "cfg": 5, "sampler": "euler_ancestral",
+        "scheduler": "normal", "clip_skip": 2, "regions": [
+            {"name": "Maren", "prompt": "maren_burrow, scar on cheek, kitchen", "x": 0, "w": 656,
+             "loras": [{"file": "maren_burrow.safetensors", "strength": 0.8}]},
+            {"name": "Albedo", "prompt": "white horns, kitchen", "x": 560, "w": 656, "loras": []}],
+        "prefix": "burrow/x"})
+    kinds = [n["class_type"] for n in wf.values()]
+    assert kinds.count("ConditioningSetMask") == 3 and kinds.count("ConditioningCombine") == 2
+    assert kinds.count("MaskComposite") == 2 and kinds.count("SetLatentNoiseMask") == 1
+    ks = [n for n in wf.values() if n["class_type"] == "KSampler"]
+    assert len(ks) == 2  # the whole picture, then Maren's part again with her LoRA
+    first, again = ks
+    assert wf[first["inputs"]["model"][0]]["class_type"] == "CheckpointLoaderSimple"
+    lora = wf[again["inputs"]["model"][0]]
+    assert lora["class_type"] == "LoraLoader" and lora["inputs"]["lora_name"] == "maren_burrow.safetensors"
+    assert again["inputs"]["denoise"] == families.REGION_DENOISE and again["inputs"]["latent_image"][0] in wf
+    assert "white horns" not in wf[again["inputs"]["positive"][0]]["inputs"]["text"]
+    # Albedo's part mask starts at her x and fades towards Maren
+    piece = next(n for n in wf.values() if n["class_type"] == "MaskComposite" and n["inputs"]["x"] == 560)
+    feather = wf[piece["inputs"]["source"][0]]["inputs"]
+    assert feather["left"] > 0 and feather["right"] == 0
+    # the clip-skip setting is kept on the LoRA branch too
+    assert kinds.count("CLIPSetLastLayer") == 2
+
+
+def test_picked_characters_on_the_images_page_are_split_too(client):
+    from burrow import db
+    model = next(m for m in client.get("/api/image-models").json() if "regions-janku" in m["files"][0])
+    a = client.post("/api/characters", json={"name": "Rin", "look": "adult, young woman, short red hair, green eyes"}).json()
+    b = client.post("/api/characters", json={"name": "Kai", "look": "adult, young man, long blue hair, eyepatch"}).json()
+    job = wait_job(client, client.post("/api/images/jobs", json={
+        "model_id": model["id"], "prompt": "1girl, 1boy, park bench", "style": "anime", "width": 1216, "height": 832,
+        "character_ids": [a["id"], b["id"]]}).json()["id"])
+    assert job["state"] == "done", job
+    image = job["images"][0]
+    assert image["params"]["people_split"] == ["Rin", "Kai"]
+    assert "eyepatch" not in db.get_image(image["id"])["prompt"]
+    t = texts(last_workflow())
+    assert any("short red hair" in x and "eyepatch" not in x for x in t)
+    assert any("eyepatch" in x and "short red hair" not in x for x in t)
+
+    # switched off: one prompt for everyone, as before
+    db.set_setting("split_people", False)
+    try:
+        job = wait_job(client, client.post("/api/images/jobs", json={
+            "model_id": model["id"], "prompt": "1girl, 1boy, park bench", "character_ids": [a["id"], b["id"]]}).json()["id"])
+        assert job["images"][0]["params"]["people_split"] == []
+        assert "eyepatch" in job["images"][0]["prompt"] and "short red hair" in job["images"][0]["prompt"]
+    finally:
+        db.set_setting("split_people", True)
+
+
+def test_falls_back_to_one_prompt_if_the_engine_refuses(client, monkeypatch):
+    from burrow import comfy, images
+    model = next(m for m in client.get("/api/image-models").json() if "regions-janku" in m["files"][0])
+    a = client.post("/api/characters", json={"name": "Ivy", "look": "adult, young woman, green hair"}).json()
+    b = client.post("/api/characters", json={"name": "Lou", "look": "adult, young woman, pink hair"}).json()
+    real = comfy.manager.run
+    calls = []
+
+    async def picky(workflow, *a, **k):
+        calls.append(workflow)
+        if any(n["class_type"] == "ConditioningSetMask" for n in workflow.values()):
+            raise comfy.ComfyError("Prompt outputs failed validation: ConditioningSetMask")
+        return await real(workflow, *a, **k)
+    monkeypatch.setattr(comfy.manager, "run", picky)
+    monkeypatch.setattr(images.faces, "touch_up_boxes", lambda *a, **k: [])
+    job = wait_job(client, client.post("/api/images/jobs", json={
+        "model_id": model["id"], "prompt": "2girls, beach", "character_ids": [a["id"], b["id"]]}).json()["id"])
+    assert job["state"] == "done" and len(calls) == 2, job
+    assert job["images"][0]["params"]["people_split"] == []
