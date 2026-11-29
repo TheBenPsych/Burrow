@@ -6,7 +6,8 @@
 (videos are coming), all in one simple app. No node graphs, no command lines, no cloud.
 
 > **Status:** Stages 1 and 2 are done (chat, characters, pictures with LoRAs, the model manager, automatic model
-> swapping, one-click updates) and Stage 4 has begun: the AI can draw pictures right in the chat. See [ROADMAP.md](ROADMAP.md).
+> swapping, one-click updates) and Stage 4 has begun: the AI can draw pictures right in the chat. After Stage 7, Stage 8 adds a local coding agent. See
+> [ROADMAP.md](ROADMAP.md).
 
 ---
 
