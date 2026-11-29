@@ -99,6 +99,8 @@ def report(body: ReportIn) -> str:
     parts += ["", "## Chat engine log (end)", _tail(config.LOG_DIR / "llama-server.log", 25),
               "", "## Image engine log (end)", _tail(config.LOG_DIR / "comfyui.log", 25),
               "", "## LoRA trainer log (end)", _tail(config.LOG_DIR / "training.log", 25)]
+    if (config.LOG_DIR / "backup-folder.log").exists():
+        parts += ["", "## Backup folder (last time it couldn't be found)", _tail(config.LOG_DIR / "backup-folder.log", 12)]
     text = "\n".join(parts)
     text = re.sub(r"/(?:home|Users|root)/[^/\s]+", "/~", text)
     return scrub(text)[-30000:]
