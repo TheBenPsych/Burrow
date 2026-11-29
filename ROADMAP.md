@@ -47,12 +47,12 @@ Ben approved a list of 24 improvements on 2026-11-29. They ship in small batches
 | 3 | Lore book: notes that are only sent to the AI when their keywords come up (card lore imports into it) | ✅ v0.5.4 |
 | 4 | Chapters inside a project, with recaps | ✅ v0.5.4 |
 | 5 | Group scenes with several characters | ✅ v0.5.4 |
-| 8 | Gallery filtered by character / project, "use these settings again" | Planned |
-| 9 | One-click fixes: repaint an area, upscale, face / hand fix | Planned |
-| 10 | Plain English → anime tag prompt helper | Planned |
-| 11 | "More like this" variations, pose from a photo | Planned |
-| 12 | Saved outfits and expressions per character | Planned |
-| 13 | Image queue with time remaining | Planned |
+| 8 | Gallery filtered by character and by words, "use these settings again" | ✅ v0.5.5 |
+| 9 | One-click fixes: repaint an area, upscale, face / hand fix | ✅ v0.5.5 (face and hand fixes are "paint over it and redraw"; fully automatic face detection needs an extra engine add-on, later) |
+| 10 | Plain English → prompt helper (tags or sentences, to suit the model) | ✅ v0.5.5 |
+| 11 | "More like this" and small-change variations | ✅ v0.5.5. Pose from a photo needs ControlNet models and an engine add-on: later |
+| 12 | Saved outfits and expressions per character | ✅ v0.5.5 |
+| 13 | Image queue with time remaining | ✅ v0.5.5 |
 | 14 | Read aloud with a voice per character | Planned |
 | 15 | Talk to type | Planned |
 | 16 | Always-on memory bar with "Free memory now" | Planned |

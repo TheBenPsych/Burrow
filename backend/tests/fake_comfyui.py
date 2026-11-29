@@ -25,6 +25,11 @@ NODES = {
     "EmptyLatentImage": {"width", "height", "batch_size"},
     "EmptySD3LatentImage": {"width", "height", "batch_size"},
     "LoadImage": {"image"},
+    "LoadImageMask": {"image", "channel"},
+    "GrowMask": {"mask", "expand", "tapered_corners"},
+    "SetLatentNoiseMask": {"samples", "mask"},
+    "RepeatImageBatch": {"image", "amount"},
+    "ImageCompositeMasked": {"destination", "source", "x", "y", "resize_source", "mask"},
     "ImageScale": {"image", "upscale_method", "width", "height", "crop"},
     "VAEEncode": {"pixels", "vae"},
     "RepeatLatentBatch": {"samples", "amount"},
@@ -85,7 +90,7 @@ def validate(prompt):
                     errors.append(f"{nid}: bad link {k}={v}")
             if k in FOLDERS and not (base / FOLDERS[k] / v).exists():
                 errors.append(f"{nid}: {FOLDERS[k]}/{v} not found")
-            if k == "image" and cls == "LoadImage" and not (INP / v).exists():
+            if k == "image" and cls in ("LoadImage", "LoadImageMask") and not (INP / v).exists():
                 errors.append(f"{nid}: input {v} not found")
         if cls in CLIP_TYPES and inputs.get("type") not in CLIP_TYPES[cls]:
             errors.append(f"{nid}: bad clip type {inputs.get('type')}")

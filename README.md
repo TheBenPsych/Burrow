@@ -37,6 +37,9 @@
   your graphics card, and it always keeps 1.5 GB of VRAM free for Windows.
 - 🎨 **Pictures**: text-to-image and "start from a picture", with SDXL, Pony, Illustrious, NoobAI, SD 1.5, Flux.1,
   Chroma and Z-Image models. Simple controls up front, an **Advanced** drawer for the rest, live progress and a gallery.
+- 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.
+  Write in plain words and Burrow turns it into a prompt your image model understands. Pictures in the queue show
+  the time left.
 - 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
 - 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
@@ -130,6 +133,9 @@ Burrow's **Settings → Civitai API key**.
 | Steer where the story goes | Click **Director** under the message box, write a few words, **Save note** |
 | See a web page, app or diagram the AI made | It opens by itself on the right. Click its card in the chat to open it again; **‹ ›** at the top flips between versions |
 | Turn off artifacts or model switching | **Settings → Artifacts and building** (or one chat only: the sliders button at the top of the chat) |
+| Fix a face, hands or anything in a picture | Click the picture → **Fix an area** → paint over it → **Redraw painted area** |
+| Make a picture bigger and sharper | Click the picture → **Upscale 2×** |
+| Not sure how to describe a picture | Write it in plain words → **✨ Turn into a prompt** |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
 | Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks). It rebuilds from the newest version on GitHub |

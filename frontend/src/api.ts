@@ -25,7 +25,9 @@ export type LastSwap = { to: "chat" | "image"; seconds: number; warm: boolean; a
 export type LookRecipe = { model_id?: string; style?: string; negative?: string; seed?: number; width?: number;
   height?: number; loras?: { id: string; strength: number }[]; image_id?: string; locked_at?: number };
 export type Character = { id: string; name: string; avatar: string; description: string;
-  system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string };
+  system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string; wardrobe?: Wardrobe };
+export type WardrobeItem = { name: string; tags: string };
+export type Wardrobe = { outfits?: WardrobeItem[]; expressions?: WardrobeItem[] };
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
   reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string };
@@ -88,7 +90,7 @@ export type ImageOptions = { samplers: string[]; schedulers: string[];
   helpers: Record<string, { label: string; size_mb: number; installed: boolean }>;
   styles: Record<string, ImageStyle> };
 export type LoraPick = { id: string; strength: number; enabled: boolean };
-export type ImageParams = { model_id: string; prompt: string; negative: string; width: number; height: number;
+export type ImageParams = { mask_image?: string | null; model_id: string; prompt: string; negative: string; width: number; height: number;
   batch: number; steps?: number | null; cfg?: number | null; sampler?: string | null; scheduler?: string | null;
   seed: number; clip_skip?: number | null; guidance?: number | null; shift?: number | null; loras: LoraPick[];
   init_image?: string | null; denoise?: number | null; style?: string | null; character_ids?: string[];
@@ -102,7 +104,8 @@ export type GalleryImage = { id: string; file: string; width: number; height: nu
   created_at: number; params: Record<string, any> };
 export type ImageJob = { id: string; state: "queued" | "preparing" | "running" | "done" | "error" | "cancelled";
   status: string; model_name: string; step: number; steps: number; images: GalleryImage[]; error: string; code: string;
-  details: any; created_at: number; has_preview: boolean; preview_n?: number; batch: number; params: ImageParams };
+  details: any; created_at: number; has_preview: boolean; preview_n?: number; batch: number; params: ImageParams;
+  eta_s?: number | null; wait_s?: number | null };
 export type CivitaiFile = { id: number; name: string; size_bytes: number; primary: boolean; fp: string; size: string;
   model_id: string; installed: boolean };
 export type CivitaiVersion = { id: number; name: string; base_model: string; family: string; trained_words: string[];
@@ -162,7 +165,8 @@ export const api = {
   generateCharacter: (idea: string) => req<CharacterDraft>("POST", "/api/characters/generate", { idea }),
   importCharacter: (filename: string, data: string) =>
     req<Character & { lore: { title: string; keys: string[]; content: string }[] }>("POST", "/api/characters/import", { filename, data }),
-  characterPicture: (id: string, p: { prompt?: string; model_id?: string | null; style?: string | null; batch?: number; new_seed?: boolean }) =>
+  characterPicture: (id: string, p: { prompt?: string; model_id?: string | null; style?: string | null; batch?: number; new_seed?: boolean;
+    outfit?: string; expression?: string }) =>
     req<ImageJob>("POST", `/api/characters/${id}/picture`, p),
   lockLook: (id: string, image_id: string) => req<Character>("POST", `/api/characters/${id}/lock-look`, { image_id }),
   unlockLook: (id: string) => req<Character>("DELETE", `/api/characters/${id}/lock-look`),
@@ -249,8 +253,12 @@ export const api = {
   imageJobs: () => req<ImageJob[]>("GET", "/api/images/jobs"),
   cancelImage: (id: string) => req("POST", `/api/images/jobs/${id}/cancel`),
   clearImageJob: (id: string) => req("DELETE", `/api/images/jobs/${id}`),
-  gallery: (favorites = false, before?: number) =>
-    req<GalleryImage[]>("GET", `/api/images?favorites=${favorites}${before ? `&before=${before}` : ""}`),
+  gallery: (favorites = false, before?: number, character = "", q = "") =>
+    req<GalleryImage[]>("GET", `/api/images?favorites=${favorites}${before ? `&before=${before}` : ""}&character=${encodeURIComponent(character)}&q=${encodeURIComponent(q)}`),
+  redo: (id: string, body: { mode: "more" | "close" | "upscale" | "repaint"; mask?: string; fix?: "face" | "hands" | "custom"; extra?: string; batch?: number; denoise?: number }) =>
+    req<ImageJob>("POST", `/api/images/${id}/redo`, body),
+  promptHelper: (text: string, model_id?: string, style?: string | null) =>
+    req<{ prompt: string; kind: "tags" | "sentences" }>("POST", "/api/images/prompt-helper", { text, model_id, style }),
   favoriteImage: (id: string, favorite: boolean) => req<GalleryImage>("PATCH", `/api/images/${id}`, { favorite }),
   deleteImage: (id: string) => req("DELETE", `/api/images/${id}`),
   uploadStart: (data: string) => req<{ name: string }>("POST", "/api/images/upload", { data }),

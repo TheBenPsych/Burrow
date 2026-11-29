@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import cards, story
+from . import cards, image_tools, story
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -44,6 +44,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
 app.include_router(cards.router)
 app.include_router(story.router)
+app.include_router(image_tools.router)
 
 
 @app.exception_handler(llm.LoadError)
@@ -217,6 +218,7 @@ class CharacterIn(BaseModel):
     greeting: str = ""
     look: str = Field("", max_length=2000)  # appearance tags for pictures, reused word for word
     look_recipe: dict[str, Any] | None = None  # locked look (see cards.py); None leaves it as it is
+    wardrobe: dict[str, Any] | None = None  # saved outfits / expressions; None leaves them as they are
     portrait: str | None = None
 
 
@@ -228,8 +230,9 @@ def list_characters() -> list[dict[str, Any]]:
 @app.post("/api/characters")
 def create_character(c: CharacterIn) -> dict[str, Any]:
     out = db.create_character(c.model_dump())
-    if c.look_recipe or c.portrait:
-        out = db.update_character(out["id"], {"look_recipe": c.look_recipe, "portrait": c.portrait}) or out
+    if c.look_recipe or c.portrait or c.wardrobe:
+        out = db.update_character(out["id"], {"look_recipe": c.look_recipe, "portrait": c.portrait,
+                                              "wardrobe": c.wardrobe}) or out
     return out
 
 
@@ -1400,6 +1403,8 @@ class ImageJobIn(BaseModel):
     loras: list[LoraIn] = []
     init_image: str | None = None
     denoise: float | None = Field(None, ge=0.05, le=1)
+    mask_image: str | None = None  # repaint only the white part of this mask (needs init_image)
+    mask_grow: int = Field(8, ge=0, le=128)
     style: str | None = None
     character_ids: list[str] = Field([], max_length=3)
     people: str = Field("", max_length=60)
@@ -1414,6 +1419,8 @@ async def start_image_job(j: ImageJobIn) -> dict[str, Any]:
         raise HTTPException(400, "Unknown style")
     if j.init_image and not images.INPUT_NAME_RE.match(j.init_image):
         raise HTTPException(400, "Bad starting picture")
+    if j.mask_image and (not j.init_image or not images.INPUT_NAME_RE.match(j.mask_image)):
+        raise HTTPException(400, "Bad painted area")
     allowed_s = set(families.SAMPLERS) | {"euler_cfg_pp", "dpmpp_2m_sde_gpu", "dpmpp_sde_gpu", "uni_pc_bh2", "ddpm",
                                            "lms", "dpm_2", "dpm_2_ancestral", "deis", "er_sde", "ipndm"}
     if j.sampler and j.sampler not in allowed_s:
@@ -1493,8 +1500,9 @@ async def stop_image_engine() -> dict[str, Any]:
 # ---------------- gallery ----------------
 
 @app.get("/api/images")
-def gallery(before: float | None = None, favorites: bool = False, limit: int = 120) -> list[dict[str, Any]]:
-    return db.list_images(min(max(limit, 1), 500), before, favorites)
+def gallery(before: float | None = None, favorites: bool = False, limit: int = 120, character: str = "",
+            q: str = "") -> list[dict[str, Any]]:
+    return db.list_images(min(max(limit, 1), 500), before, favorites, character, q)
 
 
 @app.get("/api/images/{iid}/file")

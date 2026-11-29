@@ -64,12 +64,60 @@ class ImageJobs:
         self._queue: asyncio.Queue[str] = asyncio.Queue()
         self._worker: asyncio.Task[None] | None = None
         self._cancel: set[str] = set()
+        self.last_model_id = ""  # the image model the engine used last (switching models adds loading time)
 
     def busy(self) -> bool:
         return any(j["state"] in ("queued", "preparing", "running") for j in self.jobs.values())
 
     def list(self) -> list[dict[str, Any]]:
+        """Newest first, with time-left estimates: eta_s for the job itself, wait_s until it's done (queue included)."""
+        live = sorted((j for j in self.jobs.values() if j["state"] in ("queued", "preparing", "running")),
+                      key=lambda j: j["created_at"])
+        total: float | None = 0.0
+        last_model = self.last_model_id
+        for j in live:
+            eta = self._eta(j, warm=j["state"] == "running" or j["params"].get("model_id") == last_model)
+            j["eta_s"] = round(eta) if eta is not None else None
+            total = total + eta if (eta is not None and total is not None) else None
+            j["wait_s"] = round(total) if total is not None else None
+            last_model = j["params"].get("model_id")
         return sorted(self.jobs.values(), key=lambda j: j["created_at"], reverse=True)[:20]
+
+    # ---------- time estimates ----------
+
+    @staticmethod
+    def _work_units(job: dict[str, Any]) -> float:
+        """Roughly how much drawing a job is: steps x pictures x megapixels."""
+        p = job["params"]
+        steps = job.get("steps") or p.get("steps") or 25
+        w, h = int(p.get("width") or 1024), int(p.get("height") or 1024)
+        return float(steps) * max(int(job.get("batch") or 1), 1) * (w * h / 1e6)
+
+    def _eta(self, job: dict[str, Any], warm: bool) -> float | None:
+        if job["state"] == "running" and job.get("steps") and job.get("step") and job.get("first_step_at"):
+            rate = (time.time() - job["first_step_at"]) / max(job["step"], 1)
+            return rate * (job["steps"] - job["step"]) + 3
+        speed = (db.get_setting("image_speed", {}) or {}).get(job["params"].get("model_id") or "")
+        if not speed:
+            return None
+        return speed * self._work_units(job) + (3 if warm else 25)
+
+    def _learn_speed(self, job: dict[str, Any]) -> None:
+        """Remember seconds per work unit for this model (averaged), so queued jobs get a time estimate."""
+        began = job.get("first_step_at") or job.get("started_at")
+        if not began:
+            return
+        took = time.time() - began
+        if not job.get("steps"):
+            job["steps"] = int(job["params"].get("steps") or 25)
+        units = self._work_units(job) * (job["steps"] - 1) / max(job["steps"], 1)
+        if units <= 0 or took <= 0:
+            return
+        speeds = db.get_setting("image_speed", {}) or {}
+        mid = job["params"].get("model_id") or ""
+        new = took / units
+        speeds[mid] = round(new if mid not in speeds else 0.6 * speeds[mid] + 0.4 * new, 4)
+        db.set_setting("image_speed", speeds)
 
     # ---------- planning ----------
 
@@ -134,6 +182,8 @@ class ImageJobs:
         plan = self.plan(p)
         if p.get("init_image") and not (config.COMFY_WORK_DIR / "input" / p["init_image"]).exists():
             raise ImageError("The starting picture is missing. Add it again.", "missing_init")
+        if p.get("mask_image") and not (config.COMFY_WORK_DIR / "input" / p["mask_image"]).exists():
+            raise ImageError("The painted area is missing. Paint it again.", "missing_mask")
         jid = uuid.uuid4().hex[:16]
         job = {
             "id": jid, "state": "queued", "status": "Waiting…", "params": p, "model_name": plan["model"]["name"],
@@ -204,7 +254,7 @@ class ImageJobs:
         if self._cancelled(job):
             return
         msg = f"Loading image model {label}{' from RAM' if comfy.manager.parked else ''}…"
-        job.update(state="running", status=msg)
+        job.update(state="running", status=msg, started_at=time.time())
         swapper.say(msg, "image")
 
         d = plan["defaults"]
@@ -231,6 +281,7 @@ class ImageJobs:
             "guidance": float(p.get("guidance") or d.get("guidance") or 3.5),
             "shift": float(p.get("shift") or d.get("shift") or 3.0),
             "init_image": init_image, "denoise": float(p.get("denoise") or 0.6),
+            "mask_image": p.get("mask_image") if init_image else None, "mask_grow": int(p.get("mask_grow") or 8),
             "prefix": f"burrow/{job['id']}",
         }
         workflow = families.build_workflow(settings)
@@ -243,6 +294,8 @@ class ImageJobs:
             if ev.get("steps"):
                 if swapper.activity and swapper.activity.get("kind") == "image":
                     swapper.done()
+                if not job.get("first_step_at"):
+                    job["first_step_at"] = time.time()
                 job.update(step=ev["step"], steps=ev["steps"], status=f"Drawing… step {ev['step']} of {ev['steps']}")
 
         outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
@@ -250,6 +303,8 @@ class ImageJobs:
             return
         job["status"] = "Saving…"
         saved = []
+        self._learn_speed(job)
+        self.last_model_id = model["id"]
         record = {k: v for k, v in settings.items() if k not in ("prefix", "text_encoders", "model_file", "vae_file")}
         record.update(model_id=model["id"], model_name=label, user_prompt=p.get("prompt", ""),
                       user_negative=p.get("negative", ""), style=p.get("style") or "",

@@ -137,6 +137,18 @@ class PictureIn(BaseModel):
     style: str | None = None
     batch: int = Field(1, ge=1, le=4)
     new_seed: bool = False  # True: same look, fresh pose (ignore the locked seed)
+    outfit: str = Field("", max_length=80)  # name of a saved outfit
+    expression: str = Field("", max_length=80)  # name of a saved expression
+
+
+def wardrobe_tags(c: dict[str, Any], kind: str, name: str) -> str:
+    """Tags of a character's saved outfit / expression, by name ('' when there's none)."""
+    if not name:
+        return ""
+    for item in ((c.get("wardrobe") or {}).get(kind) or []):
+        if isinstance(item, dict) and item.get("name") == name:
+            return str(item.get("tags") or "").strip()
+    return ""
 
 
 def picture_params(c: dict[str, Any], body: PictureIn) -> dict[str, Any]:
@@ -146,9 +158,12 @@ def picture_params(c: dict[str, Any], body: PictureIn) -> dict[str, Any]:
     if not model_id or not db.get_model(model_id):
         raise _err("Pick an image model for this character first.")
     prompt = body.prompt.strip() or "portrait, upper body, looking at viewer, simple background"
+    extra = ", ".join(t for t in (wardrobe_tags(c, "outfits", body.outfit), wardrobe_tags(c, "expressions", body.expression)) if t)
+    if extra:
+        prompt = f"{extra}, {prompt}"
     p: dict[str, Any] = {
         "model_id": model_id, "prompt": prompt, "negative": r.get("negative", ""), "batch": body.batch,
-        "seed": -1 if body.new_seed or not r.get("seed") or body.prompt.strip() else int(r["seed"]),
+        "seed": -1 if body.new_seed or not r.get("seed") or body.prompt.strip() or extra else int(r["seed"]),
         "loras": [{"id": lo["id"], "strength": lo["strength"], "enabled": True}
                   for lo in r.get("loras") or [] if db.get_model(lo["id"])],
         "style": body.style if body.style is not None else r.get("style") or None,

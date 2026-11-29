@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Character, GalleryImage, ImageModel, ImageOptions, api, imageUrl, portraitUrl } from "../api";
+import { Character, GalleryImage, ImageModel, ImageOptions, Wardrobe, WardrobeItem, api, imageUrl, portraitUrl } from "../api";
 import { IconLock, IconPlus, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { FirstTime } from "../tutorials";
@@ -45,6 +45,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
     if (!edit) return;
     try {
       const { id, look_recipe: _r, portrait: _p, ...body } = edit;
+      body.wardrobe = edit.wardrobe || {};
       if (id) await api.updateCharacter(id, body); else {
         const c = await api.createCharacter(body);
         setEdit({ ...c }); reload(); return; // stay open so they can make a portrait right away
@@ -122,6 +123,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
             <span className="hint" style={{ display: "block", marginTop: 4 }}>Tags, used word for word in every picture of this
               character so they look the same each time. Start with "adult", then hair, eyes, one standout feature and the
               full outfit. No ages in numbers.</span></label>
+          <WardrobeEditor value={edit.wardrobe || {}} onChange={(w) => setEdit({ ...edit, wardrobe: w })} />
           {edit.id
             ? <LockedLook c={edit as Character} onChanged={(c) => setEdit({ ...edit, look_recipe: c.look_recipe, portrait: c.portrait })}
                 needsSave={!!edit.look?.trim() && edit.look !== chars.find((x) => x.id === edit.id)?.look} onSave={save} />
@@ -173,6 +175,8 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
   const [results, setResults] = useState<GalleryImage[]>([]);
   const [pick, setPick] = useState<string | null>(null);
   const [err, setErr] = useState("");
+  const [outfit, setOutfit] = useState("");
+  const [expression, setExpression] = useState("");
   const locked = !!c.look_recipe?.image_id;
 
   useEffect(() => {
@@ -200,7 +204,8 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
     setErr(""); setResults([]); setPick(null);
     try {
       if (needsSave) await onSave();
-      const j = await api.characterPicture(c.id, locked ? { batch: 4, new_seed: newSeed } : { model_id: modelId, style: style || null, batch: 4 });
+      const j = await api.characterPicture(c.id, locked ? { batch: 4, new_seed: newSeed, outfit, expression }
+        : { model_id: modelId, style: style || null, batch: 4, outfit, expression });
       setJobId(j.id); setStatus(j.status);
     } catch (e) { setErr((e as Error).message); }
   };
@@ -237,6 +242,13 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
                   {styles.map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
                 </select>
               </div>)}
+          {(c.wardrobe?.outfits?.length || c.wardrobe?.expressions?.length) ? (
+            <div className="row wrap" style={{ marginTop: 6 }}>
+              {!!c.wardrobe?.outfits?.length && <select value={outfit} onChange={(e) => setOutfit(e.target.value)}>
+                <option value="">Usual outfit</option>{c.wardrobe.outfits.map((o) => <option key={o.name}>{o.name}</option>)}</select>}
+              {!!c.wardrobe?.expressions?.length && <select value={expression} onChange={(e) => setExpression(e.target.value)}>
+                <option value="">Usual expression</option>{c.wardrobe.expressions.map((o) => <option key={o.name}>{o.name}</option>)}</select>}
+            </div>) : null}
           <div className="row wrap" style={{ marginTop: 8 }}>
             <button className="btn primary" disabled={!!jobId || !c.look?.trim() || (!locked && !modelId)} onClick={() => make(locked)}>
               {jobId ? <><span className="spinner" /> {status || "Working…"}</> : locked ? "Make 4 new pictures" : "Make 4 pictures"}</button>
@@ -260,6 +272,39 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function WardrobeEditor({ value, onChange }: { value: Wardrobe; onChange: (w: Wardrobe) => void }) {
+  const [open, setOpen] = useState(!!(value.outfits?.length || value.expressions?.length));
+  const list = (kind: "outfits" | "expressions") => value[kind] || [];
+  const set = (kind: "outfits" | "expressions", items: WardrobeItem[]) => onChange({ ...value, [kind]: items });
+  if (!open) return <button className="btn small ghost" style={{ marginBottom: 10 }} onClick={() => setOpen(true)}>+ Outfits and expressions</button>;
+  const section = (kind: "outfits" | "expressions", label: string, ph: [string, string]) => (
+    <div className="wardrobe-col">
+      <strong>{label}</strong>
+      {list(kind).map((it, i) => (
+        <div key={i} className="row" style={{ gap: 6 }}>
+          <input type="text" style={{ width: 110 }} value={it.name} placeholder={ph[0]}
+            onChange={(e) => set(kind, list(kind).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+          <input type="text" className="grow" value={it.tags} placeholder={ph[1]}
+            onChange={(e) => set(kind, list(kind).map((x, j) => (j === i ? { ...x, tags: e.target.value } : x)))} />
+          <button className="icon-btn" title="Remove" onClick={() => set(kind, list(kind).filter((_, j) => j !== i))}>×</button>
+        </div>
+      ))}
+      <button className="btn small" onClick={() => set(kind, [...list(kind), { name: "", tags: "" }])}>+ Add</button>
+    </div>
+  );
+  return (
+    <div className="look-box" style={{ marginBottom: 10 }}>
+      <strong>Outfits and expressions</strong>
+      <p className="hint">Saved extras you can pick when making pictures of them. Tip: if you use outfits, keep clothing out of
+        the appearance tags above.</p>
+      <div className="wardrobe">
+        {section("outfits", "Outfits", ["Armor", "silver plate armor, red cape"])}
+        {section("expressions", "Expressions", ["Angry", "angry, frown, clenched teeth"])}
+      </div>
     </div>
   );
 }
