@@ -74,6 +74,16 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               model use the whole graphics card, so you can run bigger, better models. If you turn it off, Burrow refuses instead of swapping.</p>
           </div>
           <div className="card">
+            <h2>Long chats</h2>
+            <label className="toggle">
+              <input type="checkbox" checked={s.auto_compact} onChange={(e) => save({ auto_compact: e.target.checked })} />
+              Summarize older messages automatically (recommended)</label>
+            <p className="hint" style={{ marginBottom: 0 }}>The AI can only keep so much in its memory at once. When a chat gets close to
+              that limit, Burrow asks the loaded model to write a short summary of the oldest messages, and the AI reads that summary instead.
+              Your messages all stay on screen. The ring next to the Think button shows how full the memory is; click it to see or edit the summary.
+              If you turn this off, the oldest messages are simply left out once the memory is full.</p>
+          </div>
+          <div className="card">
             <h2>Chat defaults</h2>
             <div className="row wrap" style={{ gap: 20 }}>
               <label className="field"><span>Default memory (context)</span>

@@ -1,10 +1,11 @@
 import { ReactNode, useCallback, useEffect, useState } from "react";
-import { Conversation, SystemInfo, UpdateInfo, api } from "./api";
+import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { GpuMeter } from "./components/GpuMeter";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
-import { IconBox, IconChat, IconCog, IconImage, IconPlus, IconPower, IconSpark, IconUsers, IconVideo, IconX, Logo } from "./components/icons";
+import { IconBox, IconCog, IconFolder, IconImage, IconPlus, IconPower, IconSidebar, IconSpark, IconUsers, IconVideo, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
-import { ChatPage } from "./pages/Chat";
+import { ChatHome, ChatPage } from "./pages/Chat";
+import { ProjectPage, ProjectsPage } from "./pages/Projects";
 import { ComingSoon } from "./pages/ComingSoon";
 import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
@@ -15,8 +16,21 @@ function parseHash(): { page: string; id: string | null } {
   return { page: page || "chat", id };
 }
 
+const SIDE_KEY = "burrow.sidebar";
+const narrow = () => window.matchMedia?.("(max-width: 760px)").matches ?? false;
+function readCollapsed(): boolean {
+  if (narrow()) return true;
+  try { return localStorage.getItem(SIDE_KEY) === "closed"; } catch { return false; }
+}
+
 export function App() {
   const [route, setRoute] = useState(parseHash);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const toggleSide = () => setCollapsed((c) => {
+    if (!narrow()) { try { localStorage.setItem(SIDE_KEY, c ? "open" : "closed"); } catch { /* private window */ } }
+    return !c;
+  });
   const [sys, setSys] = useState<SystemInfo | null>(null);
   const [convs, setConvs] = useState<Conversation[]>([]);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
@@ -65,10 +79,16 @@ export function App() {
     return () => { clearTimeout(first); clearInterval(t); };
   }, []);
 
-  const refreshConvs = useCallback(() => { api.conversations().then(setConvs).catch(() => {}); }, []);
+  const refreshConvs = useCallback(() => {
+    api.conversations().then(setConvs).catch(() => {});
+    api.projects().then(setProjects).catch(() => {});
+  }, []);
   useEffect(() => { refreshConvs(); }, [refreshConvs]);
 
-  const go = (page: string, id?: string) => { window.location.hash = `/${page}${id ? "/" + id : ""}`; };
+  const go = (page: string, id?: string) => {
+    window.location.hash = `/${page}${id ? "/" + id : ""}`;
+    if (narrow()) setCollapsed(true);
+  };
   const openConv = (id: string) => go("chat", id);
   const newChatWith = async (characterId?: string) => {
     const c = await api.createConversation(characterId);
@@ -82,64 +102,88 @@ export function App() {
   };
 
   const nav: { key: string; label: string; icon: ReactNode; soon?: number }[] = [
-    { key: "chat", label: "Chat", icon: <IconChat /> },
+    { key: "projects", label: "Projects", icon: <IconFolder /> },
     { key: "characters", label: "Characters", icon: <IconUsers /> },
     { key: "models", label: "Models", icon: <IconBox /> },
     { key: "image", label: "Images", icon: <IconImage /> },
     { key: "video", label: "Video", icon: <IconVideo />, soon: 5 },
     { key: "training", label: "LoRA training", icon: <IconSpark />, soon: 6 },
-    { key: "settings", label: "Settings", icon: <IconCog /> },
   ];
+  const projOf = (c: Conversation) => projects.find((p) => p.id === c.project_id);
 
   let body: ReactNode;
   switch (route.page) {
     case "models": body = <ModelsPage sys={sys} refreshSys={refreshSys} section={route.id} go={go} />; break;
     case "characters": body = <CharactersPage onChat={(id) => newChatWith(id)} />; break;
+    case "projects": body = <ProjectsPage go={go} onChanged={refreshConvs} />; break;
+    case "project": body = route.id ? <ProjectPage key={route.id} id={route.id} sys={sys} refreshSys={refreshSys} go={go} onChanged={refreshConvs} />
+      : <ProjectsPage go={go} onChanged={refreshConvs} />; break;
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
       onUpdate={() => setDialog("update")} updateFail={updateFail} />; break;
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <ComingSoon title="Video" stage={5} text="Text-to-video and image-to-video." />; break;
     case "training": body = <ComingSoon title="LoRA training" stage={6} text="Train a LoRA so your characters always look the same." />; break;
     default:
-      body = <ChatPage convId={route.id} sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs}
-        onOpen={openConv} go={(p) => go(p)} />;
+      body = route.id
+        ? <ChatPage key={route.id} convId={route.id} sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} go={go} />
+        : <ChatHome sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} onOpen={openConv} go={(p) => go(p)} />;
   }
 
+  const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project");
   return (
-    <div className="app">
+    <div className={"app" + (collapsed ? " collapsed" : "")}>
+      {!collapsed && <div className="side-scrim" onClick={toggleSide} />}
       <aside className="side">
-                <div className="brand"><span className="logo-slot"><Logo /></span>Burrow</div>
-        <button className="btn new-chat" onClick={() => go("chat")}><IconPlus className="ico" /> New chat</button>
+        <div className="side-top">
+          <button className="brand" onClick={() => go("chat")} title="Home"><span className="logo-slot"><Logo /></span><span className="brand-name">Burrow</span></button>
+          <button className="icon-btn side-toggle" onClick={toggleSide} title={collapsed ? "Open sidebar" : "Close sidebar"}
+            aria-label={collapsed ? "Open sidebar" : "Close sidebar"}><IconSidebar /></button>
+        </div>
+        <button className="new-chat" onClick={() => go("chat")} title="New chat"><span className="plus"><IconPlus className="ico" /></span><span className="lbl">New chat</span></button>
         <nav className="nav">
           {nav.map((n) => (
-            <button key={n.key} className={route.page === n.key ? "on" : ""} onClick={() => go(n.key)}>
-              {n.icon}{n.label}{n.soon && <span className="soon">Soon</span>}
+            <button key={n.key} className={isOn(n.key) ? "on" : ""} onClick={() => go(n.key)} title={n.label}>
+              {n.icon}<span className="lbl">{n.label}</span>{n.soon && <span className="soon">Soon</span>}
               {n.key === "models" && modelUpdates > 0 && <span className="dot-count" title="Model updates available">{modelUpdates}</span>}
             </button>
           ))}
         </nav>
-        <div className="side-section">
-          <span>Recent</span>
-        </div>
-        <div className="convs">
-          {convs.length === 0 && <div className="hint" style={{ padding: "4px 10px" }}>No chats yet.</div>}
-          {convs.map((c) => (
-            <div key={c.id} className={"conv" + (route.page === "chat" && route.id === c.id ? " on" : "")} onClick={() => openConv(c.id)}>
-              <span className="t" title={c.title}>{c.title}</span>
-              <button className="icon-btn x" title="Delete chat" onClick={(e) => { e.stopPropagation(); removeConv(c.id); }}><IconX className="ico" /></button>
+        <div className="side-scroll">
+          {projects.length > 0 && <>
+            <div className="side-section"><span>Projects</span></div>
+            <div className="convs">
+              {projects.slice(0, 5).map((p) => (
+                <div key={p.id} className={"conv" + (route.page === "project" && route.id === p.id ? " on" : "")} onClick={() => go("project", p.id)}>
+                  <span className="pi">{p.icon}</span><span className="t" title={p.name}>{p.name}</span>
+                </div>
+              ))}
+              {projects.length > 5 && <div className="conv faint" onClick={() => go("projects")}><span className="t">All projects…</span></div>}
             </div>
-          ))}
+          </>}
+          <div className="side-section"><span>Recents</span></div>
+          <div className="convs">
+            {convs.length === 0 && <div className="hint" style={{ padding: "4px 12px" }}>No chats yet.</div>}
+            {convs.map((c) => (
+              <div key={c.id} className={"conv" + (route.page === "chat" && route.id === c.id ? " on" : "")} onClick={() => openConv(c.id)}>
+                <span className="t" title={c.title + (projOf(c) ? ` (in ${projOf(c)!.name})` : "")}>{c.title}</span>
+                {projOf(c) && <span className="pi small" title={projOf(c)!.name}>{projOf(c)!.icon}</span>}
+                <button className="icon-btn x" title="Delete chat" onClick={(e) => { e.stopPropagation(); removeConv(c.id); }}><IconX className="ico" /></button>
+              </div>
+            ))}
+          </div>
         </div>
         <GpuMeter sys={sys} />
         <div className="side-foot">
+          <button className={"icon-btn" + (route.page === "settings" ? " on" : "")} title="Settings" aria-label="Settings" onClick={() => go("settings")}><IconCog /></button>
           {update?.available
-            ? <button className="btn small primary" onClick={() => setDialog("update")}>Update to {update.latest}</button>
-            : <span className="faint">v{sys?.version ?? ""}</span>}
-          <button className="btn small ghost" title="Turn Burrow off and free your GPU" onClick={() => setDialog("shutdown")}>
-            <IconPower className="ico" /> Shut down</button>
+            ? <button className="btn small primary upd" onClick={() => setDialog("update")}>Update to {update.latest}</button>
+            : <span className="faint ver">v{sys?.version ?? ""}</span>}
+          <button className="icon-btn" title="Shut down: turn Burrow off and free your GPU" aria-label="Shut down" onClick={() => setDialog("shutdown")}>
+            <IconPower /></button>
         </div>
       </aside>
       <main className="main">
+        {collapsed && <button className="icon-btn side-open" onClick={toggleSide} aria-label="Open sidebar" title="Open sidebar"><IconSidebar /></button>}
         {sys?.activity && <div className="swap-banner" role="status"><span className="spinner" />{sys.activity.text}</div>}
         {body}
       </main>

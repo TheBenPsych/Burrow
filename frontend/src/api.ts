@@ -17,7 +17,17 @@ export type Character = { id: string; name: string; avatar: string; description:
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
   reasoning: string; model: string; created_at: number; truncated?: number };
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
-  settings: Record<string, unknown>; updated_at: number; messages?: Message[] };
+  settings: Record<string, unknown>; updated_at: number; messages?: Message[]; project_id?: string | null;
+  summary?: string; summary_upto?: string };
+export type ProjectNote = { id: string; project_id: string; title: string; content: string; enabled: boolean; created_at: number };
+export type Project = { id: string; name: string; icon: string; description: string; instructions: string;
+  character_id: string | null; character_ids: string[]; notes: ProjectNote[]; chat_count: number;
+  created_at: number; updated_at: number; conversations?: Conversation[] };
+export type ProjectIn = Partial<Pick<Project, "name" | "icon" | "description" | "instructions" | "character_id" | "character_ids">>;
+export type ContextInfo = { ctx: number; ctx_source: "loaded" | "resting" | "default"; reserve: number;
+  parts: { instructions: number; project: number; summary: number; messages: number }; used: number; percent: number;
+  messages_total: number; messages_summarized: number; messages_left_out: number; room_for_messages: number;
+  summary: string; auto_compact: boolean; think: boolean };
 export type FitLevel = "fits" | "tight" | "too_big" | "unknown";
 export type InstalledModel = { id: string; repo: string; name: string; files: string[]; size_bytes: number;
   need_mb: number; fit: FitLevel; fit_text: string; loaded: boolean;
@@ -33,7 +43,7 @@ export type HubRepo = { repo: string; gated: boolean; license: string; tags: str
 export type Download = { id: string; model_id: string; repo: string; name: string; total: number; kind?: "llm" | "image";
   downloaded: number; speed: number; state: "queued" | "downloading" | "done" | "error" | "cancelled"; error: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
-  civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean;
+  civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
@@ -117,7 +127,7 @@ export const api = {
   system: () => req<SystemInfo>("GET", "/api/system"),
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
-    civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean }>) =>
+    civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean }>) =>
     req<Settings>("PUT", "/api/settings", s),
 
   checkUpdate: () => req<UpdateInfo>("GET", "/api/update"),
@@ -132,14 +142,30 @@ export const api = {
 
   conversations: () => req<Conversation[]>("GET", "/api/conversations"),
   conversation: (id: string) => req<Conversation>("GET", `/api/conversations/${id}`),
-  createConversation: (character_id?: string | null) =>
-    req<Conversation>("POST", "/api/conversations", { character_id: character_id ?? null }),
-  patchConversation: (id: string, p: Partial<Pick<Conversation, "title" | "system_prompt" | "settings">>) =>
+  createConversation: (character_id?: string | null, project_id?: string | null) =>
+    req<Conversation>("POST", "/api/conversations", { character_id: character_id ?? null, project_id: project_id ?? null }),
+  patchConversation: (id: string, p: Partial<Pick<Conversation, "title" | "system_prompt" | "settings">> & { project_id?: string }) =>
     req<Conversation>("PATCH", `/api/conversations/${id}`, p),
   deleteConversation: (id: string) => req("DELETE", `/api/conversations/${id}`),
   deleteFrom: (cid: string, mid: string) => req<{ messages: Message[] }>("DELETE", `/api/conversations/${cid}/messages/${mid}`),
   editMessage: (cid: string, mid: string, content: string) =>
     req<{ messages: Message[] }>("PATCH", `/api/conversations/${cid}/messages/${mid}`, { content }),
+
+  context: (cid: string) => req<ContextInfo>("GET", `/api/conversations/${cid}/context`),
+  compact: (cid: string) => req<ContextInfo & { folded: number }>("POST", `/api/conversations/${cid}/compact`),
+  saveSummary: (cid: string, summary: string) => req<ContextInfo>("PUT", `/api/conversations/${cid}/summary`, { summary }),
+  summaryToProject: (cid: string) => req<ProjectNote>("POST", `/api/conversations/${cid}/summary-to-project`),
+
+  projects: () => req<Project[]>("GET", "/api/projects"),
+  project: (id: string) => req<Project>("GET", `/api/projects/${id}`),
+  createProject: (p: ProjectIn) => req<Project>("POST", "/api/projects", p),
+  patchProject: (id: string, p: ProjectIn) => req<Project>("PATCH", `/api/projects/${id}`, p),
+  deleteProject: (id: string, deleteChats = false) => req("DELETE", `/api/projects/${id}?delete_chats=${deleteChats}`),
+  addNote: (pid: string, n: Partial<Pick<ProjectNote, "title" | "content" | "enabled">>) =>
+    req<ProjectNote>("POST", `/api/projects/${pid}/notes`, n),
+  patchNote: (pid: string, nid: string, n: Partial<Pick<ProjectNote, "title" | "content" | "enabled">>) =>
+    req<ProjectNote>("PATCH", `/api/projects/${pid}/notes/${nid}`, n),
+  deleteNote: (pid: string, nid: string) => req("DELETE", `/api/projects/${pid}/notes/${nid}`),
 
   models: () => req<InstalledModel[]>("GET", "/api/models"),
   scanModels: () => req<{ added: number }>("POST", "/api/models/scan"),
@@ -204,6 +230,7 @@ export type ChatEvent =
   | { type: "timings"; timings: Record<string, number> }
   | { type: "done"; message: Message | null; truncated?: boolean }
   | { type: "status"; text: string }
+  | { type: "step"; id: string; text: string; state: "active" | "done" | "error" }
   | { type: "error"; detail: string };
 
 /** Stream a chat reply. Call the returned abort() to stop early. */
@@ -251,3 +278,14 @@ export const fmtBytes = (b: number) => {
 };
 export const fmtGB = (mb: number) => `${(mb / 1024).toFixed(1)} GB`;
 export const fmtNum = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${n}`;
+
+/** Rough token count, same rule as the server (about 3 characters per token). */
+export const approxTokens = (text: string) => (text ? Math.floor(text.length / 3) + 4 : 0);
+export const fmtAgo = (t: number) => {
+  const s = Date.now() / 1000 - t;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(t * 1000).toLocaleDateString();
+};

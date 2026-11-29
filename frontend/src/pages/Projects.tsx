@@ -1,0 +1,271 @@
+import { useEffect, useState } from "react";
+import { Character, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
+import { Composer } from "../components/Composer";
+import { IconChat, IconEdit, IconFolder, IconNote, IconPlus, IconTrash } from "../components/icons";
+import { Modal } from "../components/Modal";
+import { ModelPicker } from "../components/ModelPicker";
+import { pendingFirst } from "./Chat";
+
+const ICONS = ["📁", "📖", "🐉", "🏰", "🌙", "🔥", "⚔️", "🌊", "🌲", "🚀", "🕵️", "💀", "🌸", "👑", "🎭", "✨"];
+
+/** All projects, as cards. */
+export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string) => void; onChanged: () => void }) {
+  const [list, setList] = useState<Project[] | null>(null);
+  const [making, setMaking] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.projects().then(setList).catch((e) => setErr(e.message)); }, []);
+  return (
+    <>
+      <div className="topbar"><h1>Projects</h1>
+        <button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> New project</button></div>
+      <div className="page narrow">
+        <div>
+          <p className="muted" style={{ marginTop: 0 }}>
+            A project keeps related chats together, like one story world. Everything in a project's instructions, cast and
+            notes is shared by every chat in it, so each new chat (a "thread") already knows the world without carrying the
+            whole history of the others.
+          </p>
+          {err && <div className="notice bad">{err}</div>}
+          {list && list.length === 0 && (
+            <div className="empty"><div className="big">📁</div>No projects yet.
+              <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> Make your first project</button></div></div>
+          )}
+          <div className="proj-grid">
+            {(list || []).map((p) => (
+              <button key={p.id} className="proj-card" onClick={() => go("project", p.id)}>
+                <div className="proj-icon">{p.icon}</div>
+                <strong>{p.name}</strong>
+                <div className="desc">{p.description || <span className="faint">No description</span>}</div>
+                <div className="faint small">{p.chat_count} {p.chat_count === 1 ? "chat" : "chats"} · updated {fmtAgo(p.updated_at)}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {making && <NewProjectDialog onClose={() => setMaking(false)} onMade={(p) => { onChanged(); go("project", p.id); }} />}
+    </>
+  );
+}
+
+export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onMade: (p: Project) => void }) {
+  const [name, setName] = useState("");
+  const [icon, setIcon] = useState("📖");
+  const [description, setDescription] = useState("");
+  const [err, setErr] = useState("");
+  const make = async () => {
+    try {
+      const story = (await api.characters()).find((c) => c.name === "Storyteller");
+      onMade(await api.createProject({ name: name.trim() || "New project", icon, description, character_id: story?.id ?? null }));
+    } catch (e) { setErr((e as Error).message); }
+  };
+  return (
+    <Modal title="New project" onClose={onClose}>
+      <label className="field"><span>Name</span>
+        <input type="text" value={name} autoFocus placeholder="e.g. The Ashen Isles" onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && make()} /></label>
+      <div className="field"><span className="label">Icon</span>
+        <div className="row wrap" style={{ gap: 4 }}>
+          {ICONS.map((i) => <button key={i} className={"emoji-btn" + (icon === i ? " on" : "")} onClick={() => setIcon(i)}>{i}</button>)}
+        </div></div>
+      <label className="field"><span>What is it about? (optional, just for you)</span>
+        <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <p className="hint">You can add the world's rules, characters and notes on the next screen.</p>
+      {err && <div className="notice bad">{err}</div>}
+      <div className="row" style={{ marginTop: 8 }}>
+        <button className="btn primary" onClick={make}>Create project</button>
+        <button className="btn ghost" onClick={onClose}>Cancel</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** One project: start a chat, see its chats, and edit what every chat in it shares. */
+export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
+  id: string; sys: SystemInfo | null; refreshSys: () => void; go: (page: string, id?: string) => void; onChanged: () => void;
+}) {
+  const [p, setP] = useState<Project | null>(null);
+  const [chars, setChars] = useState<Character[]>([]);
+  const [err, setErr] = useState("");
+  const [text, setText] = useState("");
+  const [instr, setInstr] = useState("");
+  const [instrSaved, setInstrSaved] = useState(true);
+  const [editNote, setEditNote] = useState<Partial<ProjectNote> | null>(null);
+  const [editHead, setEditHead] = useState(false);
+  const [del, setDel] = useState(false);
+  const [defaultCtx, setDefaultCtx] = useState(8192);
+  const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
+
+  const load = () => api.project(id).then((x) => { setP(x); setInstr(x.instructions); setInstrSaved(true); }).catch((e) => setErr(e.message));
+  useEffect(() => { load(); api.characters().then(setChars).catch(() => {}); api.settings().then((s) => setDefaultCtx(s.default_ctx)).catch(() => {}); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!p) return <><div className="topbar"><h1>Project</h1></div><div className="page narrow">{err ? <div className="notice bad">{err}</div> : <div className="empty"><span className="spinner" /></div>}</div></>;
+
+  const patch = async (x: Parameters<typeof api.patchProject>[1]) => {
+    try { const n = await api.patchProject(p.id, x); setP({ ...n, conversations: p.conversations }); onChanged(); } catch (e) { setErr((e as Error).message); }
+  };
+  const start = async () => {
+    const t = text.trim();
+    if (!t) return;
+    if (!ready) { setErr("Load a chat model first (top right)."); return; }
+    try {
+      const c = await api.createConversation(null, p.id);
+      pendingFirst.set(c.id, t);
+      onChanged();
+      go("chat", c.id);
+    } catch (e) { setErr((e as Error).message); }
+  };
+  const saveNote = async () => {
+    if (!editNote) return;
+    try {
+      if (editNote.id) await api.patchNote(p.id, editNote.id, { title: editNote.title, content: editNote.content });
+      else await api.addNote(p.id, { title: editNote.title, content: editNote.content });
+      setEditNote(null); load();
+    } catch (e) { setErr((e as Error).message); }
+  };
+  const toggleCast = (cid: string) => {
+    const has = p.character_ids.includes(cid);
+    patch({ character_ids: has ? p.character_ids.filter((x) => x !== cid) : [...p.character_ids, cid] });
+  };
+
+  // How much of the AI's memory the shared parts take (rough, same rule as the server).
+  const cast = chars.filter((c) => p.character_ids.includes(c.id));
+  const shared = approxTokens(p.instructions) + p.notes.filter((n) => n.enabled).reduce((a, n) => a + approxTokens(n.title + n.content), 0)
+    + cast.reduce((a, c) => a + approxTokens(c.name + c.description + (c.look || "")), 0);
+  const ctx = sys?.llm.ctx || defaultCtx;
+  const sharePct = Math.round((100 * shared) / ctx);
+
+  return (
+    <>
+      <div className="topbar">
+        <h1><button className="crumb" onClick={() => go("projects")}><IconFolder className="ico" />Projects</button><span className="crumb-sep">/</span>{p.name}</h1>
+        <ModelPicker sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />
+      </div>
+      <div className="page">
+        <div className="proj-layout">
+          <div className="proj-main">
+            <div className="proj-head">
+              <div className="proj-icon big">{p.icon}</div>
+              <div className="grow">
+                <div className="page-title">{p.name}</div>
+                {p.description && <div className="muted">{p.description}</div>}
+              </div>
+              <button className="icon-btn" title="Rename / change icon" onClick={() => setEditHead(true)}><IconEdit /></button>
+            </div>
+            <Composer value={text} onChange={setText} onSend={start}
+              placeholder={ready ? `Start a new chat in ${p.name}…` : "Load a chat model to start (top right)"} />
+            {err && <div className="notice bad" style={{ marginTop: 12 }}>{err}</div>}
+            <div className="side-section" style={{ padding: "22px 4px 8px" }}><span>Chats in this project</span></div>
+            {(p.conversations || []).length === 0 && <div className="hint">No chats yet. Type above to start the first one.</div>}
+            <div className="proj-chats">
+              {(p.conversations || []).map((c) => (
+                <button key={c.id} className="proj-chat" onClick={() => go("chat", c.id)}>
+                  <IconChat className="ico" /><span className="t">{c.title}</span><span className="faint small">{fmtAgo(c.updated_at)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <aside className="proj-side">
+            <div className="card">
+              <h2>Instructions</h2>
+              <p className="hint" style={{ marginTop: 0 }}>Rules every chat here follows: genre, tone, point of view, things to always or never do.</p>
+              <textarea rows={6} value={instr} placeholder="e.g. Dark fantasy, written in third person past tense. Mature themes are fine. Keep chapters short."
+                onChange={(e) => { setInstr(e.target.value); setInstrSaved(false); }} />
+              {!instrSaved && <button className="btn small primary" style={{ marginTop: 8 }} onClick={() => patch({ instructions: instr }).then(() => setInstrSaved(true))}>Save instructions</button>}
+            </div>
+
+            <div className="card">
+              <h2>Who you talk to</h2>
+              <p className="hint" style={{ marginTop: 0 }}>New chats in this project start with this character.</p>
+              <select value={p.character_id ?? ""} style={{ width: "100%" }} onChange={(e) => patch({ character_id: e.target.value || null })}>
+                <option value="">Nobody in particular (blank)</option>
+                {chars.map((c) => <option key={c.id} value={c.id}>{c.avatar} {c.name}</option>)}
+              </select>
+            </div>
+
+            <div className="card">
+              <h2>Cast</h2>
+              <p className="hint" style={{ marginTop: 0 }}>Characters in this world. Their description and looks are shared with every chat, so the AI keeps them consistent.</p>
+              <div className="cast">
+                {chars.map((c) => (
+                  <label key={c.id} className={"cast-item" + (p.character_ids.includes(c.id) ? " on" : "")}>
+                    <input type="checkbox" checked={p.character_ids.includes(c.id)} onChange={() => toggleCast(c.id)} />
+                    <span>{c.avatar}</span><span className="t">{c.name}</span>
+                  </label>
+                ))}
+              </div>
+              <button className="btn small ghost" style={{ marginTop: 6 }} onClick={() => go("characters")}><IconPlus className="ico" /> Make a character</button>
+            </div>
+
+            <div className="card">
+              <div className="row" style={{ justifyContent: "space-between" }}><h2 style={{ margin: 0 }}>Notes</h2>
+                <button className="btn small" onClick={() => setEditNote({ title: "", content: "" })}><IconPlus className="ico" /> Add</button></div>
+              <p className="hint">World facts, places, history, a story-so-far. Switch a note off to keep it but stop sharing it.</p>
+              {p.notes.length === 0 && <div className="hint">No notes yet.</div>}
+              {p.notes.map((n) => (
+                <div key={n.id} className={"note" + (n.enabled ? "" : " off")}>
+                  <IconNote className="ico" />
+                  <button className="t" onClick={() => setEditNote(n)} title="Edit">{n.title || n.content.slice(0, 40) || "Untitled"}</button>
+                  <span className="faint small">{approxTokens(n.title + n.content)}</span>
+                  <input type="checkbox" title={n.enabled ? "Shared with chats (click to switch off)" : "Not shared (click to switch on)"}
+                    checked={n.enabled} onChange={async () => { await api.patchNote(p.id, n.id, { enabled: !n.enabled }); load(); }} />
+                  <button className="icon-btn" title="Delete note" onClick={async () => { await api.deleteNote(p.id, n.id); load(); }}><IconTrash className="ico" /></button>
+                </div>
+              ))}
+            </div>
+
+            <div className={"card mem " + (sharePct > 40 ? "bad" : sharePct > 25 ? "warn" : "")}>
+              <h2>Memory use</h2>
+              <div className="meter"><div className="ours" style={{ width: `${Math.min(sharePct, 100)}%` }} /></div>
+              <div className="hint">The shared parts above take about {shared.toLocaleString()} tokens, {sharePct}% of the AI's
+                {" "}{(ctx / 1024).toFixed(0)}k memory, in every chat.{sharePct > 25 ? " That leaves less room for the story itself. Switch off notes you don't need right now, or load the model with more memory." : " Plenty of room left for the story."}</div>
+            </div>
+
+            <button className="btn small ghost danger" onClick={() => setDel(true)}><IconTrash className="ico" /> Delete project</button>
+          </aside>
+        </div>
+      </div>
+
+      {editNote && (
+        <Modal title={editNote.id ? "Edit note" : "New note"} onClose={() => setEditNote(null)}>
+          <label className="field"><span>Title</span><input type="text" value={editNote.title || ""} autoFocus
+            placeholder="e.g. The city of Vell" onChange={(e) => setEditNote({ ...editNote, title: e.target.value })} /></label>
+          <label className="field"><span>Note</span><textarea rows={12} value={editNote.content || ""}
+            onChange={(e) => setEditNote({ ...editNote, content: e.target.value })} /></label>
+          <div className="hint" style={{ marginBottom: 10 }}>About {approxTokens((editNote.title || "") + (editNote.content || ""))} tokens.</div>
+          <div className="row"><button className="btn primary" onClick={saveNote}>Save</button>
+            <button className="btn ghost" onClick={() => setEditNote(null)}>Cancel</button></div>
+        </Modal>
+      )}
+      {editHead && <EditHead p={p} onClose={() => setEditHead(false)} onSave={(x) => { patch(x); setEditHead(false); }} />}
+      {del && (
+        <Modal title={`Delete "${p.name}"?`} onClose={() => setDel(false)}>
+          <p>The project's instructions, cast list and notes will be deleted. Your characters themselves are kept.</p>
+          <div className="row wrap">
+            <button className="btn" onClick={async () => { await api.deleteProject(p.id, false); onChanged(); go("projects"); }}>Delete, keep its {p.chat_count} chats</button>
+            <button className="btn danger" onClick={async () => { await api.deleteProject(p.id, true); onChanged(); go("projects"); }}>Delete it and its chats</button>
+            <button className="btn ghost" onClick={() => setDel(false)}>Cancel</button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function EditHead({ p, onClose, onSave }: { p: Project; onClose: () => void; onSave: (x: { name: string; icon: string; description: string }) => void }) {
+  const [name, setName] = useState(p.name);
+  const [icon, setIcon] = useState(p.icon);
+  const [description, setDescription] = useState(p.description);
+  return (
+    <Modal title="Edit project" onClose={onClose}>
+      <label className="field"><span>Name</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <div className="field"><span className="label">Icon</span>
+        <div className="row wrap" style={{ gap: 4 }}>
+          {ICONS.map((i) => <button key={i} className={"emoji-btn" + (icon === i ? " on" : "")} onClick={() => setIcon(i)}>{i}</button>)}
+        </div></div>
+      <label className="field"><span>Description</span><textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <div className="row"><button className="btn primary" onClick={() => onSave({ name, icon, description })}>Save</button>
+        <button className="btn ghost" onClick={onClose}>Cancel</button></div>
+    </Modal>
+  );
+}
