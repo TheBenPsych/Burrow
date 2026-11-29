@@ -204,12 +204,13 @@ def usage(conv: dict[str, Any], project: dict[str, Any] | None, history: list[di
     done, recent, _valid = split_history(conv, history)
     summary = conv.get("summary", "") if done else ""
     reserve = reply_reserve(max_tokens, ctx)
+    def count(text: str) -> int:
+        return approx_tokens(text) if text and text.strip() else 0
+
     parts = {
-        "instructions": (approx_tokens(conv.get("system_prompt") or "") if (conv.get("system_prompt") or "").strip() else 0)
-        + (approx_tokens(director_text(conv)) if director_text(conv) else 0)
-        + (approx_tokens(artifacts.prompt_for(conv)) if artifacts.prompt_for(conv) else 0)
-        + (approx_tokens(pictures.prompt_for(conv)) if pictures.prompt_for(conv) else 0),
-        "project": approx_tokens(project_text(project, scan_text(history))) if project_text(project, scan_text(history)) else 0,
+        "instructions": count(conv.get("system_prompt") or "") + count(director_text(conv))
+        + count(artifacts.prompt_for(conv)) + count(pictures.prompt_for(conv)),
+        "project": count(project_text(project, scan_text(history))),
         "summary": approx_tokens(summary_text(summary)) if summary else 0,
     }
     room = max(ctx - reserve - sum(parts.values()), 256)

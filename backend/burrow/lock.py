@@ -14,6 +14,7 @@ import hmac
 import secrets
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -72,8 +73,24 @@ def signed_in(request: Request) -> bool:
     return not pin_set() or valid(request.cookies.get(COOKIE))
 
 
+def foreign(request: Request) -> bool:
+    """True when another website (or a sandboxed page, such as something a model wrote) is trying to change things.
+
+    Browsers send an Origin header with every request that changes something. Burrow's own page has the same
+    address as the request; anything else is some other page open on this PC poking at localhost."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return False
+    origin = request.headers.get("origin")
+    if origin is None:
+        return False  # not a browser (or an old one): nothing to compare
+    return urlsplit(origin).netloc.lower() != (request.headers.get("host") or "").lower()
+
+
 async def middleware(request: Request, call_next: Any) -> Any:
     path = request.url.path
+    if path.startswith("/api/") and foreign(request):
+        return JSONResponse({"detail": "This request came from another website, so Burrow ignored it.",
+                             "code": "foreign"}, status_code=403)
     if path.startswith("/api/") and path not in OPEN_PATHS and pin_set() and not valid(request.cookies.get(COOKIE)):
         return JSONResponse({"detail": "Burrow is locked. Type your PIN to open it.", "code": "locked"}, status_code=401)
     return await call_next(request)

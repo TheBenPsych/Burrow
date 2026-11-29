@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Character, GalleryImage, ImageModel, ImageOptions, Wardrobe, WardrobeItem, api, imageUrl, portraitUrl } from "../api";
+import { Character, GalleryImage, ImageModel, ImageOptions, Wardrobe, WardrobeItem, api, imageUrl, thumbUrl, portraitUrl } from "../api";
 import { IconLock, IconPlus, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { CHARACTER_ICONS, Glyph, GlyphPicker } from "../components/glyphs";
@@ -268,7 +268,7 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
           <div className="look-grid">
             {results.map((im) => (
               <button key={im.id} className={"look-pick" + (pick === im.id ? " on" : "")} onClick={() => setPick(im.id)}>
-                <img src={imageUrl(im.id)} alt="" /></button>
+                <img src={thumbUrl(im.id)} loading="lazy" alt="" /></button>
             ))}
           </div>
           <div className="row">

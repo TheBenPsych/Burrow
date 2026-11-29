@@ -25,7 +25,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from . import config, db, families, images
+from . import busy, config, db, families
 
 router = APIRouter()
 
@@ -147,6 +147,7 @@ def restore(zpath: Path) -> dict[str, Any]:
                     raise HTTPException(400, "The database inside the backup is damaged, so nothing was changed.")
                 with db.tx() as conn:
                     src.backup(conn)
+                    conn.executescript(db.SCHEMA)  # tables that were added after the backup was made
                     db._migrate(conn)  # noqa: SLF001 - an older backup may lack newer columns
             finally:
                 src.close()
@@ -185,8 +186,7 @@ def restore(zpath: Path) -> dict[str, Any]:
 @router.post("/api/restore")
 async def upload_restore(request: Request) -> dict[str, Any]:
     """Send the backup .zip as the request body (not a form)."""
-    if images.manager.busy():
-        raise HTTPException(409, "Pictures are being made. Wait for them to finish, then restore.")
+    busy.check(what="restore the backup", with_downloads=False)
     tmp = Path(tempfile.mkdtemp(dir=_tmp_dir()))
     zpath = tmp / "upload.zip"
     size = 0

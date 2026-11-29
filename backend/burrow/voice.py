@@ -241,11 +241,12 @@ def transcribe(data: bytes, language: str | None) -> dict[str, Any]:
 @router.post("/api/voice/transcribe")
 async def listen(request: Request, language: str = "") -> dict[str, Any]:
     """Send the recording (webm/ogg/wav from the browser) as the raw request body."""
-    data = b""
+    buf = bytearray()
     async for chunk in request.stream():
-        data += chunk
-        if len(data) > MAX_AUDIO:
+        buf += chunk
+        if len(buf) > MAX_AUDIO:
             raise HTTPException(413, "That recording is too long. Keep it under about 5 minutes.")
+    data = bytes(buf)
     if len(data) < 200:
         raise HTTPException(400, "Nothing was recorded. Check that your browser can use the microphone.")
     if language and not re.fullmatch(r"[a-z]{2}", language):

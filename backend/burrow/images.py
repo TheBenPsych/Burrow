@@ -15,6 +15,7 @@ from typing import Any
 from . import comfy, config, db, faces, families, hold
 from .vram import RoomError, swapper
 
+KEEP_FINISHED = 40  # finished jobs remembered for the "recent" list
 INPUT_NAME_RE = re.compile(r"^burrow_[0-9a-f]{16}\.(png|jpg|jpeg|webp)$")
 
 
@@ -192,10 +193,19 @@ class ImageJobs:
             "details": {}, "created_at": time.time(), "has_preview": False, "batch": plan["batch"],
         }
         self.jobs[jid] = job
+        self._prune()
         self._queue.put_nowait(jid)
         if self._worker is None or self._worker.done():
             self._worker = asyncio.create_task(self._work())
         return job
+
+    def _prune(self) -> None:
+        """Forget old finished jobs (the pictures themselves stay in the gallery), so a long session doesn't pile up."""
+        done = sorted((j for j in self.jobs.values() if j["state"] not in ("queued", "preparing", "running")),
+                      key=lambda j: j["created_at"], reverse=True)
+        for j in done[KEEP_FINISHED:]:
+            self.jobs.pop(j["id"], None)
+            self.previews.pop(j["id"], None)
 
     def cancel(self, jid: str) -> bool:
         job = self.jobs.get(jid)

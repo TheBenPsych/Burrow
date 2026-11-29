@@ -91,8 +91,11 @@ export function App() {
   const refreshSys = useCallback(() => { api.system().then(setSys).catch(() => {}); }, []);
   useEffect(() => {
     refreshSys();
-    const t = setInterval(refreshSys, 2500);
-    return () => clearInterval(t);
+    // A tab nobody is looking at doesn't need live numbers; catch up the moment it's shown again.
+    const t = setInterval(() => { if (!document.hidden) refreshSys(); }, 2500);
+    const shown = () => { if (!document.hidden) refreshSys(); };
+    document.addEventListener("visibilitychange", shown);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", shown); };
   }, [refreshSys]);
 
   // Look for newer versions of downloaded models now and then, and show a count on "Models".

@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import comfy, config, db, downloads, gpu, images, llm, warm
+from . import comfy, config, db, downloads, gpu, hold, images, llm, warm
 from .vram import swapper
 
 router = APIRouter()
@@ -33,6 +33,12 @@ async def free_memory() -> dict[str, Any]:
     reading models into RAM ahead of time. Pictures that are still being made are not interrupted."""
     if images.manager.busy():
         raise HTTPException(409, "Pictures are still being made. Wait for them to finish (or cancel them), then try again.")
+    if hold.busy():
+        raise HTTPException(409, hold.message("Free memory"))
+    if llm.manager.active > 0:
+        raise HTTPException(409, "A reply is still being written. Wait for it to finish (or press Stop), then try again.")
+    if swapper.lock.locked():
+        raise HTTPException(409, "Burrow is switching models right now. Try again in a moment.")
     before = warm.ram()
     freed: list[str] = []
     warm.preloader.cancel()

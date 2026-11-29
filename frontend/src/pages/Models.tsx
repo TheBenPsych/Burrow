@@ -38,8 +38,10 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
       } catch { /* ignore */ }
     };
     tick();
-    const t = setInterval(tick, 1000);
-    return () => { alive = false; clearInterval(t); };
+    const t = setInterval(() => { if (!document.hidden) tick(); }, 1000);
+    const shown = () => { if (!document.hidden) tick(); };
+    document.addEventListener("visibilitychange", shown);
+    return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", shown); };
   }, [loadInstalled]);
 
   useEffect(() => {

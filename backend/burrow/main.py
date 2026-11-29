@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import backup, cards, cleanup, diag, image_tools, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, busy, cards, cleanup, diag, image_tools, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -61,6 +61,7 @@ app.include_router(diag.router)
 app.include_router(voice.router)
 app.include_router(pictures.router)
 app.include_router(training.router)
+app.include_router(busy.router)
 app.middleware("http")(lock.middleware)
 
 
@@ -1603,12 +1604,12 @@ def list_image_jobs() -> list[dict[str, Any]]:
 
 
 @app.post("/api/images/jobs/{jid}/cancel")
-def cancel_image_job(jid: str) -> dict[str, bool]:
+async def cancel_image_job(jid: str) -> dict[str, bool]:
     return {"ok": images.manager.cancel(jid)}
 
 
 @app.delete("/api/images/jobs/{jid}")
-def clear_image_job(jid: str) -> dict[str, bool]:
+async def clear_image_job(jid: str) -> dict[str, bool]:
     images.manager.clear(jid)
     return {"ok": True}
 
@@ -1680,6 +1681,48 @@ def gallery_file(iid: str) -> FileResponse:
     return FileResponse(config.GALLERY_DIR / im["file"], headers={"Cache-Control": "max-age=31536000, immutable"})
 
 
+THUMB_DIR = config.DATA_DIR / "thumbs"
+THUMB_SIDE = 512
+
+
+def _make_thumb(src: Path, dest: Path) -> bool:
+    import cv2  # late import: only needed the first time a picture is shown small
+
+    img = cv2.imread(str(src), cv2.IMREAD_COLOR)
+    if img is None:
+        return False
+    h, w = img.shape[:2]
+    k = THUMB_SIDE / max(h, w)
+    if k < 1:
+        img = cv2.resize(img, (max(1, round(w * k)), max(1, round(h * k))), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".webp", img, [cv2.IMWRITE_WEBP_QUALITY, 82])
+    if not ok:
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".part")
+    tmp.write_bytes(buf.tobytes())
+    tmp.replace(dest)
+    return True
+
+
+@app.get("/api/images/{iid}/thumb")
+def gallery_thumb(iid: str) -> FileResponse:
+    """A small copy of a gallery picture for grids (made once, then kept). Full-size PNGs are several MB each, and
+    a gallery page shows 120 of them."""
+    im = db.get_image(iid)
+    src = config.GALLERY_DIR / im["file"] if im else None
+    if not src or not src.exists():
+        raise _404("Picture not found")
+    cache = {"Cache-Control": "max-age=31536000, immutable"}
+    dest = THUMB_DIR / f"{im['id']}.webp"
+    try:
+        if dest.exists() or _make_thumb(src, dest):
+            return FileResponse(dest, media_type="image/webp", headers=cache)
+    except Exception:  # noqa: BLE001 - a small copy is a nicety; fall back to the real picture
+        pass
+    return FileResponse(src, headers=cache)
+
+
 class FavoriteIn(BaseModel):
     favorite: bool
 
@@ -1710,6 +1753,7 @@ def _remove_image(im: dict[str, Any]) -> None:
     for x in (im, first):
         if x:
             (config.GALLERY_DIR / x["file"]).unlink(missing_ok=True)
+            (THUMB_DIR / f"{x['id']}.webp").unlink(missing_ok=True)
             db.delete_image(x["id"])
 
 
@@ -1853,7 +1897,7 @@ async def start_download(d: DownloadIn) -> dict[str, Any]:
 
 
 @app.post("/api/downloads/{jid}/cancel")
-def cancel_download(jid: str) -> dict[str, bool]:
+async def cancel_download(jid: str) -> dict[str, bool]:
     return {"ok": downloads.manager.cancel(jid)}
 
 
@@ -1866,7 +1910,7 @@ async def retry_download(jid: str) -> dict[str, Any]:
 
 
 @app.delete("/api/downloads/{jid}")
-def clear_download(jid: str) -> dict[str, bool]:
+async def clear_download(jid: str) -> dict[str, bool]:
     downloads.manager.clear(jid)
     return {"ok": True}
 
@@ -1912,7 +1956,8 @@ async def update_check() -> dict[str, Any]:
 
 
 @app.post("/api/update")
-async def update_apply() -> dict[str, Any]:
+async def update_apply(force: bool = False) -> dict[str, Any]:
+    busy.check(force, what="update")
     try:
         return await updater.apply()
     except RuntimeError as e:
@@ -1925,7 +1970,8 @@ async def update_status() -> dict[str, Any]:
 
 
 @app.post("/api/shutdown")
-async def shutdown() -> dict[str, bool]:
+async def shutdown(force: bool = False) -> dict[str, bool]:
+    busy.check(force, what="shut down")
     await comfy.manager.stop()
     await llm.manager.unload()
     asyncio.create_task(updater.shutdown())
