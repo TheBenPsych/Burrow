@@ -82,3 +82,8 @@ artifacts, so `test_artifacts.py` and UI previews work without a GPU.
 - Every stage: tests pass, CHANGELOG + ROADMAP + README updated, "How to test" checklist for Ben.
 - Every user-facing push: bump `VERSION` in `backend/burrow/config.py` and add a CHANGELOG section using only these
   headings: `### Additions`, `### Changes`, `### Performance fixes`, `### Bug fixes`.
+- No emoji in the UI. Interface icons live in `frontend/src/components/icons.tsx`; picture icons (characters, projects,
+  setups, guides) in `components/glyphs.tsx` (24×24, 1.8 round strokes, `currentColor`). Characters and projects
+  still store an emoji; `<Glyph v={…}>` maps it to a drawing (`EMOJI` table) or shows the first letter. When you add
+  a picker icon, add it to `CHARACTER_ICONS`/`PROJECT_ICONS` and the `EMOJI` table, and keep `cards.AVATARS` equal to
+  `CHARACTER_ICONS` (`test_icons.py` checks this).

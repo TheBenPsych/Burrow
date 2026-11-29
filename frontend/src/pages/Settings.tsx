@@ -23,7 +23,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
   useEffect(() => { api.settings().then(setS); api.models().then(setModels).catch(() => {}); }, []);
   if (!s) return null;
   const save = async (patch: Parameters<typeof api.saveSettings>[0]) => {
-    setS(await api.saveSettings(patch)); setMsg("Saved ✓"); setTimeout(() => setMsg(""), 1500);
+    setS(await api.saveSettings(patch)); setMsg("Saved"); setTimeout(() => setMsg(""), 1500);
   };
   const g = s.generation;
   return (
@@ -101,7 +101,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               <ol style={{ margin: "8px 0 0", paddingLeft: 20 }}>
                 <li>Find the whale icon near the clock (bottom right of your screen; click the small ^ arrow if you don't see it).
                   Right-click it and choose <b>Quit Docker Desktop</b>.</li>
-                <li>Click this button: <button className="btn small" onClick={() => { navigator.clipboard?.writeText(ramCommand(sys.ram.total_mb)); setMsg("Copied ✓"); setTimeout(() => setMsg(""), 1500); }}>Copy the command</button></li>
+                <li>Click this button: <button className="btn small" onClick={() => { navigator.clipboard?.writeText(ramCommand(sys.ram.total_mb)); setMsg("Copied"); setTimeout(() => setMsg(""), 1500); }}>Copy the command</button></li>
                 <li>Click the Windows Start button, type <b>PowerShell</b>, and press Enter. A blue or black window opens.</li>
                 <li>Right-click inside that window to paste, then press Enter. It says <i>Done</i> when it's finished.
                   (It keeps a backup of your old setting, called .wslconfig.burrow-backup.)</li>

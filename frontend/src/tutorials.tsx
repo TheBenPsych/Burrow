@@ -1,135 +1,140 @@
 import { useEffect, useState } from "react";
 import { Modal } from "./components/Modal";
-import { IconHelp, IconX } from "./components/icons";
+import { IconHelp, IconX, Logo } from "./components/icons";
+import { GlyphName, GlyphSvg } from "./components/glyphs";
+
+function StepIcon({ icon }: { icon: TutorialStep["icon"] }) {
+  return icon === "logo" ? <Logo /> : <GlyphSvg name={icon} />;
+}
 
 /** Built-in tutorials: every feature gets a short, plain-words walkthrough. Shown once, replayable from Help. */
-export type TutorialStep = { icon: string; title: string; text: string };
-export type Tutorial = { id: string; title: string; about: string; page?: string; steps: TutorialStep[] };
+export type TutorialStep = { icon: GlyphName | "logo"; title: string; text: string };
+export type Tutorial = { id: string; title: string; about: string; icon: TutorialStep["icon"]; page?: string; steps: TutorialStep[] };
 
 export const TUTORIALS: Tutorial[] = [
   {
-    id: "welcome", title: "Welcome to Burrow", about: "A two-minute tour of everything.", steps: [
-      { icon: "🦊", title: "Everything stays on your PC", text: "Burrow runs AI models on your own graphics card. Nothing you write or make is sent anywhere." },
-      { icon: "📦", title: "1. Get a chat model", text: "Open \"Recommended setups\" in the sidebar and press Install on the All-rounder. It picks models that fit your graphics card." },
-      { icon: "💬", title: "2. Start chatting", text: "Press \"New chat\", pick the model from the menu at the top right, and type. Pick a character under the box to chat with them." },
-      { icon: "🧑‍🎨", title: "3. Make characters", text: "Open Characters and press \"New character\". Type one sentence like \"a grumpy elf blacksmith\" and press \"Write it for me\"." },
-      { icon: "🖼️", title: "4. Make pictures", text: "Open Images, pick an image model, describe the picture and press Make. Burrow swaps the chat model out by itself so your PC never freezes." },
-      { icon: "📁", title: "5. Keep stories together", text: "A project is a story world: shared instructions, a cast of characters, and notes every chat in it can see." },
-      { icon: "❓", title: "Help is always here", text: "Press the ? button at the bottom of the sidebar to replay this tour or any other guide." },
+    id: "welcome", icon: "logo", title: "Welcome to Burrow", about: "A two-minute tour of everything.", steps: [
+      { icon: "logo", title: "Everything stays on your PC", text: "Burrow runs AI models on your own graphics card. Nothing you write or make is sent anywhere." },
+      { icon: "box", title: "1. Get a chat model", text: "Open \"Recommended setups\" in the sidebar and press Install on the All-rounder. It picks models that fit your graphics card." },
+      { icon: "chat", title: "2. Start chatting", text: "Press \"New chat\", pick the model from the menu at the top right, and type. Pick a character under the box to chat with them." },
+      { icon: "palette", title: "3. Make characters", text: "Open Characters and press \"New character\". Type one sentence like \"a grumpy elf blacksmith\" and press \"Write it for me\"." },
+      { icon: "image", title: "4. Make pictures", text: "Open Images, pick an image model, describe the picture and press Make. Burrow swaps the chat model out by itself so your PC never freezes." },
+      { icon: "folder", title: "5. Keep stories together", text: "A project is a story world: shared instructions, a cast of characters, and notes every chat in it can see." },
+      { icon: "help", title: "Help is always here", text: "Press the ? button at the bottom of the sidebar to replay this tour or any other guide." },
     ],
   },
   {
-    id: "chat", title: "Chatting", about: "Sending, regenerating, Continue, Think and the memory ring.", page: "chat", steps: [
-      { icon: "⌨️", title: "Type and send", text: "Type in the box and press Enter. Shift+Enter makes a new line." },
-      { icon: "🔁", title: "Don't like a reply?", text: "Hover a reply and press the circle arrow to write a new one. Arrows under it switch between versions." },
-      { icon: "▶️", title: "Cut off?", text: "If a long reply stops mid-sentence, press Continue and it carries on." },
-      { icon: "💡", title: "Think", text: "Think makes the AI plan before writing. Slower but more careful. It's off for Storyteller chats by default." },
-      { icon: "⭕", title: "The memory ring", text: "The ring shows how full the AI's memory is. When it fills up, Burrow summarizes older messages by itself so the story can go on." },
+    id: "chat", icon: "chat", title: "Chatting", about: "Sending, regenerating, Continue, Think and the memory ring.", page: "chat", steps: [
+      { icon: "keyboard", title: "Type and send", text: "Type in the box and press Enter. Shift+Enter makes a new line." },
+      { icon: "refresh", title: "Don't like a reply?", text: "Hover a reply and press the circle arrow to write a new one. Arrows under it switch between versions." },
+      { icon: "play", title: "Cut off?", text: "If a long reply stops mid-sentence, press Continue and it carries on." },
+      { icon: "bulb", title: "Think", text: "Think makes the AI plan before writing. Slower but more careful. It's off for Storyteller chats by default." },
+      { icon: "ring", title: "The memory ring", text: "The ring shows how full the AI's memory is. When it fills up, Burrow summarizes older messages by itself so the story can go on." },
     ],
   },
   {
-    id: "director", title: "Director's note", about: "Steer the story without writing it in the chat.", page: "chat", steps: [
-      { icon: "🎬", title: "Press Director", text: "Under the message box, press the Director button." },
-      { icon: "✍️", title: "Say where it should go", text: "Write a few words like \"A storm traps them in the tavern. Keep it tense.\" and press Save note." },
-      { icon: "🤫", title: "It works quietly", text: "Every reply follows the note until you change or clear it. The AI never mentions it. The button glows while a note is on." },
+    id: "director", icon: "clapper", title: "Director's note", about: "Steer the story without writing it in the chat.", page: "chat", steps: [
+      { icon: "clapper", title: "Press Director", text: "Under the message box, press the Director button." },
+      { icon: "pen", title: "Say where it should go", text: "Write a few words like \"A storm traps them in the tavern. Keep it tense.\" and press Save note." },
+      { icon: "hidden", title: "It works quietly", text: "Every reply follows the note until you change or clear it. The AI never mentions it. The button glows while a note is on." },
     ],
   },
   {
-    id: "characters", title: "Characters", about: "Make, import and edit characters.", page: "characters", steps: [
-      { icon: "✨", title: "One sentence is enough", text: "Press \"New character\", type an idea like \"a shy vampire librarian\" and press \"Write it for me\". A chat model must be loaded." },
-      { icon: "📝", title: "Check and change", text: "Burrow fills in the name, personality, first message and appearance. Change anything you like, then press Save." },
-      { icon: "📥", title: "Bring your own", text: "Press \"Import card\" and choose a character card (.png or .json) from SillyTavern, Chub or similar sites. The card art becomes their portrait." },
-      { icon: "💬", title: "Chat with them", text: "Press Chat on a character, or pick them under the box on the home screen." },
+    id: "characters", icon: "smile", title: "Characters", about: "Make, import and edit characters.", page: "characters", steps: [
+      { icon: "sparkles", title: "One sentence is enough", text: "Press \"New character\", type an idea like \"a shy vampire librarian\" and press \"Write it for me\". A chat model must be loaded." },
+      { icon: "note", title: "Check and change", text: "Burrow fills in the name, personality, first message and appearance. Change anything you like, then press Save." },
+      { icon: "upload", title: "Bring your own", text: "Press \"Import card\" and choose a character card (.png or .json) from SillyTavern, Chub or similar sites. The card art becomes their portrait." },
+      { icon: "chat", title: "Chat with them", text: "Press Chat on a character, or pick them under the box on the home screen." },
     ],
   },
   {
-    id: "locked-look", title: "Locked looks", about: "Make a character look the same in every picture.", page: "characters", steps: [
-      { icon: "🏷️", title: "Appearance tags", text: "Each character has appearance tags (hair, eyes, outfit). They're added word for word to every picture of them." },
-      { icon: "🎲", title: "Make test pictures", text: "Open a character, choose an image model under \"Locked look\" and press \"Make 4 pictures\"." },
-      { icon: "🔒", title: "Lock the best one", text: "Click the picture that looks right and press \"Lock this look\". Burrow saves that picture's model, style, LoRAs and seed." },
-      { icon: "🖼️", title: "Every picture matches", text: "From now on pictures of them reuse those settings and LoRAs, in Images and in stories. Press Unlock to start over." },
+    id: "locked-look", icon: "lock", title: "Locked looks", about: "Make a character look the same in every picture.", page: "characters", steps: [
+      { icon: "tag", title: "Appearance tags", text: "Each character has appearance tags (hair, eyes, outfit). They're added word for word to every picture of them." },
+      { icon: "dice", title: "Make test pictures", text: "Open a character, choose an image model under \"Locked look\" and press \"Make 4 pictures\"." },
+      { icon: "lock", title: "Lock the best one", text: "Click the picture that looks right and press \"Lock this look\". Burrow saves that picture's model, style, LoRAs and seed." },
+      { icon: "image", title: "Every picture matches", text: "From now on pictures of them reuse those settings and LoRAs, in Images and in stories. Press Unlock to start over." },
     ],
   },
   {
-    id: "projects", title: "Projects", about: "Story worlds with a shared cast and notes.", page: "projects", steps: [
-      { icon: "📁", title: "Make a project", text: "Open Projects and press \"New project\". Give it a name and instructions like \"Dark fantasy, slow burn\"." },
-      { icon: "👥", title: "Add the cast", text: "Add characters to the project. Every chat inside it knows who they are and how they look." },
-      { icon: "🗒️", title: "Notes", text: "Notes hold places, rules and facts. Switch one off to hide it from the AI without deleting it." },
-      { icon: "📚", title: "Chats are chapters", text: "Each chat in a project is a chapter. In a chat, press \"Next chapter\": Burrow writes a recap into the notes and opens the next chapter." },
-      { icon: "🔑", title: "Lore book", text: "Give a note keywords (like \"Vell, harbor\") and it's only sent to the AI when one of them comes up. Great for big worlds." },
+    id: "projects", icon: "folder", title: "Projects", about: "Story worlds with a shared cast and notes.", page: "projects", steps: [
+      { icon: "folder", title: "Make a project", text: "Open Projects and press \"New project\". Give it a name and instructions like \"Dark fantasy, slow burn\"." },
+      { icon: "users", title: "Add the cast", text: "Add characters to the project. Every chat inside it knows who they are and how they look." },
+      { icon: "note", title: "Notes", text: "Notes hold places, rules and facts. Switch one off to hide it from the AI without deleting it." },
+      { icon: "books", title: "Chats are chapters", text: "Each chat in a project is a chapter. In a chat, press \"Next chapter\": Burrow writes a recap into the notes and opens the next chapter." },
+      { icon: "key", title: "Lore book", text: "Give a note keywords (like \"Vell, harbor\") and it's only sent to the AI when one of them comes up. Great for big worlds." },
     ],
   },
   {
-    id: "group", title: "Group scenes", about: "Several characters in one chat.", page: "chat", steps: [
-      { icon: "👥", title: "Press Group", text: "Under the message box, press Group and tick two or more characters, then Start group scene." },
-      { icon: "🎭", title: "They take turns", text: "Each reply comes from one character, in their own voice. Name someone in your message (\"Mira, what do you think?\") and they answer." },
-      { icon: "👉", title: "Choose who's next", text: "Above the message box, pick who answers next, or leave it on Auto." },
-      { icon: "🍿", title: "Let them talk", text: "Press \"Let them talk\" and the next character speaks without you writing anything. Press it a few times to watch them chat." },
+    id: "group", icon: "users", title: "Group scenes", about: "Several characters in one chat.", page: "chat", steps: [
+      { icon: "users", title: "Press Group", text: "Under the message box, press Group and tick two or more characters, then Start group scene." },
+      { icon: "mask", title: "They take turns", text: "Each reply comes from one character, in their own voice. Name someone in your message (\"Mira, what do you think?\") and they answer." },
+      { icon: "next", title: "Choose who's next", text: "Above the message box, pick who answers next, or leave it on Auto." },
+      { icon: "chats", title: "Let them talk", text: "Press \"Let them talk\" and the next character speaks without you writing anything. Press it a few times to watch them chat." },
     ],
   },
   {
-    id: "images", title: "Making pictures", about: "Models, styles, LoRAs and the gallery.", page: "image", steps: [
-      { icon: "📦", title: "Get an image model", text: "Use Recommended setups, or Models → Image models to search Civitai and Hugging Face." },
-      { icon: "🎨", title: "Pick a style", text: "Styles like Anime fill in good settings for you. Describe the picture in plain words and press Make." },
-      { icon: "🧩", title: "LoRAs", text: "LoRAs add a character or style. Add one and move its slider: 0.8 is a good start." },
-      { icon: "✨", title: "Not sure how to write it?", text: "Describe it in plain words and press \"Turn into a prompt\". The chat model rewrites it the way your image model likes (tags for anime models, sentences for Flux)." },
-      { icon: "🖌️", title: "Fix and improve", text: "Click a picture: \"More like this\" makes 4 more, \"Small changes\" tweaks it, \"Upscale 2×\" makes it bigger and sharper, and \"Fix an area\" redraws just the part you paint over, like a face or hands." },
-      { icon: "⏱️", title: "Queue", text: "Press Make as many times as you like. Pictures wait in line and show about how long is left." },
-      { icon: "🔄", title: "Automatic swapping", text: "Burrow puts the chat model away while it draws and brings it back when you chat. The banner at the top shows what it's doing." },
+    id: "images", icon: "image", title: "Making pictures", about: "Models, styles, LoRAs and the gallery.", page: "image", steps: [
+      { icon: "box", title: "Get an image model", text: "Use Recommended setups, or Models → Image models to search Civitai and Hugging Face." },
+      { icon: "palette", title: "Pick a style", text: "Styles like Anime fill in good settings for you. Describe the picture in plain words and press Make." },
+      { icon: "sliders", title: "LoRAs", text: "LoRAs add a character or style. Add one and move its slider: 0.8 is a good start." },
+      { icon: "sparkles", title: "Not sure how to write it?", text: "Describe it in plain words and press \"Turn into a prompt\". The chat model rewrites it the way your image model likes (tags for anime models, sentences for Flux)." },
+      { icon: "brush", title: "Fix and improve", text: "Click a picture: \"More like this\" makes 4 more, \"Small changes\" tweaks it, \"Upscale 2×\" makes it bigger and sharper, and \"Fix an area\" redraws just the part you paint over, like a face or hands." },
+      { icon: "timer", title: "Queue", text: "Press Make as many times as you like. Pictures wait in line and show about how long is left." },
+      { icon: "refresh", title: "Automatic swapping", text: "Burrow puts the chat model away while it draws and brings it back when you chat. The banner at the top shows what it's doing." },
     ],
   },
   {
-    id: "artifacts", title: "Artifacts and pick lists", about: "Live web pages, diagrams, documents and choice buttons in chat.", page: "chat", steps: [
-      { icon: "🌐", title: "Ask for something to look at", text: "Ask for a web page, a small app or game, a mockup, a diagram, an SVG picture, a long document, or a page of ideas to choose from. Plain words are fine: \"Make me a web page for my bakery\"." },
-      { icon: "🪟", title: "It appears live beside the chat", text: "A panel opens on the right. You see the code fill in while the AI writes, then the real thing, and you can click around in it. Click the card in the chat to open it again. Preview and Code switch the view." },
-      { icon: "🔁", title: "Change it, flip between versions", text: "Say what to change, like \"make the header blue\". The AI writes a new version and keeps the old ones. The ‹ › arrows at the top of the panel flip between them. Copy, Download and Open in tab are next to them." },
-      { icon: "👆", title: "Pick with one click", text: "Sometimes the AI offers choices as buttons under its reply. Click one and it's sent for you. Idea pages in the panel can have their own Pick this buttons that work the same way. \"Something else…\" lets you type your own." },
-      { icon: "🔄", title: "The right model for the job", text: "If the recommended Coding model is installed, Burrow can switch to it for building jobs and put your usual model back afterwards, with a banner while it swaps. Turn it on or off in Settings → Artifacts and building." },
-      { icon: "🔒", title: "Safe by design", text: "Pages run in a sealed box: no internet, and no way to touch your chats, files or the rest of Burrow. If you don't want any of this in a chat, turn it off in that chat's settings (the sliders button)." },
+    id: "artifacts", icon: "window", title: "Artifacts and pick lists", about: "Live web pages, diagrams, documents and choice buttons in chat.", page: "chat", steps: [
+      { icon: "globe", title: "Ask for something to look at", text: "Ask for a web page, a small app or game, a mockup, a diagram, an SVG picture, a long document, or a page of ideas to choose from. Plain words are fine: \"Make me a web page for my bakery\"." },
+      { icon: "window", title: "It appears live beside the chat", text: "A panel opens on the right. You see the code fill in while the AI writes, then the real thing, and you can click around in it. Click the card in the chat to open it again. Preview and Code switch the view." },
+      { icon: "refresh", title: "Change it, flip between versions", text: "Say what to change, like \"make the header blue\". The AI writes a new version and keeps the old ones. The ‹ › arrows at the top of the panel flip between them. Copy, Download and Open in tab are next to them." },
+      { icon: "pointer", title: "Pick with one click", text: "Sometimes the AI offers choices as buttons under its reply. Click one and it's sent for you. Idea pages in the panel can have their own Pick this buttons that work the same way. \"Something else…\" lets you type your own." },
+      { icon: "refresh", title: "The right model for the job", text: "If the recommended Coding model is installed, Burrow can switch to it for building jobs and put your usual model back afterwards, with a banner while it swaps. Turn it on or off in Settings → Artifacts and building." },
+      { icon: "lock", title: "Safe by design", text: "Pages run in a sealed box: no internet, and no way to touch your chats, files or the rest of Burrow. If you don't want any of this in a chat, turn it off in that chat's settings (the sliders button)." },
     ],
   },
   {
-    id: "swaps", title: "Fast swaps and storage", about: "How Burrow switches models quickly, and where your files live.", page: "settings", steps: [
-      { icon: "🔄", title: "One big model at a time", text: "Chat and picture models take turns on the graphics card, so each can use all of it. The bar at the top shows each swap with a timer." },
-      { icon: "⚡", title: "Kept warm in RAM", text: "Burrow keeps the model you're not using in your PC's RAM, so swapping back takes seconds. It always leaves 3 GB free and lets go by itself if RAM gets low." },
-      { icon: "🧠", title: "Give it more RAM", text: "If Settings → Fast model swapping shows a tip, follow its five steps. Docker only gets half your RAM unless you say otherwise." },
-      { icon: "💽", title: "Check your drive", text: "Settings → Storage shows where your models, pictures and chats are kept. Press Test speed to see how fast that drive is." },
-      { icon: "🚚", title: "Move to a faster drive", text: "Under Storage, open \"How to move everything to a faster drive\" for the steps. An NVMe SSD is fastest." },
+    id: "swaps", icon: "refresh", title: "Fast swaps and storage", about: "How Burrow switches models quickly, and where your files live.", page: "settings", steps: [
+      { icon: "refresh", title: "One big model at a time", text: "Chat and picture models take turns on the graphics card, so each can use all of it. The bar at the top shows each swap with a timer." },
+      { icon: "bolt", title: "Kept warm in RAM", text: "Burrow keeps the model you're not using in your PC's RAM, so swapping back takes seconds. It always leaves 3 GB free and lets go by itself if RAM gets low." },
+      { icon: "chip", title: "Give it more RAM", text: "If Settings → Fast model swapping shows a tip, follow its five steps. Docker only gets half your RAM unless you say otherwise." },
+      { icon: "drive", title: "Check your drive", text: "Settings → Storage shows where your models, pictures and chats are kept. Press Test speed to see how fast that drive is." },
+      { icon: "truck", title: "Move to a faster drive", text: "Under Storage, open \"How to move everything to a faster drive\" for the steps. An NVMe SSD is fastest." },
     ],
   },
   {
-    id: "memory", title: "Memory and speed", about: "The memory bar, Free memory now, speed tests and favourites.", page: "models", steps: [
-      { icon: "📊", title: "The memory bar", text: "The box at the bottom of the sidebar shows your graphics card memory (VRAM) and normal memory (RAM). The coloured part is Burrow, grey is other apps." },
-      { icon: "🧹", title: "Free memory now", text: "Want to play a game? Press \"Free memory now\". Burrow unloads the chat model and the image engine so the game gets your whole PC. Load the model again when you're back." },
-      { icon: "⏱️", title: "Speed test", text: "In Models → My chat models, load a model and press \"Speed test\". It shows how many tokens (about ¾ of a word each) it writes per second. 8 or more is comfortable to read along." },
-      { icon: "⭐", title: "Favourites", text: "Press the star next to a model to put it at the top of every model menu." },
+    id: "memory", icon: "chart", title: "Memory and speed", about: "The memory bar, Free memory now, speed tests and favourites.", page: "models", steps: [
+      { icon: "chart", title: "The memory bar", text: "The box at the bottom of the sidebar shows your graphics card memory (VRAM) and normal memory (RAM). The coloured part is Burrow, grey is other apps." },
+      { icon: "broom", title: "Free memory now", text: "Want to play a game? Press \"Free memory now\". Burrow unloads the chat model and the image engine so the game gets your whole PC. Load the model again when you're back." },
+      { icon: "timer", title: "Speed test", text: "In Models → My chat models, load a model and press \"Speed test\". It shows how many tokens (about ¾ of a word each) it writes per second. 8 or more is comfortable to read along." },
+      { icon: "star", title: "Favourites", text: "Press the star next to a model to put it at the top of every model menu." },
     ],
   },
   {
-    id: "downloads", title: "Downloads and disk space", about: "Pause, resume and clean up.", page: "models", steps: [
-      { icon: "⏸️", title: "Pause and resume", text: "Downloads run one at a time. Press Pause to stop one for now (nothing is lost) and Resume to carry on. \"Pause all\" stops everything, handy if you need your internet." },
-      { icon: "🔢", title: "Waiting in line", text: "Waiting downloads show their place in line, and running ones show how long is left." },
-      { icon: "🗑️", title: "Disk cleanup", text: "Settings → Disk cleanup lists leftover pieces of cancelled downloads, and your models biggest first with when you last used them. Nothing is deleted until you press a button." },
+    id: "downloads", icon: "download", title: "Downloads and disk space", about: "Pause, resume and clean up.", page: "models", steps: [
+      { icon: "pause", title: "Pause and resume", text: "Downloads run one at a time. Press Pause to stop one for now (nothing is lost) and Resume to carry on. \"Pause all\" stops everything, handy if you need your internet." },
+      { icon: "queue", title: "Waiting in line", text: "Waiting downloads show their place in line, and running ones show how long is left." },
+      { icon: "trash", title: "Disk cleanup", text: "Settings → Disk cleanup lists leftover pieces of cancelled downloads, and your models biggest first with when you last used them. Nothing is deleted until you press a button." },
     ],
   },
   {
-    id: "privacy", title: "Backup, PIN and phone", about: "Keep your stories safe and private, and use Burrow from your phone.", page: "settings", steps: [
-      { icon: "💾", title: "Back up", text: "Settings → Backup and restore → Download backup. You get one .zip file with your chats, characters, projects, settings and pictures. Copy it to a USB stick or another drive now and then." },
-      { icon: "♻️", title: "Restore", text: "Same place: Choose a backup file, then Yes, restore it. Your installed models, PIN and phone setting stay as they are." },
-      { icon: "🔒", title: "PIN lock", text: "Settings → Privacy → Set a PIN. Anyone who opens Burrow needs it. The lock button at the bottom of the sidebar locks it straight away." },
-      { icon: "🌫️", title: "Blur pictures", text: "Settings → Privacy → Blur pictures. Pictures stay blurry until you point at them or open them." },
-      { icon: "📱", title: "Use from your phone", text: "Set a PIN, then Settings → Use from your phone. Burrow restarts once, then shows the address to type into your phone's browser." },
-      { icon: "🆘", title: "Forgot your PIN?", text: "Click Start, type PowerShell, press Enter, then type: docker exec burrow python -m burrow.lock --reset and press Enter. Then double-click Stop Burrow and Start Burrow. The PIN is gone and phone access is off." },
-      { icon: "📋", title: "Something broke?", text: "Every red error box has a Copy for Claude button (also in Settings). Press it and paste into your chat with Claude. No chats, pictures or passwords are included." },
+    id: "privacy", icon: "key", title: "Backup, PIN and phone", about: "Keep your stories safe and private, and use Burrow from your phone.", page: "settings", steps: [
+      { icon: "save", title: "Back up", text: "Settings → Backup and restore → Download backup. You get one .zip file with your chats, characters, projects, settings and pictures. Copy it to a USB stick or another drive now and then." },
+      { icon: "restore", title: "Restore", text: "Same place: Choose a backup file, then Yes, restore it. Your installed models, PIN and phone setting stay as they are." },
+      { icon: "lock", title: "PIN lock", text: "Settings → Privacy → Set a PIN. Anyone who opens Burrow needs it. The lock button at the bottom of the sidebar locks it straight away." },
+      { icon: "hidden", title: "Blur pictures", text: "Settings → Privacy → Blur pictures. Pictures stay blurry until you point at them or open them." },
+      { icon: "phone", title: "Use from your phone", text: "Set a PIN, then Settings → Use from your phone. Burrow restarts once, then shows the address to type into your phone's browser." },
+      { icon: "lifebuoy", title: "Forgot your PIN?", text: "Click Start, type PowerShell, press Enter, then type: docker exec burrow python -m burrow.lock --reset and press Enter. Then double-click Stop Burrow and Start Burrow. The PIN is gone and phone access is off." },
+      { icon: "clipboard", title: "Something broke?", text: "Every red error box has a Copy for Claude button (also in Settings). Press it and paste into your chat with Claude. No chats, pictures or passwords are included." },
     ],
   },
   {
-    id: "voice", title: "Voice", about: "Hear replies read aloud and talk instead of typing.", page: "settings", steps: [
-      { icon: "📦", title: "Install once", text: "Settings → Voice. Press Install next to Read aloud and/or Talk to type. They run on your processor, so your graphics card stays free." },
-      { icon: "🔊", title: "Read aloud", text: "Press the speaker under any reply. Press it again to stop. Turn on \"Read every new reply out loud\" to hear replies as they arrive." },
-      { icon: "🎭", title: "A voice per character", text: "Characters → Edit → Voice for reading aloud. Pick a voice and speed, then press Try it. In group scenes everyone speaks in their own voice." },
-      { icon: "🎙️", title: "Talk to type", text: "Press the microphone in the message box, speak, then press it again. Your words appear in the box so you can fix them before sending." },
-      { icon: "📱", title: "On a phone", text: "Read aloud works on your phone too. Phones only allow the microphone on https pages, so use your phone keyboard's own mic button there." },
+    id: "voice", icon: "speaker", title: "Voice", about: "Hear replies read aloud and talk instead of typing.", page: "settings", steps: [
+      { icon: "box", title: "Install once", text: "Settings → Voice. Press Install next to Read aloud and/or Talk to type. They run on your processor, so your graphics card stays free." },
+      { icon: "speaker", title: "Read aloud", text: "Press the speaker under any reply. Press it again to stop. Turn on \"Read every new reply out loud\" to hear replies as they arrive." },
+      { icon: "mask", title: "A voice per character", text: "Characters → Edit → Voice for reading aloud. Pick a voice and speed, then press Try it. In group scenes everyone speaks in their own voice." },
+      { icon: "mic", title: "Talk to type", text: "Press the microphone in the message box, speak, then press it again. Your words appear in the box so you can fix them before sending." },
+      { icon: "phone", title: "On a phone", text: "Read aloud works on your phone too. Phones only allow the microphone on https pages, so use your phone keyboard's own mic button there." },
     ],
   },
 ];
@@ -156,7 +161,7 @@ export function TutorialModal({ id, onClose }: { id: string; onClose: () => void
   return (
     <Modal title={t.title} onClose={close}>
       <div className="tut-step">
-        <div className="tut-icon" aria-hidden="true">{s.icon}</div>
+        <div className="tut-icon" aria-hidden="true"><StepIcon icon={s.icon} /></div>
         <h3>{s.title}</h3>
         <p>{s.text}</p>
       </div>
@@ -207,14 +212,14 @@ export function HelpPage() {
         <div className="tut-list">
           {TUTORIALS.map((t) => (
             <button key={t.id} className="tut-card" onClick={() => setOpen(t.id)}>
-              <span className="tut-icon small" aria-hidden="true">{t.steps[0].icon}</span>
+              <span className="tut-icon small" aria-hidden="true"><StepIcon icon={t.icon} /></span>
               <span className="grow"><strong>{t.title}</strong><span className="hint">{t.about}</span></span>
               <span className="faint">{t.steps.length} steps</span>
             </button>
           ))}
         </div>
         <div className="row" style={{ marginTop: 16 }}>
-          <button className="btn" onClick={() => { resetTutorials(); setReset(true); }}>{reset ? "Tips will show again ✓" : "Show all tips again"}</button>
+          <button className="btn" onClick={() => { resetTutorials(); setReset(true); }}>{reset ? "Tips will show again" : "Show all tips again"}</button>
         </div>
       </div>
       {open && <TutorialModal id={open} onClose={() => setOpen(null)} />}

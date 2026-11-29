@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { UpdateInfo, UpdateStatus, api } from "../api";
 import { Markdown } from "./Markdown";
 import { Modal } from "./Modal";
+import { GlyphSvg } from "./glyphs";
 import { ErrorNote } from "./CopyForClaude";
 
 function clock(s: number) {
@@ -60,7 +61,7 @@ export function Updating({ from, minutes, onFailed }: { from: string; minutes?: 
   return (
     <div className="overlay" style={{ background: "var(--bg)" }}>
       <div className="modal wide" style={{ textAlign: "center" }}>
-        <div style={{ fontSize: 40 }}>🛠️</div>
+        <div className="hero-glyph"><GlyphSvg name="wrench" /></div>
         <h2>Updating Burrow…</h2>
         <p className="muted">This update takes about {lo} to {hi} minutes. Keep this tab open: it reloads by itself when
           the new version is ready. Your chats, pictures and models are safe.</p>
@@ -135,7 +136,7 @@ export function Goodbye() {
   return (
     <div className="overlay" style={{ background: "var(--bg)" }}>
       <div className="empty">
-        <div className="big">🌙</div>
+        <div className="big"><GlyphSvg name="moon" /></div>
         <div style={{ color: "var(--text)", fontSize: 18 }}>Burrow is shut down</div>
         <div>Your GPU is free. Double-click <b>Start Burrow</b> to start it again. You can close this tab.</div>
       </div>

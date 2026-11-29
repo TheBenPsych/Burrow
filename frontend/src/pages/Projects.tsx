@@ -4,6 +4,7 @@ import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
 import { IconChat, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPin, IconPlus, IconTrash, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { Glyph, GlyphPicker, GlyphSvg, PROJECT_ICONS, glyphFor } from "../components/glyphs";
 import { ModelPicker } from "../components/ModelPicker";
 import { RecommendedSetup } from "../components/RecommendedSetup";
 import { ExportOptions, pendingFirst } from "./Chat";
@@ -20,7 +21,6 @@ async function readNoteFile(f: File): Promise<string> {
   return text.replace(/\r\n/g, "\n").trim();
 }
 
-const ICONS = ["📁", "📖", "🐉", "🏰", "🌙", "🔥", "⚔️", "🌊", "🌲", "🚀", "🕵️", "💀", "🌸", "👑", "🎭", "✨"];
 
 /** All projects, as cards. */
 export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string) => void; onChanged: () => void }) {
@@ -41,13 +41,13 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
           </p>
           {err && <ErrorNote>{err}</ErrorNote>}
           {list && list.length === 0 && (
-            <div className="empty"><div className="big">📁</div>No projects yet.
+            <div className="empty"><div className="big"><GlyphSvg name="folder" /></div>No projects yet.
               <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> Make your first project</button></div></div>
           )}
           <div className="proj-grid">
             {(list || []).map((p) => (
               <button key={p.id} className="proj-card" onClick={() => go("project", p.id)}>
-                <div className="proj-icon">{p.icon}</div>
+                <div className="proj-icon"><Glyph v={p.icon} fallback="folder" /></div>
                 <strong>{p.name}</strong>
                 <div className="desc">{p.description || <span className="faint">No description</span>}</div>
                 <div className="faint small">{p.chat_count} {p.chat_count === 1 ? "chat" : "chats"} · updated {fmtAgo(p.updated_at)}</div>
@@ -78,12 +78,10 @@ export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onM
         <input type="text" value={name} autoFocus placeholder="e.g. The Ashen Isles" onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && make()} /></label>
       <div className="field"><span className="label">Icon</span>
-        <div className="row wrap" style={{ gap: 4 }}>
-          {ICONS.map((i) => <button key={i} className={"emoji-btn" + (icon === i ? " on" : "")} onClick={() => setIcon(i)}>{i}</button>)}
-        </div></div>
+        <GlyphPicker value={icon} options={PROJECT_ICONS} onPick={setIcon} /></div>
       <label className="field"><span>What is it about? (optional, just for you)</span>
         <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      <RecommendedSetup defaultProject={icon === "📖" ? "story" : "allround"} />
+      <RecommendedSetup defaultProject={glyphFor(icon) === "book" ? "story" : "allround"} />
       <p className="hint">You can add the world's rules, characters and notes on the next screen.</p>
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="row" style={{ marginTop: 8 }}>
@@ -185,7 +183,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
         <div className="proj-layout">
           <div className="proj-main">
             <div className="proj-head">
-              <div className="proj-icon big">{p.icon}</div>
+              <div className="proj-icon big"><Glyph v={p.icon} fallback="folder" /></div>
               <div className="grow">
                 <div className="page-title">{p.name}</div>
                 {p.description && <div className="muted">{p.description}</div>}
@@ -232,7 +230,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <p className="hint" style={{ marginTop: 0 }}>New chats in this project start with this character.</p>
               <select value={p.character_id ?? ""} style={{ width: "100%" }} onChange={(e) => patch({ character_id: e.target.value || null })}>
                 <option value="">Nobody in particular (blank)</option>
-                {chars.map((c) => <option key={c.id} value={c.id}>{c.avatar} {c.name}</option>)}
+                {chars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
 
@@ -243,7 +241,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
                 {chars.map((c) => (
                   <label key={c.id} className={"cast-item" + (p.character_ids.includes(c.id) ? " on" : "")}>
                     <input type="checkbox" checked={p.character_ids.includes(c.id)} onChange={() => toggleCast(c.id)} />
-                    <span>{c.avatar}</span><span className="t">{c.name}</span>
+                    <span className="cast-face"><Glyph v={c.avatar} label={c.name} /></span><span className="t">{c.name}</span>
                   </label>
                 ))}
               </div>
@@ -326,9 +324,7 @@ function EditHead({ p, onClose, onSave }: { p: Project; onClose: () => void; onS
     <Modal title="Edit project" onClose={onClose}>
       <label className="field"><span>Name</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="field"><span className="label">Icon</span>
-        <div className="row wrap" style={{ gap: 4 }}>
-          {ICONS.map((i) => <button key={i} className={"emoji-btn" + (icon === i ? " on" : "")} onClick={() => setIcon(i)}>{i}</button>)}
-        </div></div>
+        <GlyphPicker value={icon} options={PROJECT_ICONS} onPick={setIcon} /></div>
       <label className="field"><span>Description</span><textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <div className="row"><button className="btn primary" onClick={() => onSave({ name, icon, description })}>Save</button>
         <button className="btn ghost" onClick={onClose}>Cancel</button></div>

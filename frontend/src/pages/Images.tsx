@@ -3,8 +3,9 @@ import {
   ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB,
   imageUrl, inputUrl,
 } from "../api";
-import { IconDownload, IconImage, IconPlus, IconRefresh, IconStop, IconTrash, IconX } from "../components/icons";
+import { IconDownload, IconImage, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { Glyph, GlyphSvg } from "../components/glyphs";
 import { PaintMask } from "../components/PaintMask";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
@@ -122,7 +123,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
     return (
       <>
         <div className="topbar"><h1>Images</h1></div>
-        <div className="page"><div className="empty"><div className="big">🎨</div>
+        <div className="page"><div className="empty"><div className="big"><GlyphSvg name="palette" /></div>
           <div style={{ color: "var(--text)", fontSize: 17 }}>No image models yet</div>
           <div>Get one from Civitai or Hugging Face. A good first pick: an SDXL or Illustrious model (about 7 GB).</div>
           <div className="row wrap" style={{ marginTop: 14, justifyContent: "center" }}>
@@ -218,14 +219,14 @@ export function ImagesPage({ sys, refreshSys, go }: {
                   const on = (p.character_ids || []).includes(c.id);
                   return <button key={c.id} className={"btn small" + (on ? " primary" : "")} title={c.look}
                     onClick={() => setP({ ...p, character_ids: on ? (p.character_ids || []).filter((x) => x !== c.id)
-                      : [...(p.character_ids || []), c.id].slice(-3) })}>{c.avatar} {c.name}</button>;
+                      : [...(p.character_ids || []), c.id].slice(-3) })}><Glyph v={c.avatar} label={c.name} /> {c.name}</button>;
                 })}
               </div>}
             {picked.filter((c) => c.wardrobe?.outfits?.length || c.wardrobe?.expressions?.length).map((c) => (
               <div key={c.id} className="row wrap" style={{ gap: 6, marginTop: 6 }}>
                 <span className="hint">{c.name}:</span>
-                {(c.wardrobe?.outfits || []).map((o) => <button key={"o" + o.name} className="chip" title={o.tags} onClick={() => addTags(o.tags)}>👕 {o.name}</button>)}
-                {(c.wardrobe?.expressions || []).map((o) => <button key={"e" + o.name} className="chip" title={o.tags} onClick={() => addTags(o.tags)}>🙂 {o.name}</button>)}
+                {(c.wardrobe?.outfits || []).map((o) => <button key={"o" + o.name} className="chip" title={o.tags} onClick={() => addTags(o.tags)}><GlyphSvg name="shirt" /> {o.name}</button>)}
+                {(c.wardrobe?.expressions || []).map((o) => <button key={"e" + o.name} className="chip" title={o.tags} onClick={() => addTags(o.tags)}><GlyphSvg name="smile" /> {o.name}</button>)}
               </div>
             ))}
           </div>
@@ -236,7 +237,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
           <div className="row wrap" style={{ marginTop: -8, marginBottom: 12, gap: 6 }}>
             <button className="btn small" disabled={helperBusy || p.prompt.trim().length < 2} onClick={helpWrite}
               title="Write what you want in plain words, then press this: the chat model turns it into a prompt this image model understands">
-              {helperBusy ? <><span className="spinner" /> Writing…</> : "✨ Turn into a prompt"}</button>
+              {helperBusy ? <><span className="spinner" /> Writing…</> : <><GlyphSvg name="sparkles" /> Turn into a prompt</>}</button>
             {beforeHelper !== null && <button className="btn small ghost" onClick={() => { setP({ ...p, prompt: beforeHelper }); setBeforeHelper(null); }}>Undo</button>}
             <span className="hint grow">Write it in plain words first, then press this.</span>
           </div>
@@ -320,24 +321,24 @@ export function ImagesPage({ sys, refreshSys, go }: {
             <h2 className="grow" style={{ margin: 0 }}>Your pictures</h2>
             <div className="tabs" style={{ margin: 0, border: 0 }}>
               <button className={!favs ? "on" : ""} onClick={() => setFavs(false)}>All</button>
-              <button className={favs ? "on" : ""} onClick={() => setFavs(true)}>★ Favorites</button>
+              <button className={favs ? "on" : ""} onClick={() => setFavs(true)}><IconStar className="ico filled" /> Favorites</button>
             </div>
           </div>
           <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
             <select value={filterChar} onChange={(e) => setFilterChar(e.target.value)} title="Only pictures with this character">
               <option value="">Everyone</option>
-              {chars.map((c) => <option key={c.id} value={c.id}>{c.avatar} {c.name}</option>)}
+              {chars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             <input type="text" className="grow" placeholder="Search pictures by words in their prompt" value={query}
               onChange={(e) => setQuery(e.target.value)} />
           </div>
           {gallery.length === 0
-            ? <div className="empty" style={{ padding: 40 }}>{filterChar || query ? "No pictures match." : favs ? "No favorites yet. Click ★ on a picture you love." : "Pictures you make show up here."}</div>
+            ? <div className="empty" style={{ padding: 40 }}>{filterChar || query ? "No pictures match." : favs ? "No favorites yet. Open a picture you love and press Favorite." : "Pictures you make show up here."}</div>
             : <div className="gallery">
               {gallery.map((g) => (
                 <button key={g.id} className="thumb" onClick={() => setOpen(g)} title={g.prompt}>
                   <img src={imageUrl(g.id)} alt={g.prompt} loading="lazy" style={{ aspectRatio: `${g.width} / ${g.height}` }} />
-                  {g.favorite && <span className="fav">★</span>}
+                  {g.favorite && <span className="fav"><IconStar className="ico filled" /></span>}
                 </button>
               ))}
             </div>}
@@ -572,7 +573,7 @@ function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart, onJob }:
             <span className="hint">What is it?</span>
             {(["face", "hands", "custom"] as const).map((f) => (
               <button key={f} className={"chip" + (fix === f ? " on" : "")} onClick={() => setFix(f)}>
-                {f === "face" ? "🙂 A face" : f === "hands" ? "✋ Hands" : "✏️ Something else"}</button>
+                {f === "face" ? <><GlyphSvg name="smile" /> A face</> : f === "hands" ? <><GlyphSvg name="hand" /> Hands</> : <><GlyphSvg name="pencil" /> Something else</>}</button>
             ))}
           </div>
           <label className="field"><span>{fix === "custom" ? "What should be there instead?" : "Anything to add? (optional)"}</span>
@@ -594,7 +595,7 @@ function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart, onJob }:
       <div className="stack">
         <img src={imageUrl(img.id)} alt={img.prompt} className="lightbox-img" />
         <div className="row wrap" style={{ gap: 6 }}>
-          <button className="btn small" onClick={() => api.favoriteImage(img.id, !img.favorite).then(onChange)}>{img.favorite ? "★ Favorite" : "☆ Favorite"}</button>
+          <button className="btn small" onClick={() => api.favoriteImage(img.id, !img.favorite).then(onChange)}><IconStar className={"ico" + (img.favorite ? " filled" : "")} /> {img.favorite ? "Favorite" : "Add to favorites"}</button>
           <a className="btn small" href={imageUrl(img.id)} download={img.file}><IconDownload /> Save to PC</a>
           <button className="btn small" onClick={onReuse} title="Put this picture's settings back in the form">Use these settings</button>
           <button className="btn small" onClick={onStart} title="Make new versions of this picture">Use as starting picture</button>
@@ -603,10 +604,10 @@ function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart, onJob }:
             : <button className="icon-btn" title="Delete" onClick={() => setSure(true)}><IconTrash /></button>}
         </div>
         <div className="row wrap tools-row" style={{ gap: 6 }}>
-          <button className="btn small" disabled={!!busy} onClick={() => tool("more")} title="Same settings, 4 new pictures">🎲 More like this</button>
-          <button className="btn small" disabled={!!busy} onClick={() => tool("close")} title="4 pictures with small changes to this exact one">🪄 Small changes</button>
-          <button className="btn small" disabled={!!busy} onClick={() => tool("upscale")} title="Twice the size, with sharper detail">🔍 Upscale 2×</button>
-          <button className="btn small" disabled={!!busy} onClick={() => setPaint(true)} title="Paint over a face, hands or anything else and have just that part redrawn">🖌️ Fix an area</button>
+          <button className="btn small" disabled={!!busy} onClick={() => tool("more")} title="Same settings, 4 new pictures"><GlyphSvg name="dice" /> More like this</button>
+          <button className="btn small" disabled={!!busy} onClick={() => tool("close")} title="4 pictures with small changes to this exact one"><GlyphSvg name="wand" /> Small changes</button>
+          <button className="btn small" disabled={!!busy} onClick={() => tool("upscale")} title="Twice the size, with sharper detail"><GlyphSvg name="search" /> Upscale 2×</button>
+          <button className="btn small" disabled={!!busy} onClick={() => setPaint(true)} title="Paint over a face, hands or anything else and have just that part redrawn"><GlyphSvg name="brush" /> Fix an area</button>
         </div>
         {err && <ErrorNote>{err}</ErrorNote>}
         <div className="muted" style={{ whiteSpace: "pre-wrap" }}>{img.prompt}</div>

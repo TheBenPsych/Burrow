@@ -606,3 +606,73 @@ a.btn { text-decoration: none; }
 .mic-err, .speak-err { color: var(--warn); max-width: 260px; font-size: 12px; }
 .voice-pick { gap: 10px; align-items: flex-end; margin-top: 10px; }
 .tools .icon-btn.on { color: var(--accent); }
+
+/* ---------- v0.5.9: drawn icons everywhere instead of emoji ---------- */
+/* Every picture icon is a line drawing in the scheme's accent, sitting on a soft accent tile. */
+.ico.filled { fill: currentColor; }
+.ico.inline { width: 1.05em; height: 1.05em; vertical-align: -0.17em; }
+.glyph-letter { display: inline-grid; place-items: center; font-weight: 650; line-height: 1; font-size: 0.95em; }
+.face, .proj-icon, .tut-icon, .art-ico, .empty .big, .hero-glyph, .msg .av, .msg.assistant .av {
+  color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.face { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; flex: none; font-size: 22px; }
+.face > .ico { width: 28px; height: 28px; }
+.face.big > .ico { width: 50px; height: 50px; }
+.face.big { font-size: 40px; }
+.char .face { font-size: 22px; }
+.proj-icon { color: var(--accent); }
+.proj-icon > .ico { width: 23px; height: 23px; }
+.proj-icon.big > .ico { width: 30px; height: 30px; }
+.msg .av > .ico { width: 17px; height: 17px; }
+.msg .av { font-size: 14px; }
+.tut-icon { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; margin: 4px auto 0; }
+.tut-icon > svg { width: 40px; height: 40px; }
+.tut-icon.small { width: 40px; height: 40px; border-radius: 11px; margin: 0; }
+.tut-icon.small > svg { width: 21px; height: 21px; }
+.art-ico > .ico { width: 19px; height: 19px; }
+.empty .big { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; margin: 0 auto 14px; font-size: 30px; }
+.empty .big > .ico { width: 36px; height: 36px; }
+.hero-glyph { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; margin: 0 auto 6px; }
+.hero-glyph > .ico { width: 36px; height: 36px; }
+.setup-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; margin-top: 0;
+  color: var(--accent); background: var(--accent-soft); font-size: 18px; }
+.setup-icon > .ico { width: 22px; height: 22px; }
+.conv .pi { color: var(--accent); display: inline-grid; place-items: center; height: 18px; font-size: 11px; }
+.conv .pi > .ico { width: 16px; height: 16px; }
+.conv .pi.small { color: var(--faint); }
+.conv .pi.small > .ico { width: 14px; height: 14px; }
+.cast-face { color: var(--accent); display: inline-grid; place-items: center; width: 18px; font-size: 12px; }
+.cast-face > .ico { width: 17px; height: 17px; }
+.title-glyph { display: inline-grid; place-items: center; vertical-align: -3px; margin-right: 8px; color: var(--accent); }
+.title-glyph > .ico { width: 19px; height: 19px; }
+.hit-title { display: inline-flex; align-items: center; gap: 7px; }
+.hit-title > .ico { width: 15px; height: 15px; color: var(--accent); }
+.chip { display: inline-flex; align-items: center; gap: 6px; }
+.chip > .ico, .chip > .glyph-letter { width: 15px; height: 15px; }
+.chip.on > .ico { color: var(--accent); }
+.badge > .ico { width: 13px; height: 13px; stroke-width: 2.2; }
+.badge > .dot, .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; flex: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
+.btn > .ico { width: 16px; height: 16px; }
+.notice > div > .ico, .notice > .ico, .ctx-facts .ico { width: 15px; height: 15px; vertical-align: -3px; color: var(--good); }
+.notice .ico { width: 15px; height: 15px; vertical-align: -3px; }
+.swap-banner > .ico { color: var(--good); }
+.ext-link { display: inline-flex; align-items: center; gap: 5px; }
+.ext-link > .ico { width: 14px; height: 14px; }
+.file-flag { color: var(--accent); display: inline-grid; place-items: center; }
+.file-flag > .ico { width: 16px; height: 16px; }
+.thumb .fav { text-shadow: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+.thumb .fav > .ico { width: 16px; height: 16px; }
+.pin-pad button > svg { width: 22px; height: 22px; }
+.item .title > .ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; color: var(--accent); }
+.sub > .ico { width: 14px; height: 14px; vertical-align: -2px; color: var(--good); }
+
+/* icon picker (characters and projects) */
+.glyph-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; max-width: 440px; }
+.glyph-opt { aspect-ratio: 1; display: grid; place-items: center; border-radius: 11px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--muted); cursor: pointer; transition: color .12s, border-color .12s, background .12s; }
+.glyph-opt > .ico { width: 21px; height: 21px; }
+.glyph-opt:hover { color: var(--text); border-color: var(--line-strong); }
+.glyph-opt.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.glyph-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.char .face, .face.big { background: var(--accent-soft); color: var(--accent); }

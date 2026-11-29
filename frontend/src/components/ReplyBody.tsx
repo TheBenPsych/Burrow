@@ -1,7 +1,8 @@
 import { Artifact, TYPE_LABEL, parse } from "../artifacts";
 import { Markdown } from "./Markdown";
+import { GlyphName, GlyphSvg } from "./glyphs";
 
-const ICON: Record<Artifact["type"], string> = { html: "🌐", svg: "🖼️", mermaid: "🔀", markdown: "📄", code: "⌨️" };
+const ICON: Record<Artifact["type"], GlyphName> = { html: "globe", svg: "image", mermaid: "diagram", markdown: "page", code: "code" };
 
 /** An AI reply: ordinary text, plus cards for artifacts (they open in the side panel) and pick-list buttons. */
 export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable, openId }: {
@@ -27,7 +28,7 @@ export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable
         return (
           <button key={i} className={"art-card" + (openId === a.id ? " on" : "")} onClick={() => onOpen(a, occ)}
             title="Open it in the side panel">
-            <span className="art-ico">{writing ? <span className="spinner" /> : ICON[a.type]}</span>
+            <span className="art-ico">{writing ? <span className="spinner" /> : <GlyphSvg name={ICON[a.type] ?? "page"} />}</span>
             <span className="art-meta">
               <strong>{a.title}</strong>
               <span>{TYPE_LABEL[a.type]}{v.total > 1 ? ` · version ${v.n}` : ""}

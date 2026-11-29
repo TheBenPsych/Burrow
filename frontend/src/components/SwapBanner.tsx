@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SystemInfo } from "../api";
+import { IconCheck } from "./icons";
 
 /** The bar at the top while models swap: what's happening, a live timer, then how long the swap really took. */
 export function SwapBanner({ sys }: { sys: SystemInfo | null }) {
@@ -21,7 +22,7 @@ export function SwapBanner({ sys }: { sys: SystemInfo | null }) {
     const what = last.to === "chat" ? "Chat model" : "Image model";
     const detail = last.steps.map((s) => `${s.text}: ${s.seconds.toFixed(1)} s`).join("\n");
     return <div className="swap-banner done" role="status" title={detail}>
-      <span className="grow">✓ {what} ready in <b>{last.seconds.toFixed(1)} s</b>
+      <IconCheck className="ico" /><span className="grow">{what} ready in <b>{last.seconds.toFixed(1)} s</b>
         {last.warm ? " (fast swap: kept warm in RAM)" : ""}</span></div>;
   }
   return null;

@@ -14,6 +14,7 @@ import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
 import { SetupsPage } from "./pages/Setups";
 import { recApi } from "./recommend";
+import { Glyph } from "./components/glyphs";
 import { HelpPage, TutorialModal, seen } from "./tutorials";
 import { LockScreen } from "./components/LockScreen";
 
@@ -195,7 +196,7 @@ export function App() {
               {convs.filter((c) => c.pinned).map((c) => (
                 <div key={c.id} className={"conv" + (route.page === "chat" && route.id === c.id ? " on" : "")} onClick={() => openConv(c.id)}>
                   <span className="t" title={c.title}>{c.title}</span>
-                  {projOf(c) && <span className="pi small" title={projOf(c)!.name}>{projOf(c)!.icon}</span>}
+                  {projOf(c) && <span className="pi small" title={projOf(c)!.name}><Glyph v={projOf(c)!.icon} fallback="folder" /></span>}
                 </div>
               ))}
             </div>
@@ -205,7 +206,7 @@ export function App() {
             <div className="convs">
               {projects.slice(0, 5).map((p) => (
                 <div key={p.id} className={"conv" + (route.page === "project" && route.id === p.id ? " on" : "")} onClick={() => go("project", p.id)}>
-                  <span className="pi">{p.icon}</span><span className="t" title={p.name}>{p.name}</span>
+                  <span className="pi"><Glyph v={p.icon} fallback="folder" /></span><span className="t" title={p.name}>{p.name}</span>
                 </div>
               ))}
               {projects.length > 5 && <div className="conv faint" onClick={() => go("projects")}><span className="t">All projects…</span></div>}
@@ -217,7 +218,7 @@ export function App() {
             {convs.filter((c) => !c.pinned).map((c) => (
               <div key={c.id} className={"conv" + (route.page === "chat" && route.id === c.id ? " on" : "")} onClick={() => openConv(c.id)}>
                 <span className="t" title={c.title + (projOf(c) ? ` (in ${projOf(c)!.name})` : "")}>{c.title}</span>
-                {projOf(c) && <span className="pi small" title={projOf(c)!.name}>{projOf(c)!.icon}</span>}
+                {projOf(c) && <span className="pi small" title={projOf(c)!.name}><Glyph v={projOf(c)!.icon} fallback="folder" /></span>}
                 <button className="icon-btn x" title="Delete chat" onClick={(e) => { e.stopPropagation(); removeConv(c.id); }}><IconX className="ico" /></button>
               </div>
             ))}

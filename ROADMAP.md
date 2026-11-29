@@ -11,7 +11,7 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | Planned |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
 | 6 | Simple LoRA training tab for consistent characters | Planned |
-| 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2) | Planned |
+| 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9) | Planned |
 
 ## Artifacts and pick lists (v0.5.3)
 Claude-style artifacts: web pages, small apps, mockups, SVG, Mermaid diagrams, Markdown documents and code open live

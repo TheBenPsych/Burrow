@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ContextInfo, api } from "../api";
 import { Modal } from "./Modal";
+import { IconCheck } from "./icons";
 
 const PARTS: { key: keyof ContextInfo["parts"]; label: string; color: string }[] = [
   { key: "instructions", label: "Instructions", color: "var(--muted)" },
@@ -71,7 +72,7 @@ export function ContextMeter({ cid, info, inProject, onChanged }: {
           </div>
           <div className="ctx-facts">
             {info.messages_summarized > 0
-              ? <div>✓ {info.messages_summarized} older messages are summarized. They're still here on screen.</div>
+              ? <div><IconCheck className="ico" /> {info.messages_summarized} older messages are summarized. They're still here on screen.</div>
               : <div className="faint">Nothing summarized yet. Burrow does it automatically when memory gets full.</div>}
             {info.messages_left_out > 0 && (
               <div className="warn-text">{info.messages_left_out} of the oldest messages don't fit and are left out.

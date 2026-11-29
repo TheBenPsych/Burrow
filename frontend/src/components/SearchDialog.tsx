@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Project, SearchHit, api, fmtAgo } from "../api";
 import { IconSearch } from "./icons";
+import { Glyph } from "./glyphs";
 
 /** Ctrl+K: search every chat's title and messages. */
 export function SearchDialog({ projects, onClose, onOpen }: {
@@ -40,7 +41,7 @@ export function SearchDialog({ projects, onClose, onOpen }: {
             return (
               <button key={h.conversation_id} className={"hit" + (i === sel ? " on" : "")} onMouseEnter={() => setSel(i)} onClick={() => onOpen(h.conversation_id)}>
                 <div className="row" style={{ justifyContent: "space-between" }}>
-                  <strong>{p ? `${p.icon} ` : ""}{mark(h.title)}</strong><span className="faint small">{fmtAgo(h.updated_at)}</span></div>
+                  <strong className="hit-title">{p && <Glyph v={p.icon} fallback="folder" />}{mark(h.title)}</strong><span className="faint small">{fmtAgo(h.updated_at)}</span></div>
                 {h.snippet && <div className="snip">{mark(h.snippet)}</div>}
               </button>
             );

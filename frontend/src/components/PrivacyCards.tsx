@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BackupEstimate, LockStatus, PhoneStatus, RestoreResult, api, fmtBytes, restoreBackup } from "../api";
 import { CopyForClaude, ErrorNote } from "./CopyForClaude";
+import { IconCheck, IconLock } from "./icons";
 
 const changed = () => window.dispatchEvent(new Event("burrow-lock-changed"));
 
@@ -30,7 +31,7 @@ export function PrivacyCard() {
       <p className="hint" style={{ marginTop: 0 }}>A PIN stops anyone else who uses this PC (or your Wi-Fi, with phone access on) from opening Burrow.
         This browser stays signed in for 30 days; press the lock button at the bottom of the sidebar to lock it right away.</p>
       <div className="row wrap" style={{ gap: 8 }}>
-        <span className={"badge " + (st.pin_set ? "fits" : "")}>{st.pin_set ? "🔒 PIN is on" : "No PIN"}</span>
+        <span className={"badge " + (st.pin_set ? "fits" : "")}>{st.pin_set ? <><IconLock className="ico" /> PIN is on</> : "No PIN"}</span>
         {!mode && <button className="btn small" onClick={() => setMode("set")}>{st.pin_set ? "Change PIN" : "Set a PIN"}</button>}
         {!mode && st.pin_set && <button className="btn small ghost" onClick={() => setMode("remove")}>Remove PIN</button>}
       </div>
@@ -174,7 +175,7 @@ export function BackupCard() {
       {err && <ErrorNote style={{ marginTop: 10 }}>{err}</ErrorNote>}
       {done && (
         <div className="notice" style={{ marginTop: 10 }}>
-          ✓ Restored a backup from {done.created_at ? new Date(done.created_at * 1000).toLocaleString() : "Burrow " + done.from_version}.
+          <IconCheck className="ico" /> Restored a backup from {done.created_at ? new Date(done.created_at * 1000).toLocaleString() : "Burrow " + done.from_version}.
           {done.pictures_added > 0 && ` ${done.pictures_added} pictures were added.`}
           {done.missing_models.length > 0 && <div style={{ marginTop: 6 }}>Models in the backup that aren't on this PC (download them again
             from Models if you want them): <b>{done.missing_models.join(", ")}</b></div>}

@@ -2,18 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { Character, GalleryImage, ImageModel, ImageOptions, Wardrobe, WardrobeItem, api, imageUrl, portraitUrl } from "../api";
 import { IconLock, IconPlus, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { CHARACTER_ICONS, Glyph, GlyphPicker } from "../components/glyphs";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
 import { VoicePicker } from "../components/VoiceButtons";
 
 type Edit = Omit<Character, "id"> & { id?: string };
 const EMPTY: Edit = { name: "", avatar: "🙂", description: "", system_prompt: "", greeting: "", look: "" };
-const AVATARS = ["🙂", "🦊", "📖", "🧝", "🧙", "🐉", "🤖", "👩‍🚀", "🕵️", "🧛", "🦄", "🐺", "👑", "⚔️", "🌙", "🔥"];
 
-export function Face({ c, size = "" }: { c: Pick<Character, "id" | "avatar" | "portrait">; size?: string }) {
+export function Face({ c, size = "" }: { c: Pick<Character, "id" | "avatar" | "portrait"> & { name?: string }; size?: string }) {
   const [broken, setBroken] = useState(false);
   if (c.portrait && !broken) return <img className={"face-img " + size} src={portraitUrl(c)} alt="" onError={() => setBroken(true)} />;
-  return <div className={"face " + size}>{c.avatar}</div>;
+  return <div className={"face " + size}><Glyph v={c.avatar} label={c.name} /></div>;
 }
 
 const readFile = (f: File) => new Promise<string>((ok, bad) => {
@@ -104,14 +104,13 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
       {edit && (
         <Modal title={edit.id ? `Edit ${edit.name}` : "New character"} onClose={() => { setEdit(null); reload(); }}>
           {!edit.id && <IdeaBox onDraft={(d) => setEdit({ ...edit, ...d })} />}
-          <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>
-            <label className="field" style={{ width: 90 }}><span>Icon</span>
-              <select value={edit.avatar} onChange={(e) => setEdit({ ...edit, avatar: e.target.value })} style={{ width: "100%", fontSize: 20 }}>
-                {[...new Set([edit.avatar, ...AVATARS])].map((a) => <option key={a}>{a}</option>)}
-              </select></label>
+          <div className="row" style={{ alignItems: "flex-end", gap: 14 }}>
+            <div className="face"><Glyph v={edit.avatar} label={edit.name} /></div>
             <label className="field grow"><span>Name</span>
               <input type="text" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="e.g. Captain Mira" /></label>
           </div>
+          <div className="field"><span className="label">Icon</span>
+            <GlyphPicker value={edit.avatar} options={CHARACTER_ICONS} onPick={(avatar) => setEdit({ ...edit, avatar })} /></div>
           <label className="field"><span>Short description (just for you)</span>
             <input type="text" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
           <label className="field"><span>Personality and instructions</span>

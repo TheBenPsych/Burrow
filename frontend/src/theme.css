@@ -51,3 +51,6 @@
   color-scheme: light;
 }
 :root { --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+
+/* Shared, derived from each scheme's accent (used by icon tiles, picked chips and the swap banner). */
+:root { --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent); --accent-line: color-mix(in srgb, var(--accent) 38%, transparent); }

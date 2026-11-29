@@ -13,6 +13,7 @@ import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/Gro
 import { FirstTime } from "../tutorials";
 import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { Glyph, GlyphSvg } from "../components/glyphs";
 import { Markdown } from "../components/Markdown";
 import { ModelPicker } from "../components/ModelPicker";
 import { ErrorNote } from "../components/CopyForClaude";
@@ -67,10 +68,10 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
             left={<MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />}
             placeholder={ready ? (chosen ? `Message ${chosen.name}…` : "How can I help, or what shall we write?") : "Load a chat model to start (top right)"} />
           <div className="chips">
-            <button className={"chip" + (pick === null ? " on" : "")} onClick={() => setPick(null)}>✨ Blank chat</button>
+            <button className={"chip" + (pick === null ? " on" : "")} onClick={() => setPick(null)}><GlyphSvg name="sparkles" /> Blank chat</button>
             {chars.map((c) => (
               <button key={c.id} className={"chip" + (pick === c.id ? " on" : "")} title={c.description}
-                onClick={() => setPick(pick === c.id ? null : c.id)}>{c.avatar} {c.name}</button>
+                onClick={() => setPick(pick === c.id ? null : c.id)}><Glyph v={c.avatar} label={c.name} /> {c.name}</button>
             ))}
           </div>
           {chosen?.greeting && <div className="hint center">{chosen.name} will open with: "{chosen.greeting}"</div>}
@@ -325,7 +326,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       <div className="topbar">
         <h1 title={conv.title}>
           {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button><span className="crumb-sep">/</span></>}
-          {character ? `${character.avatar} ` : ""}{conv.title}
+          {character && <span className="title-glyph"><Glyph v={character.avatar} label={character.name} /></span>}{conv.title}
         </h1>
         {words > 0 && <span className="faint small words" title="Words written by the AI in this chat">{words.toLocaleString()} words</span>}
         <button className={"icon-btn pin" + (conv.pinned ? " on" : "")} onClick={togglePin} title={conv.pinned ? "Unpin" : "Pin to the top of the sidebar"}
@@ -350,7 +351,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
           <div className="msgs-inner">
             {msgs.length === 0 && !live && (
-              <div className="empty"><div className="big">{character?.avatar ?? "💬"}</div>Say hello to start.</div>
+              <div className="empty"><div className="big">{character ? <Glyph v={character.avatar} label={character.name} /> : <GlyphSvg name="chat" />}</div>Say hello to start.</div>
             )}
             {msgs.map((m, i) => (
               <div key={m.id} style={{ display: "contents" }}>
@@ -382,7 +383,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             )}
             {live && !contId && (live.content || live.reasoning) && (
               <div className="msg assistant">
-                {liveWho && <div className="av">{liveWho.avatar}</div>}
+                {liveWho && <div className="av"><Glyph v={liveWho.avatar} label={liveWho.name} /></div>}
                 <div className="bubble">
                   {liveWho && <div className="who">{liveWho.name}</div>}
                   {live.reasoning && <details className="think"><summary>{live.thinkEnd ? `Thought for ${thinkSecs}s` : `Thinking… ${thinkSecs}s`}</summary><div>{live.reasoning}</div></details>}
@@ -461,7 +462,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
   const isUser = m.role === "user";
   return (
     <div className={"msg " + m.role}>
-      {!isUser && avatar && <div className="av">{avatar}</div>}
+      {!isUser && avatar && <div className="av"><Glyph v={avatar} label={name} /></div>}
       <div className="bubble" style={editing ? { flex: 1, maxWidth: "100%" } : undefined}>
         {!isUser && name && <div className="who">{name}</div>}
         {editing ? (
@@ -480,7 +481,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {m.truncated && onContinue ? (
               <div className="row" style={{ marginTop: 10 }}>
                 <span className="hint">This reply hit the length limit.</span>
-                <button className="btn small primary" onClick={onContinue}>Continue ▸</button>
+                <button className="btn small primary" onClick={onContinue}><IconPlay className="ico" /> Continue</button>
               </div>
             ) : null}
           </>
@@ -526,7 +527,7 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
         <label className="field" style={{ minWidth: 200 }}><span>Project</span>
           <select value={projectId} onChange={(e) => setProjectId(e.target.value)} style={{ width: "100%" }}>
             <option value="">No project</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.icon} {p.name}</option>)}
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label>
       </div>
       <label className="field"><span>Instructions for the AI (system prompt)</span>
@@ -545,7 +546,7 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
           <option value="on">On: the AI can show pages, diagrams and option buttons</option>
           <option value="off">Off: plain text only (saves a little memory)</option>
         </select></label>
-      <button className="btn primary" onClick={save}>{saved ? "Saved ✓" : "Save"}</button>
+      <button className="btn primary" onClick={save}>{saved ? <><IconCheck className="ico" /> Saved</> : "Save"}</button>
     </div></div>
   );
 }

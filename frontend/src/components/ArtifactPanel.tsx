@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TYPE_LABEL, Version, fileName } from "../artifacts";
 import { IconCheck, IconCopy, IconDownload, IconX } from "./icons";
+import { GlyphSvg } from "./glyphs";
 import { Markdown } from "./Markdown";
 
 /**
@@ -140,7 +141,7 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
           <IconDownload /> Download</button>
         {(v.type === "html" || v.type === "svg" || v.type === "mermaid") && (
           <button className="btn small ghost" disabled={writing || !doc} onClick={() => openInTab(doc, v.title)} title="Open in a new browser tab">
-            ↗ Open in tab</button>
+            <GlyphSvg name="external" /> Open in tab</button>
         )}
       </div>
       <div className="art-body">

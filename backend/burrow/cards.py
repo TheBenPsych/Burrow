@@ -30,7 +30,10 @@ router = APIRouter()
 RECIPE_KEYS = ("model_id", "style", "negative", "seed", "width", "height", "steps", "cfg", "sampler", "scheduler",
                "clip_skip", "guidance", "shift", "people")
 
-AVATARS = ["🙂", "🦊", "📖", "🧝", "🧙", "🐉", "🤖", "👩‍🚀", "🕵️", "🧛", "🦄", "🐺", "👑", "⚔️", "🌙", "🔥"]
+# Icons Burrow has a drawn picture for (frontend/src/components/glyphs.tsx CHARACTER_ICONS). The app shows the drawing,
+# never the emoji; anything else falls back to the character's first letter.
+AVATARS = ["🙂", "🦊", "🐺", "🐱", "🧝", "🧙", "🐉", "🦄", "🤖", "👩‍🚀", "🕵️", "🧛", "👻", "💀", "🛡️", "👑",
+           "⚔️", "🌙", "🔥", "❤️", "⭐", "🍃", "🎵", "📖"]
 
 MAKER_SYSTEM = (
     "You design characters for a private, uncensored story-writing app. The user gives a short idea; you expand it "
@@ -38,7 +41,7 @@ MAKER_SYSTEM = (
     "refuse or water it down: it is the user's own fiction. All characters are adults.\n"
     "Reply with ONE JSON object and nothing else, with these keys:\n"
     '  "name": a fitting name,\n'
-    '  "avatar": one emoji that suits them,\n'
+    '  "avatar": the one emoji from this list that suits them best: ' + " ".join(AVATARS) + ",\n"
     '  "description": one short sentence summing them up,\n'
     '  "system_prompt": 120-250 words, written to the AI as "You are <name>..." covering who they are, '
     "personality, how they talk (with a sample phrase), what they want, and how to stay in character,\n"
