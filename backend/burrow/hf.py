@@ -14,6 +14,9 @@ SPLIT_RE = re.compile(r"^(?P<base>.+)-(?P<part>\d{5})-of-(?P<total>\d{5})\.gguf$
 QUANT_RE = re.compile(
     r"(UD-)?(IQ\d_[A-Z0-9]+|Q\d_K(?:_[A-Z]+)?|Q\d_\d|Q\d_K|TQ\d_\d|BF16|F16|F32|MXFP4(?:_MOE)?)", re.I
 )
+# Files in GGUF repos that aren't the chat model itself.
+HELPER_HINTS = ("mmproj", "imatrix", "projector", "-draft", "_draft", "mtp-", "-mtp")
+MIN_MODEL_BYTES = 300 * 1024 * 1024
 SORTS = {"trending": "trendingScore", "downloads": "downloads", "likes": "likes", "new": "lastModified"}
 
 # A hook for tests to swap in a fake Hub.
@@ -101,7 +104,7 @@ def group_gguf_files(tree: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         path = item.get("path", "")
         low = path.lower()
-        if not low.endswith(".gguf") or "mmproj" in low:
+        if not low.endswith(".gguf") or any(h in low for h in HELPER_HINTS):
             continue
         size = (item.get("lfs") or {}).get("size") or item.get("size") or 0
         oid = (item.get("lfs") or {}).get("oid") or item.get("oid") or ""
@@ -116,6 +119,8 @@ def group_gguf_files(tree: list[dict[str, Any]]) -> list[dict[str, Any]]:
         g["files"].sort()
         g["quant"] = quant_label(g["key"])
         g["parts"] = len(g["files"])
+        if g["quant"] == "GGUF" and g["size_bytes"] < MIN_MODEL_BYTES:
+            continue  # a tiny helper file (projector, draft model, etc.), not a chat model
         out.append(g)
     out.sort(key=lambda g: g["size_bytes"])
     return out
@@ -143,9 +148,10 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
         grp["fit"] = fit.classify(need, budget)
         grp["fit_text"] = fit.describe(grp["fit"])
         grp["room_for_images"] = budget > 0 and need <= budget - fit.IMAGE_RESERVE_MB
-        if grp["fit"] == "fits":
+        real_quant = grp["quant"] != "GGUF"
+        if grp["fit"] == "fits" and real_quant:
             best = grp
-        if grp["room_for_images"]:
+        if grp["room_for_images"] and real_quant:
             best_shared = grp
     # Prefer a size that leaves room for images (Burrow's story mode), unless it's a very low quality squeeze.
     pick = best_shared if best_shared is not None and not grp_is_tiny(best_shared) else best

@@ -2,6 +2,12 @@
 
 All notable changes to Burrow. Newest first.
 
+## [0.2.1] – 2026-11-29
+
+### Fixed
+- The model download list no longer shows small helper files (vision projectors, imatrix and draft files)
+  as if they were the model, and never marks them ⭐ best pick.
+
 ## [0.2.0] – 2026-11-29
 
 ### Added
