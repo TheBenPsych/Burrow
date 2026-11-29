@@ -48,6 +48,12 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 - Loading a chat model while the picture engine holds the graphics card now frees the picture engine first
   instead of refusing.
 
+## [0.2.1] – 2026-11-29
+
+### Bug fixes
+- The model download list no longer shows small helper files (vision projectors, imatrix and draft files)
+  as if they were the model, and never marks them ⭐ best pick.
+
 ## [0.2.0] – 2026-11-29
 
 ### Additions

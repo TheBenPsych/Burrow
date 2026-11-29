@@ -119,6 +119,8 @@ def test_group_gguf_files():
         {"type": "file", "path": "Q8_0/m-Q8_0-00002-of-00002.gguf", "lfs": {"size": 7, "oid": "c"}},
         {"type": "file", "path": "Q8_0/m-Q8_0-00001-of-00002.gguf", "lfs": {"size": 8, "oid": "d"}},
         {"type": "file", "path": "m-UD-Q4_K_XL.gguf", "lfs": {"size": 6, "oid": "e"}},
+        {"type": "file", "path": "LFM2.5-24B-A2B.imatrix.gguf", "lfs": {"size": 9, "oid": "f"}},
+        {"type": "file", "path": "tiny-helper.gguf", "lfs": {"size": 23 * 1024 * 1024, "oid": "g"}},
     ]
     groups = hf.group_gguf_files(tree)
     assert [g["quant"] for g in groups] == ["Q4_K_M", "UD-Q4_K_XL", "Q8_0"]
