@@ -2,6 +2,7 @@
 
 import io
 import json
+import shutil
 import zipfile
 
 import pytest
@@ -139,3 +140,50 @@ def test_copy_for_claude_report_hides_secrets(client):
     assert "SECRET" not in text and "abc123" not in text
     assert "Can't reach Burrow" in text and "## Chat engine log" in text
     db.set_setting("hf_token", "")
+
+
+def test_backup_keeps_trained_looks(client):
+    """A trained look takes hours to make: its file, its place in Models and its training notes come back."""
+    from burrow import backup, config, db
+    ch = client.post("/api/characters", json={"name": "Trained Tess", "system_prompt": "x"}).json()
+    lora = config.kind_dir("lora") / "tess_burrow.safetensors"
+    lora.write_bytes(b"LORA" * 5000)
+    db.upsert_model({"id": "local__lora-tess", "kind": "lora", "repo": "local", "name": "Trained Tess (trained look)",
+                     "files": [lora.name], "size_bytes": lora.stat().st_size,
+                     "meta": {"source": "trained", "family": "sdxl", "trained_words": ["tess_burrow"], "character_id": ch["id"]}})
+    db.update_character(ch["id"], {"trained": {"lora_id": "local__lora-tess", "trigger": "tess_burrow", "strength": 0.8}})
+    notes = backup.TRAIN_DIR / ch["id"] / "session.json"
+    notes.parent.mkdir(parents=True, exist_ok=True)
+    notes.write_text(json.dumps({"character_id": ch["id"], "state": "done"}))
+    est = client.get("/api/backup/estimate").json()
+    assert est["trained"] == {"count": 1, "size_bytes": 20000}
+    without = client.get("/api/backup?pictures=false&trained=false").content
+    with zipfile.ZipFile(io.BytesIO(without)) as z:
+        assert not [n for n in z.namelist() if n.startswith("trained/")]
+    data = client.get("/api/backup?pictures=false").content
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        assert "trained/loras/tess_burrow.safetensors" in z.namelist()
+        assert f"trained/notes/{ch['id']}/session.json" in z.namelist()
+        assert json.loads(z.read("manifest.json"))["trained"][0]["meta"]["trained_words"] == ["tess_burrow"]
+    # the PC is lost: no file, no model row, no notes
+    lora.unlink()
+    notes.unlink()
+    db.delete_model("local__lora-tess")
+    r = client.post("/api/restore", content=data)
+    assert r.status_code == 200 and r.json()["trained_added"] == 1, r.text
+    assert lora.read_bytes() == b"LORA" * 5000 and notes.exists()
+    m = db.get_model("local__lora-tess")
+    assert m and m["meta"]["source"] == "trained" and m["files"] == [lora.name]
+    assert db.get_character(ch["id"])["trained"]["lora_id"] == "local__lora-tess"
+    # restoring again changes nothing; files in odd places inside "trained/" are ignored
+    buf = io.BytesIO(data)
+    with zipfile.ZipFile(buf, "a") as z:
+        z.writestr("trained/loras/evil.sh", "x")
+        z.writestr("trained/notes/a/b/c.txt", "x")
+    r = client.post("/api/restore", content=buf.getvalue())
+    assert r.status_code == 200 and r.json()["trained_added"] == 0
+    assert not (config.kind_dir("lora") / "evil.sh").exists() and not (backup.TRAIN_DIR / "a").exists()
+    lora.unlink()
+    db.delete_model("local__lora-tess")
+    shutil.rmtree(backup.TRAIN_DIR / ch["id"])  # leave nothing half-made for the training tests
+    client.delete(f"/api/characters/{ch['id']}")

@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.6] – 2026-11-29 · Backups keep your trained looks, in a folder you choose
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept. Don't update
+while a training is running: it would stop it (Burrow warns you about that).
+
+### Additions
+- **Backups now include the looks you trained.** A trained look takes hours to make and can't be downloaded again, so
+  the backup keeps each look's file, its place in Models and its training notes. Restoring puts them back and the
+  character uses its look again straight away. There's a tick box to leave them out if you want a smaller file.
+- **A backup folder you choose.** In Settings → Backup and restore, press **Choose a backup folder…** once and pick
+  any folder (another drive or a USB stick is best). After that, **Back up now** saves every backup there with one
+  click, the card shows when your last backup was made, and Restore lists the backups in that folder. This works in
+  Chrome and Edge on the PC Burrow runs on; other browsers and phones keep the normal **Download backup** button.
+
 ## [0.7.5] – 2026-11-29 · Safety checks and a faster gallery
 
 A check-up of the whole app. This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained

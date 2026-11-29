@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { FolderBackup, allowed, backupToFolder, chooseFolder, folderSupported, forgetFolder, listBackups, savedFolder } from "../backupFolder";
 import { BackupEstimate, LockStatus, PhoneStatus, RestoreResult, api, fmtBytes, restoreBackup } from "../api";
 import { CopyForClaude, ErrorNote } from "./CopyForClaude";
 import { IconCheck, IconLock } from "./icons";
@@ -133,13 +134,39 @@ export function PhoneCard() {
 export function BackupCard() {
   const [est, setEst] = useState<BackupEstimate | null>(null);
   const [pics, setPics] = useState(true);
+  const [looks, setLooks] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<RestoreResult | null>(null);
   const [err, setErr] = useState("");
   const pick = useRef<HTMLInputElement>(null);
+  // the backup folder (Chrome and Edge on this PC)
+  const [folder, setFolder] = useState<any>(null);
+  const [inFolder, setInFolder] = useState<FolderBackup[] | null>(null);  // null = not allowed to look yet
+  const [saving, setSaving] = useState<number | null>(null);              // bytes written so far
+  const [saved, setSaved] = useState("");
   useEffect(() => { api.backupEstimate().then(setEst).catch(() => {}); }, []);
-  const size = est ? (pics ? est.with_pictures : est.without_pictures) : null;
+  const look = async (h: any, ask: boolean) => {
+    if (h && await allowed(h, ask)) { setInFolder(await listBackups(h).catch(() => [])); return true; }
+    setInFolder(null);
+    return false;
+  };
+  useEffect(() => { savedFolder().then((h) => { setFolder(h); look(h, false); }); }, []);
+  const size = est ? (pics ? est.with_pictures : est.without_pictures).size_bytes + (looks ? est.trained?.size_bytes || 0 : 0) : null;
+  const url = `/api/backup?pictures=${pics}&trained=${looks}`;
+  const choose = async () => {
+    setErr("");
+    try { const h = await chooseFolder(); if (h) { setFolder(h); setSaved(""); await look(h, true); } }
+    catch (e) { setErr("Burrow couldn't use that folder: " + (e as Error).message); }
+  };
+  const saveToFolder = async () => {
+    setErr(""); setSaved("");
+    if (!(await look(folder, true))) { setErr("Your browser didn't allow Burrow to use the folder. Press the button again and choose Allow."); return; }
+    setSaving(0);
+    try { setSaved(await backupToFolder(folder, url, setSaving)); await look(folder, false); }
+    catch (e) { setErr("The backup wasn't saved: " + (e as Error).message + " Check that the drive is plugged in and has room."); }
+    finally { setSaving(null); }
+  };
   const restore = async () => {
     if (!file) return;
     setBusy(true); setErr(""); setDone(null);
@@ -147,24 +174,52 @@ export function BackupCard() {
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
+  const choosing = (f: File | null) => { setFile(f); setDone(null); setErr(""); };
   return (
     <div className="card">
       <h2>Backup and restore</h2>
-      <p className="hint" style={{ marginTop: 0 }}>Save everything you've made (chats, projects, characters, settings and pictures) in one file.
-        Keep it on another drive or a USB stick. Models aren't included because they're huge, but the backup remembers
-        which ones you had so you can download them again.</p>
+      <p className="hint" style={{ marginTop: 0 }}>Save everything you've made (chats, projects, characters, settings, pictures and the looks you
+        trained) in one file. Keep it on another drive or a USB stick. Models you downloaded aren't included because they're
+        huge, but the backup remembers which ones you had so you can download them again.</p>
       <label className="toggle"><input type="checkbox" checked={pics} onChange={(e) => setPics(e.target.checked)} />
         Include my pictures{est ? ` (${est.with_pictures.pictures})` : ""}</label>
-      <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
-        <a className="btn primary" href={`/api/backup?pictures=${pics}`} download>Download backup</a>
-        {size && <span className="hint">About {fmtBytes(size.size_bytes)} before packing. Big galleries take a minute to pack.</span>}
+      {!!est?.trained?.count && (
+        <label className="toggle"><input type="checkbox" checked={looks} onChange={(e) => setLooks(e.target.checked)} />
+          Include my trained looks ({est.trained.count}, {fmtBytes(est.trained.size_bytes)}). They take hours to make again.</label>)}
+      {folderSupported() && (
+        <div className="notice" style={{ marginTop: 10 }}>
+          {folder ? <>Backup folder: <b>{folder.name}</b>{inFolder?.length ? <> · last backup {new Date(inFolder[0].modified).toLocaleString()}</> : inFolder ? " · no backups in it yet" : ""}</>
+            : <>Pick a folder once (another drive or a USB stick is best) and every backup goes there with one click.</>}
+          <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+            <button className="btn small" disabled={saving !== null} onClick={choose}>{folder ? "Change folder…" : "Choose a backup folder…"}</button>
+            {folder && <button className="btn small ghost" disabled={saving !== null}
+              onClick={async () => { await forgetFolder(); setFolder(null); setInFolder(null); setSaved(""); }}>Stop using this folder</button>}
+          </div>
+        </div>)}
+      <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
+        {folder && <button className="btn primary" disabled={saving !== null} onClick={saveToFolder}>
+          {saving !== null ? <><span className="spinner" /> {saving ? `Saving… ${fmtBytes(saving)}` : "Packing…"}</> : "Back up now"}</button>}
+        <a className={"btn" + (folder ? "" : " primary")} href={url} download>Download backup</a>
+        {size !== null && <span className="hint">About {fmtBytes(size)} before packing. Big galleries take a minute to pack.</span>}
       </div>
+      {saved && <div className="notice" style={{ marginTop: 10 }}><IconCheck className="ico" /> Saved <b>{saved}</b> in your backup folder.</div>}
+      {!folderSupported() && <div className="hint" style={{ marginTop: 8 }}>Tip: in Chrome or Edge on the PC Burrow runs on, you can pick a
+        backup folder here once and save backups to it with one click.</div>}
       <h3 style={{ margin: "18px 0 6px" }}>Restore</h3>
       <p className="hint" style={{ marginTop: 0 }}>Puts your chats, projects, characters and settings back the way they were in the backup and adds its
-        pictures. Your installed models, PIN and phone setting stay as they are now. A copy of how things are right now is
-        kept first, just in case.</p>
-      <input ref={pick} type="file" accept=".zip,application/zip" hidden onChange={(e) => { setFile(e.target.files?.[0] || null); setDone(null); setErr(""); e.target.value = ""; }} />
-      {!file ? <button className="btn" onClick={() => pick.current?.click()}>Choose a backup file…</button> : (
+        pictures and trained looks. Your installed models, PIN and phone setting stay as they are now. A copy of how things
+        are right now is kept first, just in case.</p>
+      <input ref={pick} type="file" accept=".zip,application/zip" hidden onChange={(e) => { choosing(e.target.files?.[0] || null); e.target.value = ""; }} />
+      {!file ? (
+        <div className="stack" style={{ gap: 6 }}>
+          {folder && inFolder === null && <div><button className="btn small" onClick={() => look(folder, true)}>Show the backups in my backup folder</button></div>}
+          {inFolder?.slice(0, 5).map((b) => (
+            <div key={b.name} className="row" style={{ gap: 8 }}>
+              <span style={{ flex: 1 }}>{new Date(b.modified).toLocaleString()} <span className="faint">· {fmtBytes(b.size)}</span></span>
+              <button className="btn small" onClick={() => choosing(b.file)}>Restore this one…</button>
+            </div>))}
+          <div><button className="btn" onClick={() => pick.current?.click()}>Choose a backup file…</button></div>
+        </div>) : (
         <div className="notice warn">
           Restore <b>{file.name}</b> ({fmtBytes(file.size)})? Chats you made after this backup was taken will be replaced by the backup's.
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
@@ -177,6 +232,7 @@ export function BackupCard() {
         <div className="notice" style={{ marginTop: 10 }}>
           <IconCheck className="ico" /> Restored a backup from {done.created_at ? new Date(done.created_at * 1000).toLocaleString() : "Burrow " + done.from_version}.
           {done.pictures_added > 0 && ` ${done.pictures_added} pictures were added.`}
+          {!!done.trained_added && ` ${done.trained_added} trained ${done.trained_added === 1 ? "look was" : "looks were"} put back.`}
           {done.missing_models.length > 0 && <div style={{ marginTop: 6 }}>Models in the backup that aren't on this PC (download them again
             from Models if you want them): <b>{done.missing_models.join(", ")}</b></div>}
           <div className="row" style={{ marginTop: 8 }}><button className="btn small primary" onClick={() => window.location.reload()}>Reload Burrow</button></div>
