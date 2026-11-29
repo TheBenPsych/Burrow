@@ -246,7 +246,11 @@ export function ImagesPage({ sys, refreshSys, go }: {
               title="Write what you want in plain words, then press this: the chat model turns it into a prompt this image model understands">
               {helperBusy ? <><span className="spinner" /> Writing…</> : <><GlyphSvg name="sparkles" /> Turn into a prompt</>}</button>
             {beforeHelper !== null && <button className="btn small ghost" onClick={() => { setP({ ...p, prompt: beforeHelper }); setBeforeHelper(null); }}>Undo</button>}
-            <span className="hint grow">Write it in plain words first, then press this.</span>
+            <span className="hint grow">{helperBusy && sys?.llm.state !== "ready"
+              ? "Waking up your chat model to write the prompt (it takes turns with the image model). The image model comes back by itself when you make the picture."
+              : sys?.chat_swapped_out && sys.llm.state !== "ready"
+                ? "Write it in plain words first, then press this. Your chat model writes the prompt, so it loads first (a short wait)."
+                : "Write it in plain words first, then press this."}</span>
           </div>
           {style && <div className="hint" style={{ marginTop: -8, marginBottom: 12 }}>Added in front automatically: {style.prefix}</div>}
           {(!fam || fam.negative) && (

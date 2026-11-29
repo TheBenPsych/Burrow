@@ -34,6 +34,15 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "pictures", icon: "image", title: "Pictures in chat", about: "The AI can draw scenes and characters right in any chat.", page: "chat", steps: [
+      { icon: "image", title: "The Pictures button", text: "Under every message box there's a Pictures button. When it glows, the AI can draw. Click it to turn it on or off for that chat." },
+      { icon: "chat", title: "Just ask", text: "Type \"show me the tavern\" or \"draw her\". The picture appears inside the reply once the writing is done. In stories the AI may add one by itself at a big moment." },
+      { icon: "refresh", title: "Redo and Draw this", text: "Press Redo under a picture to draw it again. Under any reply, the small picture button draws that part of the story." },
+      { icon: "users", title: "Same face every time", text: "Give a character an \"Appearance for pictures\" line on the Characters page and the AI's pictures of them keep that look." },
+      { icon: "bulb", title: "Why it pauses", text: "Your chat model and image model take turns on the graphics card, so each picture adds a short swap. Untick \"Let the AI add pictures by itself\" (click Pictures) to draw only when you ask." },
+    ],
+  },
+  {
     id: "director", icon: "clapper", title: "Director's note", about: "Steer the story without writing it in the chat.", page: "chat", steps: [
       { icon: "clapper", title: "Press Director", text: "Under the message box, press the Director button." },
       { icon: "pen", title: "Say where it should go", text: "Write a few words like \"A storm traps them in the tavern. Keep it tense.\" and press Save note." },

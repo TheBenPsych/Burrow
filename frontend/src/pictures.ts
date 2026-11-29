@@ -5,10 +5,10 @@ export type ChatPicture = {
   id: string; message_id: string; idx: number; prompt: string; who: string; job_id: string; image_ids: string[];
   state: "queued" | "preparing" | "running" | "done" | "error" | "cancelled"; error: string;
   status?: string; step?: number; steps?: number; has_preview?: boolean; preview_n?: number; wait_s?: number | null;
-  model_name?: string;
+  model_name?: string; width?: number; height?: number;
 };
 export type ChatPictures = {
-  on: boolean; model: { id: string; name: string } | null; models: { id: string; name: string }[]; chosen: string; own: boolean;
+  on: boolean; model: { id: string; name: string } | null; models: { id: string; name: string }[]; chosen: string; own: boolean; looks: Record<string, string>;
   items: ChatPicture[];
 };
 

@@ -34,7 +34,8 @@ This chat app can show two special things. Use them only when they help; otherwi
 
 1. Artifacts: for something the user will want to view, use, copy or save as a whole, such as a web page, app, game, \
 mockup, interactive design or decision page (HTML), an SVG picture, a Mermaid diagram, or a long document like a plan, \
-report or letter (Markdown). Put it in an artifact tag, like this:
+report or letter (Markdown). Stories, chapters and roleplay are NOT documents: write those straight in the reply, \
+never in an artifact. Put an artifact in a tag, like this:
 <artifact id="short-name" type="html" title="A readable title">
 ...the complete content...
 </artifact>

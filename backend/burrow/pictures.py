@@ -47,9 +47,16 @@ You can show pictures in this chat. Burrow, the app you run in, has an image gen
 any other tool for it. To make a picture, write a picture tag on its own line, where the picture belongs:
 <picture who="NAME">DESCRIPTION</picture>
 - DESCRIPTION: {guide}.
-- who: the names of pictured characters from the list below, comma-separated (their saved look is added for you, so
-  don't describe their appearance). Leave who out for anyone else, describe their appearance fully, and reuse the
-  exact same appearance words every time they're pictured, so they stay consistent.
+- who: the name of each person in the picture, comma-separated. Burrow keeps one fixed look per name and adds it to
+  the picture for you. There are exactly two cases, so don't deliberate over it:
+  1. The name is in "Saved looks" below: write only who="Name". Don't describe their face, hair, body or usual
+     clothes again; describe only what they're doing, wearing differently, and where.
+  2. The name is NOT in the list (a new person): give their fixed appearance once, in a look attribute:
+     <picture who="Name" look="gender, age group, hair, eyes, build, one distinctive feature, usual outfit">...</picture>
+     Burrow saves that look under the name. From then on the name is in the list and case 1 applies.
+  Scenery or unnamed extras need no who.
+- Stories, chapters and roleplay always go straight into the reply as normal text, never inside an artifact, with
+  each picture tag on its own line between the paragraphs it belongs to.
 - Make pictures whenever the user asks to see, draw, show, generate, render or picture something: one tag per
   picture, up to {max}. {own}
   Don't add pictures to plain questions, advice or code.
@@ -195,8 +202,9 @@ def prompt_for(conv: dict[str, Any]) -> str:
         return ""
     cast = cast_for(conv)
     lines = "".join(f"\n  - {c['name']}: {c['look'].strip()[:200]}" for c in cast)
-    cast_text = f"\nCharacters with a saved look (use who=\"Name\"):{lines}" if cast else \
-        "\nNo characters have a saved look yet, so describe everyone's appearance in the tags."
+    lines += "".join(f"\n  - {n}: {look[:200]}" for n, look in chat_looks(conv).items())
+    cast_text = f"\nSaved looks (this list is always up to date):{lines}" if lines else \
+        "\nSaved looks: nobody yet, so every named person you picture is new (case 2)."
     return PROMPT.format(guide=GUIDE_TAGS if wants_tags(model) else GUIDE_PROSE, max=MAX_PER_REPLY, cast=cast_text,
                          own=OWN_YES if own_initiative(conv) else OWN_NO)
 
@@ -217,12 +225,58 @@ def parse(text: str) -> list[dict[str, str]]:
         prompt = html.unescape(re.sub(r"\s+", " ", m.group(2))).strip().strip("`").strip()
         if prompt or a.get("who"):
             out.append({"prompt": prompt[:3000], "who": (a.get("who") or "").strip()[:200],
-                        "shape": (a.get("shape") or "").strip().lower()})
+                        "shape": (a.get("shape") or "").strip().lower(),
+                        **({"look": html.unescape(a["look"]).strip()[:400]} if (a.get("look") or "").strip() else {})})
     return out
 
 
 def strip_tags(text: str) -> str:
     return TAG_RE.sub("", text or "").strip()
+
+
+def chat_looks(conv: dict[str, Any] | None) -> dict[str, str]:
+    """Looks Burrow remembers for people the AI made up in this chat: {name: appearance}."""
+    v = ((conv or {}).get("settings") or {}).get("picture_looks")
+    return {str(k): str(x) for k, x in v.items() if str(x).strip()} if isinstance(v, dict) else {}
+
+
+def _names(who: str) -> list[str]:
+    return [n.strip() for n in re.split(r",|&|\band\b", who or "") if n.strip()]
+
+
+def _same(a: str, b: str) -> bool:
+    a, b = a.strip().lower(), b.strip().lower()
+    return a == b or a.split()[0] == b or b.split()[0] == a  # full name, or just the first name
+
+
+def remember_look(conv: dict[str, Any], who: str, look: str) -> bool:
+    """Save a new person's look for this chat (first one wins; saved characters keep their own)."""
+    names = _names(who)
+    look = re.sub(r"\s+", " ", look or "").strip().strip(",")[:400]
+    if len(names) != 1 or not look or resolve_who(conv, names[0]):
+        return False
+    looks = chat_looks(conv)
+    if any(_same(n, names[0]) for n in looks) or len(looks) >= 24:
+        return False
+    looks[names[0][:60]] = look
+    settings = {**(conv.get("settings") or {}), "picture_looks": looks}
+    conv["settings"] = settings
+    if conv.get("id") and db.get_conversation(conv["id"]):
+        db.update_conversation(conv["id"], {"settings": settings})
+    return True
+
+
+def chat_look_tags(conv: dict[str, Any], who: str) -> str:
+    """The remembered looks of the people in who="…" that aren't saved characters, joined for the prompt."""
+    looks = chat_looks(conv)
+    out = []
+    for n in _names(who):
+        if resolve_who(conv, n):
+            continue
+        hit = next((look for name, look in looks.items() if _same(name, n)), "")
+        if hit and hit not in out:
+            out.append(hit)
+    return ", ".join(out)
 
 
 def resolve_who(conv: dict[str, Any], who: str) -> list[str]:
@@ -250,6 +304,9 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> 
     if not model:
         raise images.ImageError("There's no image model yet. Get one in Models → Image models (or Recommended "
                                 "setups), then press Redo.", "no_model")
+    remembered = chat_look_tags(conv, who)
+    if remembered:  # people the AI made up in this chat keep the look it gave them
+        prompt = f"{remembered}, {prompt}" if prompt else remembered
     p: dict[str, Any] = {"model_id": model["id"], "prompt": prompt, "negative": "", "batch": 1, "seed": -1,
                          "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": ""}
     if len(char_ids) == 1:  # one saved character: reuse their locked look's size and sampler when it's this model
@@ -296,6 +353,10 @@ def start_for_message(conv: dict[str, Any], msg: dict[str, Any] | None) -> list[
     for i, t in enumerate(tags):
         if i in have:
             continue
+        if t.get("look"):
+            if not remember_look(conv, t["who"], t["look"]) and not chat_look_tags(conv, t["who"]) \
+                    and not resolve_who(conv, t["who"]):
+                t["prompt"] = f"{t['look']}, {t['prompt']}"  # couldn't be saved (several names): use it this once
         out.append(_start(_add(conv["id"], msg["id"], i, t["prompt"], t["who"]), conv, t["shape"]))
     return out
 
@@ -338,10 +399,11 @@ def tidy(cid: str) -> None:
 def live(pic: dict[str, Any]) -> dict[str, Any]:
     """Add the job's live progress (status text, steps, preview) to a picture that's still being made."""
     if pic["state"] == "done":
-        kept = [i for i in pic["image_ids"] if db.get_image(i)]
+        kept = [im for im in (db.get_image(i) for i in pic["image_ids"]) if im]
         if not kept:  # deleted from the gallery
             return {**pic, "image_ids": [], "state": "error", "error": "This picture was deleted from Images. Press Redo to draw it again."}
-        return {**pic, "image_ids": kept}
+        # the size lets the chat keep the right space for it before the file has loaded
+        return {**pic, "image_ids": [im["id"] for im in kept], "width": kept[0]["width"], "height": kept[0]["height"]}
     if pic["state"] not in PENDING:
         return pic
     job = images.manager.jobs.get(pic["job_id"])
@@ -352,11 +414,20 @@ def live(pic: dict[str, Any]) -> dict[str, Any]:
         on_job_finished(job)
         return get(pic["id"]) or pic
     return {**pic, "state": job["state"], "status": job.get("status", ""), "step": job.get("step", 0),
+            "width": int(job["params"].get("width") or 1024), "height": int(job["params"].get("height") or 1024),
             "steps": job.get("steps", 0), "has_preview": job.get("has_preview", False),
             "preview_n": job.get("preview_n", 0), "wait_s": job.get("wait_s"), "model_name": job.get("model_name", "")}
 
 
 # ---------------- API ----------------
+
+@router.get("/api/pictures/status")
+def pictures_status() -> dict[str, Any]:
+    """For the new-chat screen: would a new chat have Pictures on, and with which image model?"""
+    conv: dict[str, Any] = {"settings": {}}
+    model = pick_model(conv)
+    return {"on": setting_on(conv), "model": {"id": model["id"], "name": model["name"]} if model else None}
+
 
 @router.get("/api/conversations/{cid}/pictures")
 def chat_pictures(cid: str) -> dict[str, Any]:
@@ -372,6 +443,7 @@ def chat_pictures(cid: str) -> dict[str, Any]:
         "models": [{"id": m["id"], "name": m["name"]} for m in image_models()],
         "chosen": str((conv.get("settings") or {}).get("picture_model") or ""),
         "own": own_initiative(conv),
+        "looks": chat_looks(conv),
         "items": [live(p) for p in list_for(cid)],
     }
 
@@ -434,7 +506,7 @@ async def draw_this(cid: str, mid: str, body: DrawIn) -> dict[str, Any]:
         if not passage:
             raise HTTPException(400, "This message has no text to draw.")
         cast = cast_for(conv)
-        cast_text = "".join(f"\n- {c['name']}" for c in cast) or "\n(none)"
+        cast_text = "".join(f"\n- {n}" for n in [c["name"] for c in cast] + list(chat_looks(conv))) or "\n(none)"
         tags: list[dict[str, str]] = []
         try:
             await cards._ensure_chat_model()

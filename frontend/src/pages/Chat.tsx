@@ -40,15 +40,20 @@ function greeting() {
 /** Home screen: Claude-style blank chat, ready to type. Characters are optional chips under the box. */
 export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   sys: SystemInfo | null; refreshSys: () => void; onConvsChanged: () => void; onOpen: (id: string) => void;
-  go: (page: string) => void;
+  go: (page: string, id?: string) => void;
 }) {
   const [chars, setChars] = useState<Character[]>([]);
   const [pick, setPick] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [picInfo, setPicInfo] = useState<{ on: boolean; model: { id: string; name: string } | null } | null>(null);
+  const [picsOn, setPicsOn] = useState<boolean | null>(null);  // null = not touched: the chat starts with the default
+  const [picNote, setPicNote] = useState(false);
   const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
+  useEffect(() => { api.picturesStatus().then(setPicInfo).catch(() => {}); }, []);
   const chosen = chars.find((c) => c.id === pick);
+  const picturesOn = !!picInfo?.model && (picsOn ?? picInfo.on);
 
   const start = async () => {
     const t = text.trim();
@@ -56,6 +61,9 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
     if (!ready) { setError("Load a chat model first (top right)."); return; }
     try {
       const c = await api.createConversation(pick);
+      if (picsOn !== null && picInfo && picsOn !== picInfo.on) {
+        await api.patchConversation(c.id, { settings: { ...c.settings, pictures: picsOn } });
+      }
       pendingFirst.set(c.id, t);
       onConvsChanged();
       onOpen(c.id);
@@ -69,7 +77,15 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
         <div className="home-inner">
           <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting()}</div>
           <Composer big value={text} onChange={setText} onSend={start} autoFocus
-            left={<MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />}
+            left={<>
+              <button className={"pill" + (picturesOn ? " on" : "")} aria-pressed={picturesOn}
+                onClick={() => { if (!picInfo?.model) { setPicNote(true); return; } setPicsOn(!picturesOn); setPicNote(!picturesOn); }}
+                title={!picInfo?.model ? "Pictures: no image model yet. Click to see how to get one."
+                  : picturesOn ? `Pictures: ON. The AI can draw scenes in this chat (with ${picInfo.model.name}). Click to turn off.`
+                  : "Pictures: OFF. The AI only writes text. Click to let it draw scenes."}>
+                <IconImage className="ico" /> Pictures</button>
+              <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
+            </>}
             placeholder={ready ? (chosen ? `Message ${chosen.name}…` : "How can I help, or what shall we write?") : "Load a chat model to start (top right)"} />
           <div className="chips">
             <button className={"chip" + (pick === null ? " on" : "")} onClick={() => setPick(null)}><GlyphSvg name="sparkles" /> Blank chat</button>
@@ -78,6 +94,15 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                 onClick={() => setPick(pick === c.id ? null : c.id)}><Glyph v={c.avatar} label={c.name} /> {c.name}</button>
             ))}
           </div>
+          {picNote && (
+            <div className="think-note" style={{ marginTop: 12 }}><IconImage className="ico" />
+              {picInfo?.model
+                ? <span>Pictures is on: the AI can draw right in the chat with {picInfo.model.name}. Ask "show me…" or "draw…", or let it add a picture at a big moment.</span>
+                : <span>To draw pictures in chat you need an image model first.{" "}
+                  <button className="linkish" onClick={() => go("models", "get-image")}>Get one in Image models</button></span>}
+              <button className="icon-btn" onClick={() => setPicNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
+          )}
+          {picInfo?.model && !picNote && <FirstTime id="pictures" />}
           {chosen?.greeting && <div className="hint center">{chosen.name} will open with: "{chosen.greeting}"</div>}
           {error && <ErrorNote style={{ marginTop: 16 }}>{error}</ErrorNote>}
         </div>
@@ -153,6 +178,19 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [conv?.messages, live]);
 
+  // A reply that is still being written although this page isn't following it (the page was reloaded, or the
+  // connection dropped): show that, and pick the reply up when it's done.
+  const orphan = !!conv?.busy && live === null;
+  useEffect(() => {
+    if (!orphan) return;
+    const t = setInterval(() => {
+      api.conversation(convId).then((c) => { setConv(c); if (!c.busy) { refreshCtx(); refreshPics(); onConvsChanged(); refreshSys(); } }).catch(() => {});
+    }, 2000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orphan, convId]);
+  const stopReply = () => { api.stopChat(convId).catch(() => {}).finally(() => abortRef.current?.()); };
+
   // While thinking, update the "Thinking… 12s" counter.
   useEffect(() => {
     if (!live?.thinkStart || live.thinkEnd) return;
@@ -213,7 +251,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 
   const send = () => {
     const t = text.trim();
-    if (!t || streaming || !conv) return;
+    if (!t || streaming || !conv || conv.busy) return;
     if (!ready) { setError("Load a chat model first (top right)."); return; }
     setText("");
     run({ content: t, speaker: nextSpeaker || null });
@@ -345,6 +383,14 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setConv({ ...conv, ...c, messages: conv.messages });
     refreshPics(); refreshCtx();
   };
+  const forgetLook = async (name: string) => {
+    if (!conv || !pics) return;
+    const looks = { ...pics.looks };
+    delete looks[name];
+    const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, picture_looks: looks } });
+    setConv({ ...conv, ...c, messages: conv.messages });
+    refreshPics();
+  };
   const drawThis = async (m: Message, index?: number) => {
     if (!conv) return;
     setError("");
@@ -451,6 +497,16 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 </div>
               </div>
             )}
+            {orphan && (
+              <div className="steps" role="status" aria-live="polite">
+                <div className="step active"><span className="spinner" /><span>Burrow is still writing the reply to this chat. It shows up here when it's done.</span></div>
+              </div>
+            )}
+            {!streaming && !orphan && msgs.length > 0 && msgs[msgs.length - 1].role === "user" && (
+              <div className="think-note" style={{ alignSelf: "flex-start" }}><IconRefresh className="ico" />
+                <span>This message didn't get a reply.</span>
+                <button className="btn small primary" disabled={!ready} onClick={() => run({ regenerate: true, speaker: nextSpeaker || null })}>Get a reply</button></div>
+            )}
             {error && <ErrorNote>{error}</ErrorNote>}
             {sys?.llm.state === "error" && sys.llm.error && <ErrorNote>{sys.llm.error}</ErrorNote>}
           </div>
@@ -479,7 +535,14 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   </select>
                   <label className="toggle" style={{ marginTop: 6 }}>
                     <input type="checkbox" checked={pics.own} onChange={(e) => setPicturesOwn(e.target.checked)} />
-                    Let the AI add pictures by itself. Untick to get pictures only when you ask (each picture pauses the chat model for a moment, so this keeps a long story quick).</label></span>
+                    Let the AI add pictures by itself. Untick to get pictures only when you ask (each picture pauses the chat model for a moment, so this keeps a long story quick).</label>
+                  {Object.keys(pics.looks || {}).length > 0 && (
+                    <span style={{ display: "block", marginTop: 6 }}>Looks remembered in this chat (so they stay the same in every picture):{" "}
+                      {Object.entries(pics.looks).map(([name, look]) => (
+                        <button key={name} className="chip" style={{ margin: "2px 4px 2px 0" }} title={`${look}\n\nClick to forget this look.`}
+                          onClick={() => forgetLook(name)}>{name} <IconX className="ico" /></button>
+                      ))}</span>
+                  )}</span>
               ) : (
                 <span>To draw pictures in chat you need an image model first.{" "}
                   <button className="linkish" onClick={() => go("models", "get-image")}>Get one in Image models</button></span>
@@ -490,7 +553,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             <div className="think-note"><IconBulb className="ico" /><span>{THINK_NOTE}</span>
               <button className="icon-btn" onClick={() => setThinkNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
           )}
-          <Composer value={text} onChange={setText} onSend={send} onStop={() => abortRef.current?.()} streaming={streaming}
+          <Composer value={text} onChange={setText} onSend={send} onStop={stopReply} streaming={streaming || orphan}
             placeholder={ready ? (character ? `Message ${character.name}…` : "Reply…") : "Load a chat model to start (top right)"}
             left={<>
               <button className={"pill" + (think ? " on" : "")} onClick={toggleThink} aria-pressed={think}
