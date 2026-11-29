@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import config, db, hf
+from . import civitai, config, db, hf, safetensors_info
 
 CHUNK = 1024 * 1024
 CONNECTIONS = 8                  # pieces downloaded at the same time
@@ -21,8 +21,11 @@ SEGMENT = 64 * 1024 * 1024       # size of each piece
 PARALLEL_MIN = 32 * 1024 * 1024  # small files just download in one go
 
 
-def _check(r: httpx.Response) -> None:
+def _check(r: httpx.Response, source: str = "hf") -> None:
     if r.status_code in (401, 403):
+        if source == "civitai":
+            raise hf.HubError("Civitai refused the download. Many Civitai models need a free account: add your "
+                              "Civitai API key in Settings and try again.")
         raise hf.HubError("Hugging Face refused the download. This model may be gated: accept its terms "
                           "on huggingface.co and add your token in Settings.")
 
@@ -56,12 +59,35 @@ class DownloadManager:
                 f"Not enough disk space: this needs {size_bytes / 1024 ** 3:.1f} GB and only "
                 f"{free / 1024 ** 3:.1f} GB is free."
             )
-        job = {
-            "id": mid, "model_id": mid, "repo": repo, "key": key, "quant": quant,
+        items = [{"url": hf_url(repo, f), "dest": f"{repo_dir(repo)}/{f}"} for f in files]
+        return self._add({
+            "id": mid, "model_id": mid, "repo": repo, "key": key, "quant": quant, "kind": "llm", "source": "hf",
             "name": f"{repo.split('/')[-1]} · {quant or key.rsplit('/', 1)[-1]}",
-            "files": files, "oids": oids, "total": size_bytes, "downloaded": 0, "speed": 0.0,
-            "state": "queued", "error": "", "created_at": time.time(),
-        }
+            "files": files, "items": items, "oids": oids, "total": size_bytes,
+        })
+
+    def start_image(self, *, model_id: str, source: str, repo: str, name: str, items: list[dict[str, str]],
+                    size_bytes: int, meta: dict[str, Any], kind_hint: str = "",
+                    oids: dict[str, str] | None = None) -> dict[str, Any]:
+        """Download an image model, LoRA or helper. Its type is checked from the file itself afterwards."""
+        for j in self.jobs.values():
+            if j["model_id"] == model_id and j["state"] in ("queued", "downloading"):
+                return j
+        free = shutil.disk_usage(config.MODELS_DIR).free
+        if size_bytes and free < size_bytes + 2 * 1024 ** 3:
+            raise hf.HubError(
+                f"Not enough disk space: this needs {size_bytes / 1024 ** 3:.1f} GB and only "
+                f"{free / 1024 ** 3:.1f} GB is free."
+            )
+        return self._add({
+            "id": model_id, "model_id": model_id, "repo": repo, "key": "", "quant": "", "kind": "image",
+            "source": source, "name": name, "files": [i["dest"] for i in items], "items": items, "oids": oids or {},
+            "total": size_bytes, "meta": meta, "kind_hint": kind_hint,
+        })
+
+    def _add(self, job: dict[str, Any]) -> dict[str, Any]:
+        job.update(downloaded=0, speed=0.0, state="queued", error="", created_at=time.time())
+        mid = job["id"]
         self.jobs[mid] = job
         self._tasks[mid] = asyncio.create_task(self._run(job))
         return job
@@ -88,18 +114,21 @@ class DownloadManager:
                 if job["state"] == "cancelled":
                     return
                 job["state"] = "downloading"
-                dest_root = config.LLM_DIR / repo_dir(job["repo"])
+                root = config.LLM_DIR if job["kind"] == "llm" else INCOMING_DIR
                 done_bytes = 0
-                async with hf.client(timeout=httpx.Timeout(60, connect=20)) as c:
-                    for path in job["files"]:
-                        dest = dest_root / path
-                        done_bytes = await self._fetch(c, job, path, dest, done_bytes)
-                rel = [str((dest_root / p).relative_to(config.LLM_DIR)) for p in job["files"]]
-                size = sum((config.LLM_DIR / p).stat().st_size for p in rel)
-                db.upsert_model({
-                    "id": job["model_id"], "kind": "llm", "repo": job["repo"], "name": job["name"],
-                    "files": rel, "size_bytes": size, "file_oids": job["oids"],
-                })
+                mk = civitai.client if job["source"] == "civitai" else hf.client
+                async with mk(timeout=httpx.Timeout(60, connect=20)) as c:
+                    for item in job["items"]:
+                        done_bytes = await self._fetch(c, job, item["url"], root / item["dest"], done_bytes)
+                if job["kind"] == "llm":
+                    rel = [i["dest"] for i in job["items"]]
+                    size = sum((config.LLM_DIR / p).stat().st_size for p in rel)
+                    db.upsert_model({
+                        "id": job["model_id"], "kind": "llm", "repo": job["repo"], "name": job["name"],
+                        "files": rel, "size_bytes": size, "file_oids": job["oids"],
+                    })
+                else:
+                    size = settle_image(job)
                 job["downloaded"] = job["total"] = size
                 job["state"] = "done"
         except asyncio.CancelledError:
@@ -108,28 +137,30 @@ class DownloadManager:
             job["state"] = "error"
             job["error"] = str(e) or e.__class__.__name__
 
-    async def _fetch(self, c: httpx.AsyncClient, job: dict[str, Any], path: str, dest: Path, base: int) -> int:
+    async def _fetch(self, c: httpx.AsyncClient, job: dict[str, Any], url: str, dest: Path, base: int) -> int:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists():
             return base + dest.stat().st_size
         part = dest.with_name(dest.name + ".part")
         state = dest.with_name(dest.name + ".part.json")
-        url = f"/{quote(job['repo'], safe='/')}/resolve/main/{quote(path, safe='/')}"
         legacy_resume = part.exists() and not state.exists()
         if not legacy_resume:
-            size = await self._probe(c, url)
+            size, final = await self._probe(c, url, job["source"])
+            if job["source"] == "civitai":
+                url = final  # Civitai hands out a storage link; reuse it so every piece isn't a new API call
             if size and size >= PARALLEL_MIN:
                 return await self._fetch_parallel(c, job, url, part, state, dest, base, size)
         return await self._fetch_single(c, job, url, part, dest, base)
 
-    async def _probe(self, c: httpx.AsyncClient, url: str) -> int:
-        """Return the file size if the server supports byte ranges (Hugging Face does), else 0."""
+    async def _probe(self, c: httpx.AsyncClient, url: str, source: str = "hf") -> tuple[int, str]:
+        """Return (file size if the server supports byte ranges, else 0; the final URL after redirects)."""
         async with c.stream("GET", url, headers={"Range": "bytes=0-0"}) as r:
-            _check(r)
+            _check(r, source)
+            final = str(r.url)
             if r.status_code != 206:
-                return 0
+                return 0, final
             total = r.headers.get("content-range", "").rsplit("/", 1)[-1]
-            return int(total) if total.isdigit() else 0
+            return (int(total) if total.isdigit() else 0), final
 
     async def _fetch_parallel(self, c: httpx.AsyncClient, job: dict[str, Any], url: str, part: Path,
                               state: Path, dest: Path, base: int, size: int) -> int:
@@ -169,7 +200,7 @@ class DownloadManager:
                         progress[i] = 0
                         try:
                             async with c.stream("GET", url, headers={"Range": f"bytes={s}-{e}"}) as r:
-                                _check(r)
+                                _check(r, job["source"])
                                 if r.status_code != 206:
                                     raise hf.HubError(f"Download failed (HTTP {r.status_code}).")
                                 f.seek(s)
@@ -211,7 +242,7 @@ class DownloadManager:
             if r.status_code == 416:  # already complete
                 part.rename(dest)
                 return base + dest.stat().st_size
-            _check(r)
+            _check(r, job["source"])
             if r.status_code not in (200, 206):
                 raise hf.HubError(f"Download failed (HTTP {r.status_code}).")
             if r.status_code == 200:
@@ -236,10 +267,48 @@ class DownloadManager:
 
 manager = DownloadManager()
 
+INCOMING_DIR = config.IMAGE_DIR / "incoming"
+
+
+def hf_url(repo: str, path: str) -> str:
+    return f"/{quote(repo, safe='/')}/resolve/main/{quote(path, safe='/')}"
+
+
+def settle_image(job: dict[str, Any]) -> int:
+    """Look inside a finished image download, move it to the right folder and remember it."""
+    src = INCOMING_DIR / job["items"][0]["dest"]
+    info = safetensors_info.inspect(src)
+    kind = info["kind"] if info["kind"] != "unknown" else (job.get("kind_hint") or "checkpoint")
+    if job.get("kind_hint") in ("vae", "text_encoder"):
+        kind = job["kind_hint"]
+    meta = {**(job.get("meta") or {})}
+    for k, v in info.items():
+        if k != "kind" and v not in ("", None):
+            meta[k] = v
+    if kind == "lora" and not info.get("family"):
+        meta["family"] = (job.get("meta") or {}).get("family", "")
+    dest = config.kind_dir(kind) / Path(job["items"][0]["dest"]).name
+    if dest.exists() and dest.resolve() != src.resolve():
+        dest = dest.with_name(f"{dest.stem}-{job['model_id'][-8:]}{dest.suffix}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    src.rename(dest)
+    size = dest.stat().st_size
+    old = db.get_model(meta.pop("replaces", "") or "")
+    if old and old["id"] != job["model_id"] and old["kind"] != "llm":
+        delete_files(old)  # the newer version is safely in, so the old one can go
+        db.delete_model(old["id"])
+        meta["replaced"] = old["name"]
+    db.upsert_model({
+        "id": job["model_id"], "kind": kind, "repo": job["repo"], "name": job["name"],
+        "files": [dest.name], "size_bytes": size, "file_oids": job.get("oids") or {}, "meta": meta,
+    })
+    return size
+
 
 def delete_files(model: dict[str, Any]) -> None:
+    root = config.kind_dir(model["kind"])
     for rel in model["files"]:
-        p = config.LLM_DIR / rel
+        p = root / rel
         for f in (p, p.with_name(p.name + ".part"), p.with_name(p.name + ".part.json")):
             try:
                 f.unlink()
@@ -247,6 +316,6 @@ def delete_files(model: dict[str, Any]) -> None:
                 pass
         # tidy up empty folders
         parent = p.parent
-        while parent != config.LLM_DIR and parent.is_dir() and not any(parent.iterdir()):
+        while parent != root and parent.is_dir() and not any(parent.iterdir()):
             parent.rmdir()
             parent = parent.parent

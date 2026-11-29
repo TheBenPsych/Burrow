@@ -1,0 +1,514 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB,
+  imageUrl, inputUrl,
+} from "../api";
+import { IconDownload, IconImage, IconPlus, IconRefresh, IconStop, IconTrash, IconX } from "../components/icons";
+import { Modal } from "../components/Modal";
+
+const STORE = "burrow.images.form.v1";
+const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+
+const EMPTY: ImageParams = { model_id: "", prompt: "", negative: "", width: 1024, height: 1024, batch: 1, seed: -1,
+  loras: [], steps: null, cfg: null, sampler: null, scheduler: null, clip_skip: null, guidance: null, shift: null,
+  init_image: null, denoise: 0.6, style: "", character_ids: [], people: "", tamer: false };
+
+export function ImagesPage({ sys, refreshSys, go }: {
+  sys: SystemInfo | null; refreshSys: () => void; go: (page: string, id?: string) => void;
+}) {
+  const [models, setModels] = useState<ImageModel[] | null>(null);
+  const [opts, setOpts] = useState<ImageOptions | null>(null);
+  const [p, setP] = useState<ImageParams>(() => ({ ...EMPTY, ...load(STORE, {}) }));
+  const [jobs, setJobs] = useState<ImageJob[]>([]);
+  const [err, setErr] = useState<{ msg: string; code?: string; details?: any } | null>(null);
+  const [gallery, setGallery] = useState<GalleryImage[]>([]);
+  const [favs, setFavs] = useState(false);
+  const [open, setOpen] = useState<GalleryImage | null>(null);
+  const [lastSeed, setLastSeed] = useState<number | null>(null);
+  const [chars, setChars] = useState<Character[]>([]);
+  useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
+
+  const reloadModels = useCallback(() => api.imageModels().then(setModels).catch(() => setModels([])), []);
+  useEffect(() => { reloadModels(); api.imageOptions().then(setOpts).catch(() => {}); }, [reloadModels]);
+  const reloadGallery = useCallback(() => api.gallery(favs).then(setGallery).catch(() => {}), [favs]);
+  useEffect(() => { reloadGallery(); }, [reloadGallery]);
+  useEffect(() => { save(STORE, { ...p, init_image: null }); }, [p]);
+
+  const mains = useMemo(() => (models || []).filter((m) => m.kind === "checkpoint" || m.kind === "diffusion_model"), [models]);
+  const loras = useMemo(() => (models || []).filter((m) => m.kind === "lora"), [models]);
+  const model = mains.find((m) => m.id === p.model_id);
+  const fam = model && opts?.families[model.family];
+  const style = p.style ? opts?.styles[p.style] : undefined;
+  const styleFits = !!style && !!model && style.families.includes(model.family);
+
+  // pick a model, and use its recommended settings
+  useEffect(() => {
+    if (!mains.length) return;
+    if (!model) choose(mains[0], false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mains.length]);
+  const choose = (m: ImageModel, resetSize = true) => {
+    const d = m.defaults;
+    setP((x) => ({
+      ...x, model_id: m.id, steps: null, cfg: null, sampler: null, scheduler: null, clip_skip: null, guidance: null,
+      shift: null,
+      ...(resetSize || !x.width ? { width: d?.width ?? 1024, height: d?.height ?? 1024 } : {}),
+    }));
+  };
+
+  // poll jobs: fast while something is happening
+  const active = jobs.some((j) => ["queued", "preparing", "running"].includes(j.state));
+  const doneIds = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const js = await api.imageJobs();
+        if (!alive) return;
+        setJobs(js);
+        let fresh = false;
+        for (const j of js) {
+          if (j.state === "done" && !doneIds.current.has(j.id)) { doneIds.current.add(j.id); fresh = true; }
+        }
+        if (fresh) reloadGallery();
+      } catch { /* ignore */ }
+    };
+    tick();
+    const t = setInterval(tick, active ? 700 : 3000);
+    return () => { alive = false; clearInterval(t); };
+  }, [active, reloadGallery]);
+
+  const generate = async (override?: Partial<ImageParams>) => {
+    const body = { ...p, ...override };
+    if (!body.model_id) return;
+    if (!body.prompt.trim()) { setErr({ msg: "Describe the picture you want first." }); return; }
+    setErr(null);
+    try {
+      const j = await api.startImage(body);
+      setJobs((js) => [j, ...js]);
+      refreshSys();
+    } catch (e) {
+      const a = e as ApiError;
+      setErr({ msg: a.message, code: a.code, details: a.details });
+    }
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) generate(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
+  useEffect(() => {
+    const done = jobs.find((j) => j.state === "done" && j.images.length);
+    if (done) setLastSeed(done.images[0].params?.seed ?? null);
+  }, [jobs]);
+
+  if (models && !mains.length) {
+    return (
+      <>
+        <div className="topbar"><h1>Images</h1></div>
+        <div className="page"><div className="empty"><div className="big">🎨</div>
+          <div style={{ color: "var(--text)", fontSize: 17 }}>No image models yet</div>
+          <div>Get one from Civitai or Hugging Face. A good first pick: an SDXL or Illustrious model (about 7 GB).</div>
+          <div className="row wrap" style={{ marginTop: 14, justifyContent: "center" }}>
+            <button className="btn primary" onClick={async () => { try { await api.downloadCivitaiModel(1277670); go("models", "images"); } catch (e) { setErr({ msg: (e as Error).message }); } }}>
+              <IconDownload /> Get JANKU v7 for anime (6.5 GB)</button>
+            <button className="btn" onClick={() => go("models", "get-image")}>Browse image models</button></div>
+          {err && <div className="notice bad" style={{ marginTop: 14 }}>{err.msg}</div>}
+        </div></div>
+      </>
+    );
+  }
+
+  const missing = model?.missing_helpers?.length ? model : null;
+  const recommended = styleFits ? { ...model!.defaults!, ...style!.settings } : model?.defaults;
+  const presets = (styleFits && style!.presets) || model?.presets || fam?.presets || [];
+  const lookChars = chars.filter((c) => (c.look || "").trim());
+  const pickStyle = (key: string) => {
+    const st = key ? opts?.styles[key] : undefined;
+    setP((x) => ({ ...x, style: key, steps: null, cfg: null, sampler: null, scheduler: null, clip_skip: null,
+      ...(st?.presets?.[0] ? { width: st.presets[0].width, height: st.presets[0].height } : {}) }));
+    if (st) {
+      const fitting = mains.find((m) => st.families.includes(m.family) && /janku/i.test(m.name))
+        || mains.find((m) => st.families.includes(m.family) && /illustrious|noob|pony/i.test(m.meta.base_model || ""))
+        || mains.find((m) => st.families.includes(m.family));
+      if (fitting && !st.families.includes(model?.family || "")) setP((x) => ({ ...x, model_id: fitting.id }));
+    }
+  };
+  const chatMb = sys?.llm.state === "ready" ? sys.llm.est_mb : 0;
+  const total = sys?.gpu.available ? (sys.gpu.total_mb || 0) - (sys.safety_mb || 0) : 0;
+  const willSwap = model?.need_mb && chatMb && total && model.need_mb > total - chatMb - Math.max((sys?.gpu.used_mb || 0) - chatMb - (sys?.image.vram_mb || 0), 0);
+
+  return (
+    <>
+      <div className="topbar">
+        <h1>Images</h1>
+        {sys?.image.state === "ready" && !sys.image.busy &&
+          <button className="btn small ghost" onClick={() => api.stopImageEngine().then(refreshSys)} title="Free your GPU">
+            Unload image model</button>}
+      </div>
+      <div className="img-layout">
+        <div className="img-controls">
+          <label className="field"><span>Image model</span>
+            <div className="row">
+              <select value={p.model_id} onChange={(e) => { const m = mains.find((x) => x.id === e.target.value); if (m) choose(m); }} style={{ width: "100%" }}>
+                {mains.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.family_label})</option>)}
+              </select>
+              <button className="icon-btn" title="Get more models" onClick={() => go("models", "get-image")}><IconPlus /></button>
+            </div>
+          </label>
+          {model && (
+            <div className="hint" style={{ marginTop: -8, marginBottom: 12 }}>
+              {model.family_label}{model.meta.base_model ? ` · ${model.meta.base_model}` : ""}{model.need_mb ? ` · needs about ${fmtGB(model.need_mb)} VRAM` : ""}
+              {willSwap ? " · your chat model will rest while it draws" : ""}
+            </div>
+          )}
+          {model && !model.supported && <div className="notice warn" style={{ marginBottom: 12 }}>Burrow couldn't tell what kind of model this is. Set its type in Models → My image models.</div>}
+          {missing && <HelpersNotice model={missing} onStarted={() => go("models", "images")} />}
+
+          {opts && Object.keys(opts.styles).length > 0 && (
+            <div className="field"><span className="lbl">Style</span>
+              <div className="row wrap" style={{ gap: 6 }}>
+                <button className={"btn small" + (!p.style ? " primary" : "")} onClick={() => pickStyle("")}>Standard</button>
+                {Object.entries(opts.styles).map(([k, st]) => (
+                  <button key={k} className={"btn small" + (p.style === k ? " primary" : "")} onClick={() => pickStyle(k)}>{st.label}</button>
+                ))}
+              </div>
+              {style && <div className="hint" style={{ marginTop: 6 }}>{style.about}</div>}
+              {style && !styleFits && <StyleModelNotice style={style} onStarted={() => go("models", "images")} />}
+            </div>
+          )}
+          {style?.people?.length ? (
+            <div className="field"><span className="lbl">Who's in it</span>
+              <div className="row wrap" style={{ gap: 6 }}>
+                {style.people.map((w) => <button key={w} className={"btn small" + (p.people === w ? " primary" : "")}
+                  onClick={() => setP({ ...p, people: p.people === w ? "" : w })}>{w}</button>)}
+              </div></div>
+          ) : null}
+          <div className="field"><span className="lbl">Characters (their saved look is added word for word)</span>
+            {lookChars.length === 0
+              ? <div className="hint">Give a character an "Appearance for pictures" line in <a href="#/characters">Characters</a> and it shows up here.</div>
+              : <div className="row wrap" style={{ gap: 6 }}>
+                {lookChars.map((c) => {
+                  const on = (p.character_ids || []).includes(c.id);
+                  return <button key={c.id} className={"btn small" + (on ? " primary" : "")} title={c.look}
+                    onClick={() => setP({ ...p, character_ids: on ? (p.character_ids || []).filter((x) => x !== c.id)
+                      : [...(p.character_ids || []), c.id].slice(-3) })}>{c.avatar} {c.name}</button>;
+                })}
+              </div>}
+          </div>
+
+          <label className="field"><span>Describe the picture</span>
+            <textarea rows={4} value={p.prompt} onChange={(e) => setP({ ...p, prompt: e.target.value })}
+              placeholder={style?.example || "A cozy fox reading in a candle-lit library, detailed, warm light"} /></label>
+          {style && <div className="hint" style={{ marginTop: -8, marginBottom: 12 }}>Added in front automatically: {style.prefix}</div>}
+          {(!fam || fam.negative) && (
+            <label className="field"><span>Things to avoid (optional)</span>
+              <textarea rows={2} value={p.negative} onChange={(e) => setP({ ...p, negative: e.target.value })}
+                placeholder={style ? "Leave empty to use the style's list: " + style.negative : "blurry, extra fingers, watermark, text"} />
+              {style?.adult_only && <span className="hint" style={{ display: "block", marginTop: 4 }}>Adults only: "child, loli, shota, underage" are always avoided in this style.</span>}
+              {style?.tamer_tag && <label className="toggle hint" style={{ marginTop: 4 }}>
+                <input type="checkbox" checked={!!p.tamer} onChange={(e) => setP({ ...p, tamer: e.target.checked })} /> Keep it tamer</label>}
+            </label>
+          )}
+
+          <LoraStack loras={loras} picks={p.loras} family={model?.family} onChange={(l) => setP({ ...p, loras: l })}
+            onWord={(w) => setP({ ...p, prompt: p.prompt.includes(w) ? p.prompt : (p.prompt ? p.prompt.replace(/[,\s]*$/, ", ") : "") + w })}
+            onGet={() => go("models", "get-image")} />
+
+          <div className="field"><span className="lbl">Size</span>
+            <div className="row wrap" style={{ gap: 6 }}>
+              {presets.map((s) => (
+                <button key={s.label} className={"btn small" + (p.width === s.width && p.height === s.height ? " primary" : "")}
+                  onClick={() => setP({ ...p, width: s.width, height: s.height })}>{s.label}</button>
+              ))}
+              <span className="hint">{p.width}×{p.height}</span>
+            </div></div>
+
+          <div className="field"><span className="lbl">How many</span>
+            <div className="row" style={{ gap: 6 }}>
+              {[1, 2, 3, 4].map((n) => <button key={n} className={"btn small" + (p.batch === n ? " primary" : "")} onClick={() => setP({ ...p, batch: n })}>{n}</button>)}
+            </div></div>
+
+          <StartPicture name={p.init_image ?? null} denoise={p.denoise ?? 0.6}
+            onChange={(init_image, denoise) => setP({ ...p, init_image, denoise })} />
+
+          <details className="advanced">
+            <summary>Advanced</summary>
+            <div className="adv-grid">
+              <label><span>Steps</span><input type="number" min={1} max={150} value={p.steps ?? recommended?.steps ?? 20}
+                onChange={(e) => setP({ ...p, steps: +e.target.value || null })} /></label>
+              <label title="How strictly it follows your description"><span>Guidance (CFG)</span>
+                <input type="number" min={0} max={30} step={0.5} value={p.cfg ?? recommended?.cfg ?? 6}
+                  onChange={(e) => setP({ ...p, cfg: e.target.value === "" ? null : +e.target.value })} /></label>
+              <label><span>Sampler</span><select value={p.sampler ?? recommended?.sampler ?? "euler"} onChange={(e) => setP({ ...p, sampler: e.target.value })}>
+                {(opts?.samplers || []).map((s) => <option key={s}>{s}</option>)}</select></label>
+              <label><span>Scheduler</span><select value={p.scheduler ?? recommended?.scheduler ?? "normal"} onChange={(e) => setP({ ...p, scheduler: e.target.value })}>
+                {(opts?.schedulers || []).map((s) => <option key={s}>{s}</option>)}</select></label>
+              <label><span>Width</span><input type="number" step={64} min={256} max={2048} value={p.width} onChange={(e) => setP({ ...p, width: +e.target.value })} /></label>
+              <label><span>Height</span><input type="number" step={64} min={256} max={2048} value={p.height} onChange={(e) => setP({ ...p, height: +e.target.value })} /></label>
+              <label title="-1 means a new random picture every time"><span>Seed</span>
+                <input type="number" min={-1} value={p.seed} onChange={(e) => setP({ ...p, seed: Math.max(-1, Math.floor(+e.target.value)) })} /></label>
+              <div className="row" style={{ alignItems: "flex-end", gap: 6 }}>
+                <button className="btn small" onClick={() => setP({ ...p, seed: -1 })}>Random</button>
+                {lastSeed != null && <button className="btn small" onClick={() => setP({ ...p, seed: lastSeed })} title="Keep the same picture and tweak it">Last</button>}
+              </div>
+              {(model?.family === "sd15" || model?.family === "sdxl") &&
+                <label title="Pony and Illustrious models like 2"><span>CLIP skip</span>
+                  <input type="number" min={1} max={12} value={p.clip_skip ?? recommended?.clip_skip ?? 1} onChange={(e) => setP({ ...p, clip_skip: +e.target.value })} /></label>}
+              {model?.family === "flux" && model.meta.variant !== "schnell" &&
+                <label><span>Flux guidance</span><input type="number" step={0.1} min={0} max={30} value={p.guidance ?? recommended?.guidance ?? 3.5} onChange={(e) => setP({ ...p, guidance: +e.target.value })} /></label>}
+              {model?.family === "zimage" &&
+                <label><span>Shift</span><input type="number" step={0.1} min={0} max={20} value={p.shift ?? recommended?.shift ?? 3} onChange={(e) => setP({ ...p, shift: +e.target.value })} /></label>}
+            </div>
+            <button className="btn small ghost" onClick={() => model && choose(model)}><IconRefresh /> Back to recommended settings</button>
+          </details>
+
+          {err && <ErrorNotice err={err} sys={sys} onRetry={() => generate()} onHelpers={() => go("models", "images")} refreshSys={refreshSys} />}
+          <button className="btn primary big" disabled={!model || !!missing} onClick={() => generate()}>
+            <IconImage /> {active ? "Add to queue" : "Make picture"}{p.batch > 1 ? "s" : ""}</button>
+          <div className="hint" style={{ textAlign: "center" }}>Ctrl + Enter also works</div>
+        </div>
+
+        <div className="img-results">
+          {jobs.filter((j) => j.state !== "done").map((j) => (
+            <JobCard key={j.id} job={j} sys={sys} refreshSys={refreshSys} onRetry={() => generate(j.params)}
+              onClear={() => api.clearImageJob(j.id).then(() => setJobs((js) => js.filter((x) => x.id !== j.id)))} />
+          ))}
+          <div className="row" style={{ marginBottom: 12 }}>
+            <h2 className="grow" style={{ margin: 0 }}>Your pictures</h2>
+            <div className="tabs" style={{ margin: 0, border: 0 }}>
+              <button className={!favs ? "on" : ""} onClick={() => setFavs(false)}>All</button>
+              <button className={favs ? "on" : ""} onClick={() => setFavs(true)}>★ Favorites</button>
+            </div>
+          </div>
+          {gallery.length === 0
+            ? <div className="empty" style={{ padding: 40 }}>{favs ? "No favorites yet. Click ★ on a picture you love." : "Pictures you make show up here."}</div>
+            : <div className="gallery">
+              {gallery.map((g) => (
+                <button key={g.id} className="thumb" onClick={() => setOpen(g)} title={g.prompt}>
+                  <img src={imageUrl(g.id)} alt={g.prompt} loading="lazy" style={{ aspectRatio: `${g.width} / ${g.height}` }} />
+                  {g.favorite && <span className="fav">★</span>}
+                </button>
+              ))}
+            </div>}
+          {gallery.length >= 120 && <div style={{ textAlign: "center", marginTop: 14 }}>
+            <button className="btn small" onClick={() => api.gallery(favs, gallery[gallery.length - 1].created_at)
+              .then((more) => setGallery((g) => [...g, ...more]))}>Show older</button></div>}
+        </div>
+      </div>
+      {open && <Lightbox img={open} onClose={() => setOpen(null)}
+        onChange={(g) => { setOpen(g); setGallery((all) => all.map((x) => x.id === g.id ? g : x)); }}
+        onDelete={() => { api.deleteImage(open.id).then(() => { setOpen(null); reloadGallery(); }); }}
+        onReuse={() => {
+          const q = open.params;
+          setP((x) => ({
+            ...x, model_id: mains.some((m) => m.id === q.model_id) ? q.model_id : x.model_id,
+            prompt: q.user_prompt ?? q.prompt ?? open.prompt, negative: q.user_negative ?? q.negative ?? "",
+            style: q.style ?? "", character_ids: q.character_ids ?? [], people: q.people ?? "", tamer: !!q.tamer, width: q.width ?? open.width, height: q.height ?? open.height, seed: q.seed ?? -1,
+            steps: q.steps ?? null, cfg: q.cfg ?? null, sampler: q.sampler ?? null, scheduler: q.scheduler ?? null,
+            clip_skip: q.clip_skip ?? null, guidance: q.guidance ?? null, shift: q.shift ?? null,
+            loras: (q.loras || []).filter((l: any) => loras.some((m) => m.id === l.id))
+              .map((l: any) => ({ id: l.id, strength: l.strength, enabled: true })),
+          }));
+          setOpen(null);
+        }}
+        onStart={async () => { const r = await api.galleryAsStart(open.id); setP((x) => ({ ...x, init_image: r.name })); setOpen(null); }} />}
+    </>
+  );
+}
+
+function StyleModelNotice({ style, onStarted }: { style: ImageStyle; onStarted: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [e, setE] = useState("");
+  const rec = style.recommended;
+  return (
+    <div className="notice warn" style={{ marginTop: 8 }}>
+      This style needs an {style.families.map((f) => f.toUpperCase()).join(" / ")} model (Illustrious, NoobAI or Pony work best).
+      {rec && <div className="row" style={{ marginTop: 8 }}>
+        <button className="btn small primary" disabled={busy} onClick={async () => {
+          setBusy(true); setE("");
+          try { await api.downloadCivitaiModel(rec.civitai_model); onStarted(); } catch (x) { setE((x as Error).message); setBusy(false); }
+        }}><IconDownload /> Get {rec.name} ({rec.size_gb} GB)</button></div>}
+      {e && <div style={{ marginTop: 6 }}>{e}</div>}
+    </div>
+  );
+}
+
+function HelpersNotice({ model, onStarted }: { model: ImageModel; onStarted: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [e, setE] = useState("");
+  return (
+    <div className="notice warn" style={{ marginBottom: 12 }}>
+      {model.name} needs some helper files first: {model.helper_labels?.join(", ")}. They're downloaded once and shared by
+      every model of this type.
+      <div className="row" style={{ marginTop: 8 }}>
+        <button className="btn small primary" disabled={busy} onClick={async () => {
+          setBusy(true); setE("");
+          try { await api.downloadHelpers(model.missing_helpers || []); onStarted(); } catch (x) { setE((x as Error).message); setBusy(false); }
+        }}><IconDownload /> Download helper files</button>
+      </div>
+      {e && <div style={{ marginTop: 6 }}>{e}</div>}
+    </div>
+  );
+}
+
+function LoraStack({ loras, picks, family, onChange, onWord, onGet }: {
+  loras: ImageModel[]; picks: LoraPick[]; family?: string; onChange: (l: LoraPick[]) => void;
+  onWord: (w: string) => void; onGet: () => void;
+}) {
+  const shown = picks.filter((x) => loras.some((l) => l.id === x.id));
+  const free = loras.filter((l) => !shown.some((x) => x.id === l.id));
+  const set = (i: number, patch: Partial<LoraPick>) => onChange(shown.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <div className="field"><span className="lbl">LoRAs (styles and characters)</span>
+      {shown.map((pick, i) => {
+        const l = loras.find((m) => m.id === pick.id)!;
+        const mismatch = family && l.family && l.family !== family;
+        return (
+          <div key={pick.id} className={"lora" + (pick.enabled ? "" : " off")}>
+            <div className="row">
+              <input type="checkbox" checked={pick.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} title="Turn on or off" />
+              <span className="grow title" title={l.name}>{l.name}</span>
+              <span className="hint">{pick.strength.toFixed(2)}</span>
+              <button className="icon-btn" title="Remove" onClick={() => onChange(shown.filter((_, j) => j !== i))}><IconX /></button>
+            </div>
+            <input type="range" min={-1} max={2} step={0.05} value={pick.strength} onChange={(e) => set(i, { strength: +e.target.value })} style={{ width: "100%" }} />
+            {mismatch && <div className="hint" style={{ color: "var(--warn)" }}>Made for {l.family_label} models, so it may not work with this one.</div>}
+            {!!l.meta.trained_words?.length && <div className="row wrap" style={{ gap: 4 }}>
+              {l.meta.trained_words.slice(0, 6).map((w) => <button key={w} className="chip" onClick={() => onWord(w)} title="Add to the description">+ {w}</button>)}
+            </div>}
+          </div>
+        );
+      })}
+      {loras.length === 0
+        ? <button className="btn small" onClick={onGet}><IconPlus /> Get LoRAs</button>
+        : free.length > 0 && (
+          <select value="" onChange={(e) => e.target.value && onChange([...shown, { id: e.target.value, strength: 0.8, enabled: true }])}>
+            <option value="">+ Add a LoRA…</option>
+            {free.map((l) => <option key={l.id} value={l.id}>{l.name}{family && l.family && l.family !== family ? " (other model type)" : ""}</option>)}
+          </select>
+        )}
+    </div>
+  );
+}
+
+function StartPicture({ name, denoise, onChange }: { name: string | null; denoise: number; onChange: (n: string | null, d: number) => void }) {
+  const [err, setErr] = useState("");
+  const [drag, setDrag] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const take = (f?: File) => {
+    if (!f) return;
+    setErr("");
+    const r = new FileReader();
+    r.onload = async () => {
+      try { onChange((await api.uploadStart(String(r.result))).name, denoise); } catch (e) { setErr((e as Error).message); }
+    };
+    r.readAsDataURL(f);
+  };
+  return (
+    <div className="field"><span className="lbl">Start from a picture (optional)</span>
+      {name ? (
+        <div className="row" style={{ alignItems: "flex-start" }}>
+          <img src={inputUrl(name)} alt="" className="start-thumb" />
+          <div className="grow">
+            <div className="hint">How much to change it: {Math.round(denoise * 100)}%</div>
+            <input type="range" min={0.05} max={1} step={0.05} value={denoise} onChange={(e) => onChange(name, +e.target.value)} style={{ width: "100%" }} />
+            <div className="hint">Low keeps it close to the original, high only borrows the layout.</div>
+            <button className="btn small ghost" onClick={() => onChange(null, denoise)}><IconX /> Remove</button>
+          </div>
+        </div>
+      ) : (
+        <div className={"dropzone" + (drag ? " on" : "")} onClick={() => file.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); take(e.dataTransfer.files[0]); }}>
+          Drop a picture here or click to choose one
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => take(e.target.files?.[0])} />
+        </div>
+      )}
+      {err && <div className="notice bad" style={{ marginTop: 6 }}>{err}</div>}
+    </div>
+  );
+}
+
+function ErrorNotice({ err, sys, onRetry, onHelpers, refreshSys }: {
+  err: { msg: string; code?: string; details?: any }; sys: SystemInfo | null; onRetry: () => void; onHelpers: () => void;
+  refreshSys: () => void;
+}) {
+  return (
+    <div className="notice bad" style={{ marginBottom: 10 }}>
+      {err.msg}
+      {err.code === "needs_room" && sys?.llm.state === "ready" &&
+        <div style={{ marginTop: 8 }}><button className="btn small" onClick={async () => { await api.unload(); refreshSys(); onRetry(); }}>
+          Unload the chat model and try again</button></div>}
+      {err.code === "missing_helpers" && <div style={{ marginTop: 8 }}><button className="btn small" onClick={async () => {
+        await api.downloadHelpers(err.details?.helpers || []); onHelpers();
+      }}><IconDownload /> Download helper files</button></div>}
+    </div>
+  );
+}
+
+function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
+  job: ImageJob; sys: SystemInfo | null; refreshSys: () => void; onRetry: () => void; onClear: () => void;
+}) {
+  const live = ["queued", "preparing", "running"].includes(job.state);
+  const pct = job.steps ? (job.step / job.steps) * 100 : 0;
+  return (
+    <div className="job card">
+      <div className="row">
+        {job.has_preview && live
+          ? <img className="job-preview" src={`/api/images/jobs/${job.id}/preview?n=${job.preview_n ?? 0}`} alt="" />
+          : <div className="job-preview empty-prev">{live ? <span className="spinner" /> : job.state === "error" ? "!" : "–"}</div>}
+        <div className="grow">
+          <div className="title" title={job.params.prompt}>{job.params.prompt.slice(0, 90)}{job.params.prompt.length > 90 ? "…" : ""}</div>
+          <div className="sub">{job.model_name} · {job.batch > 1 ? `${job.batch} pictures · ` : ""}{job.status}</div>
+          {live && <div className="progress" style={{ marginTop: 8 }}><div style={{ width: `${job.state === "running" ? pct : 3}%` }} /></div>}
+        </div>
+        {live ? <button className="btn small" onClick={() => api.cancelImage(job.id)}><IconStop /> Cancel</button>
+          : <button className="icon-btn" title="Hide" onClick={onClear}><IconX /></button>}
+      </div>
+      {job.state === "error" && (
+        <div className="notice bad" style={{ marginTop: 10 }}>{job.error}
+          <div className="row wrap" style={{ marginTop: 8 }}>
+            {job.code === "needs_room" && sys?.llm.state === "ready" &&
+              <button className="btn small" onClick={async () => { await api.unload(); refreshSys(); onRetry(); onClear(); }}>
+                Unload the chat model and try again</button>}
+            {job.code !== "needs_room" && <button className="btn small" onClick={() => { onRetry(); onClear(); }}>Try again</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart }: {
+  img: GalleryImage; onClose: () => void; onChange: (g: GalleryImage) => void; onDelete: () => void;
+  onReuse: () => void; onStart: () => void;
+}) {
+  const q = img.params || {};
+  const [sure, setSure] = useState(false);
+  return (
+    <Modal title="Picture" onClose={onClose}>
+      <div className="stack">
+        <img src={imageUrl(img.id)} alt={img.prompt} className="lightbox-img" />
+        <div className="row wrap" style={{ gap: 6 }}>
+          <button className="btn small" onClick={() => api.favoriteImage(img.id, !img.favorite).then(onChange)}>{img.favorite ? "★ Favorite" : "☆ Favorite"}</button>
+          <a className="btn small" href={imageUrl(img.id)} download={img.file}><IconDownload /> Save to PC</a>
+          <button className="btn small" onClick={onReuse} title="Put this picture's settings back in the form">Use these settings</button>
+          <button className="btn small" onClick={onStart} title="Make new versions of this picture">Use as starting picture</button>
+          <span className="grow" />
+          {sure ? <button className="btn small danger" onClick={onDelete}>Really delete</button>
+            : <button className="icon-btn" title="Delete" onClick={() => setSure(true)}><IconTrash /></button>}
+        </div>
+        <div className="muted" style={{ whiteSpace: "pre-wrap" }}>{img.prompt}</div>
+        <div className="hint">
+          {[q.model_name, `${img.width}×${img.height}`, q.seed != null && `seed ${q.seed}`, q.steps && `${q.steps} steps`,
+            q.cfg != null && `CFG ${q.cfg}`, q.sampler, q.init_image && `changed ${Math.round((q.denoise ?? 0.6) * 100)}% from a picture`,
+            ...(q.loras || []).map((l: any) => `${l.name} ${l.strength}`), new Date(img.created_at * 1000).toLocaleString()]
+            .filter(Boolean).join(" · ")}
+        </div>
+      </div>
+    </Modal>
+  );
+}

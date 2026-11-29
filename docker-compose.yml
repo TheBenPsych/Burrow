@@ -11,7 +11,7 @@ services:
     ports:
       - "127.0.0.1:7700:7700"   # only this PC can open Burrow
     labels:
-      burrow.layout: "2"        # Start Burrow.bat rebuilds if the running copy is older than this
+      burrow.layout: "3"        # Start Burrow.bat rebuilds if the running copy is older than this
     volumes:
       - burrow-data:/data       # chats, characters, settings
       - burrow-models:/models   # downloaded models (kept inside Docker for fast loading)

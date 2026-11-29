@@ -1,0 +1,278 @@
+{
+  "_about": "Burrow's image recipes. Add a new model type, helper file or style here: no code needed for most. You can also drop extra *.json files with the same layout into /data/recipes to add or override entries.",
+  "version": 1,
+  "helpers": {
+    "clip_l": {
+      "kind": "text_encoder",
+      "file": "clip_l.safetensors",
+      "label": "CLIP-L text encoder",
+      "repo": "comfyanonymous/flux_text_encoders",
+      "path": "clip_l.safetensors",
+      "size_mb": 235
+    },
+    "t5xxl": {
+      "kind": "text_encoder",
+      "file": "t5xxl_fp8_e4m3fn.safetensors",
+      "label": "T5-XXL text encoder (fp8)",
+      "repo": "comfyanonymous/flux_text_encoders",
+      "path": "t5xxl_fp8_e4m3fn.safetensors",
+      "size_mb": 4680
+    },
+    "qwen3_4b": {
+      "kind": "text_encoder",
+      "file": "qwen_3_4b.safetensors",
+      "label": "Qwen3-4B text encoder",
+      "repo": "Comfy-Org/z_image_turbo",
+      "path": "split_files/text_encoders/qwen_3_4b.safetensors",
+      "size_mb": 7670
+    },
+    "ae": {
+      "kind": "vae",
+      "file": "ae.safetensors",
+      "label": "Flux-style VAE",
+      "repo": "Comfy-Org/z_image_turbo",
+      "path": "split_files/vae/ae.safetensors",
+      "size_mb": 320
+    }
+  },
+  "families": {
+    "sd15": {
+      "label": "SD 1.5",
+      "base": 512,
+      "latent": "sd",
+      "negative": true,
+      "defaults": {
+        "steps": 25,
+        "cfg": 7.0,
+        "sampler": "dpmpp_2m",
+        "scheduler": "karras",
+        "clip_skip": 1
+      },
+      "helpers": [],
+      "act_mb_per_mp": 1400,
+      "min_vram_mb": 2500,
+      "text_encoder_loader": null,
+      "clip_skip": true,
+      "guidance_node": false,
+      "model_sampling": null,
+      "base_model_names": [
+        "sd 1.5",
+        "sd 1.4",
+        "sd 1.5 lcm",
+        "sd 1.5 hyper"
+      ],
+      "clip_type": null
+    },
+    "sdxl": {
+      "label": "SDXL",
+      "base": 1024,
+      "latent": "sd",
+      "negative": true,
+      "defaults": {
+        "steps": 28,
+        "cfg": 6.0,
+        "sampler": "dpmpp_2m",
+        "scheduler": "karras",
+        "clip_skip": 1
+      },
+      "helpers": [],
+      "act_mb_per_mp": 1300,
+      "min_vram_mb": 4500,
+      "text_encoder_loader": null,
+      "clip_skip": true,
+      "guidance_node": false,
+      "model_sampling": null,
+      "base_model_names": [
+        "sdxl 1.0",
+        "sdxl 0.9",
+        "sdxl lightning",
+        "sdxl turbo",
+        "sdxl hyper",
+        "pony",
+        "illustrious",
+        "noobai"
+      ],
+      "variants_by_base_model": {
+        "illustrious|pony|noobai|noob": {
+          "sampler": "euler_ancestral",
+          "scheduler": "normal",
+          "cfg": 5.5,
+          "clip_skip": 2
+        }
+      },
+      "clip_type": null
+    },
+    "flux": {
+      "label": "Flux.1",
+      "base": 1024,
+      "latent": "sd3",
+      "negative": false,
+      "defaults": {
+        "steps": 20,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "guidance": 3.5
+      },
+      "helpers": [
+        "clip_l",
+        "t5xxl",
+        "ae"
+      ],
+      "clip_type": "flux",
+      "act_mb_per_mp": 1900,
+      "min_vram_mb": 7000,
+      "text_encoder_loader": "dual",
+      "clip_skip": false,
+      "guidance_node": true,
+      "model_sampling": null,
+      "base_model_names": [
+        "flux.1 d",
+        "flux.1 s",
+        "flux.1 krea"
+      ],
+      "variants": {
+        "schnell": {
+          "steps": 4
+        }
+      }
+    },
+    "chroma": {
+      "label": "Chroma",
+      "base": 1024,
+      "latent": "sd3",
+      "negative": true,
+      "defaults": {
+        "steps": 26,
+        "cfg": 4.0,
+        "sampler": "euler",
+        "scheduler": "simple"
+      },
+      "helpers": [
+        "t5xxl",
+        "ae"
+      ],
+      "clip_type": "chroma",
+      "act_mb_per_mp": 1900,
+      "min_vram_mb": 7000,
+      "text_encoder_loader": "single",
+      "clip_skip": false,
+      "guidance_node": false,
+      "model_sampling": null,
+      "base_model_names": [
+        "chroma"
+      ]
+    },
+    "zimage": {
+      "label": "Z-Image",
+      "base": 1024,
+      "latent": "sd3",
+      "negative": false,
+      "defaults": {
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler": "res_multistep",
+        "scheduler": "simple",
+        "shift": 3.0
+      },
+      "helpers": [
+        "qwen3_4b",
+        "ae"
+      ],
+      "clip_type": "lumina2",
+      "act_mb_per_mp": 1600,
+      "min_vram_mb": 6000,
+      "text_encoder_loader": "single",
+      "clip_skip": false,
+      "guidance_node": false,
+      "model_sampling": {
+        "node": "ModelSamplingAuraFlow",
+        "setting": "shift"
+      },
+      "base_model_names": [
+        "zimageturbo",
+        "z-image turbo",
+        "zimage"
+      ]
+    }
+  },
+  "styles": {
+    "anime": {
+      "label": "Anime (Illustrious / NoobAI)",
+      "about": "Booru-style tags, not sentences: quality tags, number of people, characters, action, setting, lighting. Keep it under about 40 tags.",
+      "families": [
+        "sdxl"
+      ],
+      "prefix": "masterpiece, best quality, amazing quality, very aesthetic, anime coloring",
+      "negative": "child, loli, shota, underage, old, elderly, old man, middle-aged, aged up, wrinkles, stubble, facial hair, realistic, photorealistic, 3d, bad anatomy, bad hands, extra fingers, extra limbs, text, watermark",
+      "settings": {
+        "sampler": "euler_ancestral",
+        "scheduler": "normal",
+        "steps": 28,
+        "cfg": 5.0,
+        "clip_skip": 2
+      },
+      "presets": [
+        {
+          "label": "Portrait (one person)",
+          "width": 832,
+          "height": 1216
+        },
+        {
+          "label": "Wide (two people)",
+          "width": 1216,
+          "height": 832
+        },
+        {
+          "label": "Square",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "people": [
+        "1girl",
+        "1boy",
+        "2people, 1girl, 1boy",
+        "2girls",
+        "2boys"
+      ],
+      "adult_only": true,
+      "tamer_tag": "lazynsfw",
+      "example": "1girl, sitting at a cafe counter, reading a book, cozy cafe, warm morning light",
+      "recommended": {
+        "source": "civitai",
+        "civitai_model": 1277670,
+        "name": "JANKU v7 (Illustrious / NoobAI, NSFW)",
+        "size_gb": 6.5
+      }
+    }
+  },
+  "samplers": [
+    "euler",
+    "euler_ancestral",
+    "dpmpp_2m",
+    "dpmpp_2m_sde",
+    "dpmpp_sde",
+    "dpmpp_3m_sde",
+    "res_multistep",
+    "uni_pc",
+    "ddim",
+    "lcm",
+    "heun"
+  ],
+  "schedulers": [
+    "normal",
+    "karras",
+    "exponential",
+    "sgm_uniform",
+    "simple",
+    "beta",
+    "ddim_uniform"
+  ],
+  "adult_only_negative": [
+    "child",
+    "loli",
+    "shota",
+    "underage"
+  ]
+}

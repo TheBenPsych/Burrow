@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, HubRepo, HubResult, InstalledModel, SystemInfo, api, fmtBytes, fmtGB, fmtNum } from "../api";
+import { Download, HubRepo, HubResult, InstalledModel, ModelUpdate, SystemInfo, api, fmtBytes, fmtGB, fmtNum } from "../api";
+import { ImageBrowse, ImageInstalled } from "./ImageModels";
 import { IconDownload, IconHeart, IconRefresh, IconTrash, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
 
 const QUICK = ["uncensored", "abliterated", "roleplay", "story", "Qwen", "Gemma", "Mistral"];
 
-export function ModelsPage({ sys, refreshSys }: { sys: SystemInfo | null; refreshSys: () => void }) {
-  const [tab, setTab] = useState<"installed" | "get">("installed");
+type Tab = "installed" | "get" | "images" | "get-image";
+
+export function ModelsPage({ sys, refreshSys, section, go }: {
+  sys: SystemInfo | null; refreshSys: () => void; section: string | null; go: (page: string, id?: string) => void;
+}) {
+  const tab: Tab = (["get", "images", "get-image"].includes(section || "") ? section : "installed") as Tab;
+  const setTab = (t: Tab) => go("models", t === "installed" ? undefined : t);
+  const [imageReload, setImageReload] = useState(0);
   const [dls, setDls] = useState<Download[]>([]);
   const [installed, setInstalled] = useState<InstalledModel[] | null>(null);
 
@@ -23,7 +30,7 @@ export function ModelsPage({ sys, refreshSys }: { sys: SystemInfo | null; refres
         if (!alive) return;
         setDls(d);
         const done = d.filter((x) => x.state === "done").length;
-        if (doneCount >= 0 && done !== doneCount) loadInstalled();
+        if (doneCount >= 0 && done !== doneCount) { loadInstalled(); setImageReload((n) => n + 1); }
         doneCount = done;
       } catch { /* ignore */ }
     };
@@ -32,7 +39,10 @@ export function ModelsPage({ sys, refreshSys }: { sys: SystemInfo | null; refres
     return () => { alive = false; clearInterval(t); };
   }, [loadInstalled]);
 
-  useEffect(() => { if (installed && installed.length === 0) setTab("get"); }, [installed?.length]);
+  useEffect(() => {
+    if (installed && installed.length === 0 && tab === "installed") setTab("get");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [installed?.length]);
 
   return (
     <>
@@ -42,12 +52,16 @@ export function ModelsPage({ sys, refreshSys }: { sys: SystemInfo | null; refres
           <Downloads dls={dls} onChange={() => api.downloads().then(setDls)} />
           <div className="tabs">
             <button className={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
-              My models {installed ? `(${installed.length})` : ""}</button>
+              My chat models {installed ? `(${installed.length})` : ""}</button>
             <button className={tab === "get" ? "on" : ""} onClick={() => setTab("get")}>Get chat models</button>
+            <button className={tab === "images" ? "on" : ""} onClick={() => setTab("images")}>My image models</button>
+            <button className={tab === "get-image" ? "on" : ""} onClick={() => setTab("get-image")}>Get image models</button>
           </div>
-          {tab === "installed"
-            ? <Installed models={installed} sys={sys} reload={loadInstalled} refreshSys={refreshSys} onGet={() => setTab("get")} />
-            : <Browse sys={sys} onStarted={() => api.downloads().then(setDls)} />}
+          {tab === "installed" && <Installed models={installed} sys={sys} reload={loadInstalled} refreshSys={refreshSys} onGet={() => setTab("get")}
+            onStarted={() => api.downloads().then(setDls)} />}
+          {tab === "get" && <Browse sys={sys} onStarted={() => api.downloads().then(setDls)} />}
+          {tab === "images" && <ImageInstalled reloadKey={imageReload} onGet={() => setTab("get-image")} onStarted={() => api.downloads().then(setDls)} />}
+          {tab === "get-image" && <ImageBrowse onStarted={() => api.downloads().then(setDls)} />}
         </div>
       </div>
     </>
@@ -92,10 +106,11 @@ function FitBadge({ fit, text, need }: { fit: string; text: string; need: number
     {fit === "fits" ? "✓" : fit === "tight" ? "!" : fit === "too_big" ? "✕" : "?"} {fmtGB(need)} VRAM</span>;
 }
 
-function Installed({ models, sys, reload, refreshSys, onGet }: {
+function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
   models: InstalledModel[] | null; sys: SystemInfo | null; reload: () => void; refreshSys: () => void; onGet: () => void;
+  onStarted: () => void;
 }) {
-  const [updates, setUpdates] = useState<Record<string, { update: boolean; error?: string }> | null>(null);
+  const [updates, setUpdates] = useState<Record<string, ModelUpdate> | null>(null);
   const [checking, setChecking] = useState(false);
   const [confirm, setConfirm] = useState<InstalledModel | null>(null);
   const [busy, setBusy] = useState("");
@@ -135,7 +150,12 @@ function Installed({ models, sys, reload, refreshSys, onGet }: {
                   {m.info.context_length ? ` · up to ${Math.round(m.info.context_length / 1024)}k memory` : ""}</div>
               </div>
               <FitBadge fit={m.fit} text={m.fit_text} need={m.need_mb} />
-              {upd?.update && <span className="badge accent" title="A newer version of this file is on Hugging Face. Delete and re-download to update.">Update available</span>}
+              {upd?.update && <>
+                <span className={"badge " + (upd.fit || "accent")} title="A newer version of this file is on Hugging Face">
+                  Update available{upd.need_mb ? ` · ${fmtGB(upd.need_mb)} VRAM` : ""}{upd.fit === "too_big" ? " · too big now" : ""}</span>
+                <button className="btn small primary" disabled={!!busy} onClick={async () => {
+                  setErr(""); try { await api.updateChatModel(m.id); onStarted(); reload(); refreshSys(); } catch (e) { setErr((e as Error).message); }
+                }}>Update</button></>}
               {upd && !upd.update && !upd.error && <span className="badge">Up to date</span>}
               {loaded ? <span className="badge fits">● Loaded</span>
                 : <button className="btn small" disabled={!!busy} onClick={() => load(m)}>{busy === m.id ? <><span className="spinner" /> Loading…</> : "Load"}</button>}

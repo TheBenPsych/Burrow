@@ -58,6 +58,17 @@ CREATE TABLE IF NOT EXISTS models (
     file_oids TEXT NOT NULL DEFAULT '{}',
     installed_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS images (
+    id TEXT PRIMARY KEY,
+    file TEXT NOT NULL,
+    width INTEGER NOT NULL DEFAULT 0,
+    height INTEGER NOT NULL DEFAULT 0,
+    prompt TEXT NOT NULL DEFAULT '',
+    params TEXT NOT NULL DEFAULT '{}',
+    favorite INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_images_created ON images(created_at);
 """
 
 DEFAULT_CHARACTERS = [
@@ -103,6 +114,12 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(messages)")}
     if "truncated" not in cols:
         conn.execute("ALTER TABLE messages ADD COLUMN truncated INTEGER NOT NULL DEFAULT 0")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(characters)")}
+    if "look" not in cols:  # appearance tags used word for word in pictures
+        conn.execute("ALTER TABLE characters ADD COLUMN look TEXT NOT NULL DEFAULT ''")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(models)")}
+    if "meta" not in cols:
+        conn.execute("ALTER TABLE models ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'")
 
 
 def close() -> None:
@@ -138,10 +155,10 @@ def row(r: sqlite3.Row | None) -> dict[str, Any] | None:
 def _insert_character(conn: sqlite3.Connection, c: dict[str, Any]) -> str:
     cid = new_id()
     conn.execute(
-        "INSERT INTO characters (id, name, avatar, description, system_prompt, greeting, created_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO characters (id, name, avatar, description, system_prompt, greeting, look, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (cid, c["name"], c.get("avatar") or "🙂", c.get("description", ""), c.get("system_prompt", ""),
-         c.get("greeting", ""), time.time()),
+         c.get("greeting", ""), c.get("look", ""), time.time()),
     )
     return cid
 
@@ -163,7 +180,8 @@ def create_character(c: dict[str, Any]) -> dict[str, Any]:
 
 
 def update_character(cid: str, c: dict[str, Any]) -> dict[str, Any] | None:
-    fields = {k: c[k] for k in ("name", "avatar", "description", "system_prompt", "greeting") if k in c}
+    fields = {k: c[k] for k in ("name", "avatar", "description", "system_prompt", "greeting", "look")
+              if k in c}
     if fields:
         with tx() as conn:
             sets = ", ".join(f"{k} = ?" for k in fields)
@@ -321,6 +339,7 @@ def _model(r: sqlite3.Row | None) -> dict[str, Any] | None:
     d = dict(r)
     d["files"] = json.loads(d["files"])
     d["file_oids"] = json.loads(d["file_oids"] or "{}")
+    d["meta"] = json.loads(d.get("meta") or "{}")
     return d
 
 
@@ -341,15 +360,68 @@ def get_model(mid: str) -> dict[str, Any] | None:
 def upsert_model(m: dict[str, Any]) -> None:
     with tx() as conn:
         conn.execute(
-            "INSERT INTO models (id, kind, repo, name, files, size_bytes, file_oids, installed_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO models (id, kind, repo, name, files, size_bytes, file_oids, installed_at, meta)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(id) DO UPDATE SET files = excluded.files, size_bytes = excluded.size_bytes,"
-            " file_oids = excluded.file_oids, installed_at = excluded.installed_at",
+            " file_oids = excluded.file_oids, installed_at = excluded.installed_at, meta = excluded.meta",
             (m["id"], m["kind"], m["repo"], m["name"], json.dumps(m["files"]), m["size_bytes"],
-             json.dumps(m.get("file_oids", {})), time.time()),
+             json.dumps(m.get("file_oids", {})), time.time(), json.dumps(m.get("meta", {}))),
         )
+
+
+def update_model_meta(mid: str, meta: dict[str, Any]) -> None:
+    with tx() as conn:
+        conn.execute("UPDATE models SET meta = ? WHERE id = ?", (json.dumps(meta), mid))
 
 
 def delete_model(mid: str) -> None:
     with tx() as conn:
         conn.execute("DELETE FROM models WHERE id = ?", (mid,))
+
+
+# ---------- gallery ----------
+
+def _image(r: sqlite3.Row | None) -> dict[str, Any] | None:
+    if r is None:
+        return None
+    d = dict(r)
+    d["params"] = json.loads(d["params"] or "{}")
+    d["favorite"] = bool(d["favorite"])
+    return d
+
+
+def add_image(file: str, width: int, height: int, prompt: str, params: dict[str, Any]) -> dict[str, Any]:
+    iid = new_id()
+    with tx() as conn:
+        conn.execute(
+            "INSERT INTO images (id, file, width, height, prompt, params, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (iid, file, width, height, prompt, json.dumps(params), time.time()),
+        )
+        return _image(conn.execute("SELECT * FROM images WHERE id = ?", (iid,)).fetchone())  # type: ignore[return-value]
+
+
+def list_images(limit: int = 200, before: float | None = None, favorites: bool = False) -> list[dict[str, Any]]:
+    q = "SELECT * FROM images WHERE created_at < ?"
+    args: list[Any] = [before or 1e18]
+    if favorites:
+        q += " AND favorite = 1"
+    q += " ORDER BY created_at DESC LIMIT ?"
+    args.append(limit)
+    with tx() as conn:
+        return [_image(r) for r in conn.execute(q, args)]  # type: ignore[misc]
+
+
+def get_image(iid: str) -> dict[str, Any] | None:
+    with tx() as conn:
+        return _image(conn.execute("SELECT * FROM images WHERE id = ?", (iid,)).fetchone())
+
+
+def set_image_favorite(iid: str, fav: bool) -> dict[str, Any] | None:
+    with tx() as conn:
+        conn.execute("UPDATE images SET favorite = ? WHERE id = ?", (int(fav), iid))
+    return get_image(iid)
+
+
+def delete_image(iid: str) -> None:
+    with tx() as conn:
+        conn.execute("DELETE FROM images WHERE id = ?", (iid,))

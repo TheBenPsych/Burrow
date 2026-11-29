@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "Burrow"
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 
 
 def _path(name: str, default: str) -> Path:
@@ -19,6 +19,22 @@ DATA_DIR = _path("BURROW_DATA_DIR", "/data")
 MODELS_DIR = _path("BURROW_MODELS_DIR", "/models")
 LLM_DIR = MODELS_DIR / "llm"
 LLM_DIR.mkdir(parents=True, exist_ok=True)
+# Image models live in one folder per kind (the names ComfyUI expects).
+IMAGE_DIR = MODELS_DIR / "image"
+IMAGE_KINDS = ("checkpoint", "diffusion_model", "lora", "vae", "text_encoder")
+KIND_DIRS = {"checkpoint": "checkpoints", "diffusion_model": "diffusion_models", "lora": "loras",
+             "vae": "vae", "text_encoder": "text_encoders"}
+for _d in KIND_DIRS.values():
+    (IMAGE_DIR / _d).mkdir(parents=True, exist_ok=True)
+
+
+def kind_dir(kind: str) -> Path:
+    """Folder that holds models of this kind (chat models are in models/llm)."""
+    return LLM_DIR if kind == "llm" else IMAGE_DIR / KIND_DIRS[kind]
+
+
+GALLERY_DIR = _path("BURROW_GALLERY_DIR", str(DATA_DIR / "images"))
+COMFY_WORK_DIR = DATA_DIR / "comfy"   # ComfyUI's input/output/temp/user folders
 LOG_DIR = DATA_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -28,6 +44,14 @@ STATIC_DIR = Path(os.environ.get("BURROW_STATIC_DIR", Path(__file__).parent / "s
 LLAMA_SERVER_BIN = os.environ.get("LLAMA_SERVER_BIN", "/app/llama-server")
 LLAMA_PORT = int(os.environ.get("BURROW_LLAMA_PORT", "8081"))
 
+# The image engine (ComfyUI) is started by Burrow only when you make a picture.
+COMFY_DIR = Path(os.environ.get("BURROW_COMFY_DIR", "/opt/comfyui"))
+COMFY_PYTHON = os.environ.get("BURROW_COMFY_PYTHON", "/opt/comfy-venv/bin/python")
+COMFY_PORT = int(os.environ.get("BURROW_COMFY_PORT", "8188"))
+# Tests point this at a fake ComfyUI script; normally it is ComfyUI's main.py.
+COMFY_MAIN = os.environ.get("BURROW_COMFY_MAIN", str(COMFY_DIR / "main.py"))
+
+CIVITAI_ENDPOINT = os.environ.get("BURROW_CIVITAI_ENDPOINT", "https://civitai.com").rstrip("/")
 HF_ENDPOINT = os.environ.get("BURROW_HF_ENDPOINT", "https://huggingface.co").rstrip("/")
 
 # VRAM kept free for Windows, the desktop and the browser, so the PC never locks up.

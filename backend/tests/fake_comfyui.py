@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""A pretend ComfyUI for tests: same API shape, checks every workflow strictly, "draws" a tiny PNG."""
+import argparse
+import json
+import struct
+import threading
+import time
+import zlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+# Required inputs of the real ComfyUI 0.46 nodes Burrow uses (from nodes.py / comfy_extras).
+NODES = {
+    "CheckpointLoaderSimple": {"ckpt_name"},
+    "UNETLoader": {"unet_name", "weight_dtype"},
+    "DualCLIPLoader": {"clip_name1", "clip_name2", "type"},
+    "CLIPLoader": {"clip_name", "type"},
+    "VAELoader": {"vae_name"},
+    "LoraLoader": {"model", "clip", "lora_name", "strength_model", "strength_clip"},
+    "CLIPSetLastLayer": {"clip", "stop_at_clip_layer"},
+    "ModelSamplingAuraFlow": {"model", "shift"},
+    "CLIPTextEncode": {"text", "clip"},
+    "FluxGuidance": {"conditioning", "guidance"},
+    "EmptyLatentImage": {"width", "height", "batch_size"},
+    "EmptySD3LatentImage": {"width", "height", "batch_size"},
+    "LoadImage": {"image"},
+    "ImageScale": {"image", "upscale_method", "width", "height", "crop"},
+    "VAEEncode": {"pixels", "vae"},
+    "RepeatLatentBatch": {"samples", "amount"},
+    "KSampler": {"model", "seed", "steps", "cfg", "sampler_name", "scheduler", "positive", "negative",
+                 "latent_image", "denoise"},
+    "VAEDecode": {"samples", "vae"},
+    "SaveImage": {"images", "filename_prefix"},
+}
+FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "clip_name": "text_encoders",
+           "clip_name1": "text_encoders", "clip_name2": "text_encoders", "vae_name": "vae", "lora_name": "loras"}
+CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion"}}
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--port", type=int, default=8188)
+ap.add_argument("--listen", default="127.0.0.1")
+ap.add_argument("--extra-model-paths-config")
+ap.add_argument("--output-directory")
+ap.add_argument("--input-directory")
+ap.add_argument("--temp-directory")
+ap.add_argument("--user-directory")
+ap.add_argument("--reserve-vram")
+ap.add_argument("--preview-method")
+ap.add_argument("--disable-auto-launch", action="store_true")
+ap.add_argument("--disable-partner-nodes", action="store_true")
+args = ap.parse_args()
+
+base = None
+for line in Path(args.extra_model_paths_config).read_text().splitlines():
+    if line.strip().startswith("base_path:"):
+        base = Path(line.split(":", 1)[1].strip())
+OUT = Path(args.output_directory)
+INP = Path(args.input_directory)
+history: dict = {}
+interrupted: set = set()
+
+
+def png(w, h):
+    raw = b"".join(b"\0" + b"\x80\x40\x20" * w for _ in range(h))
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def validate(prompt):
+    errors = []
+    for nid, node in prompt.items():
+        cls, inputs = node.get("class_type"), node.get("inputs", {})
+        if cls not in NODES:
+            errors.append(f"{nid}: unknown node {cls}")
+            continue
+        if set(inputs) != NODES[cls]:
+            errors.append(f"{nid}: {cls} inputs {sorted(inputs)} != {sorted(NODES[cls])}")
+        for k, v in inputs.items():
+            if isinstance(v, list):
+                if len(v) != 2 or str(v[0]) not in prompt:
+                    errors.append(f"{nid}: bad link {k}={v}")
+            if k in FOLDERS and not (base / FOLDERS[k] / v).exists():
+                errors.append(f"{nid}: {FOLDERS[k]}/{v} not found")
+            if k == "image" and cls == "LoadImage" and not (INP / v).exists():
+                errors.append(f"{nid}: input {v} not found")
+        if cls in CLIP_TYPES and inputs.get("type") not in CLIP_TYPES[cls]:
+            errors.append(f"{nid}: bad clip type {inputs.get('type')}")
+    return errors
+
+
+def run(pid, prompt):
+    time.sleep(0.2)
+    save = next(n for n in prompt.values() if n["class_type"] == "SaveImage")
+    lat = next((n for n in prompt.values() if n["class_type"].startswith("Empty")), None)
+    w, h, b = ((lat["inputs"]["width"], lat["inputs"]["height"], lat["inputs"]["batch_size"]) if lat else (64, 64, 1))
+    text = " ".join(n["inputs"].get("text", "") for n in prompt.values() if n["class_type"] == "CLIPTextEncode")
+    if "TRIGGER_OOM" in text:
+        history[pid] = {"outputs": {}, "status": {"status_str": "error", "completed": False, "messages": [
+            ["execution_error", {"exception_type": "torch.OutOfMemoryError", "exception_message": "CUDA out of memory"}]]}}
+        return
+    for _ in range(10):
+        if pid in interrupted:
+            history[pid] = {"outputs": {}, "status": {"status_str": "error", "completed": False, "messages": []}}
+            return
+        time.sleep(0.03)
+    prefix = save["inputs"]["filename_prefix"]
+    sub, stem = (prefix.rsplit("/", 1) if "/" in prefix else ("", prefix))
+    (OUT / sub).mkdir(parents=True, exist_ok=True)
+    imgs = []
+    for i in range(b):
+        name = f"{stem}_{i:05d}_.png"
+        (OUT / sub / name).write_bytes(png(min(w, 64), min(h, 64)))
+        imgs.append({"filename": name, "subfolder": sub, "type": "output"})
+    (OUT.parent / "last_prompt.json").write_text(json.dumps(prompt))
+    history[pid] = {"outputs": {"9": {"images": imgs}}, "status": {"status_str": "success", "completed": True,
+                                                                   "messages": []}}
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        p = urlparse(self.path).path
+        if p == "/system_stats":
+            return self._json({"devices": [{"name": "fake", "torch_vram_total": 0}]})
+        if p.startswith("/history/"):
+            pid = p.split("/")[-1]
+            return self._json({pid: history[pid]} if pid in history else {})
+        if p == "/object_info/KSampler":
+            return self._json({"KSampler": {"input": {"required": {"sampler_name": [["euler", "dpmpp_2m"]],
+                                                                    "scheduler": [["normal", "karras"]]}}}})
+        self._json({}, 404)
+
+    def do_POST(self):
+        p = urlparse(self.path).path
+        body = self._body()
+        if p == "/prompt":
+            errs = validate(body["prompt"])
+            if errs:
+                return self._json({"error": {"message": "Prompt outputs failed validation"},
+                                   "node_errors": {"x": {"errors": [{"message": e, "details": ""} for e in errs]}}}, 400)
+            pid = body["prompt_id"]
+            threading.Thread(target=run, args=(pid, body["prompt"]), daemon=True).start()
+            return self._json({"prompt_id": pid, "number": 1, "node_errors": {}})
+        if p == "/interrupt":
+            interrupted.add(body.get("prompt_id"))
+            return self._json({})
+        if p in ("/queue", "/free"):
+            return self._json({})
+        self._json({}, 404)
+
+
+ThreadingHTTPServer((args.listen, args.port), H).serve_forever()

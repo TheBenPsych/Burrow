@@ -169,3 +169,94 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
         "ctx": ctx,
         "files": groups,
     }
+
+
+# ---------------- image models (Stage 2) ----------------
+
+DIFFUSERS_DIRS = ("unet/", "text_encoder/", "text_encoder_2/", "text_encoder_3/", "vae/", "transformer/",
+                  "tokenizer/", "tokenizer_2/", "scheduler/", "image_encoder/", "safety_checker/", "feature_extractor/")
+
+
+def guess_family(tags: list[str], name: str = "") -> str:
+    t = " ".join(tags + [name]).lower()
+    if "z-image" in t or "z_image" in t or "zimage" in t:
+        return "zimage"
+    if "chroma" in t:
+        return "chroma"
+    if "flux" in t:
+        return "flux"
+    if "xl" in t or "illustrious" in t or "pony" in t or "noob" in t:
+        return "sdxl"
+    if "stable-diffusion" in t or "sd-1-5" in t or "sd1.5" in t or "sd15" in t:
+        return "sd15"
+    return ""
+
+
+def guess_kind(path: str, tags: list[str]) -> str:
+    low = path.lower()
+    if "lora" in low or ("lora" in tags and "/" not in low):
+        return "lora"
+    if "/vae/" in f"/{low}" or low.split("/")[-1] in ("ae.safetensors",) or "vae" in low.split("/")[-1]:
+        return "vae"
+    if "text_encoder" in low or low.split("/")[-1].startswith(("clip_", "t5", "qwen", "umt5")):
+        return "text_encoder"
+    if "diffusion_model" in low or "unet" in low.split("/")[-1]:
+        return "diffusion_model"
+    return "checkpoint"
+
+
+async def search_images(query: str = "", kind: str = "checkpoint", sort: str = "trending",
+                        limit: int = 40) -> list[dict[str, Any]]:
+    params: dict[str, Any] = {"pipeline_tag": "text-to-image", "limit": limit,
+                              "sort": SORTS.get(sort, "trendingScore"), "direction": -1}
+    if kind == "lora":
+        params["filter"] = "lora"
+    if query.strip():
+        params["search"] = query.strip()
+    try:
+        items = await _get_json("/api/models", params)
+    except HubError:
+        if params["sort"] != "trendingScore":
+            raise
+        params["sort"] = "downloads"
+        items = await _get_json("/api/models", params)
+    out = []
+    for m in items:
+        repo = m.get("id") or m.get("modelId")
+        if not repo:
+            continue
+        tags = m.get("tags") or []
+        out.append({
+            "repo": repo, "author": repo.split("/")[0], "name": repo.split("/")[-1],
+            "downloads": m.get("downloads", 0), "likes": m.get("likes", 0),
+            "updated": m.get("lastModified") or m.get("createdAt"), "gated": bool(m.get("gated")),
+            "family": guess_family(tags, repo),
+            "tags": [t for t in tags if not t.startswith(("region:", "license:", "dataset:", "base_model:"))][:10],
+        })
+    return out
+
+
+async def image_repo_files(repo: str) -> dict[str, Any]:
+    info = await _get_json(f"/api/models/{quote(repo, safe='/')}")
+    tree = await repo_tree(repo)
+    tags = info.get("tags") or []
+    family = guess_family(tags, repo)
+    files = []
+    for item in tree:
+        path = item.get("path", "")
+        if item.get("type") != "file" or not path.endswith(".safetensors"):
+            continue
+        if path.startswith(DIFFUSERS_DIRS) or "/diffusion_pytorch_model" in path or "/model-0000" in path:
+            continue
+        size = (item.get("lfs") or {}).get("size") or item.get("size") or 0
+        files.append({
+            "path": path, "size_bytes": size, "oid": (item.get("lfs") or {}).get("oid") or item.get("oid") or "",
+            "kind": guess_kind(path, tags), "family": guess_family(tags, path) or family,
+        })
+    files.sort(key=lambda f: (f["kind"] != "checkpoint", f["path"]))
+    return {
+        "repo": repo, "gated": bool(info.get("gated")), "family": family,
+        "license": next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), ""),
+        "diffusers_only": not files and any(i.get("path", "").startswith(DIFFUSERS_DIRS) for i in tree),
+        "files": files,
+    }

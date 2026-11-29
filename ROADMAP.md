@@ -6,19 +6,27 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | Stage | What you get | Status |
 | --- | --- | --- |
 | 1 | App shell, chat with history and characters, model download manager, basic freeze protection, one-click updates and shut down | ✅ Done (v0.2.0) |
-| 2 | Image generation (SDXL / Illustrious / Flux-type), image-to-image, LoRA loading with strength sliders, Civitai downloads | ⏭ Next |
-| 3 | Full VRAM manager: automatic swapping between chat and image models, warnings, never freeze | Planned |
+| 2 | Image generation (SDXL / Illustrious / Flux / Chroma / Z-Image), image-to-image, LoRA stacks, Civitai + Hugging Face downloads, Anime style, character looks, model update alerts, **basic automatic swapping** (pulled in early from Stage 3) | ✅ Done (v0.3.0) |
+| 3 | Full VRAM manager: smarter swapping (faster swap-back, keep both when they fit, queue-aware), RAM checks, per-model memory history | ⏭ Next |
 | 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | Planned |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
 | 6 | Simple LoRA training tab for consistent characters | Planned |
 | 7 | Polish: themes, settings (one-click updates already shipped early in v0.2.0) | Planned |
 
-## Stage 2 plan (next)
-- Add a hidden ComfyUI container driven by Burrow's own workflow templates (no node graphs, ever).
-- Images page: prompt, negative prompt, size presets, steps, seed, and an "Advanced" drawer.
-- Model manager gets an **Image models** tab (Hugging Face + Civitai), including LoRAs.
-- LoRA stack with a strength slider per LoRA.
-- Gallery of everything you've made.
+## Stage 3 plan (next)
+- Swap back faster: ask the picture engine to free its memory instead of restarting it, and pre-load the chat
+  model while the last picture saves.
+- Show a live "what's on the graphics card" panel (chat model, image model, LoRAs) with one-click unload.
+- Check system RAM too (Docker/WSL gets half your RAM by default) and warn before big Flux-class models.
+- Learn real VRAM use per model after the first run, instead of estimates.
+- GGUF image models (Flux / Z-Image in 6-8 GB) so a 12B chat model and pictures fit side by side.
+
+## Notes for Stage 6 (LoRA training), from Ben's earlier setup
+- First LoRA: **Daichi** (trigger word `daichi_cafe`), use at strength 0.8 (0.6 if it looks stiff).
+- Settings that were planned: SDXL base (JANKU v7), network rank 16 / alpha 8, learning rate 0.00007, batch 2 with
+  gradient accumulation 2, 1500 steps for 15-25 images, resolutions 768 and 1024, cache latents on, flip off.
+- Needs 15-25 varied pictures of the character (Burrow's gallery + character looks can help make them).
+- Trainers dislike spaces in model file names: copy or link the base model to a name without spaces.
 
 ## Ideas parked for later
 - Voice: read replies aloud, talk instead of type.

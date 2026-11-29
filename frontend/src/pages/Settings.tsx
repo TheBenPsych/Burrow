@@ -8,6 +8,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
   const [checking, setChecking] = useState(false);
   const [s, setS] = useState<Settings | null>(null);
   const [token, setToken] = useState("");
+  const [ckey, setCkey] = useState("");
   const [msg, setMsg] = useState("");
   useEffect(() => { api.settings().then(setS); }, []);
   if (!s) return null;
@@ -29,6 +30,29 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               <button className="btn primary" disabled={!token.trim()} onClick={() => { save({ hf_token: token }); setToken(""); }}>Save</button>
               {s.hf_token_set && <button className="btn ghost" onClick={() => save({ hf_token: "" })}>Remove</button>}
             </div>
+          </div>
+          <div className="card">
+            <h2>Civitai API key (optional)</h2>
+            <p className="hint" style={{ marginTop: 0 }}>Many Civitai models need a free account to download. Log in at civitai.com, open{" "}
+              <a href="https://civitai.com/user/account" target="_blank" rel="noreferrer">civitai.com/user/account</a>, scroll to
+              {" "}<b>API Keys</b>, click <b>Add API key</b>, and paste it here. Burrow only ever sends it to Civitai.</p>
+            <div className="row">
+              <input type="password" placeholder={s.civitai_token_set ? `Saved (${s.civitai_token_hint})` : "Paste your Civitai key"} value={ckey} onChange={(e) => setCkey(e.target.value)} />
+              <button className="btn primary" disabled={!ckey.trim()} onClick={() => { save({ civitai_token: ckey }); setCkey(""); }}>Save</button>
+              {s.civitai_token_set && <button className="btn ghost" onClick={() => save({ civitai_token: "" })}>Remove</button>}
+            </div>
+            <label className="toggle" style={{ marginTop: 12 }}>
+              <input type="checkbox" checked={s.civitai_nsfw} onChange={(e) => save({ civitai_nsfw: e.target.checked })} />
+              Include adult (NSFW) models in Civitai search</label>
+          </div>
+          <div className="card">
+            <h2>Graphics card sharing</h2>
+            <label className="toggle">
+              <input type="checkbox" checked={s.auto_swap} onChange={(e) => save({ auto_swap: e.target.checked })} />
+              Swap models automatically (recommended)</label>
+            <p className="hint" style={{ marginBottom: 0 }}>When a picture needs more room than is free, Burrow puts the chat model away while it
+              draws, then brings it back when you chat again. You'll see "Unloading… Loading…" at the top while it swaps. This lets each
+              model use the whole graphics card, so you can run bigger, better models. If you turn it off, Burrow refuses instead of swapping.</p>
           </div>
           <div className="card">
             <h2>Chat defaults</h2>

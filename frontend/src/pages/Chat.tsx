@@ -4,7 +4,7 @@ import { IconCopy, IconEdit, IconPlay, IconRefresh, IconSend, IconSliders, IconS
 import { Markdown } from "../components/Markdown";
 import { ModelPicker } from "../components/ModelPicker";
 
-type Live = { content: string; reasoning: string } | null;
+type Live = { content: string; reasoning: string; status?: string } | null;
 
 export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }: {
   convId: string | null; sys: SystemInfo | null; refreshSys: () => void;
@@ -21,7 +21,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
   const abortRef = useRef<(() => void) | undefined>(undefined);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
-  const ready = sys?.llm.state === "ready";
+  // A chat model that was put away to make room for pictures counts as ready: Burrow swaps it back in.
+  const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
 
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
   useEffect(() => {
@@ -48,6 +49,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
       if (ev.type === "user") setConv((c) => c && { ...c, messages: [...(c.messages || []), ev.message] });
       else if (ev.type === "content") setLive((l) => l && { ...l, content: l.content + ev.text });
       else if (ev.type === "reasoning") setLive((l) => l && { ...l, reasoning: l.reasoning + ev.text });
+      else if (ev.type === "status") setLive((l) => l && { ...l, status: ev.text });
       else if (ev.type === "error") setError(ev.detail);
     });
     abortRef.current = s.abort;
@@ -169,7 +171,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
                 <div className="bubble">
                   <div className="who">{character?.name ?? "Assistant"}</div>
                   {live.reasoning && <details className="think" open={!live.content}><summary>Thinking…</summary><div>{live.reasoning}</div></details>}
-                  {live.content ? <Markdown text={live.content} streaming /> : !live.reasoning && <span className="spinner faint" />}
+                  {live.status && !live.content && <div className="muted row" style={{ gap: 8 }}><span className="spinner" /> {live.status}</div>}
+                  {live.content ? <Markdown text={live.content} streaming /> : !live.reasoning && !live.status && <span className="spinner faint" />}
                 </div>
               </div>
             )}
@@ -188,7 +191,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, onOpen, go }
           </div>
           <div className="meta">
             <span>Enter to send · Shift+Enter for a new line</span>
-            <span>{sys?.llm.model_name ?? "No model loaded"}</span>
+            <span>{sys?.llm.model_name ?? (sys?.chat_swapped_out ? "Chat model resting while pictures are made (comes back when you send)" : "No model loaded")}</span>
           </div>
         </div>
       </div>
