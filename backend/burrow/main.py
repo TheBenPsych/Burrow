@@ -1041,8 +1041,8 @@ async def update_apply() -> dict[str, Any]:
 
 
 @app.get("/api/update/status")
-def update_status() -> dict[str, Any]:
-    return updater.status()
+async def update_status() -> dict[str, Any]:
+    return await updater.live_status()
 
 
 @app.post("/api/shutdown")

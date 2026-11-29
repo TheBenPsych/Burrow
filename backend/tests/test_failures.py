@@ -227,3 +227,115 @@ def test_half_downloaded_split_model_is_not_listed(client):
     m = next(m for m in client.get("/api/models").json() if m["repo"] == "acme/Split-GGUF")
     assert len(m["files"]) == 2
     client.delete(f"/api/models/{m['id']}")
+
+
+# ---------------- the updater's helper script (run for real with pretend docker / wget / unzip) ----------------
+
+FAKE_DOCKER = r"""#!/bin/sh
+echo "docker $*" >> "$CALLS"
+case "$1 $2" in
+  "image inspect") exit 0 ;;
+  "image prune") exit 0 ;;
+  "compose -p")
+    case "$*" in
+      *" build"*) [ -n "$BUILD_FAIL" ] && { echo "build broke"; exit 1; }; exit 0 ;;
+      *"--no-build"*) echo "old" > "$STATE"; exit 0 ;;
+      *" up "*) echo "new" > "$STATE"; exit 0 ;;
+    esac ;;
+esac
+case "$1" in
+  inspect) if [ "$(cat "$STATE" 2>/dev/null)" = "new" ]; then echo "$NEW_HEALTH"; else echo healthy; fi; exit 0 ;;
+  logs) echo "Traceback: something broke"; exit 0 ;;
+  tag) exit 0 ;;
+esac
+exit 0
+"""
+FAKE_WGET = r"""#!/bin/sh
+n=$(cat "$WGET_COUNT" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$WGET_COUNT"
+[ "$n" -le "${WGET_FAILS:-0}" ] && exit 4
+while [ $# -gt 0 ]; do [ "$1" = "-O" ] && { echo zip > "$2"; }; shift; done
+exit 0
+"""
+FAKE_UNZIP = r"""#!/bin/sh
+mkdir -p Burrow-main
+"""
+
+
+def run_helper(tmp_path, **env):
+    from burrow import updater
+    if not shutil.which("sh"):
+        pytest.skip("needs a POSIX shell")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for name, body in (("docker", FAKE_DOCKER), ("wget", FAKE_WGET), ("unzip", FAKE_UNZIP)):
+        f = bin_dir / name
+        f.write_text(body)
+        f.chmod(0o755)
+    log = tmp_path / "update.log"
+    calls = tmp_path / "calls"
+    full = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "LOG": str(log), "CALLS": str(calls),
+            "STATE": str(tmp_path / "state"), "WGET_COUNT": str(tmp_path / "wget_n"), "SRC": str(tmp_path / "src"),
+            "REPO": "x/y", "BRANCH": "main", "RETRY_WAIT": "0", "HEALTH_WAIT": "0", "START_WAIT": "0",
+            "HEALTH_TRIES": "4", "NEW_HEALTH": "healthy", **env}
+    subprocess.run(["sh", "-c", updater.HELPER_SCRIPT], env=full, timeout=60, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return log.read_text(), calls.read_text() if calls.exists() else ""
+
+
+def test_helper_happy_path_tidies_old_copies(tmp_path):
+    log, calls = run_helper(tmp_path, WGET_FAILS="2")
+    assert log.strip().endswith("UPDATE OK"), log
+    assert "try 2 of 5" in log
+    assert "docker tag burrow-app:local burrow-app:previous" in calls
+    assert "image prune -f --filter label=burrow.app=1" in calls
+
+
+def test_helper_build_failure_changes_nothing(tmp_path):
+    log, calls = run_helper(tmp_path, BUILD_FAIL="1")
+    assert log.strip().endswith("UPDATE FAILED") and "nothing was changed" in log
+    assert " up " not in calls
+
+
+def test_helper_rolls_back_when_new_version_wont_start(tmp_path):
+    log, calls = run_helper(tmp_path, NEW_HEALTH="unhealthy")
+    assert "ROLLED BACK" in log and log.strip().endswith("UPDATE FAILED"), log
+    assert "Traceback: something broke" in log  # the new version's last words are kept for Claude
+    assert "docker tag burrow-app:previous burrow-app:local" in calls
+    assert "--no-build" in calls
+    assert "image prune" not in calls
+
+
+def test_helper_gives_up_when_github_unreachable(tmp_path):
+    log, calls = run_helper(tmp_path, WGET_FAILS="99")
+    assert "Couldn't download the update" in log and log.strip().endswith("UPDATE FAILED")
+    assert "compose" not in calls
+
+
+def test_vanished_updater_doesnt_hang_the_screen(client, monkeypatch, tmp_path):
+    from burrow import updater
+    sock = tmp_path / "docker.sock"
+    sock.write_text("")
+    monkeypatch.setattr(updater, "DOCKER_SOCK", str(sock))
+    monkeypatch.setattr(updater, "UPDATE_LOG", tmp_path / "update.log")
+    (tmp_path / "update.log").write_text("== STEP 3/4: Building the new version\n#5 [app 2/9] RUN apt-get\n")
+    old = time.time() - 120
+    os.utime(tmp_path / "update.log", (old, old))
+
+    alive = {"v": True}
+
+    async def fake_running():
+        return alive["v"]
+
+    monkeypatch.setattr(updater, "helper_running", fake_running)
+    assert client.get("/api/update/status").json()["state"] == "running"
+    assert client.post("/api/update").status_code == 409  # no second update on top of a running one
+    alive["v"] = False  # PC restarted mid-update: the helper is gone
+    st = client.get("/api/update/status").json()
+    assert st["state"] == "failed" and "stopped before it finished" in st["log"]
+
+
+def test_github_rate_limit_message(client, monkeypatch):
+    from burrow import updater
+    monkeypatch.setattr(updater, "transport", httpx.MockTransport(lambda req: httpx.Response(403)))
+    r = client.get("/api/update").json()
+    assert "slow down" in r["error"] and r["available"] is False
