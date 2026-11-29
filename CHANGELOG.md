@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.7.1] – 2026-11-29 · Space used and clean up
+## [0.7.2] – 2026-11-29 · Space used and clean up
 
 See how much room Burrow takes and free it up safely. This update takes about 2 to 5 minutes. Your chats, pictures,
 characters and models are kept.
@@ -26,6 +26,15 @@ characters and models are kept.
 - The old Disk cleanup card is now part of Space used and clean up.
 - Hidden "before" drawings from face touch-up can be found and deleted on their own (the touched-up pictures stay).
 - Locked-look pictures can't be deleted from the clean up page either, the same as in the gallery.
+## [0.7.1] – 2026-11-29 · The first picture starts sooner
+
+A small speed-up. This update takes about 2 to 4 minutes. Your chats, pictures, characters and models are kept.
+
+### Performance fixes
+- **No more waiting for the image engine on the first picture.** The first picture after starting Burrow used to
+  begin with "Starting the image engine" (about 15 seconds). When you open a chat that has Pictures on, Burrow now
+  starts the engine quietly in the background, so it is already running when the first picture is asked for. It
+  only does this when there is room next to the chat model, and it never unloads anything to do it.
 
 ## [0.7.0] – 2026-11-29 · Train a character's look (Stage 6)
 

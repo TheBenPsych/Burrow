@@ -716,7 +716,7 @@ a.btn { text-decoration: none; }
 .swap-banner.training { cursor: pointer; }
 .swap-banner.training .progress { width: 120px; }
 
-/* ---------- v0.6.11: space used and clean up ---------- */
+/* ---------- v0.7.2: space used and clean up ---------- */
 .use-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); }
 .use-bar > div { height: 100%; }
 .use-bar .yours, .dot.yours { background: var(--accent); }

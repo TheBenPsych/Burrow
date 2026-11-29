@@ -362,6 +362,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   };
 
   const picturesOn = !!pics?.on && !!pics.model;
+  // Pictures are on in this chat: start the image engine quietly now, so the first picture doesn't wait for it.
+  // The server only does it when there's room next to the chat model, and never swaps anything.
+  useEffect(() => {
+    if (!picturesOn) return;
+    const t = setTimeout(() => { api.prepareImages().catch(() => {}); }, 1500);
+    return () => clearTimeout(t);
+  }, [picturesOn, convId]);
   const togglePictures = async () => {
     if (!conv) return;
     if (!pics?.model) { setPicNote(true); return; }
