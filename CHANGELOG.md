@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.8] – 2026-11-29 · The character window stays open
+
+A quick fix. This update takes about 2 to 4 minutes. Your chats, pictures, characters and models are kept.
+
+### Bug fixes
+- **Making pictures no longer closes the character window.** If you changed a character's appearance and then pressed
+  **Make 4 pictures**, Burrow saved the change and closed the window, so you couldn't see the pictures arrive or pick
+  one. It now saves quietly and keeps the window open while the image model loads and draws.
+
 ## [0.6.7] – 2026-11-29 · Clearer faces, safer locked looks, wider chat
 
 From testing a saved character (Maren) in new chats. This update takes about 2 to 4 minutes. Your chats, pictures,
