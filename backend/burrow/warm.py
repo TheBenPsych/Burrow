@@ -23,6 +23,7 @@ from . import config
 
 MEMINFO = os.environ.get("BURROW_MEMINFO", "/proc/meminfo")
 CHUNK = 16 * 1024 * 1024
+PARTIAL_MIN_MB = 2048
 
 
 def ram() -> dict[str, int]:
@@ -74,8 +75,10 @@ class Preloader:
     def busy(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
-    def start(self, paths: list[Path], reason: str) -> bool:
-        """Begin preloading. Returns False (and does nothing) if the files wouldn't fit in spare RAM."""
+    def start(self, paths: list[Path], reason: str, partial: bool = False) -> bool:
+        """Begin preloading. Returns False (and does nothing) if the files wouldn't fit in spare RAM. With
+        `partial`, a model bigger than the spare RAM is read as far as fits (at least 2 GB), so that much of it
+        loads from RAM later and only the rest from disk."""
         if not config.PRELOAD:
             return False
         files = [p for p in paths if p.is_file()]
@@ -83,14 +86,18 @@ class Preloader:
             return False
         size_mb = sum(p.stat().st_size for p in files) // (1024 * 1024)
         r = ram()
-        if r["total_mb"] and size_mb > r["available_mb"] - config.RAM_FLOOR_MB:
+        spare = r["available_mb"] - config.RAM_FLOOR_MB
+        limit_mb = size_mb
+        if r["total_mb"] and size_mb > spare and partial and spare >= PARTIAL_MIN_MB:
+            limit_mb = spare
+        elif r["total_mb"] and size_mb > spare:
             self.last = {"reason": reason, "state": "skipped", "size_mb": size_mb,
                          "note": "Not enough spare RAM to preload this model."}
             return False
         self.cancel()
         self._stop = threading.Event()
         stop = self._stop
-        self._thread = threading.Thread(target=self._run, args=(files, size_mb, reason, stop), daemon=True,
+        self._thread = threading.Thread(target=self._run, args=(files, size_mb, reason, stop, limit_mb), daemon=True,
                                         name="burrow-preload")
         self._thread.start()
         return True
@@ -101,10 +108,13 @@ class Preloader:
         if t and t.is_alive():
             t.join(wait)
 
-    def _run(self, files: list[Path], size_mb: int, reason: str, stop: threading.Event) -> None:
+    def _run(self, files: list[Path], size_mb: int, reason: str, stop: threading.Event,
+             limit_mb: int | None = None) -> None:
         t0 = time.monotonic()
         done = 0
         state = "done"
+        limit = (limit_mb if limit_mb is not None else size_mb) * 1024 * 1024
+        part = limit_mb is not None and limit_mb < size_mb
         for p in files:
             self.current = p.name
             try:
@@ -116,6 +126,9 @@ class Preloader:
                             break
                         done += len(b)
                         n += 1
+                        if part and done >= limit:  # that's all the spare RAM there is
+                            state = "partial"
+                            stop.set()
                         if n % 16 == 0 and not ram_ok():  # every 256 MB, make sure the PC still has room
                             state = "stopped_low_ram"
                             stop.set()

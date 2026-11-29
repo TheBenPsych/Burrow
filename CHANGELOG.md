@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.10] – 2026-11-29 · Faster model switching
+
+Switching between chat and pictures no longer restarts the image engine every time. This update takes about 2 to 4
+minutes. Your chats, pictures, characters and models are kept.
+
+### Changes
+- Settings → Fast model swapping now says when the image engine is being kept running for the next picture.
+
+### Performance fixes
+- **The image engine stays running between pictures.** Burrow was closing the whole image engine every time you
+  went back to chat, so every new round of pictures began with "Starting the image engine" (about 13 seconds on a
+  3090) before the model even started loading. It now stays running and only hands the graphics card back. With
+  enough spare RAM the image model waits in RAM. With less, the engine lets the model go but stays up, so only the
+  engine start is saved. It is closed completely only when RAM is really short.
+- **The chat model comes back faster.** After your pictures are done, Burrow reads as much of the chat model into
+  spare RAM as fits (before, a model bigger than the spare RAM wasn't read ahead at all). The part that fits loads
+  from RAM, the rest from your drive.
+
+### Bug fixes
+- Burrow was measuring the image engine's use of the graphics card wrongly: a loaded 8 GB image model showed as
+  almost nothing. That is why the engine was never kept warm, and why Settings never explained it. It now goes by
+  what the graphics card itself reports.
+
 ## [0.6.9] – 2026-11-29 · Face touch-up
 
 Small faces come out clear. This update takes longer than usual, about 5 to 8 minutes, because it installs a new

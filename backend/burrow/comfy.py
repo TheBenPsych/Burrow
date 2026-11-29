@@ -38,7 +38,7 @@ class ComfyError(RuntimeError):
 
 
 JOB_TIMEOUT = 45 * 60  # a picture that takes longer than this is stuck, not slow
-PARKED_VRAM = 512 * 1024 * 1024  # ComfyUI counts as "parked" once PyTorch holds less than this
+PARKED_MB = 1536  # the engine counts as "parked" once it holds less VRAM than this (an idle engine keeps a little)
 
 
 class ComfyManager:
@@ -47,7 +47,13 @@ class ComfyManager:
         self.state = "off"  # off | starting | ready | error
         self.error = ""
         self.busy = False
-        self.parked = False  # model moved out of VRAM into RAM, engine still running (fast to bring back)
+        self.parked = False  # model moved out of VRAM, engine still running (fast to bring back)
+        self.emptied = False  # parked with nothing kept in RAM either: only the engine start is saved next time
+        # ComfyUI's own numbers only count what PyTorch holds. Its "dynamic VRAM" loader keeps models outside
+        # PyTorch, so a loaded 8 GB model can show as a few MB. The graphics card's own count is the truth:
+        # what's used now, minus the chat model, minus what was already used before the engine started.
+        self.idle_mb: int | None = None
+        self.chat_mb: Callable[[], int] = lambda: 0  # set by vram.py: VRAM the chat model holds right now
         self.base_url = f"http://127.0.0.1:{config.COMFY_PORT}"
         self.client_id = uuid.uuid4().hex
         self._lock = asyncio.Lock()
@@ -65,7 +71,8 @@ class ComfyManager:
         if self.state == "ready" and not self.running():
             self.state = "error"
             self.error = "The image engine stopped unexpectedly.\n" + self.log_tail()
-        return {"state": self.state, "busy": self.busy, "error": self.error, "parked": self.parked and self.running()}
+        return {"state": self.state, "busy": self.busy, "error": self.error, "parked": self.parked and self.running(),
+                "emptied": self.emptied and self.running()}
 
     def log_tail(self, n: int = 15) -> str:
         try:
@@ -99,6 +106,8 @@ class ComfyManager:
                 "--reserve-vram", f"{safety_gb:.1f}",  # keep room for Windows so the PC never locks up
             ]
             self.state, self.error = "starting", ""
+            g = await asyncio.to_thread(gpu.status, 0)
+            self.idle_mb = max(g["used_mb"] - self.chat_mb(), 0) if g.get("available") else None
             log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
             log.write("$ " + " ".join(args) + "\n")
             log.flush()
@@ -152,7 +161,7 @@ class ComfyManager:
                 await proc.wait()
         self.state = "off"
         self.busy = False
-        self.parked = False
+        self.parked = self.emptied = False
         gpu.invalidate()
 
     async def stop(self) -> None:
@@ -160,25 +169,26 @@ class ComfyManager:
             await self._stop()
             self.error = ""
 
-    async def park(self, timeout: float = 20) -> bool:
-        """Move the image model out of VRAM into RAM but keep the engine running, so the next picture starts fast.
-        True once ComfyUI has really let go of its VRAM."""
+    async def park(self, empty: bool = False, timeout: float = 20) -> bool:
+        """Make the engine give its VRAM back but keep it running, so the next picture skips the engine start.
+        Normally the model stays in RAM (the next picture loads from there). With `empty` the engine drops the
+        model from RAM too, for when RAM is needed for the chat model. True once the VRAM is really free."""
         if not self.running() or self.state != "ready" or self.busy:
             return False
         try:
             async with httpx.AsyncClient(timeout=5) as c:
-                r = await c.post(self.base_url + "/free", json={"unload_models": True})
+                r = await c.post(self.base_url + "/free", json={"unload_models": True, "free_memory": empty})
                 if r.status_code != 200:
                     return False
-                deadline = time.monotonic() + timeout
-                while time.monotonic() < deadline:  # ComfyUI frees it between jobs, a moment later
-                    st = await c.get(self.base_url + "/system_stats")
-                    dev = (st.json().get("devices") or [{}])[0]
-                    if int(dev.get("torch_vram_total") or 0) < PARKED_VRAM:
-                        self.parked = True
-                        gpu.invalidate()
-                        return True
-                    await asyncio.sleep(0.25)
+            deadline = time.monotonic() + timeout
+            await asyncio.sleep(0.5)  # ComfyUI frees it between jobs, a moment later
+            while time.monotonic() < deadline:
+                gpu.invalidate()
+                if await self.vram_mb(strict=True) < PARKED_MB:
+                    self.parked, self.emptied = True, empty
+                    gpu.invalidate()
+                    return True
+                await asyncio.sleep(0.4)
         except (httpx.HTTPError, ValueError, IndexError):
             pass
         return False
@@ -188,17 +198,26 @@ class ComfyManager:
 
     # ---------- API ----------
 
-    async def vram_mb(self) -> int:
-        """VRAM ComfyUI is holding right now (0 if it's off)."""
+    async def vram_mb(self, strict: bool = False) -> int:
+        """VRAM the image engine is holding right now (0 if it's off). `strict` raises when the engine can't be
+        asked, instead of answering 0."""
         if not self.running() or self.state != "ready":
             return 0
         try:
             async with httpx.AsyncClient(timeout=3) as c:
                 r = await c.get(self.base_url + "/system_stats")
             dev = (r.json().get("devices") or [{}])[0]
-            return int((dev.get("torch_vram_total") or 0) / (1024 * 1024))
+            torch_mb = int((dev.get("torch_vram_total") or 0) / (1024 * 1024))
         except (httpx.HTTPError, ValueError, IndexError):
+            if strict:
+                raise
             return 0
+        if self.idle_mb is None:
+            return torch_mb
+        g = await asyncio.to_thread(gpu.status)
+        if not g.get("available"):
+            return torch_mb
+        return max(torch_mb, g["used_mb"] - self.chat_mb() - self.idle_mb, 0)
 
     async def object_info(self, node: str) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=10) as c:
@@ -211,7 +230,7 @@ class ComfyManager:
         prompt_id = str(uuid.uuid4())
         ws_task = asyncio.create_task(self._watch(prompt_id, on_progress))
         self.busy = True
-        self.parked = False
+        self.parked = self.emptied = False
         try:
             async with httpx.AsyncClient(timeout=30) as c:
                 r = await c.post(self.base_url + "/prompt", json={
