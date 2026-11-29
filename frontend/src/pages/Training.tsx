@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Character, TrainChar, TrainOverview, TrainSession, TrainSettings, api, imageUrl } from "../api";
+import { Character, TrainChar, TrainOutfits, TrainOverview, TrainSession, TrainSettings, api, imageUrl } from "../api";
 import { IconCheck, IconLock } from "../components/icons";
 import { ErrorNote } from "../components/CopyForClaude";
 import { FirstTime } from "../tutorials";
@@ -91,6 +91,9 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
   const [trigger, setTrigger] = useState(info.session?.trigger || info.trained.trigger || info.default_trigger);
   const [st, setSt] = useState<TrainSettings>({ ...o.defaults, ...(info.session?.settings || {}) });
   const [sure, setSure] = useState("");
+  const [otherClothes, setOtherClothes] = useState(info.session?.outfits ? info.session.outfits !== "same" : false);
+  const [uncensored, setUncensored] = useState(info.session?.outfits === "varied_nsfw");
+  const outfits: TrainOutfits = !otherClothes ? "same" : uncensored ? "varied_nsfw" : "varied";
   const live = !!s && ["collecting", "preparing", "training"].includes(s.state);
 
   useEffect(() => {
@@ -165,9 +168,17 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
             : <>
                 <p><b>Step 1.</b> Burrow draws 24 practice pictures of {c.name}: close-ups, full body, different angles, faces and
                   places. This takes a few minutes.</p>
+                <label className="check" style={{ display: "block", margin: "6px 0" }}>
+                  <input type="checkbox" checked={otherClothes} onChange={(e) => setOtherClothes(e.target.checked)} />
+                  {" "}<b>Learn {c.name}, not the outfit.</b> Some practice pictures show other clothes, so later pictures can
+                  change what {c.name} wears without the usual outfit creeping back in.</label>
+                {otherClothes && <label className="check" style={{ display: "block", margin: "6px 0 10px 24px" }}>
+                  <input type="checkbox" checked={uncensored} onChange={(e) => setUncensored(e.target.checked)} />
+                  {" "}<b>Uncensored.</b> A few of those show {c.name} in underwear, a towel or nothing, so nude scenes keep the
+                  same body. Leave it off for everyday characters. Adults only, always.</label>}
                 <button className="btn primary" onClick={() => run(async () => {
                   if (s && s.state !== "new") await api.trainDiscard(c.id);
-                  return api.trainCollect(c.id, 24);
+                  return api.trainCollect(c.id, 24, outfits);
                 })}>Make 24 practice pictures</button>
               </>}
         </div>
@@ -199,7 +210,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
           <div className="row wrap">
             <span className={"grow " + (n < o.min ? "bad-text" : "hint")}>{n} picked. {n < o.min ? `At least ${o.min} are needed. ` : ""}
               {lo} to {hi} is best.</span>
-            {s.state !== "collecting" && <button className="btn" onClick={() => run(() => api.trainCollect(c.id, 8))}>Make 8 more</button>}
+            {s.state !== "collecting" && <button className="btn" onClick={() => run(() => api.trainCollect(c.id, 8, s.outfits || "same"))}>Make 8 more</button>}
           </div>
         </div>
       )}

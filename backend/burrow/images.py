@@ -278,9 +278,10 @@ class ImageJobs:
             ch = db.get_character(cid)
             if ch and (ch.get("look") or "").strip():
                 own = training.trained_lora(ch, model["id"])
+                # other clothes (or none) asked for: draw the person without their usual outfit, so the two don't fight
+                look = training.look_for(ch["look"], p.get("prompt", ""))
                 # a trained look is called up by its trigger word, next to the appearance tags it was trained with
-                looks.append(training.with_trigger(ch["look"], own["trigger"]) if own and own["id"] in lora_ids
-                             else ch["look"])
+                looks.append(training.with_trigger(look, own["trigger"]) if own and own["id"] in lora_ids else look)
         prompt, negative = families.compose_prompt(p.get("style"), p.get("prompt", ""), p.get("negative", ""), looks,
                                                    p.get("people", ""), bool(p.get("tamer")),
                                                    float(p.get("look_weight") or 1.0))

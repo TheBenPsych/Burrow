@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.3] – 2026-11-29 · Train the person, not the outfit
+
+A training option for characters you'll want in other clothes. This update takes about 2 to 4 minutes. Your chats,
+pictures, characters and trained looks are kept.
+
+### Additions
+- **Learn the person, not the outfit.** A new tick on the LoRA training page, above **Make 24 practice pictures**.
+  With it on, about two in three practice pictures show the character in other clothes (a dress, a hoodie, a coat,
+  a kimono…), so the trained look holds the face and body, and later pictures can change the outfit without the
+  usual one creeping back in.
+- **Uncensored** (a second tick, off by default). Some of those practice pictures show the character in underwear,
+  a towel or nothing, so nude scenes keep the same body. Leave it off for everyday characters. The adults-only
+  safety words stay on.
+
+### Changes
+- **Asking for other clothes now wins.** When a picture asks for clothes the character doesn't usually wear (or none),
+  Burrow leaves their usual outfit out of that one picture and keeps the rest of their look (face, hair, scars).
+  Mentioning their own clothes ("her scarf blowing in the wind") still keeps the whole outfit. This works in every
+  picture, trained look or not.
+
 ## [0.7.2] – 2026-11-29 · Space used and clean up
 
 See how much room Burrow takes and free it up safely. This update takes about 2 to 5 minutes. Your chats, pictures,
