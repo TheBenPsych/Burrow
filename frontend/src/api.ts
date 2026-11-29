@@ -14,7 +14,7 @@ export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatu
   disk: { free: number; total: number }; image: ImageEngine; activity: Activity;
   chat_swapped_out: { model_id: string; ctx: number } | null; last_swap: LastSwap | null;
   ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
-  warm: { enabled: boolean; image_parked: boolean; note: string;
+  warm: { enabled: boolean; image_parked: boolean; image_engine_kept?: boolean; note: string;
     preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } };
   job_switch: { to_name: string; back_name: string; cid: string } | null; training?: TrainRunning | null };
 export type StorageLocation = { key: string; name: string; what: string; path: string; fs: string; fast: boolean;

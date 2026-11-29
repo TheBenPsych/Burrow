@@ -244,6 +244,27 @@ def test_auto_swap_chat_and_images(client, monkeypatch, tmp_path):
     s = client.get("/api/system").json()
     assert s["last_swap"]["warm"] and not any("Starting" in st["text"] for st in s["last_swap"]["steps"])
 
+    # some RAM, but not enough for the image model next to chat: the engine keeps running with its model let go
+    monkeypatch.setattr(llm.manager, "est_mb", 18 * 1024)
+    j = wait_job(client, client.post("/api/images/jobs", json=big).json()["id"])
+    assert j["state"] == "done", j
+    _fake_ram(monkeypatch, tmp_path, total=24000, available=7000)
+    client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "once more"})
+    s = client.get("/api/system").json()
+    assert s["llm"]["state"] == "ready" and s["image"]["state"] == "ready"
+    assert s["image"]["parked"] and s["image"]["emptied"]
+    assert s["warm"]["image_engine_kept"] and not s["warm"]["image_parked"]
+    assert "kept only the image engine running" in s["warm"]["note"]
+    assert [st["text"].split(" ")[0] for st in s["last_swap"]["steps"]] == ["Putting", "Loading"]
+    assert not s["last_swap"]["warm"] and len(s["swap_history"]) >= 3
+    # the next picture needs no engine start, and doesn't claim to come from RAM
+    monkeypatch.setattr(llm.manager, "est_mb", 18 * 1024)
+    j = wait_job(client, client.post("/api/images/jobs", json=big).json()["id"])
+    assert j["state"] == "done", j
+    s = client.get("/api/system").json()
+    assert not any("Starting" in st["text"] or "from RAM" in st["text"] for st in s["last_swap"]["steps"])
+    assert not s["last_swap"]["warm"] and not s["image"]["emptied"]
+
     # low on RAM: the image engine is closed completely instead of kept warm
     _fake_ram(monkeypatch, tmp_path, total=16000, available=4000)
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "and again"})
@@ -278,6 +299,48 @@ def test_ram_watchdog_lets_go_of_parked_model(client, monkeypatch, tmp_path):
         assert "RAM got low" in swapper.note
     client.portal.call(go)  # on the app's own event loop
     swapper.note = ""
+
+
+def test_image_engine_vram_is_read_from_the_graphics_card(client, monkeypatch):
+    """ComfyUI's dynamic VRAM keeps models outside PyTorch, so its own number says ~0 while 8 GB is in use. Burrow
+    must go by the card: used now, minus chat, minus what was used before the engine started."""
+    from burrow import comfy, gpu
+    used = {"mb": 700}
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "total_mb": 24576, "used_mb": used["mb"],
+                                                        "free_mb": 24576 - used["mb"]})
+
+    async def go():
+        await comfy.manager.stop()
+        await comfy.manager.ensure_started()
+        assert comfy.manager.idle_mb == 700
+        used["mb"] = 9000  # a model is loaded, though the engine's own count (the fake's) is 0
+        assert await comfy.manager.vram_mb() == 8300
+        monkeypatch.setattr(comfy.manager, "chat_mb", lambda: 300)
+        assert await comfy.manager.vram_mb() == 8000
+        monkeypatch.setattr(comfy.manager, "chat_mb", lambda: 0)
+        assert not await comfy.manager.park(timeout=1.5)  # the card is still full: not parked yet
+        assert not comfy.manager.parked
+        used["mb"] = 1100  # now it has really let go (an idle engine keeps a little)
+        assert await comfy.manager.park(empty=True) and comfy.manager.parked and comfy.manager.emptied
+        await comfy.manager.stop()
+        assert not comfy.manager.parked and not comfy.manager.emptied
+    client.portal.call(go)
+
+
+def test_preloader_reads_part_of_a_model_that_is_too_big(monkeypatch, tmp_path):
+    from burrow import warm
+    f = tmp_path / "big.gguf"
+    f.write_bytes(b"x" * (96 * 1024 * 1024))
+    monkeypatch.setattr(warm, "PARTIAL_MIN_MB", 16)
+    _fake_ram(monkeypatch, tmp_path, total=16000, available=3072 + 40)  # 40 MB to spare for a 96 MB file
+    p = warm.Preloader()
+    assert not p.start([f], "test") and p.status()["last"]["state"] == "skipped"
+    assert p.start([f], "test", partial=True)
+    p._thread.join(10)
+    last = p.status()["last"]
+    assert last["state"] == "partial" and 40 <= last["read_mb"] <= 64 and last["size_mb"] == 96
+    _fake_ram(monkeypatch, tmp_path, total=16000, available=3072 + 8)  # too little to be worth it
+    assert not p.start([f], "test", partial=True)
 
 
 def test_preloader_reads_into_spare_ram_only(monkeypatch, tmp_path):

@@ -8,8 +8,9 @@
 Everything it is doing is shown in the app through `activity`, so you can always see what's happening, and every
 swap is timed (`last_swap`) so the banner can say how long it really took.
 
-To make swaps fast, the image engine is "parked" (its model moved to RAM, engine kept running) instead of being shut
-down when there's spare RAM, and the model you'll want next is preloaded into spare RAM (see warm.py).
+To make swaps fast, the image engine is kept running instead of being shut down: "parked" with its model in RAM
+when there's spare RAM for that, otherwise "emptied" (engine running, model let go). Only when RAM is really short
+is it closed. The model you'll want next is preloaded into spare RAM (see warm.py).
 """
 
 from __future__ import annotations
@@ -24,6 +25,15 @@ from . import comfy, config, db, gpu, llm, warm
 # RAM the chat engine itself needs next to its model (prompt cache + buffers), on top of the safety floor.
 LLAMA_HOST_MB = 3072
 WATCH_EVERY = 5.0
+HISTORY = 8  # how many past swaps to remember for troubleshooting
+
+
+def _chat_mb() -> int:
+    st = llm.manager.status()
+    return st["est_mb"] if st["state"] in ("ready", "loading") else 0
+
+
+comfy.manager.chat_mb = _chat_mb
 
 
 class RoomError(RuntimeError):
@@ -40,6 +50,7 @@ class Swapper:
         self.lock = asyncio.Lock()
         self.comfy_mb = 0
         self.last_swap: dict[str, Any] | None = None
+        self.history: list[dict[str, Any]] = []
         self.last_image_files: list[Any] = []  # what the last picture used, for preloading
         self.note = ""  # e.g. why the parked image model was let go
         self._timer: dict[str, Any] | None = None
@@ -74,12 +85,14 @@ class Swapper:
             steps.append({"text": text.rstrip("…"), "seconds": round(stop - start, 1)})
         self.last_swap = {"to": t["to"], "seconds": round(end - t["t0"], 1), "steps": steps, "warm": t["warm"],
                           "at": time.time()}
+        self.history = [*self.history, self.last_swap][-HISTORY:]
 
     def status(self) -> dict[str, Any]:
+        parked = comfy.manager.parked and comfy.manager.running()
         return {"activity": self.activity, "chat_swapped_out": self.swapped_out, "last_swap": self.last_swap,
-                "ram": warm.ram(), "warm": {"enabled": self.keep_warm(), "image_parked": comfy.manager.parked
-                                            and comfy.manager.running(), "preload": warm.preloader.status(),
-                                            "note": self.note}}
+                "swap_history": self.history, "ram": warm.ram(),
+                "warm": {"enabled": self.keep_warm(), "image_parked": parked and not comfy.manager.emptied,
+                         "image_engine_kept": parked, "preload": warm.preloader.status(), "note": self.note}}
 
     @staticmethod
     def auto() -> bool:
@@ -92,20 +105,29 @@ class Swapper:
     # ---------- keeping things warm ----------
 
     async def free_image_engine(self, tell: Callable[[str], None], gpu_layers: int | None = None) -> None:
-        """Make the image engine give its VRAM back. Parks it in RAM when there's room (fast next time), otherwise
-        shuts it down completely."""
+        """Make the image engine give its VRAM back, keeping as much ready for the next picture as RAM allows:
+        1. spare RAM for the model: park it in RAM (next picture skips the engine start and the read from disk);
+        2. RAM only for the engine: empty it but keep it running (next picture skips the engine start);
+        3. RAM really short, or a hand-picked GPU split: shut it down completely."""
         if not comfy.manager.running():
             return
         held = await comfy.manager.vram_mb()
+        keep = gpu_layers is None and self.keep_warm()
         # Parked, the model moves from VRAM into RAM; the engine's own RAM is already counted as used.
-        room = gpu_layers is None and self.keep_warm() and warm.ram_ok(held + LLAMA_HOST_MB)
-        if room:
+        if keep and warm.ram_ok(held + LLAMA_HOST_MB):
             tell("Moving the image model to RAM…")
             if await comfy.manager.park():
                 self.mark_warm()
                 self.note = ""
                 return
-        elif self.keep_warm() and held:
+        elif keep and warm.ram_ok(LLAMA_HOST_MB):
+            tell("Putting the image model away…")
+            if await comfy.manager.park(empty=True):
+                self.note = (f"The image model ({held / 1024:.1f} GB) didn't fit in spare RAM next to chat, so Burrow "
+                             "kept only the image engine running. The next picture skips the engine start and "
+                             "reads the model again.") if held else ""
+                return
+        elif keep and held:
             self.note = (f"The image model ({held / 1024:.1f} GB) didn't fit in spare RAM next to chat, so it was "
                          "closed instead of kept warm.")
         tell("Freeing the image model…")
@@ -118,11 +140,13 @@ class Swapper:
         model = db.get_model(self.swapped_out.get("model_id") or "")
         if not model:
             return False
-        return warm.preloader.start([config.LLM_DIR / f for f in model["files"]], f"chat model {model['name']}")
+        return warm.preloader.start([config.LLM_DIR / f for f in model["files"]], f"chat model {model['name']}",
+                                    partial=True)
 
     def preload_images(self) -> bool:
         """After the image engine was closed: read the last image model into spare RAM for the next picture."""
-        if not self.keep_warm() or not self.last_image_files or comfy.manager.running():
+        holds_model = comfy.manager.running() and not comfy.manager.emptied
+        if not self.keep_warm() or not self.last_image_files or holds_model:
             return False
         return warm.preloader.start(list(self.last_image_files), "image model")
 
@@ -156,7 +180,7 @@ class Swapper:
             return {"level": "unknown", "swapped": False}
         comfy_mb = await comfy.manager.vram_mb()
         st = llm.manager.status()
-        chat_mb = st["est_mb"] if st["state"] in ("ready", "loading") else 0
+        chat_mb = _chat_mb()
         other = max(g["used_mb"] - comfy_mb - chat_mb, 0)
         whole = max(g["total_mb"] - config.VRAM_SAFETY_MB - other, 0)
         beside_chat = whole - chat_mb
