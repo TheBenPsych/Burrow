@@ -11,7 +11,7 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | Planned |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
 | 6 | Simple LoRA training tab for consistent characters | Planned |
-| 7 | Polish: themes, settings (one-click updates already shipped early in v0.2.0) | Planned |
+| 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2) | Planned |
 
 ## Stage 3 plan (next)
 - Swap back faster: ask the picture engine to free its memory instead of restarting it, and pre-load the chat

@@ -99,7 +99,9 @@ export function App() {
   return (
     <div className="app">
       <aside className="side">
-        <div className="brand"><Logo /> Burrow</div>
+        {/* The logo slot: the new mark from the logo thread goes in components/icons.tsx → Logo. */}
+        <div className="brand"><span className="logo-slot"><Logo /></span>Burrow</div>
+        <button className="btn new-chat" onClick={() => go("chat")}><IconPlus className="ico" /> New chat</button>
         <nav className="nav">
           {nav.map((n) => (
             <button key={n.key} className={route.page === n.key ? "on" : ""} onClick={() => go(n.key)}>
@@ -109,8 +111,7 @@ export function App() {
           ))}
         </nav>
         <div className="side-section">
-          <span>Chats</span>
-          <button className="icon-btn" title="New chat" onClick={() => go("chat")}><IconPlus className="ico" /></button>
+          <span>Recent</span>
         </div>
         <div className="convs">
           {convs.length === 0 && <div className="hint" style={{ padding: "4px 10px" }}>No chats yet.</div>}

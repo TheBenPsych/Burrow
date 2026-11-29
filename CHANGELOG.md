@@ -3,6 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.3.2] – 2026-11-29 · A new look ("Hearth")
+
+### Additions
+- **Six color schemes**: Ember Night (the default), Paper Day, Moss, Dusk, Harbor and Sand Day. Two of them are
+  light. Pick one in **Settings → Appearance**. It changes right away and is remembered.
+- **Book-style text** for the AI's replies: stories show in an easy-to-read book font. You can switch it off in
+  Settings → Appearance.
+- A **New chat** button at the top of the sidebar.
+
+### Changes
+- A calmer, more modern look throughout: a cleaner sidebar with your recent chats, a centered conversation
+  column, your messages in soft bubbles, and a rounded message box at the bottom.
+- Softer, rounder cards, buttons and boxes on every page. Warnings and "fits / tight / too big" badges now match
+  whichever color scheme you pick.
+- The fonts (Inter and Newsreader) are now built into Burrow, so the look stays the same without internet.
+
 ## [0.3.0] – 2026-11-29 · Stage 2: pictures and LoRAs
 
 > This update is bigger than usual: it adds the picture engine, so it downloads a few GB and can

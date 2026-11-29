@@ -23,8 +23,9 @@ export const IconSliders = P("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1
 export const IconDownload = P("M12 3v12M7 10l5 5 5-5M5 21h14");
 export const IconHeart = P("M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z");
 
+// Placeholder mark (single color, follows the color scheme). Replace with the chosen logo when it's picked.
 export const Logo = () => (
-  <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2b241c" />
-    <path d="M12 46c0-12 9-22 20-22s20 10 20 22" fill="none" stroke="#e8a75a" strokeWidth="6" strokeLinecap="round" />
-    <circle cx="32" cy="42" r="5" fill="#e8a75a" /></svg>
+  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
+    <path d="M12 50V32a20 20 0 0 1 40 0v18" /><path d="M6 50h52" />
+    <circle cx="32" cy="38" r="5" fill="currentColor" stroke="none" /></svg>
 );

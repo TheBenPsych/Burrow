@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
+import { THEMES, getBookText, getTheme, setBookText, setTheme } from "../theme";
 
 export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }: {
   sys: SystemInfo | null; update: UpdateInfo | null; checkUpdate: () => Promise<UpdateInfo>;
@@ -10,6 +11,8 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
   const [token, setToken] = useState("");
   const [ckey, setCkey] = useState("");
   const [msg, setMsg] = useState("");
+  const [theme, setThemeState] = useState(getTheme);
+  const [book, setBook] = useState(getBookText);
   useEffect(() => { api.settings().then(setS); }, []);
   if (!s) return null;
   const save = async (patch: Parameters<typeof api.saveSettings>[0]) => {
@@ -21,6 +24,22 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
       <div className="topbar"><h1>Settings</h1><span className="muted">{msg}</span></div>
       <div className="page narrow">
         <div className="stack" style={{ gap: 16 }}>
+          <div className="card">
+            <h2>Appearance</h2>
+            <p className="hint" style={{ marginTop: 0 }}>Pick a color scheme. It changes right away and is remembered on this computer.</p>
+            <div className="themes" role="radiogroup" aria-label="Color scheme">
+              {THEMES.map((t) => (
+                <button key={t.id} role="radio" aria-checked={theme === t.id} className={"theme-opt" + (theme === t.id ? " on" : "")}
+                  onClick={() => { setTheme(t.id); setThemeState(t.id); }}>
+                  <span className="sw">{t.swatch.map((c) => <i key={c} style={{ background: c }} />)}</span>
+                  <span className="nm">{t.name}</span><span className="bl">{t.blurb}</span>
+                </button>
+              ))}
+            </div>
+            <label className="toggle" style={{ marginTop: 14 }}>
+              <input type="checkbox" checked={book} onChange={(e) => { setBookText(e.target.checked); setBook(e.target.checked); }} />
+              Book-style text for the AI's replies (easier on the eyes for long stories)</label>
+          </div>
           <div className="card">
             <h2>Hugging Face token (optional)</h2>
             <p className="hint" style={{ marginTop: 0 }}>Only needed for "gated" models that ask you to log in and accept terms.
