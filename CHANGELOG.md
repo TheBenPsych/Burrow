@@ -3,6 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.3] – 2026-11-29 · Pick many pictures at once
+
+Tidy up **Your pictures** on the Images page in one go instead of one picture at a time. This update takes about 2 to
+4 minutes. Your chats, pictures, characters and models are kept.
+
+### Additions
+- **Select button in Your pictures.** Press **Select**, click the pictures you want (a tick shows on each), then use
+  the bar at the top: **Favorite**, **Unfavorite**, **Save to PC** (several pictures come as one .zip file),
+  **Tag to character** / **Untag**, or **Delete**. Press **Done** or Esc to stop selecting.
+- **Shift-click picks a range**: click one picture, then Shift-click another to pick everything in between.
+  **Select all** picks every picture shown (Ctrl+A works too). Ctrl-click a picture to start selecting straight away.
+- **Delete asks first**, and says how many pictures will go. Chat pictures you delete show "This picture was
+  deleted" with **Redo**, and a character whose face was deleted goes back to their plain avatar.
+- **Tag to character** links pictures to a character by hand, so the character filter finds them (handy for pictures
+  made before the character existed). Untag only removes these hand-made tags.
+
 ## [0.6.2] – 2026-11-29 · Pictures in chat, hardened
 
 A check-up of the new pictures in chat, fixing the problems most likely to bite before they do. This update takes

@@ -194,6 +194,17 @@ details.advanced summary { cursor: pointer; color: var(--muted); user-select: no
 .thumb img { display: block; width: 100%; height: auto; }
 .thumb:hover { border-color: var(--accent); }
 .thumb .fav { position: absolute; top: 6px; right: 8px; color: var(--accent); text-shadow: 0 1px 3px #000; }
+.gallery.selecting .thumb { cursor: pointer; user-select: none; }
+.thumb.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.thumb.picked img { opacity: .8; }
+.thumb .pick-box { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center;
+  border: 2px solid #fff; background: rgba(0, 0, 0, .35); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.thumb.picked .pick-box { background: var(--accent); border-color: var(--accent); }
+.thumb .pick-box svg { width: 14px; height: 14px; }
+.select-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px;
+  margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.select-bar .sep { width: 1px; align-self: stretch; background: var(--line); }
+.select-bar select { width: auto; }
 .lightbox-img { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 10px; background: var(--code-bg); }
 .modal.wide { width: min(980px, 100%); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
