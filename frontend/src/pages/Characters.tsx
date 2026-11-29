@@ -133,6 +133,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
             ? <LockedLook c={edit as Character} onChanged={(c) => setEdit({ ...edit, look_recipe: c.look_recipe, portrait: c.portrait })}
                 needsSave={!!edit.look?.trim() && edit.look !== chars.find((x) => x.id === edit.id)?.look} onSave={() => save(true)} />
             : <p className="hint">Save first, then you can make their portrait and lock their look.</p>}
+          {edit.id && <TrainBox c={edit as Character} onGo={() => { setEdit(null); window.location.hash = `/training/${edit.id}`; }} />}
           <div className="row" style={{ marginTop: 12 }}>
             {edit.id && <button className="btn danger" onClick={async () => {
               if (sure !== edit.id) { setSure(edit.id!); return; }
@@ -309,6 +310,26 @@ function WardrobeEditor({ value, onChange }: { value: Wardrobe; onChange: (w: Wa
       <div className="wardrobe">
         {section("outfits", "Outfits", ["Armor", "silver plate armor, red cape"])}
         {section("expressions", "Expressions", ["Angry", "angry, frown, clenched teeth"])}
+      </div>
+    </div>
+  );
+}
+
+/** Under the locked look: the character's trained look (Stage 6), and the way to make one. */
+function TrainBox({ c, onGo }: { c: Character; onGo: () => void }) {
+  const t = c.trained || {};
+  const locked = !!c.look_recipe?.image_id;
+  return (
+    <div className="look-box" style={{ marginTop: 10 }}>
+      <strong>Trained look (LoRA)</strong>
+      {t.lora_id
+        ? <p className="hint">{c.name} has a trained look{t.off ? " (switched off)" : ""}, made from {t.images ?? "their"} pictures.
+            Every picture of them adds it with the trigger word <b>{t.trigger}</b>, at strength {(t.strength ?? 0.8).toFixed(2)}.</p>
+        : <p className="hint">The surest way to keep {c.name}'s face the same in every picture. Burrow makes practice pictures from
+            the locked look, you untick the bad ones, and it trains on the rest (about 45 minutes).</p>}
+      <div className="row wrap">
+        <button className="btn" disabled={!locked && !t.lora_id} onClick={onGo}>{t.lora_id ? "Open LoRA training" : "Train a look"}</button>
+        {!locked && !t.lora_id && <span className="hint">Lock a look above first.</span>}
       </div>
     </div>
   );

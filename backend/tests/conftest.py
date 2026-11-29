@@ -50,6 +50,10 @@ def _env(tmp_path_factory):
     os.environ["BURROW_COMFY_PYTHON"] = sys.executable
     os.environ["BURROW_COMFY_PORT"] = "18188"
     os.environ["BURROW_FACE_FINDER"] = "off"  # no downloads in tests
+    os.environ["BURROW_TRAINER_PYTHON"] = sys.executable
+    os.environ["BURROW_TRAINER_SCRIPT"] = str(HERE / "fake_trainer.py")
+    os.environ["BURROW_TRAINER_DIR"] = str(root / "sd-scripts")
+    os.environ["FAKE_TRAIN_SEEN"] = str(root / "train-seen.json")
     yield root
 
 

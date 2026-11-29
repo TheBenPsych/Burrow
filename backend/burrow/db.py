@@ -177,6 +177,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE characters ADD COLUMN wardrobe TEXT NOT NULL DEFAULT '{}'")
     if "portrait" not in cols:  # gallery image id shown as the character's face
         conn.execute("ALTER TABLE characters ADD COLUMN portrait TEXT NOT NULL DEFAULT ''")
+    if "trained" not in cols:  # trained look (Stage 6): {"lora_id", "trigger", "strength", "at", "off"}
+        conn.execute("ALTER TABLE characters ADD COLUMN trained TEXT NOT NULL DEFAULT '{}'")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(models)")}
     if "meta" not in cols:
         conn.execute("ALTER TABLE models ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'")
@@ -241,7 +243,7 @@ def _char(r: sqlite3.Row | None) -> dict[str, Any] | None:
     if r is None:
         return None
     d = dict(r)
-    for k in ("look_recipe", "wardrobe", "voice"):
+    for k in ("look_recipe", "wardrobe", "voice", "trained"):
         try:
             d[k] = json.loads(d.get(k) or "{}")
         except ValueError:
@@ -268,7 +270,7 @@ def create_character(c: dict[str, Any]) -> dict[str, Any]:
 def update_character(cid: str, c: dict[str, Any]) -> dict[str, Any] | None:
     fields = {k: c[k] for k in ("name", "avatar", "description", "system_prompt", "greeting", "look", "portrait")
               if k in c and c[k] is not None}
-    for k in ("look_recipe", "wardrobe", "voice"):
+    for k in ("look_recipe", "wardrobe", "voice", "trained"):
         if c.get(k) is not None:
             fields[k] = json.dumps(c[k])
     if fields:

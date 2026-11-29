@@ -53,6 +53,31 @@ RUN curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors "https://github.com
     && /opt/comfy-venv/bin/pip install --no-cache-dir -r /opt/comfyui/requirements.txt -c /opt/comfy-torch.txt \
     && /opt/comfy-venv/bin/python -c "import torch, torchvision; print('torch', torch.__version__, 'cuda', torch.version.cuda)"
 
+# ---- 4. the LoRA trainer: kohya-ss sd-scripts (LoRA training tab). Its own venv, but it borrows ComfyUI's PyTorch
+# (a .pth file adds ComfyUI's packages after its own), so it doesn't download 3 GB of PyTorch again. If it can't be
+# installed, Burrow still builds and works; the training page then says the trainer is missing.
+ARG SD_SCRIPTS_VERSIONS="v0.13.1 v0.13.0 v0.12.3 v0.11.1"
+RUN set -e; ok=""; \
+    for v in ${SD_SCRIPTS_VERSIONS}; do \
+      if curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o /tmp/sd-scripts.tgz \
+           "https://github.com/kohya-ss/sd-scripts/archive/refs/tags/${v}.tar.gz"; then ok="$v"; break; fi; \
+      echo "sd-scripts $v isn't there, trying the next version."; \
+    done; \
+    if [ -z "$ok" ]; then echo "Couldn't download the LoRA trainer. Burrow works without it."; exit 0; fi; \
+    mkdir -p /opt/sd-scripts && tar -xzf /tmp/sd-scripts.tgz -C /opt/sd-scripts --strip-components=1 && rm /tmp/sd-scripts.tgz; \
+    echo "$ok" > /opt/sd-scripts/BURROW_VERSION; \
+    cd /opt/sd-scripts; \
+    sed -i 's/^opencv-python==/opencv-python-headless==/' requirements.txt; \
+    if python3 -m venv /opt/train-venv \
+       && site="$(/opt/train-venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
+       && /opt/comfy-venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])' > "$site/zz-comfy-torch.pth" \
+       && /opt/train-venv/bin/pip install --no-cache-dir -r requirements.txt -c /opt/comfy-torch.txt \
+       && /opt/train-venv/bin/python -c "import torch, accelerate, diffusers, transformers, safetensors, library.train_util; print('LoRA trainer ready, sd-scripts $ok, torch', torch.__version__)"; then \
+      true; \
+    else \
+      echo "The LoRA trainer couldn't be installed. Burrow works without it."; rm -rf /opt/train-venv /opt/sd-scripts; \
+    fi
+
 RUN python3 -m venv /opt/venv
 COPY backend/requirements.txt /tmp/requirements.txt
 RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
@@ -69,6 +94,8 @@ ENV PATH=/opt/venv/bin:$PATH \
     LLAMA_SERVER_BIN=/app/llama-server \
     BURROW_COMFY_DIR=/opt/comfyui \
     BURROW_COMFY_PYTHON=/opt/comfy-venv/bin/python \
+    BURROW_TRAINER_DIR=/opt/sd-scripts \
+    BURROW_TRAINER_PYTHON=/opt/train-venv/bin/python \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility
 # lets the updater tidy away old copies of Burrow (and only Burrow) after a successful update
 LABEL burrow.app="1"

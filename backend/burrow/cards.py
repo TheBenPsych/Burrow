@@ -80,10 +80,15 @@ def recipe_from_image(image: dict[str, Any]) -> dict[str, Any]:
 
 def apply_locked_looks(p: dict[str, Any]) -> dict[str, Any]:
     """Add each pictured character's locked-look LoRAs to a picture job (unless the job already has them)."""
+    from .training import trained_lora  # late import: training uses this module
     have = {lo.get("id") for lo in p.get("loras") or []}
     extra = []
     for cid in p.get("character_ids") or []:
         ch = db.get_character(cid)
+        own = trained_lora(ch or {}, p.get("model_id"))  # their trained look (Stage 6) comes first
+        if own and own["id"] not in have:
+            extra.append({"id": own["id"], "strength": own["strength"], "enabled": True})
+            have.add(own["id"])
         for lo in ((ch or {}).get("look_recipe") or {}).get("loras") or []:
             if lo.get("id") and lo["id"] not in have and db.get_model(lo["id"]):
                 extra.append({"id": lo["id"], "strength": float(lo.get("strength", 0.8)), "enabled": True})
@@ -176,7 +181,7 @@ def picture_params(c: dict[str, Any], body: PictureIn) -> dict[str, Any]:
         for k in ("width", "height", "steps", "cfg", "sampler", "scheduler", "clip_skip", "guidance", "shift"):
             if r.get(k) is not None:
                 p[k] = r[k]
-    return p
+    return apply_locked_looks(p)  # adds their trained look, if they have one
 
 
 @router.post("/api/characters/{cid}/picture")
