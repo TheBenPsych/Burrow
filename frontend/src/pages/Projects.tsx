@@ -1,10 +1,21 @@
 import { useEffect, useState } from "react";
 import { Character, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
 import { Composer } from "../components/Composer";
-import { IconChat, IconEdit, IconFolder, IconNote, IconPlus, IconTrash } from "../components/icons";
+import { IconChat, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlus, IconTrash, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { ModelPicker } from "../components/ModelPicker";
-import { pendingFirst } from "./Chat";
+import { ExportOptions, pendingFirst } from "./Chat";
+
+const TEXT_FILES = ".txt,.md,.markdown,.text,.html,.htm";
+
+async function readNoteFile(f: File): Promise<string> {
+  let text = await f.text();
+  if (/\.html?$/i.test(f.name)) {
+    const doc = new DOMParser().parseFromString(text, "text/html");
+    text = (doc.body?.innerText || doc.body?.textContent || "");
+  }
+  return text.replace(/\r\n/g, "\n").trim();
+}
 
 const ICONS = ["📁", "📖", "🐉", "🏰", "🌙", "🔥", "⚔️", "🌊", "🌲", "🚀", "🕵️", "💀", "🌸", "👑", "🎭", "✨"];
 
@@ -93,6 +104,9 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const [editHead, setEditHead] = useState(false);
   const [del, setDel] = useState(false);
   const [defaultCtx, setDefaultCtx] = useState(8192);
+  const [notice, setNotice] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
 
   const load = () => api.project(id).then((x) => { setP(x); setInstr(x.instructions); setInstrSaved(true); }).catch((e) => setErr(e.message));
@@ -122,6 +136,25 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
       setEditNote(null); load();
     } catch (e) { setErr((e as Error).message); }
   };
+  const upload = async (files: FileList | File[] | null) => {
+    if (!files) return;
+    const msgs: string[] = [];
+    for (const f of Array.from(files)) {
+      if (!/\.(txt|md|markdown|text|html?)$/i.test(f.name)) { msgs.push(`${f.name}: only text files (.txt, .md, .html) can be notes.`); continue; }
+      try {
+        const text = await readNoteFile(f);
+        if (!text) { msgs.push(`${f.name} is empty.`); continue; }
+        if (text.length > 200000) { msgs.push(`${f.name} is too long (over about 60,000 words). Split it into smaller files.`); continue; }
+        const tokens = approxTokens(text);
+        const big = tokens > ctx * 0.25;
+        await api.addNote(p.id, { title: f.name.replace(/\.[^.]+$/, ""), content: text, enabled: !big });
+        msgs.push(big ? `${f.name} added but switched off: it's about ${tokens.toLocaleString()} tokens, more than a quarter of the AI's memory. Switch it on only when you need it, or split it.`
+          : `${f.name} added (about ${tokens.toLocaleString()} tokens).`);
+      } catch (e) { msgs.push(`${f.name}: ${(e as Error).message}`); }
+    }
+    setNotice(msgs.join("\n"));
+    load();
+  };
   const toggleCast = (cid: string) => {
     const has = p.character_ids.includes(cid);
     patch({ character_ids: has ? p.character_ids.filter((x) => x !== cid) : [...p.character_ids, cid] });
@@ -148,6 +181,13 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <div className="grow">
                 <div className="page-title">{p.name}</div>
                 {p.description && <div className="muted">{p.description}</div>}
+              </div>
+              <button className={"icon-btn pin" + (p.pinned ? " on" : "")} title={p.pinned ? "Unpin" : "Pin to the top of the sidebar"}
+                aria-pressed={!!p.pinned} onClick={() => patch({ pinned: !p.pinned })}><IconPin /></button>
+              <div className="menu-wrap">
+                <button className="icon-btn" title="Export the whole project as one story (each chat is a chapter)" aria-label="Export"
+                  onClick={() => setExporting(!exporting)}><IconDownload /></button>
+                {exporting && <ExportOptions kind="projects" id={p.id} onPick={() => setExporting(false)} />}
               </div>
               <button className="icon-btn" title="Rename / change icon" onClick={() => setEditHead(true)}><IconEdit /></button>
             </div>
@@ -197,10 +237,19 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <button className="btn small ghost" style={{ marginTop: 6 }} onClick={() => go("characters")}><IconPlus className="ico" /> Make a character</button>
             </div>
 
-            <div className="card">
+            <div className={"card" + (dragging ? " drop" : "")}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files); }}>
               <div className="row" style={{ justifyContent: "space-between" }}><h2 style={{ margin: 0 }}>Notes</h2>
-                <button className="btn small" onClick={() => setEditNote({ title: "", content: "" })}><IconPlus className="ico" /> Add</button></div>
-              <p className="hint">World facts, places, history, a story-so-far. Switch a note off to keep it but stop sharing it.</p>
+                <div className="row" style={{ gap: 6 }}>
+                  <label className="btn small" title="Add text files (.txt, .md, .html) as notes. You can also drag files here.">
+                    <IconUpload className="ico" /> Upload
+                    <input type="file" multiple accept={TEXT_FILES} hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} /></label>
+                  <button className="btn small" onClick={() => setEditNote({ title: "", content: "" })}><IconPlus className="ico" /> Add</button>
+                </div></div>
+              <p className="hint">World facts, places, history, a story-so-far. Switch a note off to keep it but stop sharing it.
+                Drop text files here to add them. In a chat, <strong>Story notes</strong> finds new facts for you.</p>
+              {notice && <div className="notice" style={{ fontSize: 13, marginBottom: 8 }}>{notice}</div>}
               {p.notes.length === 0 && <div className="hint">No notes yet.</div>}
               {p.notes.map((n) => (
                 <div key={n.id} className={"note" + (n.enabled ? "" : " off")}>
