@@ -12,6 +12,7 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
 | 6 | Simple LoRA training tab for consistent characters | Planned |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6) | Planned |
+| 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | Planned (after Stage 7) |
 
 ## Pictures in chat (v0.6.0)
 The first part of Stage 4. The chat model writes `<picture who="Name">tags</picture>` and Burrow draws it after the
@@ -98,6 +99,27 @@ checking downloaded files against their published checksums.
 - Learn real VRAM use per model after the first run, instead of estimates.
 - GGUF image models (Flux / Z-Image in 6-8 GB) so a 12B chat model and pictures fit side by side.
 
+## Stage 8 plan: local coding agent (after Stage 7)
+Ben's goal is to see how far local models can be pushed (he keeps using Claude for real mod work meanwhile). The
+agent lives inside Burrow:
+- **Open a project folder** and read, search and edit its files, showing each change before it's saved.
+- **Run commands** (build, test, git) in a **sandboxed runner**: a separate container that can only see that one
+  folder, with an approval prompt before each command and a Stop button. It must never be able to touch the rest of
+  the PC, and it goes through Burrow's VRAM fit checks like every other model.
+- **Fix its own errors**: read the build or test output, change the code and try again, with a cap on retries so it
+  can't loop forever.
+- **Pick the best local coding model at that time.** Honest note: models that fit in 24 GB are clearly weaker than
+  Claude at long multi-step agent work (they lose track, repeat steps or give up). So this stage starts by testing the
+  current best local coding models on real tasks and putting the winner in Recommended setups, and the agent is built
+  to work in small, checked steps that suit smaller models.
+
+**Flagship test case: a Minecraft mod, end to end.**
+1. Write the mod's code (loader and Minecraft version picked when we start).
+2. Build it in the sandbox (Java + Gradle) and fix build errors on its own.
+3. Export the result as a ZIP, or publish it to GitHub with one click.
+4. Make HTML design pages that preview the mod's items and blocks, with pixel-art textures or simple 3D renders,
+   opened in the artifacts panel.
+
 ## Notes for Stage 6 (LoRA training), from Ben's earlier setup
 - First LoRA: **Daichi** (trigger word `daichi_cafe`), use at strength 0.8 (0.6 if it looks stiff).
 - Settings that were planned: SDXL base (JANKU v7), network rank 16 / alpha 8, learning rate 0.00007, batch 2 with
@@ -106,4 +128,7 @@ checking downloaded files against their published checksums.
 - Trainers dislike spaces in model file names: copy or link the base model to a name without spaces.
 
 ## Ideas parked for later
+- **Private web search for chat models** (not built yet): an on/off switch per chat, using self-hosted search (for
+  example SearXNG running inside Burrow) so searches don't go to a big search company, with no logging of what you
+  search. Privacy matters most here because of uncensored use.
 - (Voice, phone access and the lorebook moved to the ideas list above.)
