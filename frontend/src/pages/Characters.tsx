@@ -1,41 +1,79 @@
-import { useEffect, useState } from "react";
-import { Character, api } from "../api";
-import { IconPlus } from "../components/icons";
+import { useEffect, useRef, useState } from "react";
+import { Character, GalleryImage, ImageModel, ImageOptions, api, imageUrl, portraitUrl } from "../api";
+import { IconLock, IconPlus, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { FirstTime } from "../tutorials";
 
-const EMPTY: Omit<Character, "id"> = { name: "", avatar: "🙂", description: "", system_prompt: "", greeting: "", look: "" };
+type Edit = Omit<Character, "id"> & { id?: string };
+const EMPTY: Edit = { name: "", avatar: "🙂", description: "", system_prompt: "", greeting: "", look: "" };
 const AVATARS = ["🙂", "🦊", "📖", "🧝", "🧙", "🐉", "🤖", "👩‍🚀", "🕵️", "🧛", "🦄", "🐺", "👑", "⚔️", "🌙", "🔥"];
+
+export function Face({ c, size = "" }: { c: Pick<Character, "id" | "avatar" | "portrait">; size?: string }) {
+  const [broken, setBroken] = useState(false);
+  if (c.portrait && !broken) return <img className={"face-img " + size} src={portraitUrl(c)} alt="" onError={() => setBroken(true)} />;
+  return <div className={"face " + size}>{c.avatar}</div>;
+}
+
+const readFile = (f: File) => new Promise<string>((ok, bad) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result));
+  r.onerror = () => bad(new Error("Couldn't read that file."));
+  r.readAsDataURL(f);
+});
 
 export function CharactersPage({ onChat }: { onChat: (characterId: string) => void }) {
   const [chars, setChars] = useState<Character[]>([]);
-  const [edit, setEdit] = useState<(Omit<Character, "id"> & { id?: string }) | null>(null);
+  const [edit, setEdit] = useState<Edit | null>(null);
   const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
+  const [sure, setSure] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   const reload = () => api.characters().then(setChars).catch((e) => setErr(e.message));
   useEffect(() => { reload(); }, []);
 
   const save = async () => {
     if (!edit) return;
     try {
-      const { id, ...body } = edit;
-      if (id) await api.updateCharacter(id, body); else await api.createCharacter(body);
+      const { id, look_recipe: _r, portrait: _p, ...body } = edit;
+      if (id) await api.updateCharacter(id, body); else {
+        const c = await api.createCharacter(body);
+        setEdit({ ...c }); reload(); return; // stay open so they can make a portrait right away
+      }
       setEdit(null); reload();
     } catch (e) { setErr((e as Error).message); }
+  };
+
+  const importCard = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(""); setNote("");
+    try {
+      const c = await api.importCharacter(f.name, await readFile(f));
+      setNote(`Imported ${c.name}.` + (c.lore.length ? ` The card also had ${c.lore.length} lore entr${c.lore.length === 1 ? "y" : "ies"}; add ${c.name} to a project to use them.` : ""));
+      reload(); setEdit({ ...c });
+    } catch (e) { setErr((e as Error).message); }
+    if (fileRef.current) fileRef.current.value = "";
   };
 
   return (
     <>
       <div className="topbar"><h1>Characters</h1>
-        <button className="btn primary" onClick={() => setEdit({ ...EMPTY })}><IconPlus /> New character</button></div>
+        <div className="row">
+          <input ref={fileRef} type="file" accept=".png,.json,image/png,application/json" hidden onChange={(e) => importCard(e.target.files?.[0])} />
+          <button className="btn" onClick={() => fileRef.current?.click()} title="Import a SillyTavern / Chub character card (.png or .json)"><IconUpload /> Import card</button>
+          <button className="btn primary" onClick={() => setEdit({ ...EMPTY })}><IconPlus /> New character</button>
+        </div></div>
       <div className="page narrow">
         <div>
-          <p className="muted" style={{ marginTop: 0 }}>A character is a saved personality: who the AI is, how it talks, and how it says hello.
-            Start a chat with one and it stays in character. (Picture memory for characters arrives in Stage 4.)</p>
+          <FirstTime id="characters" />
+          <p className="muted" style={{ marginTop: 0 }}>A character is a saved personality: who the AI is, how it talks, how it says hello,
+            and how it looks in pictures. Start a chat with one and it stays in character.</p>
           {err && <div className="notice bad">{err}</div>}
+          {note && <div className="notice good">{note}</div>}
           <div className="chars">
             {chars.map((c) => (
               <div className="char" key={c.id}>
-                <div className="face">{c.avatar}</div>
-                <strong>{c.name}</strong>
+                <Face c={c} />
+                <strong>{c.name}{c.look_recipe?.image_id && <span className="lock-badge" title="Look is locked"><IconLock className="ico" /></span>}</strong>
                 <div className="desc">{c.description || <span className="faint">No description</span>}</div>
                 <div className="row">
                   <button className="btn small primary" onClick={() => onChat(c.id)}>Chat</button>
@@ -47,11 +85,12 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
         </div>
       </div>
       {edit && (
-        <Modal title={edit.id ? `Edit ${edit.name}` : "New character"} onClose={() => setEdit(null)}>
+        <Modal title={edit.id ? `Edit ${edit.name}` : "New character"} onClose={() => { setEdit(null); reload(); }}>
+          {!edit.id && <IdeaBox onDraft={(d) => setEdit({ ...edit, ...d })} />}
           <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>
-            <label className="field" style={{ width: 90 }}><span>Picture</span>
+            <label className="field" style={{ width: 90 }}><span>Icon</span>
               <select value={edit.avatar} onChange={(e) => setEdit({ ...edit, avatar: e.target.value })} style={{ width: "100%", fontSize: 20 }}>
-                {AVATARS.map((a) => <option key={a}>{a}</option>)}
+                {[...new Set([edit.avatar, ...AVATARS])].map((a) => <option key={a}>{a}</option>)}
               </select></label>
             <label className="field grow"><span>Name</span>
               <input type="text" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="e.g. Captain Mira" /></label>
@@ -60,23 +99,153 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
             <input type="text" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
           <label className="field"><span>Personality and instructions</span>
             <textarea rows={7} value={edit.system_prompt} onChange={(e) => setEdit({ ...edit, system_prompt: e.target.value })}
-              placeholder={"Describe who they are, how they look, how they talk, and any rules.\ne.g. You are Captain Mira, a sharp-tongued sky pirate with silver hair and a scar over one eye..."} /></label>
+              placeholder={"Describe who they are, how they talk, and any rules.\ne.g. You are Captain Mira, a sharp-tongued sky pirate..."} /></label>
           <label className="field"><span>First message (optional)</span>
             <textarea rows={3} value={edit.greeting} onChange={(e) => setEdit({ ...edit, greeting: e.target.value })} /></label>
-          <label className="field"><span>Appearance for pictures (optional)</span>
+          <label className="field"><span>Appearance for pictures</span>
             <textarea rows={3} value={edit.look || ""} onChange={(e) => setEdit({ ...edit, look: e.target.value })}
               placeholder="adult, young woman, long wavy pink hair, green eyes, mole under left eye, cream sweater, denim apron" />
             <span className="hint" style={{ display: "block", marginTop: 4 }}>Tags, used word for word in every picture of this
               character so they look the same each time. Start with "adult", then hair, eyes, one standout feature and the
               full outfit. No ages in numbers.</span></label>
-          <div className="row">
-            {edit.id && <button className="btn danger" onClick={async () => { await api.deleteCharacter(edit.id!); setEdit(null); reload(); }}>Delete</button>}
+          {edit.id
+            ? <LockedLook c={edit as Character} onChanged={(c) => setEdit({ ...edit, look_recipe: c.look_recipe, portrait: c.portrait })}
+                needsSave={!!edit.look?.trim() && edit.look !== chars.find((x) => x.id === edit.id)?.look} onSave={save} />
+            : <p className="hint">Save first, then you can make their portrait and lock their look.</p>}
+          <div className="row" style={{ marginTop: 12 }}>
+            {edit.id && <button className="btn danger" onClick={async () => {
+              if (sure !== edit.id) { setSure(edit.id!); return; }
+              await api.deleteCharacter(edit.id!); setSure(""); setEdit(null); reload();
+            }}>{sure === edit.id ? "Press again to delete" : "Delete"}</button>}
             <span className="grow" />
-            <button className="btn ghost" onClick={() => setEdit(null)}>Cancel</button>
+            <button className="btn ghost" onClick={() => { setEdit(null); reload(); }}>Close</button>
             <button className="btn primary" disabled={!edit.name.trim()} onClick={save}>Save</button>
           </div>
         </Modal>
       )}
     </>
+  );
+}
+
+function IdeaBox({ onDraft }: { onDraft: (d: Partial<Character>) => void }) {
+  const [idea, setIdea] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const go = async () => {
+    setBusy(true); setErr("");
+    try { onDraft(await api.generateCharacter(idea)); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="idea-box">
+      <label className="field"><span>Start from an idea (optional)</span>
+        <div className="row">
+          <input type="text" className="grow" value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="e.g. a grumpy elf blacksmith who secretly writes poetry"
+            onKeyDown={(e) => { if (e.key === "Enter" && idea.trim().length > 1 && !busy) go(); }} />
+          <button className="btn primary" disabled={busy || idea.trim().length < 2} onClick={go}>{busy ? <><span className="spinner" /> Writing…</> : "Write it for me"}</button>
+        </div></label>
+      <span className="hint">The loaded chat model fills in everything below. You can change any of it before saving.</span>
+      {err && <div className="notice bad">{err}</div>}
+    </div>
+  );
+}
+
+function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChanged: (c: Character) => void; needsSave: boolean; onSave: () => Promise<void> }) {
+  const [models, setModels] = useState<ImageModel[]>([]);
+  const [opts, setOpts] = useState<ImageOptions | null>(null);
+  const [modelId, setModelId] = useState(c.look_recipe?.model_id || "");
+  const [style, setStyle] = useState(c.look_recipe?.style || "");
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  const [results, setResults] = useState<GalleryImage[]>([]);
+  const [pick, setPick] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const locked = !!c.look_recipe?.image_id;
+
+  useEffect(() => {
+    api.imageModels().then((ms) => {
+      const usable = ms.filter((m) => (m.kind === "checkpoint" || m.kind === "diffusion_model") && m.supported);
+      setModels(usable);
+      setModelId((cur) => cur || usable[0]?.id || "");
+    }).catch(() => {});
+    api.imageOptions().then(setOpts).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!jobId) return;
+    const t = setInterval(async () => {
+      const j = (await api.imageJobs().catch(() => [])).find((x) => x.id === jobId);
+      if (!j) return;
+      setStatus(j.status);
+      if (j.state === "done") { setResults(j.images); setJobId(null); }
+      if (j.state === "error" || j.state === "cancelled") { setErr(j.error || j.status); setJobId(null); }
+    }, 1200);
+    return () => clearInterval(t);
+  }, [jobId]);
+
+  const make = async (newSeed = false) => {
+    setErr(""); setResults([]); setPick(null);
+    try {
+      if (needsSave) await onSave();
+      const j = await api.characterPicture(c.id, locked ? { batch: 4, new_seed: newSeed } : { model_id: modelId, style: style || null, batch: 4 });
+      setJobId(j.id); setStatus(j.status);
+    } catch (e) { setErr((e as Error).message); }
+  };
+  const lock = async () => { if (pick) onChanged(await api.lockLook(c.id, pick)); setResults([]); setPick(null); };
+  const portraitOnly = async () => { if (pick) onChanged(await api.setPortrait(c.id, pick)); setResults([]); setPick(null); };
+  const unlock = async () => onChanged(await api.unlockLook(c.id));
+  const model = models.find((m) => m.id === (c.look_recipe?.model_id || modelId));
+  const styles = Object.entries(opts?.styles || {}).filter(([, s]) => !model || s.families.includes(model.family));
+
+  return (
+    <div className="look-box">
+      <div className="row" style={{ alignItems: "flex-start", gap: 14 }}>
+        <Face c={c} size="big" />
+        <div className="grow">
+          <strong>Locked look {locked && <span className="lock-badge"><IconLock className="ico" /> locked</span>}</strong>
+          {locked ? (
+            <p className="hint">Every picture of {c.name} reuses this portrait's model ({model?.name ?? "missing model"})
+              {c.look_recipe?.style ? `, ${opts?.styles[c.look_recipe.style]?.label ?? c.look_recipe.style} style` : ""}
+              {c.look_recipe?.loras?.length ? `, ${c.look_recipe.loras.length} LoRA${c.look_recipe.loras.length > 1 ? "s" : ""}` : ""} and settings,
+              so they keep looking like themselves.</p>
+          ) : (
+            <p className="hint">Make a few test pictures, pick the one that looks right, and lock it. Later pictures of {c.name} reuse
+              its model, style, LoRAs and settings.</p>
+          )}
+          {!c.look?.trim() && <div className="notice">Add appearance tags above first (or use "Write it for me").</div>}
+          {!locked && (models.length === 0
+            ? <div className="notice">No image model yet. Get one from Recommended setups or Models → Image models.</div>
+            : <div className="row wrap">
+                <select value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                  {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+                <select value={style} onChange={(e) => setStyle(e.target.value)}>
+                  <option value="">No style</option>
+                  {styles.map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+                </select>
+              </div>)}
+          <div className="row wrap" style={{ marginTop: 8 }}>
+            <button className="btn primary" disabled={!!jobId || !c.look?.trim() || (!locked && !modelId)} onClick={() => make(locked)}>
+              {jobId ? <><span className="spinner" /> {status || "Working…"}</> : locked ? "Make 4 new pictures" : "Make 4 pictures"}</button>
+            {locked && <button className="btn ghost" onClick={unlock}>Unlock</button>}
+          </div>
+          {err && <div className="notice bad">{err}</div>}
+        </div>
+      </div>
+      {results.length > 0 && (
+        <>
+          <div className="look-grid">
+            {results.map((im) => (
+              <button key={im.id} className={"look-pick" + (pick === im.id ? " on" : "")} onClick={() => setPick(im.id)}>
+                <img src={imageUrl(im.id)} alt="" /></button>
+            ))}
+          </div>
+          <div className="row">
+            <span className="hint grow">{pick ? "Good choice." : "Click the one that looks most like them."} The others stay in your gallery.</span>
+            <button className="btn" disabled={!pick} onClick={portraitOnly}>Just use as portrait</button>
+            <button className="btn primary" disabled={!pick} onClick={lock}><IconLock className="ico" /> Lock this look</button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

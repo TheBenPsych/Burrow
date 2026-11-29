@@ -150,6 +150,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(characters)")}
     if "look" not in cols:  # appearance tags used word for word in pictures
         conn.execute("ALTER TABLE characters ADD COLUMN look TEXT NOT NULL DEFAULT ''")
+    if "look_recipe" not in cols:  # locked look: the picture settings (model, style, LoRAs, seed) to reuse
+        conn.execute("ALTER TABLE characters ADD COLUMN look_recipe TEXT NOT NULL DEFAULT '{}'")
+    if "portrait" not in cols:  # gallery image id shown as the character's face
+        conn.execute("ALTER TABLE characters ADD COLUMN portrait TEXT NOT NULL DEFAULT ''")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(models)")}
     if "meta" not in cols:
         conn.execute("ALTER TABLE models ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'")
@@ -210,14 +214,25 @@ def _insert_character(conn: sqlite3.Connection, c: dict[str, Any]) -> str:
     return cid
 
 
+def _char(r: sqlite3.Row | None) -> dict[str, Any] | None:
+    if r is None:
+        return None
+    d = dict(r)
+    try:
+        d["look_recipe"] = json.loads(d.get("look_recipe") or "{}")
+    except ValueError:
+        d["look_recipe"] = {}
+    return d
+
+
 def list_characters() -> list[dict[str, Any]]:
     with tx() as conn:
-        return [dict(r) for r in conn.execute("SELECT * FROM characters ORDER BY created_at")]
+        return [_char(r) for r in conn.execute("SELECT * FROM characters ORDER BY created_at")]  # type: ignore[misc]
 
 
 def get_character(cid: str) -> dict[str, Any] | None:
     with tx() as conn:
-        return row(conn.execute("SELECT * FROM characters WHERE id = ?", (cid,)).fetchone())
+        return _char(conn.execute("SELECT * FROM characters WHERE id = ?", (cid,)).fetchone())
 
 
 def create_character(c: dict[str, Any]) -> dict[str, Any]:
@@ -227,8 +242,10 @@ def create_character(c: dict[str, Any]) -> dict[str, Any]:
 
 
 def update_character(cid: str, c: dict[str, Any]) -> dict[str, Any] | None:
-    fields = {k: c[k] for k in ("name", "avatar", "description", "system_prompt", "greeting", "look")
-              if k in c}
+    fields = {k: c[k] for k in ("name", "avatar", "description", "system_prompt", "greeting", "look", "portrait")
+              if k in c and c[k] is not None}
+    if c.get("look_recipe") is not None:
+        fields["look_recipe"] = json.dumps(c["look_recipe"])
     if fields:
         with tx() as conn:
             sets = ", ".join(f"{k} = ?" for k in fields)

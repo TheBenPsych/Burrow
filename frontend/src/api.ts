@@ -17,8 +17,11 @@ export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatu
     preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } } };
 export type LastSwap = { to: "chat" | "image"; seconds: number; warm: boolean; at: number;
   steps: { text: string; seconds: number }[] };
+export type LookRecipe = { model_id?: string; style?: string; negative?: string; seed?: number; width?: number;
+  height?: number; loras?: { id: string; strength: number }[]; image_id?: string; locked_at?: number };
 export type Character = { id: string; name: string; avatar: string; description: string;
-  system_prompt: string; greeting: string; look?: string };
+  system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string };
+export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
   reasoning: string; model: string; created_at: number; truncated?: number };
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
@@ -147,6 +150,14 @@ export const api = {
   createCharacter: (c: Omit<Character, "id">) => req<Character>("POST", "/api/characters", c),
   updateCharacter: (id: string, c: Omit<Character, "id">) => req<Character>("PUT", `/api/characters/${id}`, c),
   deleteCharacter: (id: string) => req("DELETE", `/api/characters/${id}`),
+  generateCharacter: (idea: string) => req<CharacterDraft>("POST", "/api/characters/generate", { idea }),
+  importCharacter: (filename: string, data: string) =>
+    req<Character & { lore: { title: string; keys: string[]; content: string }[] }>("POST", "/api/characters/import", { filename, data }),
+  characterPicture: (id: string, p: { prompt?: string; model_id?: string | null; style?: string | null; batch?: number; new_seed?: boolean }) =>
+    req<ImageJob>("POST", `/api/characters/${id}/picture`, p),
+  lockLook: (id: string, image_id: string) => req<Character>("POST", `/api/characters/${id}/lock-look`, { image_id }),
+  unlockLook: (id: string) => req<Character>("DELETE", `/api/characters/${id}/lock-look`),
+  setPortrait: (id: string, image_id: string) => req<Character>("PUT", `/api/characters/${id}/portrait`, { image_id }),
 
   conversations: () => req<Conversation[]>("GET", "/api/conversations"),
   conversation: (id: string) => req<Conversation>("GET", `/api/conversations/${id}`),
@@ -237,6 +248,7 @@ export const api = {
 };
 
 export const imageUrl = (id: string) => `/api/images/${id}/file`;
+export const portraitUrl = (c: Pick<Character, "id" | "portrait">) => `/api/characters/${c.id}/portrait?v=${c.portrait}`;
 export const inputUrl = (name: string) => `/api/images/input/${name}`;
 
 export type ChatEvent =

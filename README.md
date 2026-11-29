@@ -20,6 +20,9 @@
 - ✍️ **Story tools**: flip between versions of a reply, search all chats (Ctrl+K), pin favorites, let the AI add new
   facts to your project's notes, upload text files as notes, and export a story as a book page, Markdown or text.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
+  Write one from a single sentence ("a grumpy elf blacksmith"), or import character cards from SillyTavern and Chub.
+- 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
+- ❓ **Built-in guides**: a welcome tour, first-time tips, and a Help page (the **?** at the bottom left).
 - 🪄 **Recommended setups**: tell Burrow what you want to do (all-rounder, stories, anime, realistic pictures, coding)
   and it installs the best models for your graphics card in one click, standard or uncensored. The list is kept up to
   date on GitHub as new models come out.
@@ -31,7 +34,8 @@
   Chroma and Z-Image models. Simple controls up front, an **Advanced** drawer for the rest, live progress and a gallery.
 - 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
-- 🧑‍🎨 **Character looks**: save how a character looks once and every picture of them uses the exact same words.
+- 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
+  model, style, LoRAs and settings so they keep looking the same.
 - 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
   and shows each step at the top of the screen.
 - 🌗 **Six color schemes**, light and dark, in a calm, modern layout. Change it any time in **Settings → Appearance**.
@@ -112,7 +116,11 @@ Burrow's **Settings → Civitai API key**.
 | Keep your world's notes up to date | In a project chat, click **Story notes**, tick the facts to keep, then **Add** |
 | See an older version of a reply | Use the small **‹ 1 / 2 ›** arrows under it |
 | Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
-| Keep a character looking the same | Characters → edit → fill in **Appearance for pictures**, then pick them on the Images page |
+| Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
+| Make a character from one sentence | Characters → **New character** → type your idea → **Write it for me** → **Save** |
+| Use a character card from the internet | Characters → **Import card** → pick the .png or .json file |
+| Steer where the story goes | Click **Director** under the message box, write a few words, **Save note** |
+| Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
 | Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks). It rebuilds from the newest version on GitHub |
 | Something broke | Double-click **Burrow Logs.bat**, copy the text, and paste it to Claude |

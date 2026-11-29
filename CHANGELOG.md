@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.5.1] – 2026-11-29 · Faster model swaps
+## [0.5.2] – 2026-11-29 · Faster model swaps and a Storage page
 
 Switching between chatting and making pictures is much quicker now, and the bar at the top shows exactly how long each
 swap took. This update takes about 2 to 5 minutes. Your chats, projects and models are kept.
@@ -25,6 +25,32 @@ swap took. This update takes about 2 to 5 minutes. Your chats, projects and mode
   ahead of time when there's room next to the chat model, and preloads the picked image model.
 - **Never at the cost of your PC.** Burrow always leaves 3 GB of RAM free. If RAM runs low it lets go of the warm
   model by itself (checked every 5 seconds), and it only keeps things warm when they fit.
+
+## [0.5.1] – 2026-11-29 · Character cards
+
+Characters get a face and a locked look, can be written from one sentence or imported from character card sites, and
+every feature now comes with a short built-in guide. This update takes about 2 to 5 minutes. Your chats, projects,
+characters and models are kept.
+
+### Additions
+- **Locked looks.** Open a character, pick an image model under **Locked look** and press **Make 4 pictures**. Click
+  the one that looks right and press **Lock this look**. Burrow saves that picture's model, style, LoRAs, seed and
+  size, and every later picture of the character (on the Images page too) reuses its LoRAs, so they keep looking like
+  themselves. The chosen picture becomes their portrait.
+- **Write a character from one sentence.** In **New character**, type an idea like "a grumpy elf blacksmith" and press
+  **Write it for me**. The loaded chat model fills in the name, personality, first message and appearance tags for you
+  to check before saving.
+- **Import character cards** (.png or .json) from SillyTavern, Chub and similar sites with **Import card**. The card art
+  becomes their portrait.
+- **Director's note.** Press **Director** under the message box and write where the story should go next ("A storm
+  traps them in the tavern, keep it tense"). Every reply follows it, without mentioning it, until you change or clear
+  it. The button glows while a note is on.
+- **Built-in guides.** A short welcome tour the first time you open Burrow, a "New to…? Show me" tip the first time you
+  open chatting or Characters, and a **Help** page (the **?** at the bottom of the sidebar) to replay any guide.
+
+### Changes
+- Character cards show their portrait (when they have one) and a lock when their look is locked.
+- Deleting a character now needs a second click, so it can't happen by accident.
 
 ## [0.5.0] – 2026-11-29 · Story tools
 

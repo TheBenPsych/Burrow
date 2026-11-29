@@ -75,9 +75,15 @@ def summary_text(summary: str) -> str:
     return f"# The story so far (summary of earlier messages)\n{s}" if s else ""
 
 
+def director_text(conv: dict[str, Any]) -> str:
+    """The chat's director's note: where the story should go next. Last in the prompt, so it weighs most."""
+    note = str(((conv.get("settings") or {}).get("director_note")) or "").strip()
+    return ("# Director's note (from the user, follow it in your next replies without mentioning it)\n" + note) if note else ""
+
+
 def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary: str | None = None) -> str:
     parts = [(conv.get("system_prompt") or "").strip(), project_text(project),
-             summary_text(conv.get("summary", "") if summary is None else summary)]
+             summary_text(conv.get("summary", "") if summary is None else summary), director_text(conv)]
     return "\n\n".join(p for p in parts if p)
 
 
@@ -104,7 +110,8 @@ def usage(conv: dict[str, Any], project: dict[str, Any] | None, history: list[di
     summary = conv.get("summary", "") if done else ""
     reserve = reply_reserve(max_tokens, ctx)
     parts = {
-        "instructions": approx_tokens(conv.get("system_prompt") or "") if (conv.get("system_prompt") or "").strip() else 0,
+        "instructions": (approx_tokens(conv.get("system_prompt") or "") if (conv.get("system_prompt") or "").strip() else 0)
+        + (approx_tokens(director_text(conv)) if director_text(conv) else 0),
         "project": approx_tokens(project_text(project)) if project_text(project) else 0,
         "summary": approx_tokens(summary_text(summary)) if summary else 0,
     }

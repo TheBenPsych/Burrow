@@ -1,0 +1,157 @@
+import { useEffect, useState } from "react";
+import { Modal } from "./components/Modal";
+import { IconHelp, IconX } from "./components/icons";
+
+/** Built-in tutorials: every feature gets a short, plain-words walkthrough. Shown once, replayable from Help. */
+export type TutorialStep = { icon: string; title: string; text: string };
+export type Tutorial = { id: string; title: string; about: string; page?: string; steps: TutorialStep[] };
+
+export const TUTORIALS: Tutorial[] = [
+  {
+    id: "welcome", title: "Welcome to Burrow", about: "A two-minute tour of everything.", steps: [
+      { icon: "🦊", title: "Everything stays on your PC", text: "Burrow runs AI models on your own graphics card. Nothing you write or make is sent anywhere." },
+      { icon: "📦", title: "1. Get a chat model", text: "Open \"Recommended setups\" in the sidebar and press Install on the All-rounder. It picks models that fit your graphics card." },
+      { icon: "💬", title: "2. Start chatting", text: "Press \"New chat\", pick the model from the menu at the top right, and type. Pick a character under the box to chat with them." },
+      { icon: "🧑‍🎨", title: "3. Make characters", text: "Open Characters and press \"New character\". Type one sentence like \"a grumpy elf blacksmith\" and press \"Write it for me\"." },
+      { icon: "🖼️", title: "4. Make pictures", text: "Open Images, pick an image model, describe the picture and press Make. Burrow swaps the chat model out by itself so your PC never freezes." },
+      { icon: "📁", title: "5. Keep stories together", text: "A project is a story world: shared instructions, a cast of characters, and notes every chat in it can see." },
+      { icon: "❓", title: "Help is always here", text: "Press the ? button at the bottom of the sidebar to replay this tour or any other guide." },
+    ],
+  },
+  {
+    id: "chat", title: "Chatting", about: "Sending, regenerating, Continue, Think and the memory ring.", page: "chat", steps: [
+      { icon: "⌨️", title: "Type and send", text: "Type in the box and press Enter. Shift+Enter makes a new line." },
+      { icon: "🔁", title: "Don't like a reply?", text: "Hover a reply and press the circle arrow to write a new one. Arrows under it switch between versions." },
+      { icon: "▶️", title: "Cut off?", text: "If a long reply stops mid-sentence, press Continue and it carries on." },
+      { icon: "💡", title: "Think", text: "Think makes the AI plan before writing. Slower but more careful. It's off for Storyteller chats by default." },
+      { icon: "⭕", title: "The memory ring", text: "The ring shows how full the AI's memory is. When it fills up, Burrow summarizes older messages by itself so the story can go on." },
+    ],
+  },
+  {
+    id: "director", title: "Director's note", about: "Steer the story without writing it in the chat.", page: "chat", steps: [
+      { icon: "🎬", title: "Press Director", text: "Under the message box, press the Director button." },
+      { icon: "✍️", title: "Say where it should go", text: "Write a few words like \"A storm traps them in the tavern. Keep it tense.\" and press Save note." },
+      { icon: "🤫", title: "It works quietly", text: "Every reply follows the note until you change or clear it. The AI never mentions it. The button glows while a note is on." },
+    ],
+  },
+  {
+    id: "characters", title: "Characters", about: "Make, import and edit characters.", page: "characters", steps: [
+      { icon: "✨", title: "One sentence is enough", text: "Press \"New character\", type an idea like \"a shy vampire librarian\" and press \"Write it for me\". A chat model must be loaded." },
+      { icon: "📝", title: "Check and change", text: "Burrow fills in the name, personality, first message and appearance. Change anything you like, then press Save." },
+      { icon: "📥", title: "Bring your own", text: "Press \"Import card\" and choose a character card (.png or .json) from SillyTavern, Chub or similar sites. The card art becomes their portrait." },
+      { icon: "💬", title: "Chat with them", text: "Press Chat on a character, or pick them under the box on the home screen." },
+    ],
+  },
+  {
+    id: "locked-look", title: "Locked looks", about: "Make a character look the same in every picture.", page: "characters", steps: [
+      { icon: "🏷️", title: "Appearance tags", text: "Each character has appearance tags (hair, eyes, outfit). They're added word for word to every picture of them." },
+      { icon: "🎲", title: "Make test pictures", text: "Open a character, choose an image model under \"Locked look\" and press \"Make 4 pictures\"." },
+      { icon: "🔒", title: "Lock the best one", text: "Click the picture that looks right and press \"Lock this look\". Burrow saves that picture's model, style, LoRAs and seed." },
+      { icon: "🖼️", title: "Every picture matches", text: "From now on pictures of them reuse those settings and LoRAs, in Images and in stories. Press Unlock to start over." },
+    ],
+  },
+  {
+    id: "projects", title: "Projects", about: "Story worlds with a shared cast and notes.", page: "projects", steps: [
+      { icon: "📁", title: "Make a project", text: "Open Projects and press \"New project\". Give it a name and instructions like \"Dark fantasy, slow burn\"." },
+      { icon: "👥", title: "Add the cast", text: "Add characters to the project. Every chat inside it knows who they are and how they look." },
+      { icon: "🗒️", title: "Notes", text: "Notes hold places, rules and facts. Switch one off to hide it from the AI without deleting it." },
+      { icon: "📚", title: "Chats are chapters", text: "Each chat in a project shares its knowledge but not its messages, so you can start a fresh chapter any time." },
+    ],
+  },
+  {
+    id: "images", title: "Making pictures", about: "Models, styles, LoRAs and the gallery.", page: "image", steps: [
+      { icon: "📦", title: "Get an image model", text: "Use Recommended setups, or Models → Image models to search Civitai and Hugging Face." },
+      { icon: "🎨", title: "Pick a style", text: "Styles like Anime fill in good settings for you. Describe the picture in plain words and press Make." },
+      { icon: "🧩", title: "LoRAs", text: "LoRAs add a character or style. Add one and move its slider: 0.8 is a good start." },
+      { icon: "🔄", title: "Automatic swapping", text: "Burrow puts the chat model away while it draws and brings it back when you chat. The banner at the top shows what it's doing." },
+    ],
+  },
+];
+
+const KEY = (id: string) => `burrow.tut.${id}`;
+export function seen(id: string): boolean {
+  try { return localStorage.getItem(KEY(id)) === "1"; } catch { return true; }
+}
+export function markSeen(id: string): void {
+  try { localStorage.setItem(KEY(id), "1"); } catch { /* private window */ }
+}
+export function resetTutorials(): void {
+  try { TUTORIALS.forEach((t) => localStorage.removeItem(KEY(t.id))); } catch { /* private window */ }
+}
+export const tutorial = (id: string) => TUTORIALS.find((t) => t.id === id);
+
+export function TutorialModal({ id, onClose }: { id: string; onClose: () => void }) {
+  const t = tutorial(id);
+  const [i, setI] = useState(0);
+  if (!t) return null;
+  const s = t.steps[i];
+  const last = i === t.steps.length - 1;
+  const close = () => { markSeen(t.id); onClose(); };
+  return (
+    <Modal title={t.title} onClose={close}>
+      <div className="tut-step">
+        <div className="tut-icon" aria-hidden="true">{s.icon}</div>
+        <h3>{s.title}</h3>
+        <p>{s.text}</p>
+      </div>
+      <div className="tut-dots" aria-label={`Step ${i + 1} of ${t.steps.length}`}>
+        {t.steps.map((_, n) => <button key={n} className={n === i ? "on" : ""} onClick={() => setI(n)} aria-label={`Step ${n + 1}`} />)}
+      </div>
+      <div className="row">
+        <button className="btn ghost" onClick={close}>Skip</button>
+        <span className="grow" />
+        {i > 0 && <button className="btn" onClick={() => setI(i - 1)}>Back</button>}
+        <button className="btn primary" onClick={() => (last ? close() : setI(i + 1))}>{last ? "Done" : "Next"}</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** A small "new here?" card the first time a feature is opened. */
+export function FirstTime({ id }: { id: string }) {
+  const [hidden, setHidden] = useState(() => seen(id));
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setHidden(seen(id)); }, [id]);
+  const t = tutorial(id);
+  if (!t || (hidden && !open)) return null;
+  return (
+    <>
+      {!hidden && (
+        <div className="first-time">
+          <IconHelp className="ico" />
+          <span><strong>New to {t.title.toLowerCase()}?</strong> {t.about}</span>
+          <button className="btn small primary" onClick={() => setOpen(true)}>Show me</button>
+          <button className="icon-btn" title="Not now" aria-label="Not now" onClick={() => { markSeen(id); setHidden(true); }}><IconX className="ico" /></button>
+        </div>
+      )}
+      {open && <TutorialModal id={id} onClose={() => { setOpen(false); setHidden(true); }} />}
+    </>
+  );
+}
+
+export function HelpPage() {
+  const [open, setOpen] = useState<string | null>(null);
+  const [reset, setReset] = useState(false);
+  return (
+    <>
+      <div className="topbar"><h1>Help and guides</h1></div>
+      <div className="page narrow">
+        <p className="muted" style={{ marginTop: 0 }}>Short step-by-step guides for every part of Burrow. Each one also pops up the
+          first time you open that feature.</p>
+        <div className="tut-list">
+          {TUTORIALS.map((t) => (
+            <button key={t.id} className="tut-card" onClick={() => setOpen(t.id)}>
+              <span className="tut-icon small" aria-hidden="true">{t.steps[0].icon}</span>
+              <span className="grow"><strong>{t.title}</strong><span className="hint">{t.about}</span></span>
+              <span className="faint">{t.steps.length} steps</span>
+            </button>
+          ))}
+        </div>
+        <div className="row" style={{ marginTop: 16 }}>
+          <button className="btn" onClick={() => { resetTutorials(); setReset(true); }}>{reset ? "Tips will show again ✓" : "Show all tips again"}</button>
+        </div>
+      </div>
+      {open && <TutorialModal id={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}

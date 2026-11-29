@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Character, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, exportUrl, streamChat } from "../api";
 import { Composer } from "../components/Composer";
 import { ContextMeter } from "../components/ContextMeter";
+import { DirectorBox, DirectorPill } from "../components/DirectorNote";
+import { FirstTime } from "../tutorials";
 import { IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Markdown } from "../components/Markdown";
@@ -84,6 +86,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [editing, setEditing] = useState<string | null>(null);
   const [contId, setContId] = useState<string | null>(null);
   const [thinkNote, setThinkNote] = useState(false);
+  const [directorOpen, setDirectorOpen] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
   const [factsLater, setFactsLater] = useState(false);
   const [words, setWords] = useState(0);
@@ -309,6 +312,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <button className="btn small primary" onClick={() => setFactsOpen(true)}>Review</button>
               <button className="icon-btn" onClick={() => setFactsLater(true)} aria-label="Not now" title="Not now"><IconX className="ico" /></button></div>
           )}
+          <FirstTime id="chat" />
+          {directorOpen && <DirectorBox conv={conv} onClose={() => setDirectorOpen(false)}
+            onSaved={(c) => { setConv({ ...conv, ...c, messages: conv.messages }); refreshCtx(); }} />}
           {thinkNote && (
             <div className="think-note"><IconBulb className="ico" /><span>{THINK_NOTE}</span>
               <button className="icon-btn" onClick={() => setThinkNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
@@ -320,6 +326,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 title={think ? "Think first: ON. The AI plans before it writes (slower, more careful). Click to turn off."
                   : "Think first: OFF. Faster replies. Click to turn on (slower, more careful)."}>
                 <IconBulb className="ico" /> Think</button>
+              <DirectorPill conv={conv} open={directorOpen} onToggle={() => setDirectorOpen(!directorOpen)} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
             </>} />
           <div className="meta">

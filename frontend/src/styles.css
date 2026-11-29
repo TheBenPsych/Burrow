@@ -503,3 +503,40 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px;
 .card.drop { border-color: var(--accent); background: var(--accent-soft); }
 .search-in input { width: 100%; outline: none; box-shadow: none; }
 .topbar h1 { min-width: 200px; }
+
+/* ---------- ideas batch 1: character cards, locked looks, director's note, tutorials ---------- */
+.notice.good { border-color: color-mix(in srgb, var(--good) 45%, transparent); background: color-mix(in srgb, var(--good) 10%, transparent); color: var(--text); }
+.face-img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; background: var(--panel-2); }
+.face.big, .face-img.big { width: 96px; height: 96px; font-size: 48px; border-radius: 18px; flex: none; }
+.face.big { background: var(--panel-2); display: grid; place-items: center; }
+.lock-badge { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--accent); vertical-align: middle; }
+.lock-badge .ico { width: 13px; height: 13px; }
+.idea-box { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; background: var(--accent-soft); }
+.idea-box .field { margin-bottom: 4px; }
+.look-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: var(--panel-2); margin-top: 6px; }
+.look-box p { margin: 4px 0 8px; }
+.look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 12px 0 8px; }
+.look-pick { padding: 0; border: 2px solid transparent; border-radius: 12px; overflow: hidden; background: none; cursor: pointer; }
+.look-pick img { width: 100%; display: block; aspect-ratio: 3 / 4; object-fit: cover; }
+.look-pick.on { border-color: var(--accent); }
+.think-note.director textarea { width: 100%; margin-top: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 9px; padding: 8px 10px; resize: vertical; color: var(--text); }
+.composer .think-note .btn.primary, .composer .first-time .btn.primary { width: auto; height: auto; padding: 4px 9px; border-radius: 7px; }
+.think-note.director .grow { display: flex; flex-direction: column; }
+.first-time { max-width: 740px; margin: 0 auto 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); border-radius: 12px; padding: 8px 10px 8px 12px; }
+.first-time > .ico { color: var(--accent); flex: none; }
+.first-time span { flex: 1; }
+.page .first-time { margin-left: 0; }
+.tut-step { text-align: center; padding: 8px 4px 4px; }
+.tut-step h3 { margin: 10px 0 6px; }
+.tut-step p { color: var(--muted); margin: 0 auto; max-width: 420px; line-height: 1.5; }
+.tut-icon { font-size: 56px; line-height: 1; }
+.tut-icon.small { font-size: 26px; width: 40px; text-align: center; flex: none; }
+.tut-dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0; }
+.tut-dots button { width: 8px; height: 8px; border-radius: 50%; border: none; padding: 0; background: var(--line-strong); cursor: pointer; }
+.tut-dots button.on { background: var(--accent); width: 20px; border-radius: 4px; }
+.tut-list { display: flex; flex-direction: column; gap: 8px; }
+.tut-card { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px 14px; color: var(--text); cursor: pointer; font: inherit; }
+.tut-card:hover { border-color: var(--line-strong); }
+.tut-card .grow { display: flex; flex-direction: column; gap: 2px; }
