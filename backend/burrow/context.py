@@ -14,6 +14,7 @@ word. Every message stays in the database and on screen; only what the model is 
 
 from __future__ import annotations
 
+import re
 from typing import Any, AsyncIterator, Awaitable, Callable
 
 from . import artifacts, db
@@ -44,7 +45,29 @@ def reply_reserve(max_tokens: int, ctx: int) -> int:
 
 # ---------- what the model is told ----------
 
-def project_text(project: dict[str, Any] | None) -> str:
+LORE_SCAN = 6  # a lore entry is sent when one of its keywords is in the last few messages
+
+
+def note_keys(note: dict[str, Any]) -> list[str]:
+    return [k.strip().lower() for k in str(note.get("keys") or "").split(",") if k.strip()]
+
+
+def lore_hit(note: dict[str, Any], scan: str) -> bool:
+    """True when the note is always on (no keywords) or one of its keywords appears in the recent text."""
+    keys = note_keys(note)
+    if not keys:
+        return True
+    return any(re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", scan) for k in keys)
+
+
+def scan_text(history: list[dict[str, Any]] | None) -> str:
+    turns = [m for m in history or [] if m.get("role") in ("user", "assistant")][-LORE_SCAN:]
+    return "\n".join(m.get("content") or "" for m in turns).lower()
+
+
+def project_text(project: dict[str, Any] | None, scan: str | None = None) -> str:
+    """The project block. `scan` is the recent chat text that decides which lore entries (keyed notes) are sent;
+    None sends none of the keyed ones."""
     if not project:
         return ""
     parts: list[str] = []
@@ -62,7 +85,8 @@ def project_text(project: dict[str, Any] | None) -> str:
                 line += f" (Looks: {c['look'].strip()})"
             lines.append(line)
         parts.append("# Characters in this world\n" + "\n".join(lines))
-    notes = [n for n in project.get("notes") or [] if n.get("enabled") and (n.get("content") or "").strip()]
+    notes = [n for n in project.get("notes") or [] if n.get("enabled") and (n.get("content") or "").strip()
+             and (not note_keys(n) or (scan is not None and lore_hit(n, scan)))]
     if notes:
         parts.append("# Notes\n" + "\n\n".join(
             (f"## {n['title'].strip()}\n" if (n.get("title") or "").strip() else "") + n["content"].strip()
@@ -81,8 +105,78 @@ def director_text(conv: dict[str, Any]) -> str:
     return ("# Director's note (from the user, follow it in your next replies without mentioning it)\n" + note) if note else ""
 
 
-def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary: str | None = None) -> str:
-    parts = [(conv.get("system_prompt") or "").strip(), project_text(project),
+# ---------- group scenes ----------
+
+def group_members(conv: dict[str, Any]) -> list[dict[str, Any]]:
+    """Characters taking part in a group scene (empty list = a normal one-character chat)."""
+    ids = (conv.get("settings") or {}).get("group") or []
+    out = [db.get_character(i) for i in ids if isinstance(i, str)]
+    out = [c for c in out if c]
+    return out if len(out) >= 2 else []
+
+
+def group_text(speaker: dict[str, Any], members: list[dict[str, Any]]) -> str:
+    others = [m for m in members if m["id"] != speaker["id"]]
+    lines = []
+    for m in others:
+        line = f"- {m['name']}"
+        if (m.get("description") or "").strip():
+            line += f": {m['description'].strip()}"
+        lines.append(line)
+    return (f"# Group scene\nThis is a scene with several characters. Also present:\n" + "\n".join(lines) +
+            f"\n\nWrite ONLY {speaker['name']}'s next reply: their words, actions and thoughts. Never write lines for "
+            f"the user or for the other characters, and don't start with your name.")
+
+
+def pick_speaker(members: list[dict[str, Any]], history: list[dict[str, Any]], wanted: str | None = None) -> dict[str, Any]:
+    """Who talks next: the one asked for, else one named in the user's last message, else the next in turn."""
+    if wanted:
+        for m in members:
+            if m["id"] == wanted:
+                return m
+    turns = [h for h in history if h.get("role") in ("user", "assistant")]
+    last_user = next((h for h in reversed(turns) if h["role"] == "user"), None)
+    last_speaker = next((h.get("speaker") for h in reversed(turns) if h["role"] == "assistant" and h.get("speaker")), "")
+    if last_user and turns and turns[-1] is last_user:
+        text = last_user["content"].lower()
+        named = [m for m in members if re.search(r"(?<!\w)" + re.escape(m["name"].split()[0].lower()) + r"(?!\w)", text)]
+        named = [m for m in named if m["id"] != last_speaker] or named
+        if named:
+            return named[0]
+    ids = [m["id"] for m in members]
+    if last_speaker in ids:
+        return members[(ids.index(last_speaker) + 1) % len(members)]
+    return members[0]
+
+
+def label_turns(conv: dict[str, Any], history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """In a group scene, show the model who said what ("Mira: ...")."""
+    members = {m["id"]: m["name"] for m in group_members(conv)}
+    if not members:
+        return history
+    out = []
+    for m in history:
+        if m.get("role") == "assistant" and members.get(m.get("speaker") or ""):
+            m = {**m, "content": f"{members[m['speaker']]}: {m['content']}"}
+        out.append(m)
+    return out
+
+
+def strip_name(text: str, name: str) -> str:
+    """Drop a "Name:" the model put at the start of its reply anyway."""
+    return re.sub(r"^\s*\**\s*" + re.escape(name) + r"\s*(?::\**|\**\s*:)\s*", "", text, count=1)
+
+
+def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary: str | None = None,
+                   recent: list[dict[str, Any]] | None = None, speaker: dict[str, Any] | None = None) -> str:
+    members = group_members(conv)
+    if members and speaker is None:
+        speaker = members[0]
+    if members and speaker:
+        head = "\n\n".join(x for x in [(speaker.get("system_prompt") or "").strip(), group_text(speaker, members)] if x)
+    else:
+        head = (conv.get("system_prompt") or "").strip()
+    parts = [head, project_text(project, scan_text(recent)),
              summary_text(conv.get("summary", "") if summary is None else summary), artifacts.prompt_for(conv),
              director_text(conv)]  # the director's note stays last: it weighs most
     return "\n\n".join(p for p in parts if p)
@@ -114,7 +208,7 @@ def usage(conv: dict[str, Any], project: dict[str, Any] | None, history: list[di
         "instructions": (approx_tokens(conv.get("system_prompt") or "") if (conv.get("system_prompt") or "").strip() else 0)
         + (approx_tokens(director_text(conv)) if director_text(conv) else 0)
         + (approx_tokens(artifacts.prompt_for(conv)) if artifacts.prompt_for(conv) else 0),
-        "project": approx_tokens(project_text(project)) if project_text(project) else 0,
+        "project": approx_tokens(project_text(project, scan_text(history))) if project_text(project, scan_text(history)) else 0,
         "summary": approx_tokens(summary_text(summary)) if summary else 0,
     }
     room = max(ctx - reserve - sum(parts.values()), 256)
@@ -147,7 +241,7 @@ def plan_fold(conv: dict[str, Any], project: dict[str, Any] | None, history: lis
     """Which recent messages to fold into the summary now (oldest first). Empty list = nothing to do."""
     done, recent, _ = split_history(conv, history)
     summary = conv.get("summary", "") if done else ""
-    fixed = approx_tokens(compose_system(conv, project, summary))
+    fixed = approx_tokens(compose_system(conv, project, summary, history))
     room = max(ctx - reply_reserve(max_tokens, ctx) - fixed, 256)
     tokens = [approx_tokens(m["content"]) if m["role"] in ("user", "assistant") else 0 for m in recent]
     total = sum(tokens)

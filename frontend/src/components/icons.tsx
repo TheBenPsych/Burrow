@@ -44,3 +44,5 @@ export const Logo = ({ small = false }: { small?: boolean }) => small ? (
 export const IconClapper = P("M3 10h18v10H3zM3 10l2-5h14l2 5M8 5l-2 5M13 5l-2 5M18 5l-2 5");
 export const IconHelp = P("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01");
 export const IconLock = P("M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11");
+export const IconBook = P("M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5ZM4 19a2 2 0 0 1 2-2h13M8 7h7");
+export const IconKey = P("M14 10a4 4 0 1 0-3.5 4L4 20.5V22h3v-2h2v-2h2l1.5-1.5A4 4 0 0 0 14 10ZM15 9h.01");

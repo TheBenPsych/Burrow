@@ -25,6 +25,8 @@
   appears live in a panel beside the chat, with versions, Copy, Download and Open in tab. The AI can also offer choices
   as buttons you click. Burrow can switch to the recommended Coding model for these jobs and back (optional).
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
+- 📚 **Lore book, chapters and group scenes**: notes that only reach the AI when their keywords come up, numbered
+  chapters with automatic recaps, and chats with several characters taking turns.
 - ❓ **Built-in guides**: a welcome tour, first-time tips, and a Help page (the **?** at the bottom left).
 - 🪄 **Recommended setups**: tell Burrow what you want to do (all-rounder, stories, anime, realistic pictures, coding)
   and it installs the best models for your graphics card in one click, standard or uncensored. The list is kept up to
@@ -122,6 +124,9 @@ Burrow's **Settings → Civitai API key**.
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
 | Make a character from one sentence | Characters → **New character** → type your idea → **Write it for me** → **Save** |
 | Use a character card from the internet | Characters → **Import card** → pick the .png or .json file |
+| Start the next chapter of a story | In a project chat, click **Next chapter** at the top |
+| Add a place or fact the AI only needs sometimes | Project → Notes → **Add** → fill in **Keywords** |
+| Have several characters in one scene | Click **Group** under the message box, tick the characters, **Start group scene** |
 | Steer where the story goes | Click **Director** under the message box, write a few words, **Save note** |
 | See a web page, app or diagram the AI made | It opens by itself on the right. Click its card in the chat to open it again; **‹ ›** at the top flips between versions |
 | Turn off artifacts or model switching | **Settings → Artifacts and building** (or one chat only: the sliders button at the top of the chat) |

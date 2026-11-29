@@ -55,7 +55,16 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "📁", title: "Make a project", text: "Open Projects and press \"New project\". Give it a name and instructions like \"Dark fantasy, slow burn\"." },
       { icon: "👥", title: "Add the cast", text: "Add characters to the project. Every chat inside it knows who they are and how they look." },
       { icon: "🗒️", title: "Notes", text: "Notes hold places, rules and facts. Switch one off to hide it from the AI without deleting it." },
-      { icon: "📚", title: "Chats are chapters", text: "Each chat in a project shares its knowledge but not its messages, so you can start a fresh chapter any time." },
+      { icon: "📚", title: "Chats are chapters", text: "Each chat in a project is a chapter. In a chat, press \"Next chapter\": Burrow writes a recap into the notes and opens the next chapter." },
+      { icon: "🔑", title: "Lore book", text: "Give a note keywords (like \"Vell, harbor\") and it's only sent to the AI when one of them comes up. Great for big worlds." },
+    ],
+  },
+  {
+    id: "group", title: "Group scenes", about: "Several characters in one chat.", page: "chat", steps: [
+      { icon: "👥", title: "Press Group", text: "Under the message box, press Group and tick two or more characters, then Start group scene." },
+      { icon: "🎭", title: "They take turns", text: "Each reply comes from one character, in their own voice. Name someone in your message (\"Mira, what do you think?\") and they answer." },
+      { icon: "👉", title: "Choose who's next", text: "Above the message box, pick who answers next, or leave it on Auto." },
+      { icon: "🍿", title: "Let them talk", text: "Press \"Let them talk\" and the next character speaks without you writing anything. Press it a few times to watch them chat." },
     ],
   },
   {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Character, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
 import { Composer } from "../components/Composer";
-import { IconChat, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlus, IconTrash, IconUpload } from "../components/icons";
+import { FirstTime } from "../tutorials";
+import { IconChat, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPin, IconPlus, IconTrash, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { ModelPicker } from "../components/ModelPicker";
 import { RecommendedSetup } from "../components/RecommendedSetup";
@@ -133,8 +134,8 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const saveNote = async () => {
     if (!editNote) return;
     try {
-      if (editNote.id) await api.patchNote(p.id, editNote.id, { title: editNote.title, content: editNote.content });
-      else await api.addNote(p.id, { title: editNote.title, content: editNote.content });
+      if (editNote.id) await api.patchNote(p.id, editNote.id, { title: editNote.title, content: editNote.content, keys: editNote.keys ?? "" });
+      else await api.addNote(p.id, { title: editNote.title, content: editNote.content, keys: editNote.keys ?? "" });
       setEditNote(null); load();
     } catch (e) { setErr((e as Error).message); }
   };
@@ -162,9 +163,13 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
     patch({ character_ids: has ? p.character_ids.filter((x) => x !== cid) : [...p.character_ids, cid] });
   };
 
+  // Chats are chapters, numbered oldest first.
+  const order = [...(p.conversations || [])].sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0)).map((c) => c.id);
+  const chapterNo = (id: string) => order.indexOf(id) + 1;
+
   // How much of the AI's memory the shared parts take (rough, same rule as the server).
   const cast = chars.filter((c) => p.character_ids.includes(c.id));
-  const shared = approxTokens(p.instructions) + p.notes.filter((n) => n.enabled).reduce((a, n) => a + approxTokens(n.title + n.content), 0)
+  const shared = approxTokens(p.instructions) + p.notes.filter((n) => n.enabled && !n.keys?.trim()).reduce((a, n) => a + approxTokens(n.title + n.content), 0)
     + cast.reduce((a, c) => a + approxTokens(c.name + c.description + (c.look || "")), 0);
   const ctx = sys?.llm.ctx || defaultCtx;
   const sharePct = Math.round((100 * shared) / ctx);
@@ -196,12 +201,13 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
             <Composer value={text} onChange={setText} onSend={start}
               placeholder={ready ? `Start a new chat in ${p.name}…` : "Load a chat model to start (top right)"} />
             {err && <div className="notice bad" style={{ marginTop: 12 }}>{err}</div>}
-            <div className="side-section" style={{ padding: "22px 4px 8px" }}><span>Chats in this project</span></div>
+            <div style={{ marginTop: 14 }}><FirstTime id="projects" /></div>
+            <div className="side-section" style={{ padding: "22px 4px 8px" }}><span>Chapters (chats in this project)</span></div>
             {(p.conversations || []).length === 0 && <div className="hint">No chats yet. Type above to start the first one.</div>}
             <div className="proj-chats">
               {(p.conversations || []).map((c) => (
                 <button key={c.id} className="proj-chat" onClick={() => go("chat", c.id)}>
-                  <IconChat className="ico" /><span className="t">{c.title}</span><span className="faint small">{fmtAgo(c.updated_at)}</span>
+                  <IconChat className="ico" /><span className="ch-num" title="Chapter number (oldest chat is chapter 1)">Ch. {chapterNo(c.id)}</span><span className="t">{c.title}</span><span className="faint small">{fmtAgo(c.updated_at)}</span>
                 </button>
               ))}
             </div>
@@ -259,7 +265,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               {p.notes.length === 0 && <div className="hint">No notes yet.</div>}
               {p.notes.map((n) => (
                 <div key={n.id} className={"note" + (n.enabled ? "" : " off")}>
-                  <IconNote className="ico" />
+                  {n.keys?.trim() ? <span title={`Lore entry: only sent when the chat mentions ${n.keys}`}><IconKey className="ico" /></span> : <IconNote className="ico" />}
                   <button className="t" onClick={() => setEditNote(n)} title="Edit">{n.title || n.content.slice(0, 40) || "Untitled"}</button>
                   <span className="faint small">{approxTokens(n.title + n.content)}</span>
                   <input type="checkbox" title={n.enabled ? "Shared with chats (click to switch off)" : "Not shared (click to switch on)"}
@@ -287,7 +293,11 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
             placeholder="e.g. The city of Vell" onChange={(e) => setEditNote({ ...editNote, title: e.target.value })} /></label>
           <label className="field"><span>Note</span><textarea rows={12} value={editNote.content || ""}
             onChange={(e) => setEditNote({ ...editNote, content: e.target.value })} /></label>
-          <div className="hint" style={{ marginBottom: 10 }}>About {approxTokens((editNote.title || "") + (editNote.content || ""))} tokens.</div>
+          <label className="field"><span>Keywords (optional, makes this a lore entry)</span><input type="text" value={editNote.keys || ""}
+            placeholder="e.g. Vell, the old city, harbor" onChange={(e) => setEditNote({ ...editNote, keys: e.target.value })} />
+            <span className="hint" style={{ display: "block", marginTop: 4 }}>Leave empty and the AI always sees this note. With keywords, it's only sent
+              when one of them comes up in the last few messages, so big worlds don't fill the AI's memory.</span></label>
+          <div className="hint" style={{ marginBottom: 10 }}>About {approxTokens((editNote.title || "") + (editNote.content || ""))} tokens{editNote.keys?.trim() ? ", only when it comes up" : ""}.</div>
           <div className="row"><button className="btn primary" onClick={saveNote}>Save</button>
             <button className="btn ghost" onClick={() => setEditNote(null)}>Cancel</button></div>
         </Modal>

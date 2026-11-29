@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.5.4] – 2026-11-29 · Lore book, chapters and group scenes
+
+Bigger worlds, longer stories and more than one character at a time. This update takes about 2 to 5 minutes. Your
+chats, projects, characters and models are kept.
+
+### Additions
+- **Lore book.** Give a project note some keywords (like "Vell, harbor") and it becomes a lore entry: the AI only sees
+  it when one of those words comes up in the last few messages, so a big world doesn't fill the AI's memory. Lore
+  entries show a key icon in the notes list.
+- **Character card lore.** When an imported character card comes with lore, Burrow offers to make a story project
+  for them with every entry already in its lore book.
+- **Chapters.** Chats in a project are now numbered chapters (oldest first). Press **Next chapter** at the top of a
+  project chat: Burrow writes a recap of the chapter into the project's notes and opens the next chapter, so the
+  story carries on without dragging the whole old chat along.
+- **Group scenes.** Press **Group** under the message box and tick two or more characters. They take turns
+  answering, each in their own voice and with their own name and icon. Name someone in your message to have them
+  answer, pick **Who answers** above the box, or press **Let them talk** to let the next character speak without
+  writing anything yourself.
+- New guides for group scenes, chapters and the lore book (Help page, and a tip the first time you use them).
+
+### Bug fixes
+- Chat models whose templates refuse two replies in a row from the same side no longer fail when that happens
+  (common in group scenes): Burrow joins them into one turn before sending.
+
 ## [0.5.3] – 2026-11-29 · Artifacts and pick lists
 
 Ask for a web page, small app, mockup, diagram, idea board or long document and it appears live in a panel beside the

@@ -147,6 +147,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(messages)")}
     if "truncated" not in cols:
         conn.execute("ALTER TABLE messages ADD COLUMN truncated INTEGER NOT NULL DEFAULT 0")
+    if "speaker" not in cols:  # group scenes: which character wrote this reply ('' = the chat's own character)
+        conn.execute("ALTER TABLE messages ADD COLUMN speaker TEXT NOT NULL DEFAULT ''")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(project_notes)")}
+    if "keys" not in cols:  # lore book: comma-separated keywords; a note with keys is only sent when one comes up
+        conn.execute("ALTER TABLE project_notes ADD COLUMN keys TEXT NOT NULL DEFAULT ''")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(characters)")}
     if "look" not in cols:  # appearance tags used word for word in pictures
         conn.execute("ALTER TABLE characters ADD COLUMN look TEXT NOT NULL DEFAULT ''")
@@ -418,20 +423,28 @@ def delete_project(pid: str, delete_chats: bool = False) -> None:
         conn.execute("DELETE FROM projects WHERE id = ?", (pid,))
 
 
-def add_note(pid: str, title: str, content: str, enabled: bool = True) -> dict[str, Any]:
+def add_note(pid: str, title: str, content: str, enabled: bool = True, keys: str = "") -> dict[str, Any]:
     nid = new_id()
     with tx() as conn:
         conn.execute(
-            "INSERT INTO project_notes (id, project_id, title, content, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (nid, pid, title, content, int(enabled), time.time()),
+            "INSERT INTO project_notes (id, project_id, title, content, enabled, created_at, keys) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (nid, pid, title, content, int(enabled), time.time(), clean_keys(keys)),
         )
         conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (time.time(), pid))
         r = conn.execute("SELECT * FROM project_notes WHERE id = ?", (nid,)).fetchone()
         return dict(r, enabled=bool(r["enabled"]))
 
 
+def clean_keys(keys: str | list[str] | None) -> str:
+    """Lore keywords as one tidy comma-separated string."""
+    items = keys if isinstance(keys, list) else (keys or "").split(",")
+    return ", ".join(dict.fromkeys(k.strip() for k in items if k and k.strip()))[:1000]
+
+
 def update_note(nid: str, data: dict[str, Any]) -> dict[str, Any] | None:
     fields = {k: data[k] for k in ("title", "content") if k in data}
+    if "keys" in data:
+        fields["keys"] = clean_keys(data["keys"])
     if "enabled" in data:
         fields["enabled"] = int(bool(data["enabled"]))
     with tx() as conn:
@@ -463,14 +476,15 @@ def list_messages(conv_id: str) -> list[dict[str, Any]]:
         return [dict(r) for r in rows]
 
 
-def add_message(conv_id: str, role: str, content: str, reasoning: str = "", model: str = "") -> dict[str, Any]:
+def add_message(conv_id: str, role: str, content: str, reasoning: str = "", model: str = "",
+                speaker: str = "") -> dict[str, Any]:
     mid = new_id()
     now = time.time()
     with tx() as conn:
         conn.execute(
-            "INSERT INTO messages (id, conversation_id, role, content, reasoning, model, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (mid, conv_id, role, content, reasoning, model, now),
+            "INSERT INTO messages (id, conversation_id, role, content, reasoning, model, created_at, speaker)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (mid, conv_id, role, content, reasoning, model, now, speaker),
         )
         conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (now, conv_id))
         return dict(conn.execute("SELECT * FROM messages WHERE id = ?", (mid,)).fetchone())
@@ -574,7 +588,7 @@ def switch_version(conv_id: str, vid: str) -> bool:
         conn.execute("DELETE FROM message_versions WHERE id = ?", (vid,))
         _save_version(conn, conv_id, anchor, tail)
         conn.executemany("DELETE FROM messages WHERE id = ?", [(m["id"],) for m in tail])
-        cols = ("id", "conversation_id", "role", "content", "reasoning", "model", "created_at", "truncated")
+        cols = ("id", "conversation_id", "role", "content", "reasoning", "model", "created_at", "truncated", "speaker")
         for m in json.loads(v["messages"]):
             conn.execute(f"INSERT INTO messages ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
                          tuple(m.get(c, 0 if c == "truncated" else "") for c in cols))
