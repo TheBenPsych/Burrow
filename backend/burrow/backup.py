@@ -31,7 +31,7 @@ from . import busy, config, db, families
 router = APIRouter()
 
 BACKUP_DIR = config.DATA_DIR / "backups"
-KEEP_LOCAL = ("pin_hash", "pin_salt", "pin_sessions", "phone_access", "phone_last_apply")
+KEEP_LOCAL = ("pin_hash", "pin_salt", "pin_sessions", "phone_access", "phone_last_apply", "backup_folder")
 MAX_UPLOAD = 64 * 1024 ** 3
 FORMAT = 1
 

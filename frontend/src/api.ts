@@ -197,6 +197,9 @@ export type PhoneStatus = { available: boolean; wanted: boolean; on: boolean; pi
   port: number; last_log: string; restarting?: boolean };
 export type BackupEstimate = { with_pictures: { pictures: number; size_bytes: number }; without_pictures: { pictures: number; size_bytes: number };
   trained?: { count: number; size_bytes: number } };
+/** The backup folder Burrow itself saves into (any browser; needs Docker Desktop). */
+export type PcFolder = { available: boolean; path: string };
+export type PcBackup = { name: string; size_bytes: number; modified: number };
 export type RestoreResult = { ok: boolean; pictures_added: number; trained_added?: number; from_version: string; created_at: number;
   missing_models: string[]; saved_before: string };
 
@@ -327,6 +330,12 @@ export const api = {
   phone: () => req<PhoneStatus>("GET", "/api/phone"),
   setPhone: (on: boolean) => req<PhoneStatus>("PUT", "/api/phone", { on }),
   backupEstimate: () => req<BackupEstimate>("GET", "/api/backup/estimate"),
+  backupFolder: () => req<PcFolder>("GET", "/api/backup/folder"),
+  setBackupFolder: (path: string) => req<PcFolder>("PUT", "/api/backup/folder", { path }),
+  backupFolderList: () => req<{ path: string; backups: PcBackup[] }>("GET", "/api/backup/folder/list"),
+  backupToPcFolder: (name: string, pictures: boolean, trained: boolean) =>
+    req<{ name: string; size_bytes: number; path: string }>("POST", "/api/backup/folder/save", { name, pictures, trained }),
+  restoreFromPcFolder: (name: string) => req<RestoreResult>("POST", "/api/backup/folder/restore", { name }),
   diagnostics: (error: string, where: string) =>
     req<{ text: string }>("POST", "/api/diagnostics", { error, where, client_errors: recentErrors.slice(-10) }),
   freeMemory: () => req<FreeResult>("POST", "/api/memory/free"),

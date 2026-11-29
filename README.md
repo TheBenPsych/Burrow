@@ -135,7 +135,7 @@ Burrow's **Settings → Civitai API key**.
 | Give a game your whole PC | Press **Free memory now** under the memory bar at the bottom of the sidebar |
 | Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
 | See how much room Burrow uses, or free some up | Settings → **Space used and clean up** |
-| Back up everything (also your trained looks) | Settings → Backup and restore → **Choose a backup folder…** once (another drive is best), then **Back up now** |
+| Back up everything (also your trained looks) | Settings → Backup and restore → paste a folder such as `D:\Burrow backups` and press **Use this folder** once (another drive is best), then **Back up now** |
 | Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |
 | Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows |
 | Forgot your PIN | Start → type **PowerShell** → Enter → type `docker exec burrow python -m burrow.lock --reset` → Enter, then Stop Burrow and Start Burrow |
