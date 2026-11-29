@@ -13,6 +13,18 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 6 | Simple LoRA training tab for consistent characters | Planned |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2) | Planned |
 
+## Recommended setups (v0.4.1)
+A "best models for your card" list for each kind of project (all-rounder, stories, anime, realistic, coding, and a
+video preview), standard or uncensored, installed in one click. The list (`backend/burrow/recommendations.json`) is
+fetched from GitHub daily, so it's updated without app releases; Claude reviews it monthly for new models. Later:
+recommended LoRAs once Stage 4/6 land, and a "together" mode (chat + pictures side by side) once Stage 3 adds GGUF
+image models.
+
+## Story tools (v0.5.0)
+Versions/branching, search (Ctrl+K), pins, AI-suggested story facts for project notes, text-file notes, export
+(book page / Markdown / text) and word count. Next in this area: "Illustrate this scene" with locked character looks
+(being built together with character cards in the ideas thread, as Stage 4).
+
 ## Layout and projects (v0.4.0)
 Claude-style layout (blank chat on launch, foldable sidebar, rounded message box), **projects** with shared
 instructions, cast and notes, **automatic summaries** for long chats with a memory ring, live progress steps and a

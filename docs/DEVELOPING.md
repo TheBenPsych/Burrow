@@ -14,10 +14,14 @@ backend/burrow/      FastAPI app (Python 3.12)
   safetensors_info.py reads .safetensors headers to tell checkpoints, diffusion models, LoRAs and helpers apart
   fit.py, gguf.py    VRAM estimates (reads GGUF metadata)
   hf.py              Hugging Face search + file grouping
+  recommend.py       recommended setups: loads recommendations.json (bundled, or the newer copy fetched daily from
+                     GitHub main), picks the GPU tier, one-click install with fallbacks (see docs/RECOMMENDATIONS.md)
   downloads.py       background downloads with resume
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
                      usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)
-  db.py              SQLite (chats, projects + notes + cast, characters, settings, installed models)
+  markdown_lite.py   tiny Markdown → HTML for the "book page" story export
+  db.py              SQLite (+ message_versions: saved "tails" for reply versions / branching)
+                      (chats, projects + notes + cast, characters, settings, installed models)
   gpu.py             nvidia-smi reader
 backend/tests/       pytest suite + fake llama-server, fake Hub and fake ComfyUI (checks every workflow's node
                      names, inputs and file references against ComfyUI 0.46) for running without a GPU/internet

@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, safetensors_info, updater
+from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, recommend, safetensors_info, updater
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -1419,6 +1419,39 @@ async def retry_download(jid: str) -> dict[str, Any]:
 def clear_download(jid: str) -> dict[str, bool]:
     downloads.manager.clear(jid)
     return {"ok": True}
+
+
+# ---------------- recommended setups ----------------
+
+@app.exception_handler(recommend.RecError)
+async def _rec_error(_req: Any, e: recommend.RecError) -> JSONResponse:
+    return JSONResponse({"detail": str(e)}, status_code=400)
+
+
+@app.get("/api/recommendations")
+async def recommendations(uncensored: bool | None = None, tier: str | None = None,
+                          refresh: bool = False) -> dict[str, Any]:
+    await recommend.refresh(force=refresh)
+    return recommend.overview(uncensored, tier)
+
+
+class RecPrefsIn(BaseModel):
+    uncensored: bool
+
+
+@app.put("/api/recommendations/prefs")
+def recommendation_prefs(p: RecPrefsIn) -> dict[str, Any]:
+    db.set_setting("rec_uncensored", p.uncensored)
+    return {"uncensored": p.uncensored}
+
+
+class RecInstallIn(BaseModel):
+    apply_settings: bool = True
+
+
+@app.post("/api/recommendations/{sid}/install")
+async def install_recommendation(sid: str, body: RecInstallIn) -> dict[str, Any]:
+    return await recommend.install(sid, body.apply_settings)
 
 
 # ---------------- updates and shut down ----------------

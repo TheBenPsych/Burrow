@@ -17,7 +17,12 @@
   every chat in it knows about.
 - 🧠 **Long-chat memory**: when a chat gets long, Burrow summarizes the oldest messages so the AI never loses the
   thread. A small ring in the message box shows how full the AI's memory is.
+- ✍️ **Story tools**: flip between versions of a reply, search all chats (Ctrl+K), pin favorites, let the AI add new
+  facts to your project's notes, upload text files as notes, and export a story as a book page, Markdown or text.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
+- 🪄 **Recommended setups**: tell Burrow what you want to do (all-rounder, stories, anime, realistic pictures, coding)
+  and it installs the best models for your graphics card in one click, standard or uncensored. The list is kept up to
+  date on GitHub as new models come out.
 - 📦 **Model manager**: search Hugging Face, see each file's size and **whether it fits your GPU before you download**,
   download with a progress bar (cancel any time, and Try again resumes where it stopped), check for updates, delete.
 - 🛡️ **Freeze protection**: only one chat model is loaded at a time, Burrow refuses to load anything that would overfill
@@ -66,7 +71,13 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 3. The first start downloads about 10 GB and builds Burrow. That takes **10–30 minutes**. Later starts take seconds.
 4. Your browser opens **http://localhost:7700**. That's Burrow. Bookmark it.
 
-### Step 4: Get your first chat model
+### Step 4: Get your first models (the easy way)
+1. In Burrow, click **Recommended setups** in the left sidebar.
+2. Choose **Standard** or **Uncensored** at the top.
+3. Find **All-rounder** (or **Story writing & roleplay** for stories with pictures) and click **Install this setup**.
+4. Wait for the downloads on the **Models** page to say **✓ Installed**, then go to **Chat**, click **Load**, and start typing.
+
+Prefer to choose yourself? Do this instead:
 1. In Burrow, click **Models → Get chat models**.
 2. Search for something (try the quick buttons like **story** or **uncensored**), click a result.
 3. Click the orange **Download** button next to the ⭐ file. It's the best pick for your GPU.
@@ -96,6 +107,10 @@ Burrow's **Settings → Civitai API key**.
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |
+| Find an old chat | Press **Ctrl+K** (or **Search** in the sidebar) and type a word from it |
+| Get the story out of Burrow | Click the download icon at the top of a chat (or project) → **Book page** → Print → Save as PDF |
+| Keep your world's notes up to date | In a project chat, click **Story notes**, tick the facts to keep, then **Add** |
+| See an older version of a reply | Use the small **‹ 1 / 2 ›** arrows under it |
 | Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
 | Keep a character looking the same | Characters → edit → fill in **Appearance for pictures**, then pick them on the Images page |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |

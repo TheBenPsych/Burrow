@@ -1,0 +1,406 @@
+"""Recommended setups: the best model combo for a kind of project on your graphics card.
+
+The list lives in recommendations.json. Burrow ships a copy, and once a day it fetches the newest copy from GitHub
+(main branch), so picks can improve without an app update. A downloaded copy is only used when it is valid, made for
+this version of the file format, and not older than the copy that came with the app.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from . import config, db, downloads, families, fit, gpu, hf, images
+
+SCHEMA = 1
+BUNDLED_FILE = Path(__file__).with_name("recommendations.json")
+CACHE_FILE = config.DATA_DIR / "recommendations.json"
+REMOTE_PATH = "backend/burrow/recommendations.json"
+REFRESH_S = 24 * 3600
+SLOTS = ("chat", "image", "lora", "video_fast", "video_quality")
+ROLES = {"chat": ("chat",), "image": ("image",), "lora": ("lora",), "video_fast": ("video",),
+         "video_quality": ("video",)}
+
+transport: httpx.AsyncBaseTransport | None = None  # tests can swap in a fake GitHub
+_lock = asyncio.Lock()
+_state: dict[str, Any] = {"data": None, "source": "", "checked_at": 0.0, "error": ""}
+
+
+class RecError(RuntimeError):
+    pass
+
+
+# ---------------- loading and checking the file ----------------
+
+def validate(data: Any) -> list[str]:
+    """Problems that make a recommendations file unusable (empty list = fine)."""
+    if not isinstance(data, dict):
+        return ["not an object"]
+    errs: list[str] = []
+    if data.get("schema") != SCHEMA:
+        errs.append(f"schema must be {SCHEMA}")
+    if not isinstance(data.get("revision"), int):
+        errs.append("revision must be a whole number")
+    models = data.get("models")
+    tiers = data.get("tiers")
+    projects = data.get("projects")
+    setups = data.get("setups")
+    if not isinstance(models, dict) or not isinstance(tiers, list) or not isinstance(projects, list) \
+            or not isinstance(setups, list):
+        return errs + ["models, tiers, projects and setups are required"]
+    for key, m in models.items():
+        if not isinstance(m, dict) or m.get("role") not in ("chat", "image", "lora", "video"):
+            errs.append(f"model {key}: bad role")
+            continue
+        src = m.get("source")
+        if src == "hf" and m["role"] == "chat" and not (m.get("repo") and m.get("quants")):
+            errs.append(f"model {key}: chat models need repo and quants")
+        elif src == "hf" and m["role"] != "chat" and not (m.get("repo") and (m.get("path") or m.get("match"))):
+            errs.append(f"model {key}: needs repo and path or match")
+        elif src == "civitai" and not isinstance(m.get("civitai_model"), int):
+            errs.append(f"model {key}: needs civitai_model")
+        elif src not in ("hf", "civitai", "soon"):
+            errs.append(f"model {key}: unknown source")
+        for fb in m.get("fallbacks", []):
+            if fb not in models:
+                errs.append(f"model {key}: unknown fallback {fb}")
+    tier_ids = {t.get("id") for t in tiers if isinstance(t, dict)}
+    project_ids = {p.get("id") for p in projects if isinstance(p, dict)}
+    seen = set()
+    for s in setups:
+        if not isinstance(s, dict):
+            errs.append("setup is not an object")
+            continue
+        sid = (s.get("project"), s.get("tier"), s.get("variant"))
+        if s.get("project") not in project_ids or s.get("tier") not in tier_ids \
+                or s.get("variant") not in ("uncensored", "standard"):
+            errs.append(f"setup {sid}: unknown project, tier or variant")
+        if sid in seen:
+            errs.append(f"setup {sid}: listed twice")
+        seen.add(sid)
+        for p in s.get("picks", []):
+            if p.get("slot") not in SLOTS or p.get("model") not in models:
+                errs.append(f"setup {sid}: bad pick {p}")
+            elif models[p["model"]]["role"] not in ROLES[p["slot"]]:
+                errs.append(f"setup {sid}: {p['model']} can't fill the {p['slot']} slot")
+    return errs
+
+
+def _read(path: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if not validate(data) else None
+
+
+def bundled() -> dict[str, Any]:
+    data = json.loads(BUNDLED_FILE.read_text(encoding="utf-8"))
+    errs = validate(data)
+    if errs:  # a broken bundled file is a bug; tests catch it
+        raise RuntimeError("recommendations.json: " + "; ".join(errs[:5]))
+    return data
+
+
+def current() -> dict[str, Any]:
+    """The newest valid list we have: the downloaded copy if it's at least as new as the bundled one."""
+    if _state["data"] is None:
+        base = bundled()
+        cached = _read(CACHE_FILE)
+        if cached and cached["revision"] >= base["revision"]:
+            _state.update(data=cached, source="downloaded")
+            try:
+                _state["checked_at"] = CACHE_FILE.stat().st_mtime
+            except OSError:
+                pass
+        else:
+            _state.update(data=base, source="built in")
+    return _state["data"]
+
+
+async def refresh(force: bool = False) -> dict[str, Any]:
+    """Fetch the newest list from GitHub (at most once a day unless forced). Never raises."""
+    data = current()
+    if not force and time.time() - _state["checked_at"] < REFRESH_S:
+        return data
+    async with _lock:
+        if not force and time.time() - _state["checked_at"] < REFRESH_S:
+            return _state["data"]
+        from . import updater  # same GitHub repo and branch the app updates from
+        _state["checked_at"] = time.time()
+        try:
+            async with httpx.AsyncClient(
+                base_url="https://api.github.com", timeout=15, transport=transport, follow_redirects=True,
+                headers={"Accept": "application/vnd.github.raw", "User-Agent": f"{config.APP_NAME}/{config.VERSION}"},
+            ) as c:
+                r = await c.get(f"/repos/{updater.REPO}/contents/{REMOTE_PATH}", params={"ref": updater.BRANCH})
+            if r.status_code != 200:
+                raise RecError(f"GitHub answered {r.status_code}")
+            new = r.json() if r.headers.get("content-type", "").startswith("application/json") else json.loads(r.text)
+            errs = validate(new)
+            if errs:
+                raise RecError("the newest list has a problem (" + errs[0] + ")")
+            if new["revision"] >= _state["data"]["revision"]:
+                CACHE_FILE.write_text(json.dumps(new, indent=1), encoding="utf-8")
+                _state.update(data=new, source="downloaded")
+            _state["error"] = ""
+        except (httpx.HTTPError, ValueError, RecError, OSError) as e:
+            _state["error"] = f"Couldn't get the newest recommendations ({e}). Using the saved list."
+        return _state["data"]
+
+
+# ---------------- picking for your GPU ----------------
+
+def tier_for(gpu_status: dict[str, Any], data: dict[str, Any]) -> dict[str, Any] | None:
+    """The biggest tier your card reaches (None if the card couldn't be read)."""
+    if not gpu_status.get("available"):
+        return None
+    gb = gpu_status.get("total_mb", 0) / 1024
+    ok = [t for t in data["tiers"] if gb + 0.75 >= t["min_gb"]]  # an "8 GB" card reports a little under 8
+    return max(ok, key=lambda t: t["min_gb"]) if ok else min(data["tiers"], key=lambda t: t["min_gb"])
+
+
+def _installed_civitai(model_id: int) -> dict[str, Any] | None:
+    for kind in ("checkpoint", "diffusion_model", "lora"):
+        for m in db.list_models(kind):
+            if (m.get("meta") or {}).get("civitai_model") == model_id:
+                return m
+    return None
+
+
+def _installed_llm(m: dict[str, Any]) -> dict[str, Any] | None:
+    prefix = downloads.repo_dir(m["repo"]) + "/"
+    quants = [q.upper() for q in m["quants"]]
+    for x in db.list_models("llm"):
+        if x["repo"] == m["repo"] or (x["files"] and x["files"][0].startswith(prefix)):
+            if hf.quant_label(x["files"][0]) in quants:
+                return x
+    return None
+
+
+def installed(model: dict[str, Any]) -> dict[str, Any] | None:
+    if model["source"] == "civitai":
+        return _installed_civitai(model["civitai_model"])
+    if model["source"] != "hf":
+        return None
+    if model["role"] == "chat":
+        return _installed_llm(model)
+    if model.get("path"):
+        return db.get_model(downloads.model_id_for(model["repo"], model["path"]))
+    for kind in ("checkpoint", "diffusion_model", "lora"):  # matched by name
+        for x in db.list_models(kind):
+            if x["repo"] == model["repo"] and model["match"].lower() in x["files"][0].lower():
+                return x
+    return None
+
+
+def _fit(model: dict[str, Any], ctx: int, budget_mb: int) -> str:
+    if model["source"] == "soon":
+        return "soon"
+    if model["role"] == "chat":
+        kv = model.get("kv_kb_per_token")
+        need = fit.estimate_mb(int(model.get("size_gb", 0) * 1024 ** 3), ctx, int(kv * 1024) if kv else None)
+    else:
+        need = int(model.get("vram_gb", model.get("size_gb", 0) + 1.5) * 1024)
+    return fit.classify(need, budget_mb)
+
+
+def _model_out(key: str, model: dict[str, Any], ctx: int, budget_mb: int) -> dict[str, Any]:
+    have = installed(model)
+    return {
+        "key": key, "name": model.get("name", key), "role": model["role"], "source": model["source"],
+        "repo": model.get("repo", ""), "civitai_model": model.get("civitai_model"),
+        "quant": (model.get("quants") or [""])[0], "size_gb": model.get("size_gb", 0),
+        "family": model.get("family", ""), "uncensored": bool(model.get("uncensored")),
+        "why": model.get("why", ""), "link": model.get("link", ""), "soon": model["source"] == "soon",
+        "installed": bool(have), "installed_id": have["id"] if have else None,
+        "fit": _fit(model, ctx, budget_mb),
+    }
+
+
+def setup_id(s: dict[str, Any]) -> str:
+    return f"{s['project']}.{s['tier']}.{s['variant']}"
+
+
+def _pick_keys(s: dict[str, Any]) -> list[str]:
+    return [p["model"] for p in s.get("picks", [])]
+
+
+def describe_setup(s: dict[str, Any], data: dict[str, Any], budget_mb: int) -> dict[str, Any]:
+    ctx = int((s.get("chat") or {}).get("ctx", 8192))
+    picks = []
+    for p in s.get("picks", []):
+        m = data["models"][p["model"]]
+        picks.append({**_model_out(p["model"], m, ctx, budget_mb), "slot": p["slot"],
+                      "strength": p.get("strength"), "note": p.get("note", "")})
+    real = [p for p in picks if not p["soon"]]
+    applied = (db.get_setting("applied_setups", {}) or {}).get(s["project"])
+    return {
+        "id": setup_id(s), "project": s["project"], "tier": s["tier"], "variant": s["variant"],
+        "mode": s.get("mode", "swap"), "summary": s.get("summary", ""), "tips": s.get("tips", []),
+        "chat": s.get("chat", {}), "image": s.get("image", {}), "picks": picks,
+        "download_gb": round(sum(p["size_gb"] for p in real if not p["installed"]), 1),
+        "ready": bool(real) and all(p["installed"] for p in real),
+        "applied": bool(applied and applied.get("id") == setup_id(s)),
+    }
+
+
+def overview(uncensored: bool | None = None, tier: str | None = None) -> dict[str, Any]:
+    data = current()
+    g = gpu.status()
+    if uncensored is None:
+        uncensored = bool(db.get_setting("rec_uncensored", True))
+    detected = tier_for(g, data)
+    chosen = next((t for t in data["tiers"] if t["id"] == tier), None) or detected \
+        or max(data["tiers"], key=lambda t: t["min_gb"])
+    # Use the real card's budget when showing its own tier, else the tier's nominal size.
+    budget = fit.total_budget_mb(g) if detected and chosen["id"] == detected["id"] \
+        else max(int(chosen["min_gb"] * 1024) - config.VRAM_SAFETY_MB, 0)
+    want = "uncensored" if uncensored else "standard"
+    by = {(s["project"], s["tier"], s["variant"]): s for s in data["setups"]}
+    projects = []
+    for p in data["projects"]:
+        s = by.get((p["id"], chosen["id"], want)) or by.get((p["id"], chosen["id"], "standard")) \
+            or by.get((p["id"], chosen["id"], "uncensored"))
+        setup = describe_setup(s, data, budget) if s else None
+        if setup:
+            setup["own_card"] = bool(detected and chosen["id"] == detected["id"])
+        projects.append({**p, "setup": setup})
+    return {
+        "revision": data["revision"], "updated": data.get("updated", ""), "source": _state["source"],
+        "error": _state["error"], "uncensored": uncensored, "tiers": data["tiers"],
+        "detected_tier": detected["id"] if detected else None, "tier": chosen["id"],
+        "gpu_name": g.get("name", ""), "budget_mb": budget, "projects": projects,
+        "newer": newer_available(),
+    }
+
+
+def find_setup(sid: str) -> dict[str, Any] | None:
+    return next((s for s in current()["setups"] if setup_id(s) == sid), None)
+
+
+def newer_available() -> list[dict[str, Any]]:
+    """Projects whose recommended setup changed since you installed it (a better model came out)."""
+    data = current()
+    out = []
+    for project, rec in (db.get_setting("applied_setups", {}) or {}).items():
+        s = find_setup(rec.get("id", ""))
+        if s and _pick_keys(s) != rec.get("picks"):
+            label = next((p["label"] for p in data["projects"] if p["id"] == project), project)
+            out.append({"project": project, "label": label, "id": rec["id"]})
+    return out
+
+
+# ---------------- one-click install ----------------
+
+async def _start_chat(key: str, m: dict[str, Any], ctx: int) -> dict[str, Any]:
+    info = await hf.repo_files(m["repo"], ctx)
+    for q in m["quants"]:
+        grp = next((g for g in info["files"] if g["quant"].upper() == q.upper()), None)
+        if grp:
+            job = downloads.manager.start(m["repo"], grp["key"], grp["files"], grp["size_bytes"], grp["oids"],
+                                          grp["quant"])
+            return {"state": "started", "job_id": job["id"], "detail": f"{grp['quant']}"}
+    raise RecError(f"none of the sizes {', '.join(m['quants'])} are in {m['repo']} any more")
+
+
+async def _start_image(m: dict[str, Any]) -> dict[str, Any]:
+    from .main import ImageDownloadIn, start_image_download  # reuse the normal download paths
+    if m["source"] == "civitai":
+        job = await start_image_download(ImageDownloadIn(source="civitai", civitai_model=m["civitai_model"]))
+    else:
+        path = m.get("path", "")
+        size, oid = 0, ""
+        if not path or not m.get("size_bytes"):
+            info = await hf.image_repo_files(m["repo"])
+            files = info["files"]
+            if path:
+                f = next((f for f in files if f["path"] == path), None)
+            else:
+                cands = [f for f in files if m["match"].lower() in f["path"].lower()]
+                f = max(cands, key=lambda f: f["size_bytes"]) if cands else None
+            if not f:
+                raise RecError(f"the file isn't in {m['repo']} any more")
+            path, size, oid = f["path"], f["size_bytes"], f["oid"]
+        job = await start_image_download(ImageDownloadIn(
+            source="hf", repo=m["repo"], path=path, size_bytes=size or int(m.get("size_gb", 0) * 1024 ** 3),
+            family=m.get("family", ""), kind=m.get("kind", ""), oid=oid))
+    return {"state": "started", "job_id": job["id"], "detail": ""}
+
+
+async def _start_one(key: str, data: dict[str, Any], ctx: int) -> dict[str, Any]:
+    """Start one pick, falling back to its listed alternatives if it's gone."""
+    tried = [key] + list(data["models"][key].get("fallbacks", []))
+    last = ""
+    for k in tried:
+        m = data["models"][k]
+        if installed(m):
+            return {"state": "installed", "model": k}
+        try:
+            res = await (_start_chat(k, m, ctx) if m["role"] == "chat" else _start_image(m))
+            return {**res, "model": k}
+        except (RecError, hf.HubError) as e:
+            last = str(e)
+        except Exception as e:  # noqa: BLE001  (Civitai errors, HTTP errors from the normal download paths)
+            last = getattr(e, "detail", None) or str(e) or e.__class__.__name__
+    raise RecError(last or "couldn't start the download")
+
+
+def _helpers_for(m: dict[str, Any]) -> list[str]:
+    fam = families.family_info(m.get("family", ""))
+    if not fam or m.get("kind") == "checkpoint" or m["role"] == "lora":
+        return []
+    return [h for h in fam["helpers"] if not images.find_helper(h)]
+
+
+async def install(sid: str, apply_settings: bool = True) -> dict[str, Any]:
+    s = find_setup(sid)
+    if not s:
+        raise RecError("That setup isn't in the list any more. Refresh the page.")
+    data = current()
+    ctx = int((s.get("chat") or {}).get("ctx", 8192))
+    g = gpu.status()
+    budget = fit.total_budget_mb(g)
+    results = []
+    for p in s.get("picks", []):
+        m = data["models"][p["model"]]
+        name = m.get("name", p["model"])
+        if m["source"] == "soon":
+            results.append({"slot": p["slot"], "name": name, "state": "soon"})
+            continue
+        if budget and _fit(m, ctx, budget) == "too_big":
+            results.append({"slot": p["slot"], "name": name, "state": "error",
+                            "error": "Too big for your graphics card. Pick a smaller tier."})
+            continue
+        try:
+            r = await _start_one(p["model"], data, ctx)
+            used = data["models"][r["model"]]
+            results.append({"slot": p["slot"], "name": used.get("name", r["model"]), **r})
+            if r["state"] == "started" and used["role"] != "chat":
+                from .main import start_helpers, HelpersIn
+                need = _helpers_for(used)
+                if need:
+                    await start_helpers(HelpersIn(keys=need))
+        except RecError as e:
+            results.append({"slot": p["slot"], "name": name, "state": "error", "error": str(e)})
+    ok = any(r["state"] in ("started", "installed") for r in results)
+    if ok:
+        applied = dict(db.get_setting("applied_setups", {}) or {})
+        applied[s["project"]] = {"id": sid, "picks": _pick_keys(s), "revision": data["revision"],
+                                 "at": time.time()}
+        db.set_setting("applied_setups", applied)
+        if apply_settings:
+            chat = s.get("chat") or {}
+            if chat.get("ctx"):
+                db.set_setting("default_ctx", int(chat["ctx"]))
+            gen = {k: chat[k] for k in ("temperature", "top_p", "min_p", "max_tokens") if k in chat}
+            if gen:
+                db.set_setting("generation", {**(db.get_setting("generation", {}) or {}), **gen})
+            if s.get("mode") == "swap":
+                db.set_setting("auto_swap", True)
+    return {"id": sid, "results": results, "ok": ok}
