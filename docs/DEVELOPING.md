@@ -14,6 +14,8 @@ backend/burrow/      FastAPI app (Python 3.12)
   safetensors_info.py reads .safetensors headers to tell checkpoints, diffusion models, LoRAs and helpers apart
   fit.py, gguf.py    VRAM estimates (reads GGUF metadata)
   hf.py              Hugging Face search + file grouping
+  recommend.py       recommended setups: loads recommendations.json (bundled, or the newer copy fetched daily from
+                     GitHub main), picks the GPU tier, one-click install with fallbacks (see docs/RECOMMENDATIONS.md)
   downloads.py       background downloads with resume
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
                      usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)

@@ -1,0 +1,116 @@
+// A recommended setup card with one-click install. Used on the Setups page and when starting a new project.
+import { useEffect, useState } from "react";
+import { MODE_TEXT, RecInstallResult, RecOverview, RecProject, SLOT_LABEL, recApi } from "../recommend";
+import "../setups.css";
+
+const FIT_TEXT: Record<string, string> = {
+  fits: "Fits your card", tight: "Fits (just)", too_big: "Too big for your card", unknown: "", soon: "Coming in Stage 5",
+};
+
+export function SetupCard({ project, onInstalled, startHere = false }: {
+  project: RecProject; onInstalled?: (r: RecInstallResult) => void; startHere?: boolean;
+}) {
+  const s = project.setup;
+  const [busy, setBusy] = useState(false);
+  const [applySettings, setApplySettings] = useState(true);
+  const [result, setResult] = useState<RecInstallResult | null>(null);
+  const [err, setErr] = useState("");
+  if (!s) return null;
+  const real = s.picks.filter((p) => !p.soon);
+  const tooBig = real.some((p) => p.fit === "too_big");
+
+  const install = async () => {
+    setBusy(true); setErr(""); setResult(null);
+    try {
+      const r = await recApi.install(s.id, applySettings);
+      setResult(r);
+      onInstalled?.(r);
+    } catch (e: any) { setErr(e.message); }
+    setBusy(false);
+  };
+
+  return (
+    <div className={"card setup-card" + (startHere ? " start-here" : "")}>
+      <div className="setup-head">
+        <span className="setup-icon" aria-hidden>{project.icon}</span>
+        <div className="grow">
+          <h2>{project.label}
+            {startHere && <span className="badge accent">Start here</span>}
+            {s.variant === "uncensored" && <span className="badge">Uncensored</span>}
+            {s.ready && <span className="badge fits">Installed</span>}
+          </h2>
+          <div className="hint">{project.about}</div>
+        </div>
+      </div>
+      {s.summary && <p className="setup-summary">{s.summary}</p>}
+      <div className="setup-picks">
+        {s.picks.map((p) => (
+          <div key={p.slot + p.key} className="setup-pick">
+            <div className="lbl">{SLOT_LABEL[p.slot]}</div>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <a className="pick-name" href={p.link || undefined} target="_blank" rel="noreferrer">{p.name}</a>
+              {p.quant && <span className="badge" title="Size option (quantization)">{p.quant}</span>}
+              {!p.soon && <span className="badge">{p.size_gb.toFixed(1)} GB</span>}
+              {FIT_TEXT[p.fit] && <span className={"badge " + p.fit}>
+                {s.own_card || p.fit === "soon" ? FIT_TEXT[p.fit] : FIT_TEXT[p.fit].replace("your card", "this size")}</span>}
+              {p.installed && <span className="badge fits">✓ Downloaded</span>}
+            </div>
+            <div className="sub">{p.why}</div>
+          </div>
+        ))}
+      </div>
+      <div className="hint setup-mode">{MODE_TEXT[s.mode]}</div>
+      {s.chat.ctx && <div className="hint">Recommended settings: memory (context) {s.chat.ctx.toLocaleString()} tokens
+        {s.chat.temperature !== undefined && <>, creativity (temperature) {s.chat.temperature}</>}.</div>}
+      {s.tips.length > 0 && <ul className="setup-tips">{s.tips.map((t) => <li key={t}>{t}</li>)}</ul>}
+      {real.length > 0 && !s.ready && (
+        <div className="row wrap setup-actions">
+          <button className="btn primary" disabled={busy || tooBig} onClick={install}>
+            {busy ? "Starting…" : `Install this setup${s.download_gb ? ` (${s.download_gb.toFixed(1)} GB)` : ""}`}</button>
+          {s.chat.ctx && <label className="toggle hint">
+            <input type="checkbox" checked={applySettings} onChange={(e) => setApplySettings(e.target.checked)} />
+            Also use the recommended chat settings</label>}
+        </div>
+      )}
+      {err && <div className="notice bad">{err}</div>}
+      {result && (
+        <div className={"notice" + (result.results.some((r) => r.state === "error") ? " warn" : "")}>
+          {result.results.map((r) => (
+            <div key={r.slot}>
+              {r.state === "started" && `⬇ ${r.name}: downloading. Watch it on the Models page.`}
+              {r.state === "installed" && `✓ ${r.name}: already downloaded.`}
+              {r.state === "soon" && `${r.name}: arrives with video in Stage 5.`}
+              {r.state === "error" && `✗ ${r.name}: ${r.error}`}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A compact picker for the new-project dialog: choose a kind of project, see its setup, install it. */
+export function RecommendedSetup({ defaultProject = "allround" }: { defaultProject?: string }) {
+  const [data, setData] = useState<RecOverview | null>(null);
+  const [pick, setPick] = useState(defaultProject);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { recApi.overview().then(setData).catch(() => {}); }, []);
+  if (!data) return null;
+  const project = data.projects.find((p) => p.id === pick) || data.projects[0];
+  return (
+    <div className="rec-inline">
+      <label className="toggle">
+        <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
+        Use a recommended setup (picks the best models for your graphics card)</label>
+      {open && <>
+        <div className="row wrap" style={{ gap: 6, margin: "10px 0" }}>
+          {data.projects.filter((p) => !p.soon).map((p) => (
+            <button key={p.id} type="button" className={"btn small" + (p.id === project.id ? " primary" : " ghost")}
+              onClick={() => setPick(p.id)}>{p.icon} {p.label}</button>
+          ))}
+        </div>
+        <SetupCard project={project} />
+      </>}
+    </div>
+  );
+}

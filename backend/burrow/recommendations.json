@@ -1,0 +1,1291 @@
+{
+ "_about": "Burrow's recommended setups. Burrow downloads this file from GitHub once a day, so it can be improved without an app update. Raise 'revision' with every change. See docs/RECOMMENDATIONS.md.",
+ "schema": 1,
+ "revision": 1,
+ "updated": "2026-11-29",
+ "models": {
+  "qwen38-27b-abl": {
+   "role": "chat",
+   "name": "Qwen3.8 27B Abliterated",
+   "source": "hf",
+   "repo": "mradermacher/Qwen3.8-27B-abliterated-GGUF",
+   "quants": [
+    "Q4_K_M",
+    "IQ4_XS"
+   ],
+   "size_gb": 16.5,
+   "uncensored": true,
+   "why": "The strongest writer that fits 24 GB with no refusals: Qwen3.8 27B with its safety filter removed. Great at long stories and staying in character.",
+   "link": "https://huggingface.co/mradermacher/Qwen3.8-27B-abliterated-GGUF",
+   "kv_kb_per_token": 96,
+   "fallbacks": [
+    "cydonia-24b-q5"
+   ]
+  },
+  "qwen38-27b": {
+   "role": "chat",
+   "name": "Qwen3.8 27B",
+   "source": "hf",
+   "repo": "unsloth/Qwen3.8-27B-GGUF",
+   "quants": [
+    "UD-Q4_K_XL",
+    "UD-Q4_K_M"
+   ],
+   "size_gb": 17.7,
+   "uncensored": false,
+   "why": "The best all-round model for 24 GB right now: smart, good at coding and reasoning, and writes well.",
+   "link": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
+   "kv_kb_per_token": 96,
+   "fallbacks": [
+    "qwen38-27b-ggml"
+   ]
+  },
+  "qwen38-27b-ggml": {
+   "role": "chat",
+   "name": "Qwen3.8 27B (ggml-org build)",
+   "source": "hf",
+   "repo": "ggml-org/Qwen3.8-27B-GGUF",
+   "quants": [
+    "Q4_K_M"
+   ],
+   "size_gb": 19.4,
+   "uncensored": false,
+   "why": "Same model as above, from the llama.cpp team.",
+   "link": "https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF",
+   "kv_kb_per_token": 96
+  },
+  "gemma4-31b": {
+   "role": "chat",
+   "name": "Gemma 4 31B",
+   "source": "hf",
+   "repo": "unsloth/gemma-4-31B-it-GGUF",
+   "quants": [
+    "IQ4_XS",
+    "Q4_K_M"
+   ],
+   "size_gb": 16.4,
+   "uncensored": false,
+   "why": "Google's Gemma 4 31B: natural, vivid prose and good at following a story's tone. Keeps the usual safety rules.",
+   "link": "https://huggingface.co/unsloth/gemma-4-31B-it-GGUF",
+   "fallbacks": [
+    "qwen38-27b"
+   ]
+  },
+  "gemma4-31b-heretic": {
+   "role": "chat",
+   "name": "Gemma 4 31B Uncensored (Heretic)",
+   "source": "hf",
+   "repo": "llmfan46/gemma-4-31B-it-uncensored-heretic-GGUF",
+   "quants": [
+    "Q4_K_M",
+    "Q3_K_L"
+   ],
+   "size_gb": 18.7,
+   "uncensored": true,
+   "why": "Gemma 4 31B with refusals removed. A different voice from Qwen if you want variety.",
+   "link": "https://huggingface.co/llmfan46/gemma-4-31B-it-uncensored-heretic-GGUF",
+   "fallbacks": [
+    "qwen38-27b-abl"
+   ]
+  },
+  "cydonia-24b-q5": {
+   "role": "chat",
+   "name": "Cydonia 24B v4.1",
+   "source": "hf",
+   "repo": "bartowski/TheDrummer_Cydonia-24B-v4.1-GGUF",
+   "quants": [
+    "Q5_K_M",
+    "Q4_K_M"
+   ],
+   "size_gb": 16.8,
+   "uncensored": true,
+   "why": "A popular roleplay model by TheDrummer (built on Mistral Small). Uncensored and very good at characters.",
+   "link": "https://huggingface.co/bartowski/TheDrummer_Cydonia-24B-v4.1-GGUF",
+   "kv_kb_per_token": 160
+  },
+  "cydonia-24b-iq3": {
+   "role": "chat",
+   "name": "Cydonia 24B v4.1 (small size)",
+   "source": "hf",
+   "repo": "bartowski/TheDrummer_Cydonia-24B-v4.1-GGUF",
+   "quants": [
+    "IQ3_M",
+    "Q3_K_L"
+   ],
+   "size_gb": 10.7,
+   "uncensored": true,
+   "why": "TheDrummer's uncensored roleplay model squeezed to fit 16 GB. Smarter than any 12B model even at this size.",
+   "link": "https://huggingface.co/bartowski/TheDrummer_Cydonia-24B-v4.1-GGUF",
+   "kv_kb_per_token": 160,
+   "fallbacks": [
+    "gemma4-12b-abl-q6"
+   ]
+  },
+  "gemma4-12b-abl": {
+   "role": "chat",
+   "name": "Gemma 4 12B Abliterated",
+   "source": "hf",
+   "repo": "mradermacher/Gemma-4-12b-it-Abliterated-GGUF",
+   "quants": [
+    "Q4_K_M",
+    "IQ4_XS"
+   ],
+   "size_gb": 7.4,
+   "uncensored": true,
+   "why": "Gemma 4 12B with refusals removed. The best uncensored writer for 12 GB cards.",
+   "link": "https://huggingface.co/mradermacher/Gemma-4-12b-it-Abliterated-GGUF",
+   "fallbacks": [
+    "rocinante-12b"
+   ]
+  },
+  "gemma4-12b-abl-q6": {
+   "role": "chat",
+   "name": "Gemma 4 12B Abliterated (high quality)",
+   "source": "hf",
+   "repo": "mradermacher/Gemma-4-12b-it-Abliterated-GGUF",
+   "quants": [
+    "Q6_K",
+    "Q5_K_M"
+   ],
+   "size_gb": 9.8,
+   "uncensored": true,
+   "why": "Gemma 4 12B with refusals removed, at a higher quality size for 16 GB cards.",
+   "link": "https://huggingface.co/mradermacher/Gemma-4-12b-it-Abliterated-GGUF"
+  },
+  "rocinante-12b": {
+   "role": "chat",
+   "name": "Rocinante 12B v1.1",
+   "source": "hf",
+   "repo": "bartowski/Rocinante-12B-v1.1-GGUF",
+   "quants": [
+    "Q4_K_M"
+   ],
+   "size_gb": 7.5,
+   "uncensored": true,
+   "why": "An older but well loved uncensored storytelling model (Mistral Nemo based).",
+   "link": "https://huggingface.co/bartowski/Rocinante-12B-v1.1-GGUF",
+   "kv_kb_per_token": 160
+  },
+  "gemma4-12b": {
+   "role": "chat",
+   "name": "Gemma 4 12B",
+   "source": "hf",
+   "repo": "unsloth/gemma-4-12b-it-GGUF",
+   "quants": [
+    "Q4_K_M"
+   ],
+   "size_gb": 7.1,
+   "uncensored": false,
+   "why": "Google's Gemma 4 12B: friendly, good writer, long memory. Keeps the usual safety rules.",
+   "link": "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF"
+  },
+  "gemma4-12b-q6": {
+   "role": "chat",
+   "name": "Gemma 4 12B (high quality)",
+   "source": "hf",
+   "repo": "unsloth/gemma-4-12b-it-GGUF",
+   "quants": [
+    "Q6_K",
+    "Q5_K_M"
+   ],
+   "size_gb": 9.8,
+   "uncensored": false,
+   "why": "Gemma 4 12B at a higher quality size for 16 GB cards.",
+   "link": "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF"
+  },
+  "gptoss-20b": {
+   "role": "chat",
+   "name": "gpt-oss 20B",
+   "source": "hf",
+   "repo": "ggml-org/gpt-oss-20b-GGUF",
+   "quants": [
+    "MXFP4"
+   ],
+   "size_gb": 12.1,
+   "uncensored": false,
+   "why": "OpenAI's open model: fast, strong at reasoning and coding. Strict about safety.",
+   "link": "https://huggingface.co/ggml-org/gpt-oss-20b-GGUF",
+   "kv_kb_per_token": 48,
+   "fallbacks": [
+    "gemma4-12b-q6"
+   ]
+  },
+  "qwen35-9b-q6": {
+   "role": "chat",
+   "name": "Qwen3.5 9B (high quality)",
+   "source": "hf",
+   "repo": "unsloth/Qwen3.5-9B-GGUF",
+   "quants": [
+    "Q6_K",
+    "Q5_K_M"
+   ],
+   "size_gb": 7.5,
+   "uncensored": false,
+   "why": "Small but very capable all-rounder: chat, coding and reasoning on 12 GB cards.",
+   "link": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+   "kv_kb_per_token": 32
+  },
+  "qwen35-9b": {
+   "role": "chat",
+   "name": "Qwen3.5 9B",
+   "source": "hf",
+   "repo": "unsloth/Qwen3.5-9B-GGUF",
+   "quants": [
+    "IQ4_XS",
+    "Q4_K_M"
+   ],
+   "size_gb": 5.2,
+   "uncensored": false,
+   "why": "The best all-rounder that fits an 8 GB card.",
+   "link": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+   "kv_kb_per_token": 32
+  },
+  "qwen35-9b-abl-q6": {
+   "role": "chat",
+   "name": "Qwen3.5 9B Abliterated (high quality)",
+   "source": "hf",
+   "repo": "mradermacher/Qwen3.5-9B-abliterated-GGUF",
+   "quants": [
+    "Q6_K",
+    "Q5_K_M"
+   ],
+   "size_gb": 7.4,
+   "uncensored": true,
+   "why": "Qwen3.5 9B with refusals removed: an uncensored all-rounder for 12 GB cards.",
+   "link": "https://huggingface.co/mradermacher/Qwen3.5-9B-abliterated-GGUF",
+   "kv_kb_per_token": 32,
+   "fallbacks": [
+    "gemma4-12b-abl"
+   ]
+  },
+  "qwen35-9b-abl": {
+   "role": "chat",
+   "name": "Qwen3.5 9B Abliterated",
+   "source": "hf",
+   "repo": "mradermacher/Qwen3.5-9B-abliterated-GGUF",
+   "quants": [
+    "IQ4_XS",
+    "Q3_K_L"
+   ],
+   "size_gb": 5.1,
+   "uncensored": true,
+   "why": "Qwen3.5 9B with refusals removed. The best uncensored model for 8 GB cards.",
+   "link": "https://huggingface.co/mradermacher/Qwen3.5-9B-abliterated-GGUF",
+   "kv_kb_per_token": 32
+  },
+  "janku": {
+   "role": "image",
+   "name": "JANKU v7 (anime, NSFW)",
+   "source": "civitai",
+   "civitai_model": 1277670,
+   "size_gb": 6.5,
+   "vram_gb": 6,
+   "family": "sdxl",
+   "kind": "checkpoint",
+   "uncensored": true,
+   "why": "An Illustrious/NoobAI anime model with great characters and no filter. Burrow's Anime style is tuned for it.",
+   "link": "https://civitai.com/models/1277670"
+  },
+  "wai-illustrious": {
+   "role": "image",
+   "name": "WAI-illustrious-SDXL (anime)",
+   "source": "civitai",
+   "civitai_model": 827184,
+   "size_gb": 6.5,
+   "vram_gb": 6,
+   "family": "sdxl",
+   "kind": "checkpoint",
+   "uncensored": false,
+   "why": "One of the most popular anime models: clean, colourful and reliable.",
+   "link": "https://civitai.com/models/827184"
+  },
+  "juggernaut": {
+   "role": "image",
+   "name": "Juggernaut XL (realistic)",
+   "source": "civitai",
+   "civitai_model": 133005,
+   "size_gb": 6.6,
+   "vram_gb": 6,
+   "family": "sdxl",
+   "kind": "checkpoint",
+   "uncensored": false,
+   "why": "A well-known photo-realistic SDXL model. Good people, places and lighting.",
+   "link": "https://civitai.com/models/133005"
+  },
+  "biglust": {
+   "role": "image",
+   "name": "Big Lust v1.6 (realistic, NSFW)",
+   "source": "civitai",
+   "civitai_model": 575395,
+   "size_gb": 6.5,
+   "vram_gb": 6,
+   "family": "sdxl",
+   "kind": "checkpoint",
+   "uncensored": true,
+   "why": "A photo-realistic SDXL model made for adult pictures.",
+   "link": "https://civitai.com/models/575395",
+   "fallbacks": [
+    "juggernaut"
+   ]
+  },
+  "zimage-turbo": {
+   "role": "image",
+   "name": "Z-Image Turbo (realistic)",
+   "source": "hf",
+   "repo": "Comfy-Org/z_image_turbo",
+   "path": "split_files/diffusion_models/z_image_turbo_bf16.safetensors",
+   "size_gb": 12.3,
+   "vram_gb": 14,
+   "family": "zimage",
+   "kind": "diffusion_model",
+   "uncensored": false,
+   "link": "https://huggingface.co/Comfy-Org/z_image_turbo",
+   "why": "Very realistic photos in only 8 steps (a few seconds each), and it understands full sentences. Also downloads its text encoder (7.7 GB)."
+  },
+  "chroma-hd": {
+   "role": "image",
+   "name": "Chroma1-HD (realistic, uncensored)",
+   "source": "hf",
+   "repo": "lodestones/Chroma1-HD",
+   "match": "Chroma1-HD.safetensors",
+   "size_gb": 17.8,
+   "vram_gb": 21,
+   "family": "chroma",
+   "kind": "diffusion_model",
+   "uncensored": true,
+   "link": "https://huggingface.co/lodestones/Chroma1-HD",
+   "fallbacks": [
+    "biglust"
+   ],
+   "why": "A big Flux-based model trained with no filter: the most realistic uncensored pictures that fit 24 GB. Slower than SDXL. Also downloads its text encoder."
+  },
+  "wan22-5b": {
+   "role": "video",
+   "name": "Wan 2.2 TI2V 5B",
+   "source": "soon",
+   "size_gb": 10,
+   "vram_gb": 12,
+   "link": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+   "why": "Small video model that fits 8 to 12 GB cards. About 3 to 6 minutes per 5-second clip."
+  },
+  "wan22-14b-lightning": {
+   "role": "video",
+   "name": "Wan 2.2 14B (fp8) + Lightning 4-step",
+   "source": "soon",
+   "size_gb": 30,
+   "vram_gb": 22,
+   "link": "https://huggingface.co/lightx2v/Wan2.2-Lightning",
+   "why": "The best open video quality, and best for keeping a character the same from a picture. The Lightning add-on cuts it to 4 steps: about 2 to 4 minutes per 5-second 480p clip on an RTX 3090 (about 6 to 10 at 720p)."
+  },
+  "wan22-14b": {
+   "role": "video",
+   "name": "Wan 2.2 14B (fp8, full quality)",
+   "source": "soon",
+   "size_gb": 30,
+   "vram_gb": 22,
+   "link": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+   "why": "Full steps for the liveliest motion and finest detail. About 15 to 25 minutes per 5-second 720p clip on an RTX 3090."
+  },
+  "ltx23": {
+   "role": "video",
+   "name": "LTX-2.3 (distilled)",
+   "source": "soon",
+   "size_gb": 20,
+   "vram_gb": 16,
+   "link": "https://huggingface.co/Lightricks/LTX-2.3",
+   "why": "The fastest good video model, and it makes sound too. About 1 minute per 5-second clip on an RTX 3090."
+  }
+ },
+ "tiers": [
+  {
+   "id": "8",
+   "label": "8 GB",
+   "min_gb": 8,
+   "examples": "RTX 3060 Ti, 3070, 4060, 4060 Ti 8 GB"
+  },
+  {
+   "id": "12",
+   "label": "12 GB",
+   "min_gb": 12,
+   "examples": "RTX 3060 12 GB, 3080 12 GB, 4070, 4070 Super"
+  },
+  {
+   "id": "16",
+   "label": "16 GB",
+   "min_gb": 16,
+   "examples": "RTX 4060 Ti 16 GB, 4070 Ti Super, 4080, 5070 Ti, 5080"
+  },
+  {
+   "id": "24",
+   "label": "24 GB or more",
+   "min_gb": 24,
+   "examples": "RTX 3090, 4090, 5090"
+  }
+ ],
+ "projects": [
+  {
+   "id": "allround",
+   "label": "All-rounder",
+   "icon": "✨",
+   "default": true,
+   "about": "One smart chat model that does a bit of everything: questions, stories, coding and ideas. Pick this if you're not sure."
+  },
+  {
+   "id": "story",
+   "label": "Story writing & roleplay",
+   "icon": "📖",
+   "about": "Long stories and character chats, with matching anime pictures of your characters."
+  },
+  {
+   "id": "anime",
+   "label": "Anime pictures",
+   "icon": "🎨",
+   "about": "Anime and illustration style pictures."
+  },
+  {
+   "id": "realistic",
+   "label": "Realistic pictures",
+   "icon": "📷",
+   "about": "Photo-like pictures of people and places."
+  },
+  {
+   "id": "coding",
+   "label": "Coding & tech help",
+   "icon": "💻",
+   "about": "Writing and fixing code, and explaining tech."
+  },
+  {
+   "id": "video",
+   "label": "Video",
+   "icon": "🎬",
+   "soon": true,
+   "about": "Text-to-video and picture-to-video clips. Coming in Stage 5: you can see the picks now."
+  }
+ ],
+ "setups": [
+  {
+   "project": "allround",
+   "tier": "24",
+   "variant": "standard",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen38-27b"
+    }
+   ],
+   "summary": "One well-rounded model for everyday chat, writing, coding and ideas.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "allround",
+   "tier": "24",
+   "variant": "uncensored",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen38-27b-abl"
+    }
+   ],
+   "summary": "One well-rounded model that answers anything, with no refusals.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "allround",
+   "tier": "16",
+   "variant": "standard",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "gptoss-20b"
+    }
+   ],
+   "summary": "One well-rounded model for everyday chat, writing, coding and ideas.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "allround",
+   "tier": "16",
+   "variant": "uncensored",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "gemma4-12b-abl-q6"
+    }
+   ],
+   "summary": "One well-rounded model that answers anything, with no refusals.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "allround",
+   "tier": "12",
+   "variant": "standard",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen35-9b-q6"
+    }
+   ],
+   "summary": "One well-rounded model for everyday chat, writing, coding and ideas.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "allround",
+   "tier": "12",
+   "variant": "uncensored",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen35-9b-abl-q6"
+    }
+   ],
+   "summary": "One well-rounded model that answers anything, with no refusals.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "allround",
+   "tier": "8",
+   "variant": "standard",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen35-9b"
+    }
+   ],
+   "summary": "One well-rounded model for everyday chat, writing, coding and ideas.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 8192
+   }
+  },
+  {
+   "project": "allround",
+   "tier": "8",
+   "variant": "uncensored",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen35-9b-abl"
+    }
+   ],
+   "summary": "One well-rounded model that answers anything, with no refusals.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 8192
+   }
+  },
+  {
+   "project": "story",
+   "tier": "24",
+   "variant": "standard",
+   "mode": "swap",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "gemma4-31b"
+    },
+    {
+     "slot": "image",
+     "model": "wai-illustrious"
+    }
+   ],
+   "summary": "A strong story writer plus an anime picture model for your characters. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "tips": [
+    "Give each character a 'look' on the Characters page so their pictures stay the same.",
+    "Want more variety? Try Cydonia 24B or Gemma 4 Heretic from the Models page."
+   ],
+   "chat": {
+    "temperature": 0.9,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 12288
+   },
+   "image": {
+    "style": "anime",
+    "tamer": true
+   }
+  },
+  {
+   "project": "story",
+   "tier": "24",
+   "variant": "uncensored",
+   "mode": "swap",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen38-27b-abl"
+    },
+    {
+     "slot": "image",
+     "model": "janku"
+    }
+   ],
+   "summary": "An uncensored story writer plus JANKU for unfiltered anime pictures. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "tips": [
+    "Give each character a 'look' on the Characters page so their pictures stay the same.",
+    "Want more variety? Try Cydonia 24B or Gemma 4 Heretic from the Models page."
+   ],
+   "chat": {
+    "temperature": 0.9,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 12288
+   },
+   "image": {
+    "style": "anime"
+   }
+  },
+  {
+   "project": "story",
+   "tier": "16",
+   "variant": "standard",
+   "mode": "swap",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "gemma4-12b-q6"
+    },
+    {
+     "slot": "image",
+     "model": "wai-illustrious"
+    }
+   ],
+   "summary": "A strong story writer plus an anime picture model for your characters. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "tips": [
+    "Give each character a 'look' on the Characters page so their pictures stay the same.",
+    "Stories get better with a longer memory: raise the context in Settings if you have room."
+   ],
+   "chat": {
+    "temperature": 0.9,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 8192
+   },
+   "image": {
+    "style": "anime",
+    "tamer": true
+   }
+  },
+  {
+   "project": "story",
+   "tier": "16",
+   "variant": "uncensored",
+   "mode": "swap",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "cydonia-24b-iq3"
+    },
+    {
+     "slot": "image",
+     "model": "janku"
+    }
+   ],
+   "summary": "An uncensored story writer plus JANKU for unfiltered anime pictures. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "tips": [
+    "Give each character a 'look' on the Characters page so their pictures stay the same.",
+    "Stories get better with a longer memory: raise the context in Settings if you have room."
+   ],
+   "chat": {
+    "temperature": 0.9,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 8192
+   },
+   "image": {
+    "style": "anime"
+   }
+  },
+  {
+   "project": "story",
+   "tier": "12",
+   "variant": "standard",
+   "mode": "swap",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "gemma4-12b"
+    },
+    {
+     "slot": "image",
+     "model": "wai-illustrious"
+    }
+   ],
+   "summary": "A strong story writer plus an anime picture model for your characters. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "tips": [
+    "Give each character a 'look' on the Characters page so their pictures stay the same.",
+    "Stories get better with a longer memory: raise the context in Settings if you have room."
+   ],
+   "chat": {
+    "temperature": 0.9,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 8192
+   },
+   "image": {
+    "style": "anime",
+    "tamer": true
+   }
+  },
+  {
+   "project": "story",
+   "tier": "12",
+   "variant": "uncensored",
+   "mode": "swap",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "gemma4-12b-abl"
+    },
+    {
+     "slot": "image",
+     "model": "janku"
+    }
+   ],
+   "summary": "An uncensored story writer plus JANKU for unfiltered anime pictures. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "tips": [
+    "Give each character a 'look' on the Characters page so their pictures stay the same.",
+    "Stories get better with a longer memory: raise the context in Settings if you have room."
+   ],
+   "chat": {
+    "temperature": 0.9,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 8192
+   },
+   "image": {
+    "style": "anime"
+   }
+  },
+  {
+   "project": "story",
+   "tier": "8",
+   "variant": "standard",
+   "mode": "swap",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen35-9b"
+    },
+    {
+     "slot": "image",
+     "model": "wai-illustrious"
+    }
+   ],
+   "summary": "A strong story writer plus an anime picture model for your characters. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "tips": [
+    "Give each character a 'look' on the Characters page so their pictures stay the same.",
+    "Stories get better with a longer memory: raise the context in Settings if you have room."
+   ],
+   "chat": {
+    "temperature": 0.9,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 8192
+   },
+   "image": {
+    "style": "anime",
+    "tamer": true
+   }
+  },
+  {
+   "project": "story",
+   "tier": "8",
+   "variant": "uncensored",
+   "mode": "swap",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen35-9b-abl"
+    },
+    {
+     "slot": "image",
+     "model": "janku"
+    }
+   ],
+   "summary": "An uncensored story writer plus JANKU for unfiltered anime pictures. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "tips": [
+    "Give each character a 'look' on the Characters page so their pictures stay the same.",
+    "Stories get better with a longer memory: raise the context in Settings if you have room."
+   ],
+   "chat": {
+    "temperature": 0.9,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "ctx": 8192
+   },
+   "image": {
+    "style": "anime"
+   }
+  },
+  {
+   "project": "anime",
+   "tier": "24",
+   "variant": "standard",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "wai-illustrious"
+    }
+   ],
+   "summary": "A clean, popular anime model.",
+   "tips": [
+    "Use booru tags (1girl, smile, cafe) instead of sentences."
+   ],
+   "image": {
+    "style": "anime",
+    "tamer": true
+   }
+  },
+  {
+   "project": "anime",
+   "tier": "24",
+   "variant": "uncensored",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "janku"
+    }
+   ],
+   "summary": "JANKU v7, an unfiltered anime model. Burrow's Anime style is tuned for it.",
+   "tips": [
+    "Use booru tags (1girl, smile, cafe) instead of sentences.",
+    "Turn on 'Tamer' for safe-for-work pictures."
+   ],
+   "image": {
+    "style": "anime"
+   }
+  },
+  {
+   "project": "anime",
+   "tier": "16",
+   "variant": "standard",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "wai-illustrious"
+    }
+   ],
+   "summary": "A clean, popular anime model.",
+   "tips": [
+    "Use booru tags (1girl, smile, cafe) instead of sentences."
+   ],
+   "image": {
+    "style": "anime",
+    "tamer": true
+   }
+  },
+  {
+   "project": "anime",
+   "tier": "16",
+   "variant": "uncensored",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "janku"
+    }
+   ],
+   "summary": "JANKU v7, an unfiltered anime model. Burrow's Anime style is tuned for it.",
+   "tips": [
+    "Use booru tags (1girl, smile, cafe) instead of sentences.",
+    "Turn on 'Tamer' for safe-for-work pictures."
+   ],
+   "image": {
+    "style": "anime"
+   }
+  },
+  {
+   "project": "anime",
+   "tier": "12",
+   "variant": "standard",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "wai-illustrious"
+    }
+   ],
+   "summary": "A clean, popular anime model.",
+   "tips": [
+    "Use booru tags (1girl, smile, cafe) instead of sentences."
+   ],
+   "image": {
+    "style": "anime",
+    "tamer": true
+   }
+  },
+  {
+   "project": "anime",
+   "tier": "12",
+   "variant": "uncensored",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "janku"
+    }
+   ],
+   "summary": "JANKU v7, an unfiltered anime model. Burrow's Anime style is tuned for it.",
+   "tips": [
+    "Use booru tags (1girl, smile, cafe) instead of sentences.",
+    "Turn on 'Tamer' for safe-for-work pictures."
+   ],
+   "image": {
+    "style": "anime"
+   }
+  },
+  {
+   "project": "anime",
+   "tier": "8",
+   "variant": "standard",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "wai-illustrious"
+    }
+   ],
+   "summary": "A clean, popular anime model.",
+   "tips": [
+    "Use booru tags (1girl, smile, cafe) instead of sentences."
+   ],
+   "image": {
+    "style": "anime",
+    "tamer": true
+   }
+  },
+  {
+   "project": "anime",
+   "tier": "8",
+   "variant": "uncensored",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "janku"
+    }
+   ],
+   "summary": "JANKU v7, an unfiltered anime model. Burrow's Anime style is tuned for it.",
+   "tips": [
+    "Use booru tags (1girl, smile, cafe) instead of sentences.",
+    "Turn on 'Tamer' for safe-for-work pictures."
+   ],
+   "image": {
+    "style": "anime"
+   }
+  },
+  {
+   "project": "realistic",
+   "tier": "24",
+   "variant": "standard",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "zimage-turbo"
+    }
+   ],
+   "summary": "Photo-like pictures. Z-Image understands full sentences.",
+   "tips": []
+  },
+  {
+   "project": "realistic",
+   "tier": "24",
+   "variant": "uncensored",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "chroma-hd"
+    }
+   ],
+   "summary": "Photo-like pictures with no filter. Chroma is slower (about 30 to 60 seconds a picture) but the most detailed.",
+   "tips": []
+  },
+  {
+   "project": "realistic",
+   "tier": "16",
+   "variant": "standard",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "zimage-turbo"
+    }
+   ],
+   "summary": "Photo-like pictures. Z-Image understands full sentences.",
+   "tips": []
+  },
+  {
+   "project": "realistic",
+   "tier": "16",
+   "variant": "uncensored",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "biglust"
+    }
+   ],
+   "summary": "Photo-like pictures with no filter.",
+   "tips": []
+  },
+  {
+   "project": "realistic",
+   "tier": "12",
+   "variant": "standard",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "juggernaut"
+    }
+   ],
+   "summary": "Photo-like pictures. SDXL works best with short, clear descriptions.",
+   "tips": []
+  },
+  {
+   "project": "realistic",
+   "tier": "12",
+   "variant": "uncensored",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "biglust"
+    }
+   ],
+   "summary": "Photo-like pictures with no filter.",
+   "tips": []
+  },
+  {
+   "project": "realistic",
+   "tier": "8",
+   "variant": "standard",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "juggernaut"
+    }
+   ],
+   "summary": "Photo-like pictures. SDXL works best with short, clear descriptions.",
+   "tips": []
+  },
+  {
+   "project": "realistic",
+   "tier": "8",
+   "variant": "uncensored",
+   "mode": "image_only",
+   "picks": [
+    {
+     "slot": "image",
+     "model": "biglust"
+    }
+   ],
+   "summary": "Photo-like pictures with no filter.",
+   "tips": []
+  },
+  {
+   "project": "coding",
+   "tier": "24",
+   "variant": "standard",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen38-27b"
+    }
+   ],
+   "summary": "The best coding model for your card. Coding models don't need an uncensored version.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "min_p": 0.0,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "coding",
+   "tier": "16",
+   "variant": "standard",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "gptoss-20b"
+    }
+   ],
+   "summary": "The best coding model for your card. Coding models don't need an uncensored version.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "min_p": 0.0,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "coding",
+   "tier": "12",
+   "variant": "standard",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen35-9b-q6"
+    }
+   ],
+   "summary": "The best coding model for your card. Coding models don't need an uncensored version.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "min_p": 0.0,
+    "ctx": 16384
+   }
+  },
+  {
+   "project": "coding",
+   "tier": "8",
+   "variant": "standard",
+   "mode": "chat_only",
+   "picks": [
+    {
+     "slot": "chat",
+     "model": "qwen35-9b"
+    }
+   ],
+   "summary": "The best coding model for your card. Coding models don't need an uncensored version.",
+   "tips": [],
+   "chat": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "min_p": 0.0,
+    "ctx": 8192
+   }
+  },
+  {
+   "project": "video",
+   "tier": "24",
+   "variant": "standard",
+   "mode": "video_only",
+   "picks": [
+    {
+     "slot": "video_fast",
+     "model": "ltx23"
+    },
+    {
+     "slot": "video_quality",
+     "model": "wan22-14b-lightning"
+    }
+   ],
+   "summary": "Coming in Stage 5. Burrow unloads the chat model while a clip renders.",
+   "tips": []
+  },
+  {
+   "project": "video",
+   "tier": "16",
+   "variant": "standard",
+   "mode": "video_only",
+   "picks": [
+    {
+     "slot": "video_fast",
+     "model": "ltx23"
+    },
+    {
+     "slot": "video_quality",
+     "model": "wan22-14b-lightning"
+    }
+   ],
+   "summary": "Coming in Stage 5. Burrow unloads the chat model while a clip renders.",
+   "tips": []
+  },
+  {
+   "project": "video",
+   "tier": "12",
+   "variant": "standard",
+   "mode": "video_only",
+   "picks": [
+    {
+     "slot": "video_fast",
+     "model": "ltx23"
+    },
+    {
+     "slot": "video_quality",
+     "model": "wan22-5b"
+    }
+   ],
+   "summary": "Coming in Stage 5. Burrow unloads the chat model while a clip renders.",
+   "tips": []
+  },
+  {
+   "project": "video",
+   "tier": "8",
+   "variant": "standard",
+   "mode": "video_only",
+   "picks": [
+    {
+     "slot": "video_fast",
+     "model": "wan22-5b"
+    }
+   ],
+   "summary": "Coming in Stage 5. Burrow unloads the chat model while a clip renders.",
+   "tips": []
+  }
+ ]
+}

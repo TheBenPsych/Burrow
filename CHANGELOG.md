@@ -3,6 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.4.1] – 2026-11-29 · Recommended setups
+
+Not sure which models to get? Burrow now picks the best models for what you want to do, sized for your graphics card,
+and installs the whole set in one click. This update takes about 2 to 5 minutes.
+
+### Additions
+- **Recommended setups** (new page in the sidebar). Pick a kind of project: **All-rounder** (start here), **Story
+  writing & roleplay**, **Anime pictures**, **Realistic pictures** or **Coding**. Burrow shows the best chat and
+  picture models for your card (8, 12, 16 or 24 GB), why each was picked, whether they take turns on the card or fit
+  together, and the best settings. **Install this setup** downloads them all and sets the chat settings for you.
+- **Standard or Uncensored** switch. Standard models keep the usual safety rules; uncensored ones have them removed.
+- **Always up to date.** The list lives on GitHub and Burrow checks it once a day, so picks improve as new models come
+  out, without an app update. When a better model is recommended for a setup you installed, the sidebar shows a dot.
+- **"Use a recommended setup"** when you make a new project, and a "Best models for this" card on each project page.
+- A preview of the **video** picks for Stage 5 (fast and best-quality models for each card size).
+
 ## [0.4.0] – 2026-11-29 · Claude-style layout, projects and long-chat memory
 
 A new layout that works like Claude's, plus **projects** for story worlds and automatic summaries so long chats never

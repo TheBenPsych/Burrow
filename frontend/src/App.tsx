@@ -2,7 +2,7 @@ import { ReactNode, useCallback, useEffect, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { GpuMeter } from "./components/GpuMeter";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
-import { IconBox, IconCog, IconFolder, IconImage, IconPlus, IconPower, IconSidebar, IconSpark, IconUsers, IconVideo, IconX, Logo } from "./components/icons";
+import { IconBox, IconCog, IconFolder, IconImage, IconPlus, IconPower, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
@@ -10,6 +10,8 @@ import { ComingSoon } from "./pages/ComingSoon";
 import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
+import { SetupsPage } from "./pages/Setups";
+import { recApi } from "./recommend";
 
 function parseHash(): { page: string; id: string | null } {
   const [, page = "chat", id = null] = window.location.hash.replace(/^#/, "").split("/");
@@ -69,6 +71,14 @@ export function App() {
 
   // Look for newer versions of downloaded models now and then, and show a count on "Models".
   const [modelUpdates, setModelUpdates] = useState(0);
+  // Burrow checks the recommended-setups list on GitHub daily; show a count when a better model is recommended.
+  const [newerSetups, setNewerSetups] = useState(0);
+  useEffect(() => {
+    const check = () => recApi.overview().then((r) => setNewerSetups(r.newer.length)).catch(() => {});
+    const first = setTimeout(check, 20000);
+    const t = setInterval(check, 6 * 60 * 60 * 1000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [route.page]);
   useEffect(() => {
     const check = async () => {
       const [a, b] = await Promise.all([api.updates().catch(() => ({})), api.imageModelUpdates().catch(() => ({}))]);
@@ -105,6 +115,7 @@ export function App() {
     { key: "projects", label: "Projects", icon: <IconFolder /> },
     { key: "characters", label: "Characters", icon: <IconUsers /> },
     { key: "models", label: "Models", icon: <IconBox /> },
+    { key: "setups", label: "Recommended setups", icon: <IconWand /> },
     { key: "image", label: "Images", icon: <IconImage /> },
     { key: "video", label: "Video", icon: <IconVideo />, soon: 5 },
     { key: "training", label: "LoRA training", icon: <IconSpark />, soon: 6 },
@@ -113,6 +124,7 @@ export function App() {
 
   let body: ReactNode;
   switch (route.page) {
+    case "setups": body = <SetupsPage go={go} />; break;
     case "models": body = <ModelsPage sys={sys} refreshSys={refreshSys} section={route.id} go={go} />; break;
     case "characters": body = <CharactersPage onChat={(id) => newChatWith(id)} />; break;
     case "projects": body = <ProjectsPage go={go} onChanged={refreshConvs} />; break;
@@ -144,6 +156,7 @@ export function App() {
           {nav.map((n) => (
             <button key={n.key} className={isOn(n.key) ? "on" : ""} onClick={() => go(n.key)} title={n.label}>
               {n.icon}<span className="lbl">{n.label}</span>{n.soon && <span className="soon">Soon</span>}
+              {n.key === "setups" && newerSetups > 0 && <span className="dot-count" title="Better models are recommended">{newerSetups}</span>}
               {n.key === "models" && modelUpdates > 0 && <span className="dot-count" title="Model updates available">{modelUpdates}</span>}
             </button>
           ))}
