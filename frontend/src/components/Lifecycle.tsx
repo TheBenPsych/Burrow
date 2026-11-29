@@ -12,7 +12,9 @@ function clock(s: number) {
 
 /** Full-screen view shown while Burrow updates itself: step, progress bar, time so far and the live log.
  *  Reloads the page when the new version is up. */
-export function Updating({ from, minutes, onFailed }: { from: string; minutes?: [number, number]; onFailed: (log: string) => void }) {
+export function Updating({ from, minutes, onFailed, onDone }: {
+  from: string; minutes?: [number, number]; onFailed: (log: string) => void; onDone: () => void;
+}) {
   const [st, setSt] = useState<UpdateStatus | null>(null);
   const [restarting, setRestarting] = useState(false);
   const [showLog, setShowLog] = useState(true);
@@ -26,6 +28,8 @@ export function Updating({ from, minutes, onFailed }: { from: string; minutes?: 
   const fromRef = useRef(from);
   const failRef = useRef(onFailed);
   failRef.current = onFailed;
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
   const startedRef = useRef(Date.now());
 
   useEffect(() => {
@@ -40,6 +44,9 @@ export function Updating({ from, minutes, onFailed }: { from: string; minutes?: 
         const u = await api.updateStatus();
         setSt(u);
         if (u.state === "failed") { stop = true; failRef.current(u.log); }
+        // The update says it finished and this page is already the new version. That happens when the tab reloaded
+        // a moment before the updater wrote its last line: this screen came back with nothing left to wait for.
+        else if (u.state === "ok") { stop = true; doneRef.current(); }
       } catch {
         sawDown.current = true; // Burrow is restarting into the new version
         setRestarting(true);

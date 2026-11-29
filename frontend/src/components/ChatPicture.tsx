@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { imageUrl } from "../api";
 import { ChatPicture, PENDING } from "../pictures";
 import { IconRefresh, IconX } from "./icons";
+
+const MAX_H = 520;  // tallest a chat picture is shown
 
 function waitText(s?: number | null) {
   if (s == null) return "";
@@ -14,6 +16,11 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
   onRedo?: (p: ChatPicture) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
 }) {
   const [showPrompt, setShowPrompt] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const lastPreview = useRef("");
+  const firstId = pic?.image_ids[0];
+  useEffect(() => { setLoaded(false); }, [firstId]);
+  useEffect(() => { lastPreview.current = ""; }, [pic?.job_id]);
   const text = pic?.prompt || prompt;
   let body;
   if (!pic) {
@@ -21,21 +28,37 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
       ? <div className="pic-wait"><span className="spinner" /><span>Picture coming once the reply is written…</span></div>
       : <div className="pic-wait"><span>This picture hasn't been drawn (the reply was stopped, or Pictures was off).</span>
         {onDrawTag && <button className="btn small primary" onClick={onDrawTag}>Draw it</button>}</div>;
-  } else if (PENDING.includes(pic.state)) {
-    const preview = pic.has_preview ? `/api/images/jobs/${pic.job_id}/preview?n=${pic.preview_n ?? 0}` : "";
-    body = (
-      <div className="pic-wait">
-        {preview ? <img className="pic-preview" src={preview} alt="" /> : <span className="spinner" />}
-        <span>{pic.status || "Waiting for the picture engine…"}{pic.state === "queued" ? waitText(pic.wait_s) : ""}</span>
-        {onCancel && <button className="icon-btn" title="Cancel this picture" onClick={() => onCancel(pic)}><IconX /></button>}
-      </div>
+  } else if (PENDING.includes(pic.state) || (pic.state === "done" && pic.image_ids.length)) {
+    // One frame that already has the finished picture's shape, so nothing jumps: first a spinner, then the live
+    // preview stretched to fit, then the picture itself fading in on top once its file has loaded.
+    const w = pic.width || 832, h = pic.height || 1216;
+    const done = pic.state === "done";
+    // keep showing the last preview until the finished file has loaded (same <img>, so it isn't fetched again)
+    if (!done && pic.has_preview) lastPreview.current = `/api/images/jobs/${pic.job_id}/preview?n=${pic.preview_n ?? 0}`;
+    const preview = loaded ? "" : lastPreview.current;
+    const id = pic.image_ids[0];
+    const style = { aspectRatio: `${w} / ${h}`, width: `min(100%, ${Math.round(MAX_H * w / h)}px)` };
+    const inside = (
+      <>
+        {preview && <img className="pic-preview" src={preview} alt="" />}
+        {done && <img className={"pic-final" + (loaded ? " in" : "")} src={imageUrl(id)} alt={text} onLoad={() => setLoaded(true)} />}
+        {(!done || !loaded) && (
+          <div className="pic-status">
+            <span className="spinner" />
+            <span>{done ? "Showing the picture…" : (pic.status || "Waiting for the picture engine…") + (pic.state === "queued" ? waitText(pic.wait_s) : "")}</span>
+            {!done && onCancel && <button className="icon-btn" title="Cancel this picture" onClick={() => onCancel(pic)}><IconX /></button>}
+          </div>
+        )}
+      </>
     );
-  } else if (pic.state === "done" && pic.image_ids.length) {
     body = (
       <div className="pic-imgs">
-        {pic.image_ids.map((id) => (
-          <a key={id} href={imageUrl(id)} target="_blank" rel="noreferrer" title="Open full size">
-            <img src={imageUrl(id)} alt={text} loading="lazy" /></a>
+        {done
+          ? <a className="pic-frame" style={style} href={imageUrl(id)} target="_blank" rel="noreferrer" title="Open full size">{inside}</a>
+          : <div className="pic-frame" style={style}>{inside}</div>}
+        {done && pic.image_ids.slice(1).map((x) => (
+          <a key={x} href={imageUrl(x)} target="_blank" rel="noreferrer" title="Open full size">
+            <img className="pic-extra" src={imageUrl(x)} alt={text} loading="lazy" /></a>
         ))}
       </div>
     );

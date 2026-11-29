@@ -392,7 +392,9 @@ def get_conversation(cid: str) -> dict[str, Any]:
     conv = db.get_conversation(cid)
     if not conv:
         raise _404("Conversation not found")
-    return {**conv, "messages": db.list_messages(cid), "versions": db.list_versions(cid)}
+    task = _chat_tasks.get(cid)
+    return {**conv, "messages": db.list_messages(cid), "versions": db.list_versions(cid),
+            "busy": bool(task and not task.done())}
 
 
 @app.patch("/api/conversations/{cid}")
@@ -845,11 +847,37 @@ async def job_switch_back() -> dict[str, Any]:
     return {"switched": True, **llm.manager.status()}
 
 
+_chat_tasks: dict[str, asyncio.Task[None]] = {}  # chat id -> the task writing its reply right now
+
+
+def _think_budget(max_tokens: int) -> int:
+    """How many tokens "Think first" may use before Burrow asks for the reply itself: half the reply length,
+    but at least 600 and at most 1500."""
+    return max(600, min(int(max_tokens or 1024) // 2, 1500))
+
+
+@app.post("/api/conversations/{cid}/stop")
+async def stop_chat(cid: str) -> dict[str, bool]:
+    """The Stop button: end the reply being written (what's written so far is kept)."""
+    task = _chat_tasks.get(cid)
+    if not task or task.done():
+        return {"ok": False}
+    task.cancel()
+    try:
+        await asyncio.wait_for(asyncio.shield(task), 5)
+    except (asyncio.CancelledError, asyncio.TimeoutError, Exception):  # noqa: BLE001
+        pass
+    return {"ok": True}
+
+
 @app.post("/api/conversations/{cid}/chat")
 async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     conv = db.get_conversation(cid)
     if not conv:
         raise _404("Conversation not found")
+    running = _chat_tasks.get(cid)
+    if running and not running.done():
+        raise HTTPException(409, "Burrow is still writing the last reply in this chat. Wait for it, or press Stop.")
     status = llm.manager.status()
     needs_swap = status["state"] != "ready" and swapper.swapped_out is not None
     if status["state"] != "ready" and not needs_swap:
@@ -963,15 +991,62 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 messages.append({"role": "user", "content": CONTINUE_PROMPT})
             elif body.nudge and speaker:
                 messages.append({"role": "user", "content": f"[Carry on the scene. {speaker['name']} speaks next.]"})
-            async for ev in llm.manager.chat_stream(messages, gen):
-                if ev["type"] == "content":
-                    content.append(ev["text"])
-                elif ev["type"] == "reasoning":
-                    reasoning.append(ev["text"])
-                elif ev["type"] == "finish":
-                    finish["reason"] = ev["reason"]
-                    continue
-                yield _sse(ev)
+            # "Think first" shares the reply length with the reply itself. A model that keeps planning could use all
+            # of it and write nothing, so thinking gets a budget: past it, Burrow stops the planning and asks for the
+            # reply itself, handing the notes so far back to the model.
+            think_room = _think_budget(max_tokens) * 3  # in characters (about 3 per token)
+            thought = 0
+            ran_long = False
+            agen = llm.manager.chat_stream(messages, gen)
+            try:
+                async for ev in agen:
+                    if ev["type"] == "content":
+                        content.append(ev["text"])
+                    elif ev["type"] == "reasoning":
+                        reasoning.append(ev["text"])
+                        thought += len(ev["text"])
+                        if not content and thought > think_room:
+                            ran_long = True
+                            yield _sse(ev)
+                            break
+                    elif ev["type"] == "finish":
+                        finish["reason"] = ev["reason"]
+                        continue
+                    yield _sse(ev)
+            finally:
+                await agen.aclose()
+            if reasoning and not "".join(content).strip() and (ran_long or finish["reason"] == "length"):
+                yield step("thinklong", "The thinking ran long, so Burrow moved on to writing the reply")
+                finish["reason"] = ""
+                content.clear()
+                notes = "".join(reasoning).strip()[-4500:]
+                again = [dict(m) for m in messages]
+                tail = ("\n\n[Your own planning notes so far, which the user can't see:\n" + notes +
+                        "\nStop planning now and write the reply itself.]")
+                if again and again[-1]["role"] == "user":
+                    again[-1]["content"] = str(again[-1]["content"]) + tail
+                else:
+                    again.append({"role": "user", "content": tail.strip()})
+                agen = llm.manager.chat_stream(again, {**gen, "think": False})
+                try:
+                    async for ev in agen:
+                        if ev["type"] == "content":
+                            content.append(ev["text"])
+                        elif ev["type"] == "reasoning":
+                            continue  # a model that can't skip thinking: don't count it twice
+                        elif ev["type"] == "finish":
+                            finish["reason"] = ev["reason"]
+                            continue
+                        yield _sse(ev)
+                finally:
+                    await agen.aclose()
+                yield step("thinklong", "Moved on from thinking to writing", "done")
+            if not "".join(content).strip() and not cont_msg:
+                save()
+                yield _sse({"type": "error", "detail": "The chat model answered with nothing. Press \"Get a reply\" "
+                            "under your message to try again." + (" Turning off Think (under the message box) "
+                            "also helps: the thinking used up the reply." if reasoning else "")})
+                return
             msg = save()
             if pictures.setting_on(conv):  # draw the reply's <picture> tags now that the writing is done
                 pics = pictures.start_for_message(conv, msg or (db.get_message(cont_msg["id"]) if cont_msg else None))
@@ -987,7 +1062,30 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         finally:
             save()  # the Stop button (or closing the tab) keeps whatever was written so far
 
-    return StreamingResponse(stream(), media_type="text/event-stream",
+    # The reply is written by a task of its own, not by the browser's connection: if the page reloads or the
+    # connection drops, the reply still gets finished and saved (the chat shows "still writing" and picks it up).
+    # Only the Stop button (POST .../stop) ends it early.
+    q: asyncio.Queue[str | None] = asyncio.Queue()
+
+    async def pump() -> None:
+        try:
+            async for chunk in stream():
+                q.put_nowait(chunk)
+        finally:
+            if _chat_tasks.get(cid) is asyncio.current_task():
+                _chat_tasks.pop(cid, None)
+            q.put_nowait(None)
+
+    _chat_tasks[cid] = asyncio.create_task(pump())
+
+    async def relay() -> AsyncIterator[str]:
+        while True:
+            item = await q.get()
+            if item is None:
+                return
+            yield item
+
+    return StreamingResponse(relay(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 

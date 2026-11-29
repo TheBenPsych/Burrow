@@ -97,6 +97,17 @@ class H(BaseHTTPRequestHandler):
         thinks = (body.get("chat_template_kwargs") or {}).get("enable_thinking", True)
         chunks = ([{"reasoning_content": "Thinking about it..."}] if thinks else []) + \
             [{"content": w if w.endswith("\n") else w + " "} for w in words[:limit]]
+        if "overthink" in last and thinks:  # a model that plans forever and never writes the reply
+            chunks = [{"reasoning_content": "Should I? Maybe. "} for _ in range(400)]
+            finish = "length"
+        elif "overthink" in last:
+            chunks = [{"content": "Chapter one. " + ("It has my notes. " if "planning notes" in last else "")},
+                      {"content": '\n<picture who="Maren Voss" look="adult woman, copper red braid, freckles">'
+                                  'standing at a lighthouse rail, night</picture>\n'},
+                      {"content": '<picture who="Maren Voss">rowing a skiff, fog</picture>'}]
+            finish = "stop"
+        if "write slowly" in last:
+            chunks = [{"content": f"word{i} "} for i in range(200)]
         for n, d in enumerate(chunks):
             if "please crash" in last and n == 2:
                 print("CUDA error: out of memory (fake)", flush=True)

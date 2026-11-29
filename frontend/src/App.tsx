@@ -164,7 +164,7 @@ export function App() {
     default:
       body = route.id
         ? <ChatPage key={route.id} convId={route.id} sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} go={go} />
-        : <ChatHome sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} onOpen={openConv} go={(p) => go(p)} />;
+        : <ChatHome sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} onOpen={openConv} go={go} />;
   }
 
   const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project");
@@ -247,6 +247,7 @@ export function App() {
         onStarted={() => { setDialog(null); setUpdateFail(""); setPhase("updating"); }} />}
       {dialog === "shutdown" && <ShutdownDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); setPhase("off"); }} />}
       {phase === "updating" && sys && <Updating from={sys.version} minutes={update?.minutes}
+        onDone={() => { setPhase("running"); checkUpdate().catch(() => {}); }}
         onFailed={(log) => { setUpdateFail(log); setPhase("running"); window.location.hash = "/settings"; }} />}
       {phase === "off" && <Goodbye />}
       {tour && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}

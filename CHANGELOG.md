@@ -3,6 +3,53 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.4] – 2026-11-29 · Characters that stay the same, and replies that always arrive
+
+Fixes from the first real test of stories with pictures. This update takes about 2 to 4 minutes. Your chats, pictures,
+characters and models are kept.
+
+### Additions
+- **Pictures button on the new-chat screen.** The big message box you see when Burrow opens now has the **Pictures**
+  button too, already lit when you have an image model, so you can see the feature before your first message. Click
+  it to start a chat with pictures off.
+- **New guide: Pictures in chat** (Help page, and a tip on the new-chat screen the first time).
+- **Characters the AI invents keep their look.** When the AI pictures a new person, it now writes down what they
+  look like (hair, eyes, build, clothes) and Burrow remembers it for that chat. Every later picture of that person
+  starts from the same look. Click **Pictures** under the message box to see the remembered looks; click a name to
+  forget one. Characters you saved yourself with a look still use that saved look.
+- **Get a reply.** If your message is the last thing in a chat and nothing answered it, a **Get a reply** button
+  shows under it, so you don't have to send the message a second time.
+- **Stop really stops.** The Stop button now tells the chat model to stop writing, so the graphics card goes quiet
+  right away.
+
+### Changes
+- **A picture keeps its place.** The box in the reply has the finished picture's shape from the first moment: the
+  live preview fills it while it's drawn, then the finished picture fades in. Before, it showed tiny for a few
+  seconds and then jumped to full size.
+- **"Turn into a prompt" says why it waits.** Your chat model writes the prompt, and it takes turns with the image
+  model on the graphics card. The Images page now says so while the chat model wakes up, and that the image model
+  comes back by itself when you make the picture.
+- **Thinking has a limit.** With Think on, the model gets a share of the reply for planning (about half, at most
+  1,500 tokens). If it's still planning after that, Burrow says "moving on to the reply" and has it write the answer
+  using its notes. Before, a long think could use the whole reply and leave you with only "hit the length limit".
+- **Stories stay in the chat.** Chapters and roleplay are written straight into the reply with pictures between
+  the paragraphs, not tucked into a document on the side.
+- **The AI knows who has a saved look.** It's told exactly which names have one, and that the list is always up to
+  date, so it stops second-guessing whether it may picture someone.
+- Unchanged, on purpose: the AI still finishes writing first and then draws all the pictures in one go, so the
+  models only take turns once.
+
+### Bug fixes
+- **A reply keeps going if the page loses touch.** Replies are now written in the background, so reloading the page,
+  a slow model load or a dropped connection no longer loses the answer. The chat shows "still writing" and the reply
+  appears when it's done. You also can't send a second message on top of one that's still being answered, which is
+  what made doubled messages.
+- **An empty answer says so.** If the chat model comes back with nothing, Burrow now tells you and offers
+  **Get a reply** instead of showing nothing at all.
+- **The update screen closes by itself.** It could sit on "Step 4 of 4" after the update had finished, because the
+  page reloaded a moment before the updater wrote its last line. (If you see it stuck one last time while installing
+  this update, press F5.)
+
 ## [0.6.3] – 2026-11-29 · Pick many pictures at once
 
 Tidy up **Your pictures** on the Images page in one go instead of one picture at a time. This update takes about 2 to

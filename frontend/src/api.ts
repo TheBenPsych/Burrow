@@ -35,7 +35,8 @@ export type Message = { id: string; role: "user" | "assistant" | "system"; conte
   reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string };
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
   settings: Record<string, unknown>; updated_at: number; messages?: Message[]; project_id?: string | null;
-  summary?: string; summary_upto?: string; pinned?: boolean; created_at?: number; versions?: Versions; facts_upto?: string };
+  summary?: string; summary_upto?: string; pinned?: boolean; created_at?: number; versions?: Versions; facts_upto?: string;
+  busy?: boolean };
 export type VersionInfo = { id: string; first_at: number; preview: string };
 export type Versions = Record<string, VersionInfo[]>;
 export type SearchHit = { conversation_id: string; title: string; snippet: string; project_id: string | null; updated_at: number };
@@ -231,6 +232,8 @@ export const api = {
     req<{ messages: Message[] }>("PATCH", `/api/conversations/${cid}/messages/${mid}`, { content }),
 
   context: (cid: string) => req<ContextInfo>("GET", `/api/conversations/${cid}/context`),
+  picturesStatus: () => req<{ on: boolean; model: { id: string; name: string } | null }>("GET", "/api/pictures/status"),
+  stopChat: (cid: string) => req<{ ok: boolean }>("POST", `/api/conversations/${cid}/stop`),
   chatPictures: (cid: string) => req<ChatPictures>("GET", `/api/conversations/${cid}/pictures`),
   drawThis: (cid: string, mid: string, prompt = "", index?: number) =>
     req<ChatPicture>("POST", `/api/conversations/${cid}/messages/${mid}/draw`, { prompt, index }),

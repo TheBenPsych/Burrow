@@ -67,6 +67,9 @@ def test_plain_chat_draws_pictures(client):
     a, b = out["items"]
     assert a["state"] == "done" and a["image_ids"] and a["message_id"] == ev[-1]["message"]["id"], a
     assert (a["idx"], b["idx"]) == (0, 1)
+    assert a["width"] > 0 and a["height"] > 0  # the chat reserves the right space (the fake engine draws 64x64)
+    st = client.get("/api/pictures/status").json()
+    assert st["on"] and st["model"]["name"]
     from burrow import db as dbm
     params = dbm.get_image(a["image_ids"][0])["params"]
     assert params["character_ids"] == [mika["id"]]  # Mika's saved look is used
@@ -194,3 +197,76 @@ def test_who_matching(client):
     assert pictures.resolve_who(conv, "Dark Elf") == []
     for c in (a, b):
         client.delete(f"/api/characters/{c['id']}")
+
+
+def test_message_after_picture_swaps_back_and_replies(client, monkeypatch, tmp_path):
+    """Ben's flow: a reply with a picture puts the chat model away; the next message must bring it back AND answer."""
+    from burrow import llm
+    from test_images import _fake_gpu, _fake_ram
+    _fake_gpu(monkeypatch, lambda: 800 + llm.manager.status()["est_mb"])
+    _fake_ram(monkeypatch, tmp_path, total=32000, available=20000)
+    real = llm.manager.status
+
+    def big():  # pretend the chat model is a 27B one taking 18 GB
+        s = real()
+        if s["state"] in ("ready", "loading"):
+            s["est_mb"] = 18 * 1024
+        return s
+    monkeypatch.setattr(llm.manager, "status", big)
+    from burrow import pictures
+    monkeypatch.setattr(pictures.images.manager, "plan", (lambda orig: lambda p: {**orig(p), "need_mb": 9000, "min_mb": 7000})(pictures.images.manager.plan))
+    conv = client.post("/api/conversations", json={}).json()
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "draw a lighthouse keeper"})
+    assert events(r)[-1]["type"] == "done"
+    wait_pics(client, conv["id"], 2)
+    s = client.get("/api/system").json()
+    assert s["llm"]["state"] == "idle" and s["chat_swapped_out"], s["llm"]
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "Create a story with her"})
+    ev = events(r)
+    assert ev[-1]["type"] == "done" and ev[-1]["message"] and ev[-1]["message"]["content"], ev
+    assert client.get("/api/system").json()["llm"]["state"] == "ready"
+
+
+def test_overthinking_still_writes_and_new_people_keep_their_look(client):
+    """Think first can't use up the whole reply any more, and a person the AI invents gets a look saved for the chat."""
+    from burrow import context as ctxm, db
+    conv = client.post("/api/conversations", json={}).json()
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"think": True}})
+    system = ctxm.compose_system(db.get_conversation(conv["id"]), None)
+    assert "nobody yet" in system and "never inside an artifact" in system
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "overthink a story and draw it"})
+    ev = events(r)
+    assert ev[-1]["type"] == "done", ev[-3:]
+    msg = ev[-1]["message"]
+    assert msg["content"].startswith("Chapter one. It has my notes.") and msg["reasoning"]
+    assert len(msg["reasoning"]) < 3 * 1500 + 100  # stopped at the thinking budget, not at the reply length
+    assert any(e["type"] == "step" and "thinking ran long" in e["text"] for e in ev)
+    info = wait_pics(client, conv["id"], 2)
+    assert info["looks"] == {"Maren Voss": "adult woman, copper red braid, freckles"}
+    for p in info["items"]:  # both pictures carry her look, also the one that only named her
+        assert db.get_image(p["image_ids"][0])["params"]["user_prompt"].startswith("adult woman, copper red braid, freckles, ")
+    system = ctxm.compose_system(db.get_conversation(conv["id"]), None)
+    assert "- Maren Voss: adult woman, copper red braid, freckles" in system and "nobody yet" not in system
+
+
+def test_reply_survives_a_dropped_connection_and_stop_works(client):
+    """The reply is written by its own task: the chat reports busy, a second send is refused, Stop ends it."""
+    import threading
+    conv = client.post("/api/conversations", json={}).json()
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"think": False, "pictures": False}})
+    out = {}
+    t = threading.Thread(target=lambda: out.update(r=client.post(f"/api/conversations/{conv['id']}/chat",
+                                                                 json={"content": "write slowly"})))
+    t.start()
+    deadline = time.time() + 10
+    while time.time() < deadline and not client.get(f"/api/conversations/{conv['id']}").json().get("busy"):
+        time.sleep(0.05)
+    assert client.get(f"/api/conversations/{conv['id']}").json()["busy"]
+    assert client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "again"}).status_code == 409
+    time.sleep(0.5)
+    assert client.post(f"/api/conversations/{conv['id']}/stop").json()["ok"]
+    t.join(10)
+    c = client.get(f"/api/conversations/{conv['id']}").json()
+    assert not c["busy"]
+    last = c["messages"][-1]
+    assert last["role"] == "assistant" and last["content"].startswith("word0") and "word199" not in last["content"]

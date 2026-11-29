@@ -139,7 +139,7 @@ Burrow's **Settings → Civitai API key**.
 | Talk instead of typing | Settings → Voice → **Install** next to Talk to type, then press the microphone in the message box |
 | Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
 | See how fast a chat model is | Models → My chat models → load it → **Speed test** |
-| Have the AI draw pictures in a chat | Make sure **Pictures** under the message box is lit, then ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
+| Have the AI draw pictures in a chat | Make sure **Pictures** in the message box is lit, then ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |
