@@ -45,7 +45,8 @@ class H(BaseHTTPRequestHandler):
         words = reply.split(" ")
         limit = body.get("max_tokens") or 10_000
         finish = "length" if len(words) > limit else "stop"
-        chunks = [{"reasoning_content": "Thinking about it..."}] + [{"content": w + " "} for w in words[:limit]]
+        thinks = (body.get("chat_template_kwargs") or {}).get("enable_thinking", True)
+        chunks = ([{"reasoning_content": "Thinking about it..."}] if thinks else []) + [{"content": w + " "} for w in words[:limit]]
         for n, d in enumerate(chunks):
             if "please crash" in last and n == 2:
                 print("CUDA error: out of memory (fake)", flush=True)

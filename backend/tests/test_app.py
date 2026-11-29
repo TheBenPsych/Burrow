@@ -76,14 +76,17 @@ def test_load_chat_stream_regenerate_unload(client):
     events = sse(client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "A dragon in a library"}))
     kinds = [e["type"] for e in events]
     assert kinds[0] == "user" and kinds[-1] == "done"
-    assert "reasoning" in kinds
+    assert "reasoning" not in kinds  # "Think first" is off by default for the Storyteller
     text = "".join(e["text"] for e in events if e["type"] == "content")
     assert "A dragon in a library" in text and "I follow my character" in text
 
     full = client.get(f"/api/conversations/{conv['id']}").json()
     assert [m["role"] for m in full["messages"]] == ["assistant", "user", "assistant"]
     assert full["title"] == "A dragon in a library"
-    assert full["messages"][-1]["reasoning"].startswith("Thinking")
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"think": True}})
+    events = sse(client.post(f"/api/conversations/{conv['id']}/chat", json={"regenerate": True}))
+    assert "reasoning" in [e["type"] for e in events]
+    assert client.get(f"/api/conversations/{conv['id']}").json()["messages"][-1]["reasoning"].startswith("Thinking")
 
     events = sse(client.post(f"/api/conversations/{conv['id']}/chat", json={"regenerate": True}))
     assert events[-1]["type"] == "done"

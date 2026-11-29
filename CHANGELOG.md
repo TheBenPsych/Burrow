@@ -3,6 +3,39 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.4.0] – 2026-11-29 · Claude-style layout, projects and long-chat memory
+
+A new layout that works like Claude's, plus **projects** for story worlds and automatic summaries so long chats never
+"forget" the start. This update takes about 2 to 5 minutes. Your chats, characters and models are kept.
+
+### Additions
+- **Projects.** Group chats into a project, like one story world. A project has shared **instructions** (genre, tone,
+  rules), a **cast** of characters (their description and looks are shared so the AI keeps them consistent), **notes**
+  (places, history, a story so far, each one can be switched on or off), and **who you talk to** in new chats (the
+  Storyteller by default). Every chat in a project already knows all of that, so you can start a fresh chat for each
+  chapter or side story without carrying the whole history along.
+- **Automatic summaries for long chats.** When a chat gets close to the model's memory limit, Burrow asks the loaded
+  model to summarize the oldest messages and the AI reads that summary instead. All your messages stay on screen, and a
+  dashed line shows where the summary ends. You can turn this off in **Settings → Long chats**.
+- **Memory ring** in the message box: shows how full the AI's memory is. Click it to see what's using the room
+  (instructions, project, summary, recent messages), press **Summarize now**, read or fix the summary, or **Save to
+  project notes** so new chats in the project know what happened.
+- **Live progress steps** while a reply is made, like "✓ Chat model is back, ✓ Summarized 12 older messages,
+  ✱ Writing the reply".
+- **Think switch** in the message box. On: the AI plans before it writes (slower, more careful). Off: faster replies.
+  It's on for normal chats and off for Storyteller chats; turning it on explains the trade-off. (Some models can't skip
+  thinking, and for those the switch does nothing.)
+
+### Changes
+- **Claude-style layout.** Burrow opens on a blank chat: a greeting, a big message box in the middle, and your
+  characters as optional buttons underneath. The sidebar has New chat, Projects, your recent chats (with the project's
+  icon) and can be **folded away** into a slim icon bar with the button at the top (it remembers). On a small window
+  the sidebar slides over the page.
+- Settings and Shut down moved to small icons at the bottom of the sidebar.
+- The AI's thinking now shows as a small folded "Thought for 12s" line you can click to open.
+- Replies without a character no longer show an avatar, just the text, like Claude.
+- Chat settings can move a chat into or out of a project.
+
 ## [0.3.5] – 2026-11-29 · Sturdier downloads, safer updates
 
 A bug hunt for things that break on real PCs: flaky internet, full disks, updates that go wrong, and engines that crash.

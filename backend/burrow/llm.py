@@ -223,6 +223,10 @@ class LlamaManager:
         for key in ("temperature", "top_p", "max_tokens", "min_p", "repeat_penalty", "top_k"):
             if params.get(key) is not None:
                 body[key] = params[key]
+        if params.get("think") is False:  # "Think first" off: ask the chat template to skip the thinking step
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+        for k, v in (params.get("extra") or {}).items():
+            body[k] = v
         finished = False
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:

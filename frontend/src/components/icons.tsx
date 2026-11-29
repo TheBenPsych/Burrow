@@ -21,6 +21,11 @@ export const IconTrash = P("M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14");
 export const IconCopy = P("M9 9h11v11H9zM5 15H4V4h11v1");
 export const IconSliders = P("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6");
 export const IconDownload = P("M12 3v12M7 10l5 5 5-5M5 21h14");
+export const IconSidebar = P("M4 4h16v16H4zM9 4v16");
+export const IconFolder = P("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z");
+export const IconBulb = P("M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z");
+export const IconCheck = P("M5 12.5 10 17 19 7");
+export const IconNote = P("M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5");
 export const IconHeart = P("M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z");
 
 // Burrow's "Tunnel" mark: three arches going deeper. Single color, follows the color scheme's accent.

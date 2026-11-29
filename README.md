@@ -12,7 +12,11 @@
 
 ## What it does today
 
-- 💬 **Chat** like ChatGPT, with replies that stream in word by word, a Stop button, edit, retry and full history.
+- 💬 **Chat** like Claude or ChatGPT (it opens on a blank chat, ready to type), with replies that stream in word by word, a Stop button, edit, retry and full history.
+- 📁 **Projects**: keep a story world's chats together, with shared instructions, a cast of characters and notes that
+  every chat in it knows about.
+- 🧠 **Long-chat memory**: when a chat gets long, Burrow summarizes the oldest messages so the AI never loses the
+  thread. A small ring in the message box shows how full the AI's memory is.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
 - 📦 **Model manager**: search Hugging Face, see each file's size and **whether it fits your GPU before you download**,
   download with a progress bar (cancel any time, and Try again resumes where it stopped), check for updates, delete.
@@ -89,6 +93,10 @@ Burrow's **Settings → Civitai API key**.
 | Start Burrow | Double-click **Start Burrow.bat** |
 | Stop Burrow and free your GPU | Click **Shut down** at the bottom left (or double-click **Stop Burrow.bat**). Your chats and models are kept. |
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
+| Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
+| Make replies faster | Click **Think** in the message box so it's no longer highlighted |
+| See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |
+| Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
 | Keep a character looking the same | Characters → edit → fill in **Appearance for pictures**, then pick them on the Images page |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
 | Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks). It rebuilds from the newest version on GitHub |
@@ -99,6 +107,9 @@ Burrow's **Settings → Civitai API key**.
 - **VRAM**: your graphics card's memory (24 GB on a 3090). The bar at the bottom left shows how full it is.
 - **Q4_K_M, Q6_K, Q8_0…**: the same model squeezed to different sizes. Q4_K_M is the usual sweet spot.
 - **Memory (context)**: how much of the conversation the model remembers at once. 8k is a good default; more uses more VRAM.
+- **Summary**: when a chat gets long, the AI reads a short summary of the oldest messages instead of all of them.
+- **Project**: a folder of chats that share instructions, characters and notes (great for one story world).
+- **Thinking**: some models "think" before answering. It makes replies better but slower. The **Think** button switches it.
 - **Checkpoint / image model**: the picture "brain" file (SDXL ones are about 6.5 GB).
 - **LoRA**: a small add-on file that teaches an image model a style or a character. The slider sets how strong it is.
 - **Steps, CFG, sampler**: picture-quality knobs. The recommended values are filled in for you.
