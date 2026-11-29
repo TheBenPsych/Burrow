@@ -26,7 +26,8 @@ export function getTheme(): ThemeId {
   const t = read(KEY);
   return THEMES.some((x) => x.id === t) ? (t as ThemeId) : "ember";
 }
-export function getBookText(): boolean { return read(PROSE_KEY) !== "0"; }
+// Off unless picked: since v0.6.6 everything is Lexend by default (easier to read); the serif is opt-in.
+export function getBookText(): boolean { return read(PROSE_KEY) === "1"; }
 
 export function applyAppearance() {
   const el = document.documentElement;
