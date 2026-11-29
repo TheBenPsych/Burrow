@@ -3,6 +3,32 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.2] – 2026-11-29 · Pictures in chat, hardened
+
+A check-up of the new pictures in chat, fixing the problems most likely to bite before they do. This update takes
+about 2 to 4 minutes. Your chats, pictures, characters and models are kept.
+
+### Additions
+- **Only when I ask.** Click **Pictures** under the message box and untick "Let the AI add pictures by itself" to get
+  pictures only when you ask for one. Each picture pauses the chat model for a moment, so this keeps a long story
+  quick.
+- **Draw it.** If a reply was stopped, or Pictures was off, a picture the AI asked for shows a **Draw it** button
+  instead of staying empty.
+
+### Changes
+- Writing a new version of a reply, deleting it or deleting the chat now cancels that reply's unfinished pictures,
+  so Burrow doesn't swap models for a picture you'll never see.
+- Chat pictures count as "using" the image model, so Disk cleanup won't call it unused.
+- A picture's `who` name now has to match a character's full name or first name (before, two characters sharing a
+  first word could be mixed up).
+
+### Bug fixes
+- **A picture could unload the chat model while it was still writing** (for example if you sent the next message
+  right after a reply that had a picture). Pictures now wait for the reply to finish, and a message sent just as a
+  picture starts brings the chat model back by itself instead of failing.
+- **Blur pictures** (Settings → Privacy) now also blurs pictures in chats.
+- A chat picture deleted from Images showed as a broken image. It now says it was deleted, with **Redo**.
+
 ## [0.6.1] – 2026-11-29 · Big chat models load again, better picture prompts
 
 Fixes "needs about 20.7 GB of VRAM … Burrow stopped to protect your PC" for the recommended Qwen3.8 27B chat model on

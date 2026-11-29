@@ -591,6 +591,8 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px;
 .pin-pad button:hover { background: var(--panel-2); }
 .pin-pad button.go { background: var(--accent); color: var(--accent-ink, #1a1208); border-color: transparent; }
 .pin-pad button:disabled { opacity: .45; cursor: default; }
+body.blur-pics .pic-imgs img, body.blur-pics .pic-preview { filter: blur(18px); transition: filter .2s; }
+body.blur-pics .pic-imgs img:hover, body.blur-pics .pic-preview:hover, body.blur-pics .pic-imgs img:active { filter: none; }
 body.blur-pics .gallery img, body.blur-pics .face-img, body.blur-pics .job-preview,
 body.blur-pics .look-grid img { filter: blur(18px); transition: filter .2s; }
 body.blur-pics .gallery img:hover, body.blur-pics .face-img:hover, body.blur-pics .look-grid img:hover,

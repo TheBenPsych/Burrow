@@ -339,11 +339,17 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setConv({ ...conv, ...c, messages: conv.messages });
     refreshPics();
   };
-  const drawThis = async (m: Message) => {
+  const setPicturesOwn = async (own: boolean) => {
+    if (!conv) return;
+    const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, pictures_auto: own } });
+    setConv({ ...conv, ...c, messages: conv.messages });
+    refreshPics(); refreshCtx();
+  };
+  const drawThis = async (m: Message, index?: number) => {
     if (!conv) return;
     setError("");
     try {
-      const p = await api.drawThis(conv.id, m.id);
+      const p = await api.drawThis(conv.id, m.id, "", index);
       setPics((x) => x && { ...x, items: [...x.items, p] });
       refreshPics();
     } catch (e) { setError((e as Error).message); }
@@ -415,7 +421,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   onSaveEdit={(t) => (m.role === "user" ? resendEdited(m, t) : saveAssistantEdit(m, t))}
                   onRegenerate={m.id === lastAssistant?.id && msgs[msgs.length - 1]?.id === m.id && !streaming ? regenerate : undefined}
                   onDelete={streaming ? undefined : () => deleteFrom(m)}
-                  pictures={pics?.items.filter((p) => p.message_id === m.id)} picHandlers={picHandlers}
+                  pictures={pics?.items.filter((p) => p.message_id === m.id)}
+                  picHandlers={{ ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) }}
                   onDraw={m.role === "assistant" && !streaming ? () => drawThis(m) : undefined} />
                 {conv.summary_upto === m.id && conv.summary && (
                   <div className="fold-line" title="The AI now reads a summary of everything above instead of the full text">
@@ -469,7 +476,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <select value={pics.chosen} onChange={(e) => pickPictureModel(e.target.value)} style={{ width: "auto", display: "inline-block" }}>
                     <option value="">Automatic ({pics.model.name})</option>
                     {pics.models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                  </select></span>
+                  </select>
+                  <label className="toggle" style={{ marginTop: 6 }}>
+                    <input type="checkbox" checked={pics.own} onChange={(e) => setPicturesOwn(e.target.checked)} />
+                    Let the AI add pictures by itself. Untick to get pictures only when you ask (each picture pauses the chat model for a moment, so this keeps a long story quick).</label></span>
               ) : (
                 <span>To draw pictures in chat you need an image model first.{" "}
                   <button className="linkish" onClick={() => go("models", "get-image")}>Get one in Image models</button></span>

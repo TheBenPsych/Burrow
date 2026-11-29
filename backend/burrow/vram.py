@@ -164,6 +164,12 @@ class Swapper:
             return {"level": "fits", "swapped": False, "budget_mb": beside_chat}
         if chat_mb and self.auto():
             self.begin("image")
+            waited = 0.0
+            while llm.manager.active and waited < 600:  # never pull the chat model out from under a reply
+                if waited == 0:
+                    self.say("Waiting for the chat reply to finish…")
+                await asyncio.sleep(0.25)
+                waited += 0.25
             self.say(f"Unloading chat model {st['model_name']} to make room for {label}…")
             self.swapped_out = db.get_setting("last_model") or {"model_id": st["model_id"], "ctx": st["ctx"]}
             await llm.manager.unload()

@@ -9,16 +9,18 @@ function waitText(s?: number | null) {
 }
 
 /** One picture inside a reply: a placeholder while it's drawn (with live preview), then the picture. */
-export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages }: {
-  pic?: ChatPicture; prompt: string; writing?: boolean;
+export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag }: {
+  pic?: ChatPicture; prompt: string; writing?: boolean; onDrawTag?: () => void;
   onRedo?: (p: ChatPicture) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
 }) {
   const [showPrompt, setShowPrompt] = useState(false);
   const text = pic?.prompt || prompt;
   let body;
   if (!pic) {
-    body = <div className="pic-wait"><span className="spinner" />
-      <span>{writing ? "Picture coming once the reply is written…" : "Picture wasn't started (Pictures was off). Press Draw this under the reply."}</span></div>;
+    body = writing
+      ? <div className="pic-wait"><span className="spinner" /><span>Picture coming once the reply is written…</span></div>
+      : <div className="pic-wait"><span>This picture hasn't been drawn (the reply was stopped, or Pictures was off).</span>
+        {onDrawTag && <button className="btn small primary" onClick={onDrawTag}>Draw it</button>}</div>;
   } else if (PENDING.includes(pic.state)) {
     const preview = pic.has_preview ? `/api/images/jobs/${pic.job_id}/preview?n=${pic.preview_n ?? 0}` : "";
     body = (

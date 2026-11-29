@@ -9,6 +9,7 @@ const ICON: Record<Artifact["type"], GlyphName> = { html: "globe", svg: "image",
 
 export type PictureHandlers = {
   onRedo?: (p: ChatPicture) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
+  onDrawTag?: (index: number) => void;
 };
 
 /** An AI reply: ordinary text, plus cards for artifacts (they open in the side panel), pictures the model asked for
@@ -29,7 +30,9 @@ export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable
   parts.forEach((part, pi) => {
     if (part.kind === "pic") {
       out.push(<PictureCard key={`pic${pi}`} pic={pictures?.find((x) => x.idx === part.index)} prompt={part.prompt}
-        writing={streaming} {...picHandlers} />);
+        writing={streaming} onRedo={picHandlers?.onRedo} onCancel={picHandlers?.onCancel}
+        onGoImages={picHandlers?.onGoImages}
+        onDrawTag={picHandlers?.onDrawTag && part.complete ? () => picHandlers.onDrawTag?.(part.index) : undefined} />);
       return;
     }
     const isLast = part === lastTextPart;
@@ -78,7 +81,8 @@ export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable
   // "Draw this" pictures (and any extra the tags didn't place) go under the reply
   const tagCount = parts.filter((x) => x.kind === "pic").length;
   for (const pic of pictures ?? []) {
-    if (pic.idx >= tagCount) out.push(<PictureCard key={pic.id} pic={pic} prompt={pic.prompt} {...picHandlers} />);
+    if (pic.idx >= tagCount) out.push(<PictureCard key={pic.id} pic={pic} prompt={pic.prompt} onRedo={picHandlers?.onRedo}
+      onCancel={picHandlers?.onCancel} onGoImages={picHandlers?.onGoImages} />);
   }
   return <>{out}{choicesNode}</>;
 }

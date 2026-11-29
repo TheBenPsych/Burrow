@@ -51,7 +51,7 @@ any other tool for it. To make a picture, write a picture tag on its own line, w
   don't describe their appearance). Leave who out for anyone else, describe their appearance fully, and reuse the
   exact same appearance words every time they're pictured, so they stay consistent.
 - Make pictures whenever the user asks to see, draw, show, generate, render or picture something: one tag per
-  picture, up to {max}. In a story you may also add one picture on your own at a big visual moment (not every reply).
+  picture, up to {max}. {own}
   Don't add pictures to plain questions, advice or code.
 - Never say you can't make images and never hand the user prompts to paste into another app: write the tag and the
   picture appears right here. Don't explain the tag; just carry on with the reply.
@@ -146,6 +146,17 @@ def pick_style(model: dict[str, Any]) -> str | None:
     return None
 
 
+OWN_YES = "In a story you may also add one picture on your own at a big visual moment (not every reply)."
+OWN_NO = "Only make pictures when the user asks for one; never add them on your own."
+
+
+def own_initiative(conv: dict[str, Any] | None) -> bool:
+    """May the AI add pictures by itself (True), or only when asked? Each picture swaps the chat model out, so
+    "only when asked" keeps a long story fast."""
+    v = ((conv or {}).get("settings") or {}).get("pictures_auto")
+    return v if isinstance(v, bool) else True
+
+
 def setting_on(conv: dict[str, Any] | None) -> bool:
     """Pictures are on unless switched off for this chat (or in Settings for all new chats)."""
     v = ((conv or {}).get("settings") or {}).get("pictures")
@@ -186,7 +197,8 @@ def prompt_for(conv: dict[str, Any]) -> str:
     lines = "".join(f"\n  - {c['name']}: {c['look'].strip()[:200]}" for c in cast)
     cast_text = f"\nCharacters with a saved look (use who=\"Name\"):{lines}" if cast else \
         "\nNo characters have a saved look yet, so describe everyone's appearance in the tags."
-    return PROMPT.format(guide=GUIDE_TAGS if wants_tags(model) else GUIDE_PROSE, max=MAX_PER_REPLY, cast=cast_text)
+    return PROMPT.format(guide=GUIDE_TAGS if wants_tags(model) else GUIDE_PROSE, max=MAX_PER_REPLY, cast=cast_text,
+                         own=OWN_YES if own_initiative(conv) else OWN_NO)
 
 
 # ---------------- parsing ----------------
@@ -223,7 +235,7 @@ def resolve_who(conv: dict[str, Any], who: str) -> list[str]:
     for n in names:
         for c in pool:
             cn = c["name"].strip().lower()
-            if cn == n or cn.split()[0] == n.split()[0]:
+            if cn == n or cn.split()[0] == n or n.split()[0] == cn:  # full name, or just the first name
                 if c["id"] not in ids:
                     ids.append(c["id"])
                 break
@@ -263,7 +275,10 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> 
 
 def _start(pic: dict[str, Any], conv: dict[str, Any], shape: str = "") -> dict[str, Any]:
     try:
-        job = images.manager.start(job_params(conv, pic["prompt"], pic["who"], shape))
+        params = job_params(conv, pic["prompt"], pic["who"], shape)
+        job = images.manager.start(params)
+        from . import upkeep  # late import: keeps disk cleanup from calling this image model "unused"
+        upkeep.mark_used(params["model_id"])
         _update(pic["id"], job_id=job["id"], state="queued", error="", image_ids=[])
         return {**pic, "job_id": job["id"], "state": "queued", "error": "", "image_ids": []}
     except (images.ImageError, ValueError) as e:
@@ -301,8 +316,32 @@ def on_job_finished(job: dict[str, Any]) -> None:
 images.manager.listeners.append(on_job_finished)
 
 
+def tidy(cid: str) -> None:
+    """After messages were deleted, regenerated or swapped for another version: cancel pictures still waiting for
+    replies that are no longer shown, and forget pictures of replies that are gone for good."""
+    with db.tx() as conn:
+        rows = [_row(r) for r in conn.execute("SELECT * FROM message_pictures WHERE conversation_id = ?", (cid,))]
+        shown = {r[0] for r in conn.execute("SELECT id FROM messages WHERE conversation_id = ?", (cid,))}
+        saved = " ".join(r[0] for r in conn.execute(
+            "SELECT messages FROM message_versions WHERE conversation_id = ?", (cid,)))
+    for p in rows:
+        if p["message_id"] in shown:
+            continue
+        if p["state"] in PENDING and p["job_id"]:
+            images.manager.cancel(p["job_id"])
+            _update(p["id"], state="cancelled", error="Cancelled")
+        if f'"{p["message_id"]}"' not in saved:  # not in any saved version either
+            with db.tx() as conn:
+                conn.execute("DELETE FROM message_pictures WHERE id = ?", (p["id"],))
+
+
 def live(pic: dict[str, Any]) -> dict[str, Any]:
     """Add the job's live progress (status text, steps, preview) to a picture that's still being made."""
+    if pic["state"] == "done":
+        kept = [i for i in pic["image_ids"] if db.get_image(i)]
+        if not kept:  # deleted from the gallery
+            return {**pic, "image_ids": [], "state": "error", "error": "This picture was deleted from Images. Press Redo to draw it again."}
+        return {**pic, "image_ids": kept}
     if pic["state"] not in PENDING:
         return pic
     job = images.manager.jobs.get(pic["job_id"])
@@ -332,6 +371,7 @@ def chat_pictures(cid: str) -> dict[str, Any]:
         "model": {"id": model["id"], "name": model["name"]} if model else None,
         "models": [{"id": m["id"], "name": m["name"]} for m in image_models()],
         "chosen": str((conv.get("settings") or {}).get("picture_model") or ""),
+        "own": own_initiative(conv),
         "items": [live(p) for p in list_for(cid)],
     }
 
@@ -368,6 +408,7 @@ DRAW_SYSTEM = (
 
 class DrawIn(BaseModel):
     prompt: str = Field("", max_length=3000)  # what to draw; empty = let the chat model pick from the reply
+    index: int | None = Field(None, ge=0, le=99)  # draw the reply's Nth <picture> tag (one that was never started)
 
 
 @router.post("/api/conversations/{cid}/messages/{mid}/draw")
@@ -380,6 +421,14 @@ async def draw_this(cid: str, mid: str, body: DrawIn) -> dict[str, Any]:
     if not model:
         raise HTTPException(400, "There's no image model yet. Get one in Models → Image models (or Recommended setups).")
     prompt, who = body.prompt.strip(), ""
+    if body.index is not None:  # a tag that wasn't drawn (Pictures was off, or the reply was stopped)
+        tags = parse(msg["content"])
+        if body.index >= len(tags):
+            raise HTTPException(400, "That picture isn't in this reply any more.")
+        if body.index in _existing(mid):
+            raise HTTPException(400, "That picture was already started.")
+        t = tags[body.index]
+        return _start(_add(cid, mid, body.index, t["prompt"], t["who"]), conv, t["shape"])
     if not prompt:
         passage = re.sub(r"<think>.*?</think>", "", strip_tags(msg["content"]), flags=re.S).strip()[-6000:]
         if not passage:
