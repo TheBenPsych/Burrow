@@ -25,7 +25,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import cards, db, families, images, llm
+from . import cards, db, families, images, known, llm
 
 router = APIRouter()
 
@@ -39,6 +39,15 @@ ATTR_RE = re.compile(r'([a-zA-Z_]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))')
 GUIDE_TAGS = ("comma-separated Danbooru-style tags, most important first, about 15 to 35: people count (1girl, 1boy, "
               "2girls...), appearance, clothing, pose and action, expression, setting, lighting, camera angle. No "
               "quality tags (Burrow adds them), no sentences")
+KNOWN_TAGS = """
+- A character from an existing anime, manga or game (the user names them, like "Albedo from Overlord"): the image
+  model knows them only by their exact Danbooru character tag, so their look starts with that tag, then 4 to 8 tags
+  for their signature look: look="albedo (overlord), long black hair, yellow eyes, white horns, black wings, white
+  dress". The tag is lowercase, with the series in brackets when Danbooru uses one ("makima (chainsaw man)",
+  "rem (re:zero)"), or the plain full name ("hatsune miku", "tifa lockhart"). Never swap it for your own description."""
+KNOWN_PROSE = """
+- A character from an existing anime, manga or game: start their look with their full name and series ("Albedo from
+  Overlord"), then their signature look (hair, eyes, outfit), so the picture shows that character."""
 GUIDE_PROSE = ("one vivid paragraph of 30 to 80 words: who is there, how they look, what they're doing, the setting, "
                "lighting, mood and camera angle")
 
@@ -56,7 +65,7 @@ any other tool for it. To make a picture, write a picture tag on its own line, w
      Write the look as short plain tags an image model knows, not sentences ("mature female, grey hair, long braid,
      grey eyes, scar on cheek, white shirt, blue overalls, red scarf"), and name every piece of clothing, top and
      bottom, with its colour. Burrow saves that look under the name. From then on the name is in the list and case 1 applies.
-  Scenery or unnamed extras need no who.
+  Scenery or unnamed extras need no who.{known}
 - A picture of a named person keeps them big enough to see their face clearly: upper body or from the knees up,
   full body at most. No wide shots, tiny far-away figures, silhouettes or back views of them unless the user asks.
 - Stories, chapters and roleplay always go straight into the reply as normal text, never inside an artifact, with
@@ -198,19 +207,45 @@ def cast_for(conv: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def prompt_for(conv: dict[str, Any]) -> str:
+def user_text(conv: dict[str, Any], recent: list[dict[str, Any]] | None = None, n: int = 3) -> str:
+    """The user's last few messages (where they name the characters they want to see)."""
+    msgs = recent if recent is not None else (db.list_messages(conv["id"]) if conv.get("id") else [])
+    return "\n".join(m.get("content") or "" for m in [m for m in msgs if m.get("role") == "user"][-n:])[-4000:]
+
+
+def known_named(conv: dict[str, Any], text: str) -> list[dict[str, Any]]:
+    """Known anime / game characters named in the text that aren't one of the user's own saved characters."""
+    return [f for f in known.find_in_text(text) if not resolve_who(conv, f["name"])]
+
+
+def known_for(conv: dict[str, Any], name: str, context: str) -> str:
+    """The exact character tag for a name in who="…", when the chat makes clear which known character it is."""
+    if resolve_who(conv, name):  # the user's own character of that name wins
+        return ""
+    for f in known.find_in_text(f"{context}\n{user_text(conv)}", limit=8):
+        if known.has_tag(name, f["name"]) or known.has_tag(f["name"], name):
+            return f["tag"]
+    return ""
+
+
+def prompt_for(conv: dict[str, Any], recent: list[dict[str, Any]] | None = None) -> str:
     if not setting_on(conv):
         return ""
     model = pick_model(conv)
     if not model:
         return ""
+    tags = wants_tags(model)
     cast = cast_for(conv)
     lines = "".join(f"\n  - {c['name']}: {c['look'].strip()[:200]}" for c in cast)
     lines += "".join(f"\n  - {n}: {look[:200]}" for n, look in chat_looks(conv).items())
     cast_text = f"\nSaved looks (this list is always up to date):{lines}" if lines else \
         "\nSaved looks: nobody yet, so every named person you picture is new (case 2)."
-    return PROMPT.format(guide=GUIDE_TAGS if wants_tags(model) else GUIDE_PROSE, max=MAX_PER_REPLY, cast=cast_text,
-                         own=OWN_YES if own_initiative(conv) else OWN_NO)
+    named = known_named(conv, user_text(conv, recent)) if tags else []
+    if named:
+        cast_text += ("\nKnown characters the user named, with the exact tag the image model knows them by (start "
+                      "their look with it):\n" + known.hint_lines(named))
+    return PROMPT.format(guide=GUIDE_TAGS if tags else GUIDE_PROSE, max=MAX_PER_REPLY, cast=cast_text,
+                         own=OWN_YES if own_initiative(conv) else OWN_NO, known=KNOWN_TAGS if tags else KNOWN_PROSE)
 
 
 # ---------------- parsing ----------------
@@ -350,13 +385,29 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> 
         raise images.ImageError("There's no image model yet. Get one in Models → Image models (or Recommended "
                                 "setups), then press Redo.", "no_model")
     remembered = chat_look_tags(conv, who)
+    if wants_tags(model):  # a known character the model forgot to tag: add their exact tag, so it's really them
+        for n in _names(who):
+            tag = known_for(conv, n, f"{prompt}, {remembered}")
+            if tag and not known.has_tag(f"{prompt}, {remembered}", tag):
+                if remembered and len(_names(who)) == 1:
+                    remembered = known.add_tag(remembered, tag)
+                else:
+                    prompt = known.add_tag(prompt, tag)
+    outfit_was = ""
+    if remembered:  # other clothes (or none) asked for: leave their usual outfit out, like a saved character's
+        from .training import look_for, split_look  # late import: training imports this module's neighbours
+        trimmed = look_for(remembered, prompt)
+        if trimmed != remembered:
+            outfit_was = split_look(remembered)[1]
+            remembered = trimmed
     person = bool(char_ids or remembered) and len(_names(who)) == 1
     if person:
         prompt = frame_person(prompt)
     if remembered:  # people the AI made up in this chat keep the look it gave them (pushed a little, like saved looks)
         prompt = f"({remembered}:{LOOK_WEIGHT:g}), {prompt}" if prompt else remembered
     p: dict[str, Any] = {"model_id": model["id"], "prompt": prompt, "negative": "", "batch": 1, "seed": -1,
-                         "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": ""}
+                         "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": "",
+                         **({"outfit_was": outfit_was} if outfit_was else {})}
     if len(char_ids) == 1:  # one saved character: reuse their locked look's size and sampler when it's this model
         r = (db.get_character(char_ids[0]) or {}).get("look_recipe") or {}
         if r.get("model_id") == model["id"]:
@@ -403,6 +454,10 @@ def start_for_message(conv: dict[str, Any], msg: dict[str, Any] | None) -> list[
     for i, t in enumerate(tags):
         if i in have:
             continue
+        if t.get("look") and len(_names(t["who"])) == 1 and wants_tags(pick_model(conv)):
+            tag = known_for(conv, _names(t["who"])[0], f"{t['look']}, {t['prompt']}")
+            if tag:  # saved with the exact tag, so every later picture of them uses it too
+                t["look"] = known.add_tag(t["look"], tag)
         if t.get("look"):
             if not remember_look(conv, t["who"], t["look"]) and not chat_look_tags(conv, t["who"]) \
                     and not resolve_who(conv, t["who"]):
