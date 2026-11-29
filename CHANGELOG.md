@@ -3,6 +3,24 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.10] – 2026-11-29 · Group scenes from the start screen
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Start a group scene from the start screen.** Click **Group** in the message box, click two or more characters
+  under it (a tick shows who's in), and type how the scene starts. Before, you could only add characters to a chat
+  that was already open.
+
+### Changes
+- **Known characters don't need a locked look.** For a character anime models already know (like Albedo), the
+  Locked look box now says pictures already show them from their tag and that locking is optional. Trained look
+  explains that it usually isn't needed for them.
+
+### Bug fixes
+- The "Make 4 pictures" button no longer runs off the edge of the character window while it works. It says
+  "Working…" and the full status shows on a line below. Long image model names also stay inside the box.
+
 ## [0.7.9] – 2026-11-29 · A tidier Images page
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

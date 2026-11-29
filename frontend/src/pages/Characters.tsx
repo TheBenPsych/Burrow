@@ -181,7 +181,20 @@ function IdeaBox({ onDraft }: { onDraft: (d: Partial<Character>) => void }) {
   );
 }
 
+/** Is this look a character anime models already know well (a known tag at "well" or "probably")? */
+function useKnown(look: string | undefined): boolean {
+  const [known, setKnown] = useState(false);
+  useEffect(() => {
+    if (!look?.includes("(") && (look || "").split(",").length < 2) { setKnown(false); return; }
+    const t = setTimeout(() => api.checkTags(look || "").then((r) => setKnown(r.tags.some((x) => x.how === "well" || x.how === "probably")))
+      .catch(() => setKnown(false)), 300);
+    return () => clearTimeout(t);
+  }, [look]);
+  return known;
+}
+
 function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChanged: (c: Character) => void; needsSave: boolean; onSave: () => Promise<void> }) {
+  const known = useKnown(c.look);
   const [models, setModels] = useState<ImageModel[]>([]);
   const [opts, setOpts] = useState<ImageOptions | null>(null);
   const [modelId, setModelId] = useState(c.look_recipe?.model_id || "");
@@ -242,6 +255,9 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
               {c.look_recipe?.style ? `, ${opts?.styles[c.look_recipe.style]?.label ?? c.look_recipe.style} style` : ""}
               {c.look_recipe?.loras?.length ? `, ${c.look_recipe.loras.length} LoRA${c.look_recipe.loras.length > 1 ? "s" : ""}` : ""} and settings,
               so they keep looking like themselves.</p>
+          ) : known ? (
+            <p className="hint">{c.name} is a known character, so pictures already show them from their tag. You don't need
+              to do anything here. Locking a look is optional: it only pins one model, style and settings for every picture.</p>
           ) : (
             <p className="hint">Make a few test pictures, pick the one that looks right, and lock it. Later pictures of {c.name} reuse
               its model, style, LoRAs and settings.</p>
@@ -267,9 +283,10 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
             </div>) : null}
           <div className="row wrap" style={{ marginTop: 8 }}>
             <button className="btn primary" disabled={!!jobId || !c.look?.trim() || (!locked && !modelId)} onClick={() => make(locked)}>
-              {jobId ? <><span className="spinner" /> {status || "Working…"}</> : locked ? "Make 4 new pictures" : "Make 4 pictures"}</button>
+              {jobId ? <><span className="spinner" /> Working…</> : locked ? "Make 4 new pictures" : "Make 4 pictures"}</button>
             {locked && <button className="btn ghost" onClick={unlock}>Unlock</button>}
           </div>
+          {jobId && status && <div className="hint" style={{ marginTop: 6 }}>{status}</div>}
           {err && <ErrorNote>{err}</ErrorNote>}
         </div>
       </div>
@@ -329,6 +346,7 @@ function WardrobeEditor({ value, onChange }: { value: Wardrobe; onChange: (w: Wa
 function TrainBox({ c, onGo }: { c: Character; onGo: () => void }) {
   const t = c.trained || {};
   const locked = !!c.look_recipe?.image_id;
+  const known = useKnown(c.look);
   return (
     <div className="look-box" style={{ marginTop: 10 }}>
       <strong>Trained look (LoRA)</strong>
@@ -339,7 +357,9 @@ function TrainBox({ c, onGo }: { c: Character; onGo: () => void }) {
             the locked look, you untick the bad ones, and it trains on the rest (about 45 minutes).</p>}
       <div className="row wrap">
         <button className="btn" disabled={!locked && !t.lora_id} onClick={onGo}>{t.lora_id ? "Open LoRA training" : "Train a look"}</button>
-        {!locked && !t.lora_id && <span className="hint">Lock a look above first.</span>}
+        {!locked && !t.lora_id && <span className="hint">{known
+          ? `${c.name} is a known character, so this usually isn't needed. To train one anyway, lock a look above first: the practice pictures start from it.`
+          : "Lock a look above first: the practice pictures start from it."}</span>}
       </div>
     </div>
   );

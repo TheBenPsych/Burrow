@@ -13,7 +13,7 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { Markdown } from "../components/Markdown";
@@ -45,6 +45,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
 }) {
   const [chars, setChars] = useState<Character[]>([]);
   const [pick, setPick] = useState<string | null>(null);
+  const [group, setGroup] = useState<string[] | null>(null);  // null = one character; a list = group scene picks
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [picInfo, setPicInfo] = useState<{ on: boolean; model: { id: string; name: string } | null } | null>(null);
@@ -54,6 +55,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
   useEffect(() => { api.picturesStatus().then(setPicInfo).catch(() => {}); }, []);
   const chosen = chars.find((c) => c.id === pick);
+  const groupNames = (group || []).map((id) => chars.find((c) => c.id === id)?.name).filter(Boolean).join(", ");
   const picturesOn = !!picInfo?.model && (picsOn ?? picInfo.on);
 
   const start = async () => {
@@ -61,7 +63,10 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
     if (!t) return;
     if (!ready) { setError("Load a chat model first (top right)."); return; }
     try {
-      const c = await api.createConversation(pick);
+      const crew = group && group.length >= 2 ? group : null;
+      if (group && !crew) { setError("Pick at least two characters for a group scene (or press Group again for one)."); return; }
+      let c = await api.createConversation(crew ? crew[0] : pick);
+      if (crew) c = await api.setGroup(c.id, crew);
       if (picsOn !== null && picInfo && picsOn !== picInfo.on) {
         await api.patchConversation(c.id, { settings: { ...c.settings, pictures: picsOn } });
       }
@@ -85,15 +90,25 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                   : picturesOn ? `Pictures: ON. The AI can draw scenes in this chat (with ${picInfo.model.name}). Click to turn off.`
                   : "Pictures: OFF. The AI only writes text. Click to let it draw scenes."}>
                 <IconImage className="ico" /> Pictures</button>
+              {chars.length >= 2 && <button className={"pill" + (group ? " on" : "")} aria-pressed={!!group}
+                title="Group scene: pick two or more characters below. They take turns answering, each in their own voice."
+                onClick={() => setGroup(group ? null : (pick ? [pick] : []))}>
+                <IconUsers className="ico" /> {group?.length ? `Group (${group.length})` : "Group"}</button>}
               <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
             </>}
-            placeholder={ready ? (chosen ? `Message ${chosen.name}…` : "How can I help, or what shall we write?") : "Load a chat model to start (top right)"} />
+            placeholder={!ready ? "Load a chat model to start (top right)"
+              : group ? (group.length >= 2 ? `Set the scene for ${groupNames}…` : "Pick two or more characters below, then set the scene…")
+              : chosen ? `Message ${chosen.name}…` : "How can I help, or what shall we write?"} />
           <div className="chips">
-            <button className={"chip" + (pick === null ? " on" : "")} onClick={() => setPick(null)}><GlyphSvg name="sparkles" /> Blank chat</button>
-            {chars.map((c) => (
-              <button key={c.id} className={"chip" + (pick === c.id ? " on" : "")} title={c.description}
-                onClick={() => setPick(pick === c.id ? null : c.id)}><Glyph v={c.avatar} label={c.name} /> {c.name}</button>
-            ))}
+            {group
+              ? <span className="hint" style={{ alignSelf: "center" }}>Who's in the scene:</span>
+              : <button className={"chip" + (pick === null ? " on" : "")} onClick={() => setPick(null)}><GlyphSvg name="sparkles" /> Blank chat</button>}
+            {chars.map((c) => {
+              const on = group ? group.includes(c.id) : pick === c.id;
+              return <button key={c.id} className={"chip" + (on ? " on" : "")} title={c.description} aria-pressed={on}
+                onClick={() => group ? setGroup(on ? group.filter((x) => x !== c.id) : [...group, c.id]) : setPick(pick === c.id ? null : c.id)}>
+                {group && on && <IconCheck className="ico" />}<Glyph v={c.avatar} label={c.name} /> {c.name}</button>;
+            })}
           </div>
           {picNote && (
             <div className="think-note" style={{ marginTop: 12 }}><IconImage className="ico" />
@@ -104,7 +119,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
               <button className="icon-btn" onClick={() => setPicNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
           )}
           {picInfo?.model && !picNote && <FirstTime id="pictures" />}
-          {chosen?.greeting && <div className="hint center">{chosen.name} will open with: "{chosen.greeting}"</div>}
+          {!group && chosen?.greeting && <div className="hint center">{chosen.name} will open with: "{chosen.greeting}"</div>}
           {error && <ErrorNote style={{ marginTop: 16 }}>{error}</ErrorNote>}
         </div>
       </div>
