@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { MODE_TEXT, RecInstallResult, RecOverview, RecProject, SLOT_LABEL, recApi } from "../recommend";
 import "../setups.css";
+import { ErrorNote } from "./CopyForClaude";
 
 const FIT_TEXT: Record<string, string> = {
   fits: "Fits your card", tight: "Fits (just)", too_big: "Too big for your card", unknown: "", soon: "Coming in Stage 5",
@@ -72,7 +73,7 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
             Also use the recommended chat settings</label>}
         </div>
       )}
-      {err && <div className="notice bad">{err}</div>}
+      {err && <ErrorNote>{err}</ErrorNote>}
       {result && (
         <div className={"notice" + (result.results.some((r) => r.state === "error") ? " warn" : "")}>
           {result.results.map((r) => (

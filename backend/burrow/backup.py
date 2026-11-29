@@ -1,0 +1,210 @@
+"""One-click backup and restore.
+
+A backup is one .zip file: the database (chats, projects, characters, settings), your gallery pictures and your own
+picture recipes, plus a list of the models you had (models themselves are far too big, and can be downloaded again).
+
+Restoring adds the backup's pictures and replaces the database with the backup's, but keeps things that belong to
+this PC: the installed-models list (the files are here, not in the backup), your PIN and phone access. A copy of the
+database from just before the restore is kept in data/backups/.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import sqlite3
+import tempfile
+import time
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
+
+from . import config, db, families, images
+
+router = APIRouter()
+
+BACKUP_DIR = config.DATA_DIR / "backups"
+KEEP_LOCAL = ("pin_hash", "pin_salt", "pin_sessions", "phone_access", "phone_last_apply")
+MAX_UPLOAD = 64 * 1024 ** 3
+FORMAT = 1
+
+
+def _tmp_dir() -> Path:
+    d = config.DATA_DIR / ".tmp"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _copy_db(dest: Path) -> None:
+    """A consistent copy of the live database (safe while Burrow is running)."""
+    out = sqlite3.connect(dest)
+    try:
+        with db.tx() as conn:
+            conn.backup(out)
+    finally:
+        out.close()
+
+
+def _files(root: Path) -> list[Path]:
+    if not root.is_dir():
+        return []
+    return sorted(p for p in root.rglob("*") if p.is_file() and not p.name.startswith("."))
+
+
+def estimate(pictures: bool = True) -> dict[str, Any]:
+    pics = _files(config.GALLERY_DIR) if pictures else []
+    size = (config.DB_PATH.stat().st_size if config.DB_PATH.exists() else 0) + sum(p.stat().st_size for p in pics)
+    return {"pictures": len(pics), "size_bytes": size}
+
+
+def build(pictures: bool = True) -> Path:
+    est = estimate(pictures)
+    if shutil.disk_usage(config.DATA_DIR).free < est["size_bytes"] + 512 * 1024 ** 2:
+        raise HTTPException(507, "Not enough free disk space to make the backup. Try Disk cleanup first.")
+    tmp = Path(tempfile.mkdtemp(dir=_tmp_dir()))
+    dbcopy = tmp / "burrow.db"
+    _copy_db(dbcopy)
+    zpath = tmp / "backup.zip"
+    manifest = {"app": config.APP_NAME, "version": config.VERSION, "format": FORMAT, "created_at": time.time(),
+                "models": [{k: m[k] for k in ("id", "kind", "repo", "name", "files", "size_bytes")}
+                           for m in db.list_models()]}
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+        z.writestr("manifest.json", json.dumps(manifest, indent=1))
+        z.write(dbcopy, "burrow.db")
+        for p in _files(families.USER_RECIPES_DIR):
+            z.write(p, "recipes/" + p.relative_to(families.USER_RECIPES_DIR).as_posix())
+        for p in (_files(config.GALLERY_DIR) if pictures else []):
+            # pictures are already compressed: store them as they are (much faster)
+            z.write(p, "images/" + p.relative_to(config.GALLERY_DIR).as_posix(), compress_type=zipfile.ZIP_STORED)
+    dbcopy.unlink()
+    return zpath
+
+
+@router.get("/api/backup/estimate")
+def backup_estimate() -> dict[str, Any]:
+    return {"with_pictures": estimate(True), "without_pictures": estimate(False)}
+
+
+@router.get("/api/backup")
+async def download_backup(pictures: bool = True) -> FileResponse:
+    path = await asyncio.to_thread(build, pictures)
+    name = f"Burrow backup {time.strftime('%Y-%m-%d %H%M')}.zip"
+    return FileResponse(path, media_type="application/zip", filename=name,
+                        background=BackgroundTask(shutil.rmtree, path.parent, True))
+
+
+def _safe(name: str) -> PurePosixPath | None:
+    p = PurePosixPath(name)
+    if p.is_absolute() or ".." in p.parts or not p.parts or "\\" in name:
+        return None
+    return p
+
+
+def check(zpath: Path) -> dict[str, Any]:
+    try:
+        z = zipfile.ZipFile(zpath)
+    except zipfile.BadZipFile as e:
+        raise HTTPException(400, "That file isn't a Burrow backup (it isn't a .zip file).") from e
+    with z:
+        names = set(z.namelist())
+        if "manifest.json" not in names or "burrow.db" not in names:
+            raise HTTPException(400, "That .zip file isn't a Burrow backup.")
+        try:
+            manifest = json.loads(z.read("manifest.json"))
+        except ValueError as e:
+            raise HTTPException(400, "The backup's contents list is damaged.") from e
+        if int(manifest.get("format", 0)) > FORMAT:
+            raise HTTPException(400, "This backup was made by a newer Burrow. Update Burrow first, then restore it.")
+        bad = [n for n in names if _safe(n) is None]
+        if bad:
+            raise HTTPException(400, "The backup contains files in unexpected places, so it wasn't restored.")
+    return manifest
+
+
+def restore(zpath: Path) -> dict[str, Any]:
+    manifest = check(zpath)
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    before = BACKUP_DIR / f"before-restore-{time.strftime('%Y%m%d-%H%M%S')}.db"
+    _copy_db(before)
+    keep = {k: db.get_setting(k) for k in KEEP_LOCAL}
+    models_here = db.list_models()
+    added = 0
+    with zipfile.ZipFile(zpath) as z:
+        tmp = Path(tempfile.mkdtemp(dir=_tmp_dir()))
+        try:
+            src_path = tmp / "burrow.db"
+            with z.open("burrow.db") as src, open(src_path, "wb") as out:
+                shutil.copyfileobj(src, out, 4 * 1024 * 1024)
+            src = sqlite3.connect(src_path)
+            try:
+                if src.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise HTTPException(400, "The database inside the backup is damaged, so nothing was changed.")
+                with db.tx() as conn:
+                    src.backup(conn)
+                    db._migrate(conn)  # noqa: SLF001 - an older backup may lack newer columns
+            finally:
+                src.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        for info in z.infolist():
+            p = _safe(info.filename)
+            if p is None or info.is_dir() or p.parts[0] not in ("images", "recipes") or len(p.parts) < 2:
+                continue
+            root = config.GALLERY_DIR if p.parts[0] == "images" else families.USER_RECIPES_DIR
+            dest = root.joinpath(*p.parts[1:])
+            if dest.exists():
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(info) as s, open(dest, "wb") as out:
+                shutil.copyfileobj(s, out, 4 * 1024 * 1024)
+            added += p.parts[0] == "images"
+    # things that belong to this PC, not to the backup
+    with db.tx() as conn:
+        conn.execute("DELETE FROM models")
+        for m in models_here:
+            conn.execute(
+                "INSERT INTO models (id, kind, repo, name, files, size_bytes, file_oids, installed_at, meta)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (m["id"], m["kind"], m["repo"], m["name"], json.dumps(m["files"]), m["size_bytes"],
+                 json.dumps(m.get("file_oids") or {}), m["installed_at"], json.dumps(m.get("meta") or {})))
+    for k, v in keep.items():
+        if v is not None:
+            db.set_setting(k, v)
+    here = {m["id"] for m in models_here}
+    missing = [m["name"] for m in manifest.get("models", []) if m.get("id") not in here]
+    return {"ok": True, "pictures_added": added, "from_version": manifest.get("version", "?"),
+            "created_at": manifest.get("created_at", 0), "missing_models": missing, "saved_before": before.name}
+
+
+@router.post("/api/restore")
+async def upload_restore(request: Request) -> dict[str, Any]:
+    """Send the backup .zip as the request body (not a form)."""
+    if images.manager.busy():
+        raise HTTPException(409, "Pictures are being made. Wait for them to finish, then restore.")
+    tmp = Path(tempfile.mkdtemp(dir=_tmp_dir()))
+    zpath = tmp / "upload.zip"
+    size = 0
+    try:
+        with open(zpath, "wb") as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_UPLOAD:
+                    raise HTTPException(413, "That file is too big to be a Burrow backup.")
+                f.write(chunk)
+        if not size:
+            raise HTTPException(400, "No file was received.")
+        return await asyncio.to_thread(restore, zpath)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def cleanup_tmp() -> None:
+    """Remove half-made backups left by a crash."""
+    shutil.rmtree(config.DATA_DIR / ".tmp", ignore_errors=True)
+    os.makedirs(config.DATA_DIR / ".tmp", exist_ok=True)

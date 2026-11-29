@@ -7,6 +7,7 @@ import { Modal } from "../components/Modal";
 import { ModelPicker } from "../components/ModelPicker";
 import { RecommendedSetup } from "../components/RecommendedSetup";
 import { ExportOptions, pendingFirst } from "./Chat";
+import { ErrorNote } from "../components/CopyForClaude";
 
 const TEXT_FILES = ".txt,.md,.markdown,.text,.html,.htm";
 
@@ -38,7 +39,7 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
             notes is shared by every chat in it, so each new chat (a "thread") already knows the world without carrying the
             whole history of the others.
           </p>
-          {err && <div className="notice bad">{err}</div>}
+          {err && <ErrorNote>{err}</ErrorNote>}
           {list && list.length === 0 && (
             <div className="empty"><div className="big">📁</div>No projects yet.
               <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> Make your first project</button></div></div>
@@ -84,7 +85,7 @@ export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onM
         <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <RecommendedSetup defaultProject={icon === "📖" ? "story" : "allround"} />
       <p className="hint">You can add the world's rules, characters and notes on the next screen.</p>
-      {err && <div className="notice bad">{err}</div>}
+      {err && <ErrorNote>{err}</ErrorNote>}
       <div className="row" style={{ marginTop: 8 }}>
         <button className="btn primary" onClick={make}>Create project</button>
         <button className="btn ghost" onClick={onClose}>Cancel</button>
@@ -115,7 +116,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const load = () => api.project(id).then((x) => { setP(x); setInstr(x.instructions); setInstrSaved(true); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); api.characters().then(setChars).catch(() => {}); api.settings().then((s) => setDefaultCtx(s.default_ctx)).catch(() => {}); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!p) return <><div className="topbar"><h1>Project</h1></div><div className="page narrow">{err ? <div className="notice bad">{err}</div> : <div className="empty"><span className="spinner" /></div>}</div></>;
+  if (!p) return <><div className="topbar"><h1>Project</h1></div><div className="page narrow">{err ? <ErrorNote>{err}</ErrorNote> : <div className="empty"><span className="spinner" /></div>}</div></>;
 
   const patch = async (x: Parameters<typeof api.patchProject>[1]) => {
     try { const n = await api.patchProject(p.id, x); setP({ ...n, conversations: p.conversations }); onChanged(); } catch (e) { setErr((e as Error).message); }
@@ -200,7 +201,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
             </div>
             <Composer value={text} onChange={setText} onSend={start}
               placeholder={ready ? `Start a new chat in ${p.name}…` : "Load a chat model to start (top right)"} />
-            {err && <div className="notice bad" style={{ marginTop: 12 }}>{err}</div>}
+            {err && <ErrorNote style={{ marginTop: 12 }}>{err}</ErrorNote>}
             <div style={{ marginTop: 14 }}><FirstTime id="projects" /></div>
             <div className="side-section" style={{ padding: "22px 4px 8px" }}><span>Chapters (chats in this project)</span></div>
             {(p.conversations || []).length === 0 && <div className="hint">No chats yet. Type above to start the first one.</div>}

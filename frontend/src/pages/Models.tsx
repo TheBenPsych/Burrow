@@ -4,6 +4,7 @@ import { ImageBrowse, ImageInstalled } from "./ImageModels";
 import { IconDownload, IconGauge, IconHeart, IconPause, IconPlay, IconRefresh, IconStar, IconTrash, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { FirstTime } from "../tutorials";
+import { ErrorNote } from "../components/CopyForClaude";
 
 const QUICK = ["uncensored", "abliterated", "roleplay", "story", "Qwen", "Gemma", "Mistral"];
 
@@ -98,7 +99,7 @@ function Downloads({ dls, onChange }: { dls: Download[]; onChange: () => void })
                   {d.state === "error" && "Failed"}
                 </span></div>
               {(active || d.state === "paused") && <div className={"progress" + (d.state === "paused" ? " paused" : "")} style={{ marginTop: 8 }}><div style={{ width: `${pct}%` }} /></div>}
-              {d.error && <div className="notice bad" style={{ marginTop: 8 }}>{d.error}</div>}
+              {d.error && <ErrorNote style={{ marginTop: 8 }}>{d.error}</ErrorNote>}
             </div>
             <div className="dl-actions">
               {active && <>
@@ -171,7 +172,7 @@ function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
         <button className="btn small" onClick={() => api.scanModels().then(reload)} title="Pick up .gguf files you copied in yourself">Rescan folder</button>
         <button className="btn small" onClick={check} disabled={checking}><IconRefresh /> {checking ? "Checking…" : "Check for updates"}</button>
       </div>
-      {err && <div className="notice bad">{err}</div>}
+      {err && <ErrorNote>{err}</ErrorNote>}
       <div className="list">
         {sortModels(models).map((m) => {
           const loaded = sys?.llm.model_id === m.id && sys.llm.state === "ready";
@@ -247,7 +248,7 @@ function Browse({ sys, onStarted }: { sys: SystemInfo | null; onStarted: () => v
         {QUICK.map((t) => <button key={t} className="btn small ghost" onClick={() => { setQ(t); search(t, sort); }}>{t}</button>)}
       </div>
       {!sys?.gpu.available && <div className="notice warn" style={{ marginBottom: 14 }}>Burrow can't see your GPU, so it can't tell what will fit. {sys?.gpu.reason}</div>}
-      {err && <div className="notice bad">{err}</div>}
+      {err && <ErrorNote>{err}</ErrorNote>}
       {results === null ? <div className="muted"><span className="spinner" /> Searching…</div>
         : results.length === 0 && !err ? <div className="empty">Nothing found. Try another word.</div>
           : (
@@ -289,7 +290,7 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
         <div className="hint">Each file is the same model at a different quality. Bigger = smarter but uses more VRAM.
           Q4_K_M is the usual sweet spot. ⭐ marks the best pick for your GPU (at 8k memory), and 🖼 means it
           leaves room to run an image model at the same time (for story mode).</div>
-        {err && <div className="notice bad">{err}</div>}
+        {err && <ErrorNote>{err}</ErrorNote>}
         {!data && !err && <div className="muted"><span className="spinner" /> Loading files…</div>}
         {data && data.files.length === 0 && <div className="notice">No .gguf chat model files in this repo.</div>}
         <div className="list">

@@ -4,6 +4,7 @@ import {
 } from "../api";
 import { IconDownload, IconHeart, IconRefresh, IconTrash } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { ErrorNote } from "../components/CopyForClaude";
 
 const KIND_LABEL: Record<string, string> = {
   checkpoint: "Model", diffusion_model: "Model", lora: "LoRA", vae: "Helper", text_encoder: "Helper",
@@ -46,7 +47,7 @@ export function ImageInstalled({ reloadKey, onGet, onStarted }: { reloadKey: num
         <button className="btn small" onClick={() => api.scanImageModels().then(reload)} title="Pick up .safetensors files you copied in yourself">Rescan folders</button>
         <button className="btn small" onClick={check} disabled={checking}><IconRefresh /> {checking ? "Checking…" : "Check for updates"}</button>
       </div>
-      {err && <div className="notice bad">{err}</div>}
+      {err && <ErrorNote>{err}</ErrorNote>}
       {groups.map(([title, list]) => list.length > 0 && (
         <div key={title}>
           <h2>{title}</h2>
@@ -169,7 +170,7 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
         </select>
         <button className="btn primary" type="submit">Search</button>
       </form>
-      {err && <div className="notice bad" style={{ marginBottom: 12 }}>{err}</div>}
+      {err && <ErrorNote style={{ marginBottom: 12 }}>{err}</ErrorNote>}
       {source === "civitai" ? (
         civ === null ? <div className="muted"><span className="spinner" /> Searching…</div>
           : civ.length === 0 && !err ? <div className="empty">Nothing found. Try another word or type.</div>
@@ -226,7 +227,7 @@ function CivitaiModal({ m, adult, onClose, onStarted }: { m: CivitaiModel; adult
             {m.versions.map((x, i) => <option key={x.id} value={i}>{x.name} ({x.base_model}){i === 0 ? " · newest" : ""}</option>)}</select></label>}
         {v && !v.family && <div className="notice warn">Burrow can't use {v.base_model} models yet. It supports SD 1.5, SDXL (Pony, Illustrious, NoobAI), Flux.1, Chroma and Z-Image.</div>}
         {v?.trained_words.length ? <div className="hint">Trigger words: {v.trained_words.join(", ")}</div> : null}
-        {err && <div className="notice bad">{err}</div>}
+        {err && <ErrorNote>{err}</ErrorNote>}
         <div className="list">
           {v?.files.map((f) => (
             <div className="item" key={f.id} style={{ padding: "10px 12px" }}>
@@ -257,7 +258,7 @@ function HfImageModal({ repo, onClose, onStarted }: { repo: string; onClose: () 
           {data?.license && <span className="badge">License: {data.license}</span>}
           {data?.gated && <span className="badge tight">Login needed</span>}
         </div>
-        {err && <div className="notice bad">{err}</div>}
+        {err && <ErrorNote>{err}</ErrorNote>}
         {!data && !err && <div className="muted"><span className="spinner" /> Loading files…</div>}
         {data?.diffusers_only && <div className="notice warn">This repo only has the "diffusers" folder format. Burrow needs a single .safetensors file. Look for a version of this model on Civitai or a repo with one file.</div>}
         {data && !data.files.length && !data.diffusers_only && <div className="notice">No .safetensors model files here.</div>}

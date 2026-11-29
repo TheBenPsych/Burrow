@@ -43,6 +43,8 @@
 - 📊 **Memory bar**: VRAM and RAM always on screen, with a **Free memory now** button for when you want to game.
   Downloads can be paused and resumed, a disk cleanup page finds leftovers, and a speed test shows how fast each
   chat model writes on your PC.
+- 🔒 **Safe and private**: one-click backup and restore, an optional PIN lock, blurred pictures, and use from your
+  phone on your home Wi-Fi. Something broken? Every error has a **Copy for Claude** button.
 - 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
 - 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
@@ -122,6 +124,11 @@ Burrow's **Settings → Civitai API key**.
 | Give a game your whole PC | Press **Free memory now** under the memory bar at the bottom of the sidebar |
 | Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
 | Free up disk space | Settings → **Disk cleanup** |
+| Back up everything | Settings → **Download backup** (keep the file on another drive) |
+| Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |
+| Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows |
+| Forgot your PIN | Start → type **PowerShell** → Enter → type `docker exec burrow python -m burrow.lock --reset` → Enter, then Stop Burrow and Start Burrow |
+| Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
 | See how fast a chat model is | Models → My chat models → load it → **Speed test** |
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |

@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import cards, image_tools, story, upkeep
+from . import backup, cards, diag, image_tools, lock, phone, story, upkeep
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -32,7 +32,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     scan_local_models()
     scan_image_models()
     swapper.start_watchdog()
+    backup.cleanup_tmp()
+    reapply = asyncio.create_task(phone.on_start())
     yield
+    reapply.cancel()
     warm.preloader.cancel(wait=0)
     await images.manager.shutdown()
     await comfy.manager.shutdown()
@@ -46,6 +49,11 @@ app.include_router(cards.router)
 app.include_router(story.router)
 app.include_router(image_tools.router)
 app.include_router(upkeep.router)
+app.include_router(lock.router)
+app.include_router(phone.router)
+app.include_router(backup.router)
+app.include_router(diag.router)
+app.middleware("http")(lock.middleware)
 
 
 @app.exception_handler(llm.LoadError)

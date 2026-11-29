@@ -3,6 +3,7 @@ import { Character, GalleryImage, ImageModel, ImageOptions, Wardrobe, WardrobeIt
 import { IconLock, IconPlus, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { FirstTime } from "../tutorials";
+import { ErrorNote } from "../components/CopyForClaude";
 
 type Edit = Omit<Character, "id"> & { id?: string };
 const EMPTY: Edit = { name: "", avatar: "🙂", description: "", system_prompt: "", greeting: "", look: "" };
@@ -79,7 +80,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
           <FirstTime id="characters" />
           <p className="muted" style={{ marginTop: 0 }}>A character is a saved personality: who the AI is, how it talks, how it says hello,
             and how it looks in pictures. Start a chat with one and it stays in character.</p>
-          {err && <div className="notice bad">{err}</div>}
+          {err && <ErrorNote>{err}</ErrorNote>}
           {note && <div className="notice good">{note}</div>}
           {lore && <div className="notice good">{lore.c.name}'s card came with {lore.lore.length} lore entr{lore.lore.length === 1 ? "y" : "ies"} (places, people
             and facts from their world). <button className="btn small primary" onClick={makeWorld}>Make a story project with them</button>
@@ -160,7 +161,7 @@ function IdeaBox({ onDraft }: { onDraft: (d: Partial<Character>) => void }) {
           <button className="btn primary" disabled={busy || idea.trim().length < 2} onClick={go}>{busy ? <><span className="spinner" /> Writing…</> : "Write it for me"}</button>
         </div></label>
       <span className="hint">The loaded chat model fills in everything below. You can change any of it before saving.</span>
-      {err && <div className="notice bad">{err}</div>}
+      {err && <ErrorNote>{err}</ErrorNote>}
     </div>
   );
 }
@@ -254,7 +255,7 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
               {jobId ? <><span className="spinner" /> {status || "Working…"}</> : locked ? "Make 4 new pictures" : "Make 4 pictures"}</button>
             {locked && <button className="btn ghost" onClick={unlock}>Unlock</button>}
           </div>
-          {err && <div className="notice bad">{err}</div>}
+          {err && <ErrorNote>{err}</ErrorNote>}
         </div>
       </div>
       {results.length > 0 && (
