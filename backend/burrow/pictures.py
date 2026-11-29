@@ -453,7 +453,9 @@ def live(pic: dict[str, Any]) -> dict[str, Any]:
         if not kept:  # deleted from the gallery
             return {**pic, "image_ids": [], "state": "error", "error": "This picture was deleted from Images. Press Redo to draw it again."}
         # the size lets the chat keep the right space for it before the file has loaded
-        return {**pic, "image_ids": [im["id"] for im in kept], "width": kept[0]["width"], "height": kept[0]["height"]}
+        before = (kept[0].get("params") or {}).get("before_touchup") or ""
+        return {**pic, "image_ids": [im["id"] for im in kept], "width": kept[0]["width"], "height": kept[0]["height"],
+                "before_id": before if before and db.get_image(before) else ""}
     if pic["state"] not in PENDING:
         return pic
     job = images.manager.jobs.get(pic["job_id"])

@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import artifacts, civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, jobswitch, llm
+from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
 from . import backup, cards, diag, image_tools, lock, phone, pictures, story, upkeep, voice
 from . import context as ctxm
@@ -35,6 +35,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     swapper.start_watchdog()
     backup.cleanup_tmp()
     reapply = asyncio.create_task(phone.on_start())
+    if db.get_setting("face_fix", True) and pictures.image_models():
+        faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     yield
     reapply.cancel()
     warm.preloader.cancel(wait=0)
@@ -144,6 +146,7 @@ class SettingsIn(BaseModel):
     keep_warm: bool | None = None
     artifacts: bool | None = None
     pictures: bool | None = None
+    face_fix: bool | None = None
     job_switch: bool | None = None
     builder_model: str | None = Field(None, max_length=300)
     default_ctx: int | None = Field(None, ge=512, le=262144)
@@ -168,6 +171,8 @@ def _settings() -> dict[str, Any]:
         "keep_warm": bool(db.get_setting("keep_warm", True)),
         "artifacts": bool(db.get_setting("artifacts", True)),
         "pictures": bool(db.get_setting("pictures", True)),
+        "face_fix": bool(db.get_setting("face_fix", True)),
+        "face_finder": {"ready": faces.have_model(), "error": faces.state.get("error", "")},
         "job_switch": bool(db.get_setting("job_switch", True)),
         "builder_model": db.get_setting("builder_model", "auto") or "auto",
         "builder_auto": _builder_auto(),
@@ -211,6 +216,10 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("artifacts", s.artifacts)
     if s.pictures is not None:
         db.set_setting("pictures", s.pictures)
+    if s.face_fix is not None:
+        db.set_setting("face_fix", s.face_fix)
+        if s.face_fix:
+            faces.fetch_in_background()
     if s.job_switch is not None:
         db.set_setting("job_switch", s.job_switch)
         if not s.job_switch:
@@ -1686,9 +1695,17 @@ def delete_image(iid: str) -> dict[str, bool]:
         raise HTTPException(409, f"This picture is {who}'s locked look. Open Characters, open {who} and press Unlock "
                                  "first, then you can delete it.")
     if im:
-        (config.GALLERY_DIR / im["file"]).unlink(missing_ok=True)
-        db.delete_image(iid)
+        _remove_image(im)
     return {"ok": True}
+
+
+def _remove_image(im: dict[str, Any]) -> None:
+    """Delete a gallery picture's file and row, and the hidden first drawing kept from its face touch-up."""
+    first = db.get_image((im.get("params") or {}).get("before_touchup") or "")
+    for x in (im, first):
+        if x:
+            (config.GALLERY_DIR / x["file"]).unlink(missing_ok=True)
+            db.delete_image(x["id"])
 
 
 def _locked_portraits() -> dict[str, str]:
@@ -1717,8 +1734,7 @@ def bulk_images(b: BulkIn) -> dict[str, int]:
         if not im or iid in locked:
             continue
         if b.action == "delete":
-            (config.GALLERY_DIR / im["file"]).unlink(missing_ok=True)
-            db.delete_image(iid)
+            _remove_image(im)
         elif b.action in ("favorite", "unfavorite"):
             db.set_image_favorite(iid, b.action == "favorite")
         else:

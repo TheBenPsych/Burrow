@@ -74,7 +74,7 @@ export type CleanupInfo = { leftovers: Leftover[]; leftover_bytes: number; model
 export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb: number; message: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-  artifacts: boolean; pictures: boolean; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
+  artifacts: boolean; pictures: boolean; face_fix: boolean; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
@@ -188,7 +188,7 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; job_switch: boolean; builder_model: string }>) =>
+    artifacts: boolean; pictures: boolean; face_fix: boolean; job_switch: boolean; builder_model: string }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
 

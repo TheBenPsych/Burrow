@@ -169,6 +169,25 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
         pos = out(g.add("FluxGuidance", conditioning=pos, guidance=float(job["guidance"])))
     neg = out(g.add("CLIPTextEncode", text=job.get("negative", "") if fam["negative"] else "", clip=clip))
 
+    if job.get("detail_boxes"):  # face touch-up: redraw small squares of a finished picture at full size
+        base = out(g.add("LoadImage", image=job["init_image"]))
+        side = int(job.get("detail_size") or 1024)
+        for n, (x, y, bw, bh) in enumerate(job["detail_boxes"]):
+            crop = out(g.add("ImageCrop", image=base, width=int(bw), height=int(bh), x=int(x), y=int(y)))
+            big = out(g.add("ImageScale", image=crop, upscale_method="lanczos", width=side, height=side, crop="disabled"))
+            ks = g.add("KSampler", model=model, seed=int(job["seed"]) + n, steps=int(job["steps"]), cfg=float(job["cfg"]),
+                       sampler_name=job["sampler"], scheduler=job["scheduler"], positive=pos, negative=neg,
+                       latent_image=out(g.add("VAEEncode", pixels=big, vae=vae)), denoise=float(job.get("denoise", 0.4)))
+            new = out(g.add("VAEDecode", samples=out(ks), vae=vae))
+            new = out(g.add("ImageScale", image=new, upscale_method="lanczos", width=int(bw), height=int(bh), crop="disabled"))
+            edge = max(4, int(bw) // 8)  # soft edges, so no square shows where the new face meets the old picture
+            soft = out(g.add("FeatherMask", mask=out(g.add("SolidMask", value=1.0, width=int(bw), height=int(bh))),
+                             left=edge, top=edge, right=edge, bottom=edge))
+            base = out(g.add("ImageCompositeMasked", destination=base, source=new, x=int(x), y=int(y),
+                             resize_source=False, mask=soft))
+        g.add("SaveImage", images=base, filename_prefix=job.get("prefix", "burrow"))
+        return g.nodes
+
     w, h, batch = int(job["width"]), int(job["height"]), int(job.get("batch") or 1)
     denoise = 1.0
     mask = img = None

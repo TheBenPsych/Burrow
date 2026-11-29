@@ -49,6 +49,7 @@ def _env(tmp_path_factory):
     os.environ["BURROW_COMFY_MAIN"] = str(HERE / "fake_comfyui.py")
     os.environ["BURROW_COMFY_PYTHON"] = sys.executable
     os.environ["BURROW_COMFY_PORT"] = "18188"
+    os.environ["BURROW_FACE_FINDER"] = "off"  # no downloads in tests
     yield root
 
 

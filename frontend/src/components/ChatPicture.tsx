@@ -18,8 +18,10 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
   const [showPrompt, setShowPrompt] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const lastPreview = useRef("");
-  const firstId = pic?.image_ids[0];
+  const [before, setBefore] = useState(false);  // look at the first drawing, from before the face touch-up
+  const firstId = before && pic?.before_id ? pic.before_id : pic?.image_ids[0];
   useEffect(() => { setLoaded(false); }, [firstId]);
+  useEffect(() => { setBefore(false); }, [pic?.image_ids[0]]);
   useEffect(() => { lastPreview.current = ""; }, [pic?.job_id]);
   const text = pic?.prompt || prompt;
   let body;
@@ -36,7 +38,7 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
     // keep showing the last preview until the finished file has loaded (same <img>, so it isn't fetched again)
     if (!done && pic.has_preview) lastPreview.current = `/api/images/jobs/${pic.job_id}/preview?n=${pic.preview_n ?? 0}`;
     const preview = loaded ? "" : lastPreview.current;
-    const id = pic.image_ids[0];
+    const id = firstId || pic.image_ids[0];
     const style = { aspectRatio: `${w} / ${h}`, width: `min(100%, ${Math.round(MAX_H * w / h)}px)` };
     const inside = (
       <>
@@ -73,6 +75,10 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         <button className="linkish" onClick={() => setShowPrompt(!showPrompt)}>{showPrompt ? "Hide prompt" : "Prompt"}</button>
         {pic && !PENDING.includes(pic.state) && onRedo && (
           <button className="linkish" onClick={() => onRedo(pic)} title="Draw it again with a new seed"><IconRefresh className="ico" /> Redo</button>)}
+        {pic?.state === "done" && pic.before_id && (
+          <button className="linkish" onClick={() => setBefore(!before)}
+            title="Burrow redrew the face in more detail after the picture was made. Click to compare.">
+            {before ? "Show the touched-up face" : "Face touched up. See it before"}</button>)}
         {showPrompt && <span className="pic-prompt">{pic?.who ? `${pic.who}: ` : ""}{text}</span>}
       </figcaption>
     </figure>

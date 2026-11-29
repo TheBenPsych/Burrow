@@ -41,6 +41,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "users", title: "People stay the same", text: "When the AI invents someone, Burrow writes down what they look like and uses it in every picture of them. Click Pictures to see \"People in this story\". There you can change a look." },
       { icon: "lock", title: "Keep someone for good", text: "A look is saved with its chat. Press \"Save to Characters\" next to a name to keep that person for every chat. Pressed Forget by mistake? Press Undo or Bring back." },
       { icon: "smile", title: "Your own characters", text: "Characters you made yourself keep the \"Appearance for pictures\" line from the Characters page. Lock their look there for the closest match." },
+      { icon: "sparkles", title: "Face touch-up", text: "If someone is small in a picture, Burrow redraws their face in full detail after the picture is made. Click \"See it before\" under the picture to compare. You can switch this off in Settings." },
       { icon: "bulb", title: "Why it pauses", text: "Your chat model and image model take turns on the graphics card, so each picture adds a short swap. Untick \"Let the AI add pictures by itself\" (click Pictures) to draw only when you ask." },
     ],
   },
