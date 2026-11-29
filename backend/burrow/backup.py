@@ -1,7 +1,8 @@
 """One-click backup and restore.
 
-A backup is one .zip file: the database (chats, projects, characters, settings), your gallery pictures and your own
-picture recipes, plus a list of the models you had (models themselves are far too big, and can be downloaded again).
+A backup is one .zip file: the database (chats, projects, characters, settings), your gallery pictures, your own
+picture recipes and the looks you trained (they take hours to make and can't be downloaded again), plus a list of the
+models you had (models themselves are far too big, and can be downloaded again).
 
 Restoring adds the backup's pictures and replaces the database with the backup's, but keeps things that belong to
 this PC: the installed-models list (the files are here, not in the backup), your PIN and phone access. A copy of the
@@ -57,14 +58,39 @@ def _files(root: Path) -> list[Path]:
     return sorted(p for p in root.rglob("*") if p.is_file() and not p.name.startswith("."))
 
 
-def estimate(pictures: bool = True) -> dict[str, Any]:
+TRAIN_DIR = config.DATA_DIR / "training"  # same folder training.py uses (not imported: backups only read it)
+MODEL_KEYS = ("id", "kind", "repo", "name", "files", "size_bytes")
+
+
+def trained_looks() -> list[dict[str, Any]]:
+    """The looks trained on this PC whose file is still here: the model row plus where the file is."""
+    out = []
+    for m in db.list_models():
+        if m["kind"] != "lora" or (m.get("meta") or {}).get("source") != "trained" or not m.get("files"):
+            continue
+        f = config.kind_dir("lora") / m["files"][0]
+        if f.is_file():
+            out.append({"model": m, "path": f})
+    return out
+
+
+def _training_notes() -> list[Path]:
+    """Each character's training notes (which pictures were picked, the settings), so a restored look can be
+    trained further. The big working files of a run are not included."""
+    return sorted(TRAIN_DIR.glob("*/session.json")) if TRAIN_DIR.is_dir() else []
+
+
+def estimate(pictures: bool = True, trained: bool = False) -> dict[str, Any]:
     pics = _files(config.GALLERY_DIR) if pictures else []
-    size = (config.DB_PATH.stat().st_size if config.DB_PATH.exists() else 0) + sum(p.stat().st_size for p in pics)
+    looks = trained_looks() if trained else []
+    size = (config.DB_PATH.stat().st_size if config.DB_PATH.exists() else 0) + sum(p.stat().st_size for p in pics) \
+        + sum(x["path"].stat().st_size for x in looks)
     return {"pictures": len(pics), "size_bytes": size}
 
 
-def build(pictures: bool = True) -> Path:
-    est = estimate(pictures)
+def build(pictures: bool = True, trained: bool = True) -> Path:
+    est = estimate(pictures, trained)
+    looks = trained_looks() if trained else []
     if shutil.disk_usage(config.DATA_DIR).free < est["size_bytes"] + 512 * 1024 ** 2:
         raise HTTPException(507, "Not enough free disk space to make the backup. Try Disk cleanup first.")
     tmp = Path(tempfile.mkdtemp(dir=_tmp_dir()))
@@ -72,8 +98,9 @@ def build(pictures: bool = True) -> Path:
     _copy_db(dbcopy)
     zpath = tmp / "backup.zip"
     manifest = {"app": config.APP_NAME, "version": config.VERSION, "format": FORMAT, "created_at": time.time(),
-                "models": [{k: m[k] for k in ("id", "kind", "repo", "name", "files", "size_bytes")}
-                           for m in db.list_models()]}
+                "models": [{k: m[k] for k in MODEL_KEYS} for m in db.list_models()],
+                "trained": [{**{k: x["model"][k] for k in MODEL_KEYS}, "meta": x["model"].get("meta") or {},
+                             "installed_at": x["model"].get("installed_at", 0)} for x in looks]}
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
         z.writestr("manifest.json", json.dumps(manifest, indent=1))
         z.write(dbcopy, "burrow.db")
@@ -82,18 +109,24 @@ def build(pictures: bool = True) -> Path:
         for p in (_files(config.GALLERY_DIR) if pictures else []):
             # pictures are already compressed: store them as they are (much faster)
             z.write(p, "images/" + p.relative_to(config.GALLERY_DIR).as_posix(), compress_type=zipfile.ZIP_STORED)
+        for x in looks:
+            z.write(x["path"], "trained/loras/" + x["path"].name, compress_type=zipfile.ZIP_STORED)
+        for p in (_training_notes() if trained else []):
+            z.write(p, f"trained/notes/{p.parent.name}/session.json")
     dbcopy.unlink()
     return zpath
 
 
 @router.get("/api/backup/estimate")
 def backup_estimate() -> dict[str, Any]:
-    return {"with_pictures": estimate(True), "without_pictures": estimate(False)}
+    looks = trained_looks()
+    return {"with_pictures": estimate(True), "without_pictures": estimate(False),
+            "trained": {"count": len(looks), "size_bytes": sum(x["path"].stat().st_size for x in looks)}}
 
 
 @router.get("/api/backup")
-async def download_backup(pictures: bool = True) -> FileResponse:
-    path = await asyncio.to_thread(build, pictures)
+async def download_backup(pictures: bool = True, trained: bool = True) -> FileResponse:
+    path = await asyncio.to_thread(build, pictures, trained)
     name = f"Burrow backup {time.strftime('%Y-%m-%d %H%M')}.zip"
     return FileResponse(path, media_type="application/zip", filename=name,
                         background=BackgroundTask(shutil.rmtree, path.parent, True))
@@ -155,16 +188,40 @@ def restore(zpath: Path) -> dict[str, Any]:
             shutil.rmtree(tmp, ignore_errors=True)
         for info in z.infolist():
             p = _safe(info.filename)
-            if p is None or info.is_dir() or p.parts[0] not in ("images", "recipes") or len(p.parts) < 2:
+            if p is None or info.is_dir() or len(p.parts) < 2:
                 continue
-            root = config.GALLERY_DIR if p.parts[0] == "images" else families.USER_RECIPES_DIR
-            dest = root.joinpath(*p.parts[1:])
+            if p.parts[0] == "trained":  # trained/loras/<file>, trained/notes/<character>/session.json
+                if len(p.parts) < 3 or p.parts[1] not in ("loras", "notes"):
+                    continue
+                root, rest = (config.kind_dir("lora") if p.parts[1] == "loras" else TRAIN_DIR), p.parts[2:]
+                ok = len(rest) == 1 and rest[0].endswith(".safetensors") if p.parts[1] == "loras" \
+                    else len(rest) == 2 and rest[1] == "session.json"
+                if not ok:
+                    continue
+            elif p.parts[0] in ("images", "recipes"):
+                root, rest = (config.GALLERY_DIR if p.parts[0] == "images" else families.USER_RECIPES_DIR), p.parts[1:]
+            else:
+                continue
+            dest = root.joinpath(*rest)
             if dest.exists():
                 continue
             dest.parent.mkdir(parents=True, exist_ok=True)
             with z.open(info) as s, open(dest, "wb") as out:
                 shutil.copyfileobj(s, out, 4 * 1024 * 1024)
             added += p.parts[0] == "images"
+    # trained looks that came with the backup join this PC's models (a look already here is left alone)
+    looks_back = 0
+    for m in manifest.get("trained") or []:
+        if not isinstance(m, dict) or not m.get("id") or any(x["id"] == m["id"] for x in models_here):
+            continue
+        files = [f for f in (m.get("files") or []) if isinstance(f, str) and _safe(f) and "/" not in f]
+        if not files or not (config.kind_dir("lora") / files[0]).is_file():
+            continue
+        models_here.append({"id": str(m["id"]), "kind": "lora", "repo": "local", "name": str(m.get("name") or files[0]),
+                            "files": files[:1], "size_bytes": (config.kind_dir("lora") / files[0]).stat().st_size,
+                            "file_oids": {}, "installed_at": m.get("installed_at") or time.time(),
+                            "meta": m.get("meta") if isinstance(m.get("meta"), dict) else {}})
+        looks_back += 1
     # things that belong to this PC, not to the backup
     with db.tx() as conn:
         conn.execute("DELETE FROM models")
@@ -179,7 +236,7 @@ def restore(zpath: Path) -> dict[str, Any]:
             db.set_setting(k, v)
     here = {m["id"] for m in models_here}
     missing = [m["name"] for m in manifest.get("models", []) if m.get("id") not in here]
-    return {"ok": True, "pictures_added": added, "from_version": manifest.get("version", "?"),
+    return {"ok": True, "pictures_added": added, "trained_added": looks_back, "from_version": manifest.get("version", "?"),
             "created_at": manifest.get("created_at", 0), "missing_models": missing, "saved_before": before.name}
 
 

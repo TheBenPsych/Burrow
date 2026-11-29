@@ -195,8 +195,9 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
 export type LockStatus = { pin_set: boolean; unlocked: boolean; blur: boolean; wait_s: number };
 export type PhoneStatus = { available: boolean; wanted: boolean; on: boolean; pin_set: boolean; pending: boolean;
   port: number; last_log: string; restarting?: boolean };
-export type BackupEstimate = { with_pictures: { pictures: number; size_bytes: number }; without_pictures: { pictures: number; size_bytes: number } };
-export type RestoreResult = { ok: boolean; pictures_added: number; from_version: string; created_at: number;
+export type BackupEstimate = { with_pictures: { pictures: number; size_bytes: number }; without_pictures: { pictures: number; size_bytes: number };
+  trained?: { count: number; size_bytes: number } };
+export type RestoreResult = { ok: boolean; pictures_added: number; trained_added?: number; from_version: string; created_at: number;
   missing_models: string[]; saved_before: string };
 
 /** Send a backup .zip as the raw request body (it can be several GB, so no form). */

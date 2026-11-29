@@ -51,7 +51,7 @@
   by one with a full list and a warning first.
 - 🔊 **Voice**: replies read aloud with a different voice for each character, and talk-to-type with the microphone.
   Both run on the processor, so the graphics card stays free.
-- 🔒 **Safe and private**: one-click backup and restore, an optional PIN lock, blurred pictures, and use from your
+- 🔒 **Safe and private**: one-click backup and restore (trained looks included) into a folder you choose, an optional PIN lock, blurred pictures, and use from your
   phone on your home Wi-Fi. Something broken? Every error has a **Copy for Claude** button.
 - 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
@@ -135,7 +135,7 @@ Burrow's **Settings → Civitai API key**.
 | Give a game your whole PC | Press **Free memory now** under the memory bar at the bottom of the sidebar |
 | Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
 | See how much room Burrow uses, or free some up | Settings → **Space used and clean up** |
-| Back up everything | Settings → **Download backup** (keep the file on another drive) |
+| Back up everything (also your trained looks) | Settings → Backup and restore → **Choose a backup folder…** once (another drive is best), then **Back up now** |
 | Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |
 | Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows |
 | Forgot your PIN | Start → type **PowerShell** → Enter → type `docker exec burrow python -m burrow.lock --reset` → Enter, then Stop Burrow and Start Burrow |
