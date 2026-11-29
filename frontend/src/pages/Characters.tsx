@@ -43,7 +43,8 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
   const reload = () => api.characters().then(setChars).catch((e) => setErr(e.message));
   useEffect(() => { reload(); }, []);
 
-  const save = async () => {
+  // stay: keep the window open (used when a picture is made right after changing the look)
+  const save = async (stay = false) => {
     if (!edit) return;
     try {
       const { id, look_recipe: _r, portrait: _p, ...body } = edit;
@@ -52,6 +53,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
         const c = await api.createCharacter(body);
         setEdit({ ...c }); reload(); return; // stay open so they can make a portrait right away
       }
+      if (stay) { await reload(); return; }
       setEdit(null); reload();
     } catch (e) { setErr((e as Error).message); }
   };
@@ -129,7 +131,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
             sample={(edit.greeting || "").trim().slice(0, 300) || `Hello, I'm ${edit.name || "your new character"}. Shall we begin?`} />
           {edit.id
             ? <LockedLook c={edit as Character} onChanged={(c) => setEdit({ ...edit, look_recipe: c.look_recipe, portrait: c.portrait })}
-                needsSave={!!edit.look?.trim() && edit.look !== chars.find((x) => x.id === edit.id)?.look} onSave={save} />
+                needsSave={!!edit.look?.trim() && edit.look !== chars.find((x) => x.id === edit.id)?.look} onSave={() => save(true)} />
             : <p className="hint">Save first, then you can make their portrait and lock their look.</p>}
           <div className="row" style={{ marginTop: 12 }}>
             {edit.id && <button className="btn danger" onClick={async () => {
@@ -138,7 +140,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
             }}>{sure === edit.id ? "Press again to delete" : "Delete"}</button>}
             <span className="grow" />
             <button className="btn ghost" onClick={() => { setEdit(null); reload(); }}>Close</button>
-            <button className="btn primary" disabled={!edit.name.trim()} onClick={save}>Save</button>
+            <button className="btn primary" disabled={!edit.name.trim()} onClick={() => save()}>Save</button>
           </div>
         </Modal>
       )}
