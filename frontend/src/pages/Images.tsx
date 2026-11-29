@@ -143,6 +143,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const fam = model && opts?.families[model.family];
   const style = p.style ? opts?.styles[p.style] : undefined;
   const styleFits = !!style && !!model && style.families.includes(model.family);
+  const tagMode = !!style?.adult_only || model?.family === "sdxl" || model?.family === "sd15";
 
   // get the image engine ready (and the picked model into spare RAM) while you type, so the first picture starts sooner
   useEffect(() => {
@@ -289,15 +290,16 @@ export function ImagesPage({ sys, refreshSys, go }: {
           {opts && Object.keys(opts.styles).length > 0 && (
             <div className="field"><span className="lbl">Style</span>
               <div className="row wrap" style={{ gap: 6 }}>
-                <button className={"btn small" + (!p.style ? " primary" : "")} onClick={() => pickStyle("")}>Standard</button>
+                <button className={"btn small" + (!p.style ? " primary" : "")} onClick={() => pickStyle("")}
+                  title="Settings from the model itself">Standard</button>
                 {Object.entries(opts.styles).map(([k, st]) => (
-                  <button key={k} className={"btn small" + (p.style === k ? " primary" : "")} onClick={() => pickStyle(k)}>{st.label}</button>
+                  <button key={k} className={"btn small" + (p.style === k ? " primary" : "")} onClick={() => pickStyle(k)} title={st.about}>{st.label}</button>
                 ))}
               </div>
-              {style && <div className="hint" style={{ marginTop: 6 }}>{style.about}</div>}
               {style && !styleFits && <StyleModelNotice style={style} onStarted={() => go("models", "images")} />}
             </div>
           )}
+          <div className="panel-sec">Describe it</div>
           {style?.people?.length ? (
             <div className="field"><span className="lbl">Who's in it</span>
               <div className="row wrap" style={{ gap: 6 }}>
@@ -305,9 +307,9 @@ export function ImagesPage({ sys, refreshSys, go }: {
                   onClick={() => setP({ ...p, people: p.people === w ? "" : w })}>{w}</button>)}
               </div></div>
           ) : null}
-          <div className="field"><span className="lbl">Characters (their saved look is added word for word)</span>
+          <div className="field"><span className="lbl" title="Their saved look is added word for word">Characters</span>
             {lookChars.length === 0
-              ? <div className="hint">Give a character an "Appearance for pictures" line in <a href="#/characters">Characters</a> and it shows up here.</div>
+              ? <div className="hint">Characters with an "Appearance for pictures" line show up here (<a href="#/characters">Characters</a>).</div>
               : <div className="row wrap" style={{ gap: 6 }}>
                 {lookChars.map((c) => {
                   const on = (p.character_ids || []).includes(c.id);
@@ -325,23 +327,21 @@ export function ImagesPage({ sys, refreshSys, go }: {
             ))}
           </div>
 
-          <label className="field"><span>Describe the picture</span>
-            <TagBox rows={4} value={p.prompt} onChange={(v) => setP({ ...p, prompt: v })}
-              on={!!style?.adult_only || model?.family === "sdxl" || model?.family === "sd15"}
-              placeholder={style?.example || "A cozy fox reading in a candle-lit library, detailed, warm light"} /></label>
-          {(!!style?.adult_only || model?.family === "sdxl") && <KnownNote text={p.prompt} />}
-          <div className="row wrap" style={{ marginTop: -8, marginBottom: 12, gap: 6 }}>
-            <button className="btn small" disabled={helperBusy || p.prompt.trim().length < 2} onClick={helpWrite}
-              title="Write what you want in plain words, then press this: the chat model turns it into a prompt this image model understands">
-              {helperBusy ? <><span className="spinner" /> Writing…</> : <><GlyphSvg name="sparkles" /> Turn into a prompt</>}</button>
-            {beforeHelper !== null && <button className="btn small ghost" onClick={() => { setP({ ...p, prompt: beforeHelper }); setBeforeHelper(null); }}>Undo</button>}
-            <span className="hint grow">{helperBusy && sys?.llm.state !== "ready"
-              ? "Waking up your chat model to write the prompt (it takes turns with the image model). The image model comes back by itself when you make the picture."
-              : sys?.chat_swapped_out && sys.llm.state !== "ready"
-                ? "Write it in plain words first, then press this. Your chat model writes the prompt, so it loads first (a short wait)."
-                : "Write it in plain words first, then press this."}</span>
+          <div className="field"><span className="lbl">Describe the picture</span>
+            <TagBox rows={4} value={p.prompt} onChange={(v) => setP({ ...p, prompt: v })} on={tagMode}
+              placeholder={style?.example || "A cozy fox reading in a candle-lit library, detailed, warm light"} />
+            {tagMode && <KnownNote text={p.prompt} />}
+            <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
+              <button className="btn small" disabled={helperBusy || p.prompt.trim().length < 2} onClick={helpWrite}
+                title="Write what you want in plain words, then press this: the chat model turns it into a prompt this image model understands">
+                {helperBusy ? <><span className="spinner" /> Writing…</> : <><GlyphSvg name="sparkles" /> Turn into a prompt</>}</button>
+              {beforeHelper !== null && <button className="btn small ghost" onClick={() => { setP({ ...p, prompt: beforeHelper }); setBeforeHelper(null); }}>Undo</button>}
+            </div>
+            {(helperBusy || sys?.chat_swapped_out) && sys?.llm.state !== "ready" &&
+              <div className="hint" style={{ marginTop: 6 }}>{helperBusy
+                ? "Waking up your chat model to write it. The image model comes back by itself when you make the picture."
+                : "Your chat model writes the prompt, so it loads first (a short wait)."}</div>}
           </div>
-          {style && <div className="hint" style={{ marginTop: -8, marginBottom: 12 }}>Added in front automatically: {style.prefix}</div>}
           {(!fam || fam.negative) && (
             <label className="field"><span>Things to avoid (optional)</span>
               <textarea rows={2} value={p.negative} onChange={(e) => setP({ ...p, negative: e.target.value })}
@@ -351,33 +351,33 @@ export function ImagesPage({ sys, refreshSys, go }: {
                   title="Fill in a list of things this kind of model usually gets wrong. Edit or clear it as you like.">
                   <GlyphSvg name="sparkles" /> Suggest</button>
                 {p.negative && <button type="button" className="btn small ghost" onClick={() => setP({ ...p, negative: "" })}>Clear</button>}
+                {style?.tamer_tag && <label className="toggle hint" style={{ marginLeft: "auto" }}>
+                  <input type="checkbox" checked={!!p.tamer} onChange={(e) => setP({ ...p, tamer: e.target.checked })} /> Keep it tamer</label>}
               </div>
-              {style?.adult_only && <span className="hint" style={{ display: "block", marginTop: 4 }}>Adults only: "child, loli, shota, underage" are always avoided in this style.</span>}
-              {style?.tamer_tag && <label className="toggle hint" style={{ marginTop: 4 }}>
-                <input type="checkbox" checked={!!p.tamer} onChange={(e) => setP({ ...p, tamer: e.target.checked })} /> Keep it tamer</label>}
+              {style?.adult_only && <span className="hint" style={{ display: "block", marginTop: 6 }}>Always avoided in this style: child, loli, shota, underage.</span>}
             </label>
           )}
 
+          <div className="panel-sec">Extras</div>
           <LoraStack loras={loras} picks={p.loras} family={model?.family} onChange={(l) => setP({ ...p, loras: l })}
             onWord={(w) => setP({ ...p, prompt: p.prompt.includes(w) ? p.prompt : (p.prompt ? p.prompt.replace(/[,\s]*$/, ", ") : "") + w })}
             onGet={() => go("models", "get-image")} />
 
-          <div className="field"><span className="lbl">Size</span>
+          <StartPicture name={p.init_image ?? null} denoise={p.denoise ?? 0.6}
+            onChange={(init_image, denoise) => setP({ ...p, init_image, denoise })} />
+
+          <div className="panel-sec">Size</div>
+          <div className="field">
             <div className="row wrap" style={{ gap: 6 }}>
               {presets.map((s) => (
                 <button key={s.label} className={"btn small" + (p.width === s.width && p.height === s.height ? " primary" : "")}
-                  onClick={() => setP({ ...p, width: s.width, height: s.height })}>{s.label}</button>
+                  onClick={() => setP({ ...p, width: s.width, height: s.height })} title={`${s.width}×${s.height}`}>{s.label}</button>
               ))}
-              <span className="hint">{p.width}×{p.height}</span>
             </div></div>
-
-          <div className="field"><span className="lbl">How many</span>
-            <div className="row" style={{ gap: 6 }}>
-              {[1, 2, 3, 4].map((n) => <button key={n} className={"btn small" + (p.batch === n ? " primary" : "")} onClick={() => setP({ ...p, batch: n })}>{n}</button>)}
-            </div></div>
-
-          <StartPicture name={p.init_image ?? null} denoise={p.denoise ?? 0.6}
-            onChange={(init_image, denoise) => setP({ ...p, init_image, denoise })} />
+          <div className="field row" style={{ gap: 6 }}><span className="lbl" style={{ margin: "0 6px 0 0" }}>How many</span>
+            {[1, 2, 3, 4].map((n) => <button key={n} className={"btn small" + (p.batch === n ? " primary" : "")} onClick={() => setP({ ...p, batch: n })}>{n}</button>)}
+            <span className="hint" style={{ marginLeft: "auto" }}>{p.width}×{p.height}</span>
+          </div>
 
           <details className="advanced">
             <summary>Advanced</summary>
@@ -407,6 +407,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
               {model?.family === "zimage" &&
                 <label><span>Shift</span><input type="number" step={0.1} min={0} max={20} value={p.shift ?? recommended?.shift ?? 3} onChange={(e) => setP({ ...p, shift: +e.target.value })} /></label>}
             </div>
+            {style && <div className="hint" style={{ margin: "4px 0 8px" }}>Quality tags this style adds in front: {style.prefix}</div>}
             <button className="btn small ghost" onClick={() => model && choose(model)}><IconRefresh /> Back to recommended settings</button>
           </details>
 
@@ -579,7 +580,7 @@ function LoraStack({ loras, picks, family, onChange, onWord, onGet }: {
   const free = loras.filter((l) => !shown.some((x) => x.id === l.id));
   const set = (i: number, patch: Partial<LoraPick>) => onChange(shown.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return (
-    <div className="field"><span className="lbl">LoRAs (styles and characters)</span>
+    <div className="field"><span className="lbl" title="Add a character or a drawing style">LoRAs</span>
       {shown.map((pick, i) => {
         const l = loras.find((m) => m.id === pick.id)!;
         const mismatch = family && l.family && l.family !== family;

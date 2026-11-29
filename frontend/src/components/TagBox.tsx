@@ -65,7 +65,7 @@ export function TagBox({ value, onChange, rows = 4, placeholder, on = true }: {
 
   return (
     <div className="tagbox">
-      <textarea ref={ref} rows={rows} value={value} placeholder={placeholder} onKeyDown={keys}
+      <textarea ref={ref} rows={rows} value={value} placeholder={placeholder} onKeyDown={keys} spellCheck={!on}
         onChange={(e) => { onChange(e.target.value); setToken(currentToken(e.target.value, e.target.selectionStart ?? e.target.value.length)); }}
         onClick={look} onBlur={() => setTimeout(() => setHits([]), 150)} />
       {hits.length > 0 && (
@@ -129,7 +129,7 @@ export function KnownNote({ text }: { text: string }) {
   return (
     <div className="known-note">
       {found.map((f) => (
-        <div key={f.tag}><span className={"known-dot how-" + f.how} /> <strong>{f.tag}</strong>: {HOW_TEXT[f.how]} ({f.count.toLocaleString()} pictures on Danbooru).</div>
+        <div key={f.tag} title={`${f.count.toLocaleString()} pictures on Danbooru`}><span className={"known-dot how-" + f.how} /> <strong>{f.tag}</strong>: {HOW_TEXT[f.how]}</div>
       ))}
     </div>
   );
