@@ -69,6 +69,8 @@ ENV PATH=/opt/venv/bin:$PATH \
     BURROW_COMFY_DIR=/opt/comfyui \
     BURROW_COMFY_PYTHON=/opt/comfy-venv/bin/python \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility
+# lets the updater tidy away old copies of Burrow (and only Burrow) after a successful update
+LABEL burrow.app="1"
 WORKDIR /opt/burrow
 EXPOSE 7700
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s \

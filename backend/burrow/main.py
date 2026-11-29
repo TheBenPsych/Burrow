@@ -81,7 +81,7 @@ async def system() -> dict[str, Any]:
     return {
         "app": config.APP_NAME,
         "version": config.VERSION,
-        "gpu": gpu.status(),
+        "gpu": await asyncio.to_thread(gpu.status),  # nvidia-smi can take a moment; keep replies streaming meanwhile
         "llm": llm.manager.status(),
         "image": {**comfy.manager.status(), "vram_mb": await comfy.manager.vram_mb(),
                   "jobs_busy": images.manager.busy()},
@@ -392,6 +392,9 @@ def scan_local_models() -> int:
         m = hf.SPLIT_RE.match(rel)
         groups.setdefault(m.group("base") if m else rel[:-5], []).append(p)
     for key, paths in groups.items():
+        m = hf.SPLIT_RE.match(paths[0].name)
+        if m and len(paths) != int(m.group("total")):
+            continue  # a split model whose other parts are still downloading (or missing): not usable yet
         rels = [str(p.relative_to(config.LLM_DIR)) for p in sorted(paths)]
         first = rels[0]
         parts = first.split("/")
@@ -1008,6 +1011,14 @@ def cancel_download(jid: str) -> dict[str, bool]:
     return {"ok": downloads.manager.cancel(jid)}
 
 
+@app.post("/api/downloads/{jid}/retry")
+async def retry_download(jid: str) -> dict[str, Any]:
+    job = downloads.manager.retry(jid)
+    if not job:
+        raise _404("Download not found")
+    return job
+
+
 @app.delete("/api/downloads/{jid}")
 def clear_download(jid: str) -> dict[str, bool]:
     downloads.manager.clear(jid)
@@ -1030,8 +1041,8 @@ async def update_apply() -> dict[str, Any]:
 
 
 @app.get("/api/update/status")
-def update_status() -> dict[str, Any]:
-    return updater.status()
+async def update_status() -> dict[str, Any]:
+    return await updater.live_status()
 
 
 @app.post("/api/shutdown")

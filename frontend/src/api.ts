@@ -159,6 +159,7 @@ export const api = {
     { repo, key: f.key, files: f.files, size_bytes: f.size_bytes, oids: f.oids, quant: f.quant }),
   cancelDownload: (id: string) => req("POST", `/api/downloads/${id}/cancel`),
   clearDownload: (id: string) => req("DELETE", `/api/downloads/${id}`),
+  retryDownload: (id: string) => req("POST", `/api/downloads/${id}/retry`),
 
   imageModels: () => req<ImageModel[]>("GET", "/api/image-models"),
   scanImageModels: () => req<{ added: number }>("POST", "/api/image-models/scan"),

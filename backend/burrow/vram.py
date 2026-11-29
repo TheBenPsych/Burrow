@@ -51,7 +51,7 @@ class Swapper:
 
     async def make_room_for_image(self, need_mb: int, min_mb: int, label: str) -> dict[str, Any]:
         """Call before every picture. Unloads the chat model if the picture needs its space."""
-        g = gpu.status(max_age=0)
+        g = await asyncio.to_thread(gpu.status, 0)
         if not g.get("available"):
             return {"level": "unknown", "swapped": False}
         comfy_mb = await comfy.manager.vram_mb()
@@ -108,6 +108,10 @@ class Swapper:
                 tell("Waiting for the current picture to finish…")
             await asyncio.sleep(0.5)
             waited += 0.5
+        if images_busy and images_busy():
+            self.done()
+            raise llm.LoadError("Pictures are still being made, so the chat model can't come back yet. Wait for them "
+                                "to finish (or cancel them in Pictures) and send your message again.", code="images_busy")
         async with self.lock:
             try:
                 if comfy.manager.running():

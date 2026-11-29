@@ -35,6 +35,7 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
       setCtx(c);
     } catch (e) {
       const err = e as ApiError;
+      if (err.code === "superseded") return; // you picked something else (or unloaded) while it was loading
       setProblem({ msg: err.message, plan: err.code === "too_big" ? err.details : undefined });
     } finally {
       setBusy(false); refresh();
