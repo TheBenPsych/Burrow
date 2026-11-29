@@ -10,6 +10,7 @@ swap took, and a new Storage page shows where everything is kept and how fast it
 minutes. Your chats, projects and models are kept.
 
 ### Additions
+- **A "Fast swaps and storage" guide** on the Help page (the **?** at the bottom of the sidebar).
 - **Settings → Storage.** See where your models, pictures, and chats and settings are kept, how much room they use,
   how much is free, and whether they're on fast storage. **Test speed** measures a drive in a few seconds and tells you
   how long a 17 GB chat model would take to load from it. **How to move everything to a faster drive** gives you the
