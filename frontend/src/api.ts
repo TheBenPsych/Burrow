@@ -87,6 +87,15 @@ export type Leftover = { path: string; name: string; size_bytes: number; why: st
 export type CleanupModel = { id: string; kind: string; name: string; size_bytes: number; last_used: number;
   installed_at: number; idle_days: number; unused: boolean };
 export type CleanupInfo = { leftovers: Leftover[]; leftover_bytes: number; models: CleanupModel[]; unused_bytes: number; old_days: number };
+export type UseGroup = { key: string; name: string; kind: "yours" | "app"; bytes: number };
+export type SafeItem = { key: string; name: string; what: string; bytes: number };
+export type Breakdown = { total_bytes: number; groups: UseGroup[]; safe: SafeItem[]; safe_bytes: number;
+  docker: { available: boolean; note: string } };
+export type YourModel = CleanupModel & { group: "chat" | "picture" | "lora" | "helper"; favorite: boolean; warnings: string[] };
+export type YourPicture = { id: string; bytes: number; width: number; height: number; favorite: boolean; created_at: number;
+  hidden: boolean; in_chat: boolean; locked_by: string };
+export type YourFile = { key: string; name: string; bytes: number; what: string };
+export type Yours = { models: YourModel[]; pictures: YourPicture[]; files: YourFile[] };
 export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb: number; message: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
@@ -365,6 +374,11 @@ export const api = {
   galleryAsStart: (id: string) => req<{ name: string }>("POST", `/api/images/${id}/as-start`),
   stopImageEngine: () => req("POST", "/api/images/stop-engine"),
   storage: () => req<StorageInfo>("GET", "/api/storage"),
+  breakdown: () => req<Breakdown>("GET", "/api/storage/breakdown"),
+  cleanSafe: (keys: string[]) => req<{ freed: Record<string, number>; freed_bytes: number; problems: string[] }>("POST", "/api/storage/clean-safe", { keys }),
+  yours: () => req<Yours>("GET", "/api/storage/yours"),
+  cleanYours: (b: { model_ids: string[]; image_ids: string[]; file_keys: string[] }) =>
+    req<{ removed: number; freed_bytes: number; skipped: string[] }>("POST", "/api/storage/clean-yours", { ...b, confirm: "delete" }),
   speedTest: (key: string) => req<SpeedResult>("POST", `/api/storage/${key}/speed-test`),
   prepareImages: (model_id?: string) => req<{ engine: string; preload: boolean }>("POST", "/api/images/prepare", { model_id }),
 };

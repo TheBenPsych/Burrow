@@ -45,8 +45,10 @@
   Write in plain words and Burrow turns it into a prompt your image model understands. Pictures in the queue show
   the time left.
 - 📊 **Memory bar**: VRAM and RAM always on screen, with a **Free memory now** button for when you want to game.
-  Downloads can be paused and resumed, a disk cleanup page finds leftovers, and a speed test shows how fast each
-  chat model writes on your PC.
+  Downloads can be paused and resumed, and a speed test shows how fast each chat model writes on your PC.
+- 🧹 **Space used and clean up**: see how much room Burrow takes in total and on what, clear safe leftovers (old
+  copies of Burrow, Docker's build files, unfinished downloads) in one click, and pick your own things to delete one
+  by one with a full list and a warning first.
 - 🔊 **Voice**: replies read aloud with a different voice for each character, and talk-to-type with the microphone.
   Both run on the processor, so the graphics card stays free.
 - 🔒 **Safe and private**: one-click backup and restore, an optional PIN lock, blurred pictures, and use from your
@@ -132,7 +134,7 @@ Burrow's **Settings → Civitai API key**.
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
 | Give a game your whole PC | Press **Free memory now** under the memory bar at the bottom of the sidebar |
 | Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
-| Free up disk space | Settings → **Disk cleanup** |
+| See how much room Burrow uses, or free some up | Settings → **Space used and clean up** |
 | Back up everything | Settings → **Download backup** (keep the file on another drive) |
 | Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |
 | Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows |

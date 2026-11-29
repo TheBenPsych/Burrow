@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.1] – 2026-11-29 · Space used and clean up
+
+See how much room Burrow takes and free it up safely. This update takes about 2 to 5 minutes. Your chats, pictures,
+characters and models are kept.
+
+### Additions
+- **Space used and clean up** (Settings). One number for everything Burrow takes on your PC, with a bar and a list:
+  chat models, picture models, LoRAs, helper files, pictures, chats and characters, LoRA training files, backups,
+  Burrow itself, and what is safe to clear.
+- **Safe to clear, in one click.** Old copies of Burrow kept after updates, Docker's build leftovers (these can grow
+  to many GB), unfinished downloads, the image engine's scratch files and caches. All of them can be rebuilt or come
+  back by themselves. One confirm, and your models, pictures, chats and characters are never touched.
+- **Your things, one by one.** Models and LoRAs, pictures (with thumbnails, oldest first) and other files like voice
+  files and backup safety copies. Nothing is picked for you. Before anything goes, Burrow lists exactly what will be
+  deleted and how much room it frees, warns you when a model is used by a character's locked look or a picture is in
+  a chat or a favorite, and only deletes after you tick "I understand" and press the red button.
+- **Give the space back to Windows** (optional). Steps and a one-paste command to shrink Docker's disk file after a
+  big clean up, because Windows doesn't see the freed room until then.
+
+### Changes
+- The old Disk cleanup card is now part of Space used and clean up.
+- Hidden "before" drawings from face touch-up can be found and deleted on their own (the touched-up pictures stay).
+- Locked-look pictures can't be deleted from the clean up page either, the same as in the gallery.
+
 ## [0.7.0] – 2026-11-29 · Train a character's look (Stage 6)
 
 Teach Burrow one character's face for good. This update takes longer than usual, about 10 to 15 minutes, because it

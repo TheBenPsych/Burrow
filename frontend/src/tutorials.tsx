@@ -136,7 +136,7 @@ export const TUTORIALS: Tutorial[] = [
     id: "downloads", icon: "download", title: "Downloads and disk space", about: "Pause, resume and clean up.", page: "models", steps: [
       { icon: "pause", title: "Pause and resume", text: "Downloads run one at a time. Press Pause to stop one for now (nothing is lost) and Resume to carry on. \"Pause all\" stops everything, handy if you need your internet." },
       { icon: "queue", title: "Waiting in line", text: "Waiting downloads show their place in line, and running ones show how long is left." },
-      { icon: "trash", title: "Disk cleanup", text: "Settings → Disk cleanup lists leftover pieces of cancelled downloads, and your models biggest first with when you last used them. Nothing is deleted until you press a button." },
+      { icon: "trash", title: "Space used and clean up", text: "Settings → Space used and clean up shows how much room Burrow takes and on what. Safe leftovers (old copies of Burrow, Docker's build files, unfinished downloads) clear in one click. Your own models, pictures and files are only deleted one by one, after a full list and a warning." },
     ],
   },
   {

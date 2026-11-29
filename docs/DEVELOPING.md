@@ -12,6 +12,9 @@ backend/burrow/      FastAPI app (Python 3.12)
   vram.py            automatic swapping between the chat model and the picture engine (+ the "activity" banner)
   warm.py            keeps models warm in RAM (parked image engine, preloading into the page cache, RAM floor checks)
   storage.py         Settings → Storage: locations, drive type, sizes, speed test
+  cleanup.py         Settings → Space used and clean up: total breakdown, "safe to clear" (Docker build cache and old
+                     burrow.app=1 images via the Docker socket, download leftovers, ComfyUI temp, in-container caches)
+                     and "your things" (models, pictures, backup copies, voice files: only with confirm="delete")
   civitai.py         Civitai search / model info (API key only ever sent to Civitai's own host)
   safetensors_info.py reads .safetensors headers to tell checkpoints, diffusion models, LoRAs and helpers apart
   fit.py, gguf.py    VRAM estimates (reads GGUF metadata)
