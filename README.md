@@ -17,6 +17,8 @@
   every chat in it knows about.
 - 🧠 **Long-chat memory**: when a chat gets long, Burrow summarizes the oldest messages so the AI never loses the
   thread. A small ring in the message box shows how full the AI's memory is.
+- ✍️ **Story tools**: flip between versions of a reply, search all chats (Ctrl+K), pin favorites, let the AI add new
+  facts to your project's notes, upload text files as notes, and export a story as a book page, Markdown or text.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
 - 🪄 **Recommended setups**: tell Burrow what you want to do (all-rounder, stories, anime, realistic pictures, coding)
   and it installs the best models for your graphics card in one click, standard or uncensored. The list is kept up to
@@ -105,6 +107,10 @@ Burrow's **Settings → Civitai API key**.
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |
+| Find an old chat | Press **Ctrl+K** (or **Search** in the sidebar) and type a word from it |
+| Get the story out of Burrow | Click the download icon at the top of a chat (or project) → **Book page** → Print → Save as PDF |
+| Keep your world's notes up to date | In a project chat, click **Story notes**, tick the facts to keep, then **Add** |
+| See an older version of a reply | Use the small **‹ 1 / 2 ›** arrows under it |
 | Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
 | Keep a character looking the same | Characters → edit → fill in **Appearance for pictures**, then pick them on the Images page |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |

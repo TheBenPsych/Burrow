@@ -20,6 +20,11 @@ fetched from GitHub daily, so it's updated without app releases; Claude reviews 
 recommended LoRAs once Stage 4/6 land, and a "together" mode (chat + pictures side by side) once Stage 3 adds GGUF
 image models.
 
+## Story tools (v0.5.0)
+Versions/branching, search (Ctrl+K), pins, AI-suggested story facts for project notes, text-file notes, export
+(book page / Markdown / text) and word count. Next in this area: "Illustrate this scene" with locked character looks
+(being built together with character cards in the ideas thread, as Stage 4).
+
 ## Layout and projects (v0.4.0)
 Claude-style layout (blank chat on launch, foldable sidebar, rounded message box), **projects** with shared
 instructions, cast and notes, **automatic summaries** for long chats with a memory ring, live progress steps and a

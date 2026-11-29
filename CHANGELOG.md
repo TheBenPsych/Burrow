@@ -3,6 +3,34 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.5.0] – 2026-11-29 · Story tools
+
+Tools for writing longer stories: keep different versions of a reply, search everything, pin favorites, let the AI
+keep your world's notes up to date, add files as notes, and export your story. This update takes about 2 to 5
+minutes. Your chats, projects and models are kept.
+
+### Additions
+- **Versions (branching).** Writing a new reply, or editing one of your messages and sending it again, no longer
+  throws the old one away. Small **‹ 2 / 3 ›** arrows under the message let you flip between versions, and everything
+  that came after each version comes back with it.
+- **Search** all your chats by title or by words in any message: the **Search** button in the sidebar, or press
+  **Ctrl+K**. Matching words are highlighted.
+- **Pin** chats and projects (the pin icon at the top of a chat or project). Pinned chats get their own section at
+  the top of the sidebar, and pinned projects are listed first.
+- **Story notes.** In a project chat, press **Story notes** at the top, or **Review** when Burrow offers it after
+  10 new messages. The AI picks out new facts (names, looks, places, events, secrets). You tick the ones to keep
+  and fix their wording, and they're added to the project's **Story facts** note, so every chat in the project
+  remembers them.
+- **Upload notes.** Add text files (.txt, .md, .html) to a project's notes with **Upload**, or drag them onto
+  the Notes box. A very big file is added switched off, so it doesn't crowd the AI's memory.
+- **Export** a chat (the download icon at the top) or a whole project (each chat becomes a chapter) as a printable
+  **book page** (use Print → Save as PDF to get a PDF), **Markdown** or **plain text**. Choose **Story only** (just the
+  AI's writing) or **Whole chat**.
+- **Word count** of the AI's writing at the top of each chat.
+
+### Changes
+- Chat settings is now a small sliders icon, which leaves more room for the chat's name.
+
 ## [0.4.1] – 2026-11-29 · Recommended setups
 
 Not sure which models to get? Burrow now picks the best models for what you want to do, sized for your graphics card,

@@ -18,12 +18,15 @@ export type Message = { id: string; role: "user" | "assistant" | "system"; conte
   reasoning: string; model: string; created_at: number; truncated?: number };
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
   settings: Record<string, unknown>; updated_at: number; messages?: Message[]; project_id?: string | null;
-  summary?: string; summary_upto?: string };
+  summary?: string; summary_upto?: string; pinned?: boolean; created_at?: number; versions?: Versions; facts_upto?: string };
+export type VersionInfo = { id: string; first_at: number; preview: string };
+export type Versions = Record<string, VersionInfo[]>;
+export type SearchHit = { conversation_id: string; title: string; snippet: string; project_id: string | null; updated_at: number };
 export type ProjectNote = { id: string; project_id: string; title: string; content: string; enabled: boolean; created_at: number };
 export type Project = { id: string; name: string; icon: string; description: string; instructions: string;
-  character_id: string | null; character_ids: string[]; notes: ProjectNote[]; chat_count: number;
+  character_id: string | null; character_ids: string[]; notes: ProjectNote[]; chat_count: number; pinned?: boolean;
   created_at: number; updated_at: number; conversations?: Conversation[] };
-export type ProjectIn = Partial<Pick<Project, "name" | "icon" | "description" | "instructions" | "character_id" | "character_ids">>;
+export type ProjectIn = Partial<Pick<Project, "name" | "icon" | "description" | "instructions" | "character_id" | "character_ids" | "pinned">>;
 export type ContextInfo = { ctx: number; ctx_source: "loaded" | "resting" | "default"; reserve: number;
   parts: { instructions: number; project: number; summary: number; messages: number }; used: number; percent: number;
   messages_total: number; messages_summarized: number; messages_left_out: number; room_for_messages: number;
@@ -144,10 +147,16 @@ export const api = {
   conversation: (id: string) => req<Conversation>("GET", `/api/conversations/${id}`),
   createConversation: (character_id?: string | null, project_id?: string | null) =>
     req<Conversation>("POST", "/api/conversations", { character_id: character_id ?? null, project_id: project_id ?? null }),
-  patchConversation: (id: string, p: Partial<Pick<Conversation, "title" | "system_prompt" | "settings">> & { project_id?: string }) =>
+  patchConversation: (id: string, p: Partial<Pick<Conversation, "title" | "system_prompt" | "settings" | "pinned">> & { project_id?: string }) =>
     req<Conversation>("PATCH", `/api/conversations/${id}`, p),
   deleteConversation: (id: string) => req("DELETE", `/api/conversations/${id}`),
-  deleteFrom: (cid: string, mid: string) => req<{ messages: Message[] }>("DELETE", `/api/conversations/${cid}/messages/${mid}`),
+  deleteFrom: (cid: string, mid: string) => req<{ messages: Message[]; versions: Versions }>("DELETE", `/api/conversations/${cid}/messages/${mid}`),
+  branchFrom: (cid: string, mid: string) => req<{ messages: Message[]; versions: Versions }>("POST", `/api/conversations/${cid}/messages/${mid}/branch`),
+  switchVersion: (cid: string, vid: string) => req<{ messages: Message[]; versions: Versions }>("POST", `/api/conversations/${cid}/versions/${vid}`),
+  search: (q: string) => req<SearchHit[]>("GET", `/api/search?q=${encodeURIComponent(q)}`),
+  suggestFacts: (cid: string) => req<{ facts: string[]; upto: string; new_messages: number }>("POST", `/api/conversations/${cid}/facts`),
+  saveFacts: (cid: string, facts: string[], upto: string) => req<{ note: ProjectNote | null }>("POST", `/api/conversations/${cid}/facts/save`, { facts, upto }),
+  stats: (cid: string) => req<{ words_story: number; words_total: number }>("GET", `/api/conversations/${cid}/stats`),
   editMessage: (cid: string, mid: string, content: string) =>
     req<{ messages: Message[] }>("PATCH", `/api/conversations/${cid}/messages/${mid}`, { content }),
 
@@ -290,3 +299,5 @@ export const fmtAgo = (t: number) => {
   if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
   return new Date(t * 1000).toLocaleDateString();
 };
+export const exportUrl = (kind: "conversations" | "projects", id: string, format: "md" | "txt" | "html", mode: "story" | "chat") =>
+  `/api/${kind}/${id}/export?format=${format}&mode=${mode}`;
