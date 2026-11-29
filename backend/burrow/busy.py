@@ -1,0 +1,39 @@
+"""What is Burrow in the middle of right now?
+
+Asked before anything that restarts or turns off Burrow (update, shut down, the phone-access switch, restoring a
+backup), so a long job such as training a character's look is never killed by a stray click.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+
+from . import downloads, hold, images, llm
+
+router = APIRouter()
+
+
+def reasons(*, with_downloads: bool = True) -> list[str]:
+    out: list[str] = []
+    if hold.busy():
+        out.append(((hold.holder or {}).get("text") or "A job that needs the whole graphics card is running")
+                   + ". Stopping now loses that work.")
+    if images.manager.busy():
+        out.append("Pictures are being made.")
+    if llm.manager.active > 0:
+        out.append("A reply is being written.")
+    if with_downloads and any(j["state"] in ("queued", "downloading") for j in downloads.manager.list()):
+        out.append("A model is downloading (it picks up where it stopped next time).")
+    return out
+
+
+def check(force: bool = False, *, what: str, with_downloads: bool = True) -> None:
+    """Raise a 409 that says what is still running, unless `force` is set."""
+    why = reasons(with_downloads=with_downloads)
+    if why and not force:
+        raise HTTPException(409, f"Burrow is busy, so it didn't {what}. " + " ".join(why))
+
+
+@router.get("/api/busy")
+def get_busy() -> dict[str, list[str]]:
+    return {"reasons": reasons()}

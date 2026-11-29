@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { imageUrl } from "../api";
+import { imageUrl, thumbUrl } from "../api";
 import { ChatPicture, PENDING } from "../pictures";
 import { IconRefresh, IconX } from "./icons";
 
@@ -60,7 +60,7 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
           : <div className="pic-frame" style={style}>{inside}</div>}
         {done && pic.image_ids.slice(1).map((x) => (
           <a key={x} href={imageUrl(x)} target="_blank" rel="noreferrer" title="Open full size">
-            <img className="pic-extra" src={imageUrl(x)} alt={text} loading="lazy" /></a>
+            <img className="pic-extra" src={thumbUrl(x)} alt={text} loading="lazy" /></a>
         ))}
       </div>
     );

@@ -93,9 +93,10 @@ export function Updating({ from, minutes, onFailed, onDone }: {
 export function UpdateDialog({ info, onClose, onStarted }: { info: UpdateInfo; onClose: () => void; onStarted: () => void }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const running = useRunning();
   const go = async () => {
     setBusy(true); setErr("");
-    try { await api.applyUpdate(); onStarted(); } catch (e) { setErr((e as Error).message); setBusy(false); }
+    try { await api.applyUpdate(running.length > 0); onStarted(); } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (
     <Modal title={`Update to Burrow ${info.latest}`} onClose={onClose}>
@@ -110,30 +111,64 @@ export function UpdateDialog({ info, onClose, onStarted }: { info: UpdateInfo; o
         </div>
         {!info.can_update && <div className="notice warn">This copy of Burrow can't update itself yet. Download the newest
           version from GitHub and double-click <b>Start Burrow</b> once. After that, this button does everything.</div>}
+        <StillRunning reasons={running} doing="Updating restarts Burrow" />
         {err && <ErrorNote>{err}</ErrorNote>}
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button className="btn ghost" onClick={onClose}>Later</button>
           <button className="btn primary" disabled={busy || !info.can_update} onClick={go}>
-            {busy ? <><span className="spinner" /> Starting…</> : "Update now"}</button>
+            {busy ? <><span className="spinner" /> Starting…</> : running.length ? "Update anyway" : "Update now"}</button>
         </div>
       </div>
     </Modal>
   );
 }
 
+/** What Burrow is in the middle of (asked every few seconds while a restart dialog is open). */
+function useRunning(): string[] {
+  const [reasons, setReasons] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => api.busy().then((b) => { if (alive) setReasons(b.reasons); }).catch(() => {});
+    load();
+    const t = setInterval(load, 3000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return reasons;
+}
+
+function StillRunning({ reasons, doing }: { reasons: string[]; doing: string }) {
+  if (!reasons.length) return null;
+  return (
+    <div className="notice warn">
+      <b>Burrow is in the middle of something.</b> {doing}, which stops it:
+      <ul style={{ margin: "6px 0 0", paddingLeft: 20 }}>{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+      <div style={{ marginTop: 6 }}>It's safest to wait until that is finished.</div>
+    </div>
+  );
+}
+
 export function ShutdownDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const running = useRunning();
   return (
     <Modal title="Shut down Burrow?" onClose={onClose}>
       <p className="muted">This unloads the AI, frees your graphics card and turns Burrow off.
         Your chats and models are kept. To start again, double-click <b>Start Burrow</b>.</p>
-      <div className="row" style={{ justifyContent: "flex-end" }}>
+      <StillRunning reasons={running} doing="Shutting down turns Burrow off" />
+      {err && <ErrorNote>{err}</ErrorNote>}
+      <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
         <button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={busy} onClick={async () => {
-          setBusy(true);
-          try { await api.shutdown(); } catch { /* it may already be gone */ }
+          setBusy(true); setErr("");
+          try { await api.shutdown(running.length > 0); }
+          catch (e) {
+            // "busy" means something started since the dialog opened: show it instead of pretending Burrow is off
+            if ((e as Error).message.startsWith("Burrow is busy")) { setErr((e as Error).message); setBusy(false); return; }
+            /* otherwise it may already be gone */
+          }
           onDone();
-        }}>{busy ? <><span className="spinner" /> Shutting down…</> : "Shut down"}</button>
+        }}>{busy ? <><span className="spinner" /> Shutting down…</> : running.length ? "Shut down anyway" : "Shut down"}</button>
       </div>
     </Modal>
   );

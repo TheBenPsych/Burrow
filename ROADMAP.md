@@ -11,7 +11,7 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | 🚧 In progress (pictures in any chat, Draw this and saved looks in v0.6.0; looks remembered per chat for AI-made characters in v0.6.4; face touch-up in v0.6.9; still to come: reference images) |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
 | 6 | Simple LoRA training tab for consistent characters | ✅ Done (v0.7.0) |
-| 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2) | Planned |
+| 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5) | Planned |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | Planned (after Stage 7) |
 
 ## LoRA training (v0.7.0)
@@ -141,3 +141,18 @@ agent lives inside Burrow:
   example SearXNG running inside Burrow) so searches don't go to a big search company, with no logging of what you
   search. Privacy matters most here because of uncensored use.
 - (Voice, phone access and the lorebook moved to the ideas list above.)
+
+## Things to get right in later stages (from the v0.7.5 check-up)
+- **Stage 5 (video):** the gallery, small previews, backups and "space used" all assume still PNG pictures. Videos
+  need their own preview pictures, a time limit longer than today's 45 minutes per job, and backups that can skip
+  videos (they are large).
+- **Stage 7 (Windows app without Docker):** today Burrow leans on Linux and Docker for reading free memory, stopping
+  engines, updating, shutting down and phone access. Each needs a Windows version, and the updater has to be rebuilt.
+- **Stage 8 (coding agent) and web search:** today the Docker container is the fence around anything Burrow runs. A
+  Windows app loses that fence, so the agent needs its own (one project folder, a yes/no for every command). Text
+  from web pages must be treated as reading material only, never as instructions the agent follows.
+- **Backups** don't include trained looks (LoRA files) or their training pictures yet.
+- **Very long chats:** every message is redrawn while a reply streams in; redraw only the message that changes.
+- **Search and gallery filters** read everything each time; add a proper search index when libraries get big.
+- **Lore and the director's note** sit at the start of what the AI reads, so changing them makes it re-read the
+  whole chat. Moving them near the end would make the next reply start sooner.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Breakdown, Yours, YourModel, YourPicture, YourFile, api, fmtBytes, imageUrl } from "../api";
+import { Breakdown, Yours, YourModel, YourPicture, YourFile, api, fmtBytes, thumbUrl } from "../api";
 
 const KIND_NAME: Record<string, string> = { chat: "Chat models", picture: "Picture models", lora: "LoRAs", helper: "Picture helper files" };
 const PAGE = 60;
@@ -231,7 +231,7 @@ function PictureGrid({ list, picked, onPick, onMany }: { list: YourPicture[]; pi
       {shown.slice(0, n).map((p) => (
         <label key={p.id} className={"pic-tile" + (picked.has(p.id) ? " on" : "") + (p.locked_by ? " locked" : "")}
           title={p.locked_by ? `${p.locked_by}'s locked look. Unlock it in Characters first.` : new Date(p.created_at * 1000).toLocaleString()}>
-          <img src={imageUrl(p.id)} loading="lazy" alt="" />
+          <img src={thumbUrl(p.id)} loading="lazy" decoding="async" alt="" />
           {p.locked_by ? <span className="tag">{p.locked_by}'s look</span>
             : <input type="checkbox" checked={picked.has(p.id)} onChange={(e) => onPick(p.id, e.target.checked)} />}
           <span className="size">{fmtBytes(p.bytes)}{p.favorite ? " · ★" : ""}{p.in_chat ? " · in a chat" : ""}</span>

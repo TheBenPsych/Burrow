@@ -3,6 +3,40 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.5] – 2026-11-29 · Safety checks and a faster gallery
+
+A check-up of the whole app. This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained
+looks are kept. Don't update while a training is running: it would stop it (from this version on, Burrow warns you
+about that by itself).
+
+### Additions
+- **Burrow warns you before it stops a running job.** Update, Shut down and the phone-access switch all restart or
+  turn off Burrow. If a character's look is being trained, pictures are being made, a reply is being written or a
+  model is downloading, the window now says so. Update and Shut down offer "anyway" buttons; the phone switch simply
+  waits until Burrow is free.
+
+### Changes
+- **Other websites can't press Burrow's buttons.** A web page open in another tab could have sent commands to Burrow
+  (for example "shut down"). Burrow now ignores anything that changes things unless it comes from its own page.
+- **Free memory now** waits for a reply that is being written, a model switch or a training, instead of cutting it
+  off.
+- Restoring a backup is refused while a training, a picture or a reply is running.
+
+### Performance fixes
+- **The gallery opens much faster.** Grids (Images, Characters, clean up, extra pictures in chat) now load small
+  copies of the pictures instead of the full-size files, which are several MB each. The small copies are made once
+  and kept. Clicking a picture still opens the full one.
+- A Burrow tab you aren't looking at no longer asks for live numbers every few seconds.
+- Burrow forgets finished picture jobs after the newest 40, so long sessions don't slowly use more memory (the
+  pictures themselves stay in the gallery).
+- The "how full is the memory" meter does half the work it did.
+
+### Bug fixes
+- Restoring a backup made by an older version of Burrow could leave out parts that were added later (for example
+  pictures in chat), which then showed errors. The missing parts are now created during the restore.
+- Cancelling or clearing a download or a picture could, rarely, be ignored when two things happened at the same
+  moment.
+
 ## [0.7.4] – 2026-11-29 · Faster training on big cards
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept. Don't update

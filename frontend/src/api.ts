@@ -219,9 +219,10 @@ export const api = {
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
 
   checkUpdate: () => req<UpdateInfo>("GET", "/api/update"),
-  applyUpdate: () => req<UpdateStatus>("POST", "/api/update"),
+  applyUpdate: (force = false) => req<UpdateStatus>("POST", `/api/update${force ? "?force=true" : ""}`),
+  busy: () => req<{ reasons: string[] }>("GET", "/api/busy"),
   updateStatus: () => req<UpdateStatus>("GET", "/api/update/status"),
-  shutdown: () => req<{ ok: boolean }>("POST", "/api/shutdown"),
+  shutdown: (force = false) => req<{ ok: boolean }>("POST", `/api/shutdown${force ? "?force=true" : ""}`),
 
   characters: () => req<Character[]>("GET", "/api/characters"),
   createCharacter: (c: Omit<Character, "id">) => req<Character>("POST", "/api/characters", c),
@@ -386,6 +387,8 @@ export const api = {
 };
 
 export const imageUrl = (id: string) => `/api/images/${id}/file`;
+/** A small copy for grids and lists (the full picture is several MB). */
+export const thumbUrl = (id: string) => `/api/images/${id}/thumb`;
 export const portraitUrl = (c: Pick<Character, "id" | "portrait">) => `/api/characters/${c.id}/portrait?v=${c.portrait}`;
 export const inputUrl = (name: string) => `/api/images/input/${name}`;
 

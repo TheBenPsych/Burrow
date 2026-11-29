@@ -18,7 +18,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from . import config, db, lock, updater
+from . import busy, config, db, lock, updater
 
 router = APIRouter()
 
@@ -96,6 +96,8 @@ async def on_start() -> None:
     if time.time() - float(db.get_setting("phone_last_apply", 0) or 0) < REAPPLY_GAP:
         return
     await asyncio.sleep(5)
+    if busy.reasons():
+        return  # never restart under a running job; Settings shows "hasn't taken effect yet"
     try:
         await apply()
     except Exception:  # noqa: BLE001 - best effort; Settings shows the state
@@ -117,6 +119,8 @@ async def set_phone(body: PhoneIn) -> dict[str, Any]:
         raise HTTPException(400, "Set a PIN first (Settings → Privacy), so nobody else on your Wi-Fi can open Burrow.")
     if not available():
         raise HTTPException(400, "Phone access only works when Burrow runs in Docker Desktop with Start Burrow.bat.")
+    if (current() == NETWORK) != body.on:
+        busy.check(what="restart to change phone access")  # the change restarts Burrow
     db.set_setting("phone_access", body.on)
     if (current() == NETWORK) != body.on:
         try:

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB,
-  imageUrl, inputUrl,
+  imageUrl, inputUrl, thumbUrl,
 } from "../api";
 import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
@@ -450,7 +450,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
                 <button key={g.id} className={"thumb" + (sel.has(g.id) ? " picked" : "") + (lockedFor.has(g.id) ? " locked" : "")} onClick={(e) => clickThumb(e, g, i)}
                   title={lockedFor.has(g.id) ? `${lockedFor.get(g.id)}'s locked look. It can't be picked or deleted. To free it, open Characters, open ${lockedFor.get(g.id)} and press Unlock.`
                     : selecting ? "Click to pick, Shift-click to pick a range" : g.prompt} aria-pressed={selecting ? sel.has(g.id) : undefined}>
-                  <img src={imageUrl(g.id)} alt={g.prompt} loading="lazy" style={{ aspectRatio: `${g.width} / ${g.height}` }} />
+                  <img src={thumbUrl(g.id)} alt={g.prompt} loading="lazy" decoding="async" style={{ aspectRatio: `${g.width} / ${g.height}` }} />
                   {g.favorite && <span className="fav"><IconStar className="ico filled" /></span>}
                   {lockedFor.has(g.id) && <span className="lock-tag"><IconLock className="ico" /> {lockedFor.get(g.id)}</span>}
                   {selecting && !lockedFor.has(g.id) && <span className="pick-box">{sel.has(g.id) && <IconCheck />}</span>}
