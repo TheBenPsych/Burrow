@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, safetensors_info, updater
+from . import context as ctxm
 from .vram import RoomError, swapper
 
 DEFAULT_GEN = {"temperature": 0.8, "top_p": 0.95, "min_p": 0.05, "max_tokens": 4096}
@@ -98,6 +99,7 @@ class SettingsIn(BaseModel):
     civitai_token: str | None = None
     civitai_nsfw: bool | None = None
     auto_swap: bool | None = None
+    auto_compact: bool | None = None
     default_ctx: int | None = Field(None, ge=512, le=262144)
     generation: dict[str, Any] | None = None
 
@@ -116,6 +118,7 @@ def _settings() -> dict[str, Any]:
         "civitai_token_hint": _hint(ckey),
         "civitai_nsfw": bool(db.get_setting("civitai_nsfw", True)),
         "auto_swap": bool(db.get_setting("auto_swap", True)),
+        "auto_compact": bool(db.get_setting("auto_compact", True)),
         "default_ctx": db.get_setting("default_ctx", 8192),
         "generation": {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})},
     }
@@ -136,6 +139,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("civitai_nsfw", s.civitai_nsfw)
     if s.auto_swap is not None:
         db.set_setting("auto_swap", s.auto_swap)
+    if s.auto_compact is not None:
+        db.set_setting("auto_compact", s.auto_compact)
     if s.default_ctx is not None:
         db.set_setting("default_ctx", s.default_ctx)
     if s.generation is not None:
@@ -178,32 +183,120 @@ def delete_character(cid: str) -> dict[str, bool]:
     return {"ok": True}
 
 
+# ---------------- projects ----------------
+
+class ProjectIn(BaseModel):
+    name: str | None = Field(None, max_length=120)
+    icon: str | None = Field(None, max_length=16)
+    description: str | None = Field(None, max_length=2000)
+    instructions: str | None = Field(None, max_length=200_000)
+    character_id: str | None = None  # who new chats in this project talk to (e.g. the Storyteller)
+    character_ids: list[str] | None = None  # the shared cast
+
+
+class NoteIn(BaseModel):
+    title: str | None = Field(None, max_length=200)
+    content: str | None = Field(None, max_length=200_000)
+    enabled: bool | None = None
+
+
+def _project_or_404(pid: str) -> dict[str, Any]:
+    p = db.get_project(pid)
+    if not p:
+        raise _404("Project not found")
+    return p
+
+
+@app.get("/api/projects")
+def list_projects() -> list[dict[str, Any]]:
+    return db.list_projects()
+
+
+@app.post("/api/projects")
+def create_project(p: ProjectIn) -> dict[str, Any]:
+    data = p.model_dump(exclude_none=True)
+    if not (data.get("name") or "").strip():
+        data["name"] = "New project"
+    return db.create_project(data)
+
+
+@app.get("/api/projects/{pid}")
+def get_project(pid: str) -> dict[str, Any]:
+    p = _project_or_404(pid)
+    return {**p, "conversations": db.list_conversations(pid)}
+
+
+@app.patch("/api/projects/{pid}")
+def patch_project(pid: str, p: ProjectIn) -> dict[str, Any]:
+    _project_or_404(pid)
+    data = p.model_dump(exclude_unset=True)
+    if "name" in data and not (data["name"] or "").strip():
+        data.pop("name")
+    return db.update_project(pid, data)  # type: ignore[return-value]
+
+
+@app.delete("/api/projects/{pid}")
+def delete_project(pid: str, delete_chats: bool = False) -> dict[str, bool]:
+    db.delete_project(pid, delete_chats)
+    return {"ok": True}
+
+
+@app.post("/api/projects/{pid}/notes")
+def add_note(pid: str, n: NoteIn) -> dict[str, Any]:
+    _project_or_404(pid)
+    return db.add_note(pid, n.title or "", n.content or "", True if n.enabled is None else n.enabled)
+
+
+@app.patch("/api/projects/{pid}/notes/{nid}")
+def patch_note(pid: str, nid: str, n: NoteIn) -> dict[str, Any]:
+    note = db.get_note(nid)
+    if not note or note["project_id"] != pid:
+        raise _404("Note not found")
+    return db.update_note(nid, n.model_dump(exclude_none=True))  # type: ignore[return-value]
+
+
+@app.delete("/api/projects/{pid}/notes/{nid}")
+def delete_note(pid: str, nid: str) -> dict[str, bool]:
+    note = db.get_note(nid)
+    if note and note["project_id"] == pid:
+        db.delete_note(nid)
+    return {"ok": True}
+
+
 # ---------------- conversations ----------------
 
 class ConversationIn(BaseModel):
     title: str | None = None
     character_id: str | None = None
     system_prompt: str | None = None
+    project_id: str | None = None
 
 
 class ConversationPatch(BaseModel):
     title: str | None = None
     system_prompt: str | None = None
     settings: dict[str, Any] | None = None
+    project_id: str | None = None  # "" takes the chat out of its project
 
 
 @app.get("/api/conversations")
-def list_conversations() -> list[dict[str, Any]]:
-    return db.list_conversations()
+def list_conversations(project_id: str | None = None) -> list[dict[str, Any]]:
+    return db.list_conversations(project_id)
 
 
 @app.post("/api/conversations")
 def create_conversation(c: ConversationIn) -> dict[str, Any]:
-    character = db.get_character(c.character_id) if c.character_id else None
+    project = db.get_project(c.project_id) if c.project_id else None
+    if c.project_id and not project:
+        raise _404("Project not found")
+    char_id = c.character_id or (project or {}).get("character_id")
+    character = db.get_character(char_id) if char_id else None
     system_prompt = c.system_prompt if c.system_prompt is not None else (character or {}).get("system_prompt", "")
     title = c.title or (f"Chat with {character['name']}" if character else "New chat")
     conv = db.create_conversation(title, character["id"] if character else None, system_prompt,
-                                  (character or {}).get("greeting", ""))
+                                  (character or {}).get("greeting", ""), project["id"] if project else None)
+    if project:
+        db.touch_project(project["id"])
     return {**conv, "messages": db.list_messages(conv["id"])}
 
 
@@ -217,7 +310,13 @@ def get_conversation(cid: str) -> dict[str, Any]:
 
 @app.patch("/api/conversations/{cid}")
 def patch_conversation(cid: str, p: ConversationPatch) -> dict[str, Any]:
-    out = db.update_conversation(cid, p.model_dump(exclude_none=True))
+    data = p.model_dump(exclude_none=True)
+    if "project_id" in data:
+        if data["project_id"] == "":
+            data["project_id"] = None
+        elif not db.get_project(data["project_id"]):
+            raise _404("Project not found")
+    out = db.update_conversation(cid, data)
     if not out:
         raise _404("Conversation not found")
     return out
@@ -229,9 +328,20 @@ def delete_conversation(cid: str) -> dict[str, bool]:
     return {"ok": True}
 
 
+def _check_summary(cid: str, edited_id: str | None = None) -> None:
+    """Forget the summary if a message it covers was edited or deleted (it is rebuilt on the next send)."""
+    conv = db.get_conversation(cid)
+    if not conv or not conv.get("summary_upto"):
+        return
+    done, _recent, valid = ctxm.split_history(conv, db.list_messages(cid))
+    if not valid or (edited_id and any(m["id"] == edited_id for m in done)):
+        db.set_summary(cid, "", "")
+
+
 @app.delete("/api/conversations/{cid}/messages/{mid}")
 def delete_messages_from(cid: str, mid: str) -> dict[str, Any]:
     db.delete_messages_from(cid, mid)
+    _check_summary(cid)
     return {"messages": db.list_messages(cid)}
 
 
@@ -245,6 +355,7 @@ def edit_message(cid: str, mid: str, m: MessageEdit) -> dict[str, Any]:
     if not msg or msg["conversation_id"] != cid:
         raise _404("Message not found")
     db.update_message(mid, m.content)
+    _check_summary(cid, mid)
     return {"messages": db.list_messages(cid)}
 
 
@@ -255,12 +366,13 @@ class ChatIn(BaseModel):
 
 
 def _approx_tokens(text: str) -> int:
-    return len(text) // 3 + 4
+    return ctxm.approx_tokens(text)
 
 
-def build_prompt(conv: dict[str, Any], history: list[dict[str, Any]], ctx: int, reserve: int) -> list[dict[str, str]]:
+def build_prompt(conv: dict[str, Any], history: list[dict[str, Any]], ctx: int, reserve: int,
+                 system: str | None = None) -> list[dict[str, str]]:
     """System prompt + as much recent history as fits in the model's context window."""
-    system = (conv.get("system_prompt") or "").strip()
+    system = (conv.get("system_prompt") or "" if system is None else system).strip()
     budget = max(ctx - reserve - _approx_tokens(system), 256)
     picked: list[dict[str, str]] = []
     used = 0
@@ -281,6 +393,106 @@ def build_prompt(conv: dict[str, Any], history: list[dict[str, Any]], ctx: int, 
 
 def _sse(obj: dict[str, Any]) -> str:
     return f"data: {json.dumps(obj)}\n\n"
+
+
+def _gen(conv: dict[str, Any]) -> dict[str, Any]:
+    gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {}), **(conv["settings"].get("generation") or {})}
+    gen["think"] = _think(conv)
+    return gen
+
+
+def _think(conv: dict[str, Any]) -> bool:
+    """'Think first' switch per chat. Default: off for Storyteller chats (faster scenes), on for everything else."""
+    v = conv["settings"].get("think")
+    if isinstance(v, bool):
+        return v
+    return _ai_name(conv) != "Storyteller"
+
+
+def _ctx_now() -> tuple[int, str]:
+    st = llm.manager.status()
+    if st["state"] == "ready" and st.get("ctx"):
+        return int(st["ctx"]), "loaded"
+    swapped = (swapper.swapped_out or {}).get("ctx")
+    if swapped:
+        return int(swapped), "resting"
+    return int(db.get_setting("default_ctx", 8192)), "default"
+
+
+def _ai_name(conv: dict[str, Any]) -> str:
+    c = db.get_character(conv["character_id"]) if conv.get("character_id") else None
+    return c["name"] if c else "Assistant"
+
+
+@app.get("/api/conversations/{cid}/context")
+def conversation_context(cid: str) -> dict[str, Any]:
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise _404("Conversation not found")
+    project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
+    ctx, source = _ctx_now()
+    gen = _gen(conv)
+    out = ctxm.usage(conv, project, db.list_messages(cid), ctx, int(gen.get("max_tokens") or 1024))
+    return {**out, "ctx_source": source, "auto_compact": bool(db.get_setting("auto_compact", True)),
+            "think": gen["think"]}
+
+
+async def _compact(conv: dict[str, Any], project: dict[str, Any] | None, history: list[dict[str, Any]],
+                   ctx: int, max_tokens: int, force: bool,
+                   on_progress: Any = None) -> int:
+    """Fold old messages into the summary. Returns how many messages were folded (0 = nothing to do)."""
+    fold = ctxm.plan_fold(conv, project, history, ctx, max_tokens, force)
+    if not fold:
+        return 0
+    done, _recent, _ = ctxm.split_history(conv, history)
+    old = conv.get("summary", "") if done else ""
+    summary = await ctxm.summarize(old, fold, ctx, llm.manager.chat_stream, _ai_name(conv), on_progress)
+    db.set_summary(conv["id"], summary, fold[-1]["id"])
+    conv["summary"], conv["summary_upto"] = summary, fold[-1]["id"]
+    return len([m for m in fold if m["role"] in ("user", "assistant")])
+
+
+@app.post("/api/conversations/{cid}/compact")
+async def compact_now(cid: str) -> dict[str, Any]:
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise _404("Conversation not found")
+    if llm.manager.status()["state"] != "ready":
+        raise llm.LoadError("Load a chat model first: it writes the summary.", code="not_loaded")
+    project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
+    ctx, _ = _ctx_now()
+    try:
+        n = await _compact(conv, project, db.list_messages(cid), ctx, int(_gen(conv).get("max_tokens") or 1024), True)
+    except RuntimeError as e:
+        raise HTTPException(502, str(e)) from e
+    return {"folded": n, **conversation_context(cid)}
+
+
+class SummaryIn(BaseModel):
+    summary: str = Field(..., max_length=200_000)
+
+
+@app.put("/api/conversations/{cid}/summary")
+def edit_summary(cid: str, s: SummaryIn) -> dict[str, Any]:
+    """Let the user fix the summary by hand (or clear it to rebuild it)."""
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise _404("Conversation not found")
+    db.set_summary(cid, s.summary.strip(), conv.get("summary_upto", "") if s.summary.strip() else "")
+    return conversation_context(cid)
+
+
+@app.post("/api/conversations/{cid}/summary-to-project")
+def summary_to_project(cid: str) -> dict[str, Any]:
+    """Save this chat's summary as a project note, so new chats in the project know what happened."""
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise _404("Conversation not found")
+    if not conv.get("project_id"):
+        raise HTTPException(400, "This chat isn't in a project.")
+    if not (conv.get("summary") or "").strip():
+        raise HTTPException(400, "This chat has no summary yet. Press \"Summarize now\" first.")
+    return db.add_note(conv["project_id"], f"Story so far: {conv['title']}", conv["summary"].strip())
 
 
 @app.post("/api/conversations/{cid}/chat")
@@ -314,11 +526,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         is_default_title = conv["title"] == "New chat" or conv["title"].startswith("Chat with ")
         if is_default_title and sum(1 for m in history if m["role"] == "user") == 1:
             db.update_conversation(cid, {"title": body.content.strip().splitlines()[0][:48]})
+    if conv.get("project_id"):
+        db.touch_project(conv["project_id"])
 
-    gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {}), **(conv["settings"].get("generation") or {})}
-    messages = build_prompt(conv, history, status["ctx"] or swap_ctx or 4096, int(gen.get("max_tokens") or 1024))
-    if cont_msg:
-        messages.append({"role": "user", "content": CONTINUE_PROMPT})
+    project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
+    gen = _gen(conv)
 
     async def stream() -> AsyncIterator[str]:
         content: list[str] = []
@@ -344,15 +556,36 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             msg = db.add_message(cid, "assistant", text, "".join(reasoning), status["model_name"] or "")
             return db.set_truncated(msg["id"], truncated) if truncated else msg
 
+        def step(sid: str, text: str, state: str = "active") -> str:
+            return _sse({"type": "step", "id": sid, "text": text, "state": state})
+
         try:
             if user_msg:
                 yield _sse({"type": "user", "message": user_msg})
             if needs_swap:
                 name = (db.get_model((swapper.swapped_out or {}).get("model_id") or "") or {}).get("name", "")
-                yield _sse({"type": "status", "text": f"Swapping back to your chat model {name}…"})
+                yield step("swap", f"Swapping back to your chat model {name}".strip())
                 await swapper.ensure_chat(images_busy=images.manager.busy)
                 status.update(llm.manager.status())
-                yield _sse({"type": "status", "text": ""})
+                yield step("swap", "Chat model is back", "done")
+            ctx = status["ctx"] or swap_ctx or 4096
+            max_tokens = int(gen.get("max_tokens") or 1024)
+            done, recent, valid = ctxm.split_history(conv, history)
+            if not valid:  # the summary's last message is gone: start the summary again
+                db.set_summary(cid, "", "")
+                conv["summary"], conv["summary_upto"] = "", ""
+            if db.get_setting("auto_compact", True) and ctxm.plan_fold(conv, project, history, ctx, max_tokens):
+                yield step("compact", "Summarizing older messages to free up memory")
+                try:
+                    n = await _compact(conv, project, history, ctx, max_tokens, False)
+                    yield step("compact", f"Summarized {n} older messages", "done")
+                except Exception as e:  # noqa: BLE001 - fall back to leaving the oldest messages out
+                    yield step("compact", f"Couldn't summarize ({e}); leaving the oldest messages out instead", "error")
+            done, recent, _ = ctxm.split_history(conv, history)
+            system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "")
+            messages = build_prompt(conv, recent, ctx, ctxm.reply_reserve(max_tokens, ctx), system)
+            if cont_msg:
+                messages.append({"role": "user", "content": CONTINUE_PROMPT})
             async for ev in llm.manager.chat_stream(messages, gen):
                 if ev["type"] == "content":
                     content.append(ev["text"])

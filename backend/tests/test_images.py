@@ -224,7 +224,7 @@ def test_auto_swap_chat_and_images(client, monkeypatch):
     conv = client.post("/api/conversations", json={}).json()
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "hello again"})
     events = [json.loads(line[5:]) for line in r.text.splitlines() if line.startswith("data:")]
-    assert any(e["type"] == "status" and "Swapping back" in e.get("text", "") for e in events)
+    assert any(e["type"] == "step" and "Swapping back" in e.get("text", "") for e in events)
     assert events[-1]["type"] == "done", events
     s = client.get("/api/system").json()
     assert s["llm"]["state"] == "ready" and s["chat_swapped_out"] is None and s["image"]["state"] == "off"

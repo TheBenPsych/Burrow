@@ -69,6 +69,30 @@ CREATE TABLE IF NOT EXISTS images (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_images_created ON images(created_at);
+CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '📁',
+    description TEXT NOT NULL DEFAULT '',
+    instructions TEXT NOT NULL DEFAULT '',
+    character_id TEXT,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS project_notes (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notes_project ON project_notes(project_id, created_at);
+CREATE TABLE IF NOT EXISTS project_characters (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+    PRIMARY KEY (project_id, character_id)
+);
 """
 
 DEFAULT_CHARACTERS = [
@@ -120,6 +144,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(models)")}
     if "meta" not in cols:
         conn.execute("ALTER TABLE models ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(conversations)")}
+    if "project_id" not in cols:  # chats can live inside a project (no foreign key: old tables can't add one)
+        conn.execute("ALTER TABLE conversations ADD COLUMN project_id TEXT")
+    if "summary" not in cols:  # running summary of older messages (auto-compaction)
+        conn.execute("ALTER TABLE conversations ADD COLUMN summary TEXT NOT NULL DEFAULT ''")
+    if "summary_upto" not in cols:  # id of the last message folded into the summary
+        conn.execute("ALTER TABLE conversations ADD COLUMN summary_upto TEXT NOT NULL DEFAULT ''")
 
 
 def close() -> None:
@@ -192,6 +223,8 @@ def update_character(cid: str, c: dict[str, Any]) -> dict[str, Any] | None:
 def delete_character(cid: str) -> None:
     with tx() as conn:
         conn.execute("UPDATE conversations SET character_id = NULL WHERE character_id = ?", (cid,))
+        conn.execute("UPDATE projects SET character_id = NULL WHERE character_id = ?", (cid,))
+        conn.execute("DELETE FROM project_characters WHERE character_id = ?", (cid,))
         conn.execute("DELETE FROM characters WHERE id = ?", (cid,))
 
 
@@ -205,9 +238,13 @@ def _conv(r: sqlite3.Row | None) -> dict[str, Any] | None:
     return d
 
 
-def list_conversations() -> list[dict[str, Any]]:
+def list_conversations(project_id: str | None = None) -> list[dict[str, Any]]:
     with tx() as conn:
-        rows = conn.execute("SELECT * FROM conversations ORDER BY updated_at DESC").fetchall()
+        if project_id:
+            rows = conn.execute("SELECT * FROM conversations WHERE project_id = ? ORDER BY updated_at DESC",
+                                (project_id,)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM conversations ORDER BY updated_at DESC").fetchall()
         return [_conv(r) for r in rows]  # type: ignore[misc]
 
 
@@ -217,14 +254,14 @@ def get_conversation(cid: str) -> dict[str, Any] | None:
 
 
 def create_conversation(title: str, character_id: str | None, system_prompt: str,
-                        greeting: str = "") -> dict[str, Any]:
+                        greeting: str = "", project_id: str | None = None) -> dict[str, Any]:
     cid = new_id()
     now = time.time()
     with tx() as conn:
         conn.execute(
-            "INSERT INTO conversations (id, title, character_id, system_prompt, settings, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, '{}', ?, ?)",
-            (cid, title, character_id, system_prompt, now, now),
+            "INSERT INTO conversations (id, title, character_id, system_prompt, settings, created_at, updated_at,"
+            " project_id) VALUES (?, ?, ?, ?, '{}', ?, ?, ?)",
+            (cid, title, character_id, system_prompt, now, now, project_id),
         )
         if greeting:
             conn.execute(
@@ -236,7 +273,7 @@ def create_conversation(title: str, character_id: str | None, system_prompt: str
 
 def update_conversation(cid: str, data: dict[str, Any]) -> dict[str, Any] | None:
     fields: dict[str, Any] = {}
-    for k in ("title", "system_prompt", "character_id"):
+    for k in ("title", "system_prompt", "character_id", "project_id", "summary", "summary_upto"):
         if k in data:
             fields[k] = data[k]
     if "settings" in data:
@@ -257,6 +294,123 @@ def touch_conversation(cid: str) -> None:
 def delete_conversation(cid: str) -> None:
     with tx() as conn:
         conn.execute("DELETE FROM conversations WHERE id = ?", (cid,))
+
+
+def set_summary(cid: str, summary: str, upto: str) -> None:
+    """Save the running summary without bumping the chat to the top of Recents."""
+    with tx() as conn:
+        conn.execute("UPDATE conversations SET summary = ?, summary_upto = ? WHERE id = ?", (summary, upto, cid))
+
+
+# ---------- projects ----------
+
+def _project(conn: sqlite3.Connection, r: sqlite3.Row | None) -> dict[str, Any] | None:
+    if r is None:
+        return None
+    d = dict(r)
+    d["character_ids"] = [x[0] for x in conn.execute(
+        "SELECT pc.character_id FROM project_characters pc JOIN characters c ON c.id = pc.character_id"
+        " WHERE pc.project_id = ? ORDER BY c.created_at", (d["id"],))]
+    d["notes"] = [dict(n, enabled=bool(n["enabled"])) for n in conn.execute(
+        "SELECT * FROM project_notes WHERE project_id = ? ORDER BY created_at, rowid", (d["id"],))]
+    d["chat_count"] = conn.execute("SELECT COUNT(*) FROM conversations WHERE project_id = ?", (d["id"],)).fetchone()[0]
+    return d
+
+
+def list_projects() -> list[dict[str, Any]]:
+    with tx() as conn:
+        rows = conn.execute("SELECT * FROM projects ORDER BY updated_at DESC").fetchall()
+        return [_project(conn, r) for r in rows]  # type: ignore[misc]
+
+
+def get_project(pid: str) -> dict[str, Any] | None:
+    with tx() as conn:
+        return _project(conn, conn.execute("SELECT * FROM projects WHERE id = ?", (pid,)).fetchone())
+
+
+def _set_cast(conn: sqlite3.Connection, pid: str, character_ids: list[str]) -> None:
+    conn.execute("DELETE FROM project_characters WHERE project_id = ?", (pid,))
+    for cid in dict.fromkeys(character_ids):
+        if conn.execute("SELECT 1 FROM characters WHERE id = ?", (cid,)).fetchone():
+            conn.execute("INSERT INTO project_characters (project_id, character_id) VALUES (?, ?)", (pid, cid))
+
+
+PROJECT_FIELDS = ("name", "icon", "description", "instructions", "character_id")
+
+
+def create_project(p: dict[str, Any]) -> dict[str, Any]:
+    pid = new_id()
+    now = time.time()
+    with tx() as conn:
+        conn.execute(
+            "INSERT INTO projects (id, name, icon, description, instructions, character_id, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (pid, p.get("name") or "New project", p.get("icon") or "📁", p.get("description", ""),
+             p.get("instructions", ""), p.get("character_id"), now, now),
+        )
+        _set_cast(conn, pid, p.get("character_ids") or [])
+    return get_project(pid)  # type: ignore[return-value]
+
+
+def update_project(pid: str, p: dict[str, Any]) -> dict[str, Any] | None:
+    fields = {k: p[k] for k in PROJECT_FIELDS if k in p}
+    with tx() as conn:
+        if fields:
+            fields["updated_at"] = time.time()
+            sets = ", ".join(f"{k} = ?" for k in fields)
+            conn.execute(f"UPDATE projects SET {sets} WHERE id = ?", (*fields.values(), pid))
+        if "character_ids" in p:
+            _set_cast(conn, pid, p["character_ids"] or [])
+    return get_project(pid)
+
+
+def touch_project(pid: str) -> None:
+    with tx() as conn:
+        conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (time.time(), pid))
+
+
+def delete_project(pid: str, delete_chats: bool = False) -> None:
+    with tx() as conn:
+        if delete_chats:
+            conn.execute("DELETE FROM conversations WHERE project_id = ?", (pid,))
+        else:  # keep the chats: they move back to the plain chat list
+            conn.execute("UPDATE conversations SET project_id = NULL WHERE project_id = ?", (pid,))
+        conn.execute("DELETE FROM projects WHERE id = ?", (pid,))
+
+
+def add_note(pid: str, title: str, content: str, enabled: bool = True) -> dict[str, Any]:
+    nid = new_id()
+    with tx() as conn:
+        conn.execute(
+            "INSERT INTO project_notes (id, project_id, title, content, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (nid, pid, title, content, int(enabled), time.time()),
+        )
+        conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (time.time(), pid))
+        r = conn.execute("SELECT * FROM project_notes WHERE id = ?", (nid,)).fetchone()
+        return dict(r, enabled=bool(r["enabled"]))
+
+
+def update_note(nid: str, data: dict[str, Any]) -> dict[str, Any] | None:
+    fields = {k: data[k] for k in ("title", "content") if k in data}
+    if "enabled" in data:
+        fields["enabled"] = int(bool(data["enabled"]))
+    with tx() as conn:
+        if fields:
+            sets = ", ".join(f"{k} = ?" for k in fields)
+            conn.execute(f"UPDATE project_notes SET {sets} WHERE id = ?", (*fields.values(), nid))
+        r = conn.execute("SELECT * FROM project_notes WHERE id = ?", (nid,)).fetchone()
+        return dict(r, enabled=bool(r["enabled"])) if r else None
+
+
+def get_note(nid: str) -> dict[str, Any] | None:
+    with tx() as conn:
+        r = conn.execute("SELECT * FROM project_notes WHERE id = ?", (nid,)).fetchone()
+        return dict(r, enabled=bool(r["enabled"])) if r else None
+
+
+def delete_note(nid: str) -> None:
+    with tx() as conn:
+        conn.execute("DELETE FROM project_notes WHERE id = ?", (nid,))
 
 
 # ---------- messages ----------
