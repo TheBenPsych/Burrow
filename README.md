@@ -38,7 +38,8 @@
 - 🛡️ **Freeze protection**: only one chat model is loaded at a time, Burrow refuses to load anything that would overfill
   your graphics card, and it always keeps 1.5 GB of VRAM free for Windows.
 - 🎨 **Pictures**: text-to-image and "start from a picture", with SDXL, Pony, Illustrious, NoobAI, SD 1.5, Flux.1,
-  Chroma and Z-Image models. Simple controls up front, an **Advanced** drawer for the rest, live progress and a gallery.
+  Chroma and Z-Image models. Simple controls up front, an **Advanced** drawer for the rest, live progress and a gallery
+  (press **Select** to delete, favorite, save or tag many pictures at once).
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.
   Write in plain words and Burrow turns it into a prompt your image model understands. Pictures in the queue show
   the time left.

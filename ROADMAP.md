@@ -8,7 +8,7 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 1 | App shell, chat with history and characters, model download manager, basic freeze protection, one-click updates and shut down | ✅ Done (v0.2.0) |
 | 2 | Image generation (SDXL / Illustrious / Flux / Chroma / Z-Image), image-to-image, LoRA stacks, Civitai + Hugging Face downloads, Anime style, character looks, model update alerts, **basic automatic swapping** (pulled in early from Stage 3) | ✅ Done (v0.3.0) |
 | 3 | Full VRAM manager: smarter swapping (faster swap-back, keep both when they fit, queue-aware), RAM checks, per-model memory history | 🚧 In progress (fast swaps + RAM checks in v0.5.2; chat models fit themselves with 8-bit memory / smaller context in v0.6.1) |
-| 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | 🚧 In progress (pictures in any chat, Draw this and saved looks in v0.6.0; looks remembered per chat for AI-made characters in v0.6.3) |
+| 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | 🚧 In progress (pictures in any chat, Draw this and saved looks in v0.6.0; looks remembered per chat for AI-made characters in v0.6.4) |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
 | 6 | Simple LoRA training tab for consistent characters | Planned |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9) | Planned |
@@ -53,7 +53,7 @@ Ben approved a list of 24 improvements on 2026-11-29. They ship in small batches
 | 3 | Lore book: notes that are only sent to the AI when their keywords come up (card lore imports into it) | ✅ v0.5.4 |
 | 4 | Chapters inside a project, with recaps | ✅ v0.5.4 |
 | 5 | Group scenes with several characters | ✅ v0.5.4 |
-| 8 | Gallery filtered by character and by words, "use these settings again" | ✅ v0.5.5 |
+| 8 | Gallery filtered by character and by words, "use these settings again" | ✅ v0.5.5 (pick many at once to delete, favorite, save or tag: v0.6.3) |
 | 9 | One-click fixes: repaint an area, upscale, face / hand fix | ✅ v0.5.5 (face and hand fixes are "paint over it and redraw"; fully automatic face detection needs an extra engine add-on, later) |
 | 10 | Plain English → prompt helper (tags or sentences, to suit the model) | ✅ v0.5.5 |
 | 11 | "More like this" and small-change variations | ✅ v0.5.5. Pose from a photo needs ControlNet models and an engine add-on: later |
