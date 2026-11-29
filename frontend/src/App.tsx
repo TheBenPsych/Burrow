@@ -24,6 +24,11 @@ export function App() {
   const [phase, setPhase] = useState<"running" | "updating" | "off">("running");
   const [updateFail, setUpdateFail] = useState("");
 
+  // If the page was reloaded in the middle of an update, go back to the progress screen.
+  useEffect(() => {
+    api.updateStatus().then((u) => { if (u.state === "running" && u.quiet_s < 900) setPhase("updating"); }).catch(() => {});
+  }, []);
+
   const checkUpdate = useCallback(() => api.checkUpdate().then((u) => { setUpdate(u); return u; }), []);
   useEffect(() => {
     checkUpdate().catch(() => {});
@@ -137,7 +142,7 @@ export function App() {
       {dialog === "update" && update && <UpdateDialog info={update} onClose={() => setDialog(null)}
         onStarted={() => { setDialog(null); setUpdateFail(""); setPhase("updating"); }} />}
       {dialog === "shutdown" && <ShutdownDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); setPhase("off"); }} />}
-      {phase === "updating" && sys && <Updating from={sys.version}
+      {phase === "updating" && sys && <Updating from={sys.version} minutes={update?.minutes}
         onFailed={(log) => { setUpdateFail(log); setPhase("running"); window.location.hash = "/settings"; }} />}
       {phase === "off" && <Goodbye />}
     </div>
