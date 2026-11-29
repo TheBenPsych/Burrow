@@ -8,6 +8,7 @@ import binascii
 import json
 import re
 import shutil
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -19,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import backup, backupfolder, busy, cards, cleanup, diag, image_tools, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, busy, cards, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -37,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     reapply = asyncio.create_task(phone.on_start())
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
+    threading.Thread(target=known.warm, name="known-tags", daemon=True).start()  # the character tag list (~1 s)
     yield
     reapply.cancel()
     warm.preloader.cancel(wait=0)
@@ -63,6 +65,7 @@ app.include_router(voice.router)
 app.include_router(pictures.router)
 app.include_router(training.router)
 app.include_router(busy.router)
+app.include_router(known.router)
 app.middleware("http")(lock.middleware)
 
 

@@ -33,6 +33,10 @@ backend/burrow/      FastAPI app (Python 3.12)
   training.py        LoRA training (Stage 6): practice pictures from a character's locked look, picking, captions from
                      the tags Burrow drew them with, kohya-ss sd-scripts (sdxl_train_network.py) as a child process with
                      progress parsed from its tqdm bar, cancel, RAM watchdog; result attached as characters.trained
+  known.py           known characters: bundled Danbooru tag list (assets/danbooru_tags.csv.gz, filtered from
+                     DominikDoom/a1111-sd-webui-tagcomplete, MIT): /api/tags/search autocomplete, find_in_text (names
+                     in a message -> exact tag, used by pictures / prompt helper / character maker), escape() for
+                     ComfyUI brackets, change_wins() (asked-for clothes beat a character's usual outfit)
   hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),

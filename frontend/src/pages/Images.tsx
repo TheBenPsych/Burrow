@@ -1,3 +1,4 @@
+import { KnownNote, TagBox } from "../components/TagBox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB,
@@ -325,8 +326,10 @@ export function ImagesPage({ sys, refreshSys, go }: {
           </div>
 
           <label className="field"><span>Describe the picture</span>
-            <textarea rows={4} value={p.prompt} onChange={(e) => setP({ ...p, prompt: e.target.value })}
+            <TagBox rows={4} value={p.prompt} onChange={(v) => setP({ ...p, prompt: v })}
+              on={!!style?.adult_only || model?.family === "sdxl" || model?.family === "sd15"}
               placeholder={style?.example || "A cozy fox reading in a candle-lit library, detailed, warm light"} /></label>
+          {(!!style?.adult_only || model?.family === "sdxl") && <KnownNote text={p.prompt} />}
           <div className="row wrap" style={{ marginTop: -8, marginBottom: 12, gap: 6 }}>
             <button className="btn small" disabled={helperBusy || p.prompt.trim().length < 2} onClick={helpWrite}
               title="Write what you want in plain words, then press this: the chat model turns it into a prompt this image model understands">

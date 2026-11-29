@@ -155,6 +155,8 @@ Burrow's **Settings → Civitai API key**.
 | Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
 | Make a character's face the same every time (best) | Lock their look first, then sidebar → **LoRA training** → pick them → **Make 24 practice pictures** → click the bad ones to leave them out → **Start training** (about 45 minutes; chat and pictures wait meanwhile) |
+| Picture a character from an anime, manga or game | Just name them with the series in a chat ("show Albedo from Overlord"). For a lasting character: Characters → **New character** → type their name under **From an anime, manga or game?** → click them. A green dot means anime models know them well; a red one means get a LoRA from Civitai |
+| Find the right tag while typing a picture | On Images (anime models), start typing in **Describe the picture**: pick a suggestion with the arrow keys and Enter |
 | Make a character from one sentence | Characters → **New character** → type your idea → **Write it for me** → **Save** |
 | Use a character card from the internet | Characters → **Import card** → pick the .png or .json file |
 | Start the next chapter of a story | In a project chat, click **Next chapter** at the top |
@@ -166,7 +168,7 @@ Burrow's **Settings → Civitai API key**.
 | Fix a face, hands or anything in a picture | Click the picture → **Fix an area** → paint over it → **Redraw painted area** |
 | Make a picture bigger and sharper | Click the picture → **Upscale 2×** |
 | Not sure how to describe a picture | Write it in plain words → **✨ Turn into a prompt** |
-| Want a list of things to avoid (blurry, extra fingers…) | Press **Suggest** under "Things to avoid". It stays empty unless you do |
+| Want a list of things to avoid (blurry, extra fingers…) | Press **Suggest** under "Things to avoid". It stays empty unless you do (one exception: when you ask for other clothes, a character's usual outfit pieces are added there so they don't come back) |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
 | Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks). It rebuilds from the newest version on GitHub |

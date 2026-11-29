@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.7.7] – 2026-11-29 · A backup folder that works in every browser
+## [0.7.8] – 2026-11-29 · A backup folder that works in every browser
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
 
@@ -19,6 +19,33 @@ This update takes about 2 to 4 minutes. Your chats, pictures, characters and tra
 
 ### Bug fixes
 - In Settings → Backup and restore, the two tick boxes were squeezed onto one line. Each has its own line now.
+
+## [0.7.7] – 2026-11-29 · Known characters drawn by their real tag
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Characters from anime, manga and games come out right.** Anime models know thousands of characters, but only by
+  their exact tag, like `albedo (overlord)`. Burrow now has a list of about 40,000 of them. When you name one in a
+  chat ("show Albedo from Overlord"), the chat model is told the exact tag, and if it still describes her in its own
+  words, Burrow adds the tag for it. The tag is also saved in the look Burrow remembers, so every later picture of
+  her uses it too. **Turn into a prompt** and **Write it for me** do the same.
+- **Find a known character** when making a character: type a name under **From an anime, manga or game?** and click
+  them. Their tag goes at the start of **Appearance for pictures**, and a coloured dot shows how well anime models
+  know them (green: well, yellow: maybe, red: get a LoRA from Civitai for this one).
+- **Tag suggestions while you type** on the Images page (anime models) and in a character's appearance: real tags,
+  most used first. Arrow keys and Enter (or a click) to pick one.
+
+### Changes
+- **Asking for other clothes now works with known characters.** A character tag pulls in their usual outfit so
+  strongly that "nude" or "red dress" was mostly ignored. Now the clothes you ask for go first and a little stronger,
+  the usual outfit is left out of the look, and its pieces go into "Things to avoid" for that picture (only when
+  you asked for other clothes; otherwise "Things to avoid" stays exactly as you left it). The adults-only words stay.
+
+### Bug fixes
+- Character tags with brackets, like `albedo (overlord)`, are now sent to the image model the way it learned them.
+  Before, the brackets were read as "make this word stronger" and dropped.
+- Training captions no longer cut the closing bracket off a tag like `albedo (overlord)`.
 
 ## [0.7.6] – 2026-11-29 · Backups keep your trained looks, in a folder you choose
 

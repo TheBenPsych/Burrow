@@ -25,6 +25,9 @@ export type LastSwap = { to: "chat" | "image"; seconds: number; warm: boolean; a
   steps: { text: string; seconds: number }[] };
 export type LookRecipe = { model_id?: string; style?: string; negative?: string; seed?: number; width?: number;
   height?: number; loras?: { id: string; strength: number }[]; image_id?: string; locked_at?: number };
+export type KnownHow = "well" | "probably" | "maybe" | "unlikely";
+export type TagHit = { tag: string; kind: "general" | "series" | "character" | "meta"; count: number; alias?: string; how?: KnownHow };
+export type KnownChar = { tag: string; count: number; how: KnownHow };
 export type Character = { id: string; name: string; avatar: string; description: string;
   system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string; wardrobe?: Wardrobe;
   voice?: { id?: string; speed?: number }; trained?: Trained };
@@ -232,6 +235,9 @@ export const api = {
   createCharacter: (c: Omit<Character, "id">) => req<Character>("POST", "/api/characters", c),
   updateCharacter: (id: string, c: Omit<Character, "id">) => req<Character>("PUT", `/api/characters/${id}`, c),
   deleteCharacter: (id: string) => req("DELETE", `/api/characters/${id}`),
+  searchTags: (q: string, kind?: "character" | "series" | "general") =>
+    req<TagHit[]>("GET", `/api/tags/search?q=${encodeURIComponent(q)}${kind ? `&kind=${kind}` : ""}`),
+  checkTags: (text: string) => req<{ tags: KnownChar[]; named: (KnownChar & { name: string })[] }>("GET", `/api/tags/check?text=${encodeURIComponent(text.slice(0, 3000))}`),
   generateCharacter: (idea: string) => req<CharacterDraft>("POST", "/api/characters/generate", { idea }),
   importCharacter: (filename: string, data: string) =>
     req<Character & { lore: { title: string; keys: string[]; content: string }[] }>("POST", "/api/characters/import", { filename, data }),
