@@ -327,6 +327,27 @@ def test_image_engine_vram_is_read_from_the_graphics_card(client, monkeypatch):
     client.portal.call(go)
 
 
+def test_prepare_starts_the_engine_ahead_of_the_first_picture(client, monkeypatch):
+    """A chat with pictures on asks for this when it opens: the engine starts in the background if there's room."""
+    import time
+    from burrow import comfy, gpu
+    client.portal.call(comfy.manager.stop)
+    assert client.post("/api/images/prepare", json={}).json()["engine"] == "skipped"  # can't read the GPU: don't
+    free = {"mb": 3000}
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "total_mb": 24576,
+                                                        "used_mb": 24576 - free["mb"], "free_mb": free["mb"]})
+    assert client.post("/api/images/prepare", json={}).json()["engine"] == "skipped"  # no room beside chat
+    assert client.get("/api/system").json()["image"]["state"] == "off"
+    free["mb"] = 20000
+    assert client.post("/api/images/prepare", json={}).json()["engine"] == "starting"
+    for _ in range(100):
+        if client.get("/api/system").json()["image"]["state"] == "ready":
+            break
+        time.sleep(0.1)
+    assert client.post("/api/images/prepare", json={}).json()["engine"] == "running"
+    client.portal.call(comfy.manager.stop)
+
+
 def test_preloader_reads_part_of_a_model_that_is_too_big(monkeypatch, tmp_path):
     from burrow import warm
     f = tmp_path / "big.gguf"
