@@ -103,3 +103,9 @@ def test_touch_up_runs_in_the_same_job_and_keeps_the_first_drawing(client, monke
     wait_job(client, client.post("/api/images/jobs", json={"model_id": mid, "prompt": "1girl, beach"}).json()["id"])
     assert seen == []
     client.put("/api/settings", json={"face_fix": True})
+
+
+def test_the_anime_face_cascade_ships_with_burrow():
+    import cv2
+    from burrow import faces
+    assert faces.ANIME_CASCADE.exists() and not cv2.CascadeClassifier(str(faces.ANIME_CASCADE)).empty()

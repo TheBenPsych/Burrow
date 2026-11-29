@@ -8,7 +8,7 @@ Two detectors:
 1. A small YOLOv8 face model made for drawn and anime faces (deepghs/anime_face_detection on Hugging Face), run with
    onnxruntime. It is downloaded once (about 40 MB) into models/tools. This is the accurate one.
 2. Until that file is there (or if the download fails): OpenCV's classic cascades, including the anime-face cascade
-   in data/lbpcascade_animeface.xml. They make mistakes on their own (flowers, buttons), so a face only counts when
+   in assets/lbpcascade_animeface.xml. They make mistakes on their own (flowers, buttons), so a face only counts when
    two of them agree on it.
 
 Everything here fails soft: any error means "no faces found" and the picture is kept as it was drawn.
@@ -31,7 +31,7 @@ REPO = "deepghs/anime_face_detection"
 MODEL = "face_detect_v1.4_s"
 TOOLS_DIR = config.MODELS_DIR / "tools"
 MODEL_FILE = TOOLS_DIR / f"{MODEL}.onnx"
-ANIME_CASCADE = Path(__file__).parent / "data" / "lbpcascade_animeface.xml"
+ANIME_CASCADE = Path(__file__).parent / "assets" / "lbpcascade_animeface.xml"
 
 SMALL = 0.17  # a face shorter than this share of the picture's long side gets a touch-up
 TINY = 24  # pixels: smaller than this there is nothing to work from
