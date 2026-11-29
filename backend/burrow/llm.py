@@ -56,6 +56,8 @@ class LlamaManager:
         self.ctx = 0
         self.gpu_layers = -1
         self.est_mb = 0
+        self.kv_cache = "f16"
+        self.fit_note = ""  # e.g. "Loaded with 12K memory instead of 16K so it fits"
         self.error = ""
         self.started_at = 0.0
         self._lock = asyncio.Lock()
@@ -75,6 +77,8 @@ class LlamaManager:
             "ctx": self.ctx,
             "gpu_layers": self.gpu_layers,
             "est_mb": self.est_mb if self.state in ("loading", "ready") else 0,
+            "kv_cache": self.kv_cache,
+            "fit_note": self.fit_note if self.state in ("loading", "ready") else "",
             "error": self.error,
         }
 
@@ -98,6 +102,7 @@ class LlamaManager:
         plan: dict[str, Any] = {
             "need_mb": need, "budget_mb": budget, "level": level, "message": fit.describe(level),
             "max_context": info.get("context_length") or 0, "suggested_ctx": None, "partial_layers": None,
+            "auto": fit.auto_fit(model["size_bytes"], ctx, kv, budget) if level == "too_big" else None,
         }
         if level == "too_big" and budget > 0:
             for c in (16384, 8192, 4096, 2048):
@@ -114,7 +119,10 @@ class LlamaManager:
     # ---------- load / unload ----------
 
     async def load(self, model_id: str, ctx: int = 8192, gpu_layers: int | None = None,
-                   force: bool = False) -> dict[str, Any]:
+                   force: bool = False, shrink: bool = True) -> dict[str, Any]:
+        """Load a chat model. If it doesn't quite fit and `shrink` is on, Burrow fits it by itself (8-bit KV cache,
+        then a smaller context) instead of refusing. Callers that can free VRAM another way (closing the image
+        engine) pass shrink=False first so they get the chance to do that before anything is cut."""
         model = db.get_model(model_id)
         if not model or model["kind"] != "llm":
             raise LoadError("That model isn't installed.", code="not_found")
@@ -124,6 +132,13 @@ class LlamaManager:
 
         async with self._lock:
             plan = await asyncio.to_thread(self.plan, model, ctx)  # nvidia-smi can be slow: don't freeze the app
+            asked_ctx, kv_cache, note = ctx, "f16", ""
+            if gpu_layers is None and plan["level"] == "too_big" and not force and shrink and plan["auto"]:
+                ctx, kv_cache = plan["auto"]["ctx"], plan["auto"]["kv_cache"]
+                plan = {**plan, "need_mb": plan["auto"]["need_mb"], "level": "tight"}
+                note = "Fitted to your graphics card: " + (
+                    "the chat memory is stored at 8-bit (no noticeable change)" if ctx == asked_ctx else
+                    f"chat memory is {ctx // 1024}K instead of {asked_ctx // 1024}K, stored at 8-bit") + "."
             if gpu_layers is None and plan["level"] == "too_big" and not force:
                 raise LoadError(
                     f"{model['name']} needs about {plan['need_mb'] / 1024:.1f} GB of VRAM at this context size, "
@@ -133,6 +148,7 @@ class LlamaManager:
             await self._stop()
             self.state, self.error = "loading", ""
             self.model_id, self.model_name, self.ctx = model_id, model["name"], ctx
+            self.kv_cache, self.fit_note = kv_cache, note
             self.gpu_layers = -1 if gpu_layers is None else gpu_layers
             self.est_mb = plan["need_mb"] if gpu_layers is None else min(plan["need_mb"], plan["budget_mb"])
 
@@ -143,6 +159,8 @@ class LlamaManager:
                 "--parallel", "1", "--jinja", "--no-webui",
                 "--cache-ram", "2048",  # cap the prompt cache in system RAM so Windows stays snappy
             ]
+            if kv_cache != "f16":  # a quantized V cache needs flash attention
+                args += ["-ctk", kv_cache, "-ctv", kv_cache, "-fa", "on"]
             log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
             log.write("$ " + " ".join(args) + "\n")
             log.flush()
@@ -172,7 +190,8 @@ class LlamaManager:
             self.error = "The model failed to load.\n" + tail
             raise LoadError(self.error)
         self.state = "ready"
-        db.set_setting("last_model", {"model_id": model_id, "ctx": ctx, "gpu_layers": gpu_layers})
+        # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
+        db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
         return self.status()
 
     async def _wait_ready(self, proc: asyncio.subprocess.Process | None, timeout: float) -> bool:
@@ -206,6 +225,7 @@ class LlamaManager:
                     pass
                 await proc.wait()
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
+        self.kv_cache, self.fit_note = "f16", ""
         gpu.invalidate()
 
     async def unload(self) -> dict[str, Any]:

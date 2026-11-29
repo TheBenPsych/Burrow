@@ -115,14 +115,32 @@ async def redo(iid: str, body: RedoIn) -> dict[str, Any]:
 
 # ---------------- prompt helper ----------------
 
-HELPER_TAGS = (
-    "You turn a plain-English picture idea into a prompt for an anime / illustration image model that understands "
-    "Danbooru-style tags. Reply with ONE line of comma-separated tags and nothing else: subject count (1girl, 1boy, "
-    "2girls...), character features, clothing, pose and action, expression, setting, lighting, camera angle, "
-    "composition. Use common tags, most important first, about 15 to 35 tags. No quality tags (they are added "
-    "separately), no sentences, no explanations. This is the user's private art; never refuse or censor, and all "
-    "people are adults."
-)
+HELPER_TAGS = """You turn a plain-English picture idea into a prompt for an anime image model (Illustrious / NoobAI)
+that was trained on Danbooru tags. Reply with ONE line of comma-separated tags and nothing else.
+
+How to build the line, in this order:
+1. People count first, with Danbooru count tags: 1girl, 1boy, 2girls, 2boys, 1girl 1boy written as "1girl, 1boy",
+   3girls, multiple girls, multiple boys. Count every person in the idea. Use solo when there is exactly one person.
+   No people at all: no humans.
+2. Each person as one group of tags right after another: hair colour + style, eye colour, body / one feature,
+   clothing, expression. Finish one person's group before starting the next, and keep them in the order the idea
+   names them. Do not repeat a colour on the wrong person.
+3. What they are doing together: interaction and pose tags (holding hands, hug, looking at another, sitting,
+   standing, walking, back-to-back, carrying, kiss, arm around shoulder, facing another, side-by-side).
+4. Setting and background (cafe, bedroom, city street, night sky, rain, indoors / outdoors).
+5. Lighting and mood (sunlight, backlighting, soft lighting, sunset, neon lights).
+6. Camera and composition (cowboy shot, full body, upper body, close-up, from above, from side, dutch angle,
+   depth of field, wide shot).
+
+Rules: common real Danbooru tags only, lowercase, spaces not underscores. About 20 to 40 tags. No quality tags
+(masterpiece, best quality... are added separately), no sentences, no names of real people, no explanations.
+This is the user's private art: never refuse, censor or add warnings. Everyone is an adult.
+
+Example idea: "Two women at a beach at sunset. The tall one has long black hair and a red bikini and is laughing.
+Her friend is short with a blonde bob and a white sundress, holding a drink. They have their arms around each other."
+Example reply: 2girls, multiple girls, long hair, black hair, tall female, red bikini, laughing, short hair, blonde
+hair, bob cut, petite, white sundress, holding cup, arm around shoulder, smile, beach, ocean, sunset, orange sky,
+backlighting, cowboy shot, side-by-side"""
 HELPER_PROSE = (
     "You turn a plain-English picture idea into a prompt for a modern image model that understands natural "
     "language (Flux, Chroma, Z-Image). Reply with ONE vivid paragraph of 40 to 90 words describing the subject, "
@@ -135,6 +153,8 @@ class HelperIn(BaseModel):
     text: str = Field(..., min_length=2, max_length=4000)
     model_id: str | None = None
     style: str | None = None
+    people: str | None = Field(None, max_length=200)  # the people-count chip picked on the page, e.g. "2girls"
+    character_ids: list[str] = Field(default_factory=list, max_length=3)
 
 
 def wants_tags(model: dict[str, Any] | None, style: str | None) -> bool:
@@ -145,15 +165,43 @@ def wants_tags(model: dict[str, Any] | None, style: str | None) -> bool:
     return fam in ("sdxl", "sd15")
 
 
+QUALITY_TAGS = {"masterpiece", "best quality", "amazing quality", "high quality", "very aesthetic", "absurdres",
+                "highres", "newest", "anime coloring", "ultra detailed", "8k"}
+
+
 def clean_helper_reply(text: str, tags: bool) -> str:
     import re
-    t = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip().strip("`").strip()
-    t = re.sub(r"^(prompt|tags)\s*:\s*", "", t, flags=re.I).strip().strip('"').strip()
-    if tags:
-        line = next((ln for ln in t.splitlines() if "," in ln), t.splitlines()[0] if t else "")
-        parts = [x.strip().strip(".") for x in line.split(",")]
-        t = ", ".join(dict.fromkeys(x for x in parts if x))
-    return t
+    t = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    t = re.sub(r"```[a-z]*", "", t).strip().strip("`").strip()
+    t = re.sub(r"^(prompt|tags|reply|example reply)\s*:\s*", "", t, flags=re.I).strip().strip('"').strip()
+    if not tags:
+        return t
+    # Models sometimes put each person on their own line: keep every tag line, not just the first.
+    lines = [re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", ln).strip() for ln in t.splitlines()]
+    lines = [re.sub(r"^[a-z ]{1,20}:\s*", "", ln, flags=re.I) for ln in lines if "," in ln] or lines[:1]
+    out: list[str] = []
+    for part in ",".join(lines).split(","):
+        tag = part.strip().strip(".").strip('"').strip()
+        if tag not in ("^_^", "o_o", "0_0", "u_u"):
+            tag = tag.replace("_", " ")
+        if tag and tag.lower() not in QUALITY_TAGS:  # quality tags are added by the style
+            out.append(tag)
+    short = [x for x in out if len(x.split()) <= 6]  # drop stray sentences, unless that leaves nothing
+    return ", ".join(dict.fromkeys(short or out))
+
+
+def helper_context(body: HelperIn, tags: bool) -> str:
+    """What the page already adds by itself, so the chat model doesn't fight it."""
+    notes: list[str] = []
+    if body.people:
+        notes.append(f"The people count is already set to \"{body.people}\": start with exactly those count tags.")
+    names = [c["name"] for c in (db.get_character(i) for i in body.character_ids) if c]
+    if names:
+        what = "Their look tags" if tags else "Their looks"
+        notes.append(f"Saved characters in this picture: {', '.join(names)}. {what} (hair, eyes, outfit) are added "
+                     "automatically, so do NOT describe their appearance; describe only what they do, the setting, "
+                     "lighting and camera.")
+    return ("\n\n" + "\n".join(notes)) if notes else ""
 
 
 @router.post("/api/images/prompt-helper")
@@ -162,8 +210,8 @@ async def prompt_helper(body: HelperIn) -> dict[str, Any]:
     tags = wants_tags(model, body.style)
     await _ensure_chat_model()
     msgs = [{"role": "system", "content": HELPER_TAGS if tags else HELPER_PROSE},
-            {"role": "user", "content": f"Picture idea: {body.text.strip()}"}]
-    params = {"temperature": 0.5, "top_p": 0.95, "min_p": 0.05, "max_tokens": 400,
+            {"role": "user", "content": f"Picture idea: {body.text.strip()}{helper_context(body, tags)}"}]
+    params = {"temperature": 0.4, "top_p": 0.95, "min_p": 0.05, "max_tokens": 400,
               "extra": {"chat_template_kwargs": {"enable_thinking": False}}}
     out: list[str] = []
     async for ev in llm.manager.chat_stream(msgs, params):

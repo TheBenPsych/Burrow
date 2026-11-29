@@ -219,7 +219,8 @@ class Swapper:
                 await self.free_image_engine(tell, want.get("gpu_layers"))
                 tell(f"Loading chat model {model['name']}…")
                 try:
-                    await llm.manager.load(model["id"], want.get("ctx") or 8192, want.get("gpu_layers"))
+                    await llm.manager.load(model["id"], want.get("ctx") or 8192, want.get("gpu_layers"),
+                                           shrink=not comfy.manager.running())
                 except llm.LoadError as e:
                     # The parked image engine still holds a little VRAM; if that's what stops chat, close it fully.
                     if e.code != "too_big" or not comfy.manager.running():
@@ -238,8 +239,10 @@ class Swapper:
         """Loading a chat model by hand: if pictures are taking the space, free them first."""
         async with self.lock:
             self.swapped_out = None
+            # While the image engine holds VRAM, don't shrink the chat model yet: freeing pictures comes first.
             try:
-                return await llm.manager.load(model_id, ctx, gpu_layers, force)
+                return await llm.manager.load(model_id, ctx, gpu_layers, force,
+                                              shrink=not comfy.manager.running() or comfy.manager.busy)
             except llm.LoadError as e:
                 if e.code != "too_big" or not comfy.manager.running() or comfy.manager.busy:
                     raise
@@ -250,7 +253,8 @@ class Swapper:
                 await self.free_image_engine(lambda t: self.say(t), gpu_layers)
                 self.say(f"Loading chat model {name}…")
                 try:
-                    return await llm.manager.load(model_id, ctx, gpu_layers, force)
+                    return await llm.manager.load(model_id, ctx, gpu_layers, force,
+                                                  shrink=not comfy.manager.running())
                 except llm.LoadError as e:
                     if e.code != "too_big" or not comfy.manager.running() or comfy.manager.busy:
                         raise

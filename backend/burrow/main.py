@@ -997,9 +997,12 @@ def _model_out(m: dict[str, Any], ctx: int) -> dict[str, Any]:
     need = fit.estimate_mb(m["size_bytes"], ctx, info.get("kv_bytes_per_token") or None)
     budget = fit.total_budget_mb(gpu.status())
     level = fit.classify(need, budget)
+    text = fit.describe(level)
+    if level == "too_big" and fit.auto_fit(m["size_bytes"], ctx, info.get("kv_bytes_per_token") or None, budget):
+        level, text = "tight", "Fits: Burrow will shrink its memory a little when it loads"
     st = llm.manager.status()
     return {
-        **m, "info": info, "need_mb": need, "fit": level, "fit_text": fit.describe(level),
+        **m, "info": info, "need_mb": need, "fit": level, "fit_text": text,
         "loaded": st["model_id"] == m["id"] and st["state"] in ("ready", "loading"),
     }
 

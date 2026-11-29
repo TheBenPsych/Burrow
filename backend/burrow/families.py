@@ -219,13 +219,13 @@ def compose_prompt(style: str | None, prompt: str, negative: str, looks: list[st
     if prompt.strip():
         parts.append(prompt.strip())
     if st:
-        if not neg:
-            neg = st["negative"]
+        # "Things to avoid" stays exactly what you typed (empty means empty); the UI's Suggest button fills in
+        # st["negative"] if you want it. Only the adults-only words below are always added.
         if st.get("adult_only"):  # always on in this style, even if you edit the list
             have = {t.strip().lower() for t in neg.split(",")}
             missing = [t for t in ADULT_ONLY_NEGATIVE if t not in have]
             if missing:
-                neg = ", ".join(missing) + ", " + neg
+                neg = ", ".join(missing + ([neg] if neg else []))
         if tamer and st.get("tamer_tag") and st["tamer_tag"] not in neg:
-            neg = neg + ", " + st["tamer_tag"]
+            neg = f"{neg}, {st['tamer_tag']}" if neg else st["tamer_tag"]
     return ", ".join(p for p in parts if p), neg

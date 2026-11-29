@@ -18,10 +18,34 @@ def guess_kv_bytes_per_token(file_size: int) -> int:
     return int(min(max(gb * 16 * 1024, 64 * 1024), 256 * 1024))
 
 
-def estimate_mb(file_size: int, ctx: int, kv_bytes_per_token: int | None = None) -> int:
-    kv = (kv_bytes_per_token or guess_kv_bytes_per_token(file_size)) * ctx
+# Bytes per value of each KV-cache type, relative to the default f16 (q8_0 stores 32 values in 34 bytes).
+KV_CACHE_SCALE = {"f16": 1.0, "q8_0": 34 / 64}
+
+
+def estimate_mb(file_size: int, ctx: int, kv_bytes_per_token: int | None = None, kv_cache: str = "f16") -> int:
+    kv = (kv_bytes_per_token or guess_kv_bytes_per_token(file_size)) * ctx * KV_CACHE_SCALE.get(kv_cache, 1.0)
     overhead = 600 * MB + ctx * 48 * 1024  # compute buffers grow with context
     return int((file_size + kv + overhead) / MB)
+
+
+# Smallest context Burrow will shrink to on its own to make a model fit. Below this, chats get too forgetful.
+AUTO_MIN_CTX = 4096
+AUTO_CTX_STEPS = (131072, 98304, 65536, 49152, 32768, 24576, 16384, 12288, 8192, 6144, 4096)
+
+
+def auto_fit(file_size: int, ctx: int, kv_bytes_per_token: int | None, budget_mb: int) -> dict[str, Any] | None:
+    """The gentlest way to make a chat model fit in budget_mb, or None if nothing does.
+
+    First keep your context size and store the KV cache at 8-bit (q8_0: about half the memory, practically no change
+    in quality). If that's still too big, shrink the context step by step down to AUTO_MIN_CTX."""
+    if budget_mb <= 0:
+        return None
+    tries = [(ctx, "f16"), (ctx, "q8_0")] + [(c, "q8_0") for c in AUTO_CTX_STEPS if AUTO_MIN_CTX <= c < ctx]
+    for c, kv_cache in tries:
+        need = estimate_mb(file_size, c, kv_bytes_per_token, kv_cache)
+        if classify(need, budget_mb) != "too_big":
+            return {"ctx": c, "kv_cache": kv_cache, "need_mb": need}
+    return None
 
 
 def classify(need_mb: int, budget_mb: int) -> str:

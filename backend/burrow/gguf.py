@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import struct
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -78,6 +79,24 @@ def _num(v: Any) -> float | None:
     return v if isinstance(v, (int, float)) else None
 
 
+def _attn_layer_heads(meta: dict[str, Any], arch: str, layers: float, n_kv: float) -> float:
+    """Sum of KV heads over the layers that really keep a KV cache.
+
+    Hybrid models (Qwen3.5+/Qwen3-Next, Granite/Nemotron hybrids, Jamba, LFM2...) only use full attention on some
+    layers; the rest are linear/state-space layers with a tiny fixed-size state and no growing KV cache. Counting every
+    layer made a 27B hybrid look 3-4x hungrier than it is, so Burrow refused to load models that fit fine.
+    """
+    per_layer = meta.get(f"{arch}.attention.head_count_kv")
+    if isinstance(per_layer, list) and per_layer:  # per-layer list: 0 for layers without attention
+        return float(sum(x for x in per_layer if isinstance(x, (int, float)) and x > 0))
+    interval = _num(meta.get(f"{arch}.full_attention_interval"))
+    if not interval and any(k.startswith(f"{arch}.ssm.") for k in meta):
+        interval = 4  # hybrid with no interval written: llama.cpp's default for these models is every 4th layer
+    if interval and interval > 1:
+        return math.ceil(layers / interval) * n_kv
+    return layers * n_kv
+
+
 def summarize(meta: dict[str, Any]) -> dict[str, Any]:
     """Pull out what Burrow needs: architecture, size of the KV cache per token, max context."""
     arch = meta.get("general.architecture", "")
@@ -88,7 +107,7 @@ def summarize(meta: dict[str, Any]) -> dict[str, Any]:
     emb = _num(g("embedding_length")) or 0
     k_len = _num(g("attention.key_length")) or (emb / n_head if n_head else 0)
     v_len = _num(g("attention.value_length")) or k_len
-    kv_bytes_per_token = int(layers * n_kv * (k_len + v_len) * 2) if layers and n_kv else 0
+    kv_bytes_per_token = int(_attn_layer_heads(meta, arch, layers, n_kv) * (k_len + v_len) * 2) if layers and n_kv else 0
     return {
         "architecture": arch,
         "name": meta.get("general.name", ""),

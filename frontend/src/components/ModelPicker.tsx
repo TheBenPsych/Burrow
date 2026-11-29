@@ -57,7 +57,7 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
         </select>
         <select aria-label="Context size" value={ctx} onChange={(e) => setCtx(+e.target.value)} disabled={loading}
           title="How much of the conversation the model can remember at once. Bigger uses more VRAM.">
-          {CTX_CHOICES.map((c) => <option key={c} value={c}>{c / 1024}k memory</option>)}
+          {[...new Set([...CTX_CHOICES, llm?.ctx || 0])].filter(Boolean).sort((a, b) => a - b).map((c) => <option key={c} value={c}>{c / 1024}k memory</option>)}
         </select>
         {loading ? <span className="btn" aria-busy><span className="spinner" /> Loading…</span>
           : loadedHere ? <>
@@ -65,6 +65,7 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
             <button className="btn small ghost" onClick={unload} title="Free up your GPU">Unload</button>
           </> : <button className="btn primary" onClick={() => load()}>Load</button>}
       </div>
+      {loadedHere && llm?.fit_note && <span className="hint" style={{ maxWidth: 560, textAlign: "right" }}>{llm.fit_note}</span>}
       {problem && (
         <div className={"notice " + (problem.plan ? "warn" : "bad")} style={{ maxWidth: 560 }}>
           {problem.msg}

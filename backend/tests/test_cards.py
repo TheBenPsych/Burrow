@@ -67,13 +67,19 @@ def test_parse_card_reply_handles_fences_and_braces():
 
 
 def test_generate_needs_model_then_works(client):
+    from burrow import db
     client.post("/api/models/unload")
+    db.set_setting("last_model", None)  # never loaded a chat model: nothing to bring back
     r = client.post("/api/characters/generate", json={"idea": "a grumpy elf blacksmith"})
     assert r.status_code == 409 and r.json()["code"] == "not_loaded"
     mid = next(m["id"] for m in client.get("/api/models").json() if "Cards" in m["repo"])
-    assert client.post(f"/api/models/{mid}/load", json={"ctx": 4096}).status_code == 200
+    r = client.post(f"/api/models/{mid}/load", json={"ctx": 4096}); assert r.status_code == 200, r.text
     card = client.post("/api/characters/generate", json={"idea": "a grumpy elf blacksmith"}).json()
     assert card["name"] == "Brakka" and card["look"].startswith("adult, elf")
+    client.post("/api/models/unload")
+    # Used one before: the helper brings it back by itself instead of saying "load a chat model first".
+    card = client.post("/api/characters/generate", json={"idea": "a grumpy elf blacksmith"})
+    assert card.status_code == 200 and client.get("/api/system").json()["llm"]["model_id"] == mid
     client.post("/api/models/unload")
 
 

@@ -14,6 +14,13 @@ const STORE = "burrow.images.form.v1";
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
+const GENERIC_NEGATIVE = "lowres, blurry, bad anatomy, bad hands, extra fingers, extra limbs, deformed, jpeg artifacts, text, watermark";
+
+/** A starting list for "Things to avoid": the style's own list when there is one, otherwise a general one. */
+function suggestNegative(styleNegative?: string): string {
+  return (styleNegative || GENERIC_NEGATIVE).trim();
+}
+
 const EMPTY: ImageParams = { model_id: "", prompt: "", negative: "", width: 1024, height: 1024, batch: 1, seed: -1,
   loras: [], steps: null, cfg: null, sampler: null, scheduler: null, clip_skip: null, guidance: null, shift: null,
   init_image: null, denoise: 0.6, style: "", character_ids: [], people: "", tamer: false };
@@ -154,7 +161,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const helpWrite = async () => {
     setHelperBusy(true); setErr(null);
     try {
-      const r = await api.promptHelper(p.prompt, p.model_id, p.style || null);
+      const r = await api.promptHelper(p.prompt, p.model_id, p.style || null, p.people || "", p.character_ids || []);
       setBeforeHelper(p.prompt);
       setP((x) => ({ ...x, prompt: r.prompt }));
     } catch (e) { setErr({ msg: (e as Error).message }); } finally { setHelperBusy(false); refreshSys(); }
@@ -245,7 +252,13 @@ export function ImagesPage({ sys, refreshSys, go }: {
           {(!fam || fam.negative) && (
             <label className="field"><span>Things to avoid (optional)</span>
               <textarea rows={2} value={p.negative} onChange={(e) => setP({ ...p, negative: e.target.value })}
-                placeholder={style ? "Leave empty to use the style's list: " + style.negative : "blurry, extra fingers, watermark, text"} />
+                placeholder="Empty means nothing extra is avoided. Press Suggest for a good starting list." />
+              <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
+                <button type="button" className="btn small" onClick={() => setP({ ...p, negative: suggestNegative(style?.negative) })}
+                  title="Fill in a list of things this kind of model usually gets wrong. Edit or clear it as you like.">
+                  <GlyphSvg name="sparkles" /> Suggest</button>
+                {p.negative && <button type="button" className="btn small ghost" onClick={() => setP({ ...p, negative: "" })}>Clear</button>}
+              </div>
               {style?.adult_only && <span className="hint" style={{ display: "block", marginTop: 4 }}>Adults only: "child, loli, shota, underage" are always avoided in this style.</span>}
               {style?.tamer_tag && <label className="toggle hint" style={{ marginTop: 4 }}>
                 <input type="checkbox" checked={!!p.tamer} onChange={(e) => setP({ ...p, tamer: e.target.checked })} /> Keep it tamer</label>}
