@@ -414,7 +414,11 @@ class Trainer:
         seen: set[str] = set()
         look = look_for(c.get("look") or "", shows)  # same rule as when it was drawn
         for t in [trigger, *look.split(","), *shows.split(",")]:
-            t = re.sub(r"^\((.*):[\d.]+\)$", r"\1", t.strip()).strip("() ")
+            t = re.sub(r"^\((.*):[\d.]+\)$", r"\1", t.strip()).strip()
+            while t.startswith("(") and t.count("(") > t.count(")"):  # an edge of a "(tags:1.2)" group, but keep
+                t = t[1:].strip()                                     # a known tag like "albedo (overlord)" whole
+            while t.endswith(")") and t.count(")") > t.count("("):
+                t = t[:-1].strip()
             if t and t.lower() not in seen:
                 tags.append(t)
                 seen.add(t.lower())

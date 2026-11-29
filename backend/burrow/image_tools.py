@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import db, families, images, llm
+from . import db, families, images, known, llm
 from .cards import _ensure_chat_model
 
 router = APIRouter()
@@ -123,7 +123,9 @@ How to build the line, in this order:
    3girls, multiple girls, multiple boys. Count every person in the idea. Use solo when there is exactly one person.
    No people at all: no humans.
 2. Each person as one group of tags right after another: hair colour + style, eye colour, body / one feature,
-   clothing, expression. Finish one person's group before starting the next, and keep them in the order the idea
+   clothing, expression. A character from an existing anime, manga or game starts their group with their exact
+   Danbooru character tag, lowercase, with the series in brackets when Danbooru uses one ("albedo (overlord)",
+   "makima (chainsaw man)", "hatsune miku"), then their signature look. Never describe them instead of the tag. Finish one person's group before starting the next, and keep them in the order the idea
    names them. Do not repeat a colour on the wrong person.
 3. What they are doing together: interaction and pose tags (holding hands, hug, looking at another, sitting,
    standing, walking, back-to-back, carrying, kiss, arm around shoulder, facing another, side-by-side).
@@ -195,6 +197,10 @@ def helper_context(body: HelperIn, tags: bool) -> str:
     notes: list[str] = []
     if body.people:
         notes.append(f"The people count is already set to \"{body.people}\": start with exactly those count tags.")
+    named = known.find_in_text(body.text) if tags else []
+    if named:
+        notes.append("Known characters in the idea, with the exact tag the image model knows them by (use it as the "
+                     "first tag of their group):\n" + known.hint_lines(named))
     names = [c["name"] for c in (db.get_character(i) for i in body.character_ids) if c]
     if names:
         what = "Their look tags" if tags else "Their looks"
@@ -220,4 +226,7 @@ async def prompt_helper(body: HelperIn) -> dict[str, Any]:
     prompt = clean_helper_reply("".join(out), tags)
     if not prompt:
         raise HTTPException(502, "The chat model didn't write a prompt. Try again.")
+    if tags:  # a known character the model described in its own words: put the exact tag in anyway
+        for f in reversed(known.find_in_text(body.text)):
+            prompt = known.add_tag(prompt, f["tag"])
     return {"prompt": prompt, "kind": "tags" if tags else "sentences"}

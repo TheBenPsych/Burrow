@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import config, db, images, llm
+from . import config, db, images, known, llm
 from .vram import swapper
 
 router = APIRouter()
@@ -48,7 +48,10 @@ MAKER_SYSTEM = (
     '  "greeting": their first message to the user, in character, 1-3 sentences,\n'
     '  "look": comma-separated picture tags for an image model, starting with "adult", then gender and build, '
     "hair (colour, length, style), eyes, one or two standout features, and the full outfit. No ages in numbers, "
-    "no names, no sentences."
+    "no names, no sentences. Exception: a character from an existing anime, manga or game keeps their real name, "
+    "and their look starts (after \"adult\") with their exact Danbooru character tag, lowercase, series in brackets "
+    "when Danbooru uses one, e.g. \"adult, albedo (overlord), long black hair, yellow eyes, white horns, black "
+    "wings, white dress\"."
 )
 
 
@@ -265,11 +268,18 @@ async def generate_character(body: IdeaIn) -> dict[str, Any]:
     params = {"temperature": 0.9, "top_p": 0.95, "min_p": 0.05, "max_tokens": 1500,
               "extra": {"chat_template_kwargs": {"enable_thinking": False}}}
     text: list[str] = []
-    msgs = [{"role": "system", "content": MAKER_SYSTEM}, {"role": "user", "content": f"Character idea: {body.idea.strip()}"}]
+    named = known.find_in_text(body.idea)[:1]
+    hint = (f"\nThis is {named[0]['name'].title()}, a known character: the image model knows them by the tag "
+            f"\"{named[0]['tag']}\"." if named else "")
+    msgs = [{"role": "system", "content": MAKER_SYSTEM},
+            {"role": "user", "content": f"Character idea: {body.idea.strip()}{hint}"}]
     async for ev in llm.manager.chat_stream(msgs, params):
         if ev["type"] == "content":
             text.append(ev["text"])
-    return parse_card_reply("".join(text))
+    out = parse_card_reply("".join(text))
+    if named:  # the exact tag, even if the model described them in its own words
+        out["look"] = known.add_tag(out["look"] or "adult", named[0]["tag"])
+    return out
 
 
 # ---------------- importing SillyTavern / Chub cards ----------------

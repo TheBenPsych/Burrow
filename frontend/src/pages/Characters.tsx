@@ -1,3 +1,4 @@
+import { KnownCharacterFinder, KnownNote, TagBox } from "../components/TagBox";
 import { useEffect, useRef, useState } from "react";
 import { Character, GalleryImage, ImageModel, ImageOptions, Wardrobe, WardrobeItem, api, imageUrl, thumbUrl, portraitUrl } from "../api";
 import { IconLock, IconPlus, IconUpload } from "../components/icons";
@@ -106,6 +107,13 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
       {edit && (
         <Modal title={edit.id ? `Edit ${edit.name}` : "New character"} onClose={() => { setEdit(null); reload(); }}>
           {!edit.id && <IdeaBox onDraft={(d) => setEdit({ ...edit, ...d })} />}
+          <KnownCharacterFinder onPick={(h) => {
+            const rest = (edit.look || "").split(",").map((t) => t.trim())
+              .filter((t) => t && t.toLowerCase() !== "adult" && t.toLowerCase() !== h.tag.toLowerCase());
+            const base = h.tag.replace(/\s*\([^()]*\)\s*$/, "");
+            setEdit({ ...edit, look: ["adult", h.tag, ...rest].join(", ") + (rest.length ? "" : ", "),
+              name: edit.name || base.replace(/\b\w/g, (c) => c.toUpperCase()) });
+          }} />
           <div className="row" style={{ alignItems: "flex-end", gap: 14 }}>
             <div className="face"><Glyph v={edit.avatar} label={edit.name} /></div>
             <label className="field grow"><span>Name</span>
@@ -121,11 +129,13 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
           <label className="field"><span>First message (optional)</span>
             <textarea rows={3} value={edit.greeting} onChange={(e) => setEdit({ ...edit, greeting: e.target.value })} /></label>
           <label className="field"><span>Appearance for pictures</span>
-            <textarea rows={3} value={edit.look || ""} onChange={(e) => setEdit({ ...edit, look: e.target.value })}
+            <TagBox rows={3} value={edit.look || ""} onChange={(v) => setEdit({ ...edit, look: v })}
               placeholder="adult, young woman, long wavy pink hair, green eyes, mole under left eye, cream sweater, denim apron" />
+            <KnownNote text={edit.look || ""} />
             <span className="hint" style={{ display: "block", marginTop: 4 }}>Tags, used word for word in every picture of this
               character so they look the same each time. Start with "adult", then hair, eyes, one standout feature and the
-              full outfit. No ages in numbers.</span></label>
+              full outfit. No ages in numbers. For a known character, start with their exact tag (found above), then their usual
+              hair, eyes and outfit.</span></label>
           <WardrobeEditor value={edit.wardrobe || {}} onChange={(w) => setEdit({ ...edit, wardrobe: w })} />
           <VoicePicker value={edit.voice || {}} onChange={(v) => setEdit({ ...edit, voice: v })}
             sample={(edit.greeting || "").trim().slice(0, 300) || `Hello, I'm ${edit.name || "your new character"}. Shall we begin?`} />

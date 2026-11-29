@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import comfy, config, db, faces, families, hold
+from . import comfy, config, db, faces, families, hold, known
 from .vram import RoomError, swapper
 
 KEEP_FINISHED = 40  # finished jobs remembered for the "recent" list
@@ -283,6 +283,7 @@ class ImageJobs:
         init_image = p.get("init_image") or None
         from . import training  # late import: training uses this module
         looks = []
+        dropped: list[str] = [t for t in (p.get("outfit_was") or "").split(",") if t.strip()]  # chat-made people
         lora_ids = {lo.get("id") for lo in p.get("loras") or [] if lo.get("enabled", True)}
         for cid in p.get("character_ids") or []:
             ch = db.get_character(cid)
@@ -290,11 +291,24 @@ class ImageJobs:
                 own = training.trained_lora(ch, model["id"])
                 # other clothes (or none) asked for: draw the person without their usual outfit, so the two don't fight
                 look = training.look_for(ch["look"], p.get("prompt", ""))
+                if look != ch["look"]:
+                    dropped += [t for t in training.split_look(ch["look"])[1].split(",") if t.strip()]
                 # a trained look is called up by its trigger word, next to the appearance tags it was trained with
                 looks.append(training.with_trigger(look, own["trigger"]) if own and own["id"] in lora_ids else look)
-        prompt, negative = families.compose_prompt(p.get("style"), p.get("prompt", ""), p.get("negative", ""), looks,
+        user_prompt, user_negative = p.get("prompt", ""), p.get("negative", "")
+        if plan["family"] in ("sdxl", "sd15"):
+            # asked for other clothes (or none): they win over the usual outfit of a saved or known character
+            has_known = bool(known.in_tags(user_prompt) or any(known.in_tags(lk) for lk in looks))
+            user_prompt, avoid = known.change_wins(user_prompt, dropped, has_known)
+            have = {t.strip().lower() for t in user_negative.split(",")}
+            avoid = [a for a in avoid if a.lower() not in have]
+            if avoid:
+                user_negative = ", ".join([user_negative.strip().strip(","), *avoid]).strip(", ")
+        prompt, negative = families.compose_prompt(p.get("style"), user_prompt, user_negative, looks,
                                                    p.get("people", ""), bool(p.get("tamer")),
                                                    float(p.get("look_weight") or 1.0))
+        if plan["family"] in ("sdxl", "sd15"):  # "albedo (overlord)" keeps its brackets instead of becoming a weight
+            prompt = known.escape(prompt)
         settings = {
             "family": plan["family"], "variant": (model.get("meta") or {}).get("variant", ""),
             "loader": "checkpoint" if model["kind"] == "checkpoint" else "split",
