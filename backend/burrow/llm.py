@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from . import config, db, fit, gguf, gpu
+from . import config, db, fit, gguf, gpu, hold
 
 
 class LoadError(RuntimeError):
@@ -124,6 +124,8 @@ class LlamaManager:
         """Load a chat model. If it doesn't quite fit and `shrink` is on, Burrow fits it by itself (8-bit KV cache,
         then a smaller context) instead of refusing. Callers that can free VRAM another way (closing the image
         engine) pass shrink=False first so they get the chance to do that before anything is cut."""
+        if hold.busy():  # a character's look is training: it has the whole graphics card
+            raise LoadError(hold.message("the chat model"), code="training")
         model = db.get_model(model_id)
         if not model or model["kind"] != "llm":
             raise LoadError("That model isn't installed.", code="not_found")

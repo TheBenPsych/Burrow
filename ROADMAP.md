@@ -10,9 +10,17 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 3 | Full VRAM manager: smarter swapping (faster swap-back, keep both when they fit, queue-aware), RAM checks, per-model memory history | 🚧 In progress (fast swaps + RAM checks in v0.5.2; chat models fit themselves with 8-bit memory / smaller context in v0.6.1) |
 | 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | 🚧 In progress (pictures in any chat, Draw this and saved looks in v0.6.0; looks remembered per chat for AI-made characters in v0.6.4; face touch-up in v0.6.9; still to come: reference images) |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
-| 6 | Simple LoRA training tab for consistent characters | Planned |
+| 6 | Simple LoRA training tab for consistent characters | ✅ Done (v0.7.0) |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6) | Planned |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | Planned (after Stage 7) |
+
+## LoRA training (v0.7.0)
+Stage 6. A character's locked look becomes practice pictures (24 by default, different framing, angles, expressions
+and places), you untick the bad ones, captions are written from the tags Burrow drew them with, and kohya-ss
+sd-scripts trains an SDXL LoRA (rank 16, alpha 8, UNet only, cached latents and captions, bf16, 8-bit AdamW) while
+the chat and image models are put away. The LoRA is attached to the character (`characters.trained`) and added with
+its trigger word to every picture of them. Later: your own uploaded pictures with automatic booru tagging (WD14),
+Flux / Z-Image training, keeping the best checkpoint from partway through, and a sample picture every few hundred steps.
 
 ## Pictures in chat (v0.6.0)
 The first part of Stage 4. The chat model writes `<picture who="Name">tags</picture>` and Burrow draws it after the

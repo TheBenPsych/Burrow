@@ -704,3 +704,14 @@ a.btn { text-decoration: none; }
 .modal select, .modal input, .modal textarea { max-width: 100%; min-width: 0; }
 .modal .row.wrap > select { flex: 1 1 220px; }
 .modal { width: min(680px, 100%); }
+
+/* LoRA training (Stage 6) */
+.train-pick { position: relative; }
+.train-pick.off img { opacity: .3; filter: grayscale(.8); }
+.train-pick .tick { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 99px; display: grid; place-items: center;
+  background: var(--accent); color: var(--bg); }
+.train-pick.off .tick { background: var(--panel-2); border: 1px solid var(--line-strong); }
+.train-pick .tick .ico { width: 14px; height: 14px; }
+.bad-text { color: var(--bad); }
+.swap-banner.training { cursor: pointer; }
+.swap-banner.training .progress { width: 120px; }

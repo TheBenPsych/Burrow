@@ -16,7 +16,7 @@ export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatu
   ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
   warm: { enabled: boolean; image_parked: boolean; image_engine_kept?: boolean; note: string;
     preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } };
-  job_switch: { to_name: string; back_name: string; cid: string } | null };
+  job_switch: { to_name: string; back_name: string; cid: string } | null; training?: TrainRunning | null };
 export type StorageLocation = { key: string; name: string; what: string; path: string; fs: string; fast: boolean;
   used_bytes: number; size_complete: boolean; free_bytes: number; total_bytes: number };
 export type StorageInfo = { locations: StorageLocation[]; one_disk: boolean };
@@ -27,7 +27,23 @@ export type LookRecipe = { model_id?: string; style?: string; negative?: string;
   height?: number; loras?: { id: string; strength: number }[]; image_id?: string; locked_at?: number };
 export type Character = { id: string; name: string; avatar: string; description: string;
   system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string; wardrobe?: Wardrobe;
-  voice?: { id?: string; speed?: number } };
+  voice?: { id?: string; speed?: number }; trained?: Trained };
+export type Trained = { lora_id?: string; trigger?: string; strength?: number; at?: number; off?: boolean; images?: number;
+  steps?: number; lora_name?: string; installed?: boolean };
+export type TrainSettings = { preset: string; steps: number; rank: number; alpha: number; learning_rate: number; batch: number;
+  resolution: number; strength: number; optimizer: string };
+export type TrainProgress = { phase?: string; step?: number; steps?: number; eta_s?: number; sec_per_step?: number; loss?: number };
+export type TrainSession = { id: string; character_id: string; name: string;
+  state: "new" | "collecting" | "picking" | "preparing" | "training" | "done" | "error" | "cancelled";
+  trigger: string; image_ids: string[]; picked: string[]; want: number; pictures_left: number; picture_status: string;
+  progress: TrainProgress; error: string; code?: string; settings: TrainSettings; image_count?: number; lora_id?: string;
+  elapsed_s?: number; started_at?: number; finished_at?: number };
+export type TrainChar = { character_id: string; name: string; session: TrainSession | null; ready: boolean;
+  not_ready: "" | "no_lock" | "model_missing" | "wrong_family"; model_name: string; trained: Trained; default_trigger: string };
+export type TrainOverview = { installed: boolean; running: TrainRunning | null;
+  presets: Record<string, { label: string; steps: number; hint: string }>; defaults: TrainSettings; optimizers: string[];
+  best: [number, number]; min: number; max: number; sec_per_step: number; prep_s: number; characters: TrainChar[] };
+export type TrainRunning = TrainProgress & { character_id: string; name: string; state: string };
 export type WardrobeItem = { name: string; tags: string };
 export type Wardrobe = { outfits?: WardrobeItem[]; expressions?: WardrobeItem[] };
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
@@ -207,6 +223,16 @@ export const api = {
   characterPicture: (id: string, p: { prompt?: string; model_id?: string | null; style?: string | null; batch?: number; new_seed?: boolean;
     outfit?: string; expression?: string }) =>
     req<ImageJob>("POST", `/api/characters/${id}/picture`, p),
+  training: () => req<TrainOverview>("GET", "/api/training"),
+  charTraining: (id: string) => req<TrainChar>("GET", `/api/characters/${id}/training`),
+  trainCollect: (id: string, count: number) => req<TrainSession>("POST", `/api/characters/${id}/training/collect`, { count }),
+  trainPick: (id: string, image_ids: string[]) => req<TrainSession>("PUT", `/api/characters/${id}/training/pick`, { image_ids }),
+  trainStart: (id: string, body: Partial<TrainSettings> & { trigger: string }) =>
+    req<TrainSession>("POST", `/api/characters/${id}/training/start`, body),
+  trainCancel: (id: string) => req<TrainSession>("POST", `/api/characters/${id}/training/cancel`),
+  trainDiscard: (id: string) => req<{ ok: boolean }>("DELETE", `/api/characters/${id}/training`),
+  setTrained: (id: string, body: { strength?: number; off?: boolean }) => req<TrainChar>("PUT", `/api/characters/${id}/trained`, body),
+  forgetTrained: (id: string) => req<TrainChar>("DELETE", `/api/characters/${id}/trained`),
   lockLook: (id: string, image_id: string) => req<Character>("POST", `/api/characters/${id}/lock-look`, { image_id }),
   unlockLook: (id: string) => req<Character>("DELETE", `/api/characters/${id}/lock-look`),
   setGroup: (id: string, character_ids: string[]) => req<Conversation>("PUT", `/api/conversations/${id}/group`, { character_ids }),

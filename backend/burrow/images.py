@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import comfy, config, db, faces, families
+from . import comfy, config, db, faces, families, hold
 from .vram import RoomError, swapper
 
 INPUT_NAME_RE = re.compile(r"^burrow_[0-9a-f]{16}\.(png|jpg|jpeg|webp)$")
@@ -239,6 +239,8 @@ class ImageJobs:
 
     async def _run(self, job: dict[str, Any]) -> None:
         p = job["params"]
+        if hold.busy():  # a character's look is training: it has the whole graphics card
+            raise ImageError(hold.message("pictures"), "training")
         job.update(state="preparing", status="Checking your graphics card…")
         plan = self.plan(p)  # again: files may have changed while it waited
         model = plan["model"]
@@ -269,11 +271,16 @@ class ImageJobs:
         if seed < 0:
             seed = random.randint(0, 2**48)
         init_image = p.get("init_image") or None
+        from . import training  # late import: training uses this module
         looks = []
+        lora_ids = {lo.get("id") for lo in p.get("loras") or [] if lo.get("enabled", True)}
         for cid in p.get("character_ids") or []:
             ch = db.get_character(cid)
             if ch and (ch.get("look") or "").strip():
-                looks.append(ch["look"])
+                own = training.trained_lora(ch, model["id"])
+                # a trained look is called up by its trigger word, next to the appearance tags it was trained with
+                looks.append(training.with_trigger(ch["look"], own["trigger"]) if own and own["id"] in lora_ids
+                             else ch["look"])
         prompt, negative = families.compose_prompt(p.get("style"), p.get("prompt", ""), p.get("negative", ""), looks,
                                                    p.get("people", ""), bool(p.get("tamer")),
                                                    float(p.get("look_weight") or 1.0))

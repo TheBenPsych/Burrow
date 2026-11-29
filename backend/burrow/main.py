@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import backup, cards, diag, image_tools, lock, phone, pictures, story, upkeep, voice
+from . import backup, cards, diag, image_tools, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -40,6 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     reapply.cancel()
     warm.preloader.cancel(wait=0)
+    await training.trainer.shutdown()
     await images.manager.shutdown()
     await comfy.manager.shutdown()
     await llm.manager.shutdown()
@@ -58,6 +59,7 @@ app.include_router(backup.router)
 app.include_router(diag.router)
 app.include_router(voice.router)
 app.include_router(pictures.router)
+app.include_router(training.router)
 app.middleware("http")(lock.middleware)
 
 
@@ -110,6 +112,7 @@ async def system() -> dict[str, Any]:
                   "jobs_busy": images.manager.busy()},
         **swapper.status(),
         "job_switch": jobswitch.switch.status(),
+        "training": training.trainer.status(),
         "safety_mb": config.VRAM_SAFETY_MB,
         "ram_floor_mb": config.RAM_FLOOR_MB,
         "disk": {"free": du.free, "total": du.total},

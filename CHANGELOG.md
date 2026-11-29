@@ -3,6 +3,40 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.0] – 2026-11-29 · Train a character's look (Stage 6)
+
+Teach Burrow one character's face for good. This update takes longer than usual, about 10 to 15 minutes, because it
+installs the LoRA trainer (about 1.5 GB). Your chats, pictures, characters and models are kept.
+
+### Additions
+- **LoRA training.** The sidebar's **LoRA training** page is open. Pick a character with a locked look and press
+  **Make 24 practice pictures**. Burrow draws them from the locked look in different poses, angles, faces and places.
+  Click any picture that looks wrong to leave it out (15 to 30 good ones is best), then press **Start training**.
+- **It attaches itself.** When training finishes, the new LoRA appears in Models → Image models and is attached to the
+  character. Every picture of them, in Characters, Images and stories, adds it automatically with its trigger word
+  (like `maren_burrow`). A strength slider and an on/off switch are on the training page.
+- **Three lengths.** Quick (about 25 minutes), Normal (about 45 minutes, recommended) and Thorough. The time left is
+  shown while it runs, and it gets more accurate after your first training.
+- **Advanced drawer** for the trigger word, steps, pictures at a time, picture size, rank, alpha, learning rate,
+  optimizer and strength. The defaults are tuned for Illustrious / JANKU on a 24 GB card (rank 16, alpha 8).
+- **Train a look** button on every character's Edit window, under the locked look.
+- A new guide in Help: **LoRA training**.
+
+### Changes
+- While training runs, the chat model and the image engine are put away so the trainer has the whole graphics card.
+  Chat and pictures say they're waiting and come back by themselves afterwards. A bar at the top of every page shows
+  the progress and time left; click it to open the training.
+- Training checks the graphics card and RAM before it starts, and picks a smaller batch by itself if VRAM is tight.
+- The **Copy for Claude** report now includes the end of the trainer's log.
+
+### Performance fixes
+- If free RAM drops below the safety floor while training, Burrow stops the trainer at once, so the PC never locks up.
+- The trainer loads the model straight into VRAM and reuses the picture engine's PyTorch, so it needs far less RAM
+  and disk.
+
+### Bug fixes
+- A locked look being unlocked or replaced no longer loses the character's LoRA: a trained look is kept separately.
+
 ## [0.6.10] – 2026-11-29 · Faster model switching
 
 Switching between chat and pictures no longer restarts the image engine every time. This update takes about 2 to 4

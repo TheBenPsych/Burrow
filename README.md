@@ -5,8 +5,8 @@
 **Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and make pictures
 (videos are coming), all in one simple app. No node graphs, no command lines, no cloud.
 
-> **Status:** Stages 1 and 2 are done (chat, characters, pictures with LoRAs, the model manager, automatic model
-> swapping, one-click updates) and Stage 4 has begun: the AI can draw pictures right in the chat. After Stage 7, Stage 8 adds a local coding agent. See
+> **Status:** Stages 1, 2 and 6 are done (chat, characters, pictures with LoRAs, the model manager, automatic model
+> swapping, one-click updates, LoRA training for characters) and Stage 4 has begun: the AI can draw pictures right in the chat. After Stage 7, Stage 8 adds a local coding agent. See
 > [ROADMAP.md](ROADMAP.md).
 
 ---
@@ -55,6 +55,8 @@
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
 - 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
   model, style, LoRAs and settings so they keep looking the same.
+- 🎓 **LoRA training**: teach Burrow a character's face for good. It makes practice pictures, you untick the bad
+  ones, and it trains a LoRA (about 45 minutes) that's added to every picture of them by itself.
 - 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
   and shows each step at the top of the screen.
 - 🌗 **Six color schemes**, light and dark, in a calm, modern layout, with Burrow's own line-drawn icons (no emoji) that
@@ -150,6 +152,7 @@ Burrow's **Settings → Civitai API key**.
 | See an older version of a reply | Use the small **‹ 1 / 2 ›** arrows under it |
 | Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
+| Make a character's face the same every time (best) | Lock their look first, then sidebar → **LoRA training** → pick them → **Make 24 practice pictures** → click the bad ones to leave them out → **Start training** (about 45 minutes; chat and pictures wait meanwhile) |
 | Make a character from one sentence | Characters → **New character** → type your idea → **Write it for me** → **Save** |
 | Use a character card from the internet | Characters → **Import card** → pick the .png or .json file |
 | Start the next chapter of a story | In a project chat, click **Next chapter** at the top |
@@ -178,6 +181,8 @@ Burrow's **Settings → Civitai API key**.
 - **Thinking**: some models "think" before answering. It makes replies better but slower. The **Think** button switches it.
 - **Checkpoint / image model**: the picture "brain" file (SDXL ones are about 6.5 GB).
 - **LoRA**: a small add-on file that teaches an image model a style or a character. The slider sets how strong it is.
+- **Trigger word**: a made-up word (like `maren_burrow`) that a trained LoRA learned to connect with your character.
+  Burrow adds it to their pictures for you.
 - **Steps, CFG, sampler**: picture-quality knobs. The recommended values are filled in for you.
 
 ## Where your stuff is kept

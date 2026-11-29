@@ -97,7 +97,8 @@ def report(body: ReportIn) -> str:
     if _recent:
         parts += ["", "## Recent errors in Burrow", *list(_recent)[-10:]]
     parts += ["", "## Chat engine log (end)", _tail(config.LOG_DIR / "llama-server.log", 25),
-              "", "## Image engine log (end)", _tail(config.LOG_DIR / "comfyui.log", 25)]
+              "", "## Image engine log (end)", _tail(config.LOG_DIR / "comfyui.log", 25),
+              "", "## LoRA trainer log (end)", _tail(config.LOG_DIR / "training.log", 25)]
     text = "\n".join(parts)
     text = re.sub(r"/(?:home|Users|root)/[^/\s]+", "/~", text)
     return scrub(text)[-30000:]

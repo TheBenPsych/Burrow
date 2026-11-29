@@ -27,6 +27,10 @@ backend/burrow/      FastAPI app (Python 3.12)
                      the ImageCrop / FeatherMask / ImageCompositeMasked branch of families.build_workflow
   pictures.py        pictures in chat (Stage 4): the <picture> tag format taught to the model (PROMPT), parser
                      (mirrored in frontend/src/pictures.ts), message_pictures table, "Draw this", Redo
+  training.py        LoRA training (Stage 6): practice pictures from a character's locked look, picking, captions from
+                     the tags Burrow drew them with, kohya-ss sd-scripts (sdxl_train_network.py) as a child process with
+                     progress parsed from its tqdm bar, cancel, RAM watchdog; result attached as characters.trained
+  hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
                      usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)
@@ -72,6 +76,13 @@ Most new types are data only: add a family to `backend/burrow/recipes.json` (def
 files, `text_encoder_loader` single/dual + `clip_type`, optional `model_sampling` node, `guidance_node`, Civitai
 `base_model_names`) and teach `safetensors_info.classify` to recognise its files. Styles go under `styles`.
 Users (or Claude) can also drop override files into `/data/recipes/*.json`.
+
+## Updating the LoRA trainer
+`SD_SCRIPTS_VERSIONS` in `docker/Dockerfile` lists the sd-scripts tags to try, newest first. The trainer gets its own
+venv `/opt/train-venv` that sees ComfyUI's PyTorch through a `.pth` file (its own packages come first), and
+`opencv-python` is swapped for the headless build. If the install fails the build still succeeds and the training page
+says the trainer is missing. Check the flags in `training.Trainer.command` against `train_network.py` /
+`library/train_util.py` of the new version. Tests use `tests/fake_trainer.py` (prints the same tqdm lines).
 
 ## Artifacts and pick lists
 The model writes `<artifact id="…" type="html|svg|mermaid|markdown|code" title="…">…</artifact>` and

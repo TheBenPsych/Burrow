@@ -69,6 +69,15 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "training", icon: "sparkles", title: "LoRA training", about: "Teach Burrow one character's face for good.", page: "training", steps: [
+      { icon: "lock", title: "Lock their look first", text: "Open the character in Characters, make 4 pictures and lock the one that looks right. Training copies that look." },
+      { icon: "camera", title: "Practice pictures", text: "Open LoRA training, pick the character and press \"Make 24 practice pictures\". Burrow draws them in different poses and places." },
+      { icon: "tag", title: "Untick the bad ones", text: "Click any picture with the wrong face, hair or clothes to leave it out. 15 to 30 good pictures is best." },
+      { icon: "sparkles", title: "Start training", text: "Press Start training. It takes about 45 minutes. Chat and pictures pause meanwhile, and the bar at the top shows the time left. Cancel any time." },
+      { icon: "smile", title: "Every picture matches", text: "When it's done the trained look is attached to the character. Every picture of them uses it by itself, in Images and in stories." },
+    ],
+  },
+  {
     id: "projects", icon: "folder", title: "Projects", about: "Story worlds with a shared cast and notes.", page: "projects", steps: [
       { icon: "folder", title: "Make a project", text: "Open Projects and press \"New project\". Give it a name and instructions like \"Dark fantasy, slow burn\"." },
       { icon: "users", title: "Add the cast", text: "Add characters to the project. Every chat inside it knows who they are and how they look." },
@@ -203,7 +212,7 @@ export function FirstTime({ id }: { id: string }) {
       {!hidden && (
         <div className="first-time">
           <IconHelp className="ico" />
-          <span><strong>New to {t.title.toLowerCase()}?</strong> {t.about}</span>
+          <span><strong>New to {/LoRA/.test(t.title) ? t.title : t.title.toLowerCase()}?</strong> {t.about}</span>
           <button className="btn small primary" onClick={() => setOpen(true)}>Show me</button>
           <button className="icon-btn" title="Not now" aria-label="Not now" onClick={() => { markSeen(id); setHidden(true); }}><IconX className="ico" /></button>
         </div>

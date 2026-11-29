@@ -13,6 +13,7 @@ import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
 import { SetupsPage } from "./pages/Setups";
+import { TrainingPage } from "./pages/Training";
 import { recApi } from "./recommend";
 import { Glyph } from "./components/glyphs";
 import { HelpPage, TutorialModal, seen } from "./tutorials";
@@ -143,7 +144,7 @@ export function App() {
     { key: "setups", label: "Recommended setups", icon: <IconWand /> },
     { key: "image", label: "Images", icon: <IconImage /> },
     { key: "video", label: "Video", icon: <IconVideo />, soon: 5 },
-    { key: "training", label: "LoRA training", icon: <IconSpark />, soon: 6 },
+    { key: "training", label: "LoRA training", icon: <IconSpark /> },
   ];
   const projOf = (c: Conversation) => projects.find((p) => p.id === c.project_id);
 
@@ -160,7 +161,7 @@ export function App() {
     case "help": body = <HelpPage />; break;
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <ComingSoon title="Video" stage={5} text="Text-to-video and image-to-video." />; break;
-    case "training": body = <ComingSoon title="LoRA training" stage={6} text="Train a LoRA so your characters always look the same." />; break;
+    case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
     default:
       body = route.id
         ? <ChatPage key={route.id} convId={route.id} sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} go={go} />
