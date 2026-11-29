@@ -38,8 +38,13 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 4. Click the **GitHub.com** tab, pick **TheBenPsych/Burrow**, and click **Clone**.
    (It saves to `Documents\GitHub\Burrow` unless you choose somewhere else.)
 
+**No GitHub Desktop? Use a ZIP instead:**
+1. Go to https://github.com/TheBenPsych/Burrow while signed in to GitHub.
+2. Click the green **Code** button, then **Download ZIP**.
+3. Right-click the ZIP in your Downloads folder, click **Extract All…**, and pick a place like `Documents\Burrow`.
+
 ### Step 3: Start it
-1. In GitHub Desktop click **Repository → Show in Explorer**.
+1. Open the Burrow folder (in GitHub Desktop: **Repository → Show in Explorer**).
 2. Double-click **`Start Burrow.bat`**.
    - If Windows shows "Windows protected your PC", click **More info → Run anyway**.
 3. The first start downloads about 4 GB and builds Burrow. That takes **5–15 minutes**. Later starts take seconds.
@@ -60,7 +65,7 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 | Start Burrow | Double-click **Start Burrow.bat** |
 | Stop Burrow and free your GPU | Double-click **Stop Burrow.bat** (your chats and models are kept) |
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat |
-| Get the newest Burrow | In GitHub Desktop click **Fetch origin**, then **Pull origin**, then double-click **Start Burrow.bat** |
+| Get the newest Burrow | **GitHub Desktop:** click **Fetch origin**, then **Pull origin**, then double-click **Start Burrow.bat**. **ZIP:** run **Stop Burrow.bat**, delete the old Burrow folder, download and extract the new ZIP the same way, then double-click **Start Burrow.bat**. Your chats and models are kept either way. |
 | Something broke | Double-click **Burrow Logs.bat**, copy the text, and paste it to Claude |
 
 ### Words you'll see
