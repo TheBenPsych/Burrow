@@ -20,7 +20,7 @@ minutes. Your chats, projects and models are kept.
 - **Settings → Fast model swapping**: switch "Keep models warm in RAM" on or off, see how much RAM Burrow can use, and
   the time of the last swap.
 - **More RAM for Burrow, in one paste.** If Windows only lets Docker use half your RAM (the default), Settings shows a
-  tip with a **Copy the command** button and four simple steps to raise it.
+  tip with a **Copy the command** button and five simple steps to raise it.
 
 ### Performance fixes
 - **The image model is kept warm.** When you go back to chatting, Burrow moves the image model into RAM instead of
