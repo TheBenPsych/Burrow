@@ -118,10 +118,13 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
     setS({ ...s, picked });
     api.trainPick(c.id, picked).then(setS).catch((e) => setErr(e.message));
   };
-  const preset = (key: string) => setSt({ ...st, preset: key, steps: o.presets[key].steps });
-  const estimate = o.prep_s + st.steps * o.sec_per_step * (st.batch / 2) * (st.resolution / 1024) ** 2;
-  const [lo, hi] = o.best;
   const n = s?.picked.length ?? 0;
+  // preset lengths follow how many pictures are picked (passes over each picture), see training.preset_steps
+  const presetSteps = (key: string) => Math.max(300, Math.min(4000, Math.ceil(Math.max(n, 1) * (o.presets[key]?.passes ?? 90) / Math.max(st.batch, 1))));
+  const steps = o.presets[st.preset] ? presetSteps(st.preset) : st.steps;
+  const preset = (key: string) => setSt({ ...st, preset: key, steps: presetSteps(key) });
+  const estimate = o.prep_s + steps * o.sec_per_step * (st.batch / 2) * (st.resolution / 1024) ** 2;
+  const [lo, hi] = o.best;
 
   return (
     <div className="look-box">
@@ -233,7 +236,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
               <input type="text" value={trigger} onChange={(e) => setTrigger(e.target.value.replace(/\s+/g, "_"))} /></label>
             <div className="row wrap">
               <label className="field"><span>Training steps</span>
-                <input type="number" min={100} max={6000} step={100} value={st.steps} onChange={(e) => setSt({ ...st, steps: Number(e.target.value), preset: "custom" })} /></label>
+                <input type="number" min={100} max={6000} step={100} value={steps} onChange={(e) => setSt({ ...st, steps: Number(e.target.value), preset: "custom" })} /></label>
               <label className="field"><span>Pictures at a time</span>
                 <select value={st.batch} onChange={(e) => setSt({ ...st, batch: Number(e.target.value) })}>
                   {[1, 2, 3, 4].map((b) => <option key={b} value={b}>{b}{b === 2 ? " (recommended)" : b === 1 ? " (least VRAM)" : ""}</option>)}</select></label>
@@ -258,7 +261,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
             <button className="btn small ghost" onClick={() => { setSt({ ...o.defaults }); setTrigger(info.default_trigger); }}>Back to the recommended settings</button>
           </details>
           <div className="row wrap">
-            <button className="btn primary" disabled={n < o.min || !o.installed} onClick={() => run(() => api.trainStart(c.id, { ...st, trigger }))}>
+            <button className="btn primary" disabled={n < o.min || !o.installed} onClick={() => run(() => api.trainStart(c.id, { ...st, steps: o.presets[st.preset] ? undefined : st.steps, trigger }))}>
               Start training</button>
             {!o.installed && <span className="hint">Update Burrow first (Settings → Update).</span>}
             <span className="grow" />

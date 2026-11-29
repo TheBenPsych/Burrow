@@ -195,7 +195,7 @@ def test_out_of_memory_is_explained(client, monkeypatch):
 
 def test_overview_lists_characters(client):
     o = client.get("/api/training").json()
-    assert o["installed"] and o["presets"]["normal"]["steps"] == 1500 and o["defaults"]["rank"] == 16
+    assert o["installed"] and o["presets"]["normal"]["passes"] == 90 and o["defaults"]["rank"] == 16
     assert any(c["name"] == "Maren" for c in o["characters"])
 
 
@@ -225,3 +225,11 @@ def test_varied_outfits_practice_set(client):
     cap = trainer.caption(db.get_character(ch["id"]), db.get_image(other), "varia_burrow")
     assert cap.startswith("varia_burrow, adult, old woman, silver hair, long braid, scar on cheek, ")
     assert client.post(f"/api/characters/{ch['id']}/training/collect", json={"count": 2, "outfits": "bogus"}).status_code == 422
+
+
+def test_length_follows_the_number_of_pictures():
+    from burrow import training
+    assert training.preset_steps("normal", 19, 2) == 855  # 90 passes over 19 pictures, 2 at a time
+    assert training.preset_steps("quick", 19, 2) == 475
+    assert training.preset_steps("quick", 10, 4) == 300  # never too short
+    assert training.preset_steps("thorough", 60, 1) == 4000  # never endless

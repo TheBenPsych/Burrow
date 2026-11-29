@@ -50,19 +50,28 @@ TRAINABLE = ("sdxl",)
 MIN_PICKED, BEST_LOW, BEST_HIGH, MAX_PICKED = 10, 15, 30, 60
 
 # Sensible defaults for an SDXL/Illustrious character LoRA on a 24 GB card (Ben's plan: rank 16, alpha 8).
+# How long to train is counted in passes over each picture (steps = pictures x passes / batch), so a small set
+# doesn't get drilled for hours. 60 to 100 passes is the usual sweet spot for one character.
 PRESETS = {
-    "quick": {"label": "Quick", "steps": 800, "hint": "A first try. Good enough to see if the look sticks."},
-    "normal": {"label": "Normal", "steps": 1500, "hint": "Recommended. The face and outfit stay the same."},
-    "thorough": {"label": "Thorough", "steps": 2400, "hint": "For tricky looks (scars, tattoos, patterns)."},
+    "quick": {"label": "Quick", "passes": 50, "hint": "A first try. Good enough to see if the look sticks."},
+    "normal": {"label": "Normal", "passes": 90, "hint": "Recommended. The face and outfit stay the same."},
+    "thorough": {"label": "Thorough", "passes": 160, "hint": "For tricky looks (scars, tattoos, patterns)."},
 }
-DEFAULTS: dict[str, Any] = {"preset": "normal", "steps": 1500, "rank": 16, "alpha": 8, "learning_rate": 1e-4,
+
+
+def preset_steps(preset: str, pictures: int, batch: int) -> int:
+    passes = PRESETS.get(preset, PRESETS["normal"])["passes"]
+    return max(300, min(4000, -(-max(pictures, 1) * passes // max(batch, 1))))
+
+
+DEFAULTS: dict[str, Any] = {"preset": "normal", "steps": 900, "rank": 16, "alpha": 8, "learning_rate": 1.2e-4,
                             "batch": 2, "resolution": 1024, "strength": 0.8, "optimizer": "AdamW8bit"}
 OPTIMIZERS = ("AdamW8bit", "AdamW", "Prodigy")
 
 # VRAM the trainer needs (MB): SDXL UNet in bf16 + LoRA + 8-bit optimizer, gradient checkpointing, cached captions.
 VRAM_NEED = {1: 10500, 2: 13000, 3: 15500, 4: 18000}
 RAM_MIN_MB = 5000   # below this it doesn't start at all
-SEC_PER_STEP = 1.6  # first guess for an RTX 3090 at batch 2, 1024 px; learned after each run
+SEC_PER_STEP = 2.8  # first guess for an RTX 3090 at batch 2, 1024 px; learned after each run (even a cancelled one)
 PREP_S = 180        # loading the model and studying the pictures before step 1
 WATCH_EVERY = 5.0
 
@@ -439,7 +448,7 @@ class Trainer:
         trigger = re.sub(r"[^A-Za-z0-9_]+", "_", (trigger or s["trigger"]).strip()).strip("_")[:40] or default_trigger(c["name"])
         st = {**DEFAULTS, **{k: v for k, v in settings.items() if v is not None}}
         if st.get("preset") in PRESETS and not settings.get("steps"):
-            st["steps"] = PRESETS[st["preset"]]["steps"]
+            st["steps"] = preset_steps(st["preset"], len(picked), int(st["batch"]))
         if st["optimizer"] not in OPTIMIZERS:
             st["optimizer"] = DEFAULTS["optimizer"]
         st["steps"] = max(100, min(int(st["steps"]), 6000))
@@ -646,6 +655,10 @@ class Trainer:
                 log.write(f"\n== {s['state']}: {s.get('error', '')}\n")
                 log.close()
             s.pop("_ram_stop", None)
+            if s.get("_learned"):  # remember the real speed for the next estimate, even if it was cancelled
+                st = s["settings"]
+                db.set_setting("train_sec_per_step",
+                               round(s.pop("_learned") / (st["batch"] / 2) / (st["resolution"] / 1024) ** 2, 3))
             s["finished_at"] = time.time()
             shutil.rmtree(run, ignore_errors=True)  # cached latents can be big; the gallery keeps the pictures
             hold.release()
@@ -721,10 +734,6 @@ class Trainer:
         db.update_character(c["id"], {"trained": {"lora_id": lora_id, "trigger": s["trigger"], "strength": st["strength"],
                                                   "at": time.time(), "images": s.get("image_count", 0),
                                                   "steps": st["steps"], "previous": old or ""}})
-        if s.get("_learned"):  # remember the real speed for the next estimate (per step at batch 2, 1024 px)
-            per = s["_learned"] / (st["batch"] / 2) / (st["resolution"] / 1024) ** 2
-            db.set_setting("train_sec_per_step", round(per, 3))
-        s.pop("_learned", None)
         s.update(state="done", lora_id=lora_id, progress={"phase": "Done", "step": st["steps"], "steps": st["steps"]})
 
     # ---------- what the UI sees ----------

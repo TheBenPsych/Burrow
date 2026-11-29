@@ -42,7 +42,7 @@ export type TrainSession = { outfits?: TrainOutfits; id: string; character_id: s
 export type TrainChar = { character_id: string; name: string; session: TrainSession | null; ready: boolean;
   not_ready: "" | "no_lock" | "model_missing" | "wrong_family"; model_name: string; trained: Trained; default_trigger: string };
 export type TrainOverview = { installed: boolean; running: TrainRunning | null;
-  presets: Record<string, { label: string; steps: number; hint: string }>; defaults: TrainSettings; optimizers: string[];
+  presets: Record<string, { label: string; passes: number; hint: string }>; defaults: TrainSettings; optimizers: string[];
   best: [number, number]; min: number; max: number; sec_per_step: number; prep_s: number; characters: TrainChar[] };
 export type TrainRunning = TrainProgress & { character_id: string; name: string; state: string };
 export type WardrobeItem = { name: string; tags: string };

@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.7.3] – 2026-11-29 · Train the person, not the outfit
+## [0.7.3] – 2026-11-29 · Faster training, and train the person, not the outfit
 
 A training option for characters you'll want in other clothes. This update takes about 2 to 4 minutes. Your chats,
 pictures, characters and trained looks are kept.
@@ -22,6 +22,13 @@ pictures, characters and trained looks are kept.
   Burrow leaves their usual outfit out of that one picture and keeps the rest of their look (face, hair, scars).
   Mentioning their own clothes ("her scarf blowing in the wind") still keeps the whole outfit. This works in every
   picture, trained look or not.
+
+### Performance fixes
+- **Training takes about half as long.** Quick, Normal and Thorough now depend on how many pictures you picked
+  (50, 90 and 160 passes over each picture) instead of a fixed 1,500 steps. Normal with 19 pictures is about 850
+  steps instead of 1,500, at a slightly higher learning rate, so the face is learned just as well.
+- The time estimate starts from a more realistic speed and learns your PC's real speed after any run, even a
+  cancelled one.
 
 ## [0.7.2] – 2026-11-29 · Space used and clean up
 
