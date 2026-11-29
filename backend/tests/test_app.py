@@ -247,6 +247,34 @@ def test_update_check_and_changelog(client, monkeypatch):
     r = client.get("/api/update").json()
     assert r["available"] is True and r["latest"] == "9.0.0"
     assert [n["version"] for n in r["notes"]] == ["9.0.0"]
+    assert r["minutes"] == [2, 5]
     assert r["can_update"] is False  # no docker socket in tests
     assert client.post("/api/update").status_code == 409
     assert updater.parse_version("0.10.0") > updater.parse_version("0.9.9")
+
+
+def test_update_progress_and_estimate(client, monkeypatch):
+    from burrow import updater
+
+    assert updater.estimate_minutes([]) == (2, 5)
+    notes = [{"version": "0.3.1", "notes": "- small fix"},
+             {"version": "0.3.0", "notes": "> It can take 10 to 30 minutes."}]
+    assert updater.estimate_minutes(notes) == (10, 30)
+
+    p = updater.progress("== STEP 1/4: Getting the update helper ready\n")
+    assert p["step"] == 1 and p["percent"] == 0
+    log = ("== STEP 1/4: Getting the update helper ready\nUpdate started: now\n"
+           "== STEP 2/4: Downloading the newest Burrow\n== STEP 3/4: Building the new version\n"
+           "#5 [ui 1/4] FROM node\n#6 [ui 4/4] RUN npm run build\n#7 [stage-1  2/10] RUN apt-get update\n"
+           "#8 [internal] load build context\n")
+    p = updater.progress(log)
+    assert p["step"] == 3 and 8 < p["percent"] < 95
+    later = updater.progress(log + "#9 [stage-1 9/10] RUN pip install\n")
+    assert later["percent"] > p["percent"]
+    assert updater.progress(log + "== STEP 4/4: Swapping in\nUPDATE OK\n")["percent"] == 100
+
+    updater.UPDATE_LOG.write_text(log)
+    st = client.get("/api/update/status").json()
+    assert st["state"] == "running" and st["step"] == 3 and "npm run build" in st["log"] and st["quiet_s"] >= 0
+    updater.UPDATE_LOG.unlink()
+    assert client.get("/api/update/status").json()["state"] == "idle"

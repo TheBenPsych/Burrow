@@ -1,35 +1,74 @@
 import { useEffect, useRef, useState } from "react";
-import { UpdateInfo, api } from "../api";
+import { UpdateInfo, UpdateStatus, api } from "../api";
 import { Markdown } from "./Markdown";
 import { Modal } from "./Modal";
 
-/** Full-screen view shown while Burrow updates itself; reloads the page when the new version is up. */
-export function Updating({ from, onFailed }: { from: string; onFailed: (log: string) => void }) {
-  const [log, setLog] = useState("Starting the update…");
+function clock(s: number) {
+  const m = Math.floor(s / 60);
+  return m ? `${m} min ${String(s % 60).padStart(2, "0")} s` : `${s} s`;
+}
+
+/** Full-screen view shown while Burrow updates itself: step, progress bar, time so far and the live log.
+ *  Reloads the page when the new version is up. */
+export function Updating({ from, minutes, onFailed }: { from: string; minutes?: [number, number]; onFailed: (log: string) => void }) {
+  const [st, setSt] = useState<UpdateStatus | null>(null);
+  const [restarting, setRestarting] = useState(false);
+  const [showLog, setShowLog] = useState(true);
+  const [elapsed, setElapsed] = useState(0);
   const sawDown = useRef(false);
+  const logRef = useRef<HTMLPreElement>(null);
+  const stick = useRef(true);
+  const [lo, hi] = minutes ?? [2, 5];
+
   useEffect(() => {
-    const t = setInterval(async () => {
+    const started = Date.now();
+    const tick = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
+    let stop = false;
+    const poll = async () => {
       try {
         const s = await api.system();
         if (s.version !== from || sawDown.current) { window.location.reload(); return; }
-        const st = await api.updateStatus();
-        setLog(st.log);
-        if (st.state === "failed") { clearInterval(t); onFailed(st.log); }
+        const u = await api.updateStatus();
+        setSt(u);
+        if (u.state === "failed") { stop = true; onFailed(u.log); }
       } catch {
         sawDown.current = true; // Burrow is restarting into the new version
-        setLog((l) => l.includes("Restarting") ? l : l + "\nRestarting Burrow…");
+        setRestarting(true);
       }
-    }, 3000);
-    return () => clearInterval(t);
+    };
+    poll();
+    const t = setInterval(() => { if (!stop) poll(); }, 2000);
+    return () => { clearInterval(t); clearInterval(tick); };
   }, [from, onFailed]);
+
+  useEffect(() => {  // keep the log scrolled to the newest line, unless you scrolled up to read
+    const el = logRef.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [st?.log, showLog]);
+
+  const pct = restarting ? 99 : st?.percent ?? 0;
+  const label = restarting ? "Restarting Burrow into the new version" : st?.label || "Starting the update";
+  const step = restarting ? 4 : st?.step || 1;
   return (
     <div className="overlay" style={{ background: "var(--bg)" }}>
-      <div className="modal" style={{ textAlign: "center" }}>
+      <div className="modal wide" style={{ textAlign: "center" }}>
         <div style={{ fontSize: 40 }}>🛠️</div>
         <h2>Updating Burrow…</h2>
-        <p className="muted">This usually takes 2 to 5 minutes. Keep this tab open: it reloads by itself when the new version is ready.
-          Your chats and models are safe.</p>
-        <pre className="hint" style={{ textAlign: "left", whiteSpace: "pre-wrap", maxHeight: 200, overflow: "auto" }}>{log}</pre>
+        <p className="muted">This update takes about {lo} to {hi} minutes. Keep this tab open: it reloads by itself when
+          the new version is ready. Your chats, pictures and models are safe.</p>
+        <div className="update-step">
+          <span className="spinner" /> <b>Step {step} of 4:</b> {label}…
+        </div>
+        <div className="progress" style={{ height: 10, margin: "10px 0 6px" }}><div style={{ width: `${pct}%` }} /></div>
+        <div className="row hint" style={{ justifyContent: "space-between" }}>
+          <span>{pct}% · {clock(elapsed)} so far</span>
+          <button className="btn ghost small" onClick={() => setShowLog((v) => !v)}>{showLog ? "Hide details" : "Show details"}</button>
+        </div>
+        {st && st.quiet_s > 90 && !restarting && <div className="hint" style={{ marginTop: 6 }}>
+          No new lines for {clock(st.quiet_s)}. That's normal while big pieces download or install; it's still working.</div>}
+        {showLog && <pre ref={logRef} className="update-log"
+          onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30; }}>
+          {(st?.log || "Starting the update…") + (restarting ? "\nRestarting Burrow…" : "")}</pre>}
       </div>
     </div>
   );
@@ -46,6 +85,8 @@ export function UpdateDialog({ info, onClose, onStarted }: { info: UpdateInfo; o
     <Modal title={`Update to Burrow ${info.latest}`} onClose={onClose}>
       <div className="stack">
         <div className="muted">You have version {info.current}. Here's what's new:</div>
+        {info.minutes && <div className="hint">The update takes about {info.minutes[0]} to {info.minutes[1]} minutes.
+          You'll see each step and a live log while it runs.</div>}
         <div className="card" style={{ maxHeight: 300, overflowY: "auto" }}>
           {info.notes.length ? info.notes.map((n) => (
             <div key={n.version} style={{ marginBottom: 12 }}><strong>{n.version}</strong><Markdown text={n.notes} /></div>
