@@ -5,7 +5,11 @@
 - Sending a chat message after that: Burrow stops the image engine and loads your chat model again
   ("Loading chat model…"), then replies.
 
-Everything it is doing is shown in the app through `activity`, so you can always see what's happening.
+Everything it is doing is shown in the app through `activity`, so you can always see what's happening, and every
+swap is timed (`last_swap`) so the banner can say how long it really took.
+
+To make swaps fast, the image engine is "parked" (its model moved to RAM, engine kept running) instead of being shut
+down when there's spare RAM, and the model you'll want next is preloaded into spare RAM (see warm.py).
 """
 
 from __future__ import annotations
@@ -15,7 +19,11 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import comfy, config, db, gpu, llm
+from . import comfy, config, db, gpu, llm, warm
+
+# RAM the chat engine itself needs next to its model (prompt cache + buffers), on top of the safety floor.
+LLAMA_HOST_MB = 3072
+WATCH_EVERY = 5.0
 
 
 class RoomError(RuntimeError):
@@ -31,21 +39,113 @@ class Swapper:
         self.swapped_out: dict[str, Any] | None = None  # the chat model we put away to make room
         self.lock = asyncio.Lock()
         self.comfy_mb = 0
+        self.last_swap: dict[str, Any] | None = None
+        self.last_image_files: list[Any] = []  # what the last picture used, for preloading
+        self.note = ""  # e.g. why the parked image model was let go
+        self._timer: dict[str, Any] | None = None
+        self._watch: asyncio.Task[None] | None = None
 
     # ---------- what the UI shows ----------
 
+    def begin(self, to: str) -> None:
+        """Start timing a swap (to "chat" or "image"). Stops any preloading so it doesn't compete for the disk."""
+        warm.preloader.cancel(wait=0.5)
+        if self._timer is None:
+            self._timer = {"to": to, "t0": time.monotonic(), "steps": [], "warm": False}
+
+    def mark_warm(self) -> None:
+        if self._timer:
+            self._timer["warm"] = True
+
     def say(self, text: str, kind: str = "swap") -> None:
         self.activity = {"text": text, "kind": kind, "since": time.time()}
+        if self._timer is not None:
+            self._timer["steps"].append([text, time.monotonic()])
 
     def done(self) -> None:
         self.activity = None
+        t, self._timer = self._timer, None
+        if not t or not t["steps"]:
+            return
+        end = time.monotonic()
+        steps = []
+        for i, (text, start) in enumerate(t["steps"]):
+            stop = t["steps"][i + 1][1] if i + 1 < len(t["steps"]) else end
+            steps.append({"text": text.rstrip("…"), "seconds": round(stop - start, 1)})
+        self.last_swap = {"to": t["to"], "seconds": round(end - t["t0"], 1), "steps": steps, "warm": t["warm"],
+                          "at": time.time()}
 
     def status(self) -> dict[str, Any]:
-        return {"activity": self.activity, "chat_swapped_out": self.swapped_out}
+        return {"activity": self.activity, "chat_swapped_out": self.swapped_out, "last_swap": self.last_swap,
+                "ram": warm.ram(), "warm": {"enabled": self.keep_warm(), "image_parked": comfy.manager.parked
+                                            and comfy.manager.running(), "preload": warm.preloader.status(),
+                                            "note": self.note}}
 
     @staticmethod
     def auto() -> bool:
         return bool(db.get_setting("auto_swap", True))
+
+    @staticmethod
+    def keep_warm() -> bool:
+        return bool(db.get_setting("keep_warm", True))
+
+    # ---------- keeping things warm ----------
+
+    async def free_image_engine(self, tell: Callable[[str], None], gpu_layers: int | None = None) -> None:
+        """Make the image engine give its VRAM back. Parks it in RAM when there's room (fast next time), otherwise
+        shuts it down completely."""
+        if not comfy.manager.running():
+            return
+        held = await comfy.manager.vram_mb()
+        # Parked, the model moves from VRAM into RAM; the engine's own RAM is already counted as used.
+        room = gpu_layers is None and self.keep_warm() and warm.ram_ok(held + LLAMA_HOST_MB)
+        if room:
+            tell("Moving the image model to RAM…")
+            if await comfy.manager.park():
+                self.mark_warm()
+                self.note = ""
+                return
+        elif self.keep_warm() and held:
+            self.note = (f"The image model ({held / 1024:.1f} GB) didn't fit in spare RAM next to chat, so it was "
+                         "closed instead of kept warm.")
+        tell("Freeing the image model…")
+        await comfy.manager.stop()
+
+    def preload_chat(self) -> bool:
+        """After pictures: read the put-away chat model into spare RAM so bringing it back is quick."""
+        if not self.keep_warm() or not self.swapped_out:
+            return False
+        model = db.get_model(self.swapped_out.get("model_id") or "")
+        if not model:
+            return False
+        return warm.preloader.start([config.LLM_DIR / f for f in model["files"]], f"chat model {model['name']}")
+
+    def preload_images(self) -> bool:
+        """After the image engine was closed: read the last image model into spare RAM for the next picture."""
+        if not self.keep_warm() or not self.last_image_files or comfy.manager.running():
+            return False
+        return warm.preloader.start(list(self.last_image_files), "image model")
+
+    def start_watchdog(self) -> None:
+        if self._watch is None or self._watch.done():
+            self._watch = asyncio.create_task(self._watchdog())
+
+    async def _watchdog(self) -> None:
+        """Never let warm models squeeze the PC: if free RAM drops below the floor, let go of the parked image model."""
+        while True:
+            await asyncio.sleep(WATCH_EVERY)
+            try:
+                await self.check_ram()
+            except Exception:  # noqa: BLE001 - the watchdog must never die
+                pass
+
+    async def check_ram(self) -> bool:
+        if comfy.manager.parked and comfy.manager.running() and not comfy.manager.busy and not warm.ram_ok():
+            warm.preloader.cancel(wait=0)
+            await comfy.manager.stop()
+            self.note = "Free RAM got low, so Burrow closed the image model it was keeping warm."
+            return True
+        return False
 
     # ---------- images ----------
 
@@ -63,6 +163,7 @@ class Swapper:
         if need_mb <= beside_chat:
             return {"level": "fits", "swapped": False, "budget_mb": beside_chat}
         if chat_mb and self.auto():
+            self.begin("image")
             self.say(f"Unloading chat model {st['model_name']} to make room for {label}…")
             self.swapped_out = db.get_setting("last_model") or {"model_id": st["model_id"], "ctx": st["ctx"]}
             await llm.manager.unload()
@@ -113,15 +214,24 @@ class Swapper:
             raise llm.LoadError("Pictures are still being made, so the chat model can't come back yet. Wait for them "
                                 "to finish (or cancel them in Pictures) and send your message again.", code="images_busy")
         async with self.lock:
+            self.begin("chat")
             try:
-                if comfy.manager.running():
+                await self.free_image_engine(tell, want.get("gpu_layers"))
+                tell(f"Loading chat model {model['name']}…")
+                try:
+                    await llm.manager.load(model["id"], want.get("ctx") or 8192, want.get("gpu_layers"))
+                except llm.LoadError as e:
+                    # The parked image engine still holds a little VRAM; if that's what stops chat, close it fully.
+                    if e.code != "too_big" or not comfy.manager.running():
+                        raise
                     tell("Freeing the image model…")
                     await comfy.manager.stop()
-                tell(f"Loading chat model {model['name']}…")
-                await llm.manager.load(model["id"], want.get("ctx") or 8192, want.get("gpu_layers"))
+                    tell(f"Loading chat model {model['name']}…")
+                    await llm.manager.load(model["id"], want.get("ctx") or 8192, want.get("gpu_layers"))
                 self.swapped_out = None
             finally:
                 self.done()
+        self.preload_images()
         return True
 
     async def load_chat(self, model_id: str, ctx: int, gpu_layers: int | None, force: bool) -> dict[str, Any]:
@@ -133,11 +243,20 @@ class Swapper:
             except llm.LoadError as e:
                 if e.code != "too_big" or not comfy.manager.running() or comfy.manager.busy:
                     raise
+            self.begin("chat")
+            model = db.get_model(model_id)
+            name = model["name"] if model else ""
             try:
+                await self.free_image_engine(lambda t: self.say(t), gpu_layers)
+                self.say(f"Loading chat model {name}…")
+                try:
+                    return await llm.manager.load(model_id, ctx, gpu_layers, force)
+                except llm.LoadError as e:
+                    if e.code != "too_big" or not comfy.manager.running() or comfy.manager.busy:
+                        raise
                 self.say("Freeing the image model to make room for chat…")
                 await comfy.manager.stop()
-                model = db.get_model(model_id)
-                self.say(f"Loading chat model {model['name'] if model else ''}…")
+                self.say(f"Loading chat model {name}…")
                 return await llm.manager.load(model_id, ctx, gpu_layers, force)
             finally:
                 self.done()

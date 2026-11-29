@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { GpuMeter } from "./components/GpuMeter";
+import { SwapBanner } from "./components/SwapBanner";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
 import { SearchDialog } from "./components/SearchDialog";
 import { IconBox, IconCog, IconFolder, IconImage, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
@@ -216,7 +217,7 @@ export function App() {
       </aside>
       <main className="main">
         {collapsed && <button className="icon-btn side-open" onClick={toggleSide} aria-label="Open sidebar" title="Open sidebar"><IconSidebar /></button>}
-        {sys?.activity && <div className="swap-banner" role="status"><span className="spinner" />{sys.activity.text}</div>}
+        <SwapBanner sys={sys} />
         {body}
       </main>
       {searching && <SearchDialog projects={projects} onClose={() => setSearching(false)} onOpen={(id) => { setSearching(false); openConv(id); }} />}

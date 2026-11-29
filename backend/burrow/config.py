@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "Burrow"
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 
 
 def _path(name: str, default: str) -> Path:
@@ -56,3 +56,8 @@ HF_ENDPOINT = os.environ.get("BURROW_HF_ENDPOINT", "https://huggingface.co").rst
 
 # VRAM kept free for Windows, the desktop and the browser, so the PC never locks up.
 VRAM_SAFETY_MB = int(os.environ.get("BURROW_VRAM_SAFETY_MB", "1536"))
+
+# System RAM (inside Docker/WSL) that Burrow always leaves free. Keeping models warm in RAM never goes below this.
+RAM_FLOOR_MB = int(os.environ.get("BURROW_RAM_FLOOR_MB", "3072"))
+# Preload the model you'll probably want next into spare RAM so swaps come from memory instead of disk.
+PRELOAD = os.environ.get("BURROW_PRELOAD", "1") != "0"

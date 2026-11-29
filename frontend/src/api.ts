@@ -6,12 +6,17 @@ export type LlmStatus = {
   state: "idle" | "loading" | "ready" | "error"; model_id: string | null; model_name: string | null;
   ctx: number; gpu_layers: number; est_mb: number; error: string;
 };
-export type ImageEngine = { state: "off" | "starting" | "ready" | "error"; busy: boolean; error: string;
+export type ImageEngine = { state: "off" | "starting" | "ready" | "error"; busy: boolean; error: string; parked?: boolean;
   vram_mb: number; jobs_busy: boolean };
 export type Activity = { text: string; kind: "swap" | "image"; since: number } | null;
 export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatus; safety_mb: number;
   disk: { free: number; total: number }; image: ImageEngine; activity: Activity;
-  chat_swapped_out: { model_id: string; ctx: number } | null };
+  chat_swapped_out: { model_id: string; ctx: number } | null; last_swap: LastSwap | null;
+  ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
+  warm: { enabled: boolean; image_parked: boolean; note: string;
+    preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } } };
+export type LastSwap = { to: "chat" | "image"; seconds: number; warm: boolean; at: number;
+  steps: { text: string; seconds: number }[] };
 export type Character = { id: string; name: string; avatar: string; description: string;
   system_prompt: string; greeting: string; look?: string };
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
@@ -46,7 +51,7 @@ export type HubRepo = { repo: string; gated: boolean; license: string; tags: str
 export type Download = { id: string; model_id: string; repo: string; name: string; total: number; kind?: "llm" | "image";
   downloaded: number; speed: number; state: "queued" | "downloading" | "done" | "error" | "cancelled"; error: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
-  civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean;
+  civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
@@ -130,7 +135,7 @@ export const api = {
   system: () => req<SystemInfo>("GET", "/api/system"),
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
-    civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean }>) =>
+    civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean }>) =>
     req<Settings>("PUT", "/api/settings", s),
 
   checkUpdate: () => req<UpdateInfo>("GET", "/api/update"),
@@ -228,6 +233,7 @@ export const api = {
   uploadStart: (data: string) => req<{ name: string }>("POST", "/api/images/upload", { data }),
   galleryAsStart: (id: string) => req<{ name: string }>("POST", `/api/images/${id}/as-start`),
   stopImageEngine: () => req("POST", "/api/images/stop-engine"),
+  prepareImages: (model_id?: string) => req<{ engine: string; preload: boolean }>("POST", "/api/images/prepare", { model_id }),
 };
 
 export const imageUrl = (id: string) => `/api/images/${id}/file`;

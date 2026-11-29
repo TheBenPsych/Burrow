@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.5.1] – 2026-11-29 · Faster model swaps
+
+Switching between chatting and making pictures is much quicker now, and the bar at the top shows exactly how long each
+swap took. This update takes about 2 to 5 minutes. Your chats, projects and models are kept.
+
+### Additions
+- **Live swap timer.** The bar at the top counts the seconds while models swap, then shows "✓ Chat model ready in
+  3.2 s" for a few seconds. Hover over it to see how long each step took.
+- **Settings → Fast model swapping**: switch "Keep models warm in RAM" on or off, see how much RAM Burrow can use, and
+  the time of the last swap.
+- **More RAM for Burrow, in one paste.** If Windows only lets Docker use half your RAM (the default), Settings shows a
+  tip with a **Copy the command** button and four simple steps to raise it.
+
+### Performance fixes
+- **The image model is kept warm.** When you go back to chatting, Burrow moves the image model into RAM instead of
+  closing the image engine, so your next picture skips the engine start (often 10 to 60 seconds) and the read from
+  your drive. Your chat model still gets the whole graphics card.
+- **Smart preloading.** While you look at your pictures, Burrow quietly reads your chat model into spare RAM, so
+  switching back to chat loads from memory instead of the drive. Opening the Images page starts the image engine
+  ahead of time when there's room next to the chat model, and preloads the picked image model.
+- **Never at the cost of your PC.** Burrow always leaves 3 GB of RAM free. If RAM runs low it lets go of the warm
+  model by itself (checked every 5 seconds), and it only keeps things warm when they fit.
+
 ## [0.5.0] – 2026-11-29 · Story tools
 
 Tools for writing longer stories: keep different versions of a reply, search everything, pin favorites, let the AI

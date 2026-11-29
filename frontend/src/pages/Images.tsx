@@ -42,6 +42,13 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const style = p.style ? opts?.styles[p.style] : undefined;
   const styleFits = !!style && !!model && style.families.includes(model.family);
 
+  // get the image engine ready (and the picked model into spare RAM) while you type, so the first picture starts sooner
+  useEffect(() => {
+    if (!p.model_id) return;
+    const t = setTimeout(() => { api.prepareImages(p.model_id).catch(() => {}); }, 400);
+    return () => clearTimeout(t);
+  }, [p.model_id]);
+
   // pick a model, and use its recommended settings
   useEffect(() => {
     if (!mains.length) return;

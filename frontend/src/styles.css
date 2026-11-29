@@ -159,6 +159,8 @@ details.think div { white-space: pre-wrap; border-left: 2px solid var(--line); p
 .modal h2 { font-size: 18px; margin-bottom: 16px; }
 
 /* ---------- model swapping banner ---------- */
+.swap-banner .swap-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.swap-banner.done { background: color-mix(in srgb, var(--accent) 8%, transparent); cursor: default; }
 .swap-banner { display: flex; align-items: center; gap: 10px; padding: 9px 22px; background: var(--accent-soft); border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); font-size: 14px; }
 
 /* ---------- images ---------- */
