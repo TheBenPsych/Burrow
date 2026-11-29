@@ -8,7 +8,9 @@ version first and only swaps it in if the build worked, so a failed update leave
 from __future__ import annotations
 
 import asyncio
+import json
 import os
+import time
 import re
 import signal
 from pathlib import Path
@@ -31,15 +33,58 @@ run() {
   echo "Update started: $(date)"
   sleep 2
   rm -rf /tmp/src && mkdir -p /tmp/src && cd /tmp/src || return 1
-  echo "Downloading the newest Burrow from github.com/$REPO ..."
+  echo "== STEP 2/4: Downloading the newest Burrow from github.com/$REPO"
   wget -q -O src.zip "https://github.com/$REPO/archive/refs/heads/$BRANCH.zip" || return 1
   unzip -q src.zip || return 1
   cd "$(find . -mindepth 1 -maxdepth 1 -type d | head -n 1)" || return 1
-  echo "Building (this takes a few minutes) ..."
-  docker compose -p burrow up -d --build --remove-orphans || return 1
+  echo "== STEP 3/4: Building the new version"
+  echo "(This is the long part. The lines below are Docker working; quiet stretches are normal.)"
+  docker compose -p burrow build || return 1
+  echo "== STEP 4/4: Swapping in the new version"
+  docker compose -p burrow up -d --remove-orphans || return 1
 }
 if run >> "$LOG" 2>&1; then echo "UPDATE OK" >> "$LOG"; else echo "UPDATE FAILED" >> "$LOG"; fi
 """
+
+# Where each step sits on the progress bar (start %, end %). Step 3 is spread out by Docker's own step counts.
+STEP_RANGE = {1: (0, 4), 2: (4, 8), 3: (8, 95), 4: (95, 100)}
+STEP_RE = re.compile(r"^== STEP (\d)/4: (.+)$", re.M)
+BUILD_RE = re.compile(r"^#\d+ \[(?:([\w.-]+)\s+)?(\d+)/(\d+)\]", re.M)
+MINUTES_RE = re.compile(r"(\d+)\s*(?:to|-|–)\s*(\d+)\s*minutes", re.I)
+DEFAULT_MINUTES = (2, 5)
+
+
+def estimate_minutes(notes: list[dict[str, str]]) -> tuple[int, int]:
+    """How long the update will take: the biggest "N to M minutes" any of the new versions' notes mention."""
+    best = DEFAULT_MINUTES
+    for n in notes:
+        for m in MINUTES_RE.finditer(n.get("notes", "")):
+            lo, hi = int(m.group(1)), int(m.group(2))
+            if hi > best[1]:
+                best = (lo, hi)
+    return best
+
+
+def progress(text: str) -> dict[str, Any]:
+    """Turn the update log into a step, a label and a rough percentage."""
+    steps = STEP_RE.findall(text)
+    step, label = (int(steps[-1][0]), steps[-1][1]) if steps else (1, "Getting the update helper ready")
+    lo, hi = STEP_RANGE[step]
+    frac = 0.0
+    if step == 3:
+        build = text[text.rfind("== STEP 3/4"):]
+        stages: dict[str, tuple[int, int]] = {}
+        for stage, k, n in BUILD_RE.findall(build):
+            done, total = stages.get(stage, (0, int(n)))
+            stages[stage] = (max(done, int(k)), int(n))
+        if stages:
+            # a step is only finished when the next one starts, so count the current one as half done
+            frac = sum(k - 0.5 for k, _ in stages.values()) / sum(n for _, n in stages.values())
+    elif step == 1 and "Update started" in text:
+        frac = 0.9
+    pct = 100 if "UPDATE OK" in text else int(lo + (hi - lo) * max(0.0, min(frac, 1.0)))
+    return {"step": step, "steps": 4, "label": label, "percent": pct}
+
 
 transport: httpx.AsyncBaseTransport | None = None  # tests can swap in a fake GitHub
 
@@ -70,7 +115,8 @@ def docker_available() -> bool:
 
 async def check() -> dict[str, Any]:
     result: dict[str, Any] = {"current": config.VERSION, "latest": None, "available": False, "notes": [],
-                              "can_update": docker_available(), "error": ""}
+                              "can_update": docker_available(), "error": "",
+                              "minutes": list(DEFAULT_MINUTES)}
     try:
         async with _gh() as c:
             r = await c.get(f"/repos/{REPO}/contents/backend/burrow/config.py", params={"ref": BRANCH})
@@ -87,6 +133,8 @@ async def check() -> dict[str, Any]:
                 cl = await c.get(f"/repos/{REPO}/contents/CHANGELOG.md", params={"ref": BRANCH})
                 if cl.status_code == 200:
                     result["notes"] = changelog_since(cl.text, config.VERSION)
+                lo, hi = estimate_minutes(result["notes"])
+                result["minutes"] = [lo, hi]
     except httpx.HTTPError as e:
         result["error"] = f"Couldn't check for updates ({e.__class__.__name__}). Are you online?"
     return result
@@ -101,7 +149,7 @@ async def apply() -> dict[str, Any]:
     if not docker_available():
         raise RuntimeError("Burrow can't reach Docker to update itself. Download the newest version from GitHub "
                            "and double-click Start Burrow once; after that the Update button will work.")
-    UPDATE_LOG.write_text("Preparing update...\n")
+    UPDATE_LOG.write_text("== STEP 1/4: Getting the update helper ready\n")
     try:
         return await _apply()
     except Exception as e:
@@ -116,8 +164,17 @@ async def _apply() -> dict[str, Any]:
     async with _docker() as d:
         # get the helper image (a tiny official Docker image with docker + compose)
         async with d.stream("POST", "/images/create", params={"fromImage": HELPER_IMAGE[0], "tag": HELPER_IMAGE[1]}) as r:
-            async for _ in r.aiter_bytes():
-                pass
+            seen: set[str] = set()
+            with open(UPDATE_LOG, "a") as f:
+                async for line in r.aiter_lines():
+                    try:
+                        msg = json.loads(line).get("status", "")
+                    except ValueError:
+                        continue
+                    if msg and not msg.startswith(("Downloading", "Extracting", "Waiting")) and msg not in seen:
+                        seen.add(msg)
+                        f.write(msg + "\n")
+                        f.flush()
         if r.status_code != 200:
             have = await d.get(f"/images/{':'.join(HELPER_IMAGE)}/json")
             if have.status_code != 200:  # no copy we could use instead
@@ -128,7 +185,8 @@ async def _apply() -> dict[str, Any]:
             "Image": ":".join(HELPER_IMAGE),
             "Entrypoint": ["sh", "-c"],
             "Cmd": [HELPER_SCRIPT],
-            "Env": [f"REPO={REPO}", f"BRANCH={BRANCH}", f"LOG=/data/logs/{UPDATE_LOG.name}"],
+            "Env": [f"REPO={REPO}", f"BRANCH={BRANCH}", f"LOG=/data/logs/{UPDATE_LOG.name}",
+                    "COMPOSE_PROGRESS=plain", "BUILDKIT_PROGRESS=plain"],  # readable, line-by-line build log
             "HostConfig": {"VolumesFrom": [SELF_CONTAINER], "AutoRemove": True},
         })
         if r.status_code >= 300:
@@ -143,10 +201,13 @@ async def _apply() -> dict[str, Any]:
 def status() -> dict[str, Any]:
     try:
         text = UPDATE_LOG.read_text(errors="replace")
+        st = UPDATE_LOG.stat()
     except OSError:
-        return {"state": "idle", "log": ""}
+        return {"state": "idle", "log": "", "step": 0, "steps": 4, "label": "", "percent": 0, "quiet_s": 0}
     state = "ok" if "UPDATE OK" in text else "failed" if "UPDATE FAILED" in text else "running"
-    return {"state": state, "log": "\n".join(text.splitlines()[-25:])}
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    return {"state": state, "log": "\n".join(lines[-300:]), **progress(text),
+            "quiet_s": int(max(0, time.time() - st.st_mtime))}
 
 
 async def shutdown() -> None:
