@@ -392,6 +392,9 @@ def scan_local_models() -> int:
         m = hf.SPLIT_RE.match(rel)
         groups.setdefault(m.group("base") if m else rel[:-5], []).append(p)
     for key, paths in groups.items():
+        m = hf.SPLIT_RE.match(paths[0].name)
+        if m and len(paths) != int(m.group("total")):
+            continue  # a split model whose other parts are still downloading (or missing): not usable yet
         rels = [str(p.relative_to(config.LLM_DIR)) for p in sorted(paths)]
         first = rels[0]
         parts = first.split("/")
@@ -1006,6 +1009,14 @@ async def start_download(d: DownloadIn) -> dict[str, Any]:
 @app.post("/api/downloads/{jid}/cancel")
 def cancel_download(jid: str) -> dict[str, bool]:
     return {"ok": downloads.manager.cancel(jid)}
+
+
+@app.post("/api/downloads/{jid}/retry")
+async def retry_download(jid: str) -> dict[str, Any]:
+    job = downloads.manager.retry(jid)
+    if not job:
+        raise _404("Download not found")
+    return job
 
 
 @app.delete("/api/downloads/{jid}")

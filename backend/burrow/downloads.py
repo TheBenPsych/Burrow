@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
 import re
 import shutil
@@ -19,6 +20,30 @@ CHUNK = 1024 * 1024
 CONNECTIONS = 8                  # pieces downloaded at the same time
 SEGMENT = 64 * 1024 * 1024       # size of each piece
 PARALLEL_MIN = 32 * 1024 * 1024  # small files just download in one go
+RETRIES = 6                      # tries per file / piece before giving up on a flaky connection
+NO_COMPRESS = {"Accept-Encoding": "identity"}  # byte ranges and sizes must match the real file
+DISK_FULL = ("Your disk is full, so the download stopped. Free up some space (delete models you don't use in "
+             "Models), then press Try again: the part already downloaded is kept.")
+
+
+class TransientError(hf.HubError):
+    """A hiccup worth trying again (server busy, connection cut short)."""
+
+
+def backoff(attempt: int) -> float:
+    return min(3.0 * 2 ** attempt, 30.0)
+
+
+def _retryable(err: Exception) -> bool:
+    return isinstance(err, (httpx.TransportError, TransientError))
+
+
+def _status_error(code: int) -> hf.HubError:
+    if code == 429 or code >= 500:
+        return TransientError(f"The download server is busy (HTTP {code}).")
+    if code == 404:
+        return hf.HubError("The file isn't on the server any more (HTTP 404). The model may have been moved or removed.")
+    return hf.HubError(f"Download failed (HTTP {code}).")
 
 
 def _check(r: httpx.Response, source: str = "hf") -> None:
@@ -53,12 +78,7 @@ class DownloadManager:
         for j in self.jobs.values():
             if j["model_id"] == mid and j["state"] in ("queued", "downloading"):
                 return j
-        free = shutil.disk_usage(config.MODELS_DIR).free
-        if size_bytes and free < size_bytes + 2 * 1024 ** 3:
-            raise hf.HubError(
-                f"Not enough disk space: this needs {size_bytes / 1024 ** 3:.1f} GB and only "
-                f"{free / 1024 ** 3:.1f} GB is free."
-            )
+        self._check_space(size_bytes)
         items = [{"url": hf_url(repo, f), "dest": f"{repo_dir(repo)}/{f}"} for f in files]
         return self._add({
             "id": mid, "model_id": mid, "repo": repo, "key": key, "quant": quant, "kind": "llm", "source": "hf",
@@ -73,17 +93,33 @@ class DownloadManager:
         for j in self.jobs.values():
             if j["model_id"] == model_id and j["state"] in ("queued", "downloading"):
                 return j
-        free = shutil.disk_usage(config.MODELS_DIR).free
-        if size_bytes and free < size_bytes + 2 * 1024 ** 3:
-            raise hf.HubError(
-                f"Not enough disk space: this needs {size_bytes / 1024 ** 3:.1f} GB and only "
-                f"{free / 1024 ** 3:.1f} GB is free."
-            )
+        self._check_space(size_bytes)
         return self._add({
             "id": model_id, "model_id": model_id, "repo": repo, "key": "", "quant": "", "kind": "image",
             "source": source, "name": name, "files": [i["dest"] for i in items], "items": items, "oids": oids or {},
             "total": size_bytes, "meta": meta, "kind_hint": kind_hint,
         })
+
+    def _check_space(self, size_bytes: int) -> None:
+        """Refuse a download that can't fit, counting what the downloads already waiting still need."""
+        if not size_bytes:
+            return
+        free = shutil.disk_usage(config.MODELS_DIR).free
+        pending = sum(max(j["total"] - j["downloaded"], 0) for j in self.jobs.values()
+                      if j["state"] in ("queued", "downloading"))
+        if free - pending < size_bytes + 2 * 1024 ** 3:
+            waiting = f" (downloads already waiting need {pending / 1024 ** 3:.1f} GB of it)" if pending else ""
+            raise hf.HubError(
+                f"Not enough disk space: this needs {size_bytes / 1024 ** 3:.1f} GB and only "
+                f"{free / 1024 ** 3:.1f} GB is free{waiting}."
+            )
+
+    def retry(self, job_id: str) -> dict[str, Any] | None:
+        """Start a failed or cancelled download again. Whatever was already downloaded is kept and reused."""
+        job = self.jobs.get(job_id)
+        if not job or job["state"] not in ("error", "cancelled"):
+            return job
+        return self._add(job)
 
     def _add(self, job: dict[str, Any]) -> dict[str, Any]:
         job.update(downloaded=0, speed=0.0, state="queued", error="", created_at=time.time())
@@ -133,6 +169,13 @@ class DownloadManager:
                 job["state"] = "done"
         except asyncio.CancelledError:
             job["state"] = "cancelled"
+        except OSError as e:
+            job["state"] = "error"
+            job["error"] = DISK_FULL if e.errno in (errno.ENOSPC, errno.EDQUOT) else f"Couldn't save the file: {e}"
+        except httpx.TransportError as e:
+            job["state"] = "error"
+            job["error"] = (f"The connection kept dropping ({e.__class__.__name__}), so the download paused. "
+                            "Check your internet, then press Try again: it carries on where it stopped.")
         except Exception as e:  # noqa: BLE001
             job["state"] = "error"
             job["error"] = str(e) or e.__class__.__name__
@@ -146,25 +189,51 @@ class DownloadManager:
         legacy_resume = part.exists() and not state.exists()
         if not legacy_resume:
             size, final = await self._probe(c, url, job["source"])
-            if job["source"] == "civitai":
-                url = final  # Civitai hands out a storage link; reuse it so every piece isn't a new API call
             if size and size >= PARALLEL_MIN:
-                return await self._fetch_parallel(c, job, url, part, state, dest, base, size)
+                return await self._fetch_parallel(c, job, url, final, part, state, dest, base, size)
         return await self._fetch_single(c, job, url, part, dest, base)
 
     async def _probe(self, c: httpx.AsyncClient, url: str, source: str = "hf") -> tuple[int, str]:
         """Return (file size if the server supports byte ranges, else 0; the final URL after redirects)."""
-        async with c.stream("GET", url, headers={"Range": "bytes=0-0"}) as r:
-            _check(r, source)
-            final = str(r.url)
-            if r.status_code != 206:
-                return 0, final
-            total = r.headers.get("content-range", "").rsplit("/", 1)[-1]
-            return (int(total) if total.isdigit() else 0), final
+        for attempt in range(RETRIES):
+            try:
+                async with c.stream("GET", url, headers={"Range": "bytes=0-0", **NO_COMPRESS}) as r:
+                    _check(r, source)
+                    final = str(r.url)
+                    if r.status_code == 429 or r.status_code >= 500 or r.status_code == 404:
+                        raise _status_error(r.status_code)
+                    if r.status_code != 206:
+                        return 0, final
+                    total = r.headers.get("content-range", "").rsplit("/", 1)[-1]
+                    return (int(total) if total.isdigit() else 0), final
+            except (httpx.HTTPError, hf.HubError) as err:
+                if not _retryable(err) or attempt == RETRIES - 1:
+                    raise
+                await asyncio.sleep(backoff(attempt))
+        raise TransientError("Couldn't reach the download server.")  # pragma: no cover
 
-    async def _fetch_parallel(self, c: httpx.AsyncClient, job: dict[str, Any], url: str, part: Path,
-                              state: Path, dest: Path, base: int, size: int) -> int:
+    async def _fetch_parallel(self, c: httpx.AsyncClient, job: dict[str, Any], orig_url: str, final_url: str,
+                              part: Path, state: Path, dest: Path, base: int, size: int) -> int:
         """Download several pieces of the file at once. Finished pieces are remembered so a cancel can resume."""
+        # Civitai hands out a storage link; reuse it so every piece isn't a new API call. Those links expire after a
+        # while, so if storage starts refusing, ask Civitai for a fresh one.
+        civitai_src = job["source"] == "civitai"
+        link = {"url": final_url if civitai_src else orig_url, "refreshes": 0}
+        refresh_lock = asyncio.Lock()
+
+        async def refresh(old: str) -> bool:
+            async with refresh_lock:
+                if link["url"] != old:
+                    return True  # another piece already got a fresh link
+                if link["refreshes"] >= 3:
+                    return False
+                link["refreshes"] += 1
+                new_size, new_url = await self._probe(c, orig_url, job["source"])
+                if new_size != size:
+                    raise hf.HubError("The file changed on the server while downloading. Delete it and download again.")
+                link["url"] = new_url
+                return True
+
         segments = [(i, start, min(start + SEGMENT, size) - 1) for i, start in enumerate(range(0, size, SEGMENT))]
         done: set[int] = set()
         if part.exists() and state.exists():
@@ -196,13 +265,18 @@ class DownloadManager:
                         i, s, e = queue.get_nowait()
                     except asyncio.QueueEmpty:
                         return
-                    for attempt in range(4):
+                    attempt = 0
+                    while True:
                         progress[i] = 0
+                        url = link["url"]
                         try:
-                            async with c.stream("GET", url, headers={"Range": f"bytes={s}-{e}"}) as r:
+                            async with c.stream("GET", url, headers={"Range": f"bytes={s}-{e}", **NO_COMPRESS}) as r:
+                                if civitai_src and r.status_code in (401, 403) and await refresh(url):
+                                    continue
                                 _check(r, job["source"])
                                 if r.status_code != 206:
-                                    raise hf.HubError(f"Download failed (HTTP {r.status_code}).")
+                                    raise _status_error(r.status_code) if r.status_code != 200 else hf.HubError(
+                                        "The server stopped allowing downloads in pieces. Press Try again.")
                                 f.seek(s)
                                 async for chunk in r.aiter_bytes(CHUNK):
                                     f.write(chunk)
@@ -213,14 +287,15 @@ class DownloadManager:
                                     if dt > 1:
                                         job["speed"] = (got - start_bytes) / dt
                             if progress[i] != e - s + 1:
-                                raise hf.HubError("A download piece was cut short.")
+                                raise TransientError("A download piece was cut short.")
                             done.add(i)
                             save_state()
                             break
                         except (httpx.HTTPError, hf.HubError) as err:
-                            if attempt == 3 or (isinstance(err, hf.HubError) and "refused" in str(err)):
+                            if not _retryable(err) or attempt >= RETRIES - 1:
                                 raise
-                            await asyncio.sleep(2 * (attempt + 1))
+                            await asyncio.sleep(backoff(attempt))
+                            attempt += 1
 
         tasks = [asyncio.create_task(worker()) for _ in range(min(CONNECTIONS, len(segments)))]
         try:
@@ -236,29 +311,44 @@ class DownloadManager:
 
     async def _fetch_single(self, c: httpx.AsyncClient, job: dict[str, Any], url: str, part: Path,
                             dest: Path, base: int) -> int:
-        have = part.stat().st_size if part.exists() else 0
-        headers = {"Range": f"bytes={have}-"} if have else {}
-        async with c.stream("GET", url, headers=headers) as r:
-            if r.status_code == 416:  # already complete
-                part.rename(dest)
-                return base + dest.stat().st_size
-            _check(r, job["source"])
-            if r.status_code not in (200, 206):
-                raise hf.HubError(f"Download failed (HTTP {r.status_code}).")
-            if r.status_code == 200:
-                have = 0
-            mode = "ab" if have else "wb"
-            t0, b0 = time.monotonic(), have
-            with open(part, mode) as f:
-                async for chunk in r.aiter_bytes(CHUNK):
-                    f.write(chunk)
-                    have += len(chunk)
-                    job["downloaded"] = base + have
-                    dt = time.monotonic() - t0
-                    if dt > 1:
-                        job["speed"] = (have - b0) / dt
+        """One connection, resuming where it stopped after a hiccup. Never keeps a file that was cut short."""
+        attempt = 0
+        while True:
+            have = part.stat().st_size if part.exists() else 0
+            headers = {"Range": f"bytes={have}-", **NO_COMPRESS} if have else dict(NO_COMPRESS)
+            try:
+                async with c.stream("GET", url, headers=headers) as r:
+                    if r.status_code == 416 and have:  # already complete
+                        break
+                    _check(r, job["source"])
+                    if r.status_code not in (200, 206):
+                        raise _status_error(r.status_code)
+                    if r.status_code == 200:
+                        have = 0
+                        expected = int(r.headers.get("content-length") or 0)
+                    else:
+                        total = r.headers.get("content-range", "").rsplit("/", 1)[-1]
+                        expected = int(total) if total.isdigit() else 0
+                    mode = "ab" if have else "wb"
+                    t0, b0 = time.monotonic(), have
+                    with open(part, mode) as f:
+                        async for chunk in r.aiter_bytes(CHUNK):
+                            f.write(chunk)
+                            have += len(chunk)
+                            job["downloaded"] = base + have
+                            dt = time.monotonic() - t0
+                            if dt > 1:
+                                job["speed"] = (have - b0) / dt
+                if expected and have < expected:
+                    raise TransientError("The download was cut short.")
+                break
+            except (httpx.HTTPError, hf.HubError) as err:
+                if not _retryable(err) or attempt >= RETRIES - 1:
+                    raise
+                await asyncio.sleep(backoff(attempt))
+                attempt += 1
         part.rename(dest)
-        return base + have
+        return base + dest.stat().st_size
 
     async def shutdown(self) -> None:
         for t in self._tasks.values():
