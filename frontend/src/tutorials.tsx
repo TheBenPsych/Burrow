@@ -72,6 +72,7 @@ export const TUTORIALS: Tutorial[] = [
     id: "training", icon: "sparkles", title: "LoRA training", about: "Teach Burrow one character's face for good.", page: "training", steps: [
       { icon: "lock", title: "Lock their look first", text: "Open the character in Characters, make 4 pictures and lock the one that looks right. Training copies that look." },
       { icon: "camera", title: "Practice pictures", text: "Open LoRA training, pick the character and press \"Make 24 practice pictures\". Burrow draws them in different poses and places." },
+      { icon: "tag", title: "Other clothes (optional)", text: "Tick \"Learn them, not the outfit\" if you'll want them in other clothes. Tick \"Uncensored\" too only if you want nude scenes. Leave both off for a character who always wears the same thing." },
       { icon: "tag", title: "Untick the bad ones", text: "Click any picture with the wrong face, hair or clothes to leave it out. 15 to 30 good pictures is best." },
       { icon: "sparkles", title: "Start training", text: "Press Start training. It takes about 45 minutes. Chat and pictures pause meanwhile, and the bar at the top shows the time left. Cancel any time." },
       { icon: "smile", title: "Every picture matches", text: "When it's done the trained look is attached to the character. Every picture of them uses it by itself, in Images and in stories." },

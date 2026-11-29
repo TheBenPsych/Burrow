@@ -50,19 +50,28 @@ TRAINABLE = ("sdxl",)
 MIN_PICKED, BEST_LOW, BEST_HIGH, MAX_PICKED = 10, 15, 30, 60
 
 # Sensible defaults for an SDXL/Illustrious character LoRA on a 24 GB card (Ben's plan: rank 16, alpha 8).
+# How long to train is counted in passes over each picture (steps = pictures x passes / batch), so a small set
+# doesn't get drilled for hours. 60 to 100 passes is the usual sweet spot for one character.
 PRESETS = {
-    "quick": {"label": "Quick", "steps": 800, "hint": "A first try. Good enough to see if the look sticks."},
-    "normal": {"label": "Normal", "steps": 1500, "hint": "Recommended. The face and outfit stay the same."},
-    "thorough": {"label": "Thorough", "steps": 2400, "hint": "For tricky looks (scars, tattoos, patterns)."},
+    "quick": {"label": "Quick", "passes": 50, "hint": "A first try. Good enough to see if the look sticks."},
+    "normal": {"label": "Normal", "passes": 90, "hint": "Recommended. The face and outfit stay the same."},
+    "thorough": {"label": "Thorough", "passes": 160, "hint": "For tricky looks (scars, tattoos, patterns)."},
 }
-DEFAULTS: dict[str, Any] = {"preset": "normal", "steps": 1500, "rank": 16, "alpha": 8, "learning_rate": 1e-4,
+
+
+def preset_steps(preset: str, pictures: int, batch: int) -> int:
+    passes = PRESETS.get(preset, PRESETS["normal"])["passes"]
+    return max(300, min(4000, -(-max(pictures, 1) * passes // max(batch, 1))))
+
+
+DEFAULTS: dict[str, Any] = {"preset": "normal", "steps": 900, "rank": 16, "alpha": 8, "learning_rate": 1.2e-4,
                             "batch": 2, "resolution": 1024, "strength": 0.8, "optimizer": "AdamW8bit"}
 OPTIMIZERS = ("AdamW8bit", "AdamW", "Prodigy")
 
 # VRAM the trainer needs (MB): SDXL UNet in bf16 + LoRA + 8-bit optimizer, gradient checkpointing, cached captions.
 VRAM_NEED = {1: 10500, 2: 13000, 3: 15500, 4: 18000}
 RAM_MIN_MB = 5000   # below this it doesn't start at all
-SEC_PER_STEP = 1.6  # first guess for an RTX 3090 at batch 2, 1024 px; learned after each run
+SEC_PER_STEP = 2.8  # first guess for an RTX 3090 at batch 2, 1024 px; learned after each run (even a cancelled one)
 PREP_S = 180        # loading the model and studying the pictures before step 1
 WATCH_EVERY = 5.0
 
@@ -100,6 +109,52 @@ VARIATIONS = [
     "portrait, wink, looking at viewer, colorful background",
     "cowboy shot, looking to the side, market, crowd",
 ]
+
+
+# Clothing words: appearance tags that mention one of these are the outfit, the rest is the person (face, hair, body,
+# scars, accessories like glasses or a ring). Lets a picture or a practice set change clothes without fighting the look.
+CLOTHES = ("shirt", "blouse", "overalls", "scarf", "dress", "jacket", "coat", "pants", "trousers", "jeans", "shorts",
+           "skirt", "apron", "sweater", "hoodie", "cardigan", "uniform", "armor", "armour", "boots", "shoes", "sneakers",
+           "sandals", "gloves", "hat", "cap", "cloak", "cape", "robe", "kimono", "yukata", "suit", "necktie", "vest",
+           "bikini", "swimsuit", "underwear", "bra", "panties", "lingerie", "stockings", "thighhighs", "pantyhose",
+           "socks", "pajamas", "towel", "corset", "leotard", "bodysuit", "tank top", "t-shirt", "crop top", "outfit",
+           "clothes", "clothing", "sleeves", "long-sleeved", "short-sleeved", "sleeveless", "turtleneck", "tunic",
+           "nude", "naked", "topless", "bottomless", "undressed", "nipples")
+_CLOTHES_RE = re.compile(r"\b(" + "|".join(re.escape(w) for w in CLOTHES) + r")s?\b", re.I)
+
+# Practice-picture outfits for "learn the person, not the outfit".
+OTHER_OUTFITS = ["black dress", "hoodie, jeans", "white t-shirt, denim shorts", "pajamas", "winter coat, knit hat",
+                 "kimono", "business suit", "tank top, cargo pants", "sweater, long skirt", "leather jacket, black pants",
+                 "school uniform", "sundress"]
+UNDRESSED = ["underwear", "bath towel", "nude, completely nude", "topless, jeans", "lingerie", "swimsuit"]
+OUTFIT_MODES = ("same", "varied", "varied_nsfw")
+
+
+def is_clothing(tag: str) -> bool:
+    return bool(_CLOTHES_RE.search(tag))
+
+
+def split_look(look: str) -> tuple[str, str]:
+    """(the person, the outfit) from a character's appearance tags."""
+    person, outfit = [], []
+    for t in (look or "").split(","):
+        t = t.strip()
+        if t:
+            (outfit if is_clothing(t) else person).append(t)
+    return ", ".join(person), ", ".join(outfit)
+
+
+def look_for(look: str, prompt: str) -> str:
+    """The appearance tags to draw with: the whole look, or only the person when the picture asks for other clothes
+    (or none), so the usual outfit doesn't fight the prompt."""
+    if not prompt:
+        return look
+    person, outfit = split_look(look)
+    usual = {m.lower().rstrip("s") for m in _CLOTHES_RE.findall(outfit)}
+    asked = {m.lower().rstrip("s") for m in _CLOTHES_RE.findall(prompt)}
+    if asked - usual:  # something they don't usually wear ("black dress", "nude"), not just "her scarf blowing"
+        return person or look
+    return look
 
 
 def slug(name: str) -> str:
@@ -250,7 +305,7 @@ class Trainer:
 
     # ---------- 1. practice pictures ----------
 
-    def collect(self, c: dict[str, Any], count: int) -> dict[str, Any]:
+    def collect(self, c: dict[str, Any], count: int, outfits: str = "same") -> dict[str, Any]:
         r = c.get("look_recipe") or {}
         if not r.get("model_id"):
             raise HTTPException(400, f"Lock {c['name']}'s look first (Characters → Edit → Make 4 pictures → Lock this "
@@ -278,7 +333,13 @@ class Trainer:
         n = 0
         while n < count:
             batch = min(2, count - n)
-            idea = VARIATIONS[(first + len(jobs)) % len(VARIATIONS)]
+            k = first + len(jobs)
+            idea = VARIATIONS[k % len(VARIATIONS)]
+            if outfits == "varied" and k % 3:  # two in three wear something else
+                idea = f"{OTHER_OUTFITS[k % len(OTHER_OUTFITS)]}, {idea}"
+            elif outfits == "varied_nsfw" and k % 4:
+                extra = UNDRESSED[k % len(UNDRESSED)] if k % 4 == 3 else OTHER_OUTFITS[k % len(OTHER_OUTFITS)]
+                idea = f"adult, {extra}, {idea}"
             p = cards.picture_params(c, cards.PictureIn(prompt=idea, batch=batch, new_seed=True))
             p["training"] = s["id"]
             try:
@@ -291,6 +352,7 @@ class Trainer:
         s["job_ids"] = [*[j for j in s["job_ids"] if j in images.manager.jobs and
                           images.manager.jobs[j]["state"] in ("queued", "preparing", "running")], *[j["id"] for j in jobs]]
         s["want"] = s.get("want", 0) + n
+        s["outfits"] = outfits
         s.update(state="collecting", error="")
         self.save(s)
         return self.view(s)
@@ -347,7 +409,8 @@ class Trainer:
         shows = (p.get("user_prompt") if p.get("user_prompt") is not None else image.get("prompt") or "").strip()
         tags: list[str] = []
         seen: set[str] = set()
-        for t in [trigger, *(c.get("look") or "").split(","), *shows.split(",")]:
+        look = look_for(c.get("look") or "", shows)  # same rule as when it was drawn
+        for t in [trigger, *look.split(","), *shows.split(",")]:
             t = re.sub(r"^\((.*):[\d.]+\)$", r"\1", t.strip()).strip("() ")
             if t and t.lower() not in seen:
                 tags.append(t)
@@ -385,7 +448,7 @@ class Trainer:
         trigger = re.sub(r"[^A-Za-z0-9_]+", "_", (trigger or s["trigger"]).strip()).strip("_")[:40] or default_trigger(c["name"])
         st = {**DEFAULTS, **{k: v for k, v in settings.items() if v is not None}}
         if st.get("preset") in PRESETS and not settings.get("steps"):
-            st["steps"] = PRESETS[st["preset"]]["steps"]
+            st["steps"] = preset_steps(st["preset"], len(picked), int(st["batch"]))
         if st["optimizer"] not in OPTIMIZERS:
             st["optimizer"] = DEFAULTS["optimizer"]
         st["steps"] = max(100, min(int(st["steps"]), 6000))
@@ -592,6 +655,10 @@ class Trainer:
                 log.write(f"\n== {s['state']}: {s.get('error', '')}\n")
                 log.close()
             s.pop("_ram_stop", None)
+            if s.get("_learned"):  # remember the real speed for the next estimate, even if it was cancelled
+                st = s["settings"]
+                db.set_setting("train_sec_per_step",
+                               round(s.pop("_learned") / (st["batch"] / 2) / (st["resolution"] / 1024) ** 2, 3))
             s["finished_at"] = time.time()
             shutil.rmtree(run, ignore_errors=True)  # cached latents can be big; the gallery keeps the pictures
             hold.release()
@@ -667,10 +734,6 @@ class Trainer:
         db.update_character(c["id"], {"trained": {"lora_id": lora_id, "trigger": s["trigger"], "strength": st["strength"],
                                                   "at": time.time(), "images": s.get("image_count", 0),
                                                   "steps": st["steps"], "previous": old or ""}})
-        if s.get("_learned"):  # remember the real speed for the next estimate (per step at batch 2, 1024 px)
-            per = s["_learned"] / (st["batch"] / 2) / (st["resolution"] / 1024) ** 2
-            db.set_setting("train_sec_per_step", round(per, 3))
-        s.pop("_learned", None)
         s.update(state="done", lora_id=lora_id, progress={"phase": "Done", "step": st["steps"], "steps": st["steps"]})
 
     # ---------- what the UI sees ----------
@@ -782,11 +845,12 @@ async def char_training(cid: str) -> dict[str, Any]:
 
 class CollectIn(BaseModel):
     count: int = Field(24, ge=2, le=40)
+    outfits: str = Field("same", pattern="^(same|varied|varied_nsfw)$")  # learn the outfit too, or just the person
 
 
 @router.post("/api/characters/{cid}/training/collect")
 async def collect(cid: str, body: CollectIn) -> dict[str, Any]:
-    return trainer.collect(_char(cid), body.count)  # type: ignore[return-value]
+    return trainer.collect(_char(cid), body.count, body.outfits)  # type: ignore[return-value]
 
 
 class PickIn(BaseModel):

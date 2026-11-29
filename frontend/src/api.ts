@@ -33,7 +33,8 @@ export type Trained = { lora_id?: string; trigger?: string; strength?: number; a
 export type TrainSettings = { preset: string; steps: number; rank: number; alpha: number; learning_rate: number; batch: number;
   resolution: number; strength: number; optimizer: string };
 export type TrainProgress = { phase?: string; step?: number; steps?: number; eta_s?: number; sec_per_step?: number; loss?: number };
-export type TrainSession = { id: string; character_id: string; name: string;
+export type TrainOutfits = "same" | "varied" | "varied_nsfw";
+export type TrainSession = { outfits?: TrainOutfits; id: string; character_id: string; name: string;
   state: "new" | "collecting" | "picking" | "preparing" | "training" | "done" | "error" | "cancelled";
   trigger: string; image_ids: string[]; picked: string[]; want: number; pictures_left: number; picture_status: string;
   progress: TrainProgress; error: string; code?: string; settings: TrainSettings; image_count?: number; lora_id?: string;
@@ -41,7 +42,7 @@ export type TrainSession = { id: string; character_id: string; name: string;
 export type TrainChar = { character_id: string; name: string; session: TrainSession | null; ready: boolean;
   not_ready: "" | "no_lock" | "model_missing" | "wrong_family"; model_name: string; trained: Trained; default_trigger: string };
 export type TrainOverview = { installed: boolean; running: TrainRunning | null;
-  presets: Record<string, { label: string; steps: number; hint: string }>; defaults: TrainSettings; optimizers: string[];
+  presets: Record<string, { label: string; passes: number; hint: string }>; defaults: TrainSettings; optimizers: string[];
   best: [number, number]; min: number; max: number; sec_per_step: number; prep_s: number; characters: TrainChar[] };
 export type TrainRunning = TrainProgress & { character_id: string; name: string; state: string };
 export type WardrobeItem = { name: string; tags: string };
@@ -234,7 +235,8 @@ export const api = {
     req<ImageJob>("POST", `/api/characters/${id}/picture`, p),
   training: () => req<TrainOverview>("GET", "/api/training"),
   charTraining: (id: string) => req<TrainChar>("GET", `/api/characters/${id}/training`),
-  trainCollect: (id: string, count: number) => req<TrainSession>("POST", `/api/characters/${id}/training/collect`, { count }),
+  trainCollect: (id: string, count: number, outfits: TrainOutfits = "same") =>
+    req<TrainSession>("POST", `/api/characters/${id}/training/collect`, { count, outfits }),
   trainPick: (id: string, image_ids: string[]) => req<TrainSession>("PUT", `/api/characters/${id}/training/pick`, { image_ids }),
   trainStart: (id: string, body: Partial<TrainSettings> & { trigger: string }) =>
     req<TrainSession>("POST", `/api/characters/${id}/training/start`, body),

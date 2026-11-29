@@ -195,5 +195,41 @@ def test_out_of_memory_is_explained(client, monkeypatch):
 
 def test_overview_lists_characters(client):
     o = client.get("/api/training").json()
-    assert o["installed"] and o["presets"]["normal"]["steps"] == 1500 and o["defaults"]["rank"] == 16
+    assert o["installed"] and o["presets"]["normal"]["passes"] == 90 and o["defaults"]["rank"] == 16
     assert any(c["name"] == "Maren" for c in o["characters"])
+
+
+def test_outfit_is_kept_apart_from_the_person():
+    from burrow import training
+    look = "adult, old woman, silver hair, scar on cheek, white long-sleeved shirt, blue denim overalls, red wool scarf"
+    person, outfit = training.split_look(look)
+    assert person == "adult, old woman, silver hair, scar on cheek"
+    assert outfit == "white long-sleeved shirt, blue denim overalls, red wool scarf"
+    assert training.look_for(look, "smile, kitchen") == look
+    assert training.look_for(look, "red scarf blowing in the wind, cliff") == look  # her own clothes: keep the outfit
+    assert training.look_for(look, "black dress, ballroom") == person
+    assert training.look_for(look, "adult, nude, completely nude, bath") == person
+    assert training.look_for("adult, man, short hair, silver ring", "kimono") == "adult, man, short hair, silver ring"
+
+
+def test_varied_outfits_practice_set(client):
+    from burrow import db
+    ch, _ = _locked(client, "Varia")
+    s = client.post(f"/api/characters/{ch['id']}/training/collect", json={"count": 8, "outfits": "varied_nsfw"}).json()
+    assert s["outfits"] == "varied_nsfw"
+    s = wait_state(client, ch["id"], ["picking"])
+    prompts = [db.get_image(i)["params"]["user_prompt"] for i in s["image_ids"][1:]]
+    assert sum(p.startswith("adult, ") for p in prompts) >= 4  # three in four wear something else
+    other = next(i for i in s["image_ids"][1:] if db.get_image(i)["params"]["user_prompt"].startswith("adult, "))
+    from burrow.training import trainer
+    cap = trainer.caption(db.get_character(ch["id"]), db.get_image(other), "varia_burrow")
+    assert cap.startswith("varia_burrow, adult, old woman, silver hair, long braid, scar on cheek, ")
+    assert client.post(f"/api/characters/{ch['id']}/training/collect", json={"count": 2, "outfits": "bogus"}).status_code == 422
+
+
+def test_length_follows_the_number_of_pictures():
+    from burrow import training
+    assert training.preset_steps("normal", 19, 2) == 855  # 90 passes over 19 pictures, 2 at a time
+    assert training.preset_steps("quick", 19, 2) == 475
+    assert training.preset_steps("quick", 10, 4) == 300  # never too short
+    assert training.preset_steps("thorough", 60, 1) == 4000  # never endless

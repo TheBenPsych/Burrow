@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Character, TrainChar, TrainOverview, TrainSession, TrainSettings, api, imageUrl } from "../api";
+import { Character, TrainChar, TrainOutfits, TrainOverview, TrainSession, TrainSettings, api, imageUrl } from "../api";
 import { IconCheck, IconLock } from "../components/icons";
 import { ErrorNote } from "../components/CopyForClaude";
 import { FirstTime } from "../tutorials";
@@ -91,6 +91,9 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
   const [trigger, setTrigger] = useState(info.session?.trigger || info.trained.trigger || info.default_trigger);
   const [st, setSt] = useState<TrainSettings>({ ...o.defaults, ...(info.session?.settings || {}) });
   const [sure, setSure] = useState("");
+  const [otherClothes, setOtherClothes] = useState(info.session?.outfits ? info.session.outfits !== "same" : false);
+  const [uncensored, setUncensored] = useState(info.session?.outfits === "varied_nsfw");
+  const outfits: TrainOutfits = !otherClothes ? "same" : uncensored ? "varied_nsfw" : "varied";
   const live = !!s && ["collecting", "preparing", "training"].includes(s.state);
 
   useEffect(() => {
@@ -115,10 +118,13 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
     setS({ ...s, picked });
     api.trainPick(c.id, picked).then(setS).catch((e) => setErr(e.message));
   };
-  const preset = (key: string) => setSt({ ...st, preset: key, steps: o.presets[key].steps });
-  const estimate = o.prep_s + st.steps * o.sec_per_step * (st.batch / 2) * (st.resolution / 1024) ** 2;
-  const [lo, hi] = o.best;
   const n = s?.picked.length ?? 0;
+  // preset lengths follow how many pictures are picked (passes over each picture), see training.preset_steps
+  const presetSteps = (key: string) => Math.max(300, Math.min(4000, Math.ceil(Math.max(n, 1) * (o.presets[key]?.passes ?? 90) / Math.max(st.batch, 1))));
+  const steps = o.presets[st.preset] ? presetSteps(st.preset) : st.steps;
+  const preset = (key: string) => setSt({ ...st, preset: key, steps: presetSteps(key) });
+  const estimate = o.prep_s + steps * o.sec_per_step * (st.batch / 2) * (st.resolution / 1024) ** 2;
+  const [lo, hi] = o.best;
 
   return (
     <div className="look-box">
@@ -165,9 +171,17 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
             : <>
                 <p><b>Step 1.</b> Burrow draws 24 practice pictures of {c.name}: close-ups, full body, different angles, faces and
                   places. This takes a few minutes.</p>
+                <label className="check" style={{ display: "block", margin: "6px 0" }}>
+                  <input type="checkbox" checked={otherClothes} onChange={(e) => setOtherClothes(e.target.checked)} />
+                  {" "}<b>Learn {c.name}, not the outfit.</b> Some practice pictures show other clothes, so later pictures can
+                  change what {c.name} wears without the usual outfit creeping back in.</label>
+                {otherClothes && <label className="check" style={{ display: "block", margin: "6px 0 10px 24px" }}>
+                  <input type="checkbox" checked={uncensored} onChange={(e) => setUncensored(e.target.checked)} />
+                  {" "}<b>Uncensored.</b> A few of those show {c.name} in underwear, a towel or nothing, so nude scenes keep the
+                  same body. Leave it off for everyday characters. Adults only, always.</label>}
                 <button className="btn primary" onClick={() => run(async () => {
                   if (s && s.state !== "new") await api.trainDiscard(c.id);
-                  return api.trainCollect(c.id, 24);
+                  return api.trainCollect(c.id, 24, outfits);
                 })}>Make 24 practice pictures</button>
               </>}
         </div>
@@ -199,7 +213,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
           <div className="row wrap">
             <span className={"grow " + (n < o.min ? "bad-text" : "hint")}>{n} picked. {n < o.min ? `At least ${o.min} are needed. ` : ""}
               {lo} to {hi} is best.</span>
-            {s.state !== "collecting" && <button className="btn" onClick={() => run(() => api.trainCollect(c.id, 8))}>Make 8 more</button>}
+            {s.state !== "collecting" && <button className="btn" onClick={() => run(() => api.trainCollect(c.id, 8, s.outfits || "same"))}>Make 8 more</button>}
           </div>
         </div>
       )}
@@ -222,7 +236,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
               <input type="text" value={trigger} onChange={(e) => setTrigger(e.target.value.replace(/\s+/g, "_"))} /></label>
             <div className="row wrap">
               <label className="field"><span>Training steps</span>
-                <input type="number" min={100} max={6000} step={100} value={st.steps} onChange={(e) => setSt({ ...st, steps: Number(e.target.value), preset: "custom" })} /></label>
+                <input type="number" min={100} max={6000} step={100} value={steps} onChange={(e) => setSt({ ...st, steps: Number(e.target.value), preset: "custom" })} /></label>
               <label className="field"><span>Pictures at a time</span>
                 <select value={st.batch} onChange={(e) => setSt({ ...st, batch: Number(e.target.value) })}>
                   {[1, 2, 3, 4].map((b) => <option key={b} value={b}>{b}{b === 2 ? " (recommended)" : b === 1 ? " (least VRAM)" : ""}</option>)}</select></label>
@@ -247,7 +261,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
             <button className="btn small ghost" onClick={() => { setSt({ ...o.defaults }); setTrigger(info.default_trigger); }}>Back to the recommended settings</button>
           </details>
           <div className="row wrap">
-            <button className="btn primary" disabled={n < o.min || !o.installed} onClick={() => run(() => api.trainStart(c.id, { ...st, trigger }))}>
+            <button className="btn primary" disabled={n < o.min || !o.installed} onClick={() => run(() => api.trainStart(c.id, { ...st, steps: o.presets[st.preset] ? undefined : st.steps, trigger }))}>
               Start training</button>
             {!o.installed && <span className="hint">Update Burrow first (Settings → Update).</span>}
             <span className="grow" />
