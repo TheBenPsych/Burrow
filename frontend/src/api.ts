@@ -50,6 +50,8 @@ export type TrainOverview = { installed: boolean; running: TrainRunning | null;
 export type TrainRunning = TrainProgress & { character_id: string; name: string; state: string };
 export type WardrobeItem = { name: string; tags: string };
 export type Wardrobe = { outfits?: WardrobeItem[]; expressions?: WardrobeItem[] };
+export type TaggerStatus = { ready: boolean; downloading: boolean; done_mb: number; total_mb: number; error: string };
+export type PictureLook = { look: string; dropped: string[]; known_tag: string; name: string; image_id: string };
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
   reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string };
@@ -238,6 +240,10 @@ export const api = {
   searchTags: (q: string, kind?: "character" | "series" | "general") =>
     req<TagHit[]>("GET", `/api/tags/search?q=${encodeURIComponent(q)}${kind ? `&kind=${kind}` : ""}`),
   checkTags: (text: string) => req<{ tags: KnownChar[]; named: (KnownChar & { name: string })[] }>("GET", `/api/tags/check?text=${encodeURIComponent(text.slice(0, 3000))}`),
+  taggerStatus: () => req<TaggerStatus>("GET", "/api/tagger"),
+  taggerFetch: () => req<TaggerStatus>("POST", "/api/tagger/fetch"),
+  describePicture: (p: { data?: string; image_id?: string; keep?: boolean }) =>
+    req<PictureLook>("POST", "/api/characters/describe-picture", p),
   generateCharacter: (idea: string) => req<CharacterDraft>("POST", "/api/characters/generate", { idea }),
   importCharacter: (filename: string, data: string) =>
     req<Character & { lore: { title: string; keys: string[]; content: string }[] }>("POST", "/api/characters/import", { filename, data }),

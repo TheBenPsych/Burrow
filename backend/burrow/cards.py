@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import config, db, images, known, llm
+from . import config, db, images, known, llm, tagger
 from .vram import swapper
 
 router = APIRouter()
@@ -397,5 +397,88 @@ def import_character(body: ImportIn) -> dict[str, Any]:
         w, h = images.png_size(config.GALLERY_DIR / name)
         img = db.add_image(name, w or 0, h or 0, f"Card art for {c['name']}",
                            {"imported_card": True, "character_ids": [out["id"]]})
-        out = db.update_character(out["id"], {"portrait": img["id"]}) or out
+        changes: dict[str, Any] = {"portrait": img["id"]}
+        if tagger.have_model():  # the picture reader is there: read their look from the card art too
+            try:
+                changes["look"] = tagger.describe(data)["look"]
+            except Exception:  # noqa: BLE001 - the look stays empty, as before; "Read their portrait" can try again
+                pass
+        out = db.update_character(out["id"], changes) or out
     return {**out, "lore": lore}
+
+
+# ---------------- a character from a picture ----------------
+
+@router.get("/api/tagger")
+def tagger_status() -> dict[str, Any]:
+    """Is the picture reader (for "Start from a picture") downloaded, or downloading?"""
+    return tagger.status()
+
+
+@router.post("/api/tagger/fetch")
+def tagger_fetch() -> dict[str, Any]:
+    tagger.fetch_in_background()
+    return tagger.status()
+
+
+class DescribeIn(BaseModel):
+    data: str = Field("", max_length=40_000_000)  # base64 (or a data: URL) of a picture file
+    image_id: str = Field("", max_length=64)  # or a picture already in the gallery (e.g. a character's portrait)
+    keep: bool = True  # save an uploaded picture to the gallery, so it can be the character's portrait
+
+
+def _as_png(data: bytes) -> tuple[bytes, int, int]:
+    """Any picture file → PNG bytes (no bigger than 2048 on the long side), width, height."""
+    import cv2
+    import numpy as np
+    img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+    if img is None:
+        raise _err("That file isn't a picture Burrow can read. Use a PNG, JPG or WEBP.")
+    h, w = img.shape[:2]
+    if max(h, w) > 2048:
+        f = 2048 / max(h, w)
+        img = cv2.resize(img, (round(w * f), round(h * f)), interpolation=cv2.INTER_AREA)
+        h, w = img.shape[:2]
+    ok, buf = cv2.imencode(".png", img)
+    if not ok:
+        raise _err("That picture couldn't be saved.")
+    return buf.tobytes(), w, h
+
+
+@router.post("/api/characters/describe-picture")
+def describe_picture(body: DescribeIn) -> dict[str, Any]:
+    """Read a picture and suggest "Appearance for pictures" tags (and a name, for a character the tagger knows).
+    Runs on the CPU, never on the graphics card. Nothing about the character is saved here."""
+    if body.image_id:
+        img = db.get_image(body.image_id)
+        if not img or not (config.GALLERY_DIR / img["file"]).exists():
+            raise _err("That picture isn't in the gallery any more.", 404)
+        data = (config.GALLERY_DIR / img["file"]).read_bytes()
+    elif body.data:
+        raw = body.data.split(",", 1)[1] if body.data.startswith("data:") else body.data
+        try:
+            data = base64.b64decode(raw, validate=False)
+        except (ValueError, binascii.Error) as e:
+            raise _err("That file couldn't be read.") from e
+        img = None
+    else:
+        raise _err("Pick a picture first.")
+    if not tagger.have_model():
+        tagger.fetch_in_background()
+        raise _err("The picture reader is still downloading (one time only). Try again when it's done.", 409)
+    try:
+        out = tagger.describe(data)
+    except MemoryError as e:
+        raise _err(str(e), 503) from e
+    except ValueError as e:
+        raise _err(str(e)) from e
+    except Exception as e:  # noqa: BLE001 - a broken download: fetch it again next time
+        tagger.MODEL_FILE.unlink(missing_ok=True)
+        raise _err(f"The picture reader didn't work ({e}). Press the button again to download it afresh.", 500) from e
+    if img is None and body.keep:
+        png, w, h = _as_png(data)
+        name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.png"
+        (config.GALLERY_DIR / name).write_bytes(png)
+        img = db.add_image(name, w, h, "Uploaded picture for a new character", {"uploaded": True})
+    out["image_id"] = img["id"] if img else ""
+    return out

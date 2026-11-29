@@ -21,7 +21,8 @@
 - ✍️ **Story tools**: flip between versions of a reply, search all chats (Ctrl+K), pin favorites, let the AI add new
   facts to your project's notes, upload text files as notes, and export a story as a book page, Markdown or text.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
-  Write one from a single sentence ("a grumpy elf blacksmith"), or import character cards from SillyTavern and Chub.
+  Write one from a single sentence ("a grumpy elf blacksmith"), make one from a picture (Burrow reads their look
+  from it), or import character cards from SillyTavern and Chub.
 - 🪟 **Artifacts and pick lists**: ask for a web page, small app, mockup, diagram, idea board or long document and it
   appears live in a panel beside the chat, with versions, Copy, Download and Open in tab. The AI can also offer choices
   as buttons you click. Burrow can switch to the recommended Coding model for these jobs and back (optional).
@@ -158,6 +159,7 @@ Burrow's **Settings → Civitai API key**.
 | Make a character's face the same every time (best) | Lock their look first, then sidebar → **LoRA training** → pick them → **Make 24 practice pictures** → click the bad ones to leave them out → **Start training** (about 45 minutes; chat and pictures wait meanwhile) |
 | Picture a character from an anime, manga or game | Just name them with the series in a chat ("show Albedo from Overlord"). For a lasting character: Characters → **New character** → type their name under **From an anime, manga or game?** → click them. A green dot means anime models know them well; a red one means get a LoRA from Civitai |
 | Find the right tag while typing a picture | On Images (anime models), start typing in **Describe the picture**: pick a suggestion with the arrow keys and Enter |
+| Make a character from a picture | Characters → **New character** → drop the picture into **Start from a picture** → check the **Appearance for pictures** tags → type a name → **Save**. The first time, it downloads the picture reader (about 470 MB) |
 | Make a character from one sentence | Characters → **New character** → type your idea → **Write it for me** → **Save** |
 | Use a character card from the internet | Characters → **Import card** → pick the .png or .json file |
 | Start the next chapter of a story | In a project chat, click **Next chapter** at the top |
