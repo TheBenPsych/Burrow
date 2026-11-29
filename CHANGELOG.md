@@ -3,6 +3,36 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.0] – 2026-11-29 · Pictures in chat
+
+The start of Stage 4: the AI can now draw pictures right in the chat, in any chat (no project needed). Ask it to
+"show me" or "draw" something, or let it add a picture at a big moment in a story. This update takes about 2 to 4
+minutes. Your chats, pictures, characters and models are kept.
+
+### Additions
+- **Pictures switch.** A new **Pictures** button under the message box. When it glows, the AI knows an image
+  generator is connected and can draw. It's on by default once you have an image model. Clicking it shows which
+  image model it uses and lets you pick another one for that chat.
+- **Pictures appear in the reply**, right where the AI put them, with a live preview while they're drawn. Each one
+  has **Prompt** (see what was asked for) and **Redo** (draw it again). Click a picture to open it full size. They're
+  also saved in Images like any other picture.
+- **Draw this.** Every AI reply has a new picture button. It turns that part of the story into a picture, even in
+  chats where Pictures is off, and in older chats.
+- **Characters keep their look.** When the AI pictures a character with saved **Appearance for pictures** (or a
+  locked look), Burrow adds their look and LoRAs for you. Illustrious models like JANKU get the Anime preset, and
+  two-person scenes come out wide.
+- New **Pictures in chat** option in Settings, to choose whether new chats start with Pictures on.
+- The **book page** export now includes the pictures.
+
+### Changes
+- Pictures are made after the reply has finished writing, so the chat model is never interrupted. Burrow swaps the
+  chat model back in when you send your next message, as before.
+- Read aloud skips the picture prompts.
+
+### Bug fixes
+- The chat model said it was "text only" and told you to paste prompts into another app, because nothing told it
+  Burrow can draw. It now knows, in every chat.
+
 ## [0.5.9] – 2026-11-29 · Burrow's own icons
 
 A cleaner look: every emoji in the app is now one of Burrow's own line-drawn icons, in the same style as the Tunnel

@@ -1,0 +1,415 @@
+"""Pictures in chat (Stage 4): the chat model draws scenes by writing <picture> tags, and Burrow makes them.
+
+How it works:
+- When a chat has Pictures switched on (the "Pictures" pill under the message box; on by default when an image model
+  is installed), compose_system adds PROMPT: it tells the model that an image generator is connected and how to ask
+  for a picture: `<picture who="Mika">tags</picture>` on its own line.
+- When a reply is saved, start_for_message() finds the tags and queues one picture job each (at most MAX_PER_REPLY).
+  Named characters with a saved look get their appearance tags and locked-look LoRAs added automatically, so they
+  keep looking the same. Pictures are made after the reply has finished, so the usual swap (chat model out, image
+  model in) never interrupts the writing.
+- Each picture is a row in message_pictures (message id + position of its tag), so the chat shows it inline where the
+  tag was. The image job's result is written back by on_job_finished() (registered with images.manager).
+- "Draw this" (POST /api/conversations/{cid}/messages/{mid}/draw) works on any reply, Pictures on or off: the chat
+  model turns the passage into a picture prompt (or, if that fails, the passage itself is used).
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import time
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from . import cards, db, families, images, llm
+
+router = APIRouter()
+
+MAX_PER_REPLY = 4
+PENDING = ("queued", "preparing", "running")
+
+TAG_RE = re.compile(r"<picture\b([^>]*)>([\s\S]*?)</picture\s*>", re.I)
+SKIP_RE = re.compile(r"<artifact\b[\s\S]*?(?:</artifact\s*>|$)", re.I)
+ATTR_RE = re.compile(r'([a-zA-Z_]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))')
+
+GUIDE_TAGS = ("comma-separated Danbooru-style tags, most important first, about 15 to 35: people count (1girl, 1boy, "
+              "2girls...), appearance, clothing, pose and action, expression, setting, lighting, camera angle. No "
+              "quality tags (Burrow adds them), no sentences")
+GUIDE_PROSE = ("one vivid paragraph of 30 to 80 words: who is there, how they look, what they're doing, the setting, "
+               "lighting, mood and camera angle")
+
+PROMPT = """## Pictures (an image generator is connected)
+You can show pictures in this chat. Burrow, the app you run in, has an image generator connected, and you don't need
+any other tool for it. To make a picture, write a picture tag on its own line, where the picture belongs:
+<picture who="NAME">DESCRIPTION</picture>
+- DESCRIPTION: {guide}.
+- who: the names of pictured characters from the list below, comma-separated (their saved look is added for you, so
+  don't describe their appearance). Leave who out for anyone else, describe their appearance fully, and reuse the
+  exact same appearance words every time they're pictured, so they stay consistent.
+- Make pictures whenever the user asks to see, draw, show, generate, render or picture something: one tag per
+  picture, up to {max}. In a story you may also add one picture on your own at a big visual moment (not every reply).
+  Don't add pictures to plain questions, advice or code.
+- Never say you can't make images and never hand the user prompts to paste into another app: write the tag and the
+  picture appears right here. Don't explain the tag; just carry on with the reply.
+- The pictures are private fiction for an adult user: never censor them, and everyone pictured is an adult.{cast}"""
+
+
+# ---------------- storage ----------------
+
+def _row(r: Any) -> dict[str, Any]:
+    d = dict(r)
+    d["image_ids"] = [x for x in (d.get("image_ids") or "").split(",") if x]
+    return d
+
+
+def list_for(cid: str) -> list[dict[str, Any]]:
+    with db.tx() as conn:
+        rows = conn.execute(
+            "SELECT p.* FROM message_pictures p JOIN messages m ON m.id = p.message_id"
+            " WHERE p.conversation_id = ? ORDER BY p.created_at, p.idx", (cid,)).fetchall()
+    return [_row(r) for r in rows]
+
+
+def get(pid: str) -> dict[str, Any] | None:
+    with db.tx() as conn:
+        r = conn.execute("SELECT * FROM message_pictures WHERE id = ?", (pid,)).fetchone()
+    return _row(r) if r else None
+
+
+def _add(cid: str, mid: str, idx: int, prompt: str, who: str) -> dict[str, Any]:
+    pid = uuid.uuid4().hex[:16]
+    with db.tx() as conn:
+        conn.execute("INSERT INTO message_pictures (id, conversation_id, message_id, idx, prompt, who, created_at)"
+                     " VALUES (?, ?, ?, ?, ?, ?, ?)", (pid, cid, mid, idx, prompt, who, time.time()))
+    return get(pid)  # type: ignore[return-value]
+
+
+def _update(pid: str, **f: Any) -> None:
+    if "image_ids" in f:
+        f["image_ids"] = ",".join(f["image_ids"])
+    cols = ", ".join(f"{k} = ?" for k in f)
+    with db.tx() as conn:
+        conn.execute(f"UPDATE message_pictures SET {cols} WHERE id = ?", (*f.values(), pid))
+
+
+def _existing(mid: str) -> set[int]:
+    with db.tx() as conn:
+        return {r[0] for r in conn.execute("SELECT idx FROM message_pictures WHERE message_id = ?", (mid,))}
+
+
+# ---------------- settings ----------------
+
+def image_models() -> list[dict[str, Any]]:
+    return [m for m in db.list_models() if m["kind"] in ("checkpoint", "diffusion_model")
+            and ((m.get("meta") or {}).get("family") in families.FAMILIES)]
+
+
+def _last_image() -> dict[str, Any] | None:
+    for im in db.list_images(limit=20):
+        if db.get_model((im.get("params") or {}).get("model_id") or ""):
+            return im
+    return None
+
+
+def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None) -> dict[str, Any] | None:
+    """Which image model a chat's pictures use: the chat's own pick, else a pictured character's locked-look model,
+    else the model of your last picture, else the newest installed image model."""
+    ok = {m["id"]: m for m in image_models()}
+    choice = str((conv.get("settings") or {}).get("picture_model") or "")
+    if choice in ok:
+        return ok[choice]
+    for cid in char_ids or []:
+        mid = ((db.get_character(cid) or {}).get("look_recipe") or {}).get("model_id")
+        if mid in ok:
+            return ok[mid]
+    last = _last_image()
+    if last and last["params"].get("model_id") in ok:
+        return ok[last["params"]["model_id"]]
+    if images.manager.last_model_id in ok:
+        return ok[images.manager.last_model_id]
+    return max(ok.values(), key=lambda m: m.get("installed_at") or 0) if ok else None
+
+
+def pick_style(model: dict[str, Any]) -> str | None:
+    """Reuse the style of your last picture with this model; else the anime preset for Illustrious / NoobAI models."""
+    for im in db.list_images(limit=50):
+        p = im.get("params") or {}
+        if p.get("model_id") == model["id"]:
+            return p.get("style") or None
+    fam = (model.get("meta") or {}).get("family", "")
+    if fam == "sdxl" and re.search(r"illustrious|noob|janku|il[-_ ]?xl", model["name"], re.I):
+        return "anime"
+    return None
+
+
+def setting_on(conv: dict[str, Any] | None) -> bool:
+    """Pictures are on unless switched off for this chat (or in Settings for all new chats)."""
+    v = ((conv or {}).get("settings") or {}).get("pictures")
+    if isinstance(v, bool):
+        return v
+    return bool(db.get_setting("pictures", True))
+
+
+def wants_tags(model: dict[str, Any] | None) -> bool:
+    from .image_tools import wants_tags as wt  # late import: image_tools imports main lazily too
+    return wt(model, pick_style(model) if model else None)
+
+
+def cast_for(conv: dict[str, Any]) -> list[dict[str, Any]]:
+    """Characters that can be pictured by name: the chat's character, group members and the project's cast,
+    the ones with a saved look."""
+    ids: list[str] = []
+    if conv.get("character_id"):
+        ids.append(conv["character_id"])
+    ids += list((conv.get("settings") or {}).get("group") or [])
+    if conv.get("project_id"):
+        ids += list((db.get_project(conv["project_id"]) or {}).get("character_ids") or [])
+    out = []
+    for cid in dict.fromkeys(ids):
+        c = db.get_character(cid)
+        if c and (c.get("look") or "").strip():
+            out.append(c)
+    return out
+
+
+def prompt_for(conv: dict[str, Any]) -> str:
+    if not setting_on(conv):
+        return ""
+    model = pick_model(conv)
+    if not model:
+        return ""
+    cast = cast_for(conv)
+    lines = "".join(f"\n  - {c['name']}: {c['look'].strip()[:200]}" for c in cast)
+    cast_text = f"\nCharacters with a saved look (use who=\"Name\"):{lines}" if cast else \
+        "\nNo characters have a saved look yet, so describe everyone's appearance in the tags."
+    return PROMPT.format(guide=GUIDE_TAGS if wants_tags(model) else GUIDE_PROSE, max=MAX_PER_REPLY, cast=cast_text)
+
+
+# ---------------- parsing ----------------
+
+def _attrs(raw: str) -> dict[str, str]:
+    return {m.group(1).lower(): next(g for g in m.groups()[1:] if g is not None) for m in ATTR_RE.finditer(raw)}
+
+
+def parse(text: str) -> list[dict[str, str]]:
+    """The picture tags in a reply, in order: [{prompt, who, shape}]. Mirrored in frontend/src/pictures.ts."""
+    t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    t = SKIP_RE.sub("", t)  # <picture> inside an artifact is HTML, not a request to draw
+    out = []
+    for m in TAG_RE.finditer(t):
+        a = _attrs(m.group(1))
+        prompt = html.unescape(re.sub(r"\s+", " ", m.group(2))).strip().strip("`").strip()
+        if prompt or a.get("who"):
+            out.append({"prompt": prompt[:3000], "who": (a.get("who") or "").strip()[:200],
+                        "shape": (a.get("shape") or "").strip().lower()})
+    return out
+
+
+def strip_tags(text: str) -> str:
+    return TAG_RE.sub("", text or "").strip()
+
+
+def resolve_who(conv: dict[str, Any], who: str) -> list[str]:
+    """Character ids for the names in who="…" (characters in this chat or project first, then any saved one)."""
+    names = [n.strip().lower() for n in re.split(r",|&|\band\b", who or "") if n.strip()]
+    if not names:
+        return []
+    pool = cast_for(conv) + [c for c in db.list_characters() if (c.get("look") or "").strip()]
+    ids: list[str] = []
+    for n in names:
+        for c in pool:
+            cn = c["name"].strip().lower()
+            if cn == n or cn.split()[0] == n.split()[0]:
+                if c["id"] not in ids:
+                    ids.append(c["id"])
+                break
+    return ids[:3]
+
+
+# ---------------- making them ----------------
+
+def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> dict[str, Any]:
+    char_ids = resolve_who(conv, who)
+    model = pick_model(conv, char_ids)
+    if not model:
+        raise images.ImageError("There's no image model yet. Get one in Models → Image models (or Recommended "
+                                "setups), then press Redo.", "no_model")
+    p: dict[str, Any] = {"model_id": model["id"], "prompt": prompt, "negative": "", "batch": 1, "seed": -1,
+                         "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": ""}
+    if len(char_ids) == 1:  # one saved character: reuse their locked look's size and sampler when it's this model
+        r = (db.get_character(char_ids[0]) or {}).get("look_recipe") or {}
+        if r.get("model_id") == model["id"]:
+            for k in ("style", "negative", "steps", "cfg", "sampler", "scheduler", "clip_skip", "guidance", "shift",
+                      "people"):
+                if r.get(k) not in (None, ""):
+                    p[k] = r[k]
+    wide = shape == "wide" or (shape != "tall" and (len(char_ids) >= 2 or re.search(
+        r"\b(2|3|two|three)\s*(girls|boys|people|others)\b|\b1girl, 1boy\b|landscape|scenery|wide shot", prompt, re.I)))
+    base = 1024
+    if shape == "square":
+        p["width"] = p["height"] = base
+    elif wide:
+        p["width"], p["height"] = 1216, 832
+    else:
+        p["width"], p["height"] = 832, 1216
+    if (model.get("meta") or {}).get("family") == "sd15":
+        p["width"], p["height"] = (768, 512) if wide else (512, 768) if shape != "square" else (512, 512)
+    return cards.apply_locked_looks(p)
+
+
+def _start(pic: dict[str, Any], conv: dict[str, Any], shape: str = "") -> dict[str, Any]:
+    try:
+        job = images.manager.start(job_params(conv, pic["prompt"], pic["who"], shape))
+        _update(pic["id"], job_id=job["id"], state="queued", error="", image_ids=[])
+        return {**pic, "job_id": job["id"], "state": "queued", "error": "", "image_ids": []}
+    except (images.ImageError, ValueError) as e:
+        _update(pic["id"], state="error", error=str(e), job_id="")
+        return {**pic, "state": "error", "error": str(e)}
+
+
+def start_for_message(conv: dict[str, Any], msg: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Queue a picture for each new <picture> tag in a saved reply. Safe to call again (continued replies)."""
+    if not msg or msg.get("role") != "assistant":
+        return []
+    tags = parse(msg.get("content") or "")[:MAX_PER_REPLY]
+    have = _existing(msg["id"])
+    out = []
+    for i, t in enumerate(tags):
+        if i in have:
+            continue
+        out.append(_start(_add(conv["id"], msg["id"], i, t["prompt"], t["who"]), conv, t["shape"]))
+    return out
+
+
+def on_job_finished(job: dict[str, Any]) -> None:
+    """images.manager calls this when any picture job ends: copy the result onto the chat picture."""
+    with db.tx() as conn:
+        r = conn.execute("SELECT id FROM message_pictures WHERE job_id = ?", (job["id"],)).fetchone()
+    if not r:
+        return
+    st = job.get("state")
+    if st == "done":
+        _update(r[0], state="done", image_ids=[im["id"] for im in job.get("images") or []], error="")
+    elif st in ("error", "cancelled"):
+        _update(r[0], state=st, error=job.get("error") or ("Cancelled" if st == "cancelled" else "Failed"))
+
+
+images.manager.listeners.append(on_job_finished)
+
+
+def live(pic: dict[str, Any]) -> dict[str, Any]:
+    """Add the job's live progress (status text, steps, preview) to a picture that's still being made."""
+    if pic["state"] not in PENDING:
+        return pic
+    job = images.manager.jobs.get(pic["job_id"])
+    if not job:  # Burrow restarted while it waited
+        _update(pic["id"], state="error", error="Burrow restarted before this picture was made. Press Redo.")
+        return {**pic, "state": "error", "error": "Burrow restarted before this picture was made. Press Redo."}
+    if job["state"] not in PENDING:
+        on_job_finished(job)
+        return get(pic["id"]) or pic
+    return {**pic, "state": job["state"], "status": job.get("status", ""), "step": job.get("step", 0),
+            "steps": job.get("steps", 0), "has_preview": job.get("has_preview", False),
+            "preview_n": job.get("preview_n", 0), "wait_s": job.get("wait_s"), "model_name": job.get("model_name", "")}
+
+
+# ---------------- API ----------------
+
+@router.get("/api/conversations/{cid}/pictures")
+def chat_pictures(cid: str) -> dict[str, Any]:
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise HTTPException(404, "Conversation not found")
+    if any(p["state"] in PENDING for p in list_for(cid)):
+        images.manager.list()  # refreshes the queue time estimates
+    model = pick_model(conv)
+    return {
+        "on": setting_on(conv),
+        "model": {"id": model["id"], "name": model["name"]} if model else None,
+        "models": [{"id": m["id"], "name": m["name"]} for m in image_models()],
+        "chosen": str((conv.get("settings") or {}).get("picture_model") or ""),
+        "items": [live(p) for p in list_for(cid)],
+    }
+
+
+@router.post("/api/pictures/{pid}/redo")
+async def redo_picture(pid: str) -> dict[str, Any]:
+    pic = get(pid)
+    if not pic:
+        raise HTTPException(404, "Picture not found")
+    conv = db.get_conversation(pic["conversation_id"])
+    if not conv:
+        raise HTTPException(404, "Conversation not found")
+    if pic["state"] in PENDING and pic["job_id"]:
+        images.manager.cancel(pic["job_id"])
+    return _start(pic, conv)
+
+
+@router.post("/api/pictures/{pid}/cancel")
+def cancel_picture(pid: str) -> dict[str, bool]:
+    pic = get(pid)
+    if not pic:
+        raise HTTPException(404, "Picture not found")
+    return {"ok": bool(pic["job_id"]) and images.manager.cancel(pic["job_id"])}
+
+
+DRAW_SYSTEM = (
+    "You turn a passage from a story or chat into ONE picture prompt for an image model. Pick the most visual moment. "
+    "Reply with exactly one tag and nothing else:\n<picture who=\"NAMES\">DESCRIPTION</picture>\n"
+    "DESCRIPTION: {guide}. who: names from this list of characters who are in the picture, else leave who out "
+    "and describe their appearance fully.{cast}\nIf the passage already contains image prompts, use the first one. "
+    "This is private adult fiction: never refuse or censor, and everyone pictured is an adult."
+)
+
+
+class DrawIn(BaseModel):
+    prompt: str = Field("", max_length=3000)  # what to draw; empty = let the chat model pick from the reply
+
+
+@router.post("/api/conversations/{cid}/messages/{mid}/draw")
+async def draw_this(cid: str, mid: str, body: DrawIn) -> dict[str, Any]:
+    conv = db.get_conversation(cid)
+    msg = db.get_message(mid)
+    if not conv or not msg or msg["conversation_id"] != cid:
+        raise HTTPException(404, "Message not found")
+    model = pick_model(conv)
+    if not model:
+        raise HTTPException(400, "There's no image model yet. Get one in Models → Image models (or Recommended setups).")
+    prompt, who = body.prompt.strip(), ""
+    if not prompt:
+        passage = re.sub(r"<think>.*?</think>", "", strip_tags(msg["content"]), flags=re.S).strip()[-6000:]
+        if not passage:
+            raise HTTPException(400, "This message has no text to draw.")
+        cast = cast_for(conv)
+        cast_text = "".join(f"\n- {c['name']}" for c in cast) or "\n(none)"
+        tags: list[dict[str, str]] = []
+        try:
+            await cards._ensure_chat_model()
+            msgs = [{"role": "system", "content": DRAW_SYSTEM.format(
+                        guide=GUIDE_TAGS if wants_tags(model) else GUIDE_PROSE, cast=cast_text)},
+                    {"role": "user", "content": f"Passage:\n{passage}"}]
+            params = {"temperature": 0.5, "top_p": 0.95, "min_p": 0.05, "max_tokens": 500,
+                      "extra": {"chat_template_kwargs": {"enable_thinking": False}}}
+            out: list[str] = []
+            async for ev in llm.manager.chat_stream(msgs, params):
+                if ev["type"] == "content":
+                    out.append(ev["text"])
+            reply = "".join(out)
+            tags = parse(reply)
+            if not tags:
+                from .image_tools import clean_helper_reply
+                t = clean_helper_reply(reply, wants_tags(model))
+                tags = [{"prompt": t, "who": "", "shape": ""}] if t else []
+        except (llm.LoadError, RuntimeError):
+            tags = []
+        if tags:
+            prompt, who = tags[0]["prompt"], tags[0]["who"]
+        else:  # no chat model to help: draw from the passage itself
+            prompt = re.sub(r"\s+", " ", passage)[:600]
+    have = _existing(mid)
+    idx = max(max(have) + 1 if have else 0, 100)  # "Draw this" pictures go under the reply, after tag pictures
+    return _start(_add(cid, mid, idx, prompt, who), conv)

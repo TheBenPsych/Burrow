@@ -164,6 +164,7 @@ def speakable(text: str) -> str:
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
     text = re.sub(r"<think>.*?</think>", " ", text, flags=re.S)
     text = re.sub(r"<artifact\b.*?(?:</artifact\s*>|$)", " ", text, flags=re.S | re.I)  # pages and documents
+    text = re.sub(r"<picture\b.*?(?:</picture\s*>|$)", " ", text, flags=re.S | re.I)  # pictures the AI asked for
     text = re.sub(r"<(choices|options)\b.*?(?:</\1\s*>|$)", " ", text, flags=re.S | re.I)
     text = re.sub(r"<[^>]{1,80}>", " ", text)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)

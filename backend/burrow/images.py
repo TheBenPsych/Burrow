@@ -65,6 +65,7 @@ class ImageJobs:
         self._worker: asyncio.Task[None] | None = None
         self._cancel: set[str] = set()
         self.last_model_id = ""  # the image model the engine used last (switching models adds loading time)
+        self.listeners: list[Any] = []  # called with each job when it ends (pictures.py links chat pictures)
 
     def busy(self) -> bool:
         return any(j["state"] in ("queued", "preparing", "running") for j in self.jobs.values())
@@ -229,6 +230,11 @@ class ImageJobs:
             finally:
                 swapper.done()
                 self._cancel.discard(jid)
+                for fn in self.listeners:
+                    try:
+                        fn(job)
+                    except Exception:  # noqa: BLE001 - a listener must never stop the queue
+                        pass
         swapper.preload_chat()  # pictures are done: get the chat model ready in spare RAM for when you reply
 
     async def _run(self, job: dict[str, Any]) -> None:
