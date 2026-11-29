@@ -3,7 +3,7 @@
 **Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and (soon) make
 pictures and videos, all in one simple app. No node graphs, no command lines, no cloud.
 
-> **Status:** Stage 1 of 7 is done: chat, characters and the model manager. See [ROADMAP.md](ROADMAP.md).
+> **Status:** Stage 1 of 7 is done: chat, characters, the model manager, and one-click updates. See [ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -39,7 +39,7 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
    (It saves to `Documents\GitHub\Burrow` unless you choose somewhere else.)
 
 **No GitHub Desktop? Use a ZIP instead:**
-1. Go to https://github.com/TheBenPsych/Burrow while signed in to GitHub.
+1. Go to https://github.com/TheBenPsych/Burrow.
 2. Click the green **Code** button, then **Download ZIP**.
 3. Right-click the ZIP in your Downloads folder, click **Extract All…**, and pick a place like `Documents\Burrow`.
 
@@ -63,9 +63,10 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 | To… | Do this |
 | --- | --- |
 | Start Burrow | Double-click **Start Burrow.bat** |
-| Stop Burrow and free your GPU | Double-click **Stop Burrow.bat** (your chats and models are kept) |
+| Stop Burrow and free your GPU | Click **Shut down** at the bottom left (or double-click **Stop Burrow.bat**). Your chats and models are kept. |
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat |
-| Get the newest Burrow | **GitHub Desktop:** click **Fetch origin**, then **Pull origin**, then double-click **Start Burrow.bat**. **ZIP:** run **Stop Burrow.bat**, delete the old Burrow folder, download and extract the new ZIP the same way, then double-click **Start Burrow.bat**. Your chats and models are kept either way. |
+| Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
+| Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks) |
 | Something broke | Double-click **Burrow Logs.bat**, copy the text, and paste it to Claude |
 
 ### Words you'll see

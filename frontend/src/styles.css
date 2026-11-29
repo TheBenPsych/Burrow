@@ -53,6 +53,7 @@ a { color: var(--accent); }
 .meter { height: 8px; border-radius: 99px; background: var(--panel-2); overflow: hidden; margin: 7px 0 6px; display: flex; }
 .meter .ours { background: var(--accent); }
 .meter .other { background: #6d5f4c; }
+.side-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 14px 18px; font-size: 12px; }
 .gpu .legend { display: flex; gap: 12px; font-size: 12px; color: var(--faint); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
 
@@ -174,7 +175,7 @@ details.think div { white-space: pre-wrap; border-left: 2px solid var(--line); p
   .topbar { padding: 10px 16px; }
   .picker select { max-width: 100%; }
   .side { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
-  .convs, .gpu { display: none; }
+  .convs, .gpu, .side-foot { display: none; }
   .nav { flex-direction: row; overflow-x: auto; }
   .page, .msgs, .composer, .drawer { padding-left: 16px; padding-right: 16px; }
 }

@@ -1,7 +1,8 @@
 import { ReactNode, useCallback, useEffect, useState } from "react";
-import { Conversation, SystemInfo, api } from "./api";
+import { Conversation, SystemInfo, UpdateInfo, api } from "./api";
 import { GpuMeter } from "./components/GpuMeter";
-import { IconBox, IconChat, IconCog, IconImage, IconPlus, IconSpark, IconUsers, IconVideo, IconX, Logo } from "./components/icons";
+import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
+import { IconBox, IconChat, IconCog, IconImage, IconPlus, IconPower, IconSpark, IconUsers, IconVideo, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
 import { ChatPage } from "./pages/Chat";
 import { ComingSoon } from "./pages/ComingSoon";
@@ -17,6 +18,17 @@ export function App() {
   const [route, setRoute] = useState(parseHash);
   const [sys, setSys] = useState<SystemInfo | null>(null);
   const [convs, setConvs] = useState<Conversation[]>([]);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [dialog, setDialog] = useState<"update" | "shutdown" | null>(null);
+  const [phase, setPhase] = useState<"running" | "updating" | "off">("running");
+  const [updateFail, setUpdateFail] = useState("");
+
+  const checkUpdate = useCallback(() => api.checkUpdate().then((u) => { setUpdate(u); return u; }), []);
+  useEffect(() => {
+    checkUpdate().catch(() => {});
+    const t = setInterval(() => checkUpdate().catch(() => {}), 60 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [checkUpdate]);
 
   useEffect(() => {
     const on = () => setRoute(parseHash());
@@ -61,7 +73,8 @@ export function App() {
   switch (route.page) {
     case "models": body = <ModelsPage sys={sys} refreshSys={refreshSys} />; break;
     case "characters": body = <CharactersPage onChat={(id) => newChatWith(id)} />; break;
-    case "settings": body = <SettingsPage sys={sys} />; break;
+    case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
+      onUpdate={() => setDialog("update")} updateFail={updateFail} />; break;
     case "image": body = <ComingSoon title="Images" stage={2} text="Text-to-image and image-to-image with LoRAs." />; break;
     case "video": body = <ComingSoon title="Video" stage={5} text="Text-to-video and image-to-video." />; break;
     case "training": body = <ComingSoon title="LoRA training" stage={6} text="Train a LoRA so your characters always look the same." />; break;
@@ -95,8 +108,21 @@ export function App() {
           ))}
         </div>
         <GpuMeter sys={sys} />
+        <div className="side-foot">
+          {update?.available
+            ? <button className="btn small primary" onClick={() => setDialog("update")}>Update to {update.latest}</button>
+            : <span className="faint">v{sys?.version ?? ""}</span>}
+          <button className="btn small ghost" title="Turn Burrow off and free your GPU" onClick={() => setDialog("shutdown")}>
+            <IconPower className="ico" /> Shut down</button>
+        </div>
       </aside>
       <main className="main">{body}</main>
+      {dialog === "update" && update && <UpdateDialog info={update} onClose={() => setDialog(null)}
+        onStarted={() => { setDialog(null); setUpdateFail(""); setPhase("updating"); }} />}
+      {dialog === "shutdown" && <ShutdownDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); setPhase("off"); }} />}
+      {phase === "updating" && sys && <Updating from={sys.version}
+        onFailed={(log) => { setUpdateFail(log); setPhase("running"); window.location.hash = "/settings"; }} />}
+      {phase === "off" && <Goodbye />}
     </div>
   );
 }

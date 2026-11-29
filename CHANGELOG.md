@@ -2,6 +2,20 @@
 
 All notable changes to Burrow. Newest first.
 
+## [0.2.0] – 2026-11-29
+
+### Added
+- **Update button.** Burrow checks GitHub for new versions (on start and every hour) and shows
+  "Update to x.y.z" at the bottom of the sidebar. One click shows what's new, downloads it and rebuilds Burrow,
+  then the page reloads by itself. If an update fails, Burrow keeps running the version you had.
+- **Shut down button** at the bottom of the sidebar: unloads the AI, frees your GPU and turns Burrow off.
+- Settings → Updates: check now, update now, and the details if an update failed.
+- `Rebuild Burrow.bat` for emergencies.
+
+### Changed
+- `Start Burrow.bat` now just starts your installed Burrow (fast), and only builds it the first time.
+- `Stop Burrow.bat` stops Burrow without removing it.
+
 ## [0.1.2] – 2026-11-29
 
 ### Fixed

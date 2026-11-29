@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
-import { Settings, SystemInfo, api, fmtBytes } from "../api";
+import { Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 
-export function SettingsPage({ sys }: { sys: SystemInfo | null }) {
+export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }: {
+  sys: SystemInfo | null; update: UpdateInfo | null; checkUpdate: () => Promise<UpdateInfo>;
+  onUpdate: () => void; updateFail: string;
+}) {
+  const [checking, setChecking] = useState(false);
   const [s, setS] = useState<Settings | null>(null);
   const [token, setToken] = useState("");
   const [msg, setMsg] = useState("");
@@ -42,6 +46,22 @@ export function SettingsPage({ sys }: { sys: SystemInfo | null }) {
                   onBlur={() => save({ generation: s.generation })} /></label>
             </div>
             <p className="hint" style={{ margin: 0 }}>Each chat can override these in its own Settings panel.</p>
+          </div>
+          <div className="card">
+            <h2>Updates</h2>
+            <div className="row wrap">
+              <span className="grow muted">
+                {update?.available ? `Version ${update.latest} is available (you have ${update.current}).`
+                  : update?.latest ? `You're up to date (version ${update.current}).` : `Version ${sys?.version ?? ""}`}
+              </span>
+              <button className="btn small" disabled={checking} onClick={async () => {
+                setChecking(true); try { await checkUpdate(); } catch { /* shown below */ } finally { setChecking(false); }
+              }}>{checking ? "Checking…" : "Check now"}</button>
+              {update?.available && <button className="btn small primary" onClick={onUpdate}>Update now</button>}
+            </div>
+            {update?.error && <div className="notice warn" style={{ marginTop: 10 }}>{update.error}</div>}
+            {updateFail && <div className="notice bad" style={{ marginTop: 10 }}>The last update didn't work, so Burrow kept the
+              version you had. Copy this and send it to Claude:{"\n\n"}{updateFail}</div>}
           </div>
           <div className="card">
             <h2>About</h2>

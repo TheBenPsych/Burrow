@@ -228,3 +228,23 @@ def test_cut_off_reply_can_continue(client):
     msgs = client.get(f"/api/conversations/{conv['id']}").json()["messages"]
     assert [m["role"] for m in msgs] == ["user", "assistant"]
     client.post("/api/models/unload")
+
+
+def test_update_check_and_changelog(client, monkeypatch):
+    from burrow import config, updater
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("/backend/burrow/config.py"):
+            return httpx.Response(200, text='APP_NAME = "Burrow"\nVERSION = "9.0.0"\n')
+        if req.url.path.endswith("/CHANGELOG.md"):
+            return httpx.Response(200, text=f"# Changelog\n\n## [9.0.0] – x\n- big thing\n\n## [{config.VERSION}] – y\n- old\n")
+        return httpx.Response(404)
+
+    monkeypatch.setattr(updater, "transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(updater, "DOCKER_SOCK", "/nonexistent/docker.sock")
+    r = client.get("/api/update").json()
+    assert r["available"] is True and r["latest"] == "9.0.0"
+    assert [n["version"] for n in r["notes"]] == ["9.0.0"]
+    assert r["can_update"] is False  # no docker socket in tests
+    assert client.post("/api/update").status_code == 409
+    assert updater.parse_version("0.10.0") > updater.parse_version("0.9.9")

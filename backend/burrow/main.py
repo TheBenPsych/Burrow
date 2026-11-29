@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import shutil
 from contextlib import asynccontextmanager
@@ -13,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, db, downloads, fit, gpu, hf, llm
+from . import config, db, downloads, fit, gpu, hf, llm, updater
 
 DEFAULT_GEN = {"temperature": 0.8, "top_p": 0.95, "min_p": 0.05, "max_tokens": 4096}
 CONTINUE_PROMPT = ("[Continue your last reply exactly where it stopped, mid-sentence if needed. Do not repeat anything and do not add any preamble.]")
@@ -487,6 +488,33 @@ def cancel_download(jid: str) -> dict[str, bool]:
 @app.delete("/api/downloads/{jid}")
 def clear_download(jid: str) -> dict[str, bool]:
     downloads.manager.clear(jid)
+    return {"ok": True}
+
+
+# ---------------- updates and shut down ----------------
+
+@app.get("/api/update")
+async def update_check() -> dict[str, Any]:
+    return await updater.check()
+
+
+@app.post("/api/update")
+async def update_apply() -> dict[str, Any]:
+    try:
+        return await updater.apply()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@app.get("/api/update/status")
+def update_status() -> dict[str, Any]:
+    return updater.status()
+
+
+@app.post("/api/shutdown")
+async def shutdown() -> dict[str, bool]:
+    await llm.manager.unload()
+    asyncio.create_task(updater.shutdown())
     return {"ok": True}
 
 

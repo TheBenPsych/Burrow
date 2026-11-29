@@ -2,7 +2,7 @@
 title Stop Burrow
 cd /d "%~dp0"
 echo Stopping Burrow and freeing your GPU...
-docker compose down
+docker compose -p burrow stop
 if errorlevel 1 (
   echo Couldn't stop Burrow. Is Docker Desktop running?
   pause

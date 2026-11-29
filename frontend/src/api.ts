@@ -33,6 +33,10 @@ export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_c
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
 
+export type UpdateInfo = { current: string; latest: string | null; available: boolean; can_update: boolean;
+  error: string; notes: { version: string; notes: string }[] };
+export type UpdateStatus = { state: "idle" | "running" | "ok" | "failed"; log: string };
+
 export class ApiError extends Error {
   constructor(message: string, public code = "", public details: any = null) { super(message); }
 }
@@ -62,6 +66,11 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"] }>) =>
     req<Settings>("PUT", "/api/settings", s),
+
+  checkUpdate: () => req<UpdateInfo>("GET", "/api/update"),
+  applyUpdate: () => req<UpdateStatus>("POST", "/api/update"),
+  updateStatus: () => req<UpdateStatus>("GET", "/api/update/status"),
+  shutdown: () => req<{ ok: boolean }>("POST", "/api/shutdown"),
 
   characters: () => req<Character[]>("GET", "/api/characters"),
   createCharacter: (c: Omit<Character, "id">) => req<Character>("POST", "/api/characters", c),

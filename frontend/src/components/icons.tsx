@@ -13,6 +13,7 @@ export const IconPlus = P("M12 5v14M5 12h14");
 export const IconX = P("M18 6 6 18M6 6l12 12");
 export const IconSend = P("M5 12h14M13 6l6 6-6 6");
 export const IconPlay = P("M8 5v14l11-7z");
+export const IconPower = P("M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0");
 export const IconStop = P("M7 7h10v10H7z");
 export const IconRefresh = P("M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5");
 export const IconEdit = P("M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z");

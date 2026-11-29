@@ -30,11 +30,25 @@ goto fail
 
 :dockerok
 echo Docker is running.
+
+rem Already installed? Just start it. (Updates happen inside Burrow with the Update button.)
+set "LAYOUT=2"
+set "HAVE=0"
+for /f "delims=" %%L in ('docker inspect burrow --format "{{index .Config.Labels `burrow.layout`}}" 2^>nul') do set "HAVE=%%L"
+if "%HAVE:~0,1%"=="<" set "HAVE=0"
+if %HAVE% LSS %LAYOUT% goto build
+docker compose -p burrow start
+if errorlevel 1 goto build
+goto started
+
+:build
 echo Building and starting Burrow. The FIRST time this downloads about 4 GB,
 echo so it can take 5 to 15 minutes. After that it starts in seconds.
 echo.
 docker compose up -d --build
 if errorlevel 1 goto composefail
+
+:started
 
 echo.
 echo Waiting for Burrow to be ready...
