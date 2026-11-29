@@ -134,6 +134,13 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               {s.face_fix && !s.face_finder.ready && <> Burrow downloads a small face finder (about 40 MB) the first time.
                 Until then it uses a simpler built-in one that misses some faces.</>}
               {s.face_fix && s.face_finder.error && <> <strong>{s.face_finder.error}</strong></>}</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.split_people} onChange={(e) => save({ split_people: e.target.checked })} />
+              Give each person their own side of the picture (recommended)</label>
+            <p className="hint">With two or three people in one picture, Burrow draws each person in their own part,
+              left to right in the order they're named, with only their own look and their own trained look. That stops
+              one person's scar, hair or outfit from showing up on the other. Their faces are touched up one by one, each
+              as their own person. Works with SDXL models (Illustrious, Pony, NoobAI) and SD 1.5.</p>
           </div>
           <div className="card">
             <h2>Artifacts and building</h2>

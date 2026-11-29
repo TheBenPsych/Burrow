@@ -16,6 +16,13 @@ from . import comfy, config, db, faces, families, hold, known
 from .vram import RoomError, swapper
 
 KEEP_FINISHED = 40  # finished jobs remembered for the "recent" list
+MAX_PEOPLE = 3  # people who each get their own part of a picture
+COUNT_RE = re.compile(r"^(\d+\+?\s*(girls?|boys?|others?|people)|solo|multiple (girls|boys)|group)$", re.I)
+
+
+def _norm_tag(t: str) -> str:
+    """A tag without weights or brackets, for comparing ("(red scarf:1.1)" == "red scarf")."""
+    return re.sub(r"\s+", " ", re.sub(r"[()\\]|:[\d.]+", "", t)).strip().lower()
 INPUT_NAME_RE = re.compile(r"^burrow_[0-9a-f]{16}\.(png|jpg|jpeg|webp)$")
 
 
@@ -149,7 +156,8 @@ class ImageJobs:
             lm = db.get_model(item.get("id") or "")
             if not lm or lm["kind"] != "lora":
                 raise ImageError("One of the LoRAs isn't installed any more.", "missing_lora")
-            loras.append({"file": lm["files"][0], "strength": float(item.get("strength", 0.8)), "name": lm["name"]})
+            loras.append({"file": lm["files"][0], "strength": float(item.get("strength", 0.8)), "name": lm["name"],
+                          "id": lm["id"]})
             lora_bytes += lm["size_bytes"]
 
         te_files: list[str] = []
@@ -281,39 +289,12 @@ class ImageJobs:
         if seed < 0:
             seed = random.randint(0, 2**48)
         init_image = p.get("init_image") or None
-        from . import training  # late import: training uses this module
-        looks = []
-        dropped: list[str] = [t for t in (p.get("outfit_was") or "").split(",") if t.strip()]  # chat-made people
-        lora_ids = {lo.get("id") for lo in p.get("loras") or [] if lo.get("enabled", True)}
-        for cid in p.get("character_ids") or []:
-            ch = db.get_character(cid)
-            if ch and (ch.get("look") or "").strip():
-                own = training.trained_lora(ch, model["id"])
-                # other clothes (or none) asked for: draw the person without their usual outfit, so the two don't fight
-                look = training.look_for(ch["look"], p.get("prompt", ""))
-                if look != ch["look"]:
-                    dropped += [t for t in training.split_look(ch["look"])[1].split(",") if t.strip()]
-                # a trained look is called up by its trigger word, next to the appearance tags it was trained with
-                looks.append(training.with_trigger(look, own["trigger"]) if own and own["id"] in lora_ids else look)
-        user_prompt, user_negative = p.get("prompt", ""), p.get("negative", "")
-        if plan["family"] in ("sdxl", "sd15"):
-            # asked for other clothes (or none): they win over the usual outfit of a saved or known character
-            has_known = bool(known.in_tags(user_prompt) or any(known.in_tags(lk) for lk in looks))
-            user_prompt, avoid = known.change_wins(user_prompt, dropped, has_known)
-            have = {t.strip().lower() for t in user_negative.split(",")}
-            avoid = [a for a in avoid if a.lower() not in have]
-            if avoid:
-                user_negative = ", ".join([user_negative.strip().strip(","), *avoid]).strip(", ")
-        prompt, negative = families.compose_prompt(p.get("style"), user_prompt, user_negative, looks,
-                                                   p.get("people", ""), bool(p.get("tamer")),
-                                                   float(p.get("look_weight") or 1.0))
-        if plan["family"] in ("sdxl", "sd15"):  # "albedo (overlord)" keeps its brackets instead of becoming a weight
-            prompt = known.escape(prompt)
+        prompt, negative, regions, loras = self._prompts(p, plan, model)
         settings = {
             "family": plan["family"], "variant": (model.get("meta") or {}).get("variant", ""),
             "loader": "checkpoint" if model["kind"] == "checkpoint" else "split",
             "model_file": model["files"][0], "text_encoders": plan["te_files"], "vae_file": plan["vae_file"],
-            "loras": plan["loras"], "prompt": prompt, "negative": negative,
+            "loras": loras, "prompt": prompt, "negative": negative, "regions": regions,
             "width": plan["width"], "height": plan["height"], "batch": plan["batch"], "seed": seed,
             "steps": int(p.get("steps") or d["steps"]), "cfg": float(p.get("cfg") if p.get("cfg") is not None else d["cfg"]),
             "sampler": p.get("sampler") or d["sampler"], "scheduler": p.get("scheduler") or d["scheduler"],
@@ -325,6 +306,10 @@ class ImageJobs:
             "prefix": f"burrow/{job['id']}",
         }
         workflow = families.build_workflow(settings)
+        flat: dict[str, Any] | None = None
+        if regions:  # if the engine refuses the split drawing, draw it the plain way rather than not at all
+            f_prompt, f_negative, _, _ = self._prompts(p, plan, model, split=False)
+            flat = {**settings, "prompt": f_prompt, "negative": f_negative, "regions": [], "loras": plan["loras"]}
 
         def progress(ev: dict[str, Any]) -> None:
             if "preview" in ev:
@@ -338,18 +323,29 @@ class ImageJobs:
                     job["first_step_at"] = time.time()
                 job.update(step=ev["step"], steps=ev["steps"], status=f"Drawing… step {ev['step']} of {ev['steps']}")
 
-        outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
+        try:
+            outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
+        except comfy.ComfyError as e:
+            said = str(e).lower()
+            if flat is None or self._cancelled(job) or "memory" in said or "minutes" in said or "stopped" in said:
+                raise  # out of memory, a crash or a stuck picture: drawing it again the other way won't help
+            job["regions_error"] = str(e)[:300]
+            settings = flat
+            outputs = await comfy.manager.run(families.build_workflow(settings), progress,
+                                              lambda: job["id"] in self._cancel)
         if self._cancelled(job) and not outputs:
             return
         job["status"] = "Saving…"
         saved = []
         self._learn_speed(job)
         self.last_model_id = model["id"]
-        record = {k: v for k, v in settings.items() if k not in ("prefix", "text_encoders", "model_file", "vae_file")}
+        record = {k: v for k, v in settings.items()
+                  if k not in ("prefix", "text_encoders", "model_file", "vae_file", "regions")}
         record.update(model_id=model["id"], model_name=label, user_prompt=p.get("prompt", ""),
                       user_negative=p.get("negative", ""), style=p.get("style") or "",
                       character_ids=p.get("character_ids") or [], people=p.get("people", ""),
-                      tamer=bool(p.get("tamer")), loras=[
+                      tamer=bool(p.get("tamer")),
+                      people_split=[r["name"] for r in settings.get("regions") or []], loras=[
             {"id": item.get("id"), "name": lo["name"], "strength": lo["strength"]}
             for item, lo in zip([i for i in (p.get("loras") or []) if i.get("enabled", True)], plan["loras"])])
         fix_faces = not init_image and bool(p.get("face_fix", db.get_setting("face_fix", True)))
@@ -367,6 +363,125 @@ class ImageJobs:
         job.update(state="done", status="Done", images=saved, seed=seed)
         self.previews.pop(job["id"], None)
 
+    # ---------- prompts ----------
+
+    def _people(self, p: dict[str, Any], model_id: str) -> list[dict[str, Any]]:
+        """Everyone pictured, in order (left to right): [{name, look, extra, lora_ids, trigger, dropped}].
+        From the chat's per-person parts (p["regions"]), else from two or three picked characters."""
+        from . import training  # late import: training uses this module
+        regs = p.get("regions") or []
+        if not regs and len(p.get("character_ids") or []) >= 2:
+            regs = [{"character_id": c} for c in p["character_ids"]]
+        out = []
+        for r in regs[:MAX_PEOPLE]:
+            extra = str(r.get("extra") or "").strip().strip(",")
+            # clothes asked for in the chat's line for this person (or, for picked characters, in the whole prompt)
+            context = extra if p.get("regions") else p.get("prompt", "")
+            ch = db.get_character(r.get("character_id") or "") if r.get("character_id") else None
+            person = {"name": (ch or {}).get("name") or str(r.get("name") or ""), "extra": extra, "lora_ids": set(),
+                      "trigger": "", "dropped": []}
+            if ch and (ch.get("look") or "").strip():
+                own = training.trained_lora(ch, model_id)
+                look = training.look_for(ch["look"], context)
+                if look != ch["look"]:
+                    person["dropped"] = [t for t in training.split_look(ch["look"])[1].split(",") if t.strip()]
+                if own:
+                    person["lora_ids"].add(own["id"])
+                    person["trigger"] = own["trigger"]
+                person["lora_ids"] |= {lo.get("id") for lo in (ch.get("look_recipe") or {}).get("loras") or []
+                                       if lo.get("id")}
+            else:
+                look = str(r.get("look") or "").strip().strip(",")
+                trimmed = training.look_for(look, context) if look else look
+                if trimmed != look:
+                    person["dropped"] = [t for t in training.split_look(look)[1].split(",") if t.strip()]
+                look = trimmed
+            person["look"] = look
+            out.append(person)
+        return out
+
+    def _prompts(self, p: dict[str, Any], plan: dict[str, Any], model: dict[str, Any],
+                 split: bool = True) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]]:
+        """(prompt, negative, regions, shared LoRAs) for a job. With two or three people on an SDXL / SD 1.5 model
+        each person gets their own part of the picture (see families.region_spans) with only their own look,
+        words and trained LoRA; the shared prompt keeps just the scene."""
+        from . import training  # late import: training uses this module
+        family = plan["family"]
+        tagged = family in ("sdxl", "sd15")
+        user_prompt, user_negative = p.get("prompt", ""), p.get("negative", "")
+        lora_ids = {lo.get("id") for lo in p.get("loras") or [] if lo.get("enabled", True)}
+        people = self._people(p, model["id"]) if (p.get("regions") or len(p.get("character_ids") or []) >= 2) else []
+        weight = float(p.get("look_weight") or 1.0)
+        can_split = (split and tagged and not p.get("init_image") and 2 <= len(people) <= MAX_PEOPLE
+                     and db.get_setting("split_people", True) is not False)
+
+        if can_split:
+            # a LoRA that belongs to exactly one person is drawn only in their part; anything else stays shared
+            owners: dict[str, int] = {}
+            for person in people:
+                for lid in person["lora_ids"] & lora_ids:
+                    owners[lid] = owners.get(lid, 0) + 1
+            shared = [lo for lo in plan["loras"] if owners.get(lo.get("id"), 0) != 1]
+            looks_tags = {_norm_tag(t) for person in people for t in person["look"].split(",") if t.strip()}
+            scene = ", ".join(t.strip() for t in user_prompt.split(",")
+                              if t.strip() and _norm_tag(t) not in looks_tags)  # each look goes in its own part only
+            scene_no_count = ", ".join(t.strip() for t in scene.split(",") if t.strip() and not COUNT_RE.match(t.strip()))
+            prompt, negative = families.compose_prompt(p.get("style"), scene, user_negative, [], p.get("people", ""),
+                                                       bool(p.get("tamer")))
+            spans = families.region_spans(len(people), plan["width"])
+            regions = []
+            for person, (x, w) in zip(people, spans):
+                mine = [lo for lo in plan["loras"] if owners.get(lo.get("id"), 0) == 1 and lo.get("id") in person["lora_ids"]]
+                look = person["look"]
+                if person["trigger"] and any(lo.get("id") for lo in mine):
+                    look = training.with_trigger(look, person["trigger"])
+                extra = person["extra"]
+                if extra:  # asked-for clothes in their own words win over their usual outfit
+                    extra, _ = known.change_wins(extra, person["dropped"], bool(known.in_tags(look)))
+                text, _ = families.compose_prompt(p.get("style"), ", ".join(x for x in (extra, scene_no_count) if x),
+                                                  "", [look] if look else [], "", False, weight)
+                regions.append({"name": person["name"], "prompt": known.escape(text), "x": x, "w": w,
+                                "loras": [{"file": lo["file"], "strength": lo["strength"]} for lo in mine]})
+            return known.escape(prompt), negative, regions, shared
+
+        # one person (or a model that reads sentences): everything in one prompt, as before
+        looks: list[str] = []
+        dropped: list[str] = [t for t in (p.get("outfit_was") or "").split(",") if t.strip()]  # chat-made people
+        if people:
+            extras = []
+            for person in people:
+                if person["look"]:
+                    looks.append(training.with_trigger(person["look"], person["trigger"])
+                                 if person["trigger"] and person["lora_ids"] & lora_ids else person["look"])
+                dropped += person["dropped"]
+                if person["extra"]:
+                    extras.append(person["extra"])
+            user_prompt = ", ".join(x for x in (user_prompt.strip().strip(","), *extras) if x)
+        else:
+            for cid in p.get("character_ids") or []:
+                ch = db.get_character(cid)
+                if ch and (ch.get("look") or "").strip():
+                    own = training.trained_lora(ch, model["id"])
+                    # other clothes (or none) asked for: draw the person without their usual outfit, so they don't fight
+                    look = training.look_for(ch["look"], p.get("prompt", ""))
+                    if look != ch["look"]:
+                        dropped += [t for t in training.split_look(ch["look"])[1].split(",") if t.strip()]
+                    # a trained look is called up by its trigger word, next to the appearance tags it was trained with
+                    looks.append(training.with_trigger(look, own["trigger"]) if own and own["id"] in lora_ids else look)
+        if tagged:
+            # asked for other clothes (or none): they win over the usual outfit of a saved or known character
+            has_known = bool(known.in_tags(user_prompt) or any(known.in_tags(lk) for lk in looks))
+            user_prompt, avoid = known.change_wins(user_prompt, dropped, has_known)
+            have = {t.strip().lower() for t in user_negative.split(",")}
+            avoid = [a for a in avoid if a.lower() not in have]
+            if avoid:
+                user_negative = ", ".join([user_negative.strip().strip(","), *avoid]).strip(", ")
+        prompt, negative = families.compose_prompt(p.get("style"), user_prompt, user_negative, looks,
+                                                   p.get("people", ""), bool(p.get("tamer")), weight)
+        if tagged:  # "albedo (overlord)" keeps its brackets instead of becoming a weight
+            prompt = known.escape(prompt)
+        return prompt, negative, [], plan["loras"]
+
     def _keep(self, src: Path, plan: dict[str, Any], prompt: str, record: dict[str, Any]) -> dict[str, Any]:
         name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}{src.suffix or '.png'}"
         dest = config.GALLERY_DIR / name
@@ -379,9 +494,14 @@ class ImageJobs:
         blend it back. Returns (new file, faces redrawn), or None to keep the picture as it is. Never raises: if
         anything goes wrong the first drawing simply stays."""
         try:
-            boxes = await asyncio.to_thread(faces.touch_up_boxes, src)
+            regions = settings.get("regions") or []
+            if regions:  # two or three people: every face that isn't a close-up, each redrawn as its own person
+                boxes = await asyncio.to_thread(faces.touch_up_boxes, src, None, faces.GROUP_SMALL, len(regions) + 1)
+            else:
+                boxes = await asyncio.to_thread(faces.touch_up_boxes, src)
             if not boxes:
                 return None
+            owners = face_owners(boxes, int(settings["width"]), len(regions)) if regions else []
             name = f"burrow_{uuid.uuid4().hex[:16]}{src.suffix or '.png'}"
             shutil.copy(src, config.COMFY_WORK_DIR / "input" / name)
             what = "the face" if len(boxes) == 1 else f"{len(boxes)} faces"
@@ -391,6 +511,7 @@ class ImageJobs:
                 **settings, "init_image": name, "detail_boxes": boxes, "denoise": 0.4, "batch": 1,
                 "detail_size": 512 if settings["family"] == "sd15" else 1024,
                 "prompt": f"{tags}, {settings['prompt']}" if settings["prompt"] else tags,
+                "regions": [{**r, "prompt": f"{tags}, {r['prompt']}"} for r in regions], "detail_regions": owners,
                 "prefix": f"burrow/{job['id']}-face{n}"})
 
             def progress(ev: dict[str, Any]) -> None:
@@ -416,6 +537,21 @@ class ImageJobs:
     async def shutdown(self) -> None:
         if self._worker:
             self._worker.cancel()
+
+
+def face_owners(boxes: list[list[int]], width: int, n: int) -> list[int]:
+    """Whose face each square is (the index of their part of the picture, left to right). When there are exactly as
+    many faces as people, they're matched in left-to-right order (someone may lean over the middle); otherwise each
+    face goes to the part its middle is in."""
+    if not n:
+        return [-1] * len(boxes)
+    if len(boxes) == n:
+        order = sorted(range(n), key=lambda i: boxes[i][0] + boxes[i][2] / 2)
+        out = [0] * n
+        for who, i in enumerate(order):
+            out[i] = who
+        return out
+    return [families.region_of(b[0] + b[2] / 2, width, n) for b in boxes]
 
 
 def _snap(v: int) -> int:

@@ -48,6 +48,10 @@ KNOWN_TAGS = """
 KNOWN_PROSE = """
 - A character from an existing anime, manga or game: start their look with their full name and series ("Albedo from
   Overlord"), then their signature look (hair, eyes, outfit), so the picture shows that character."""
+PAIR_TAGS = ("2girls, sitting at a kitchen table, teacups, steam, cozy kitchen, dusk, warm light, upper body",
+             "holding teacup, wary smile, looking at another", "hands on table, calm stare")
+PAIR_PROSE = ("Two women sit across a kitchen table with steaming teacups at dusk, warm light.",
+              "holds her cup and smiles warily.", "rests her hands on the table with a calm stare.")
 GUIDE_PROSE = ("one vivid paragraph of 30 to 80 words: who is there, how they look, what they're doing, the setting, "
                "lighting, mood and camera angle")
 
@@ -66,6 +70,14 @@ any other tool for it. To make a picture, write a picture tag on its own line, w
      grey eyes, scar on cheek, white shirt, blue overalls, red scarf"), and name every piece of clothing, top and
      bottom, with its colour. Burrow saves that look under the name. From then on the name is in the list and case 1 applies.
   Scenery or unnamed extras need no who.{known}
+- Two or three people in one picture: Burrow draws each person in their own part of the picture, left to right in
+  the order of who, so their looks never mix. Write the shared scene first (people count, setting, lighting, what they
+  do together, camera), then one line per person that starts with their name and a colon and holds only what that
+  person does or wears differently in this picture (pose, expression, held things, changed clothes):
+  <picture who="Ann, Bea">{pair_scene}
+  Ann: {pair_a}
+  Bea: {pair_b}</picture>
+  Never put one person's hair, eyes, face marks, body or clothes in the shared scene or in someone else's line.
 - A picture of a named person keeps them big enough to see their face clearly: upper body or from the knees up,
   full body at most. No wide shots, tiny far-away figures, silhouettes or back views of them unless the user asks.
 - Stories, chapters and roleplay always go straight into the reply as normal text, never inside an artifact, with
@@ -244,7 +256,9 @@ def prompt_for(conv: dict[str, Any], recent: list[dict[str, Any]] | None = None)
     if named:
         cast_text += ("\nKnown characters the user named, with the exact tag the image model knows them by (start "
                       "their look with it):\n" + known.hint_lines(named))
+    pair = PAIR_TAGS if tags else PAIR_PROSE
     return PROMPT.format(guide=GUIDE_TAGS if tags else GUIDE_PROSE, max=MAX_PER_REPLY, cast=cast_text,
+                         pair_scene=pair[0], pair_a=pair[1], pair_b=pair[2],
                          own=OWN_YES if own_initiative(conv) else OWN_NO, known=KNOWN_TAGS if tags else KNOWN_PROSE)
 
 
@@ -378,12 +392,40 @@ def frame_person(prompt: str) -> str:
     return ", ".join(keep)
 
 
+def split_people(prompt: str, names: list[str]) -> tuple[str, dict[str, str]]:
+    """The shared scene and each person's own line from a picture description:
+    "2girls, kitchen Ann: holding cup Bea: calm stare" -> ("2girls, kitchen", {"Ann": "holding cup", "Bea": ...}).
+    A line may use the full name or just the first name."""
+    if not names or ":" not in (prompt or ""):
+        return prompt, {}
+    alts = sorted({a for n in names for a in (n, n.split()[0])}, key=len, reverse=True)
+    pat = re.compile(r"(?:^|(?<=[\s,;|.]))(" + "|".join(re.escape(a) for a in alts) + r")\s*:(?!\d)", re.I)
+    marks = list(pat.finditer(prompt))
+    if not marks:
+        return prompt, {}
+    scene = prompt[:marks[0].start()].strip().strip(",;|").strip()
+    extras: dict[str, str] = {}
+    for m, nxt in zip(marks, marks[1:] + [None]):
+        said = m.group(1).lower()
+        name = next((n for n in names if n.lower() == said or n.split()[0].lower() == said), "")
+        text = prompt[m.end():nxt.start() if nxt else len(prompt)].strip().strip(",;|.").strip()
+        if name and text:
+            extras[name] = f"{extras[name]}, {text}" if name in extras else text
+    return scene, extras
+
+
 def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> dict[str, Any]:
     char_ids = resolve_who(conv, who)
     model = pick_model(conv, char_ids)
     if not model:
         raise images.ImageError("There's no image model yet. Get one in Models → Image models (or Recommended "
                                 "setups), then press Redo.", "no_model")
+    names = _names(who)
+    scene, extras = split_people(prompt, names)
+    if 2 <= len(names) <= images.MAX_PEOPLE:
+        return _group_params(conv, model, scene, extras, names, char_ids, shape)
+    if extras:  # one person (or a crowd): their own line simply joins the description
+        prompt = ", ".join([scene, *extras.values()]) if scene else ", ".join(extras.values())
     remembered = chat_look_tags(conv, who)
     if wants_tags(model):  # a known character the model forgot to tag: add their exact tag, so it's really them
         for n in _names(who):
@@ -415,19 +457,49 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> 
                       "people"):
                 if r.get(k) not in (None, ""):
                     p[k] = r[k]
-    wide = shape == "wide" or (shape != "tall" and (len(char_ids) >= 2 or re.search(
+    wide = shape == "wide" or (shape not in ("tall", "square") and (len(names) >= 2 or re.search(
         r"\b(2|3|two|three)\s*(girls|boys|people|others)\b|\b1girl, 1boy\b|landscape|scenery|wide shot", prompt, re.I)))
     if char_ids:
         p["look_weight"] = LOOK_WEIGHT
-    base = 1024
+    _size(p, model, shape, bool(wide))
+    return cards.apply_locked_looks(p)
+
+
+def _size(p: dict[str, Any], model: dict[str, Any], shape: str, wide: bool) -> None:
     if shape == "square":
-        p["width"] = p["height"] = base
+        p["width"] = p["height"] = 1024
     elif wide:
         p["width"], p["height"] = 1216, 832
     else:
         p["width"], p["height"] = 832, 1216
     if (model.get("meta") or {}).get("family") == "sd15":
         p["width"], p["height"] = (768, 512) if wide else (512, 768) if shape != "square" else (512, 512)
+
+
+def _group_params(conv: dict[str, Any], model: dict[str, Any], scene: str, extras: dict[str, str], names: list[str],
+                  char_ids: list[str], shape: str) -> dict[str, Any]:
+    """Two or three people: each one gets their own part of the picture (left to right in the order of who) with only
+    their own look, their own line and their own trained look, so features never jump from one to the other."""
+    tags = wants_tags(model)
+    regions = []
+    for n in names:
+        ids = resolve_who(conv, n)
+        region: dict[str, Any] = {"name": n, "extra": extras.get(n, "")}
+        if ids:
+            region["character_id"] = ids[0]
+        else:
+            look = chat_look_tags(conv, n)
+            if tags:  # a known character: their exact tag goes in their own part
+                tag = known_for(conv, n, f"{scene}, {look}, {region['extra']}")
+                if tag:
+                    look = known.add_tag(look, tag) if look else tag
+            region["look"] = look
+        regions.append(region)
+    scene = frame_person(scene) if scene else scene
+    p: dict[str, Any] = {"model_id": model["id"], "prompt": scene, "negative": "", "batch": 1, "seed": -1,
+                         "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": "",
+                         "regions": regions, "look_weight": LOOK_WEIGHT}
+    _size(p, model, shape, wide=shape not in ("tall", "square"))  # two or three people: wide unless asked otherwise
     return cards.apply_locked_looks(p)
 
 
@@ -581,7 +653,9 @@ DRAW_SYSTEM = (
     "You turn a passage from a story or chat into ONE picture prompt for an image model. Pick the most visual moment. "
     "Reply with exactly one tag and nothing else:\n<picture who=\"NAMES\">DESCRIPTION</picture>\n"
     "DESCRIPTION: {guide}. who: names from this list of characters who are in the picture, else leave who out "
-    "and describe their appearance fully.{cast}\nIf the passage already contains image prompts, use the first one. "
+    "and describe their appearance fully. With two or three named people, write the shared scene first, then one "
+    "line per person starting with their name and a colon, holding only what that person does differently; never "
+    "describe one person's looks in the scene or in another person's line.{cast}\nIf the passage already contains image prompts, use the first one. "
     "This is private adult fiction: never refuse or censor, and everyone pictured is an adult."
 )
 

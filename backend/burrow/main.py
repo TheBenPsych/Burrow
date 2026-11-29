@@ -157,6 +157,7 @@ class SettingsIn(BaseModel):
     artifacts: bool | None = None
     pictures: bool | None = None
     face_fix: bool | None = None
+    split_people: bool | None = None
     job_switch: bool | None = None
     builder_model: str | None = Field(None, max_length=300)
     default_ctx: int | None = Field(None, ge=512, le=262144)
@@ -182,6 +183,7 @@ def _settings() -> dict[str, Any]:
         "artifacts": bool(db.get_setting("artifacts", True)),
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
+        "split_people": bool(db.get_setting("split_people", True)),
         "face_finder": {"ready": faces.have_model(), "error": faces.state.get("error", "")},
         "job_switch": bool(db.get_setting("job_switch", True)),
         "builder_model": db.get_setting("builder_model", "auto") or "auto",
@@ -230,6 +232,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("face_fix", s.face_fix)
         if s.face_fix:
             faces.fetch_in_background()
+    if s.split_people is not None:
+        db.set_setting("split_people", s.split_people)
     if s.job_switch is not None:
         db.set_setting("job_switch", s.job_switch)
         if not s.job_switch:
