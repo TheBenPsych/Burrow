@@ -1681,10 +1681,20 @@ def patch_image(iid: str, f: FavoriteIn) -> dict[str, Any]:
 @app.delete("/api/images/{iid}")
 def delete_image(iid: str) -> dict[str, bool]:
     im = db.get_image(iid)
+    who = _locked_portraits().get(iid)
+    if who:
+        raise HTTPException(409, f"This picture is {who}'s locked look. Open Characters, open {who} and press Unlock "
+                                 "first, then you can delete it.")
     if im:
         (config.GALLERY_DIR / im["file"]).unlink(missing_ok=True)
         db.delete_image(iid)
     return {"ok": True}
+
+
+def _locked_portraits() -> dict[str, str]:
+    """Gallery pictures that are a character's locked look: {image id: character name}. They can't be deleted until
+    the look is unlocked, because the character's face and picture settings come from them."""
+    return {c["portrait"]: c["name"] for c in db.list_characters() if c.get("portrait") and c.get("look_recipe")}
 
 
 class BulkIn(BaseModel):
@@ -1701,9 +1711,10 @@ def bulk_images(b: BulkIn) -> dict[str, int]:
     if b.action in ("tag", "untag") and not db.get_character(b.character_id):
         raise _404("Character not found")
     n = 0
+    locked = _locked_portraits() if b.action == "delete" else {}
     for iid in dict.fromkeys(b.ids):
         im = db.get_image(iid)
-        if not im:
+        if not im or iid in locked:
             continue
         if b.action == "delete":
             (config.GALLERY_DIR / im["file"]).unlink(missing_ok=True)

@@ -263,7 +263,7 @@ input[type=text], input[type=password], input[type=number], input[type=search], 
 
 /* chat column */
 .msgs { padding: 20px 28px 12px; }
-.msgs-inner { max-width: 740px; gap: 26px; }
+.msgs-inner { max-width: var(--chat-w); gap: 26px; }
 .msg.user .av { display: none; }
 .msg.user .tools { right: 4px; }
 .msg.user .bubble { background: var(--bubble); border: 0; border-radius: 20px; padding: 11px 17px; }
@@ -272,13 +272,13 @@ input[type=text], input[type=password], input[type=number], input[type=search], 
 :root[data-prose="book"] .msg.assistant .md { font-family: var(--serif); font-size: 18px; line-height: 1.65; }
 :root[data-prose="book"] .msg.assistant .md code, :root[data-prose="book"] .msg.assistant .md pre { font-family: var(--mono); font-size: 13px; }
 .composer { padding: 12px 28px 22px; }
-.composer-inner { max-width: 740px; background: var(--surface); border-radius: 22px; padding: 12px 12px 12px 20px;
+.composer-inner { max-width: var(--chat-w); background: var(--surface); border-radius: 22px; padding: 12px 12px 12px 20px;
   box-shadow: 0 2px 14px rgba(0, 0, 0, .12); }
 .composer-inner:focus-within { border-color: var(--line-strong); }
 .composer .btn.primary { border-radius: 12px; width: 40px; height: 40px; justify-content: center; padding: 0; }
-.composer .meta { max-width: 740px; }
+.composer .meta { max-width: var(--chat-w); }
 .drawer { background: var(--bg); }
-.drawer-inner { max-width: 740px; }
+.drawer-inner { max-width: var(--chat-w); }
 
 /* appearance picker */
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
@@ -360,7 +360,7 @@ input[type=text], input[type=password], input[type=number], input[type=search], 
 .center { text-align: center; margin-top: 10px; }
 
 /* the rounded composer */
-.composer-box { max-width: 740px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
+.composer-box { max-width: var(--chat-w); margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
   padding: 14px 12px 10px 18px; box-shadow: 0 2px 16px rgba(0, 0, 0, .14); }
 .composer-box:focus-within { border-color: var(--line-strong); }
 .composer-box textarea { border: 0; background: none; padding: 2px 4px 6px 0; resize: none; max-height: 320px; min-height: 28px; outline: none; width: 100%; display: block; line-height: 1.5; }
@@ -378,7 +378,7 @@ input[type=text], input[type=password], input[type=number], input[type=search], 
 .pill .ico { width: 15px; height: 15px; }
 .pill:hover { color: var(--text); border-color: var(--line-strong); }
 .pill.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--accent-soft); }
-.think-note { max-width: 740px; margin: 0 auto 8px; display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted);
+.think-note { max-width: var(--chat-w); margin: 0 auto 8px; display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted);
   background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 14px; padding: 9px 10px 9px 12px; }
 .think-note > .ico { color: var(--accent); margin-top: 1px; }
 .think-note span { flex: 1; }
@@ -534,7 +534,7 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px;
 .think-note.director textarea { width: 100%; margin-top: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 9px; padding: 8px 10px; resize: vertical; color: var(--text); }
 .composer .think-note .btn.primary, .composer .first-time .btn.primary { width: auto; height: auto; padding: 4px 9px; border-radius: 7px; }
 .think-note.director .grow { display: flex; flex-direction: column; }
-.first-time { max-width: 740px; margin: 0 auto 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted);
+.first-time { max-width: var(--chat-w); margin: 0 auto 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); border-radius: 12px; padding: 8px 10px 8px 12px; }
 .first-time > .ico { color: var(--accent); flex: none; }
 .first-time span { flex: 1; }
@@ -558,7 +558,7 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px;
 .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 13px; cursor: pointer; }
 .chip:hover { color: var(--text); border-color: var(--line-strong); }
 .chip.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--accent-soft); }
-.next-row { max-width: 740px; margin: 0 auto 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.next-row { max-width: var(--chat-w); margin: 0 auto 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .next-speaker { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; }
 .ch-num { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; flex: none; }
 
@@ -690,3 +690,17 @@ a.btn { text-decoration: none; }
 .glyph-opt.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .glyph-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .char .face, .face.big { background: var(--accent-soft); color: var(--accent); }
+
+/* Chat column width, close to Claude's (v0.6.7) */
+:root { --chat-w: 800px; }
+
+/* A character's locked look in the gallery: marked, and not pickable */
+.thumb .lock-tag { position: absolute; left: 6px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+  padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--text); border: 1px solid var(--line); }
+.thumb .lock-tag .ico { width: 13px; height: 13px; }
+.gallery.selecting .thumb.locked { cursor: not-allowed; opacity: .55; }
+
+/* Long model names must not push buttons out of a window */
+.modal select, .modal input, .modal textarea { max-width: 100%; min-width: 0; }
+.modal .row.wrap > select { flex: 1 1 220px; }
+.modal { width: min(680px, 100%); }

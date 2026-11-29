@@ -274,7 +274,8 @@ class ImageJobs:
             if ch and (ch.get("look") or "").strip():
                 looks.append(ch["look"])
         prompt, negative = families.compose_prompt(p.get("style"), p.get("prompt", ""), p.get("negative", ""), looks,
-                                                   p.get("people", ""), bool(p.get("tamer")))
+                                                   p.get("people", ""), bool(p.get("tamer")),
+                                                   float(p.get("look_weight") or 1.0))
         settings = {
             "family": plan["family"], "variant": (model.get("meta") or {}).get("variant", ""),
             "loader": "checkpoint" if model["kind"] == "checkpoint" else "split",

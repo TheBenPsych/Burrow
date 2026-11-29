@@ -200,7 +200,7 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
 
 
 def compose_prompt(style: str | None, prompt: str, negative: str, looks: list[str], people: str = "",
-                   tamer: bool = False) -> tuple[str, str]:
+                   tamer: bool = False, look_weight: float = 1.0) -> tuple[str, str]:
     """Build the final prompt: style quality tags, people count, saved character looks (word for word), your text."""
     st = STYLES.get(style or "")
     parts: list[str] = []
@@ -215,7 +215,7 @@ def compose_prompt(style: str | None, prompt: str, negative: str, looks: list[st
             continue
         if st and st.get("adult_only") and not look.lower().startswith("adult"):
             look = "adult, " + look
-        parts.append(look)
+        parts.append(f"({look}:{look_weight:g})" if look_weight and abs(look_weight - 1) > 0.01 else look)
     if prompt.strip():
         parts.append(prompt.strip())
     if st:

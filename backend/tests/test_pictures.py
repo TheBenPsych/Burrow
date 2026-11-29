@@ -261,7 +261,7 @@ def test_overthinking_still_writes_and_new_people_keep_their_look(client):
     client.patch(f"/api/conversations/{cid}", json={"settings": {**conv["settings"], "picture_looks": info["forgotten"]}})
     conv = client.get(f"/api/conversations/{cid}").json()
     for p in info["items"]:  # both pictures carry her look, also the one that only named her
-        assert db.get_image(p["image_ids"][0])["params"]["user_prompt"].startswith("adult woman, copper red braid, freckles, ")
+        assert db.get_image(p["image_ids"][0])["params"]["user_prompt"].startswith("(adult woman, copper red braid, freckles:1.1), ")
     system = ctxm.compose_system(db.get_conversation(conv["id"]), None)
     assert "- Maren Voss: adult woman, copper red braid, freckles" in system and "nobody yet" not in system
 
@@ -287,3 +287,28 @@ def test_reply_survives_a_dropped_connection_and_stop_works(client):
     assert not c["busy"]
     last = c["messages"][-1]
     assert last["role"] == "assistant" and last["content"].startswith("word0") and "word199" not in last["content"]
+
+
+def test_person_pictures_are_framed_close_and_locked_looks_cant_be_deleted(client):
+    """A far-away figure gets a smeared face, so pictures of a kept character are pulled in; and the picture a
+    character's look is locked to can't be deleted from the gallery by mistake."""
+    from burrow import families, pictures
+    out = pictures.frame_person("1girl, standing, beach, wide shot, landscape, soft silhouette, sunrise")
+    assert out == "1girl, cowboy shot, standing, beach, sunrise"
+    assert pictures.frame_person("1girl, upper body, beach, sunrise") == "1girl, upper body, beach, sunrise"
+    prompt, _ = families.compose_prompt(None, "on a beach", "", ["grey hair, scar on cheek"], look_weight=1.1)
+    assert prompt == "(grey hair, scar on cheek:1.1), on a beach"
+    assert families.compose_prompt(None, "x", "", ["grey hair"])[0] == "grey hair, x"
+
+    from burrow import db
+    with db.tx() as conn:
+        conn.execute("INSERT INTO images (id, file, width, height, prompt, params, favorite, created_at) "
+                     "VALUES ('lockpic', 'lockpic.png', 64, 64, 'p', '{}', 0, 1)")
+    ch = client.post("/api/characters", json={"name": "Locky", "look": "adult, grey hair"}).json()
+    assert client.post(f"/api/characters/{ch['id']}/lock-look", json={"image_id": "lockpic"}).status_code == 200
+    r = client.delete("/api/images/lockpic")
+    assert r.status_code == 409 and "Unlock" in r.text
+    assert client.post("/api/images/bulk", json={"ids": ["lockpic"], "action": "delete"}).json() == {"count": 0}
+    client.delete(f"/api/characters/{ch['id']}/lock-look")
+    assert client.delete("/api/images/lockpic").status_code == 200
+    client.delete(f"/api/characters/{ch['id']}")

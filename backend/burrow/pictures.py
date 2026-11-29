@@ -53,8 +53,12 @@ any other tool for it. To make a picture, write a picture tag on its own line, w
      clothes again; describe only what they're doing, wearing differently, and where.
   2. The name is NOT in the list (a new person): give their fixed appearance once, in a look attribute:
      <picture who="Name" look="gender, age group, hair, eyes, build, one distinctive feature, usual outfit">...</picture>
-     Burrow saves that look under the name. From then on the name is in the list and case 1 applies.
+     Write the look as short plain tags an image model knows, not sentences ("mature female, grey hair, long braid,
+     grey eyes, scar on cheek, white shirt, blue overalls, red scarf"), and name every piece of clothing, top and
+     bottom, with its colour. Burrow saves that look under the name. From then on the name is in the list and case 1 applies.
   Scenery or unnamed extras need no who.
+- A picture of a named person keeps them big enough to see their face clearly: upper body or from the knees up,
+  full body at most. No wide shots, tiny far-away figures, silhouettes or back views of them unless the user asks.
 - Stories, chapters and roleplay always go straight into the reply as normal text, never inside an artifact, with
   each picture tag on its own line between the paragraphs it belongs to.
 - Make pictures whenever the user asks to see, draw, show, generate, render or picture something: one tag per
@@ -319,6 +323,26 @@ def resolve_who(conv: dict[str, Any], who: str) -> list[str]:
 
 # ---------------- making them ----------------
 
+LOOK_WEIGHT = 1.1  # a slight push so small details of a look (a scar, a scarf) survive a busy scene
+
+FAR_TAGS = {"wide shot", "very wide shot", "extreme wide shot", "long shot", "landscape", "scenery", "panorama",
+            "silhouette", "soft silhouette", "from behind", "facing away", "faceless", "far away", "distant",
+            "tiny figure", "small figure"}
+FRAMING = ("portrait", "upper body", "close-up", "closeup", "close up", "cowboy shot", "full body", "bust", "face focus")
+
+
+def frame_person(prompt: str) -> str:
+    """A picture of someone with a kept look must show their face big enough to draw well: image models smear a face
+    that's only a few pixels tall. Drop "far away" tags and ask for a knees-up view unless a framing is given."""
+    tags = [t.strip() for t in prompt.split(",") if t.strip()]
+    if len(tags) < 3:  # a sentence, not a tag list: leave the words alone
+        return prompt if any(f in prompt.lower() for f in FRAMING) else f"{prompt}, cowboy shot" if prompt else prompt
+    keep = [t for t in tags if t.lower() not in FAR_TAGS]
+    if not any(f in t.lower() for t in keep for f in FRAMING):
+        keep.insert(1 if re.match(r"\d(girl|boy|woman|man)|solo", keep[0], re.I) else 0, "cowboy shot")
+    return ", ".join(keep)
+
+
 def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> dict[str, Any]:
     char_ids = resolve_who(conv, who)
     model = pick_model(conv, char_ids)
@@ -326,8 +350,11 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> 
         raise images.ImageError("There's no image model yet. Get one in Models → Image models (or Recommended "
                                 "setups), then press Redo.", "no_model")
     remembered = chat_look_tags(conv, who)
-    if remembered:  # people the AI made up in this chat keep the look it gave them
-        prompt = f"{remembered}, {prompt}" if prompt else remembered
+    person = bool(char_ids or remembered) and len(_names(who)) == 1
+    if person:
+        prompt = frame_person(prompt)
+    if remembered:  # people the AI made up in this chat keep the look it gave them (pushed a little, like saved looks)
+        prompt = f"({remembered}:{LOOK_WEIGHT:g}), {prompt}" if prompt else remembered
     p: dict[str, Any] = {"model_id": model["id"], "prompt": prompt, "negative": "", "batch": 1, "seed": -1,
                          "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": ""}
     if len(char_ids) == 1:  # one saved character: reuse their locked look's size and sampler when it's this model
@@ -339,6 +366,8 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> 
                     p[k] = r[k]
     wide = shape == "wide" or (shape != "tall" and (len(char_ids) >= 2 or re.search(
         r"\b(2|3|two|three)\s*(girls|boys|people|others)\b|\b1girl, 1boy\b|landscape|scenery|wide shot", prompt, re.I)))
+    if char_ids:
+        p["look_weight"] = LOOK_WEIGHT
     base = 1024
     if shape == "square":
         p["width"] = p["height"] = base

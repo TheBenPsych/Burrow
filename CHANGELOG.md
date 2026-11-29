@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.7] – 2026-11-29 · Clearer faces, safer locked looks, wider chat
+
+From testing a saved character (Maren) in new chats. This update takes about 2 to 4 minutes. Your chats, pictures,
+characters and models are kept.
+
+### Additions
+- **Locked looks are protected in Images.** The picture a character's look is locked to shows a small lock with the
+  character's name. It can't be picked in Select mode or deleted. To free it, open Characters, open that character
+  and press **Unlock**.
+
+### Changes
+- **Characters are drawn closer.** A picture of a saved or remembered character now shows them from about the knees
+  up unless a closer view is asked for. Far-away figures, silhouettes and back views are dropped, because image
+  models smear a face that's only a few dots tall.
+- **Looks count a little more.** A character's look is given slightly more weight than the scene, so details like a
+  scar or a scarf are less likely to vanish in a busy picture.
+- **New characters get better looks.** When the AI invents someone, it's asked to write the look as short tags an
+  image model knows, and to name every piece of clothing (top and bottom) with its colour.
+- **Wider chat.** The chat column, message box and notes are 800 wide (was 740), closer to Claude.
+- **The character window is a bit wider**, and long model names no longer push buttons off its edge.
+
 ## [0.6.6] – 2026-11-29 · Easier-to-read text
 
 All text is now in **Lexend**, a font made for easy reading, and the grey text (menu items, labels, hints, small

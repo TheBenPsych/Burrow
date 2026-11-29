@@ -3,7 +3,7 @@ import {
   ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB,
   imageUrl, inputUrl,
 } from "../api";
-import { IconCheck, IconDownload, IconImage, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconX } from "../components/icons";
+import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { PaintMask } from "../components/PaintMask";
@@ -53,6 +53,12 @@ export function ImagesPage({ sys, refreshSys, go }: {
 
   const reloadModels = useCallback(() => api.imageModels().then(setModels).catch(() => setModels([])), []);
   useEffect(() => { reloadModels(); api.imageOptions().then(setOpts).catch(() => {}); }, [reloadModels]);
+  // Pictures that are a character's locked look: shown with a lock, and can't be picked or deleted until unlocked.
+  const lockedFor = useMemo(() => {
+    const m = new Map<string, string>();
+    chars.forEach((c) => { if (c.portrait && c.look_recipe && Object.keys(c.look_recipe).length) m.set(c.portrait, c.name); });
+    return m;
+  }, [chars]);
   const reloadGallery = useCallback(() => api.gallery(favs, undefined, filterChar, query).then(setGallery).catch(() => {}), [favs, filterChar, query]);
   useEffect(() => { reloadGallery(); }, [reloadGallery]);
   useEffect(() => { setSel(new Set()); setAnchor(null); }, [favs, filterChar, query]);
@@ -62,21 +68,22 @@ export function ImagesPage({ sys, refreshSys, go }: {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.("input, textarea, select, .modal")) return;
       if (e.key === "Escape") stopSelecting();
-      if (e.key === "a" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setSel(new Set(gallery.map((g) => g.id))); }
+      if (e.key === "a" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setSel(new Set(gallery.filter((g) => !lockedFor.has(g.id)).map((g) => g.id))); }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [selecting, gallery, stopSelecting]);
+  }, [selecting, gallery, stopSelecting, lockedFor]);
 
   function clickThumb(e: React.MouseEvent, g: GalleryImage, i: number) {
     const multi = e.shiftKey || e.ctrlKey || e.metaKey;
     if (!selecting && !multi) { setOpen(g); return; }
+    if (lockedFor.has(g.id)) return;
     if (!selecting) setSelecting(true);
     setSel((old) => {
       const next = new Set(old);
       if (e.shiftKey && anchor != null) {  // shift-click: everything between the last click and this one
         const [a, b] = anchor < i ? [anchor, i] : [i, anchor];
-        gallery.slice(a, b + 1).forEach((x) => next.add(x.id));
+        gallery.slice(a, b + 1).forEach((x) => { if (!lockedFor.has(x.id)) next.add(x.id); });
       } else if (next.has(g.id)) next.delete(g.id);
       else next.add(g.id);
       return next;
@@ -424,7 +431,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
             </div>
           </div>
           {selecting && <SelectBar count={sel.size} total={gallery.length} busy={bulkBusy} chars={chars}
-            onAll={() => setSel(new Set(gallery.map((g) => g.id)))} onNone={() => { setSel(new Set()); setAnchor(null); }}
+            onAll={() => setSel(new Set(gallery.filter((g) => !lockedFor.has(g.id)).map((g) => g.id)))} onNone={() => { setSel(new Set()); setAnchor(null); }}
             onFav={(on) => bulk(on ? "favorite" : "unfavorite")} onSave={saveSelected}
             onTag={(cid, on) => bulk(on ? "tag" : "untag", cid)} onDelete={() => setAskDelete(true)} onDone={stopSelecting} />}
           {bulkErr && <ErrorNote>{bulkErr}</ErrorNote>}
@@ -440,11 +447,13 @@ export function ImagesPage({ sys, refreshSys, go }: {
             ? <div className="empty" style={{ padding: 40 }}>{filterChar || query ? "No pictures match." : favs ? "No favorites yet. Open a picture you love and press Favorite." : "Pictures you make show up here."}</div>
             : <div className={"gallery" + (selecting ? " selecting" : "")}>
               {gallery.map((g, i) => (
-                <button key={g.id} className={"thumb" + (sel.has(g.id) ? " picked" : "")} onClick={(e) => clickThumb(e, g, i)}
-                  title={selecting ? "Click to pick, Shift-click to pick a range" : g.prompt} aria-pressed={selecting ? sel.has(g.id) : undefined}>
+                <button key={g.id} className={"thumb" + (sel.has(g.id) ? " picked" : "") + (lockedFor.has(g.id) ? " locked" : "")} onClick={(e) => clickThumb(e, g, i)}
+                  title={lockedFor.has(g.id) ? `${lockedFor.get(g.id)}'s locked look. It can't be picked or deleted. To free it, open Characters, open ${lockedFor.get(g.id)} and press Unlock.`
+                    : selecting ? "Click to pick, Shift-click to pick a range" : g.prompt} aria-pressed={selecting ? sel.has(g.id) : undefined}>
                   <img src={imageUrl(g.id)} alt={g.prompt} loading="lazy" style={{ aspectRatio: `${g.width} / ${g.height}` }} />
                   {g.favorite && <span className="fav"><IconStar className="ico filled" /></span>}
-                  {selecting && <span className="pick-box">{sel.has(g.id) && <IconCheck />}</span>}
+                  {lockedFor.has(g.id) && <span className="lock-tag"><IconLock className="ico" /> {lockedFor.get(g.id)}</span>}
+                  {selecting && !lockedFor.has(g.id) && <span className="pick-box">{sel.has(g.id) && <IconCheck />}</span>}
                 </button>
               ))}
             </div>}
@@ -471,7 +480,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
           </Modal>
         );
       })()}
-      {open && <Lightbox img={open} onClose={() => setOpen(null)}
+      {open && <Lightbox img={open} lockedFor={lockedFor.get(open.id) || ""} onClose={() => setOpen(null)}
         onJob={(j) => { setJobs((js) => [j, ...js]); refreshSys(); setOpen(null); }}
         onChange={(g) => { setOpen(g); setGallery((all) => all.map((x) => x.id === g.id ? g : x)); }}
         onDelete={() => { api.deleteImage(open.id).then(() => { setOpen(null); reloadGallery(); }); }}
@@ -702,8 +711,8 @@ function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
   );
 }
 
-function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart, onJob }: {
-  img: GalleryImage; onClose: () => void; onChange: (g: GalleryImage) => void; onDelete: () => void;
+function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStart, onJob }: {
+  img: GalleryImage; lockedFor: string; onClose: () => void; onChange: (g: GalleryImage) => void; onDelete: () => void;
   onReuse: () => void; onStart: () => void; onJob: (j: ImageJob) => void;
 }) {
   const q = img.params || {};
@@ -755,7 +764,8 @@ function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart, onJob }:
           <button className="btn small" onClick={onReuse} title="Put this picture's settings back in the form">Use these settings</button>
           <button className="btn small" onClick={onStart} title="Make new versions of this picture">Use as starting picture</button>
           <span className="grow" />
-          {sure ? <button className="btn small danger" onClick={onDelete}>Really delete</button>
+          {lockedFor ? <span className="lock-badge" title={`To delete this picture, open Characters, open ${lockedFor} and press Unlock first.`}><IconLock className="ico" /> {lockedFor}'s locked look</span>
+            : sure ? <button className="btn small danger" onClick={onDelete}>Really delete</button>
             : <button className="icon-btn" title="Delete" onClick={() => setSure(true)}><IconTrash /></button>}
         </div>
         <div className="row wrap tools-row" style={{ gap: 6 }}>
