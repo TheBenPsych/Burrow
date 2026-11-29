@@ -554,3 +554,12 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px;
 .storage-list { display: flex; flex-direction: column; gap: 10px; }
 .storage-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .steps li { margin-bottom: 6px; }
+
+/* ---------- ideas batch 3: picture tools, outfits, queue ---------- */
+.paint { display: flex; flex-direction: column; gap: 10px; }
+.paint-stage { position: relative; align-self: center; max-width: 100%; touch-action: none; }
+.paint-stage img { display: block; max-width: 100%; max-height: 62vh; border-radius: 10px; user-select: none; }
+.paint-layer { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; border-radius: 10px; }
+.wardrobe { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.wardrobe-col { display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 700px) { .wardrobe { grid-template-columns: 1fr; } }

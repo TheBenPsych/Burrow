@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.5.5] – 2026-11-29 · Picture tools
+
+Fix, improve and find your pictures without starting over. This update takes about 2 to 5 minutes. Your chats,
+pictures, characters and models are kept.
+
+### Additions
+- **Picture tools.** Click any picture in your gallery:
+  - **More like this** makes 4 more with the same settings.
+  - **Small changes** makes 4 slightly different versions of that exact picture.
+  - **Upscale 2×** makes it twice as big (up to 2048 pixels) and redraws it lightly for sharper detail.
+  - **Fix an area** lets you paint over a face, hands or anything else and redraws only that part. The rest of the
+    picture stays exactly the same.
+- **Turn into a prompt.** Write what you want in plain words and press **✨ Turn into a prompt**. The chat model
+  rewrites it the way your image model likes it: tags for anime models, sentences for Flux, Chroma and Z-Image.
+  **Undo** puts your words back.
+- **Outfits and expressions.** Save outfits ("Armor") and expressions ("Angry") on a character. Pick them when making
+  their pictures on the character page, or click them under the character on the Images page to add them to the
+  description.
+- **Find pictures.** Filter the gallery by character, or search the words in their descriptions.
+- **Time left.** Pictures in the queue show about how long is left, and with two or more waiting, when they'll all be
+  done. Burrow learns how fast each image model is on your PC from the pictures you make.
+- New steps in the "Making pictures" guide.
+
 ## [0.5.4] – 2026-11-29 · Lore book, chapters and group scenes
 
 Bigger worlds, longer stories and more than one character at a time. This update takes about 2 to 5 minutes. Your

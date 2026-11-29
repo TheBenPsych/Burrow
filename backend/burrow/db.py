@@ -157,6 +157,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE characters ADD COLUMN look TEXT NOT NULL DEFAULT ''")
     if "look_recipe" not in cols:  # locked look: the picture settings (model, style, LoRAs, seed) to reuse
         conn.execute("ALTER TABLE characters ADD COLUMN look_recipe TEXT NOT NULL DEFAULT '{}'")
+    if "wardrobe" not in cols:  # saved outfits and expressions: {"outfits": [{name, tags}], "expressions": [...]}
+        conn.execute("ALTER TABLE characters ADD COLUMN wardrobe TEXT NOT NULL DEFAULT '{}'")
     if "portrait" not in cols:  # gallery image id shown as the character's face
         conn.execute("ALTER TABLE characters ADD COLUMN portrait TEXT NOT NULL DEFAULT ''")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(models)")}
@@ -223,10 +225,11 @@ def _char(r: sqlite3.Row | None) -> dict[str, Any] | None:
     if r is None:
         return None
     d = dict(r)
-    try:
-        d["look_recipe"] = json.loads(d.get("look_recipe") or "{}")
-    except ValueError:
-        d["look_recipe"] = {}
+    for k in ("look_recipe", "wardrobe"):
+        try:
+            d[k] = json.loads(d.get(k) or "{}")
+        except ValueError:
+            d[k] = {}
     return d
 
 
@@ -249,8 +252,9 @@ def create_character(c: dict[str, Any]) -> dict[str, Any]:
 def update_character(cid: str, c: dict[str, Any]) -> dict[str, Any] | None:
     fields = {k: c[k] for k in ("name", "avatar", "description", "system_prompt", "greeting", "look", "portrait")
               if k in c and c[k] is not None}
-    if c.get("look_recipe") is not None:
-        fields["look_recipe"] = json.dumps(c["look_recipe"])
+    for k in ("look_recipe", "wardrobe"):
+        if c.get(k) is not None:
+            fields[k] = json.dumps(c[k])
     if fields:
         with tx() as conn:
             sets = ", ".join(f"{k} = ?" for k in fields)
@@ -732,11 +736,18 @@ def add_image(file: str, width: int, height: int, prompt: str, params: dict[str,
         return _image(conn.execute("SELECT * FROM images WHERE id = ?", (iid,)).fetchone())  # type: ignore[return-value]
 
 
-def list_images(limit: int = 200, before: float | None = None, favorites: bool = False) -> list[dict[str, Any]]:
+def list_images(limit: int = 200, before: float | None = None, favorites: bool = False,
+                character: str = "", text: str = "") -> list[dict[str, Any]]:
     q = "SELECT * FROM images WHERE created_at < ?"
     args: list[Any] = [before or 1e18]
     if favorites:
         q += " AND favorite = 1"
+    if character:  # pictures made with this character (their id is in params.character_ids)
+        q += " AND params LIKE ?"
+        args.append(f'%"{character}"%')
+    if text.strip():
+        q += " AND prompt LIKE ?"
+        args.append(f"%{text.strip()}%")
     q += " ORDER BY created_at DESC LIMIT ?"
     args.append(limit)
     with tx() as conn:

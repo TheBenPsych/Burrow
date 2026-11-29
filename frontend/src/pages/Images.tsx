@@ -5,6 +5,8 @@ import {
 } from "../api";
 import { IconDownload, IconImage, IconPlus, IconRefresh, IconStop, IconTrash, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { PaintMask } from "../components/PaintMask";
+import { FirstTime } from "../tutorials";
 
 const STORE = "burrow.images.form.v1";
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -24,6 +26,10 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const [err, setErr] = useState<{ msg: string; code?: string; details?: any } | null>(null);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
   const [favs, setFavs] = useState(false);
+  const [filterChar, setFilterChar] = useState("");
+  const [query, setQuery] = useState("");
+  const [helperBusy, setHelperBusy] = useState(false);
+  const [beforeHelper, setBeforeHelper] = useState<string | null>(null);
   const [open, setOpen] = useState<GalleryImage | null>(null);
   const [lastSeed, setLastSeed] = useState<number | null>(null);
   const [chars, setChars] = useState<Character[]>([]);
@@ -31,7 +37,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
 
   const reloadModels = useCallback(() => api.imageModels().then(setModels).catch(() => setModels([])), []);
   useEffect(() => { reloadModels(); api.imageOptions().then(setOpts).catch(() => {}); }, [reloadModels]);
-  const reloadGallery = useCallback(() => api.gallery(favs).then(setGallery).catch(() => {}), [favs]);
+  const reloadGallery = useCallback(() => api.gallery(favs, undefined, filterChar, query).then(setGallery).catch(() => {}), [favs, filterChar, query]);
   useEffect(() => { reloadGallery(); }, [reloadGallery]);
   useEffect(() => { save(STORE, { ...p, init_image: null }); }, [p]);
 
@@ -143,6 +149,16 @@ export function ImagesPage({ sys, refreshSys, go }: {
       if (fitting && !st.families.includes(model?.family || "")) setP((x) => ({ ...x, model_id: fitting.id }));
     }
   };
+  const helpWrite = async () => {
+    setHelperBusy(true); setErr(null);
+    try {
+      const r = await api.promptHelper(p.prompt, p.model_id, p.style || null);
+      setBeforeHelper(p.prompt);
+      setP((x) => ({ ...x, prompt: r.prompt }));
+    } catch (e) { setErr({ msg: (e as Error).message }); } finally { setHelperBusy(false); refreshSys(); }
+  };
+  const addTags = (tags: string) => setP((x) => ({ ...x, prompt: x.prompt.includes(tags) ? x.prompt : (x.prompt.trim() ? x.prompt.replace(/[,\s]*$/, ", ") : "") + tags }));
+  const picked = lookChars.filter((c) => (p.character_ids || []).includes(c.id));
   const chatMb = sys?.llm.state === "ready" ? sys.llm.est_mb : 0;
   const total = sys?.gpu.available ? (sys.gpu.total_mb || 0) - (sys.safety_mb || 0) : 0;
   const willSwap = model?.need_mb && chatMb && total && model.need_mb > total - chatMb - Math.max((sys?.gpu.used_mb || 0) - chatMb - (sys?.image.vram_mb || 0), 0);
@@ -204,11 +220,25 @@ export function ImagesPage({ sys, refreshSys, go }: {
                       : [...(p.character_ids || []), c.id].slice(-3) })}>{c.avatar} {c.name}</button>;
                 })}
               </div>}
+            {picked.filter((c) => c.wardrobe?.outfits?.length || c.wardrobe?.expressions?.length).map((c) => (
+              <div key={c.id} className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+                <span className="hint">{c.name}:</span>
+                {(c.wardrobe?.outfits || []).map((o) => <button key={"o" + o.name} className="chip" title={o.tags} onClick={() => addTags(o.tags)}>👕 {o.name}</button>)}
+                {(c.wardrobe?.expressions || []).map((o) => <button key={"e" + o.name} className="chip" title={o.tags} onClick={() => addTags(o.tags)}>🙂 {o.name}</button>)}
+              </div>
+            ))}
           </div>
 
           <label className="field"><span>Describe the picture</span>
             <textarea rows={4} value={p.prompt} onChange={(e) => setP({ ...p, prompt: e.target.value })}
               placeholder={style?.example || "A cozy fox reading in a candle-lit library, detailed, warm light"} /></label>
+          <div className="row wrap" style={{ marginTop: -8, marginBottom: 12, gap: 6 }}>
+            <button className="btn small" disabled={helperBusy || p.prompt.trim().length < 2} onClick={helpWrite}
+              title="Write what you want in plain words, then press this: the chat model turns it into a prompt this image model understands">
+              {helperBusy ? <><span className="spinner" /> Writing…</> : "✨ Turn into a prompt"}</button>
+            {beforeHelper !== null && <button className="btn small ghost" onClick={() => { setP({ ...p, prompt: beforeHelper }); setBeforeHelper(null); }}>Undo</button>}
+            <span className="hint grow">Write it in plain words first, then press this.</span>
+          </div>
           {style && <div className="hint" style={{ marginTop: -8, marginBottom: 12 }}>Added in front automatically: {style.prefix}</div>}
           {(!fam || fam.negative) && (
             <label className="field"><span>Things to avoid (optional)</span>
@@ -279,6 +309,8 @@ export function ImagesPage({ sys, refreshSys, go }: {
         </div>
 
         <div className="img-results">
+          <FirstTime id="images" />
+          {queueSummary(jobs)}
           {jobs.filter((j) => j.state !== "done").map((j) => (
             <JobCard key={j.id} job={j} sys={sys} refreshSys={refreshSys} onRetry={() => generate(j.params)}
               onClear={() => api.clearImageJob(j.id).then(() => setJobs((js) => js.filter((x) => x.id !== j.id)))} />
@@ -290,8 +322,16 @@ export function ImagesPage({ sys, refreshSys, go }: {
               <button className={favs ? "on" : ""} onClick={() => setFavs(true)}>★ Favorites</button>
             </div>
           </div>
+          <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
+            <select value={filterChar} onChange={(e) => setFilterChar(e.target.value)} title="Only pictures with this character">
+              <option value="">Everyone</option>
+              {chars.map((c) => <option key={c.id} value={c.id}>{c.avatar} {c.name}</option>)}
+            </select>
+            <input type="text" className="grow" placeholder="Search pictures by words in their prompt" value={query}
+              onChange={(e) => setQuery(e.target.value)} />
+          </div>
           {gallery.length === 0
-            ? <div className="empty" style={{ padding: 40 }}>{favs ? "No favorites yet. Click ★ on a picture you love." : "Pictures you make show up here."}</div>
+            ? <div className="empty" style={{ padding: 40 }}>{filterChar || query ? "No pictures match." : favs ? "No favorites yet. Click ★ on a picture you love." : "Pictures you make show up here."}</div>
             : <div className="gallery">
               {gallery.map((g) => (
                 <button key={g.id} className="thumb" onClick={() => setOpen(g)} title={g.prompt}>
@@ -301,11 +341,12 @@ export function ImagesPage({ sys, refreshSys, go }: {
               ))}
             </div>}
           {gallery.length >= 120 && <div style={{ textAlign: "center", marginTop: 14 }}>
-            <button className="btn small" onClick={() => api.gallery(favs, gallery[gallery.length - 1].created_at)
+            <button className="btn small" onClick={() => api.gallery(favs, gallery[gallery.length - 1].created_at, filterChar, query)
               .then((more) => setGallery((g) => [...g, ...more]))}>Show older</button></div>}
         </div>
       </div>
       {open && <Lightbox img={open} onClose={() => setOpen(null)}
+        onJob={(j) => { setJobs((js) => [j, ...js]); refreshSys(); setOpen(null); }}
         onChange={(g) => { setOpen(g); setGallery((all) => all.map((x) => x.id === g.id ? g : x)); }}
         onDelete={() => { api.deleteImage(open.id).then(() => { setOpen(null); reloadGallery(); }); }}
         onReuse={() => {
@@ -456,6 +497,21 @@ function ErrorNotice({ err, sys, onRetry, onHelpers, refreshSys }: {
   );
 }
 
+function queueSummary(jobs: ImageJob[]) {
+  const live = jobs.filter((j) => ["queued", "preparing", "running"].includes(j.state));
+  if (live.length < 2) return null;
+  const last = [...live].sort((a, b) => b.created_at - a.created_at)[0];
+  return <div className="notice" style={{ marginBottom: 10 }}>{live.length} pictures in the queue
+    {last.wait_s != null ? `, all done in about ${fmtSecs(last.wait_s)}` : ""}. You can keep adding more, or leave this page: they keep going.</div>;
+}
+
+const fmtSecs = (s: number) => s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
+function timeLeft(job: ImageJob): string {
+  if (job.state === "queued" && job.wait_s != null) return ` · done in about ${fmtSecs(job.wait_s)}`;
+  if (job.eta_s != null) return ` · about ${fmtSecs(job.eta_s)} left`;
+  return "";
+}
+
 function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
   job: ImageJob; sys: SystemInfo | null; refreshSys: () => void; onRetry: () => void; onClear: () => void;
 }) {
@@ -469,7 +525,7 @@ function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
           : <div className="job-preview empty-prev">{live ? <span className="spinner" /> : job.state === "error" ? "!" : "–"}</div>}
         <div className="grow">
           <div className="title" title={job.params.prompt}>{job.params.prompt.slice(0, 90)}{job.params.prompt.length > 90 ? "…" : ""}</div>
-          <div className="sub">{job.model_name} · {job.batch > 1 ? `${job.batch} pictures · ` : ""}{job.status}</div>
+          <div className="sub">{job.model_name} · {job.batch > 1 ? `${job.batch} pictures · ` : ""}{job.status}{live && timeLeft(job)}</div>
           {live && <div className="progress" style={{ marginTop: 8 }}><div style={{ width: `${job.state === "running" ? pct : 3}%` }} /></div>}
         </div>
         {live ? <button className="btn small" onClick={() => api.cancelImage(job.id)}><IconStop /> Cancel</button>
@@ -489,12 +545,49 @@ function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
   );
 }
 
-function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart }: {
+function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart, onJob }: {
   img: GalleryImage; onClose: () => void; onChange: (g: GalleryImage) => void; onDelete: () => void;
-  onReuse: () => void; onStart: () => void;
+  onReuse: () => void; onStart: () => void; onJob: (j: ImageJob) => void;
 }) {
   const q = img.params || {};
   const [sure, setSure] = useState(false);
+  const [paint, setPaint] = useState(false);
+  const [mask, setMask] = useState<string | null>(null);
+  const [fix, setFix] = useState<"face" | "hands" | "custom">("face");
+  const [extra, setExtra] = useState("");
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const tool = async (mode: "more" | "close" | "upscale" | "repaint") => {
+    setBusy(mode); setErr("");
+    try { onJob(await api.redo(img.id, mode === "repaint" ? { mode, mask: mask!, fix, extra } : { mode })); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  };
+  if (paint) {
+    return (
+      <Modal title="Fix an area" onClose={onClose}>
+        <div className="stack">
+          <PaintMask src={imageUrl(img.id)} onMask={setMask} />
+          <div className="row wrap" style={{ gap: 6 }}>
+            <span className="hint">What is it?</span>
+            {(["face", "hands", "custom"] as const).map((f) => (
+              <button key={f} className={"chip" + (fix === f ? " on" : "")} onClick={() => setFix(f)}>
+                {f === "face" ? "🙂 A face" : f === "hands" ? "✋ Hands" : "✏️ Something else"}</button>
+            ))}
+          </div>
+          <label className="field"><span>{fix === "custom" ? "What should be there instead?" : "Anything to add? (optional)"}</span>
+            <input type="text" value={extra} onChange={(e) => setExtra(e.target.value)}
+              placeholder={fix === "custom" ? "e.g. a red scarf, an open window, a sword" : "e.g. smiling, green eyes"} /></label>
+          {err && <div className="notice bad">{err}</div>}
+          <div className="row">
+            <button className="btn ghost" onClick={() => { setPaint(false); setMask(null); }}>Back</button>
+            <span className="grow" />
+            <button className="btn primary" disabled={!mask || !!busy || (fix === "custom" && !extra.trim())} onClick={() => tool("repaint")}>
+              {busy ? <><span className="spinner" /> Starting…</> : "Redraw painted area (2 tries)"}</button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal title="Picture" onClose={onClose}>
       <div className="stack">
@@ -508,6 +601,13 @@ function Lightbox({ img, onClose, onChange, onDelete, onReuse, onStart }: {
           {sure ? <button className="btn small danger" onClick={onDelete}>Really delete</button>
             : <button className="icon-btn" title="Delete" onClick={() => setSure(true)}><IconTrash /></button>}
         </div>
+        <div className="row wrap tools-row" style={{ gap: 6 }}>
+          <button className="btn small" disabled={!!busy} onClick={() => tool("more")} title="Same settings, 4 new pictures">🎲 More like this</button>
+          <button className="btn small" disabled={!!busy} onClick={() => tool("close")} title="4 pictures with small changes to this exact one">🪄 Small changes</button>
+          <button className="btn small" disabled={!!busy} onClick={() => tool("upscale")} title="Twice the size, with sharper detail">🔍 Upscale 2×</button>
+          <button className="btn small" disabled={!!busy} onClick={() => setPaint(true)} title="Paint over a face, hands or anything else and have just that part redrawn">🖌️ Fix an area</button>
+        </div>
+        {err && <div className="notice bad">{err}</div>}
         <div className="muted" style={{ whiteSpace: "pre-wrap" }}>{img.prompt}</div>
         <div className="hint">
           {[q.model_name, `${img.width}×${img.height}`, q.seed != null && `seed ${q.seed}`, q.steps && `${q.steps} steps`,

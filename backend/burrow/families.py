@@ -125,7 +125,8 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
 
     job keys: family, loader ("checkpoint" | "split"), model_file, text_encoders [files], vae_file (optional),
     loras [{file, strength}], prompt, negative, width, height, batch, steps, cfg, sampler, scheduler, seed,
-    clip_skip, guidance, shift, init_image (input filename) and denoise, prefix.
+    clip_skip, guidance, shift, init_image (input filename) and denoise, prefix, and for repainting part of a
+    picture: mask_image (input filename; white = repaint) and mask_grow (pixels to widen the painted area).
     """
     fam_name = job["family"]
     fam = FAMILIES[fam_name]
@@ -170,10 +171,15 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
 
     w, h, batch = int(job["width"]), int(job["height"]), int(job.get("batch") or 1)
     denoise = 1.0
+    mask = img = None
     if job.get("init_image"):
         img = out(g.add("LoadImage", image=job["init_image"]))
         img = out(g.add("ImageScale", image=img, upscale_method="lanczos", width=w, height=h, crop="center"))
         latent = out(g.add("VAEEncode", pixels=img, vae=vae))
+        if job.get("mask_image"):  # only redraw the painted part
+            mask = out(g.add("LoadImageMask", image=job["mask_image"], channel="red"))
+            mask = out(g.add("GrowMask", mask=mask, expand=int(job.get("mask_grow", 8)), tapered_corners=True))
+            latent = out(g.add("SetLatentNoiseMask", samples=latent, mask=mask))
         if batch > 1:
             latent = out(g.add("RepeatLatentBatch", samples=latent, amount=batch))
         denoise = float(job.get("denoise", 0.6))
@@ -184,8 +190,12 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
     ks = g.add("KSampler", model=model, seed=int(job["seed"]), steps=int(job["steps"]), cfg=float(job["cfg"]),
                sampler_name=job["sampler"], scheduler=job["scheduler"], positive=pos, negative=neg,
                latent_image=latent, denoise=denoise)
-    dec = g.add("VAEDecode", samples=out(ks), vae=vae)
-    g.add("SaveImage", images=out(dec), filename_prefix=job.get("prefix", "burrow"))
+    pixels = out(g.add("VAEDecode", samples=out(ks), vae=vae))
+    if mask is not None and img is not None:  # paste the new part back so the rest stays pixel-for-pixel the same
+        dest = out(g.add("RepeatImageBatch", image=img, amount=batch)) if batch > 1 else img
+        pixels = out(g.add("ImageCompositeMasked", destination=dest, source=pixels, x=0, y=0, resize_source=False,
+                           mask=mask))
+    g.add("SaveImage", images=pixels, filename_prefix=job.get("prefix", "burrow"))
     return g.nodes
 
 
