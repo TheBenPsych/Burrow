@@ -26,6 +26,9 @@ class LoadError(RuntimeError):
         self.details = details or {}
 
 
+CRASHED = ("The chat engine stopped in the middle of the reply. This usually means it ran out of memory: try a "
+           "smaller context size or a smaller model, then load it again.\n")
+
 _meta_cache: dict[str, dict[str, Any]] = {}
 
 
@@ -120,7 +123,7 @@ class LlamaManager:
             raise LoadError(f"Model file is missing: {model['files'][0]}", code="missing_file")
 
         async with self._lock:
-            plan = self.plan(model, ctx)
+            plan = await asyncio.to_thread(self.plan, model, ctx)  # nvidia-smi can be slow: don't freeze the app
             if gpu_layers is None and plan["level"] == "too_big" and not force:
                 raise LoadError(
                     f"{model['name']} needs about {plan['need_mb'] / 1024:.1f} GB of VRAM at this context size, "
@@ -154,9 +157,14 @@ class LlamaManager:
             finally:
                 log.close()
             self.started_at = time.time()
+            proc = self.proc
 
-        ok = await self._wait_ready(timeout=900)
+        ok = await self._wait_ready(proc, timeout=900)
         gpu.invalidate()
+        if self.proc is not proc:
+            # Another model was picked, or Unload was pressed, while this one was still loading. Leave that alone.
+            raise LoadError(f"Stopped loading {model['name']} because something else was asked for.",
+                            code="superseded")
         if not ok:
             tail = self._log_tail()
             await self.unload()
@@ -167,11 +175,11 @@ class LlamaManager:
         db.set_setting("last_model", {"model_id": model_id, "ctx": ctx, "gpu_layers": gpu_layers})
         return self.status()
 
-    async def _wait_ready(self, timeout: float) -> bool:
+    async def _wait_ready(self, proc: asyncio.subprocess.Process | None, timeout: float) -> bool:
         deadline = time.monotonic() + timeout
         async with httpx.AsyncClient(timeout=3) as client:
             while time.monotonic() < deadline:
-                if self.proc is None or self.proc.returncode is not None:
+                if proc is None or self.proc is not proc or proc.returncode is not None:
                     return False
                 try:
                     r = await client.get(self.base_url + "/health")
@@ -219,31 +227,52 @@ class LlamaManager:
             body["chat_template_kwargs"] = {"enable_thinking": False}
         for k, v in (params.get("extra") or {}).items():
             body[k] = v
-        async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
-            async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
-                if r.status_code != 200:
-                    text = (await r.aread()).decode(errors="replace")
-                    raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
-                async for line in r.aiter_lines():
-                    if not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-                    for choice in chunk.get("choices", []):
-                        if choice.get("finish_reason"):
-                            yield {"type": "finish", "reason": choice["finish_reason"]}
-                        delta = choice.get("delta") or {}
-                        if delta.get("reasoning_content"):
-                            yield {"type": "reasoning", "text": delta["reasoning_content"]}
-                        if delta.get("content"):
-                            yield {"type": "content", "text": delta["content"]}
-                    if chunk.get("timings"):
-                        yield {"type": "timings", "timings": chunk["timings"]}
+        finished = False
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
+                async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
+                    if r.status_code != 200:
+                        text = (await r.aread()).decode(errors="replace")
+                        raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
+                    async for line in r.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            finished = True
+                            break
+                        try:
+                            chunk = json.loads(data)
+                        except json.JSONDecodeError:
+                            continue
+                        for choice in chunk.get("choices", []):
+                            if choice.get("finish_reason"):
+                                finished = True
+                                yield {"type": "finish", "reason": choice["finish_reason"]}
+                            delta = choice.get("delta") or {}
+                            if delta.get("reasoning_content"):
+                                yield {"type": "reasoning", "text": delta["reasoning_content"]}
+                            if delta.get("content"):
+                                yield {"type": "content", "text": delta["content"]}
+                        if chunk.get("timings"):
+                            yield {"type": "timings", "timings": chunk["timings"]}
+        except httpx.TransportError as e:
+            if await self._crashed():
+                raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed") from e
+            raise LoadError(f"Lost the connection to the chat engine ({e.__class__.__name__}). Try again.",
+                            code="engine_error") from e
+        if not finished and await self._crashed():
+            raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed")
+
+    async def _crashed(self) -> bool:
+        """Did the engine die? (Waits a moment, so a crash that just happened shows up with its log.)"""
+        for _ in range(10):
+            if self.proc is None:  # unloaded on purpose
+                return False
+            if self.proc.returncode is not None:
+                return True
+            await asyncio.sleep(0.1)
+        return False
 
     async def shutdown(self) -> None:
         await self._stop()

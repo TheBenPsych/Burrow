@@ -82,6 +82,10 @@ echo.
 echo Something went wrong starting Burrow. If you see "could not select device
 echo driver nvidia" or a GPU error: update your NVIDIA driver, restart your PC,
 echo and make sure Docker Desktop uses the WSL 2 engine.
+echo If you see "port is already allocated" or "7700": another program, or an old copy
+echo of Burrow, is using Burrow's address. Restart your PC and try again.
+echo If you see "no space left on device": your C: drive is full. Free some space
+echo (empty the Recycle Bin, delete big files you don't need) and try again.
 echo Copy everything in this window and paste it to Claude so it can fix it.
 goto fail
 

@@ -2,6 +2,7 @@
 """A stand-in for llama.cpp's llama-server, used by tests and UI previews (no GPU needed)."""
 import argparse
 import json
+import os
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -14,6 +15,8 @@ if args.m and "broken" in args.m:
     print("error: failed to load model (fake)", flush=True)
     raise SystemExit(1)
 print(f"fake llama-server loading {args.m}", flush=True)
+if args.m and "slow" in args.m:
+    time.sleep(3)  # a big model that takes a while to load
 
 
 class H(BaseHTTPRequestHandler):
@@ -44,7 +47,10 @@ class H(BaseHTTPRequestHandler):
         finish = "length" if len(words) > limit else "stop"
         thinks = (body.get("chat_template_kwargs") or {}).get("enable_thinking", True)
         chunks = ([{"reasoning_content": "Thinking about it..."}] if thinks else []) + [{"content": w + " "} for w in words[:limit]]
-        for d in chunks:
+        for n, d in enumerate(chunks):
+            if "please crash" in last and n == 2:
+                print("CUDA error: out of memory (fake)", flush=True)
+                os._exit(1)
             self.wfile.write(f"data: {json.dumps({'choices': [{'delta': d}]})}\n\n".encode())
             self.wfile.flush()
             time.sleep(0.03)

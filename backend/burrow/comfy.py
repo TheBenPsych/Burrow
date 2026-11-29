@@ -37,6 +37,9 @@ class ComfyError(RuntimeError):
     pass
 
 
+JOB_TIMEOUT = 45 * 60  # a picture that takes longer than this is stuck, not slow
+
+
 class ComfyManager:
     def __init__(self) -> None:
         self.proc: asyncio.subprocess.Process | None = None
@@ -186,15 +189,23 @@ class ComfyManager:
                 if r.status_code != 200:
                     raise ComfyError(_explain_rejection(r))
                 interrupted = False
+                deadline = time.monotonic() + JOB_TIMEOUT
                 while True:
                     if not self.running():
-                        raise ComfyError("The image engine stopped while making your picture.\n" + self.log_tail())
+                        raise ComfyError(_explain_crash(self.log_tail()))
+                    if time.monotonic() > deadline and not interrupted:
+                        await self._interrupt(c, prompt_id)
+                        raise ComfyError(f"The picture took over {JOB_TIMEOUT // 60} minutes, so Burrow stopped it. "
+                                         "Try a smaller size or fewer steps. If it keeps happening, press "
+                                         "Unload image model (top of the Images page) and try again.")
                     if cancelled() and not interrupted:
                         interrupted = True
-                        await c.post(self.base_url + "/interrupt", json={"prompt_id": prompt_id})
-                        await c.post(self.base_url + "/queue", json={"delete": [prompt_id]})
-                    h = await c.get(f"{self.base_url}/history/{prompt_id}")
-                    item = (h.json() or {}).get(prompt_id) if h.status_code == 200 else None
+                        await self._interrupt(c, prompt_id)
+                    try:
+                        h = await c.get(f"{self.base_url}/history/{prompt_id}")
+                        item = (h.json() or {}).get(prompt_id) if h.status_code == 200 else None
+                    except (httpx.HTTPError, ValueError):
+                        item = None  # a hiccup (or the engine is going down: checked at the top of the loop)
                     if item:
                         st = item.get("status") or {}
                         if st.get("status_str") == "error":
@@ -213,6 +224,13 @@ class ComfyManager:
             self.busy = False
             ws_task.cancel()
             gpu.invalidate()
+
+    async def _interrupt(self, c: httpx.AsyncClient, prompt_id: str) -> None:
+        try:
+            await c.post(self.base_url + "/interrupt", json={"prompt_id": prompt_id})
+            await c.post(self.base_url + "/queue", json={"delete": [prompt_id]})
+        except httpx.HTTPError:
+            pass
 
     async def _watch(self, prompt_id: str, on_progress: Callable[[dict[str, Any]], None]) -> None:
         """Follow ComfyUI's live messages for step progress and preview pictures (nice to have, never required)."""
@@ -259,6 +277,14 @@ def _explain_rejection(r: httpx.Response) -> str:
         for e in node.get("errors", []):
             parts.append(f"{e.get('message', '')}: {e.get('details', '')}".strip(": "))
     return "\n".join(parts)
+
+
+def _explain_crash(tail: str) -> str:
+    low = tail.lower()
+    if "out of memory" in low or "outofmemory" in low or "killed" in low:
+        return ("The image engine ran out of memory and stopped. Try a smaller size or fewer pictures at once, "
+                "or unload the chat model first.\n" + tail)
+    return "The image engine stopped while making your picture.\n" + tail
 
 
 def _explain_history_error(st: dict[str, Any]) -> str:

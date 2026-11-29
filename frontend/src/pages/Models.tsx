@@ -91,12 +91,16 @@ function Downloads({ dls, onChange }: { dls: Download[]; onChange: () => void })
             </div>
             {active
               ? <button className="btn small" onClick={() => api.cancelDownload(d.id).then(onChange)}>Cancel</button>
-              : <button className="icon-btn" title="Hide" onClick={() => api.clearDownload(d.id).then(onChange)}><IconX /></button>}
+              : <>
+                {(d.state === "error" || d.state === "cancelled") &&
+                  <button className="btn small" onClick={() => api.retryDownload(d.id).then(onChange)}>Try again</button>}
+                <button className="icon-btn" title="Hide" onClick={() => api.clearDownload(d.id).then(onChange)}><IconX /></button>
+              </>}
           </div>
         );
       })}
       {dls.some((d) => d.state === "cancelled" || d.state === "error") &&
-        <div className="hint">Cancelled downloads keep their progress: start the same file again to resume.</div>}
+        <div className="hint">Stopped downloads keep their progress: press Try again to carry on where they stopped.</div>}
     </div>
   );
 }

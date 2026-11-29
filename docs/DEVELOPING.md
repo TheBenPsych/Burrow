@@ -15,7 +15,9 @@ backend/burrow/      FastAPI app (Python 3.12)
   fit.py, gguf.py    VRAM estimates (reads GGUF metadata)
   hf.py              Hugging Face search + file grouping
   downloads.py       background downloads with resume
-  db.py              SQLite (chats, characters, settings, installed models)
+  context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
+                     usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)
+  db.py              SQLite (chats, projects + notes + cast, characters, settings, installed models)
   gpu.py             nvidia-smi reader
 backend/tests/       pytest suite + fake llama-server, fake Hub and fake ComfyUI (checks every workflow's node
                      names, inputs and file references against ComfyUI 0.46) for running without a GPU/internet
