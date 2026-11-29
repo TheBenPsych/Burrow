@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "Burrow"
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 
 
 def _path(name: str, default: str) -> Path:

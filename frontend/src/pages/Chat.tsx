@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Character, ContextInfo, Conversation, Message, Project, SystemInfo, api, streamChat } from "../api";
+import { Character, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, exportUrl, streamChat } from "../api";
 import { Composer } from "../components/Composer";
 import { ContextMeter } from "../components/ContextMeter";
-import { IconBulb, IconCheck, IconCopy, IconEdit, IconFolder, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
+import { IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
+import { Modal } from "../components/Modal";
 import { Markdown } from "../components/Markdown";
 import { ModelPicker } from "../components/ModelPicker";
 
@@ -83,6 +84,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [editing, setEditing] = useState<string | null>(null);
   const [contId, setContId] = useState<string | null>(null);
   const [thinkNote, setThinkNote] = useState(false);
+  const [factsOpen, setFactsOpen] = useState(false);
+  const [factsLater, setFactsLater] = useState(false);
+  const [words, setWords] = useState(0);
   const abortRef = useRef<(() => void) | undefined>(undefined);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -91,9 +95,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
 
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
-  const refreshCtx = useCallback(() => { api.context(convId).then(setCtxInfo).catch(() => {}); }, [convId]);
+  const refreshCtx = useCallback(() => {
+    api.context(convId).then(setCtxInfo).catch(() => {});
+    api.stats(convId).then((s) => setWords(s.words_story)).catch(() => {});
+  }, [convId]);
   useEffect(() => {
     setError(""); setLive(null); setDrawer(false); setEditing(null); setThinkNote(false); setCtxInfo(null);
+    setFactsOpen(false); setFactsLater(false); setWords(0);
     api.conversation(convId).then(setConv).catch((e) => setError(e.message));
     refreshCtx();
   }, [convId, refreshCtx]);
@@ -169,8 +177,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const resendEdited = async (m: Message, content: string) => {
     if (!conv) return;
     setEditing(null);
-    const r = await api.deleteFrom(conv.id, m.id);
-    setConv({ ...conv, messages: r.messages });
+    const r = await api.branchFrom(conv.id, m.id);  // the old version stays, flip back with the arrows
+    setConv({ ...conv, ...r });
     if (ready) run({ content }); else setError("Load a chat model first (top right).");
   };
 
@@ -185,8 +193,20 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const deleteFrom = async (m: Message) => {
     if (!conv) return;
     const r = await api.deleteFrom(conv.id, m.id);
-    setConv({ ...conv, messages: r.messages });
+    setConv({ ...conv, ...r });
     refreshCtx();
+  };
+
+  const switchTo = async (vid: string) => {
+    if (!conv || streaming) return;
+    try { const r = await api.switchVersion(conv.id, vid); setConv({ ...conv, ...r }); refreshCtx(); onConvsChanged(); }
+    catch (e) { setError((e as Error).message); }
+  };
+
+  const togglePin = async () => {
+    if (!conv) return;
+    const c = await api.patchConversation(conv.id, { pinned: !conv.pinned });
+    setConv({ ...conv, pinned: c.pinned }); onConvsChanged();
   };
 
   const toggleThink = async () => {
@@ -222,11 +242,18 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button><span className="crumb-sep">/</span></>}
           {character ? `${character.avatar} ` : ""}{conv.title}
         </h1>
-        <button className={"btn ghost" + (drawer ? " on" : "")} onClick={() => setDrawer(!drawer)} title="Chat settings">
-          <IconSliders /> Settings
-        </button>
+        {words > 0 && <span className="faint small words" title="Words written by the AI in this chat">{words.toLocaleString()} words</span>}
+        <button className={"icon-btn pin" + (conv.pinned ? " on" : "")} onClick={togglePin} title={conv.pinned ? "Unpin" : "Pin to the top of the sidebar"}
+          aria-pressed={!!conv.pinned}><IconPin /></button>
+        <ExportMenu cid={conv.id} />
+        {conv.project_id && <button className="btn ghost" onClick={() => setFactsOpen(true)} title="Find new facts in this chat and add them to the project's notes">
+          <IconNote /> Story notes</button>}
+        <button className={"icon-btn" + (drawer ? " on" : "")} onClick={() => setDrawer(!drawer)} title="Chat settings" aria-label="Chat settings">
+          <IconSliders /></button>
         {picker}
       </div>
+      {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
+        onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
       {drawer && <ChatSettings conv={conv} onSaved={(c) => { setConv({ ...conv, ...c }); onConvsChanged(); refreshCtx(); }} />}
       <div className="chat">
         <div className="msgs" ref={scroller}
@@ -238,6 +265,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             {msgs.map((m, i) => (
               <div key={m.id} style={{ display: "contents" }}>
                 <MessageView m={m} avatar={character?.avatar} name={character?.name}
+                  versions={versionList(conv.versions?.[msgs[i - 1]?.id ?? ""], m)} onSwitch={switchTo}
                   extra={contId === m.id && live ? live.content : undefined}
                   onContinue={i === msgs.length - 1 && m.role === "assistant" && !streaming ? () => keepGoing(m) : undefined}
                   editing={editing === m.id} onEdit={() => setEditing(m.id)} onCancelEdit={() => setEditing(null)}
@@ -275,6 +303,12 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           </div>
         </div>
         <div className="composer">
+          {conv.project_id && !factsLater && !streaming && newSinceFacts(conv) >= FACTS_EVERY && (
+            <div className="think-note"><IconNote className="ico" />
+              <span>{newSinceFacts(conv)} new messages since the project's notes were last updated. Want Burrow to pick out new story facts?</span>
+              <button className="btn small primary" onClick={() => setFactsOpen(true)}>Review</button>
+              <button className="icon-btn" onClick={() => setFactsLater(true)} aria-label="Not now" title="Not now"><IconX className="ico" /></button></div>
+          )}
           {thinkNote && (
             <div className="think-note"><IconBulb className="ico" /><span>{THINK_NOTE}</span>
               <button className="icon-btn" onClick={() => setThinkNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
@@ -297,8 +331,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   );
 }
 
-function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete }: {
+function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch }: {
   m: Message; avatar?: string; name?: string; extra?: string; onContinue?: () => void;
+  versions?: VersionInfo[] | null; onSwitch?: (vid: string) => void;
   editing: boolean; onEdit: () => void; onCancelEdit: () => void;
   onSaveEdit: (t: string) => void; onRegenerate?: () => void; onDelete?: () => void;
 }) {
@@ -332,6 +367,7 @@ function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, on
         )}
         {!editing && (
           <div className="tools" style={isUser ? { justifyContent: "flex-end" } : undefined}>
+            {versions && onSwitch && <VersionNav list={versions} onSwitch={onSwitch} />}
             <button className="icon-btn" title="Copy" onClick={() => navigator.clipboard?.writeText(m.content)}><IconCopy /></button>
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}
@@ -383,5 +419,116 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
       </div>
       <button className="btn primary" onClick={save}>{saved ? "Saved ✓" : "Save"}</button>
     </div></div>
+  );
+}
+
+const FACTS_EVERY = 10;
+
+function newSinceFacts(conv: Conversation): number {
+  const msgs = (conv.messages || []).filter((m) => m.role === "user" || m.role === "assistant");
+  const i = conv.facts_upto ? msgs.findIndex((m) => m.id === conv.facts_upto) : -1;
+  return msgs.length - (i + 1);
+}
+
+/** All versions of the message at this spot (saved ones + the one shown), oldest first. null = only one. */
+function versionList(saved: VersionInfo[] | undefined, m: Message): VersionInfo[] | null {
+  if (!saved || saved.length === 0) return null;
+  return [...saved, { id: "", first_at: m.created_at, preview: "" }].sort((a, b) => a.first_at - b.first_at);
+}
+
+function VersionNav({ list, onSwitch }: { list: VersionInfo[]; onSwitch: (vid: string) => void }) {
+  const pos = list.findIndex((v) => v.id === "");
+  return (
+    <span className="ver-nav" title="Other versions of this message. Flip between them; nothing is lost.">
+      <button className="icon-btn" disabled={pos <= 0} onClick={() => onSwitch(list[pos - 1].id)} aria-label="Previous version">‹</button>
+      <span>{pos + 1} / {list.length}</span>
+      <button className="icon-btn" disabled={pos >= list.length - 1} onClick={() => onSwitch(list[pos + 1].id)} aria-label="Next version">›</button>
+    </span>
+  );
+}
+
+function ExportMenu({ cid }: { cid: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener("mousedown", off);
+    return () => window.removeEventListener("mousedown", off);
+  }, [open]);
+  return (
+    <div className="menu-wrap" ref={ref}>
+      <button className="icon-btn" title="Export / download this chat" aria-label="Export" onClick={() => setOpen(!open)}><IconDownload /></button>
+      {open && <ExportOptions kind="conversations" id={cid} onPick={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+export function ExportOptions({ kind, id, onPick }: { kind: "conversations" | "projects"; id: string; onPick: () => void }) {
+  const [mode, setMode] = useState<"story" | "chat">("story");
+  const item = (format: "md" | "txt" | "html", label: string, hint: string) => (
+    <a className="menu-item" href={exportUrl(kind, id, format, mode)} target={format === "html" ? "_blank" : undefined}
+      rel="noreferrer" download={format === "html" ? undefined : ""} onClick={onPick}>
+      <strong>{label}</strong><span>{hint}</span></a>
+  );
+  return (
+    <div className="menu" role="menu">
+      <div className="seg">
+        <button className={mode === "story" ? "on" : ""} onClick={() => setMode("story")} title="Only the AI's writing, like a book">Story only</button>
+        <button className={mode === "chat" ? "on" : ""} onClick={() => setMode("chat")} title="Your messages and the AI's, with names">Whole chat</button>
+      </div>
+      {item("html", "Book page", "Opens a printable page. Use Print → Save as PDF for a PDF.")}
+      {item("md", "Markdown (.md)", "Keeps bold and italics. Opens in most writing apps.")}
+      {item("txt", "Plain text (.txt)", "Just the words.")}
+    </div>
+  );
+}
+
+function FactsDialog({ conv, ready, onClose, onSaved }: {
+  conv: Conversation; ready: boolean; onClose: () => void; onSaved: (upto: string) => void;
+}) {
+  const [state, setState] = useState<"loading" | "pick" | "error">("loading");
+  const [facts, setFacts] = useState<{ text: string; on: boolean }[]>([]);
+  const [upto, setUpto] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!ready) { setState("error"); setErr("Load a chat model first (top right): it reads the chat for you."); return; }
+    api.suggestFacts(conv.id).then((r) => {
+      setFacts(r.facts.map((t) => ({ text: t, on: true }))); setUpto(r.upto); setState("pick");
+    }).catch((e) => { setErr((e as Error).message); setState("error"); });
+  }, [conv.id, ready]);
+  const save = async () => {
+    try { await api.saveFacts(conv.id, facts.filter((f) => f.on).map((f) => f.text), upto); onSaved(upto); }
+    catch (e) { setErr((e as Error).message); }
+  };
+  return (
+    <Modal title="New story facts" onClose={onClose}>
+      {state === "loading" && <div className="row muted"><span className="spinner" /> Reading the new part of this chat… (this can take a minute)</div>}
+      {state === "error" && <div className="notice bad">{err}</div>}
+      {state === "pick" && (facts.length === 0 ? (
+        <>
+          <p className="muted">Nothing new worth saving was found since last time.</p>
+          <button className="btn primary" onClick={save}>OK</button>
+        </>
+      ) : (
+        <>
+          <p className="hint" style={{ marginTop: 0 }}>Tick the ones to keep. You can fix the wording. They're added to the project's
+            <strong> Story facts</strong> note, so every chat in this project remembers them.</p>
+          <div className="facts">
+            {facts.map((f, i) => (
+              <label key={i} className={"fact" + (f.on ? "" : " off")}>
+                <input type="checkbox" checked={f.on} onChange={() => setFacts(facts.map((x, j) => j === i ? { ...x, on: !x.on } : x))} />
+                <input type="text" value={f.text} onChange={(e) => setFacts(facts.map((x, j) => j === i ? { ...x, text: e.target.value } : x))} />
+              </label>
+            ))}
+          </div>
+          {err && <div className="notice bad">{err}</div>}
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn primary" onClick={save}>Add {facts.filter((f) => f.on).length} to Story facts</button>
+            <button className="btn ghost" onClick={onClose}>Cancel</button>
+          </div>
+        </>
+      ))}
+    </Modal>
   );
 }

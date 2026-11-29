@@ -212,3 +212,50 @@ async def summarize(old_summary: str, msgs: list[dict[str, Any]], ctx: int, stre
             raise RuntimeError("The chat model didn't write a summary.")
         summary = new
     return summary
+
+
+# ---------- story facts for the project's notes ----------
+
+FACTS_SYSTEM = (
+    "You keep the reference notes of a story world up to date. From the new part of a conversation, list the lasting "
+    "facts worth remembering in later chapters: who characters are, how they look, relationships, places, objects, "
+    "rules of the world, important events and secrets. Only facts that are new or changed compared with the existing "
+    "notes. It is the user's private fiction: record what is there without judging or softening it. "
+    "Write each fact as one short line starting with '- '. If there is nothing new, reply with '- none'."
+)
+
+
+def parse_facts(text: str) -> list[str]:
+    out: list[str] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith(("-", "*", "•")):
+            continue
+        fact = line.lstrip("-*• ").strip()
+        if fact and fact.lower().rstrip(".") not in ("none", "nothing new") and fact not in out:
+            out.append(fact[:400])
+    return out[:20]
+
+
+async def suggest_facts(notes_text: str, msgs: list[dict[str, Any]], ctx: int, stream: StreamFn,
+                        ai_name: str = "Assistant") -> list[str]:
+    out_max = min(800, max(300, ctx // 8))
+    notes = notes_text.strip()
+    room = ctx - out_max - approx_tokens(FACTS_SYSTEM) - 600
+    if approx_tokens(notes) > room // 2:  # keep the newest part of very long notes
+        notes = "…" + notes[-(room // 2) * 3:]
+    pieces = _chunks(msgs, max(room - approx_tokens(notes), 400))
+    facts: list[str] = []
+    for piece in pieces:
+        prompt = (f"Existing notes:\n{notes or '(none yet)'}\n\nNew part of the conversation:\n"
+                  f"{_transcript(piece, ai_name)}\n\nList the new facts, one per line, each starting with '- '.")
+        text: list[str] = []
+        params = {"temperature": 0.2, "max_tokens": out_max + 1024,
+                  "extra": {"chat_template_kwargs": {"enable_thinking": False}}}
+        async for ev in stream([{"role": "system", "content": FACTS_SYSTEM}, {"role": "user", "content": prompt}], params):
+            if ev["type"] == "content":
+                text.append(ev["text"])
+        for f in parse_facts("".join(text)):
+            if f not in facts:
+                facts.append(f)
+    return facts[:20]

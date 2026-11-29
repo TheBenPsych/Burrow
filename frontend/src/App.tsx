@@ -2,7 +2,8 @@ import { ReactNode, useCallback, useEffect, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { GpuMeter } from "./components/GpuMeter";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
-import { IconBox, IconCog, IconFolder, IconImage, IconPlus, IconPower, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
+import { SearchDialog } from "./components/SearchDialog";
+import { IconBox, IconCog, IconFolder, IconImage, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
@@ -29,6 +30,12 @@ export function App() {
   const [route, setRoute] = useState(parseHash);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearching(true); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
   const toggleSide = () => setCollapsed((c) => {
     if (!narrow()) { try { localStorage.setItem(SIDE_KEY, c ? "open" : "closed"); } catch { /* private window */ } }
     return !c;
@@ -153,6 +160,7 @@ export function App() {
         </div>
         <button className="new-chat" onClick={() => go("chat")} title="New chat"><span className="plus"><IconPlus className="ico" /></span><span className="lbl">New chat</span></button>
         <nav className="nav">
+          <button onClick={() => setSearching(true)} title="Search chats (Ctrl+K)"><IconSearch /><span className="lbl">Search</span></button>
           {nav.map((n) => (
             <button key={n.key} className={isOn(n.key) ? "on" : ""} onClick={() => go(n.key)} title={n.label}>
               {n.icon}<span className="lbl">{n.label}</span>{n.soon && <span className="soon">Soon</span>}
@@ -162,6 +170,17 @@ export function App() {
           ))}
         </nav>
         <div className="side-scroll">
+          {convs.some((c) => c.pinned) && <>
+            <div className="side-section"><span>Pinned</span></div>
+            <div className="convs">
+              {convs.filter((c) => c.pinned).map((c) => (
+                <div key={c.id} className={"conv" + (route.page === "chat" && route.id === c.id ? " on" : "")} onClick={() => openConv(c.id)}>
+                  <span className="t" title={c.title}>{c.title}</span>
+                  {projOf(c) && <span className="pi small" title={projOf(c)!.name}>{projOf(c)!.icon}</span>}
+                </div>
+              ))}
+            </div>
+          </>}
           {projects.length > 0 && <>
             <div className="side-section"><span>Projects</span></div>
             <div className="convs">
@@ -176,7 +195,7 @@ export function App() {
           <div className="side-section"><span>Recents</span></div>
           <div className="convs">
             {convs.length === 0 && <div className="hint" style={{ padding: "4px 12px" }}>No chats yet.</div>}
-            {convs.map((c) => (
+            {convs.filter((c) => !c.pinned).map((c) => (
               <div key={c.id} className={"conv" + (route.page === "chat" && route.id === c.id ? " on" : "")} onClick={() => openConv(c.id)}>
                 <span className="t" title={c.title + (projOf(c) ? ` (in ${projOf(c)!.name})` : "")}>{c.title}</span>
                 {projOf(c) && <span className="pi small" title={projOf(c)!.name}>{projOf(c)!.icon}</span>}
@@ -200,6 +219,7 @@ export function App() {
         {sys?.activity && <div className="swap-banner" role="status"><span className="spinner" />{sys.activity.text}</div>}
         {body}
       </main>
+      {searching && <SearchDialog projects={projects} onClose={() => setSearching(false)} onOpen={(id) => { setSearching(false); openConv(id); }} />}
       {dialog === "update" && update && <UpdateDialog info={update} onClose={() => setDialog(null)}
         onStarted={() => { setDialog(null); setUpdateFail(""); setPhase("updating"); }} />}
       {dialog === "shutdown" && <ShutdownDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); setPhase("off"); }} />}

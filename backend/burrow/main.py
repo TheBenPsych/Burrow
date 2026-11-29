@@ -199,6 +199,7 @@ class ProjectIn(BaseModel):
     instructions: str | None = Field(None, max_length=200_000)
     character_id: str | None = None  # who new chats in this project talk to (e.g. the Storyteller)
     character_ids: list[str] | None = None  # the shared cast
+    pinned: bool | None = None
 
 
 class NoteIn(BaseModel):
@@ -284,6 +285,7 @@ class ConversationPatch(BaseModel):
     system_prompt: str | None = None
     settings: dict[str, Any] | None = None
     project_id: str | None = None  # "" takes the chat out of its project
+    pinned: bool | None = None
 
 
 @app.get("/api/conversations")
@@ -312,7 +314,7 @@ def get_conversation(cid: str) -> dict[str, Any]:
     conv = db.get_conversation(cid)
     if not conv:
         raise _404("Conversation not found")
-    return {**conv, "messages": db.list_messages(cid)}
+    return {**conv, "messages": db.list_messages(cid), "versions": db.list_versions(cid)}
 
 
 @app.patch("/api/conversations/{cid}")
@@ -348,8 +350,28 @@ def _check_summary(cid: str, edited_id: str | None = None) -> None:
 @app.delete("/api/conversations/{cid}/messages/{mid}")
 def delete_messages_from(cid: str, mid: str) -> dict[str, Any]:
     db.delete_messages_from(cid, mid)
+    db.prune_versions(cid)
     _check_summary(cid)
-    return {"messages": db.list_messages(cid)}
+    return {"messages": db.list_messages(cid), "versions": db.list_versions(cid)}
+
+
+@app.post("/api/conversations/{cid}/messages/{mid}/branch")
+def branch_from(cid: str, mid: str) -> dict[str, Any]:
+    """Put this message and everything after it aside as another version (used before resending an edit)."""
+    msg = db.get_message(mid)
+    if not msg or msg["conversation_id"] != cid:
+        raise _404("Message not found")
+    db.archive_tail(cid, mid)
+    _check_summary(cid)
+    return {"messages": db.list_messages(cid), "versions": db.list_versions(cid)}
+
+
+@app.post("/api/conversations/{cid}/versions/{vid}")
+def switch_version(cid: str, vid: str) -> dict[str, Any]:
+    if not db.switch_version(cid, vid):
+        raise _404("That version is gone")
+    _check_summary(cid)
+    return {"messages": db.list_messages(cid), "versions": db.list_versions(cid)}
 
 
 class MessageEdit(BaseModel):
@@ -502,6 +524,147 @@ def summary_to_project(cid: str) -> dict[str, Any]:
     return db.add_note(conv["project_id"], f"Story so far: {conv['title']}", conv["summary"].strip())
 
 
+# ---------------- search, story facts, export ----------------
+
+@app.get("/api/search")
+def search(q: str = "") -> list[dict[str, Any]]:
+    return db.search(q[:200])
+
+
+def _require_ready() -> None:
+    if llm.manager.status()["state"] != "ready":
+        raise llm.LoadError("Load a chat model first: it reads the chat for you.", code="not_loaded")
+
+
+FACTS_NOTE = "Story facts"
+
+
+@app.post("/api/conversations/{cid}/facts")
+async def suggest_facts(cid: str) -> dict[str, Any]:
+    """Ask the loaded model which new facts from this chat belong in the project's notes."""
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise _404("Conversation not found")
+    if not conv.get("project_id"):
+        raise HTTPException(400, "Story facts are saved into a project. Move this chat into a project first (chat Settings).")
+    _require_ready()
+    project = db.get_project(conv["project_id"]) or {}
+    history = [m for m in db.list_messages(cid) if m["role"] in ("user", "assistant")]
+    upto = conv.get("facts_upto") or ""
+    idx = next((i for i, m in enumerate(history) if m["id"] == upto), -1)
+    new = history[idx + 1:]
+    if not new:
+        return {"facts": [], "upto": upto, "new_messages": 0}
+    notes = "\n\n".join(f"{n['title']}\n{n['content']}" for n in project.get("notes", []) if n.get("enabled"))
+    ctx, _ = _ctx_now()
+    facts = await ctxm.suggest_facts(notes, new, ctx, llm.manager.chat_stream, _ai_name(conv))
+    return {"facts": facts, "upto": new[-1]["id"], "new_messages": len(new)}
+
+
+class FactsIn(BaseModel):
+    facts: list[str] = Field(default_factory=list, max_length=50)
+    upto: str = ""
+
+
+@app.post("/api/conversations/{cid}/facts/save")
+def save_facts(cid: str, f: FactsIn) -> dict[str, Any]:
+    """Add the picked facts to the project's "Story facts" note (made if missing), and remember how far we got."""
+    conv = db.get_conversation(cid)
+    if not conv or not conv.get("project_id"):
+        raise _404("Conversation not found")
+    db.update_conversation(cid, {"facts_upto": f.upto})
+    facts = [x.strip() for x in f.facts if x.strip()]
+    if not facts:
+        return {"note": None}
+    project = db.get_project(conv["project_id"]) or {}
+    note = next((n for n in project.get("notes", []) if n["title"] == FACTS_NOTE), None)
+    lines = "\n".join(f"- {x}" for x in facts)
+    if note:
+        note = db.update_note(note["id"], {"content": (note["content"].rstrip() + "\n" + lines).strip()})
+    else:
+        note = db.add_note(conv["project_id"], FACTS_NOTE, lines)
+    return {"note": note}
+
+
+def _words(text: str) -> int:
+    import re
+    return len(re.findall(r"[\w'’-]+", text))
+
+
+def _export_body(convs: list[dict[str, Any]], mode: str, fmt: str, title: str, chapters_on: bool) -> str:
+    import html as _html
+    chapters = []
+    for conv in convs:
+        msgs = [m for m in db.list_messages(conv["id"]) if m["role"] in ("user", "assistant") and m["content"].strip()]
+        ai = _ai_name(conv)
+        if mode == "story":
+            parts = [m["content"].strip() for m in msgs if m["role"] == "assistant"]
+        else:
+            parts = [f"**{'You' if m['role'] == 'user' else ai}:** {m['content'].strip()}" if fmt != "txt"
+                     else f"{'You' if m['role'] == 'user' else ai}: {m['content'].strip()}" for m in msgs]
+        chapters.append((conv["title"], parts))
+    single = not chapters_on
+    if fmt == "html":
+        from .markdown_lite import to_html
+        body = []
+        for name, parts in chapters:
+            if not single:
+                body.append(f"<h2>{_html.escape(name)}</h2>")
+            body.extend(to_html(p) for p in parts)
+        return EXPORT_HTML.replace("{title}", _html.escape(title)).replace("{body}", "\n".join(body))
+    out = [title if fmt == "txt" else f"# {title}", ""]
+    for name, parts in chapters:
+        if not single:
+            out += [name if fmt == "txt" else f"## {name}", ""]
+        for p in parts:
+            out += [p, ""]
+    return "\n".join(out)
+
+
+EXPORT_HTML = """<!doctype html><html><head><meta charset="utf-8"><title>{title}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{max-width:40em;margin:3em auto;padding:0 1.2em;font:19px/1.7 Georgia,'Times New Roman',serif;color:#222;background:#fdfbf7}
+h1{font-weight:normal;text-align:center;margin-bottom:2em}h2{font-weight:normal;margin-top:3em;page-break-before:always}
+p{margin:0 0 1em;text-align:justify}blockquote{color:#555;border-left:3px solid #ccc;margin-left:0;padding-left:1em}
+@media print{body{background:none;margin:0 auto}}</style></head>
+<body><h1>{title}</h1>
+{body}
+</body></html>"""
+
+
+def _export_response(convs: list[dict[str, Any]], mode: str, fmt: str, title: str, chapters_on: bool = False) -> Response:
+    fmt = fmt if fmt in ("md", "txt", "html") else "md"
+    mode = mode if mode in ("story", "chat") else "story"
+    text = _export_body(convs, mode, fmt, title, chapters_on)
+    safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in title).strip() or "story"
+    media = {"md": "text/markdown", "txt": "text/plain", "html": "text/html"}[fmt]
+    disp = "inline" if fmt == "html" else "attachment"
+    return Response(text, media_type=media + "; charset=utf-8",
+                    headers={"Content-Disposition": f'{disp}; filename="{safe[:80]}.{fmt}"'})
+
+
+@app.get("/api/conversations/{cid}/export")
+def export_chat(cid: str, format: str = "md", mode: str = "story") -> Response:
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise _404("Conversation not found")
+    return _export_response([conv], mode, format, conv["title"])
+
+
+@app.get("/api/projects/{pid}/export")
+def export_project(pid: str, format: str = "md", mode: str = "story") -> Response:
+    p = _project_or_404(pid)
+    convs = sorted(db.list_conversations(pid), key=lambda c: c["created_at"])
+    return _export_response(convs, mode, format, p["name"], True)
+
+
+@app.get("/api/conversations/{cid}/stats")
+def chat_stats(cid: str) -> dict[str, Any]:
+    msgs = db.list_messages(cid)
+    return {"words_story": sum(_words(m["content"]) for m in msgs if m["role"] == "assistant"),
+            "words_total": sum(_words(m["content"]) for m in msgs if m["role"] in ("user", "assistant"))}
+
+
 @app.post("/api/conversations/{cid}/chat")
 async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     conv = db.get_conversation(cid)
@@ -523,7 +686,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         cont_msg = history[-1]
     elif body.regenerate:
         if history and history[-1]["role"] == "assistant":
-            db.delete_messages_from(cid, history[-1]["id"])
+            db.archive_tail(cid, history[-1]["id"])  # the old reply stays as another version
             history = history[:-1]
     else:
         if not body.content.strip():
