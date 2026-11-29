@@ -3,6 +3,23 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.8] – 2026-11-29 · A backup folder that works in every browser
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Backup folder in any browser (Firefox too).** In Settings → Backup and restore, paste the folder you want your
+  backups in (for example `D:\Burrow backups`) and press **Use this folder**. Burrow checks it can save there. After
+  that, **Back up now** puts every backup in that folder, the card shows when the last one was made, and you can
+  restore any of the newest five with one click. Make the folder in File Explorer first: Burrow never creates folders
+  on your PC. **Download backup** is still there too.
+
+### Changes
+- The folder picker from 0.7.6 (Chrome and Edge only) now only shows where Burrow can't save to the PC by itself.
+
+### Bug fixes
+- In Settings → Backup and restore, the two tick boxes were squeezed onto one line. Each has its own line now.
+
 ## [0.7.7] – 2026-11-29 · Known characters drawn by their real tag
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

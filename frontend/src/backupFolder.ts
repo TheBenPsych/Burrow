@@ -76,6 +76,13 @@ export async function listBackups(h: DirHandle): Promise<FolderBackup[]> {
   return out.sort((a, b) => b.modified - a.modified);
 }
 
+/** "Burrow backup 2026-11-29 1805.zip", by this PC's clock. */
+export function backupName(): string {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `Burrow backup ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}.zip`;
+}
+
 /** Make a backup and write it into the folder. The file only appears in the folder once it is complete. */
 export async function backupToFolder(h: DirHandle, url: string, onProgress: (bytes: number) => void): Promise<string> {
   const r = await fetch(url);
@@ -83,9 +90,7 @@ export async function backupToFolder(h: DirHandle, url: string, onProgress: (byt
     const data = await r.json().catch(() => ({}));
     throw new Error(typeof data.detail === "string" ? data.detail : "Burrow couldn't make the backup.");
   }
-  const d = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  const name = `Burrow backup ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}.zip`;
+  const name = backupName();
   const fh = await h.getFileHandle(name, { create: true });
   const w = await fh.createWritable();
   const reader = r.body.getReader();
