@@ -75,6 +75,15 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "🔄", title: "Automatic swapping", text: "Burrow puts the chat model away while it draws and brings it back when you chat. The banner at the top shows what it's doing." },
     ],
   },
+  {
+    id: "swaps", title: "Fast swaps and storage", about: "How Burrow switches models quickly, and where your files live.", page: "settings", steps: [
+      { icon: "🔄", title: "One big model at a time", text: "Chat and picture models take turns on the graphics card, so each can use all of it. The bar at the top shows each swap with a timer." },
+      { icon: "⚡", title: "Kept warm in RAM", text: "Burrow keeps the model you're not using in your PC's RAM, so swapping back takes seconds. It always leaves 3 GB free and lets go by itself if RAM gets low." },
+      { icon: "🧠", title: "Give it more RAM", text: "If Settings → Fast model swapping shows a tip, follow its five steps. Docker only gets half your RAM unless you say otherwise." },
+      { icon: "💽", title: "Check your drive", text: "Settings → Storage shows where your models, pictures and chats are kept. Press Test speed to see how fast that drive is." },
+      { icon: "🚚", title: "Move to a faster drive", text: "Under Storage, open \"How to move everything to a faster drive\" for the steps. An NVMe SSD is fastest." },
+    ],
+  },
 ];
 
 const KEY = (id: string) => `burrow.tut.${id}`;

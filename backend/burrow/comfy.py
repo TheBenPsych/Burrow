@@ -38,6 +38,7 @@ class ComfyError(RuntimeError):
 
 
 JOB_TIMEOUT = 45 * 60  # a picture that takes longer than this is stuck, not slow
+PARKED_VRAM = 512 * 1024 * 1024  # ComfyUI counts as "parked" once PyTorch holds less than this
 
 
 class ComfyManager:
@@ -46,6 +47,7 @@ class ComfyManager:
         self.state = "off"  # off | starting | ready | error
         self.error = ""
         self.busy = False
+        self.parked = False  # model moved out of VRAM into RAM, engine still running (fast to bring back)
         self.base_url = f"http://127.0.0.1:{config.COMFY_PORT}"
         self.client_id = uuid.uuid4().hex
         self._lock = asyncio.Lock()
@@ -63,7 +65,7 @@ class ComfyManager:
         if self.state == "ready" and not self.running():
             self.state = "error"
             self.error = "The image engine stopped unexpectedly.\n" + self.log_tail()
-        return {"state": self.state, "busy": self.busy, "error": self.error}
+        return {"state": self.state, "busy": self.busy, "error": self.error, "parked": self.parked and self.running()}
 
     def log_tail(self, n: int = 15) -> str:
         try:
@@ -150,12 +152,39 @@ class ComfyManager:
                 await proc.wait()
         self.state = "off"
         self.busy = False
+        self.parked = False
         gpu.invalidate()
 
     async def stop(self) -> None:
         async with self._lock:
             await self._stop()
             self.error = ""
+
+    async def park(self, timeout: float = 20) -> bool:
+        """Move the image model out of VRAM into RAM but keep the engine running, so the next picture starts fast.
+        True once ComfyUI has really let go of its VRAM."""
+        if not self.running() or self.state != "ready" or self.busy:
+            return False
+        try:
+            async with httpx.AsyncClient(timeout=5) as c:
+                r = await c.post(self.base_url + "/free", json={"unload_models": True})
+                if r.status_code != 200:
+                    return False
+                deadline = time.monotonic() + timeout
+                while time.monotonic() < deadline:  # ComfyUI frees it between jobs, a moment later
+                    st = await c.get(self.base_url + "/system_stats")
+                    dev = (st.json().get("devices") or [{}])[0]
+                    if int(dev.get("torch_vram_total") or 0) < PARKED_VRAM:
+                        self.parked = True
+                        gpu.invalidate()
+                        return True
+                    await asyncio.sleep(0.25)
+        except (httpx.HTTPError, ValueError, IndexError):
+            pass
+        return False
+
+    def pid(self) -> int | None:
+        return self.proc.pid if self.running() and self.proc else None
 
     # ---------- API ----------
 
@@ -182,6 +211,7 @@ class ComfyManager:
         prompt_id = str(uuid.uuid4())
         ws_task = asyncio.create_task(self._watch(prompt_id, on_progress))
         self.busy = True
+        self.parked = False
         try:
             async with httpx.AsyncClient(timeout=30) as c:
                 r = await c.post(self.base_url + "/prompt", json={

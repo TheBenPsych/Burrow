@@ -179,6 +179,7 @@ class ImageJobs:
             finally:
                 swapper.done()
                 self._cancel.discard(jid)
+        swapper.preload_chat()  # pictures are done: get the chat model ready in spare RAM for when you reply
 
     async def _run(self, job: dict[str, Any]) -> None:
         p = job["params"]
@@ -186,6 +187,11 @@ class ImageJobs:
         plan = self.plan(p)  # again: files may have changed while it waited
         model = plan["model"]
         label = model["name"]
+        swapper.last_image_files = [model_path(model)] + [config.kind_dir("text_encoder") / f for f in plan["te_files"]] + (
+            [config.kind_dir("vae") / plan["vae_file"]] if plan["vae_file"] else [])
+        swapper.begin("image")
+        if comfy.manager.parked:
+            swapper.mark_warm()
         room = await swapper.make_room_for_image(plan["need_mb"], plan["min_mb"], label)
         job["vram_level"] = room["level"]
         if self._cancelled(job):
@@ -197,7 +203,7 @@ class ImageJobs:
             await comfy.manager.ensure_started()
         if self._cancelled(job):
             return
-        msg = f"Loading image model {label}…"
+        msg = f"Loading image model {label}{' from RAM' if comfy.manager.parked else ''}…"
         job.update(state="running", status=msg)
         swapper.say(msg, "image")
 

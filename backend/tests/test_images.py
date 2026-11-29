@@ -195,7 +195,7 @@ def _fake_gpu(monkeypatch, used_fn):
     monkeypatch.setattr(gpu, "status", status)
 
 
-def test_auto_swap_chat_and_images(client, monkeypatch):
+def test_auto_swap_chat_and_images(client, monkeypatch, tmp_path):
     from burrow import llm
     from burrow.vram import swapper
     # the GPU shows whatever our chat model is estimated to use, plus 800 MB for Windows
@@ -220,16 +220,78 @@ def test_auto_swap_chat_and_images(client, monkeypatch):
     assert s["llm"]["state"] == "idle" and s["chat_swapped_out"]["model_id"] == chat["id"]
     assert s["image"]["state"] == "ready"
 
-    # chatting again brings the chat model back and stops the image engine
+    assert s["last_swap"]["to"] == "image" and any("Unloading chat" in st["text"] for st in s["last_swap"]["steps"])
+
+    # chatting again brings the chat model back. With plenty of spare RAM the image engine is parked (kept warm)
+    _fake_ram(monkeypatch, tmp_path, total=24000, available=20000)
     conv = client.post("/api/conversations", json={}).json()
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "hello again"})
     events = [json.loads(line[5:]) for line in r.text.splitlines() if line.startswith("data:")]
     assert any(e["type"] == "step" and "Swapping back" in e.get("text", "") for e in events)
     assert events[-1]["type"] == "done", events
     s = client.get("/api/system").json()
-    assert s["llm"]["state"] == "ready" and s["chat_swapped_out"] is None and s["image"]["state"] == "off"
+    assert s["llm"]["state"] == "ready" and s["chat_swapped_out"] is None
+    assert s["image"]["state"] == "ready" and s["image"]["parked"] and s["warm"]["image_parked"]
     assert s["activity"] is None
+    ls = s["last_swap"]
+    assert ls["to"] == "chat" and ls["warm"] and ls["seconds"] >= 0
+    assert [st["text"].split(" ")[0] for st in ls["steps"]] == ["Moving", "Loading"]
+
+    # the next picture reuses the parked engine (no engine start) and says it's coming from RAM
+    monkeypatch.setattr(llm.manager, "est_mb", 18 * 1024)
+    j = wait_job(client, client.post("/api/images/jobs", json=big).json()["id"])
+    assert j["state"] == "done", j
+    s = client.get("/api/system").json()
+    assert s["last_swap"]["warm"] and not any("Starting" in st["text"] for st in s["last_swap"]["steps"])
+
+    # low on RAM: the image engine is closed completely instead of kept warm
+    _fake_ram(monkeypatch, tmp_path, total=16000, available=4000)
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "and again"})
+    s = client.get("/api/system").json()
+    assert s["llm"]["state"] == "ready" and s["image"]["state"] == "off" and not s["image"]["parked"]
+    assert "didn't fit in spare RAM" in s["warm"]["note"]
+    assert not s["last_swap"]["warm"]
     client.post("/api/models/unload")
+
+
+def _fake_ram(monkeypatch, tmp_path, total, available):
+    from burrow import warm
+    f = tmp_path / f"meminfo-{available}"
+    f.write_text(f"MemTotal: {total * 1024} kB\nMemFree: 100 kB\nMemAvailable: {available * 1024} kB\n")
+    monkeypatch.setattr(warm, "MEMINFO", str(f))
+
+
+def test_ram_watchdog_lets_go_of_parked_model(client, monkeypatch, tmp_path):
+    from burrow import comfy, warm
+    from burrow.vram import swapper
+    _fake_ram(monkeypatch, tmp_path, total=16000, available=15000)
+    assert warm.ram() == {"total_mb": 16000, "available_mb": 15000}
+    assert warm.ram_ok() and not warm.ram_ok(13000)
+
+    async def go():
+        await comfy.manager.ensure_started()
+        assert await comfy.manager.park() and comfy.manager.parked
+        assert not await swapper.check_ram()  # plenty of RAM: keep it
+        _fake_ram(monkeypatch, tmp_path, total=16000, available=1000)
+        assert await swapper.check_ram()
+        assert comfy.manager.status()["state"] == "off" and not comfy.manager.parked
+        assert "RAM got low" in swapper.note
+    client.portal.call(go)  # on the app's own event loop
+    swapper.note = ""
+
+
+def test_preloader_reads_into_spare_ram_only(monkeypatch, tmp_path):
+    from burrow import warm
+    f = tmp_path / "model.gguf"
+    f.write_bytes(b"x" * (40 * 1024 * 1024))
+    _fake_ram(monkeypatch, tmp_path, total=16000, available=3200)  # 3.2 GB free, floor is 3 GB: 40 MB fits
+    p = warm.Preloader()
+    assert p.start([f], "test")
+    p._thread.join(10)
+    assert p.status()["last"]["state"] == "done" and p.status()["last"]["read_mb"] == 40
+    _fake_ram(monkeypatch, tmp_path, total=16000, available=3000)  # nothing to spare: don't even start
+    assert not p.start([f], "test") and p.status()["last"]["state"] == "skipped"
+    assert not p.start([tmp_path / "missing.gguf"], "test")
 
 
 def test_civitai_search_and_download(client, monkeypatch):
@@ -365,3 +427,21 @@ def test_image_options(client):
     assert "euler" in o["samplers"] and set(o["families"]) >= {"sd15", "sdxl", "flux", "chroma", "zimage"}
     assert o["helpers"]["clip_l"]["installed"] is True
     assert o["styles"]["anime"]["recommended"]["civitai_model"] == 1277670
+
+
+def test_storage_page(client, monkeypatch, tmp_path):
+    from burrow import config, storage
+    mounts = tmp_path / "mounts"
+    mounts.write_text(f"overlay / overlay rw 0 0\nC:\\134 {config.GALLERY_DIR} 9p rw 0 0\n")
+    monkeypatch.setattr(storage, "MOUNTS", str(mounts))
+    r = client.get("/api/storage").json()
+    locs = {loc["key"]: loc for loc in r["locations"]}
+    assert set(locs) == {"models", "pictures", "data"}
+    assert locs["models"]["fast"] and locs["models"]["fs"] == "overlay"
+    assert not locs["pictures"]["fast"] and locs["pictures"]["fs"] == "9p"
+    assert locs["models"]["free_bytes"] > 0 and locs["models"]["used_bytes"] >= 0
+    monkeypatch.setattr(storage, "TEST_MB", 8)
+    t = client.post("/api/storage/models/speed-test").json()
+    assert t["read_mb_s"] > 0 and t["write_mb_s"] > 0 and t["rating"]
+    assert not list(config.MODELS_DIR.glob(".burrow-speedtest-*"))
+    assert client.post("/api/storage/nope/speed-test").status_code == 400

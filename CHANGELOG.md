@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.5.2] – 2026-11-29 · Lore book, chapters and group scenes
+## [0.5.3] – 2026-11-29 · Lore book, chapters and group scenes
 
 Bigger worlds, longer stories and more than one character at a time. This update takes about 2 to 5 minutes. Your
 chats, projects, characters and models are kept.
@@ -26,6 +26,35 @@ chats, projects, characters and models are kept.
 ### Bug fixes
 - Chat models whose templates refuse two replies in a row from the same side no longer fail when that happens
   (common in group scenes): Burrow joins them into one turn before sending.
+
+## [0.5.2] – 2026-11-29 · Faster model swaps and a Storage page
+
+Switching between chatting and making pictures is much quicker now, the bar at the top shows exactly how long each
+swap took, and a new Storage page shows where everything is kept and how fast it is. This update takes about 2 to 5
+minutes. Your chats, projects and models are kept.
+
+### Additions
+- **A "Fast swaps and storage" guide** on the Help page (the **?** at the bottom of the sidebar).
+- **Settings → Storage.** See where your models, pictures, and chats and settings are kept, how much room they use,
+  how much is free, and whether they're on fast storage. **Test speed** measures a drive in a few seconds and tells you
+  how long a 17 GB chat model would take to load from it. **How to move everything to a faster drive** gives you the
+  click-by-click steps to move Docker's disk (where all of Burrow's files live) to your fastest drive.
+- **Live swap timer.** The bar at the top counts the seconds while models swap, then shows "✓ Chat model ready in
+  3.2 s" for a few seconds. Hover over it to see how long each step took.
+- **Settings → Fast model swapping**: switch "Keep models warm in RAM" on or off, see how much RAM Burrow can use, and
+  the time of the last swap.
+- **More RAM for Burrow, in one paste.** If Windows only lets Docker use half your RAM (the default), Settings shows a
+  tip with a **Copy the command** button and five simple steps to raise it.
+
+### Performance fixes
+- **The image model is kept warm.** When you go back to chatting, Burrow moves the image model into RAM instead of
+  closing the image engine, so your next picture skips the engine start (often 10 to 60 seconds) and the read from
+  your drive. Your chat model still gets the whole graphics card.
+- **Smart preloading.** While you look at your pictures, Burrow quietly reads your chat model into spare RAM, so
+  switching back to chat loads from memory instead of the drive. Opening the Images page starts the image engine
+  ahead of time when there's room next to the chat model, and preloads the picked image model.
+- **Never at the cost of your PC.** Burrow always leaves 3 GB of RAM free. If RAM runs low it lets go of the warm
+  model by itself (checked every 5 seconds), and it only keeps things warm when they fit.
 
 ## [0.5.1] – 2026-11-29 · Character cards
 
