@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.9] – 2026-11-29 · A tidier Images page
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- **The Images side panel is easier to scan.** It's split into **Describe it**, **Extras** and **Size**, with less
+  small print. The style explanations moved into the style buttons (hover to read them), the "Turn into a prompt"
+  note only shows when it has something to say, "Keep it tamer" sits next to Suggest, "How many" shares a line with
+  the picture size, and the quality tags a style adds are listed under **Advanced**. The panel is a little wider.
+- No red spelling squiggles under tags like `albedo (overlord)` in the picture box for anime models.
+
+### Bug fixes
+- With the sidebar folded away, the names above the boxes on the Images page (Style, Who's in it, Describe the
+  picture, LoRAs, How many and others) disappeared. They stay now.
+
 ## [0.7.8] – 2026-11-29 · A backup folder that works in every browser
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
