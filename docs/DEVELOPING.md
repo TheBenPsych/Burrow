@@ -5,14 +5,23 @@
 backend/burrow/      FastAPI app (Python 3.12)
   main.py            HTTP API + serves the built UI
   llm.py             starts/stops llama-server as a child process (one model at a time)
+  comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
+  families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,
+                     workflow builder (API-format graphs), styles and prompt composing
+  images.py          picture job queue, gallery saving, helper-file checks
+  vram.py            automatic swapping between the chat model and the picture engine (+ the "activity" banner)
+  civitai.py         Civitai search / model info (API key only ever sent to Civitai's own host)
+  safetensors_info.py reads .safetensors headers to tell checkpoints, diffusion models, LoRAs and helpers apart
   fit.py, gguf.py    VRAM estimates (reads GGUF metadata)
   hf.py              Hugging Face search + file grouping
   downloads.py       background downloads with resume
   db.py              SQLite (chats, characters, settings, installed models)
   gpu.py             nvidia-smi reader
-backend/tests/       pytest suite + fake llama-server and fake Hub for running without a GPU/internet
+backend/tests/       pytest suite + fake llama-server, fake Hub and fake ComfyUI (checks every workflow's node
+                     names, inputs and file references against ComfyUI 0.46) for running without a GPU/internet
 frontend/            React + Vite UI (TypeScript)
-docker/Dockerfile    UI build stage + app layered on ghcr.io/ggml-org/llama.cpp:server-cuda12-bNNNN
+docker/Dockerfile    UI build stage + app layered on ghcr.io/ggml-org/llama.cpp:server-cuda12-bNNNN,
+                     plus ComfyUI (COMFY_VERSION) in /opt/comfyui with its own venv /opt/comfy-venv (torch cu128)
 docker-compose.yml   one service, GPU reservation, volumes burrow-data and burrow-models
 *.bat                Windows launchers (CRLF line endings, see .gitattributes)
 ```
@@ -26,7 +35,8 @@ python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
 python3 backend/tests/fake_hub.py 9999 &
 cd backend && BURROW_DATA_DIR=/tmp/b/data BURROW_MODELS_DIR=/tmp/b/models \
   LLAMA_SERVER_BIN="$PWD/tests/fake_llama_server.py" BURROW_HF_ENDPOINT=http://127.0.0.1:9999 \
-  BURROW_STATIC_DIR=../frontend/dist ../.venv/bin/python -m burrow   # http://localhost:7700
+  BURROW_STATIC_DIR=../frontend/dist BURROW_COMFY_MAIN="$PWD/tests/fake_comfyui.py" \
+  BURROW_COMFY_PYTHON="$PWD/../.venv/bin/python" ../.venv/bin/python -m burrow   # http://localhost:7700
 ```
 
 ## Updating llama.cpp
@@ -34,6 +44,20 @@ Bump `LLAMA_IMAGE` in `docker/Dockerfile` to a newer `server-cuda12-bNNNN` tag, 
 build for flag changes (`llm.py` passes `-m -c -ngl --parallel --jinja --no-webui --cache-ram`), and note it in
 the CHANGELOG.
 
+## Updating ComfyUI
+Bump `COMFY_VERSION` in `docker/Dockerfile`. Check the node classes/inputs Burrow uses (listed in
+`backend/tests/fake_comfyui.py` → `NODES`) against the new `nodes.py` / `comfy_extras`, and `comfy/cli_args.py` for
+the flags in `comfy.py`. Torch comes from the cu128 index (works on NVIDIA drivers ≥ 525 via CUDA minor-version
+compatibility); the ComfyUI requirements are installed with torch pinned so they can't swap it for a CUDA 13 build.
+
+## Adding an image model type or style
+Most new types are data only: add a family to `backend/burrow/recipes.json` (defaults, base resolution, helper
+files, `text_encoder_loader` single/dual + `clip_type`, optional `model_sampling` node, `guidance_node`, Civitai
+`base_model_names`) and teach `safetensors_info.classify` to recognise its files. Styles go under `styles`.
+Users (or Claude) can also drop override files into `/data/recipes/*.json`.
+
 ## Rules
 - Never commit models, `.db` files or anything under `data/` or `models/`.
 - Every stage: tests pass, CHANGELOG + ROADMAP + README updated, "How to test" checklist for Ben.
+- Every user-facing push: bump `VERSION` in `backend/burrow/config.py` and add a CHANGELOG section using only these
+  headings: `### Additions`, `### Changes`, `### Performance fixes`, `### Bug fixes`.

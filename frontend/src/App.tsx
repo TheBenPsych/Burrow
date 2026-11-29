@@ -6,6 +6,7 @@ import { IconBox, IconChat, IconCog, IconImage, IconPlus, IconPower, IconSpark, 
 import { CharactersPage } from "./pages/Characters";
 import { ChatPage } from "./pages/Chat";
 import { ComingSoon } from "./pages/ComingSoon";
+import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
 
@@ -43,6 +44,18 @@ export function App() {
     return () => clearInterval(t);
   }, [refreshSys]);
 
+  // Look for newer versions of downloaded models now and then, and show a count on "Models".
+  const [modelUpdates, setModelUpdates] = useState(0);
+  useEffect(() => {
+    const check = async () => {
+      const [a, b] = await Promise.all([api.updates().catch(() => ({})), api.imageModelUpdates().catch(() => ({}))]);
+      setModelUpdates([...Object.values(a), ...Object.values(b)].filter((u: any) => u?.update).length);
+    };
+    const first = setTimeout(check, 15000);
+    const t = setInterval(check, 12 * 60 * 60 * 1000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, []);
+
   const refreshConvs = useCallback(() => { api.conversations().then(setConvs).catch(() => {}); }, []);
   useEffect(() => { refreshConvs(); }, [refreshConvs]);
 
@@ -63,7 +76,7 @@ export function App() {
     { key: "chat", label: "Chat", icon: <IconChat /> },
     { key: "characters", label: "Characters", icon: <IconUsers /> },
     { key: "models", label: "Models", icon: <IconBox /> },
-    { key: "image", label: "Images", icon: <IconImage />, soon: 2 },
+    { key: "image", label: "Images", icon: <IconImage /> },
     { key: "video", label: "Video", icon: <IconVideo />, soon: 5 },
     { key: "training", label: "LoRA training", icon: <IconSpark />, soon: 6 },
     { key: "settings", label: "Settings", icon: <IconCog /> },
@@ -71,11 +84,11 @@ export function App() {
 
   let body: ReactNode;
   switch (route.page) {
-    case "models": body = <ModelsPage sys={sys} refreshSys={refreshSys} />; break;
+    case "models": body = <ModelsPage sys={sys} refreshSys={refreshSys} section={route.id} go={go} />; break;
     case "characters": body = <CharactersPage onChat={(id) => newChatWith(id)} />; break;
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
       onUpdate={() => setDialog("update")} updateFail={updateFail} />; break;
-    case "image": body = <ComingSoon title="Images" stage={2} text="Text-to-image and image-to-image with LoRAs." />; break;
+    case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <ComingSoon title="Video" stage={5} text="Text-to-video and image-to-video." />; break;
     case "training": body = <ComingSoon title="LoRA training" stage={6} text="Train a LoRA so your characters always look the same." />; break;
     default:
@@ -91,6 +104,7 @@ export function App() {
           {nav.map((n) => (
             <button key={n.key} className={route.page === n.key ? "on" : ""} onClick={() => go(n.key)}>
               {n.icon}{n.label}{n.soon && <span className="soon">Soon</span>}
+              {n.key === "models" && modelUpdates > 0 && <span className="dot-count" title="Model updates available">{modelUpdates}</span>}
             </button>
           ))}
         </nav>
@@ -116,7 +130,10 @@ export function App() {
             <IconPower className="ico" /> Shut down</button>
         </div>
       </aside>
-      <main className="main">{body}</main>
+      <main className="main">
+        {sys?.activity && <div className="swap-banner" role="status"><span className="spinner" />{sys.activity.text}</div>}
+        {body}
+      </main>
       {dialog === "update" && update && <UpdateDialog info={update} onClose={() => setDialog(null)}
         onStarted={() => { setDialog(null); setUpdateFail(""); setPhase("updating"); }} />}
       {dialog === "shutdown" && <ShutdownDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); setPhase("off"); }} />}

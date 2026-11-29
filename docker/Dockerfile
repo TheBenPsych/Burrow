@@ -10,12 +10,26 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-# ---- 2. the app ----
+# ---- 2. the app (on top of the chat engine) ----
 FROM ${LLAMA_IMAGE}
 ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
+    && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
+
+# ---- 3. the image engine: ComfyUI, hidden (Burrow starts it only when you make pictures) ----
+# PyTorch built for CUDA 12.8 works with any recent NVIDIA driver (same family as the chat engine).
+# These layers rarely change, so updates of Burrow itself stay quick.
+ARG COMFY_VERSION=0.46.0
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
+RUN python3 -m venv /opt/comfy-venv \
+    && /opt/comfy-venv/bin/pip install --no-cache-dir torch torchvision --index-url ${TORCH_INDEX} \
+    && /opt/comfy-venv/bin/pip freeze | grep -iE '^(torch|torchvision)==' > /opt/comfy-torch.txt
+RUN curl -fsSL "https://github.com/comfyanonymous/ComfyUI/archive/refs/tags/v${COMFY_VERSION}.tar.gz" | tar -xz -C /opt \
+    && mv "/opt/ComfyUI-${COMFY_VERSION}" /opt/comfyui \
+    && /opt/comfy-venv/bin/pip install --no-cache-dir -r /opt/comfyui/requirements.txt -c /opt/comfy-torch.txt \
+    && /opt/comfy-venv/bin/python -c "import torch, torchvision; print('torch', torch.__version__, 'cuda', torch.version.cuda)"
+
 RUN python3 -m venv /opt/venv
 COPY backend/requirements.txt /tmp/requirements.txt
 RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
@@ -29,6 +43,8 @@ ENV PATH=/opt/venv/bin:$PATH \
     BURROW_MODELS_DIR=/models \
     BURROW_PORT=7700 \
     LLAMA_SERVER_BIN=/app/llama-server \
+    BURROW_COMFY_DIR=/opt/comfyui \
+    BURROW_COMFY_PYTHON=/opt/comfy-venv/bin/python \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility
 WORKDIR /opt/burrow
 EXPOSE 7700

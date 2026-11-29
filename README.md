@@ -1,9 +1,10 @@
 # 🦊 Burrow
 
-**Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and (soon) make
-pictures and videos, all in one simple app. No node graphs, no command lines, no cloud.
+**Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and make pictures
+(videos are coming), all in one simple app. No node graphs, no command lines, no cloud.
 
-> **Status:** Stage 1 of 7 is done: chat, characters, the model manager, and one-click updates. See [ROADMAP.md](ROADMAP.md).
+> **Status:** Stage 2 of 7 is done: chat, characters, pictures with LoRAs, the model manager, automatic model
+> swapping and one-click updates. See [ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -15,7 +16,15 @@ pictures and videos, all in one simple app. No node graphs, no command lines, no
   download with a progress bar (cancel and resume any time), check for updates, delete.
 - 🛡️ **Freeze protection**: only one chat model is loaded at a time, Burrow refuses to load anything that would overfill
   your graphics card, and it always keeps 1.5 GB of VRAM free for Windows.
-- 🖼 Models that leave room for an image model at the same time are marked, ready for story mode in Stage 4.
+- 🎨 **Pictures**: text-to-image and "start from a picture", with SDXL, Pony, Illustrious, NoobAI, SD 1.5, Flux.1,
+  Chroma and Z-Image models. Simple controls up front, an **Advanced** drawer for the rest, live progress and a gallery.
+- 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
+- 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
+- 🧑‍🎨 **Character looks**: save how a character looks once and every picture of them uses the exact same words.
+- 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
+  and shows each step at the top of the screen.
+- 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
+  it in one click.
 
 ## Built for
 
@@ -47,7 +56,7 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 1. Open the Burrow folder (in GitHub Desktop: **Repository → Show in Explorer**).
 2. Double-click **`Start Burrow.bat`**.
    - If Windows shows "Windows protected your PC", click **More info → Run anyway**.
-3. The first start downloads about 4 GB and builds Burrow. That takes **5–15 minutes**. Later starts take seconds.
+3. The first start downloads about 10 GB and builds Burrow. That takes **10–30 minutes**. Later starts take seconds.
 4. Your browser opens **http://localhost:7700**. That's Burrow. Bookmark it.
 
 ### Step 4: Get your first chat model
@@ -55,6 +64,18 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 2. Search for something (try the quick buttons like **story** or **uncensored**), click a result.
 3. Click the orange **Download** button next to the ⭐ file. It's the best pick for your GPU.
 4. When it says **✓ Installed**, go to **Chat**, pick a character, click **Load**, and start typing.
+
+### Step 5: Make your first picture
+1. Click **Images**. If you have no image model yet, click **Get JANKU v7 for anime** (6.5 GB), or
+   **Browse image models** to pick something else from Civitai or Hugging Face.
+2. Wait for **✓ Installed** on the Models page, then go back to **Images**.
+3. For anime, click the **Anime** style, pick **1girl** or **1boy**, and type what's happening using short tags,
+   for example `sitting at a cafe counter, reading a book, warm morning light`.
+4. Click **Make picture**. The first picture takes a minute or two while the picture engine starts; after that it's quick.
+
+Some Civitai downloads need a free Civitai account. If a download says it was refused: log in at civitai.com, go to
+https://civitai.com/user/account, scroll to **API Keys**, click **Add API key**, copy it, and paste it in
+Burrow's **Settings → Civitai API key**.
 
 ---
 
@@ -64,7 +85,8 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 | --- | --- |
 | Start Burrow | Double-click **Start Burrow.bat** |
 | Stop Burrow and free your GPU | Click **Shut down** at the bottom left (or double-click **Stop Burrow.bat**). Your chats and models are kept. |
-| Free the GPU but keep Burrow open | Click **Unload** at the top of the chat |
+| Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
+| Keep a character looking the same | Characters → edit → fill in **Appearance for pictures**, then pick them on the Images page |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
 | Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks) |
 | Something broke | Double-click **Burrow Logs.bat**, copy the text, and paste it to Claude |
@@ -74,6 +96,9 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 - **VRAM**: your graphics card's memory (24 GB on a 3090). The bar at the bottom left shows how full it is.
 - **Q4_K_M, Q6_K, Q8_0…**: the same model squeezed to different sizes. Q4_K_M is the usual sweet spot.
 - **Memory (context)**: how much of the conversation the model remembers at once. 8k is a good default; more uses more VRAM.
+- **Checkpoint / image model**: the picture "brain" file (SDXL ones are about 6.5 GB).
+- **LoRA**: a small add-on file that teaches an image model a style or a character. The slider sets how strong it is.
+- **Steps, CFG, sampler**: picture-quality knobs. The recommended values are filled in for you.
 
 ## Where your stuff is kept
 
@@ -88,7 +113,8 @@ updates. Nothing is ever uploaded anywhere.
 | Part | What it is | Why |
 | --- | --- | --- |
 | Chat engine | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server`, build b12843 (CUDA 12) | The engine Ollama and LM Studio are built on. Burrow starts and stops it directly, so unloading really frees the GPU. |
-| Image & video engine (Stage 2+) | [ComfyUI](https://github.com/comfyanonymous/ComfyUI), hidden | The best open engine for SDXL, Flux and video. Burrow builds the workflows for you, so you never see a node. |
+| Image engine | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) 0.46, hidden, with PyTorch (CUDA 12.8) | The best open engine for SDXL, Flux and video. Burrow builds the workflows for you, so you never see a node. Burrow only starts it when you make a picture. |
+| Image recipes | `backend/burrow/recipes.json` | Settings, helper files and styles per model type, as data, so new model types can be added easily. |
 | App | Python (FastAPI) + a React web page | Small, fast, easy to keep updated. |
 | Packaging | Docker Compose with GPU access | Nothing messy is installed on Windows. |
 

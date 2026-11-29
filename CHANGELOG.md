@@ -1,10 +1,56 @@
 # Changelog
 
-All notable changes to Burrow. Newest first.
+All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
+**Performance fixes** and **Bug fixes**.
+
+## [0.3.0] – 2026-11-29 · Stage 2: pictures and LoRAs
+
+> This update is bigger than usual: it adds the picture engine, so it downloads a few GB and can
+> take 10 to 30 minutes. Keep the tab open; it reloads by itself when it's done.
+
+### Additions
+- **Images page.** Describe a picture and click **Make picture**: sizes, how many (1 to 4), live progress with a
+  preview while it draws, Cancel, and an **Advanced** drawer (steps, guidance, sampler, scheduler, seed, CLIP skip,
+  Flux guidance, exact size).
+- **Start from a picture** (image-to-image): drop in a picture, or click **Use as starting picture** on one you
+  made, and choose how much to change it.
+- **LoRAs**: add as many as you like, each with its own strength slider and on/off switch. Their trigger words
+  show as buttons you can click to add them to your description.
+- **Gallery** of everything you make, with favorites, "Use these settings", save to PC and delete.
+- **Anime style**, built from your JANKU setup: one-click **JANKU v7** download, Euler a / 28 steps / CFG 5 /
+  CLIP skip 2, portrait and two-person sizes, the quality tags added for you, your "things to avoid" list,
+  "Who's in it" buttons (1girl, 1boy, 2people…), and a "Keep it tamer" switch. Adult-only tags
+  (child, loli, shota, underage) are always avoided in this style.
+- **Character looks**: give a character an "Appearance for pictures" line (in Characters) and pick them on the
+  Images page. Their look is added word for word every time, so they stay consistent.
+- **Image models in the model manager**: search **Civitai** (models and LoRAs, with previews, adult previews
+  blurred unless you choose otherwise) and **Hugging Face**, one-click downloads, and pick-up of files you copy in
+  yourself. Burrow reads each file to tell what it is (SD 1.5, SDXL / Pony / Illustrious / NoobAI, Flux.1,
+  Chroma, Z-Image, LoRA, helper file) and puts it in the right place.
+- One-click **helper files** for Flux, Chroma and Z-Image models (text encoders and VAE).
+- **Model updates**: Burrow checks Civitai and Hugging Face for newer versions of your chat and image models,
+  shows a count on **Models**, says whether the new version still fits your graphics card, and updates in one click.
+- **Automatic model swapping**: when a picture needs more room than is free, Burrow puts the chat model away while
+  it draws and brings it back when you chat again. A bar at the top shows every step ("Unloading chat model…",
+  "Loading image model…"). This lets each model use the whole card, so bigger models are fine. Turn it off in
+  Settings if you prefer.
+- Settings: Civitai API key, adult models in Civitai search, and automatic swapping.
+
+### Changes
+- The picture engine (ComfyUI 0.46, hidden: no node graphs) only starts when you make a picture, and
+  **Unload image model** frees the graphics card again.
+- The GPU bar counts the picture engine as Burrow's memory too.
+- Image recipes live in a data file (`recipes.json`), so new kinds of models and new styles can be added without
+  rewriting the app.
+- The changelog is now sorted into Additions, Changes, Performance fixes and Bug fixes.
+
+### Bug fixes
+- Loading a chat model while the picture engine holds the graphics card now frees the picture engine first
+  instead of refusing.
 
 ## [0.2.0] – 2026-11-29
 
-### Added
+### Additions
 - **Update button.** Burrow checks GitHub for new versions (on start and every hour) and shows
   "Update to x.y.z" at the bottom of the sidebar. One click shows what's new, downloads it and rebuilds Burrow,
   then the page reloads by itself. If an update fails, Burrow keeps running the version you had.
@@ -12,30 +58,30 @@ All notable changes to Burrow. Newest first.
 - Settings → Updates: check now, update now, and the details if an update failed.
 - `Rebuild Burrow.bat` for emergencies.
 
-### Changed
+### Changes
 - `Start Burrow.bat` now just starts your installed Burrow (fast), and only builds it the first time.
 - `Stop Burrow.bat` stops Burrow without removing it.
 
 ## [0.1.2] – 2026-11-29
 
-### Fixed
-- Long replies no longer get cut off so easily: the default reply length is now 4096 tokens (was 1024, and
-  "thinking" models used part of that for their thoughts).
-
-### Added
+### Additions
 - **Continue ▸** button when a reply hits the length limit, plus a "keep writing" button on the latest reply.
   The continuation is added to the same message.
 - Storyteller is now first on the new-chat screen, marked "Best for stories".
 
+### Bug fixes
+- Long replies no longer get cut off so easily: the default reply length is now 4096 tokens (was 1024, and
+  "thinking" models used part of that for their thoughts).
+
 ## [0.1.1] – 2026-11-29
 
-### Changed
+### Performance fixes
 - Much faster model downloads: big files now download in 8 pieces at once (like a download manager), with
   automatic retries. Cancelled downloads still resume where they left off.
 
 ## [0.1.0] – 2026-11-29 · Stage 1: chat + model manager
 
-### Added
+### Additions
 - App shell: sidebar with Chat, Characters, Models, Settings (Images, Video and LoRA training marked "Soon"),
   and a live GPU memory bar showing what Burrow and other apps are using.
 - Chat with streaming replies, Stop, edit and resend, retry, delete, copy, collapsible "thought process" for

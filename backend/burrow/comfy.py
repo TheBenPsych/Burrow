@@ -1,0 +1,275 @@
+"""Runs ComfyUI (the image engine) as a hidden child process and talks to its API.
+
+Like the chat engine, Burrow only starts it when you make a picture and stops it to give all of its VRAM back.
+Nobody ever sees ComfyUI's node editor: Burrow sends it ready-made workflows (see families.py).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import signal
+import struct
+import time
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+
+from . import config, gpu
+
+EXTRA_PATHS = """\
+burrow:
+  base_path: {base}
+  checkpoints: checkpoints
+  diffusion_models: diffusion_models
+  unet: diffusion_models
+  loras: loras
+  vae: vae
+  text_encoders: text_encoders
+  clip: text_encoders
+"""
+
+
+class ComfyError(RuntimeError):
+    pass
+
+
+class ComfyManager:
+    def __init__(self) -> None:
+        self.proc: asyncio.subprocess.Process | None = None
+        self.state = "off"  # off | starting | ready | error
+        self.error = ""
+        self.busy = False
+        self.base_url = f"http://127.0.0.1:{config.COMFY_PORT}"
+        self.client_id = uuid.uuid4().hex
+        self._lock = asyncio.Lock()
+        self._log_path = config.LOG_DIR / "comfyui.log"
+        self.work = config.COMFY_WORK_DIR
+        for sub in ("input", "output", "temp", "user"):
+            (self.work / sub).mkdir(parents=True, exist_ok=True)
+
+    # ---------- status ----------
+
+    def running(self) -> bool:
+        return self.proc is not None and self.proc.returncode is None
+
+    def status(self) -> dict[str, Any]:
+        if self.state == "ready" and not self.running():
+            self.state = "error"
+            self.error = "The image engine stopped unexpectedly.\n" + self.log_tail()
+        return {"state": self.state, "busy": self.busy, "error": self.error}
+
+    def log_tail(self, n: int = 15) -> str:
+        try:
+            lines = self._log_path.read_text(errors="replace").splitlines()
+        except OSError:
+            return ""
+        return "\n".join(lines[-n:])
+
+    # ---------- start / stop ----------
+
+    async def ensure_started(self, timeout: float = 300) -> None:
+        async with self._lock:
+            if self.running() and self.state == "ready":
+                return
+            await self._stop()
+            if not os.path.exists(config.COMFY_MAIN):
+                self.state, self.error = "error", "The image engine isn't installed in this copy of Burrow."
+                raise ComfyError(self.error)
+            paths = self.work / "extra_model_paths.yaml"
+            paths.write_text(EXTRA_PATHS.format(base=config.IMAGE_DIR))
+            safety_gb = config.VRAM_SAFETY_MB / 1024
+            args = [
+                config.COMFY_PYTHON, config.COMFY_MAIN,
+                "--listen", "127.0.0.1", "--port", str(config.COMFY_PORT),
+                "--disable-auto-launch", "--disable-partner-nodes", "--preview-method", "auto",
+                "--extra-model-paths-config", str(paths),
+                "--input-directory", str(self.work / "input"),
+                "--output-directory", str(self.work / "output"),
+                "--temp-directory", str(self.work / "temp"),
+                "--user-directory", str(self.work / "user"),
+                "--reserve-vram", f"{safety_gb:.1f}",  # keep room for Windows so the PC never locks up
+            ]
+            self.state, self.error = "starting", ""
+            log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
+            log.write("$ " + " ".join(args) + "\n")
+            log.flush()
+            try:
+                self.proc = await asyncio.create_subprocess_exec(
+                    *args, stdout=log, stderr=asyncio.subprocess.STDOUT, start_new_session=True,
+                    cwd=os.path.dirname(config.COMFY_MAIN) or None,
+                )
+            except OSError as e:
+                self.state, self.error = "error", f"Couldn't start the image engine: {e}"
+                raise ComfyError(self.error) from e
+            finally:
+                log.close()
+            ok = await self._wait_ready(timeout)
+            gpu.invalidate()
+            if not ok:
+                tail = self.log_tail()
+                await self._stop()
+                self.state, self.error = "error", "The image engine failed to start.\n" + tail
+                raise ComfyError(self.error)
+            self.state = "ready"
+
+    async def _wait_ready(self, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        async with httpx.AsyncClient(timeout=3) as c:
+            while time.monotonic() < deadline:
+                if not self.running():
+                    return False
+                try:
+                    if (await c.get(self.base_url + "/system_stats")).status_code == 200:
+                        return True
+                except httpx.HTTPError:
+                    pass
+                await asyncio.sleep(0.5)
+        return False
+
+    async def _stop(self) -> None:
+        proc, self.proc = self.proc, None
+        if proc and proc.returncode is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=15)
+            except asyncio.TimeoutError:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                await proc.wait()
+        self.state = "off"
+        self.busy = False
+        gpu.invalidate()
+
+    async def stop(self) -> None:
+        async with self._lock:
+            await self._stop()
+            self.error = ""
+
+    # ---------- API ----------
+
+    async def vram_mb(self) -> int:
+        """VRAM ComfyUI is holding right now (0 if it's off)."""
+        if not self.running() or self.state != "ready":
+            return 0
+        try:
+            async with httpx.AsyncClient(timeout=3) as c:
+                r = await c.get(self.base_url + "/system_stats")
+            dev = (r.json().get("devices") or [{}])[0]
+            return int((dev.get("torch_vram_total") or 0) / (1024 * 1024))
+        except (httpx.HTTPError, ValueError, IndexError):
+            return 0
+
+    async def object_info(self, node: str) -> dict[str, Any]:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(f"{self.base_url}/object_info/{node}")
+        return r.json().get(node, {}) if r.status_code == 200 else {}
+
+    async def run(self, workflow: dict[str, Any], on_progress: Callable[[dict[str, Any]], None],
+                  cancelled: Callable[[], bool]) -> list[dict[str, Any]]:
+        """Queue a workflow and wait for it. Returns the saved images [{filename, subfolder, type}]."""
+        prompt_id = str(uuid.uuid4())
+        ws_task = asyncio.create_task(self._watch(prompt_id, on_progress))
+        self.busy = True
+        try:
+            async with httpx.AsyncClient(timeout=30) as c:
+                r = await c.post(self.base_url + "/prompt", json={
+                    "prompt": workflow, "client_id": self.client_id, "prompt_id": prompt_id})
+                if r.status_code != 200:
+                    raise ComfyError(_explain_rejection(r))
+                interrupted = False
+                while True:
+                    if not self.running():
+                        raise ComfyError("The image engine stopped while making your picture.\n" + self.log_tail())
+                    if cancelled() and not interrupted:
+                        interrupted = True
+                        await c.post(self.base_url + "/interrupt", json={"prompt_id": prompt_id})
+                        await c.post(self.base_url + "/queue", json={"delete": [prompt_id]})
+                    h = await c.get(f"{self.base_url}/history/{prompt_id}")
+                    item = (h.json() or {}).get(prompt_id) if h.status_code == 200 else None
+                    if item:
+                        st = item.get("status") or {}
+                        if st.get("status_str") == "error":
+                            if interrupted:
+                                return []
+                            raise ComfyError(_explain_history_error(st))
+                        if st.get("completed") or st.get("status_str") == "success":
+                            images: list[dict[str, Any]] = []
+                            for node_out in (item.get("outputs") or {}).values():
+                                images.extend(i for i in node_out.get("images", []) if i.get("type") == "output")
+                            return images
+                        if interrupted:
+                            return []
+                    await asyncio.sleep(0.4)
+        finally:
+            self.busy = False
+            ws_task.cancel()
+            gpu.invalidate()
+
+    async def _watch(self, prompt_id: str, on_progress: Callable[[dict[str, Any]], None]) -> None:
+        """Follow ComfyUI's live messages for step progress and preview pictures (nice to have, never required)."""
+        try:
+            from websockets.asyncio.client import connect
+        except ImportError:  # pragma: no cover
+            return
+        url = self.base_url.replace("http://", "ws://") + f"/ws?clientId={self.client_id}"
+        try:
+            async with connect(url, max_size=32 * 1024 * 1024, open_timeout=5) as ws:
+                async for msg in ws:
+                    if isinstance(msg, bytes):
+                        if len(msg) > 8:
+                            (event,) = struct.unpack(">I", msg[:4])
+                            if event == 1:
+                                on_progress({"preview": bytes(msg[8:])})
+                        continue
+                    try:
+                        data = json.loads(msg)
+                    except ValueError:
+                        continue
+                    d = data.get("data") or {}
+                    if d.get("prompt_id") not in (None, prompt_id):
+                        continue
+                    if data.get("type") == "progress":
+                        on_progress({"step": d.get("value", 0), "steps": d.get("max", 0)})
+                    elif data.get("type") == "executing" and d.get("node"):
+                        on_progress({"node": d["node"]})
+        except Exception:  # noqa: BLE001 - progress is optional
+            return
+
+    async def shutdown(self) -> None:
+        await self._stop()
+
+
+def _explain_rejection(r: httpx.Response) -> str:
+    try:
+        data = r.json()
+    except ValueError:
+        return f"The image engine refused the job (HTTP {r.status_code})."
+    err = data.get("error") or {}
+    parts = [err.get("message") or "The image engine refused the job."]
+    for node in (data.get("node_errors") or {}).values():
+        for e in node.get("errors", []):
+            parts.append(f"{e.get('message', '')}: {e.get('details', '')}".strip(": "))
+    return "\n".join(parts)
+
+
+def _explain_history_error(st: dict[str, Any]) -> str:
+    for kind, data in st.get("messages") or []:
+        if kind == "execution_error":
+            msg = data.get("exception_message", "").strip()
+            if "out of memory" in msg.lower() or "OutOfMemory" in data.get("exception_type", ""):
+                return ("Your graphics card ran out of memory for this picture. Try a smaller size, fewer pictures "
+                        "at once, or unload the chat model.")
+            return f"Making the picture failed: {msg or data.get('exception_type', 'unknown error')}"
+    return "Making the picture failed."
+
+
+manager = ComfyManager()

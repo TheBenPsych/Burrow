@@ -1,3 +1,4 @@
+import json
 import os
 import struct
 import sys
@@ -45,4 +46,18 @@ def _env(tmp_path_factory):
     wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {HERE / 'fake_llama_server.py'} \"$@\"\n")
     wrapper.chmod(0o755)
     os.environ["LLAMA_SERVER_BIN"] = str(wrapper)
+    os.environ["BURROW_COMFY_MAIN"] = str(HERE / "fake_comfyui.py")
+    os.environ["BURROW_COMFY_PYTHON"] = sys.executable
+    os.environ["BURROW_COMFY_PORT"] = "18188"
     yield root
+
+
+def write_safetensors(path: Path, keys: dict, pad: int = 0, metadata: dict | None = None) -> None:
+    """A tiny .safetensors file whose header lists the given tensor names (and optional shapes)."""
+    header = {k: {"dtype": "F16", "shape": shape or [1], "data_offsets": [0, 0]} for k, shape in keys.items()}
+    if metadata:
+        header["__metadata__"] = metadata
+    raw = json.dumps(header).encode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<Q", len(raw)) + raw + b"\0" * pad)

@@ -6,10 +6,14 @@ export type LlmStatus = {
   state: "idle" | "loading" | "ready" | "error"; model_id: string | null; model_name: string | null;
   ctx: number; gpu_layers: number; est_mb: number; error: string;
 };
+export type ImageEngine = { state: "off" | "starting" | "ready" | "error"; busy: boolean; error: string;
+  vram_mb: number; jobs_busy: boolean };
+export type Activity = { text: string; kind: "swap" | "image"; since: number } | null;
 export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatus; safety_mb: number;
-  disk: { free: number; total: number } };
+  disk: { free: number; total: number }; image: ImageEngine; activity: Activity;
+  chat_swapped_out: { model_id: string; ctx: number } | null };
 export type Character = { id: string; name: string; avatar: string; description: string;
-  system_prompt: string; greeting: string };
+  system_prompt: string; greeting: string; look?: string };
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
   reasoning: string; model: string; created_at: number; truncated?: number };
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
@@ -26,9 +30,10 @@ export type HubFile = { key: string; files: string[]; size_bytes: number; oids: 
   model_id: string; installed: boolean };
 export type HubRepo = { repo: string; gated: boolean; license: string; tags: string[]; budget_mb: number;
   ctx: number; files: HubFile[] };
-export type Download = { id: string; model_id: string; repo: string; name: string; total: number;
+export type Download = { id: string; model_id: string; repo: string; name: string; total: number; kind?: "llm" | "image";
   downloaded: number; speed: number; state: "queued" | "downloading" | "done" | "error" | "cancelled"; error: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
+  civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
@@ -36,6 +41,52 @@ export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; me
 export type UpdateInfo = { current: string; latest: string | null; available: boolean; can_update: boolean;
   error: string; notes: { version: string; notes: string }[] };
 export type UpdateStatus = { state: "idle" | "running" | "ok" | "failed"; log: string };
+
+
+// ---------- images (Stage 2) ----------
+export type ImageKind = "checkpoint" | "diffusion_model" | "lora" | "vae" | "text_encoder";
+export type SizePreset = { label: string; width: number; height: number };
+export type ImageDefaults = { steps: number; cfg: number; sampler: string; scheduler: string; clip_skip?: number;
+  guidance?: number; shift?: number; width: number; height: number };
+export type ImageModel = { id: string; kind: ImageKind; repo: string; name: string; files: string[]; size_bytes: number;
+  meta: { family?: string; variant?: string; base_model?: string; trained_words?: string[];
+    preview?: { url: string; adult: boolean } | null; source?: string; helper?: string };
+  family: string; family_label: string; supported: boolean;
+  defaults?: ImageDefaults; presets?: SizePreset[]; missing_helpers?: string[]; helper_labels?: string[];
+  need_mb?: number; min_mb?: number };
+export type ImageOptions = { samplers: string[]; schedulers: string[];
+  families: Record<string, { label: string; negative: boolean; presets: SizePreset[]; defaults: Partial<ImageDefaults> }>;
+  helpers: Record<string, { label: string; size_mb: number; installed: boolean }>;
+  styles: Record<string, ImageStyle> };
+export type LoraPick = { id: string; strength: number; enabled: boolean };
+export type ImageParams = { model_id: string; prompt: string; negative: string; width: number; height: number;
+  batch: number; steps?: number | null; cfg?: number | null; sampler?: string | null; scheduler?: string | null;
+  seed: number; clip_skip?: number | null; guidance?: number | null; shift?: number | null; loras: LoraPick[];
+  init_image?: string | null; denoise?: number | null; style?: string | null; character_ids?: string[];
+  people?: string; tamer?: boolean };
+export type ImageStyle = { label: string; about: string; families: string[]; prefix: string; negative: string;
+  settings: Partial<ImageDefaults>; presets: SizePreset[]; people: string[]; adult_only: boolean; tamer_tag?: string;
+  example?: string; recommended?: { source: string; civitai_model: number; name: string; size_gb: number } };
+export type ModelUpdate = { update: boolean; error?: string; source?: string; version_name?: string; base_model?: string;
+  size_bytes?: number; need_mb?: number; fit?: FitLevel; have_newer?: boolean };
+export type GalleryImage = { id: string; file: string; width: number; height: number; prompt: string; favorite: boolean;
+  created_at: number; params: Record<string, any> };
+export type ImageJob = { id: string; state: "queued" | "preparing" | "running" | "done" | "error" | "cancelled";
+  status: string; model_name: string; step: number; steps: number; images: GalleryImage[]; error: string; code: string;
+  details: any; created_at: number; has_preview: boolean; preview_n?: number; batch: number; params: ImageParams };
+export type CivitaiFile = { id: number; name: string; size_bytes: number; primary: boolean; fp: string; size: string;
+  model_id: string; installed: boolean };
+export type CivitaiVersion = { id: number; name: string; base_model: string; family: string; trained_words: string[];
+  files: CivitaiFile[]; preview: { url: string; adult: boolean } | null };
+export type CivitaiModel = { id: number; name: string; type: "checkpoint" | "lora"; nsfw: boolean; creator: string;
+  downloads: number; likes: number; base_model: string; family: string; preview: { url: string; adult: boolean } | null;
+  tags: string[]; versions: CivitaiVersion[] };
+export type HfImageResult = { repo: string; author: string; name: string; downloads: number; likes: number;
+  updated: string; gated: boolean; family: string; tags: string[] };
+export type HfImageFile = { path: string; size_bytes: number; oid: string; kind: ImageKind; family: string; model_id: string;
+  installed: boolean };
+export type HfImageRepo = { repo: string; gated: boolean; family: string; license: string; diffusers_only: boolean;
+  files: HfImageFile[] };
 
 export class ApiError extends Error {
   constructor(message: string, public code = "", public details: any = null) { super(message); }
@@ -64,7 +115,8 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
 export const api = {
   system: () => req<SystemInfo>("GET", "/api/system"),
   settings: () => req<Settings>("GET", "/api/settings"),
-  saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"] }>) =>
+  saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
+    civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean }>) =>
     req<Settings>("PUT", "/api/settings", s),
 
   checkUpdate: () => req<UpdateInfo>("GET", "/api/update"),
@@ -95,7 +147,7 @@ export const api = {
     req<LlmStatus>("POST", `/api/models/${id}/load`, { ctx, gpu_layers: gpu_layers ?? null }),
   unload: () => req<LlmStatus>("POST", "/api/models/unload"),
   deleteModel: (id: string) => req("DELETE", `/api/models/${id}`),
-  updates: () => req<Record<string, { update: boolean; error?: string }>>("GET", "/api/models/updates"),
+  updates: () => req<Record<string, ModelUpdate>>("GET", "/api/models/updates"),
 
   hubSearch: (q: string, sort: string) =>
     req<HubResult[]>("GET", `/api/hub/search?q=${encodeURIComponent(q)}&sort=${sort}`),
@@ -106,7 +158,43 @@ export const api = {
     { repo, key: f.key, files: f.files, size_bytes: f.size_bytes, oids: f.oids, quant: f.quant }),
   cancelDownload: (id: string) => req("POST", `/api/downloads/${id}/cancel`),
   clearDownload: (id: string) => req("DELETE", `/api/downloads/${id}`),
+
+  imageModels: () => req<ImageModel[]>("GET", "/api/image-models"),
+  scanImageModels: () => req<{ added: number }>("POST", "/api/image-models/scan"),
+  patchImageModel: (id: string, p: { family?: string; trained_words?: string[] }) =>
+    req<ImageModel>("PATCH", `/api/image-models/${id}`, p),
+  imageOptions: () => req<ImageOptions>("GET", "/api/image-options"),
+  civitai: (q: string, kind: string, sort: string, base: string, cursor = "") =>
+    req<{ items: CivitaiModel[]; next: string }>("GET", `/api/image-hub/civitai?q=${encodeURIComponent(q)}&kind=${kind}&sort=${sort}&base=${encodeURIComponent(base)}&cursor=${encodeURIComponent(cursor)}`),
+  hfImages: (q: string, kind: string, sort: string) =>
+    req<HfImageResult[]>("GET", `/api/image-hub/hf?q=${encodeURIComponent(q)}&kind=${kind}&sort=${sort}`),
+  hfImageRepo: (repo: string) => req<HfImageRepo>("GET", `/api/image-hub/hf/repo?repo=${encodeURIComponent(repo)}`),
+  downloadCivitai: (m: CivitaiModel, v: CivitaiVersion, f: CivitaiFile) => req<Download>("POST", "/api/image-downloads",
+    { source: "civitai", civitai_model: m.id, civitai_version: v.id, civitai_file: f.id }),
+  downloadHfImage: (repo: string, f: HfImageFile) => req<Download>("POST", "/api/image-downloads",
+    { source: "hf", repo, path: f.path, size_bytes: f.size_bytes, family: f.family, kind: f.kind, oid: f.oid }),
+  downloadCivitaiModel: (civitai_model: number) => req<Download>("POST", "/api/image-downloads",
+    { source: "civitai", civitai_model }),
+  imageModelUpdates: () => req<Record<string, ModelUpdate>>("GET", "/api/image-models/updates"),
+  updateImageModel: (id: string) => req<Download>("POST", `/api/image-models/${id}/update`),
+  updateChatModel: (id: string) => req<Download>("POST", `/api/models/${id}/update`),
+  downloadHelpers: (keys: string[]) => req<Download[]>("POST", "/api/image-downloads/helpers", { keys }),
+
+  startImage: (p: ImageParams) => req<ImageJob>("POST", "/api/images/jobs", p),
+  imageJobs: () => req<ImageJob[]>("GET", "/api/images/jobs"),
+  cancelImage: (id: string) => req("POST", `/api/images/jobs/${id}/cancel`),
+  clearImageJob: (id: string) => req("DELETE", `/api/images/jobs/${id}`),
+  gallery: (favorites = false, before?: number) =>
+    req<GalleryImage[]>("GET", `/api/images?favorites=${favorites}${before ? `&before=${before}` : ""}`),
+  favoriteImage: (id: string, favorite: boolean) => req<GalleryImage>("PATCH", `/api/images/${id}`, { favorite }),
+  deleteImage: (id: string) => req("DELETE", `/api/images/${id}`),
+  uploadStart: (data: string) => req<{ name: string }>("POST", "/api/images/upload", { data }),
+  galleryAsStart: (id: string) => req<{ name: string }>("POST", `/api/images/${id}/as-start`),
+  stopImageEngine: () => req("POST", "/api/images/stop-engine"),
 };
+
+export const imageUrl = (id: string) => `/api/images/${id}/file`;
+export const inputUrl = (name: string) => `/api/images/input/${name}`;
 
 export type ChatEvent =
   | { type: "user"; message: Message }
@@ -114,6 +202,7 @@ export type ChatEvent =
   | { type: "reasoning"; text: string }
   | { type: "timings"; timings: Record<string, number> }
   | { type: "done"; message: Message | null; truncated?: boolean }
+  | { type: "status"; text: string }
   | { type: "error"; detail: string };
 
 /** Stream a chat reply. Call the returned abort() to stop early. */

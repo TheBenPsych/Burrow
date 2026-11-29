@@ -1,0 +1,221 @@
+"""Image model "recipes": good default settings for each kind of model, the helper files it needs, a VRAM
+estimate, ready-made styles, and the hidden ComfyUI workflow Burrow builds (nobody ever sees a node graph).
+
+The recipes themselves are data, in recipes.json next to this file. New model types, helper files and styles can
+be added there (or in extra *.json files in /data/recipes) without touching the code.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from typing import Any
+
+from . import config
+
+MB = 1024 * 1024
+RECIPES_FILE = Path(__file__).with_name("recipes.json")
+USER_RECIPES_DIR = config.DATA_DIR / "recipes"
+
+
+def _merge(base: dict[str, Any], extra: dict[str, Any]) -> None:
+    for section in ("helpers", "families", "styles"):
+        for key, val in (extra.get(section) or {}).items():
+            if isinstance(val, dict) and isinstance(base[section].get(key), dict):
+                base[section][key] = {**base[section][key], **val}
+            else:
+                base[section][key] = val
+
+
+def load_recipes() -> dict[str, Any]:
+    data = json.loads(RECIPES_FILE.read_text(encoding="utf-8"))
+    if USER_RECIPES_DIR.is_dir():
+        for p in sorted(USER_RECIPES_DIR.glob("*.json")):
+            try:
+                _merge(data, json.loads(p.read_text(encoding="utf-8")))
+            except (OSError, ValueError) as e:
+                logging.warning("Skipping broken recipe file %s: %s", p, e)
+    return data
+
+
+RECIPES = load_recipes()
+HELPERS: dict[str, dict[str, Any]] = RECIPES["helpers"]
+FAMILIES: dict[str, dict[str, Any]] = RECIPES["families"]
+STYLES: dict[str, dict[str, Any]] = RECIPES["styles"]
+SAMPLERS: list[str] = RECIPES["samplers"]
+SCHEDULERS: list[str] = RECIPES["schedulers"]
+ADULT_ONLY_NEGATIVE: list[str] = RECIPES["adult_only_negative"]
+
+
+def family_info(family: str) -> dict[str, Any] | None:
+    return FAMILIES.get(family)
+
+
+def family_for_base_model(base_model: str) -> str:
+    """Civitai-style base model name ("Illustrious", "Flux.1 D") -> recipe name."""
+    b = (base_model or "").strip().lower()
+    for name, fam in FAMILIES.items():
+        if b in (fam.get("base_model_names") or []):
+            return name
+    return ""
+
+
+def defaults_for(model: dict[str, Any]) -> dict[str, Any]:
+    """Good starting settings for an installed image model."""
+    meta = model.get("meta") or {}
+    fam = FAMILIES.get(meta.get("family", ""), FAMILIES["sdxl"])
+    d = dict(fam["defaults"])
+    base_model = (meta.get("base_model") or "").lower()
+    for names, override in (fam.get("variants_by_base_model") or {}).items():
+        if any(n in base_model for n in names.split("|")):
+            d.update(override)
+    d.update((fam.get("variants") or {}).get(meta.get("variant") or "", {}))
+    d["width"] = d["height"] = fam["base"]
+    return d
+
+
+def size_presets(family: str) -> list[dict[str, Any]]:
+    base = FAMILIES.get(family, FAMILIES["sdxl"])["base"]
+    if base <= 512:
+        sizes = [("Square", 512, 512), ("Portrait", 512, 768), ("Landscape", 768, 512)]
+    elif base <= 768:
+        sizes = [("Square", 768, 768), ("Portrait", 640, 960), ("Landscape", 960, 640)]
+    else:
+        sizes = [("Square", 1024, 1024), ("Portrait", 832, 1216), ("Landscape", 1216, 832),
+                 ("Tall", 768, 1344), ("Wide", 1344, 768)]
+    return [{"label": n, "width": w, "height": h} for n, w, h in sizes]
+
+
+def estimate_mb(family: str, main_bytes: int, text_encoder_bytes: int, lora_bytes: int,
+                width: int, height: int, batch: int) -> dict[str, int]:
+    """Rough VRAM needed to run comfortably ("need") and the least it can squeeze into with offloading ("min")."""
+    fam = FAMILIES.get(family, FAMILIES["sdxl"])
+    mp = max(width * height / 1_000_000, 0.25) * max(batch, 1) ** 0.85
+    act = int(fam["act_mb_per_mp"] * mp)
+    main = main_bytes / MB
+    te = text_encoder_bytes / MB
+    # ComfyUI runs the text encoder first, then the image model, swapping between them when space is short.
+    weights = max(main, te) + lora_bytes / MB
+    need = int(weights + act + 450)
+    least = int(max(fam["min_vram_mb"], 0.35 * weights) + act)
+    return {"need_mb": need, "min_mb": min(least, need)}
+
+
+# ---------------- workflow builder ----------------
+
+class Graph:
+    def __init__(self) -> None:
+        self.nodes: dict[str, dict[str, Any]] = {}
+        self._n = 0
+
+    def add(self, cls: str, **inputs: Any) -> str:
+        self._n += 1
+        nid = str(self._n)
+        self.nodes[nid] = {"class_type": cls, "inputs": inputs}
+        return nid
+
+
+def out(nid: str, i: int = 0) -> list[Any]:
+    return [nid, i]
+
+
+def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
+    """Turn simple settings into a ComfyUI "API format" workflow.
+
+    job keys: family, loader ("checkpoint" | "split"), model_file, text_encoders [files], vae_file (optional),
+    loras [{file, strength}], prompt, negative, width, height, batch, steps, cfg, sampler, scheduler, seed,
+    clip_skip, guidance, shift, init_image (input filename) and denoise, prefix.
+    """
+    fam_name = job["family"]
+    fam = FAMILIES[fam_name]
+    g = Graph()
+
+    if job["loader"] == "checkpoint":
+        ck = g.add("CheckpointLoaderSimple", ckpt_name=job["model_file"])
+        model, clip, vae = out(ck, 0), out(ck, 1), out(ck, 2)
+    else:
+        un = g.add("UNETLoader", unet_name=job["model_file"], weight_dtype="default")
+        model = out(un)
+        tes = job["text_encoders"]
+        if fam.get("text_encoder_loader") == "dual":
+            cl = g.add("DualCLIPLoader", clip_name1=tes[0], clip_name2=tes[1], type=fam["clip_type"])
+        else:
+            cl = g.add("CLIPLoader", clip_name=tes[0], type=fam["clip_type"])
+        clip = out(cl)
+        vae = None
+    if job.get("vae_file"):
+        vae = out(g.add("VAELoader", vae_name=job["vae_file"]))
+    if vae is None:
+        raise ValueError("This model needs a VAE file")
+
+    for lora in job.get("loras") or []:
+        s = float(lora.get("strength", 1.0))
+        ll = g.add("LoraLoader", model=model, clip=clip, lora_name=lora["file"], strength_model=s,
+                   strength_clip=float(lora.get("strength_clip", s)))
+        model, clip = out(ll, 0), out(ll, 1)
+
+    clip_skip = int(job.get("clip_skip") or 1)
+    if fam.get("clip_skip") and clip_skip > 1:
+        clip = out(g.add("CLIPSetLastLayer", clip=clip, stop_at_clip_layer=-clip_skip))
+    ms = fam.get("model_sampling")
+    if ms:
+        setting = ms.get("setting", "shift")
+        model = out(g.add(ms["node"], model=model, **{setting: float(job.get(setting) or fam["defaults"].get(setting, 3.0))}))
+
+    pos = out(g.add("CLIPTextEncode", text=job["prompt"], clip=clip))
+    if fam.get("guidance_node") and job.get("guidance") is not None and job.get("variant") != "schnell":
+        pos = out(g.add("FluxGuidance", conditioning=pos, guidance=float(job["guidance"])))
+    neg = out(g.add("CLIPTextEncode", text=job.get("negative", "") if fam["negative"] else "", clip=clip))
+
+    w, h, batch = int(job["width"]), int(job["height"]), int(job.get("batch") or 1)
+    denoise = 1.0
+    if job.get("init_image"):
+        img = out(g.add("LoadImage", image=job["init_image"]))
+        img = out(g.add("ImageScale", image=img, upscale_method="lanczos", width=w, height=h, crop="center"))
+        latent = out(g.add("VAEEncode", pixels=img, vae=vae))
+        if batch > 1:
+            latent = out(g.add("RepeatLatentBatch", samples=latent, amount=batch))
+        denoise = float(job.get("denoise", 0.6))
+    else:
+        cls = "EmptySD3LatentImage" if fam["latent"] == "sd3" else "EmptyLatentImage"
+        latent = out(g.add(cls, width=w, height=h, batch_size=batch))
+
+    ks = g.add("KSampler", model=model, seed=int(job["seed"]), steps=int(job["steps"]), cfg=float(job["cfg"]),
+               sampler_name=job["sampler"], scheduler=job["scheduler"], positive=pos, negative=neg,
+               latent_image=latent, denoise=denoise)
+    dec = g.add("VAEDecode", samples=out(ks), vae=vae)
+    g.add("SaveImage", images=out(dec), filename_prefix=job.get("prefix", "burrow"))
+    return g.nodes
+
+
+def compose_prompt(style: str | None, prompt: str, negative: str, looks: list[str], people: str = "",
+                   tamer: bool = False) -> tuple[str, str]:
+    """Build the final prompt: style quality tags, people count, saved character looks (word for word), your text."""
+    st = STYLES.get(style or "")
+    parts: list[str] = []
+    neg = negative.strip()
+    if st:
+        parts.append(st["prefix"])
+    if people:
+        parts.append(people)
+    for look in looks:
+        look = look.strip().strip(",")
+        if not look:
+            continue
+        if st and st.get("adult_only") and not look.lower().startswith("adult"):
+            look = "adult, " + look
+        parts.append(look)
+    if prompt.strip():
+        parts.append(prompt.strip())
+    if st:
+        if not neg:
+            neg = st["negative"]
+        if st.get("adult_only"):  # always on in this style, even if you edit the list
+            have = {t.strip().lower() for t in neg.split(",")}
+            missing = [t for t in ADULT_ONLY_NEGATIVE if t not in have]
+            if missing:
+                neg = ", ".join(missing) + ", " + neg
+        if tamer and st.get("tamer_tag") and st["tamer_tag"] not in neg:
+            neg = neg + ", " + st["tamer_tag"]
+    return ", ".join(p for p in parts if p), neg

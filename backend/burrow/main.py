@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import json
 import shutil
 from contextlib import asynccontextmanager
@@ -10,11 +12,12 @@ from pathlib import Path
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, db, downloads, fit, gpu, hf, llm, updater
+from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, safetensors_info, updater
+from .vram import RoomError, swapper
 
 DEFAULT_GEN = {"temperature": 0.8, "top_p": 0.95, "min_p": 0.05, "max_tokens": 4096}
 CONTINUE_PROMPT = ("[Continue your last reply exactly where it stopped, mid-sentence if needed. Do not repeat anything and do not add any preamble.]")
@@ -24,7 +27,10 @@ CONTINUE_PROMPT = ("[Continue your last reply exactly where it stopped, mid-sent
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     db.connect()
     scan_local_models()
+    scan_image_models()
     yield
+    await images.manager.shutdown()
+    await comfy.manager.shutdown()
     await llm.manager.shutdown()
     await downloads.manager.shutdown()
     db.close()
@@ -36,6 +42,21 @@ app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
 @app.exception_handler(llm.LoadError)
 async def _load_error(_req: Any, e: llm.LoadError) -> JSONResponse:
     return JSONResponse({"detail": str(e), "code": e.code, "details": e.details}, status_code=409)
+
+
+@app.exception_handler(images.ImageError)
+async def _image_error(_req: Any, e: images.ImageError) -> JSONResponse:
+    return JSONResponse({"detail": str(e), "code": e.code, "details": e.details}, status_code=409)
+
+
+@app.exception_handler(RoomError)
+async def _room_error(_req: Any, e: RoomError) -> JSONResponse:
+    return JSONResponse({"detail": str(e), "code": e.code, "details": e.details}, status_code=409)
+
+
+@app.exception_handler(civitai.CivitaiError)
+async def _civitai_error(_req: Any, e: civitai.CivitaiError) -> JSONResponse:
+    return JSONResponse({"detail": str(e), "code": "civitai_error"}, status_code=502)
 
 
 @app.exception_handler(hf.HubError)
@@ -55,13 +76,16 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/system")
-def system() -> dict[str, Any]:
+async def system() -> dict[str, Any]:
     du = shutil.disk_usage(config.MODELS_DIR)
     return {
         "app": config.APP_NAME,
         "version": config.VERSION,
         "gpu": gpu.status(),
         "llm": llm.manager.status(),
+        "image": {**comfy.manager.status(), "vram_mb": await comfy.manager.vram_mb(),
+                  "jobs_busy": images.manager.busy()},
+        **swapper.status(),
         "safety_mb": config.VRAM_SAFETY_MB,
         "disk": {"free": du.free, "total": du.total},
     }
@@ -71,15 +95,27 @@ def system() -> dict[str, Any]:
 
 class SettingsIn(BaseModel):
     hf_token: str | None = None
+    civitai_token: str | None = None
+    civitai_nsfw: bool | None = None
+    auto_swap: bool | None = None
     default_ctx: int | None = Field(None, ge=512, le=262144)
     generation: dict[str, Any] | None = None
 
 
+def _hint(token: str) -> str:
+    return (token[:4] + "…" + token[-4:]) if len(token) > 10 else ""
+
+
 def _settings() -> dict[str, Any]:
     token = db.get_setting("hf_token", "") or ""
+    ckey = db.get_setting("civitai_token", "") or ""
     return {
         "hf_token_set": bool(token),
-        "hf_token_hint": (token[:4] + "…" + token[-4:]) if len(token) > 10 else "",
+        "hf_token_hint": _hint(token),
+        "civitai_token_set": bool(ckey),
+        "civitai_token_hint": _hint(ckey),
+        "civitai_nsfw": bool(db.get_setting("civitai_nsfw", True)),
+        "auto_swap": bool(db.get_setting("auto_swap", True)),
         "default_ctx": db.get_setting("default_ctx", 8192),
         "generation": {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})},
     }
@@ -94,6 +130,12 @@ def get_settings() -> dict[str, Any]:
 def put_settings(s: SettingsIn) -> dict[str, Any]:
     if s.hf_token is not None:
         db.set_setting("hf_token", s.hf_token.strip())
+    if s.civitai_token is not None:
+        db.set_setting("civitai_token", s.civitai_token.strip())
+    if s.civitai_nsfw is not None:
+        db.set_setting("civitai_nsfw", s.civitai_nsfw)
+    if s.auto_swap is not None:
+        db.set_setting("auto_swap", s.auto_swap)
     if s.default_ctx is not None:
         db.set_setting("default_ctx", s.default_ctx)
     if s.generation is not None:
@@ -109,6 +151,7 @@ class CharacterIn(BaseModel):
     description: str = ""
     system_prompt: str = ""
     greeting: str = ""
+    look: str = Field("", max_length=2000)  # appearance tags for pictures, reused word for word
 
 
 @app.get("/api/characters")
@@ -246,9 +289,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     if not conv:
         raise _404("Conversation not found")
     status = llm.manager.status()
-    if status["state"] != "ready":
+    needs_swap = status["state"] != "ready" and swapper.swapped_out is not None
+    if status["state"] != "ready" and not needs_swap:
         raise llm.LoadError("No chat model is loaded yet. Pick one from the model menu at the top of the chat.",
                             code="not_loaded")
+    swap_ctx = (swapper.swapped_out or {}).get("ctx") or 0
 
     history = db.list_messages(cid)
     user_msg = None
@@ -271,7 +316,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             db.update_conversation(cid, {"title": body.content.strip().splitlines()[0][:48]})
 
     gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {}), **(conv["settings"].get("generation") or {})}
-    messages = build_prompt(conv, history, status["ctx"] or 4096, int(gen.get("max_tokens") or 1024))
+    messages = build_prompt(conv, history, status["ctx"] or swap_ctx or 4096, int(gen.get("max_tokens") or 1024))
     if cont_msg:
         messages.append({"role": "user", "content": CONTINUE_PROMPT})
 
@@ -302,6 +347,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         try:
             if user_msg:
                 yield _sse({"type": "user", "message": user_msg})
+            if needs_swap:
+                name = (db.get_model((swapper.swapped_out or {}).get("model_id") or "") or {}).get("name", "")
+                yield _sse({"type": "status", "text": f"Swapping back to your chat model {name}…"})
+                await swapper.ensure_chat(images_busy=images.manager.busy)
+                status.update(llm.manager.status())
+                yield _sse({"type": "status", "text": ""})
             async for ev in llm.manager.chat_stream(messages, gen):
                 if ev["type"] == "content":
                     content.append(ev["text"])
@@ -400,11 +451,12 @@ class LoadIn(BaseModel):
 
 @app.post("/api/models/{mid}/load")
 async def load_model(mid: str, body: LoadIn) -> dict[str, Any]:
-    return await llm.manager.load(mid, body.ctx, body.gpu_layers, body.force)
+    return await swapper.load_chat(mid, body.ctx, body.gpu_layers, body.force)
 
 
 @app.post("/api/models/unload")
 async def unload_model() -> dict[str, Any]:
+    swapper.forget_chat()
     return await llm.manager.unload()
 
 
@@ -415,6 +467,8 @@ async def delete_model(mid: str) -> dict[str, bool]:
         raise _404("Model not found")
     if llm.manager.model_id == mid:
         await llm.manager.unload()
+    if (swapper.swapped_out or {}).get("model_id") == mid:
+        swapper.forget_chat()
     downloads.delete_files(m)
     db.delete_model(mid)
     llm.forget_model(mid)
@@ -436,8 +490,477 @@ async def check_updates() -> dict[str, Any]:
             continue
         remote = {i["path"]: ((i.get("lfs") or {}).get("oid") or i.get("oid")) for i in tree if i.get("type") == "file"}
         changed = [p for p, oid in m["file_oids"].items() if p in remote and remote[p] != oid]
-        results[m["id"]] = {"update": bool(changed), "files": changed}
+        sizes = {i["path"]: ((i.get("lfs") or {}).get("size") or i.get("size") or 0) for i in tree if i.get("type") == "file"}
+        new_size = sum(sizes.get(p, 0) for p in m["file_oids"])
+        need = fit.estimate_mb(new_size or m["size_bytes"], db.get_setting("default_ctx", 8192))
+        results[m["id"]] = {"update": bool(changed), "files": changed, "size_bytes": new_size, "need_mb": need,
+                            "fit": fit.classify(need, fit.total_budget_mb(gpu.status())),
+                            "oids": {p: remote.get(p, oid) for p, oid in m["file_oids"].items()}}
     return results
+
+
+@app.post("/api/models/{mid}/update")
+async def update_chat_model(mid: str) -> dict[str, Any]:
+    """One click: re-download a chat model whose files changed on Hugging Face."""
+    m = db.get_model(mid)
+    if not m or m["kind"] != "llm" or m["repo"] == "local":
+        raise _404("Model not found")
+    info = (await check_updates()).get(mid) or {}
+    if not info.get("update"):
+        raise HTTPException(409, "This model is already up to date.")
+    if llm.manager.model_id == mid:
+        await llm.manager.unload()
+    files = list(m["file_oids"])
+    repo_prefix = downloads.repo_dir(m["repo"]) + "/"
+    key = m["files"][0].removeprefix(repo_prefix)
+    key = hf.SPLIT_RE.match(key).group("base") if hf.SPLIT_RE.match(key) else key[:-5]
+    downloads.delete_files(m)
+    db.delete_model(mid)
+    llm.forget_model(mid)
+    downloads.manager.clear(mid)
+    job = downloads.manager.start(m["repo"], key, files, info["size_bytes"], info["oids"], "")
+    job["name"] = m["name"]
+    return job
+
+
+# ---------------- image models (Stage 2) ----------------
+
+def scan_image_models() -> int:
+    """Register .safetensors files copied into the image model folders by hand, and forget deleted ones."""
+    known = {(m["kind"], m["files"][0]) for kind in config.IMAGE_KINDS for m in db.list_models(kind)}
+    added = 0
+    for kind in config.IMAGE_KINDS:
+        folder = config.kind_dir(kind)
+        for p in sorted(folder.glob("*.safetensors")):
+            if (kind, p.name) in known:
+                continue
+            info = safetensors_info.inspect(p)
+            real = kind
+            if kind in ("checkpoint", "diffusion_model") and info["kind"] in ("checkpoint", "diffusion_model"):
+                real = info["kind"]
+            if real != kind:  # wrong folder: ComfyUI needs it in the right one
+                target = config.kind_dir(real) / p.name
+                if target.exists():
+                    continue
+                p.rename(target)
+                p = target
+            meta = {k: v for k, v in info.items() if k != "kind" and v not in ("", None)}
+            db.upsert_model({"id": downloads.model_id_for("local", f"{real}/{p.stem}"), "kind": real, "repo": "local",
+                             "name": p.stem, "files": [p.name], "size_bytes": p.stat().st_size, "meta": meta})
+            added += 1
+    for kind in config.IMAGE_KINDS:
+        for m in db.list_models(kind):
+            if not (config.kind_dir(kind) / m["files"][0]).exists():
+                db.delete_model(m["id"])
+    return added
+
+
+def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
+    meta = m.get("meta") or {}
+    fam = families.family_info(meta.get("family", ""))
+    out = {**m, "family": meta.get("family", ""), "family_label": fam["label"] if fam else "Unknown type",
+           "supported": bool(fam)}
+    if m["kind"] in ("checkpoint", "diffusion_model") and fam:
+        d = families.defaults_for(m)
+        missing = images.missing_helpers(meta["family"], m)
+        est = families.estimate_mb(meta["family"], m["size_bytes"], 0, 0, d["width"], d["height"], 1)
+        if m["kind"] == "diffusion_model":
+            te = [images.find_helper(k) for k in fam["helpers"] if families.HELPERS[k]["kind"] == "text_encoder"]
+            te_b = max([h["size_bytes"] for h in te if h] or [0])
+            est = families.estimate_mb(meta["family"], m["size_bytes"], te_b, 0, d["width"], d["height"], 1)
+        out.update(defaults=d, presets=families.size_presets(meta["family"]), missing_helpers=missing,
+                   helper_labels=[families.HELPERS[k]["label"] for k in missing], **est)
+    return out
+
+
+@app.get("/api/image-models")
+def list_image_models() -> list[dict[str, Any]]:
+    return [_image_model_out(m) for kind in config.IMAGE_KINDS for m in db.list_models(kind)]
+
+
+@app.post("/api/image-models/scan")
+def rescan_image_models() -> dict[str, Any]:
+    return {"added": scan_image_models(), "models": list_image_models()}
+
+
+class ImageModelPatch(BaseModel):
+    family: str | None = None
+    trained_words: list[str] | None = None
+
+
+@app.patch("/api/image-models/{mid}")
+def patch_image_model(mid: str, p: ImageModelPatch) -> dict[str, Any]:
+    m = db.get_model(mid)
+    if not m or m["kind"] == "llm":
+        raise _404("Model not found")
+    meta = dict(m.get("meta") or {})
+    if p.family is not None:
+        if p.family and p.family not in families.FAMILIES:
+            raise HTTPException(400, "Unknown model type")
+        meta["family"] = p.family
+    if p.trained_words is not None:
+        meta["trained_words"] = [w.strip() for w in p.trained_words if w.strip()][:30]
+    db.update_model_meta(mid, meta)
+    return _image_model_out(db.get_model(mid))  # type: ignore[arg-type]
+
+
+@app.get("/api/image-models/updates")
+async def image_model_updates() -> dict[str, Any]:
+    """Newer versions of your image models on Civitai / Hugging Face, and whether they still fit your GPU."""
+    budget = fit.total_budget_mb(gpu.status())
+    results: dict[str, Any] = {}
+    civ_cache: dict[int, Any] = {}
+    trees: dict[str, Any] = {}
+    for kind in config.IMAGE_KINDS:
+        for m in db.list_models(kind):
+            meta = m.get("meta") or {}
+            try:
+                if meta.get("source") == "civitai" and meta.get("civitai_model"):
+                    cid = int(meta["civitai_model"])
+                    if cid not in civ_cache:
+                        civ_cache[cid] = await civitai.model(cid)
+                    item = civ_cache[cid]
+                    newest = item["versions"][0] if item["versions"] else None
+                    if not newest or newest["id"] == meta.get("civitai_version") or not newest["files"]:
+                        results[m["id"]] = {"update": False}
+                        continue
+                    if any((x.get("meta") or {}).get("civitai_version") == newest["id"]
+                           for k2 in config.IMAGE_KINDS for x in db.list_models(k2)):
+                        results[m["id"]] = {"update": False, "have_newer": True}
+                        continue
+                    f = newest["files"][0]
+                    fam = meta.get("family") or newest["family"]
+                    need = families.estimate_mb(fam, f["size_bytes"], 0, 0, 1024, 1024, 1)["need_mb"] \
+                        if kind in ("checkpoint", "diffusion_model") and fam in families.FAMILIES else 0
+                    results[m["id"]] = {
+                        "update": True, "source": "civitai", "version_name": newest["name"],
+                        "base_model": newest["base_model"], "size_bytes": f["size_bytes"], "need_mb": need,
+                        "fit": fit.classify(need, budget) if need else "fits",
+                        "civitai_model": cid, "civitai_version": newest["id"], "civitai_file": f["id"]}
+                elif meta.get("source") == "hf" and m["file_oids"]:
+                    if m["repo"] not in trees:
+                        trees[m["repo"]] = await hf.repo_tree(m["repo"])
+                    remote = {i["path"]: i for i in trees[m["repo"]] if i.get("type") == "file"}
+                    path, oid = next(iter(m["file_oids"].items()))
+                    r = remote.get(path)
+                    if not r:
+                        results[m["id"]] = {"update": False}
+                        continue
+                    roid = (r.get("lfs") or {}).get("oid") or r.get("oid")
+                    size = (r.get("lfs") or {}).get("size") or r.get("size") or 0
+                    results[m["id"]] = {"update": bool(roid and roid != oid), "source": "hf", "size_bytes": size,
+                                        "fit": "fits", "need_mb": 0, "path": path, "oid": roid}
+            except (civitai.CivitaiError, hf.HubError) as e:
+                results[m["id"]] = {"update": False, "error": str(e)}
+    return results
+
+
+@app.post("/api/image-models/{mid}/update")
+async def update_image_model(mid: str) -> dict[str, Any]:
+    """One click: download the newer version; the old one is removed when the new one is safely in."""
+    m = db.get_model(mid)
+    if not m or m["kind"] == "llm":
+        raise _404("Model not found")
+    info = (await image_model_updates()).get(mid) or {}
+    if not info.get("update"):
+        raise HTTPException(409, "This model is already up to date.")
+    if info["source"] == "civitai":
+        return await start_image_download(ImageDownloadIn(
+            source="civitai", civitai_model=info["civitai_model"], civitai_version=info["civitai_version"],
+            civitai_file=info["civitai_file"], replaces=mid))
+    # Hugging Face: same file, new contents
+    downloads.delete_files(m)
+    db.delete_model(mid)
+    return downloads.manager.start_image(
+        model_id=mid, source="hf", repo=m["repo"], name=m["name"],
+        items=[{"url": downloads.hf_url(m["repo"], info["path"]), "dest": m["files"][0]}],
+        size_bytes=info["size_bytes"], meta=m.get("meta") or {}, kind_hint=m["kind"], oids={info["path"]: info["oid"]})
+
+
+@app.get("/api/image-options")
+async def image_options() -> dict[str, Any]:
+    samplers, schedulers = families.SAMPLERS, families.SCHEDULERS
+    if comfy.manager.status()["state"] == "ready":
+        try:
+            ks = (await comfy.manager.object_info("KSampler")).get("input", {}).get("required", {})
+            samplers = ks.get("sampler_name", [samplers])[0] or samplers
+            schedulers = ks.get("scheduler", [schedulers])[0] or schedulers
+        except Exception:  # noqa: BLE001
+            pass
+    return {
+        "samplers": samplers, "schedulers": schedulers,
+        "families": {k: {"label": v["label"], "negative": v["negative"], "presets": families.size_presets(k),
+                         "defaults": v["defaults"]} for k, v in families.FAMILIES.items()},
+        "helpers": {k: {"label": v["label"], "size_mb": v["size_mb"], "installed": bool(images.find_helper(k))}
+                    for k, v in families.HELPERS.items()},
+        "styles": families.STYLES,
+    }
+
+
+# ---------------- finding image models: Civitai + Hugging Face ----------------
+
+@app.get("/api/image-hub/civitai")
+async def civitai_search(q: str = "", kind: str = "checkpoint", sort: str = "popular", base: str = "",
+                         cursor: str = "") -> dict[str, Any]:
+    data = await civitai.search(q, kind, sort, base, cursor)
+    installed = {m["id"] for kind_ in config.IMAGE_KINDS for m in db.list_models(kind_)}
+    for item in data["items"]:
+        for v in item["versions"]:
+            for f in v["files"]:
+                f["model_id"] = _civitai_model_id(item["id"], v["id"], f["id"])
+                f["installed"] = f["model_id"] in installed
+    return data
+
+
+@app.get("/api/image-hub/hf")
+async def hf_image_search(q: str = "", kind: str = "checkpoint", sort: str = "trending") -> list[dict[str, Any]]:
+    return await hf.search_images(q, kind, sort)
+
+
+@app.get("/api/image-hub/hf/repo")
+async def hf_image_repo(repo: str) -> dict[str, Any]:
+    data = await hf.image_repo_files(repo)
+    installed = {m["id"] for kind_ in config.IMAGE_KINDS for m in db.list_models(kind_)}
+    for f in data["files"]:
+        f["model_id"] = downloads.model_id_for(repo, f["path"])
+        f["installed"] = f["model_id"] in installed
+    return data
+
+
+def _civitai_model_id(model_id: Any, version_id: Any, file_id: Any) -> str:
+    return f"civitai__{model_id}_{version_id}_{file_id}"
+
+
+class ImageDownloadIn(BaseModel):
+    source: str  # civitai | hf | helper
+    civitai_model: int | None = None
+    civitai_version: int | None = None
+    civitai_file: int | None = None
+    repo: str = ""
+    path: str = ""
+    size_bytes: int = 0
+    family: str = ""
+    kind: str = ""
+    helper: str = ""
+    oid: str = ""
+    replaces: str = ""  # an older installed version this download should replace once it's done
+
+
+def _safe_name(name: str) -> str:
+    import re
+    base = re.sub(r"[^A-Za-z0-9._ ()+-]+", "_", name.rsplit("/", 1)[-1]).strip(" .") or "model.safetensors"
+    return base if base.endswith(".safetensors") else base + ".safetensors"
+
+
+def _start_helper(key: str) -> dict[str, Any]:
+    h = families.HELPERS.get(key)
+    if not h:
+        raise HTTPException(400, "Unknown helper")
+    return downloads.manager.start_image(
+        model_id=downloads.model_id_for(h["repo"], h["path"]), source="hf", repo=h["repo"], name=h["label"],
+        items=[{"url": downloads.hf_url(h["repo"], h["path"]), "dest": h["file"]}],
+        size_bytes=h["size_mb"] * 1024 * 1024, meta={"helper": key}, kind_hint=h["kind"])
+
+
+@app.post("/api/image-downloads")
+async def start_image_download(d: ImageDownloadIn) -> dict[str, Any]:
+    if d.source == "helper":
+        return _start_helper(d.helper)
+    if d.source == "civitai":
+        if not d.civitai_model:
+            raise HTTPException(400, "Missing Civitai ids")
+        item = await civitai.model(d.civitai_model)
+        # no version/file given (one-click picks): the newest version's main file
+        v = next((v for v in item["versions"] if v["id"] == d.civitai_version), None) if d.civitai_version \
+            else (item["versions"][0] if item["versions"] else None)
+        f = next((f for f in (v or {}).get("files", []) if f["id"] == d.civitai_file), None) if d.civitai_file \
+            else ((v or {}).get("files") or [None])[0]
+        if not v or not f or not f["download_url"]:
+            raise HTTPException(404, "That file isn't on Civitai any more.")
+        meta = {"source": "civitai", "civitai_model": item["id"], "civitai_version": v["id"],
+                "version_name": v["name"], "base_model": v["base_model"], "family": v["family"],
+                "trained_words": v["trained_words"], "preview": v["preview"] or item["preview"], "sha256": f["sha256"],
+                "replaces": d.replaces}
+        name = item["name"] if len(item["versions"]) < 2 else f"{item['name']} · {v['name']}"
+        return downloads.manager.start_image(
+            model_id=_civitai_model_id(item["id"], v["id"], f["id"]), source="civitai",
+            repo=f"civitai/{item['id']}", name=name, items=[{"url": f["download_url"], "dest": _safe_name(f["name"])}],
+            size_bytes=f["size_bytes"], meta=meta, kind_hint="lora" if item["type"] == "lora" else "")
+    if d.source == "hf":
+        if not d.repo or not d.path.endswith(".safetensors") or ".." in d.path or d.path.startswith("/"):
+            raise HTTPException(400, "Bad file")
+        stem = d.path.rsplit("/", 1)[-1][:-12]
+        return downloads.manager.start_image(
+            model_id=downloads.model_id_for(d.repo, d.path), source="hf", repo=d.repo,
+            name=f"{d.repo.split('/')[-1]} · {stem}" if stem.lower() not in d.repo.lower() else stem,
+            items=[{"url": downloads.hf_url(d.repo, d.path), "dest": _safe_name(d.path)}],
+            size_bytes=d.size_bytes, meta={"source": "hf", "family": d.family, "hf_path": d.path},
+            kind_hint=d.kind if d.kind in config.IMAGE_KINDS else "", oids={d.path: d.oid} if d.oid else {})
+    raise HTTPException(400, "Unknown source")
+
+
+class HelpersIn(BaseModel):
+    keys: list[str]
+
+
+@app.post("/api/image-downloads/helpers")
+async def start_helpers(h: HelpersIn) -> list[dict[str, Any]]:
+    return [_start_helper(k) for k in h.keys if not images.find_helper(k)]
+
+
+# ---------------- making pictures ----------------
+
+class LoraIn(BaseModel):
+    id: str
+    strength: float = Field(0.8, ge=-4, le=4)
+    enabled: bool = True
+
+
+class ImageJobIn(BaseModel):
+    model_id: str
+    prompt: str = Field("", max_length=8000)
+    negative: str = Field("", max_length=8000)
+    width: int = Field(1024, ge=256, le=2048)
+    height: int = Field(1024, ge=256, le=2048)
+    batch: int = Field(1, ge=1, le=8)
+    steps: int | None = Field(None, ge=1, le=150)
+    cfg: float | None = Field(None, ge=0, le=30)
+    sampler: str | None = None
+    scheduler: str | None = None
+    seed: int = Field(-1, ge=-1, le=2**53)
+    clip_skip: int | None = Field(None, ge=1, le=12)
+    guidance: float | None = Field(None, ge=0, le=30)
+    shift: float | None = Field(None, ge=0, le=20)
+    loras: list[LoraIn] = []
+    init_image: str | None = None
+    denoise: float | None = Field(None, ge=0.05, le=1)
+    style: str | None = None
+    character_ids: list[str] = Field([], max_length=3)
+    people: str = Field("", max_length=60)
+    tamer: bool = False
+
+
+@app.post("/api/images/jobs")
+async def start_image_job(j: ImageJobIn) -> dict[str, Any]:
+    if not j.prompt.strip() and not j.character_ids:
+        raise HTTPException(400, "Describe the picture you want first.")
+    if j.style and j.style not in families.STYLES:
+        raise HTTPException(400, "Unknown style")
+    if j.init_image and not images.INPUT_NAME_RE.match(j.init_image):
+        raise HTTPException(400, "Bad starting picture")
+    allowed_s = set(families.SAMPLERS) | {"euler_cfg_pp", "dpmpp_2m_sde_gpu", "dpmpp_sde_gpu", "uni_pc_bh2", "ddpm",
+                                           "lms", "dpm_2", "dpm_2_ancestral", "deis", "er_sde", "ipndm"}
+    if j.sampler and j.sampler not in allowed_s:
+        raise HTTPException(400, "Unknown sampler")
+    if j.scheduler and j.scheduler not in families.SCHEDULERS + ["linear_quadratic", "kl_optimal"]:
+        raise HTTPException(400, "Unknown scheduler")
+    return images.manager.start(j.model_dump())
+
+
+@app.get("/api/images/jobs")
+def list_image_jobs() -> list[dict[str, Any]]:
+    return images.manager.list()
+
+
+@app.post("/api/images/jobs/{jid}/cancel")
+def cancel_image_job(jid: str) -> dict[str, bool]:
+    return {"ok": images.manager.cancel(jid)}
+
+
+@app.delete("/api/images/jobs/{jid}")
+def clear_image_job(jid: str) -> dict[str, bool]:
+    images.manager.clear(jid)
+    return {"ok": True}
+
+
+@app.get("/api/images/jobs/{jid}/preview")
+def image_job_preview(jid: str) -> Response:
+    data = images.manager.previews.get(jid)
+    if not data:
+        raise _404()
+    kind = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
+    return Response(data, media_type=kind, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/images/stop-engine")
+async def stop_image_engine() -> dict[str, Any]:
+    if images.manager.busy():
+        raise HTTPException(409, "Pictures are still being made. Cancel them first.")
+    await comfy.manager.stop()
+    return comfy.manager.status()
+
+
+# ---------------- gallery ----------------
+
+@app.get("/api/images")
+def gallery(before: float | None = None, favorites: bool = False, limit: int = 120) -> list[dict[str, Any]]:
+    return db.list_images(min(max(limit, 1), 500), before, favorites)
+
+
+@app.get("/api/images/{iid}/file")
+def gallery_file(iid: str) -> FileResponse:
+    im = db.get_image(iid)
+    if not im or not (config.GALLERY_DIR / im["file"]).exists():
+        raise _404("Picture not found")
+    return FileResponse(config.GALLERY_DIR / im["file"], headers={"Cache-Control": "max-age=31536000, immutable"})
+
+
+class FavoriteIn(BaseModel):
+    favorite: bool
+
+
+@app.patch("/api/images/{iid}")
+def patch_image(iid: str, f: FavoriteIn) -> dict[str, Any]:
+    out = db.set_image_favorite(iid, f.favorite)
+    if not out:
+        raise _404("Picture not found")
+    return out
+
+
+@app.delete("/api/images/{iid}")
+def delete_image(iid: str) -> dict[str, bool]:
+    im = db.get_image(iid)
+    if im:
+        (config.GALLERY_DIR / im["file"]).unlink(missing_ok=True)
+        db.delete_image(iid)
+    return {"ok": True}
+
+
+class UploadIn(BaseModel):
+    data: str  # a data: URL from the browser
+
+
+@app.post("/api/images/upload")
+def upload_init_image(u: UploadIn) -> dict[str, str]:
+    head, _, b64 = u.data.partition(",")
+    ext = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(head[5:].split(";")[0], "")
+    if not ext or not head.startswith("data:"):
+        raise HTTPException(400, "Please use a PNG, JPG or WebP picture.")
+    try:
+        raw = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise HTTPException(400, "That picture couldn't be read.") from e
+    if len(raw) > 30 * 1024 * 1024:
+        raise HTTPException(400, "That picture is too big (30 MB max).")
+    return {"name": images.save_upload(raw, ext)}
+
+
+@app.post("/api/images/{iid}/as-start")
+def gallery_as_start(iid: str) -> dict[str, str]:
+    im = db.get_image(iid)
+    if not im or not (config.GALLERY_DIR / im["file"]).exists():
+        raise _404("Picture not found")
+    return {"name": images.from_gallery(im)}
+
+
+@app.get("/api/images/input/{name}")
+def input_image(name: str) -> FileResponse:
+    if not images.INPUT_NAME_RE.match(name):
+        raise _404()
+    p = config.COMFY_WORK_DIR / "input" / name
+    if not p.exists():
+        raise _404()
+    return FileResponse(p)
 
 
 # ---------------- Hugging Face ----------------
@@ -513,6 +1036,7 @@ def update_status() -> dict[str, Any]:
 
 @app.post("/api/shutdown")
 async def shutdown() -> dict[str, bool]:
+    await comfy.manager.stop()
     await llm.manager.unload()
     asyncio.create_task(updater.shutdown())
     return {"ok": True}

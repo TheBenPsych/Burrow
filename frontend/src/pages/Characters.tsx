@@ -3,7 +3,7 @@ import { Character, api } from "../api";
 import { IconPlus } from "../components/icons";
 import { Modal } from "../components/Modal";
 
-const EMPTY: Omit<Character, "id"> = { name: "", avatar: "🙂", description: "", system_prompt: "", greeting: "" };
+const EMPTY: Omit<Character, "id"> = { name: "", avatar: "🙂", description: "", system_prompt: "", greeting: "", look: "" };
 const AVATARS = ["🙂", "🦊", "📖", "🧝", "🧙", "🐉", "🤖", "👩‍🚀", "🕵️", "🧛", "🦄", "🐺", "👑", "⚔️", "🌙", "🔥"];
 
 export function CharactersPage({ onChat }: { onChat: (characterId: string) => void }) {
@@ -63,6 +63,12 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
               placeholder={"Describe who they are, how they look, how they talk, and any rules.\ne.g. You are Captain Mira, a sharp-tongued sky pirate with silver hair and a scar over one eye..."} /></label>
           <label className="field"><span>First message (optional)</span>
             <textarea rows={3} value={edit.greeting} onChange={(e) => setEdit({ ...edit, greeting: e.target.value })} /></label>
+          <label className="field"><span>Appearance for pictures (optional)</span>
+            <textarea rows={3} value={edit.look || ""} onChange={(e) => setEdit({ ...edit, look: e.target.value })}
+              placeholder="adult, young woman, long wavy pink hair, green eyes, mole under left eye, cream sweater, denim apron" />
+            <span className="hint" style={{ display: "block", marginTop: 4 }}>Tags, used word for word in every picture of this
+              character so they look the same each time. Start with "adult", then hair, eyes, one standout feature and the
+              full outfit. No ages in numbers.</span></label>
           <div className="row">
             {edit.id && <button className="btn danger" onClick={async () => { await api.deleteCharacter(edit.id!); setEdit(null); reload(); }}>Delete</button>}
             <span className="grow" />
