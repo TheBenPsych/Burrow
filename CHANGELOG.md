@@ -3,6 +3,19 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.3.4] – 2026-11-29
+
+### Bug fixes
+- **The update screen no longer freezes on "Starting the update…".** The rest of the page refreshes every few seconds,
+  and each refresh restarted the update screen's timer before it ever checked on the update. So it never showed
+  progress and never reloaded by itself, even after the update had finished. It now checks every 2 seconds no matter
+  what, and notices the new version reliably. (If you're ever stuck on that screen in an older version, just reload the page.)
+- **Updates no longer fail when Ubuntu's package servers can't be reached over plain http.** Burrow now downloads
+  them over https, and it retries (with longer timeouts) for Ubuntu packages, Python packages and the picture engine
+  download, so a flaky connection doesn't stop the update.
+- If an update failed, **Settings** now shows what went wrong even after you reload the page (for a day), so you can
+  send it to Claude.
+
 ## [0.3.3] – 2026-11-29 · New logo
 
 ### Changes

@@ -25,8 +25,12 @@ export function App() {
   const [updateFail, setUpdateFail] = useState("");
 
   // If the page was reloaded in the middle of an update, go back to the progress screen.
+  // If the last update failed (in the last day), show what went wrong in Settings.
   useEffect(() => {
-    api.updateStatus().then((u) => { if (u.state === "running" && u.quiet_s < 900) setPhase("updating"); }).catch(() => {});
+    api.updateStatus().then((u) => {
+      if (u.state === "running" && u.quiet_s < 900) setPhase("updating");
+      else if (u.state === "failed" && u.quiet_s < 86400) setUpdateFail(u.log);
+    }).catch(() => {});
   }, []);
 
   const checkUpdate = useCallback(() => api.checkUpdate().then((u) => { setUpdate(u); return u; }), []);

@@ -19,9 +19,16 @@ export function Updating({ from, minutes, onFailed }: { from: string; minutes?: 
   const logRef = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
   const [lo, hi] = minutes ?? [2, 5];
+  // The page around this screen re-renders every few seconds. Keep the version we started from, the start time and
+  // the failure callback in refs, so those re-renders never restart the polling (that bug froze the 0.2/0.3.0 screen).
+  const fromRef = useRef(from);
+  const failRef = useRef(onFailed);
+  failRef.current = onFailed;
+  const startedRef = useRef(Date.now());
 
   useEffect(() => {
-    const started = Date.now();
+    const started = startedRef.current;
+    const from = fromRef.current;
     const tick = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
     let stop = false;
     const poll = async () => {
@@ -30,7 +37,7 @@ export function Updating({ from, minutes, onFailed }: { from: string; minutes?: 
         if (s.version !== from || sawDown.current) { window.location.reload(); return; }
         const u = await api.updateStatus();
         setSt(u);
-        if (u.state === "failed") { stop = true; onFailed(u.log); }
+        if (u.state === "failed") { stop = true; failRef.current(u.log); }
       } catch {
         sawDown.current = true; // Burrow is restarting into the new version
         setRestarting(true);
@@ -39,7 +46,7 @@ export function Updating({ from, minutes, onFailed }: { from: string; minutes?: 
     poll();
     const t = setInterval(() => { if (!stop) poll(); }, 2000);
     return () => { clearInterval(t); clearInterval(tick); };
-  }, [from, onFailed]);
+  }, []);
 
   useEffect(() => {  // keep the log scrolled to the newest line, unless you scrolled up to read
     const el = logRef.current;
