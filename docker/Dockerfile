@@ -12,10 +12,33 @@ RUN npm run build
 
 # ---- 2. the app (on top of the chat engine) ----
 FROM ${LLAMA_IMAGE}
-ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_RETRIES=10 PIP_DEFAULT_TIMEOUT=120
+# Ubuntu packages, tolerant of bad connections: https instead of plain http, retries and timeouts, and if the main
+# Ubuntu server can't be reached, backup mirrors (some networks can't reach archive.ubuntu.com at all).
+# The base image already has the certificates https needs.
+RUN set -e; \
+    printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' \
+      > /etc/apt/apt.conf.d/80-burrow-retries; \
+    srcs=""; \
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; do \
+      if [ -f "$f" ] && grep -q 'ubuntu\.com' "$f"; then cp "$f" "$f.orig"; srcs="$srcs $f"; fi; \
+    done; \
+    ok=""; \
+    for mirror in https://archive.ubuntu.com https://mirrors.edge.kernel.org http://mirror.math.princeton.edu/pub \
+                  http://archive.ubuntu.com; do \
+      echo "Getting Ubuntu packages from $mirror ..."; \
+      for f in $srcs; do \
+        sed -e "s#http://\(archive\|security\)\.ubuntu\.com#$mirror#g" "$f.orig" > "$f"; \
+      done; \
+      if apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates curl; then \
+        ok=1; break; \
+      fi; \
+      echo "That didn't work, trying the next server."; \
+    done; \
+    for f in $srcs; do mv "$f.orig" "$f"; done; \
+    rm -rf /var/lib/apt/lists/*; \
+    if [ -z "$ok" ]; then echo "Couldn't reach any Ubuntu package server. Check your internet connection and try again."; exit 1; fi
 
 # ---- 3. the image engine: ComfyUI, hidden (Burrow starts it only when you make pictures) ----
 # PyTorch built for CUDA 12.8 works with any recent NVIDIA driver (same family as the chat engine).
@@ -25,7 +48,7 @@ ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
 RUN python3 -m venv /opt/comfy-venv \
     && /opt/comfy-venv/bin/pip install --no-cache-dir torch torchvision --index-url ${TORCH_INDEX} \
     && /opt/comfy-venv/bin/pip freeze | grep -iE '^(torch|torchvision)==' > /opt/comfy-torch.txt
-RUN curl -fsSL "https://github.com/comfyanonymous/ComfyUI/archive/refs/tags/v${COMFY_VERSION}.tar.gz" | tar -xz -C /opt \
+RUN curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors "https://github.com/comfyanonymous/ComfyUI/archive/refs/tags/v${COMFY_VERSION}.tar.gz" | tar -xz -C /opt \
     && mv "/opt/ComfyUI-${COMFY_VERSION}" /opt/comfyui \
     && /opt/comfy-venv/bin/pip install --no-cache-dir -r /opt/comfyui/requirements.txt -c /opt/comfy-torch.txt \
     && /opt/comfy-venv/bin/python -c "import torch, torchvision; print('torch', torch.__version__, 'cuda', torch.version.cuda)"

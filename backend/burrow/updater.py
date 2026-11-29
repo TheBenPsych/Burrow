@@ -43,7 +43,8 @@ run() {
   echo "== STEP 4/4: Swapping in the new version"
   docker compose -p burrow up -d --remove-orphans || return 1
 }
-if run >> "$LOG" 2>&1; then echo "UPDATE OK" >> "$LOG"; else echo "UPDATE FAILED" >> "$LOG"; fi
+# into Burrow's update log (the update screen reads it) and also Docker Desktop's Logs tab for this container
+( if run; then echo "UPDATE OK"; else echo "UPDATE FAILED"; fi ) 2>&1 | tee -a "$LOG"
 """
 
 # Where each step sits on the progress bar (start %, end %). Step 3 is spread out by Docker's own step counts.
