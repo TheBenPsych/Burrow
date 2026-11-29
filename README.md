@@ -159,6 +159,7 @@ Burrow's **Settings → Civitai API key**.
 | Fix a face, hands or anything in a picture | Click the picture → **Fix an area** → paint over it → **Redraw painted area** |
 | Make a picture bigger and sharper | Click the picture → **Upscale 2×** |
 | Not sure how to describe a picture | Write it in plain words → **✨ Turn into a prompt** |
+| Want a list of things to avoid (blurry, extra fingers…) | Press **Suggest** under "Things to avoid". It stays empty unless you do |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
 | Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks). It rebuilds from the newest version on GitHub |

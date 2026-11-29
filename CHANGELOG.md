@@ -3,6 +3,38 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.1] – 2026-11-29 · Big chat models load again, better picture prompts
+
+Fixes "needs about 20.7 GB of VRAM … Burrow stopped to protect your PC" for the recommended Qwen3.8 27B chat model on
+a 24 GB card, and makes "Turn into a prompt" much better with several people. This update takes about 2 to 4
+minutes. Your chats, pictures, characters and models are kept.
+
+### Additions
+- **Suggest button under "Things to avoid".** Fills in a good starting list for the picked style (or a general one).
+  Edit it or press Clear.
+- Chat models now **fit themselves** when they are a little too big: Burrow first stores the chat memory at 8-bit
+  (about half the space, no noticeable change), then shrinks the memory size step by step (never below 4K). A note
+  under the model menu says what it did. It only refuses when even that can't fit.
+
+### Changes
+- **"Things to avoid" is really empty unless you fill it.** Burrow no longer adds the style's list behind your back
+  (pictures the AI draws in chat included). The only words always added are the adults-only ones in the Anime style
+  ("child, loli, shota, underage"); they can't be turned off.
+- **"Turn into a prompt" writes proper anime tags for groups:** people count first (2girls, 1girl, 1boy…), then each
+  person's hair, eyes and outfit kept together so colours don't swap between people, then what they do together,
+  the setting, lighting and camera. It knows the people-count button and the saved characters you picked, so it
+  doesn't repeat their looks.
+- Writing helpers ("Turn into a prompt", "Write it for me") bring back the chat model you used last instead of
+  saying "load a chat model first".
+- The model list says "Fits: Burrow will shrink its memory a little" instead of "Too big" when it can make a model fit.
+
+### Bug fixes
+- **Newer "hybrid" chat models (Qwen3.5 and later, and others) were counted as needing 3 to 4 times too much memory**
+  for the conversation, so Qwen3.8 27B showed 20.7 GB instead of about 18 GB and wouldn't load. Burrow now counts
+  only the layers that really keep a memory.
+- "Turn into a prompt" kept only the first line when the chat model put each person on their own line.
+- Quality tags the chat model added (masterpiece, best quality…) are removed, since the style adds them already.
+
 ## [0.6.0] – 2026-11-29 · Pictures in chat
 
 The start of Stage 4: the AI can now draw pictures right in the chat, in any chat (no project needed). Ask it to
