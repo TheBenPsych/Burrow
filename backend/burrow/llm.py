@@ -51,6 +51,7 @@ class LlamaManager:
     def __init__(self) -> None:
         self.proc: asyncio.subprocess.Process | None = None
         self.state = "idle"  # idle | loading | ready | error
+        self.active = 0  # replies being written right now (chat_stream calls in flight)
         self.model_id: str | None = None
         self.model_name: str | None = None
         self.ctx = 0
@@ -237,52 +238,56 @@ class LlamaManager:
     # ---------- chat ----------
 
     async def chat_stream(self, messages: list[dict[str, str]], params: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
-        if self.state != "ready":
-            raise LoadError("No chat model is loaded. Pick one from the menu at the top.", code="not_loaded")
-        body: dict[str, Any] = {"messages": messages, "stream": True}
-        for key in ("temperature", "top_p", "max_tokens", "min_p", "repeat_penalty", "top_k"):
-            if params.get(key) is not None:
-                body[key] = params[key]
-        if params.get("think") is False:  # "Think first" off: ask the chat template to skip the thinking step
-            body["chat_template_kwargs"] = {"enable_thinking": False}
-        for k, v in (params.get("extra") or {}).items():
-            body[k] = v
-        finished = False
+        self.active += 1  # a reply is being written: the swapper waits for 0 before it unloads the model
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
-                async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
-                    if r.status_code != 200:
-                        text = (await r.aread()).decode(errors="replace")
-                        raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
-                    async for line in r.aiter_lines():
-                        if not line.startswith("data:"):
-                            continue
-                        data = line[5:].strip()
-                        if data == "[DONE]":
-                            finished = True
-                            break
-                        try:
-                            chunk = json.loads(data)
-                        except json.JSONDecodeError:
-                            continue
-                        for choice in chunk.get("choices", []):
-                            if choice.get("finish_reason"):
+            if self.state != "ready":
+                raise LoadError("No chat model is loaded. Pick one from the menu at the top.", code="not_loaded")
+            body: dict[str, Any] = {"messages": messages, "stream": True}
+            for key in ("temperature", "top_p", "max_tokens", "min_p", "repeat_penalty", "top_k"):
+                if params.get(key) is not None:
+                    body[key] = params[key]
+            if params.get("think") is False:  # "Think first" off: ask the chat template to skip the thinking step
+                body["chat_template_kwargs"] = {"enable_thinking": False}
+            for k, v in (params.get("extra") or {}).items():
+                body[k] = v
+            finished = False
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
+                    async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
+                        if r.status_code != 200:
+                            text = (await r.aread()).decode(errors="replace")
+                            raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
+                        async for line in r.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            data = line[5:].strip()
+                            if data == "[DONE]":
                                 finished = True
-                                yield {"type": "finish", "reason": choice["finish_reason"]}
-                            delta = choice.get("delta") or {}
-                            if delta.get("reasoning_content"):
-                                yield {"type": "reasoning", "text": delta["reasoning_content"]}
-                            if delta.get("content"):
-                                yield {"type": "content", "text": delta["content"]}
-                        if chunk.get("timings"):
-                            yield {"type": "timings", "timings": chunk["timings"]}
-        except httpx.TransportError as e:
-            if await self._crashed():
-                raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed") from e
-            raise LoadError(f"Lost the connection to the chat engine ({e.__class__.__name__}). Try again.",
-                            code="engine_error") from e
-        if not finished and await self._crashed():
-            raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed")
+                                break
+                            try:
+                                chunk = json.loads(data)
+                            except json.JSONDecodeError:
+                                continue
+                            for choice in chunk.get("choices", []):
+                                if choice.get("finish_reason"):
+                                    finished = True
+                                    yield {"type": "finish", "reason": choice["finish_reason"]}
+                                delta = choice.get("delta") or {}
+                                if delta.get("reasoning_content"):
+                                    yield {"type": "reasoning", "text": delta["reasoning_content"]}
+                                if delta.get("content"):
+                                    yield {"type": "content", "text": delta["content"]}
+                            if chunk.get("timings"):
+                                yield {"type": "timings", "timings": chunk["timings"]}
+            except httpx.TransportError as e:
+                if await self._crashed():
+                    raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed") from e
+                raise LoadError(f"Lost the connection to the chat engine ({e.__class__.__name__}). Try again.",
+                                code="engine_error") from e
+            if not finished and await self._crashed():
+                raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed")
+        finally:
+            self.active -= 1
 
     async def _crashed(self) -> bool:
         """Did the engine die? (Waits a moment, so a crash that just happened shows up with its log.)"""

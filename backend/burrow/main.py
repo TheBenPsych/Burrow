@@ -412,6 +412,7 @@ def patch_conversation(cid: str, p: ConversationPatch) -> dict[str, Any]:
 @app.delete("/api/conversations/{cid}")
 def delete_conversation(cid: str) -> dict[str, bool]:
     db.delete_conversation(cid)
+    pictures.tidy(cid)
     return {"ok": True}
 
 
@@ -429,6 +430,7 @@ def _check_summary(cid: str, edited_id: str | None = None) -> None:
 def delete_messages_from(cid: str, mid: str) -> dict[str, Any]:
     db.delete_messages_from(cid, mid)
     db.prune_versions(cid)
+    pictures.tidy(cid)
     _check_summary(cid)
     return {"messages": db.list_messages(cid), "versions": db.list_versions(cid)}
 
@@ -440,6 +442,7 @@ def branch_from(cid: str, mid: str) -> dict[str, Any]:
     if not msg or msg["conversation_id"] != cid:
         raise _404("Message not found")
     db.archive_tail(cid, mid)
+    pictures.tidy(cid)
     _check_summary(cid)
     return {"messages": db.list_messages(cid), "versions": db.list_versions(cid)}
 
@@ -448,6 +451,7 @@ def branch_from(cid: str, mid: str) -> dict[str, Any]:
 def switch_version(cid: str, vid: str) -> dict[str, Any]:
     if not db.switch_version(cid, vid):
         raise _404("That version is gone")
+    pictures.tidy(cid)
     _check_summary(cid)
     return {"messages": db.list_messages(cid), "versions": db.list_versions(cid)}
 
@@ -866,6 +870,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         if history and history[-1]["role"] == "assistant":
             wanted = wanted or history[-1].get("speaker") or None  # a new version comes from the same character
             db.archive_tail(cid, history[-1]["id"])  # the old reply stays as another version
+            pictures.tidy(cid)  # its unfinished pictures are no longer wanted
             history = history[:-1]
     elif body.nudge:
         if not members:
@@ -945,6 +950,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     yield step("compact", f"Summarized {n} older messages", "done")
                 except Exception as e:  # noqa: BLE001 - fall back to leaving the oldest messages out
                     yield step("compact", f"Couldn't summarize ({e}); leaving the oldest messages out instead", "error")
+            if llm.manager.status()["state"] != "ready" and swapper.swapped_out is not None:
+                # a picture job took the chat model's place while this message was being prepared
+                yield step("swap", "Swapping back to your chat model")
+                await swapper.ensure_chat(images_busy=images.manager.busy)
+                status.update(llm.manager.status())
+                yield step("swap", "Chat model is back", "done")
             done, recent, _ = ctxm.split_history(conv, history)
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker)
             messages = build_prompt(conv, ctxm.label_turns(conv, recent), ctx, ctxm.reply_reserve(max_tokens, ctx), system)

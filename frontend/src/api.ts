@@ -232,8 +232,8 @@ export const api = {
 
   context: (cid: string) => req<ContextInfo>("GET", `/api/conversations/${cid}/context`),
   chatPictures: (cid: string) => req<ChatPictures>("GET", `/api/conversations/${cid}/pictures`),
-  drawThis: (cid: string, mid: string, prompt = "") =>
-    req<ChatPicture>("POST", `/api/conversations/${cid}/messages/${mid}/draw`, { prompt }),
+  drawThis: (cid: string, mid: string, prompt = "", index?: number) =>
+    req<ChatPicture>("POST", `/api/conversations/${cid}/messages/${mid}/draw`, { prompt, index }),
   redoPicture: (pid: string) => req<ChatPicture>("POST", `/api/pictures/${pid}/redo`),
   cancelPicture: (pid: string) => req<{ ok: boolean }>("POST", `/api/pictures/${pid}/cancel`),
   compact: (cid: string) => req<ContextInfo & { folded: number }>("POST", `/api/conversations/${cid}/compact`),
