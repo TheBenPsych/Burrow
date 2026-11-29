@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.9] – 2026-11-29 · Face touch-up
+
+Small faces come out clear. This update takes longer than usual, about 5 to 8 minutes, because it installs a new
+part. Your chats, pictures, characters and models are kept.
+
+### Additions
+- **Face touch-up.** When someone is small in a picture (standing on a beach, across a room), their face used to
+  come out blurry or bent, because the image model only had a few dots to draw it with. Burrow now finds small
+  faces right after a picture is drawn, redraws just the face in full detail with the same image model, and blends
+  it back in. You'll see "Touching up the face…" for a few seconds. Big, clear faces are left alone.
+- **See it before.** A chat picture that was touched up shows a "Face touched up. See it before" link under it, so
+  you can compare with the first drawing.
+- **Off switch.** Settings → Pictures in chat → **Touch up small faces**. It's on by default and works for pictures
+  in chats, on the Images page and for character pictures.
+
+### Changes
+- The first time, Burrow downloads a small face finder (about 40 MB) in the background. Until it's there, or if
+  your PC is offline, a simpler built-in finder is used. It is careful rather than thorough: it misses some faces
+  but doesn't mistake other things for one.
+- If anything goes wrong during a touch-up, you keep the picture as it was first drawn.
+
 ## [0.6.8] – 2026-11-29 · The character window stays open
 
 A quick fix. This update takes about 2 to 4 minutes. Your chats, pictures, characters and models are kept.

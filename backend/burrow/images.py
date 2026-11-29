@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import comfy, config, db, families
+from . import comfy, config, db, faces, families
 from .vram import RoomError, swapper
 
 INPUT_NAME_RE = re.compile(r"^burrow_[0-9a-f]{16}\.(png|jpg|jpeg|webp)$")
@@ -319,18 +319,60 @@ class ImageJobs:
                       tamer=bool(p.get("tamer")), loras=[
             {"id": item.get("id"), "name": lo["name"], "strength": lo["strength"]}
             for item, lo in zip([i for i in (p.get("loras") or []) if i.get("enabled", True)], plan["loras"])])
+        fix_faces = not init_image and bool(p.get("face_fix", db.get_setting("face_fix", True)))
         for i, o in enumerate(outputs):
             src = config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
             if not src.exists():
                 continue
-            name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}{src.suffix or '.png'}"
-            dest = config.GALLERY_DIR / name
-            shutil.move(str(src), dest)
-            w, h = png_size(dest)
-            saved.append(db.add_image(name, w or plan["width"], h or plan["height"], settings["prompt"],
-                                      {**record, "batch_index": i}))
+            extra: dict[str, Any] = {}
+            better = await self._touch_up(job, settings, src, i) if fix_faces and not self._cancelled(job) else None
+            if better:  # keep the first drawing too (hidden from the gallery), so the touch-up can be compared or undone
+                first = self._keep(src, plan, settings["prompt"], {**record, "batch_index": i, "superseded": True})
+                extra = {"before_touchup": first["id"], "faces_fixed": better[1]}
+                src = better[0]
+            saved.append(self._keep(src, plan, settings["prompt"], {**record, "batch_index": i, **extra}))
         job.update(state="done", status="Done", images=saved, seed=seed)
         self.previews.pop(job["id"], None)
+
+    def _keep(self, src: Path, plan: dict[str, Any], prompt: str, record: dict[str, Any]) -> dict[str, Any]:
+        name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}{src.suffix or '.png'}"
+        dest = config.GALLERY_DIR / name
+        shutil.move(str(src), dest)
+        w, h = png_size(dest)
+        return db.add_image(name, w or plan["width"], h or plan["height"], prompt, record)
+
+    async def _touch_up(self, job: dict[str, Any], settings: dict[str, Any], src: Path, n: int) -> tuple[Path, int] | None:
+        """Face touch-up: find faces that came out small and redraw each one at full size with the same model, then
+        blend it back. Returns (new file, faces redrawn), or None to keep the picture as it is. Never raises: if
+        anything goes wrong the first drawing simply stays."""
+        try:
+            boxes = await asyncio.to_thread(faces.touch_up_boxes, src)
+            if not boxes:
+                return None
+            name = f"burrow_{uuid.uuid4().hex[:16]}{src.suffix or '.png'}"
+            shutil.copy(src, config.COMFY_WORK_DIR / "input" / name)
+            what = "the face" if len(boxes) == 1 else f"{len(boxes)} faces"
+            job["status"] = f"Touching up {what}…"
+            tags = "detailed face, detailed eyes, sharp focus"
+            workflow = families.build_workflow({
+                **settings, "init_image": name, "detail_boxes": boxes, "denoise": 0.4, "batch": 1,
+                "detail_size": 512 if settings["family"] == "sd15" else 1024,
+                "prompt": f"{tags}, {settings['prompt']}" if settings["prompt"] else tags,
+                "prefix": f"burrow/{job['id']}-face{n}"})
+
+            def progress(ev: dict[str, Any]) -> None:
+                if ev.get("steps"):
+                    job["status"] = f"Touching up {what}… step {ev['step']} of {ev['steps']}"
+
+            outs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
+            (config.COMFY_WORK_DIR / "input" / name).unlink(missing_ok=True)
+            if not outs or job["id"] in self._cancel:
+                return None
+            new = config.COMFY_WORK_DIR / "output" / (outs[0].get("subfolder") or "") / outs[0]["filename"]
+            return (new, len(boxes)) if new.exists() else None
+        except Exception as e:  # noqa: BLE001 - a touch-up must never cost you the picture
+            job["touch_up_error"] = str(e)[:300]
+            return None
 
     def _cancelled(self, job: dict[str, Any]) -> bool:
         if job["id"] in self._cancel:

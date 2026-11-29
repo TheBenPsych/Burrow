@@ -754,7 +754,8 @@ def add_image(file: str, width: int, height: int, prompt: str, params: dict[str,
 
 def list_images(limit: int = 200, before: float | None = None, favorites: bool = False,
                 character: str = "", text: str = "") -> list[dict[str, Any]]:
-    q = "SELECT * FROM images WHERE created_at < ?"
+    # "superseded" pictures are first drawings that got a face touch-up: kept so it can be undone, not shown twice
+    q = "SELECT * FROM images WHERE created_at < ? AND params NOT LIKE '%\"superseded\": true%'"
     args: list[Any] = [before or 1e18]
     if favorites:
         q += " AND favorite = 1"

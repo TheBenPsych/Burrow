@@ -123,6 +123,16 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
             <p className="hint">The AI can draw a scene by itself at big moments, or whenever you ask ("show me…", "draw…").
               Every chat has its own <strong>Pictures</strong> switch under the message box, and every reply has a
               <strong> Draw this</strong> button. Needs an image model (Models → Image models).</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.face_fix} onChange={(e) => save({ face_fix: e.target.checked })} />
+              Touch up small faces (recommended)</label>
+            <p className="hint">When someone is small in a picture, their face comes out blurry or bent. With this on, Burrow
+              finds small faces after a picture is drawn and redraws just the face in full detail. It adds a few seconds
+              to those pictures and uses the image model that's already loaded. Big, clear faces are left alone. Under a
+              chat picture, <strong>See it before</strong> shows the first drawing.
+              {s.face_fix && !s.face_finder.ready && <> Burrow downloads a small face finder (about 40 MB) the first time.
+                Until then it uses a simpler built-in one that misses some faces.</>}
+              {s.face_fix && s.face_finder.error && <> <strong>{s.face_finder.error}</strong></>}</p>
           </div>
           <div className="card">
             <h2>Artifacts and building</h2>

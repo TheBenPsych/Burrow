@@ -21,6 +21,10 @@ backend/burrow/      FastAPI app (Python 3.12)
   downloads.py       background downloads with resume
   artifacts.py       the artifact / pick-list format taught to the model (PROMPT), a parser (mirrored in
                      frontend/src/artifacts.ts) and the "is this a building job?" guess
+  faces.py           face touch-up: finds small faces on the CPU (YOLOv8 ONNX from deepghs/anime_face_detection,
+                     downloaded once to models/tools; fallback = OpenCV cascades that must agree, incl.
+                     assets/lbpcascade_animeface.xml, MIT, by nagadomi). images.py redraws them (_touch_up) with
+                     the ImageCrop / FeatherMask / ImageCompositeMasked branch of families.build_workflow
   pictures.py        pictures in chat (Stage 4): the <picture> tag format taught to the model (PROMPT), parser
                      (mirrored in frontend/src/pictures.ts), message_pictures table, "Draw this", Redo
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
