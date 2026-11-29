@@ -5,6 +5,7 @@ import "@fontsource-variable/newsreader";
 import { App } from "./App";
 import "./theme.css";
 import "./styles.css";
+import "./artifacts.css";
 import { applyAppearance } from "./theme";
 
 applyAppearance();
