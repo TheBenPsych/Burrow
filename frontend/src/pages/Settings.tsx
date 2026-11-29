@@ -116,6 +116,15 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
           <PhoneCard />
           <ProblemCard />
           <div className="card">
+            <h2>Pictures in chat</h2>
+            <label className="toggle">
+              <input type="checkbox" checked={s.pictures} onChange={(e) => save({ pictures: e.target.checked })} />
+              Let the AI draw pictures in new chats (recommended)</label>
+            <p className="hint">The AI can draw a scene by itself at big moments, or whenever you ask ("show me…", "draw…").
+              Every chat has its own <strong>Pictures</strong> switch under the message box, and every reply has a
+              <strong> Draw this</strong> button. Needs an image model (Models → Image models).</p>
+          </div>
+          <div className="card">
             <h2>Artifacts and building</h2>
             <label className="toggle">
               <input type="checkbox" checked={s.artifacts} onChange={(e) => save({ artifacts: e.target.checked })} />

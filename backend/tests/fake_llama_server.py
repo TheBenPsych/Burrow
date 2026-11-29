@@ -82,6 +82,11 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         if last.startswith("[Continue"):
             reply = "and that is how the story ends."
+        if "<picture who=" in system and any(w in last.lower() for w in ("show me", "draw")):
+            reply = ('Here she is.\n<picture who="Mika">smiling, holding a cup, cozy cafe</picture>\nAnd outside:\n'
+                     '<picture shape="wide">scenery, rainy street, night, neon signs</picture>\nWhat next?')
+        if system.startswith("You turn a passage"):
+            reply = '<picture who="Mika">waving, sunny park</picture>'
         if last.startswith("Character idea:"):
             reply = ('Sure! ```json {"name": "Brakka", "avatar": "🔨", "description": "A grumpy elf blacksmith.", '
                      '"system_prompt": "You are Brakka, a grumpy elf blacksmith.", "greeting": "What do you want?", '

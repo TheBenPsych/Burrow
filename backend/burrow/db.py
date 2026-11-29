@@ -97,6 +97,20 @@ CREATE TABLE IF NOT EXISTS message_versions (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_versions_conv ON message_versions(conversation_id, anchor);
+CREATE TABLE IF NOT EXISTS message_pictures (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    idx INTEGER NOT NULL,
+    prompt TEXT NOT NULL DEFAULT '',
+    who TEXT NOT NULL DEFAULT '',
+    job_id TEXT NOT NULL DEFAULT '',
+    image_ids TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT 'queued',
+    error TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_msgpics_conv ON message_pictures(conversation_id, created_at);
 CREATE TABLE IF NOT EXISTS project_characters (
     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
