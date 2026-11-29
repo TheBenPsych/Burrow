@@ -9,6 +9,7 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 - **New Burrow logo**: the "Tunnel", three arches getting deeper like looking into a burrow. It shows in the
   browser tab and at the top of the README. The logo files (one-color versions that follow each color scheme,
   plus an app icon) are in `docs/brand/` and `frontend/public/`.
+
 ## [0.3.1] – 2026-11-29
 
 ### Additions
