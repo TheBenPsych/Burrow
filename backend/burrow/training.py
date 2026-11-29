@@ -70,6 +70,9 @@ OPTIMIZERS = ("AdamW8bit", "AdamW", "Prodigy")
 
 # VRAM the trainer needs (MB): SDXL UNet in bf16 + LoRA + 8-bit optimizer, gradient checkpointing, cached captions.
 VRAM_NEED = {1: 10500, 2: 13000, 3: 15500, 4: 18000}
+# Without gradient checkpointing (the "memory saver") each step is about a third faster but needs much more VRAM.
+# Burrow turns it off when the card clearly has room, and turns it back on by itself if the card still runs out.
+VRAM_FAST = {1: 15000, 2: 20500}
 RAM_MIN_MB = 5000   # below this it doesn't start at all
 SEC_PER_STEP = 2.8  # first guess for an RTX 3090 at batch 2, 1024 px; learned after each run (even a cancelled one)
 PREP_S = 180        # loading the model and studying the pictures before step 1
@@ -506,11 +509,14 @@ class Trainer:
         gpu.invalidate()
 
     def _check_room(self, st: dict[str, Any]) -> list[str]:
-        """Check the card and RAM really have room. Returns extra trainer flags; raises TrainError if it can't fit."""
+        """Check the card and RAM really have room. Returns extra trainer flags; raises TrainError if it can't fit.
+        Sets st["fast"] when there's room to train without the memory saver."""
         flags: list[str] = []
+        st["fast"] = False
         g = gpu.status(0)
         if g.get("available"):
             free = g["total_mb"] - g["used_mb"] - config.VRAM_SAFETY_MB
+            st["fast"] = free >= VRAM_FAST.get(st["batch"], 10**9)
             while st["batch"] > 1 and free < VRAM_NEED[st["batch"]]:
                 st["batch"] -= 1  # smaller batches need less VRAM (slower, same result)
             if free < VRAM_NEED[st["batch"]]:
@@ -580,10 +586,12 @@ class Trainer:
             "--cache_latents", "--cache_latents_to_disk", "--no_half_vae",
             f"--learning_rate={st['learning_rate']}", f"--unet_lr={st['learning_rate']}",
             f"--max_train_steps={int(st['steps'])}", "--lr_scheduler=cosine", f"--lr_warmup_steps={int(st['steps']) // 20}",
-            "--mixed_precision=bf16", "--gradient_checkpointing", "--sdpa", "--min_snr_gamma=5",
+            "--mixed_precision=bf16", "--sdpa", "--min_snr_gamma=5",
             "--max_data_loader_n_workers=1", "--seed=42", "--max_token_length=225",
             f"--training_comment=Burrow character LoRA for {s['name']}, trigger {s['trigger']}",
         ]
+        if not st.get("fast"):
+            cmd.append("--gradient_checkpointing")
         if st["optimizer"] == "Prodigy":
             cmd += ["--optimizer_type=Prodigy", "--learning_rate=1", "--unet_lr=1",
                     "--optimizer_args", "decouple=True", "weight_decay=0.01", "use_bias_correction=True",
@@ -608,33 +616,33 @@ class Trainer:
             extra = await asyncio.to_thread(self._check_room, s["settings"])
             self._say(s, "Writing captions…")
             base = await asyncio.to_thread(self._dataset, s, c, model, run)
-            cmd = self.command(s, run, base, extra)
             s["state"] = "training"
-            self._say(s, "Starting the trainer…")
-            self.save(s)
             LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
             log = open(LOG_FILE, "w", buffering=1)
-            log.write(f"Burrow {config.VERSION}: training {s['name']} ({s['trigger']}), {s['image_count']} pictures\n"
-                      + " ".join(cmd) + "\n\n")
-            self.proc = await asyncio.create_subprocess_exec(
-                *cmd, cwd=str(TRAINER_DIR if TRAINER_DIR.exists() else run), stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT, start_new_session=True,
-                env={**os.environ, "PYTHONUNBUFFERED": "1", "TQDM_MININTERVAL": "1"})
-            watch = asyncio.create_task(self._watch(s))
-            tail: list[str] = []
-            try:
-                await self._follow(s, log, tail)
-                code = await self.proc.wait()
-            finally:
-                watch.cancel()
-            if self._cancel:
-                raise TrainCancelled()
-            if s.get("_ram_stop"):
-                raise TrainError("Free RAM got too low while training, so Burrow stopped it to keep your PC "
-                                 "responsive. Close other programs (or give Docker more memory) and try again.", "low_ram")
-            out = run / "out" / f"{s['trigger']}.safetensors"
-            if code != 0 or not out.exists():
-                raise TrainError(_explain(tail, code))
+            while True:
+                cmd = self.command(s, run, base, extra)
+                self._say(s, "Starting the trainer…")
+                s["progress"].update(step=0, steps=s["settings"]["steps"])
+                self.save(s)
+                log.write(f"Burrow {config.VERSION}: training {s['name']} ({s['trigger']}), {s['image_count']} pictures"
+                          f"{', fast (no memory saver)' if s['settings'].get('fast') else ''}\n" + " ".join(cmd) + "\n\n")
+                code, tail = await self._launch(s, cmd, run, log)
+                if self._cancel:
+                    raise TrainCancelled()
+                if s.get("_ram_stop"):
+                    raise TrainError("Free RAM got too low while training, so Burrow stopped it to keep your PC "
+                                     "responsive. Close other programs (or give Docker more memory) and try again.",
+                                     "low_ram")
+                out = run / "out" / f"{s['trigger']}.safetensors"
+                if code != 0 and s["settings"].get("fast") and _oom(tail):
+                    s["settings"]["fast"] = False  # ran out of VRAM without the memory saver: again, with it
+                    s.pop("_learned", None)
+                    log.write("\n== out of VRAM in fast mode, starting again with the memory saver\n\n")
+                    self._say(s, "Not enough room for fast mode, starting again with the memory saver…")
+                    continue
+                if code != 0 or not out.exists():
+                    raise TrainError(_explain(tail, code))
+                break
             self._say(s, "Adding the LoRA to the character…")
             self._finish(s, c, model, out)
         except TrainCancelled:
@@ -666,6 +674,20 @@ class Trainer:
             self.running_cid = None
             self.save(s)
             swapper.preload_chat()
+
+    async def _launch(self, s: dict[str, Any], cmd: list[str], run: Path, log: Any) -> tuple[int, list[str]]:
+        self.proc = await asyncio.create_subprocess_exec(
+            *cmd, cwd=str(TRAINER_DIR if TRAINER_DIR.exists() else run), stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT, start_new_session=True,
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "TQDM_MININTERVAL": "1"})
+        watch = asyncio.create_task(self._watch(s))
+        tail: list[str] = []
+        try:
+            await self._follow(s, log, tail)
+            code = await self.proc.wait()
+        finally:
+            watch.cancel()
+        return code, tail
 
     async def _follow(self, s: dict[str, Any], log: Any, tail: list[str]) -> None:
         assert self.proc and self.proc.stdout
@@ -785,9 +807,12 @@ def _kill(proc: asyncio.subprocess.Process, sig: int) -> None:
             pass
 
 
+def _oom(tail: list[str]) -> bool:
+    return bool(re.search(r"out of memory|OutOfMemoryError", "\n".join(tail[-15:]), re.I))
+
+
 def _explain(tail: list[str], code: int | None) -> str:
-    text = "\n".join(tail[-15:])
-    if re.search(r"out of memory|CUDA error: out of memory|OutOfMemoryError", text, re.I):
+    if _oom(tail):
         return ("The graphics card ran out of memory while training. Open Advanced and set Pictures at a time to 1 "
                 "(or Picture size to 768), then try again.")
     if re.search(r"No module named|ImportError|ModuleNotFoundError", text):
