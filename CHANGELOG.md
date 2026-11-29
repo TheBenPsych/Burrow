@@ -3,6 +3,23 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.5.8] – 2026-11-29 · Voice
+
+Hear your stories and talk instead of typing. This update takes about 3 to 6 minutes (it adds the voice engines).
+Your chats, pictures, characters and models are kept.
+
+### Additions
+- **Read aloud.** Settings → Voice → Install (about 350 MB, once). Then press the speaker under any reply to hear it.
+  Code, pages and documents in a reply are skipped. Turn on **Read every new reply out loud** to hear replies as
+  they arrive.
+- **A voice per character.** Characters → Edit → **Voice for reading aloud**: 28 English voices (American and
+  British) and a speed slider, with **Try it**. In group scenes each character speaks in their own voice.
+- **Talk to type.** Settings → Voice → Install (about 490 MB, once). Press the microphone in the message box, talk,
+  press it again, and your words appear in the box to check before sending. Works in many languages.
+- Both run on the processor, not the graphics card, so they never push out the chat or picture model. Nothing you
+  say leaves your PC. **Free memory now** also unloads them.
+- New "Voice" guide in Help.
+
 ## [0.5.7] – 2026-11-29 · Backup, PIN lock and phone access
 
 Keep your stories safe and private, and use Burrow from your phone. This update takes about 2 to 5 minutes. Your

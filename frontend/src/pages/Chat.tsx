@@ -7,6 +7,8 @@ import { ReplyBody } from "../components/ReplyBody";
 import { TutorialModal, seen } from "../tutorials";
 import { ContextMeter } from "../components/ContextMeter";
 import { DirectorBox, DirectorPill } from "../components/DirectorNote";
+import { MicButton, SpeakButton } from "../components/VoiceButtons";
+import { speak, voiceStatus } from "../voice";
 import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
 import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconX, Logo } from "../components/icons";
@@ -62,6 +64,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
         <div className="home-inner">
           <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting()}</div>
           <Composer big value={text} onChange={setText} onSend={start} autoFocus
+            left={<MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />}
             placeholder={ready ? (chosen ? `Message ${chosen.name}…` : "How can I help, or what shall we write?") : "Load a chat model to start (top right)"} />
           <div className="chips">
             <button className={"chip" + (pick === null ? " on" : "")} onClick={() => setPick(null)}>✨ Blank chat</button>
@@ -166,7 +169,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     abortRef.current = s.abort;
     s.done.finally(async () => {
       abortRef.current = undefined;
-      try { setConv(await api.conversation(c.id)); } catch { /* ignore */ }
+      try {
+        const fresh = await api.conversation(c.id);
+        setConv(fresh);
+        const vs = await voiceStatus();
+        const last = [...(fresh.messages || [])].reverse().find((x) => x.role === "assistant");
+        if (vs?.auto_read && vs.tts.installed && last && last.content) speak(last.id, last.content, last.speaker || fresh.character_id || "");
+      } catch { /* ignore */ }
       setLive(null);
       setContId(null);
       refreshCtx();
@@ -345,7 +354,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             )}
             {msgs.map((m, i) => (
               <div key={m.id} style={{ display: "contents" }}>
-                <MessageView m={m} avatar={speakerOf(m)?.avatar} name={speakerOf(m)?.name}
+                <MessageView m={m} avatar={speakerOf(m)?.avatar} name={speakerOf(m)?.name} voiceChar={speakerOf(m)?.id}
                   versionOf={versionOf(m.id)} onOpen={openArt(m.id)} openId={art?.id}
                   onPick={m.id === msgs[msgs.length - 1]?.id && !streaming ? sendText : undefined}
                   versions={versionList(conv.versions?.[msgs[i - 1]?.id ?? ""], m)} onSwitch={switchTo}
@@ -414,6 +423,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <GroupPill conv={conv} open={groupOpen} onToggle={() => setGroupOpen(!groupOpen)} />
               <DirectorPill conv={conv} open={directorOpen} onToggle={() => setDirectorOpen(!directorOpen)} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
+              <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
             </>} />
           <div className="meta">
             <span>{sys?.llm.model_name ?? (sys?.chat_swapped_out ? "Chat model resting while pictures are made (comes back when you send)" : "No model loaded")}</span>
@@ -437,9 +447,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   );
 }
 
-function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
+function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
   versionOf, onOpen, onPick, openId }: {
-  m: Message; avatar?: string; name?: string; extra?: string; onContinue?: () => void;
+  m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
   versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
   onPick?: (t: string) => void; openId?: string | null;
   versions?: VersionInfo[] | null; onSwitch?: (vid: string) => void;
@@ -478,6 +488,7 @@ function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, on
         {!editing && (
           <div className="tools" style={isUser ? { justifyContent: "flex-end" } : undefined}>
             {versions && onSwitch && <VersionNav list={versions} onSwitch={onSwitch} />}
+            {!isUser && <SpeakButton id={m.id} text={m.content} characterId={voiceChar} />}
             <button className="icon-btn" title="Copy" onClick={() => navigator.clipboard?.writeText(m.content)}><IconCopy /></button>
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}

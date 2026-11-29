@@ -49,3 +49,5 @@ export const IconKey = P("M14 10a4 4 0 1 0-3.5 4L4 20.5V22h3v-2h2v-2h2l1.5-1.5A4
 export const IconStar = P("M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z");
 export const IconPause = P("M8 5v14M16 5v14");
 export const IconGauge = P("M12 14l4-4M3.5 18a9 9 0 1 1 17 0");
+export const IconMic = P("M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3");
+export const IconSpeaker = P("M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12");

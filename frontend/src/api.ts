@@ -25,7 +25,8 @@ export type LastSwap = { to: "chat" | "image"; seconds: number; warm: boolean; a
 export type LookRecipe = { model_id?: string; style?: string; negative?: string; seed?: number; width?: number;
   height?: number; loras?: { id: string; strength: number }[]; image_id?: string; locked_at?: number };
 export type Character = { id: string; name: string; avatar: string; description: string;
-  system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string; wardrobe?: Wardrobe };
+  system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string; wardrobe?: Wardrobe;
+  voice?: { id?: string; speed?: number } };
 export type WardrobeItem = { name: string; tags: string };
 export type Wardrobe = { outfits?: WardrobeItem[]; expressions?: WardrobeItem[] };
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
