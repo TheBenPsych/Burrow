@@ -43,6 +43,9 @@ async def free_memory() -> dict[str, Any]:
     if comfy.manager.running():
         await comfy.manager.stop()
         freed.append("image engine")
+    from . import voice  # late import: voice is optional
+    if voice.unload():
+        freed.append("voice")
     gpu.invalidate()
     await asyncio.sleep(0.2)  # let the OS hand the memory back before we measure
     after = warm.ram()

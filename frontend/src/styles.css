@@ -598,3 +598,11 @@ body.blur-pics .job-preview:hover, body.blur-pics .gallery img:active { filter: 
 .error-note .copy-claude { background: transparent; }
 .copy-fallback { width: 100%; margin-top: 8px; font-family: var(--mono, monospace); font-size: 12px; }
 a.btn { text-decoration: none; }
+
+/* ---------- batch 6: voice ---------- */
+.pill.mic.rec { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); animation: mic-pulse 1.2s ease-in-out infinite; }
+@keyframes mic-pulse { 50% { background: color-mix(in srgb, var(--bad) 14%, transparent); } }
+.mic-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.mic-err, .speak-err { color: var(--warn); max-width: 260px; font-size: 12px; }
+.voice-pick { gap: 10px; align-items: flex-end; margin-top: 10px; }
+.tools .icon-btn.on { color: var(--accent); }

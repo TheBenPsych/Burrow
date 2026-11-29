@@ -53,8 +53,8 @@ Ben approved a list of 24 improvements on 2026-11-29. They ship in small batches
 | 11 | "More like this" and small-change variations | ✅ v0.5.5. Pose from a photo needs ControlNet models and an engine add-on: later |
 | 12 | Saved outfits and expressions per character | ✅ v0.5.5 |
 | 13 | Image queue with time remaining | ✅ v0.5.5 |
-| 14 | Read aloud with a voice per character | Planned |
-| 15 | Talk to type | Planned |
+| 14 | Read aloud with a voice per character | ✅ v0.5.8 |
+| 15 | Talk to type | ✅ v0.5.8 (on phones the browser only allows the mic on https pages; the phone keyboard mic works) |
 | 16 | Always-on memory bar with "Free memory now" | ✅ v0.5.6 |
 | 17 | Downloads: pause, resume, queue, disk cleanup | ✅ v0.5.6 |
 | 18 | Model speed test and favorites | ✅ v0.5.6 |
@@ -62,6 +62,9 @@ Ben approved a list of 24 improvements on 2026-11-29. They ship in small batches
 | 20 | PIN lock and blur pictures | ✅ v0.5.7 |
 | 21 | Use Burrow from your phone on home Wi-Fi | ✅ v0.5.7 |
 | 22 | "Copy for Claude" button for errors | ✅ v0.5.7 |
+
+All 24 are done as of v0.5.8. Still to come from this list: "Illustrate this scene" (Stage 4), pose from a photo,
+and automatic face and hand fixing (both need ControlNet / detection add-ons for the picture engine).
 
 ## Story tools (v0.5.0)
 Versions/branching, search (Ctrl+K), pins, AI-suggested story facts for project notes, text-file notes, export

@@ -4,6 +4,7 @@ import { IconLock, IconPlus, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
+import { VoicePicker } from "../components/VoiceButtons";
 
 type Edit = Omit<Character, "id"> & { id?: string };
 const EMPTY: Edit = { name: "", avatar: "🙂", description: "", system_prompt: "", greeting: "", look: "" };
@@ -125,6 +126,8 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
               character so they look the same each time. Start with "adult", then hair, eyes, one standout feature and the
               full outfit. No ages in numbers.</span></label>
           <WardrobeEditor value={edit.wardrobe || {}} onChange={(w) => setEdit({ ...edit, wardrobe: w })} />
+          <VoicePicker value={edit.voice || {}} onChange={(v) => setEdit({ ...edit, voice: v })}
+            sample={(edit.greeting || "").trim().slice(0, 300) || `Hello, I'm ${edit.name || "your new character"}. Shall we begin?`} />
           {edit.id
             ? <LockedLook c={edit as Character} onChanged={(c) => setEdit({ ...edit, look_recipe: c.look_recipe, portrait: c.portrait })}
                 needsSave={!!edit.look?.trim() && edit.look !== chars.find((x) => x.id === edit.id)?.look} onSave={save} />

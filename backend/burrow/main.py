@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, jobswitch, llm
 from . import recommend, safetensors_info, storage, updater, warm
-from . import backup, cards, diag, image_tools, lock, phone, story, upkeep
+from . import backup, cards, diag, image_tools, lock, phone, story, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -53,6 +53,7 @@ app.include_router(lock.router)
 app.include_router(phone.router)
 app.include_router(backup.router)
 app.include_router(diag.router)
+app.include_router(voice.router)
 app.middleware("http")(lock.middleware)
 
 
@@ -228,6 +229,7 @@ class CharacterIn(BaseModel):
     look: str = Field("", max_length=2000)  # appearance tags for pictures, reused word for word
     look_recipe: dict[str, Any] | None = None  # locked look (see cards.py); None leaves it as it is
     wardrobe: dict[str, Any] | None = None  # saved outfits / expressions; None leaves them as they are
+    voice: dict[str, Any] | None = None  # read-aloud voice {"id", "speed"}; None leaves it as it is
     portrait: str | None = None
 
 
@@ -239,9 +241,9 @@ def list_characters() -> list[dict[str, Any]]:
 @app.post("/api/characters")
 def create_character(c: CharacterIn) -> dict[str, Any]:
     out = db.create_character(c.model_dump())
-    if c.look_recipe or c.portrait or c.wardrobe:
+    if c.look_recipe or c.portrait or c.wardrobe or c.voice:
         out = db.update_character(out["id"], {"look_recipe": c.look_recipe, "portrait": c.portrait,
-                                              "wardrobe": c.wardrobe}) or out
+                                              "wardrobe": c.wardrobe, "voice": c.voice}) or out
     return out
 
 

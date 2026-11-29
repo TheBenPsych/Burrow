@@ -123,6 +123,15 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "📋", title: "Something broke?", text: "Every red error box has a Copy for Claude button (also in Settings). Press it and paste into your chat with Claude. No chats, pictures or passwords are included." },
     ],
   },
+  {
+    id: "voice", title: "Voice", about: "Hear replies read aloud and talk instead of typing.", page: "settings", steps: [
+      { icon: "📦", title: "Install once", text: "Settings → Voice. Press Install next to Read aloud and/or Talk to type. They run on your processor, so your graphics card stays free." },
+      { icon: "🔊", title: "Read aloud", text: "Press the speaker under any reply. Press it again to stop. Turn on \"Read every new reply out loud\" to hear replies as they arrive." },
+      { icon: "🎭", title: "A voice per character", text: "Characters → Edit → Voice for reading aloud. Pick a voice and speed, then press Try it. In group scenes everyone speaks in their own voice." },
+      { icon: "🎙️", title: "Talk to type", text: "Press the microphone in the message box, speak, then press it again. Your words appear in the box so you can fix them before sending." },
+      { icon: "📱", title: "On a phone", text: "Read aloud works on your phone too. Phones only allow the microphone on https pages, so use your phone keyboard's own mic button there." },
+    ],
+  },
 ];
 
 const KEY = (id: string) => `burrow.tut.${id}`;

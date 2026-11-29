@@ -43,6 +43,8 @@
 - 📊 **Memory bar**: VRAM and RAM always on screen, with a **Free memory now** button for when you want to game.
   Downloads can be paused and resumed, a disk cleanup page finds leftovers, and a speed test shows how fast each
   chat model writes on your PC.
+- 🔊 **Voice**: replies read aloud with a different voice for each character, and talk-to-type with the microphone.
+  Both run on the processor, so the graphics card stays free.
 - 🔒 **Safe and private**: one-click backup and restore, an optional PIN lock, blurred pictures, and use from your
   phone on your home Wi-Fi. Something broken? Every error has a **Copy for Claude** button.
 - 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
@@ -128,6 +130,9 @@ Burrow's **Settings → Civitai API key**.
 | Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |
 | Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows |
 | Forgot your PIN | Start → type **PowerShell** → Enter → type `docker exec burrow python -m burrow.lock --reset` → Enter, then Stop Burrow and Start Burrow |
+| Hear replies out loud | Settings → Voice → **Install** next to Read aloud, then press the speaker under a reply |
+| Give a character their own voice | Characters → **Edit** → Voice for reading aloud → **Try it** → Save |
+| Talk instead of typing | Settings → Voice → **Install** next to Talk to type, then press the microphone in the message box |
 | Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
 | See how fast a chat model is | Models → My chat models → load it → **Speed test** |
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
