@@ -204,7 +204,10 @@ def _fit(model: dict[str, Any], ctx: int, budget_mb: int) -> str:
         return "soon"
     if model["role"] == "chat":
         kv = model.get("kv_kb_per_token")
-        need = fit.estimate_mb(int(model.get("size_gb", 0) * 1024 ** 3), ctx, int(kv * 1024) if kv else None)
+        size, kvb = int(model.get("size_gb", 0) * 1024 ** 3), int(kv * 1024) if kv else None
+        need = fit.estimate_mb(size, ctx, kvb)
+        if fit.classify(need, budget_mb) == "too_big" and fit.auto_fit(size, ctx, kvb, budget_mb):
+            return "tight"  # Burrow fits it on load (8-bit KV cache / smaller context), so never call it too big
     else:
         need = int(model.get("vram_gb", model.get("size_gb", 0) + 1.5) * 1024)
     return fit.classify(need, budget_mb)

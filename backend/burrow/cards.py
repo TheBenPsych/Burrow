@@ -242,6 +242,13 @@ async def _ensure_chat_model() -> None:
     if swapper.swapped_out is not None:
         await swapper.ensure_chat(images_busy=images.manager.busy)
         return
+    last = db.get_setting("last_model") or {}
+    if last.get("model_id") and db.get_model(last["model_id"]) and llm.manager.status()["state"] != "loading" \
+            and not images.manager.busy():
+        # Nothing loaded, but you've used a chat model before: bring it back instead of making you go load it.
+        await swapper.load_chat(last["model_id"], int(last.get("ctx") or db.get_setting("default_ctx", 8192)),
+                                last.get("gpu_layers"), False)
+        return
     raise llm.LoadError("Load a chat model first (model menu at the top of a chat): it writes the character.",
                         code="not_loaded")
 

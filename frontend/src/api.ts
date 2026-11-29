@@ -5,7 +5,7 @@ export type Gpu = {
 };
 export type LlmStatus = {
   state: "idle" | "loading" | "ready" | "error"; model_id: string | null; model_name: string | null;
-  ctx: number; gpu_layers: number; est_mb: number; error: string;
+  ctx: number; gpu_layers: number; est_mb: number; error: string; kv_cache?: string; fit_note?: string;
 };
 export type ImageEngine = { state: "off" | "starting" | "ready" | "error"; busy: boolean; error: string; parked?: boolean;
   vram_mb: number; jobs_busy: boolean };
@@ -319,8 +319,9 @@ export const api = {
     req<GalleryImage[]>("GET", `/api/images?favorites=${favorites}${before ? `&before=${before}` : ""}&character=${encodeURIComponent(character)}&q=${encodeURIComponent(q)}`),
   redo: (id: string, body: { mode: "more" | "close" | "upscale" | "repaint"; mask?: string; fix?: "face" | "hands" | "custom"; extra?: string; batch?: number; denoise?: number }) =>
     req<ImageJob>("POST", `/api/images/${id}/redo`, body),
-  promptHelper: (text: string, model_id?: string, style?: string | null) =>
-    req<{ prompt: string; kind: "tags" | "sentences" }>("POST", "/api/images/prompt-helper", { text, model_id, style }),
+  promptHelper: (text: string, model_id?: string, style?: string | null, people?: string, character_ids?: string[]) =>
+    req<{ prompt: string; kind: "tags" | "sentences" }>("POST", "/api/images/prompt-helper",
+      { text, model_id, style, people: people || null, character_ids: character_ids || [] }),
   favoriteImage: (id: string, favorite: boolean) => req<GalleryImage>("PATCH", `/api/images/${id}`, { favorite }),
   deleteImage: (id: string) => req("DELETE", `/api/images/${id}`),
   uploadStart: (data: string) => req<{ name: string }>("POST", "/api/images/upload", { data }),
