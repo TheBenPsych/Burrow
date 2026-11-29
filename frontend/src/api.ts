@@ -14,7 +14,8 @@ export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatu
   chat_swapped_out: { model_id: string; ctx: number } | null; last_swap: LastSwap | null;
   ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
   warm: { enabled: boolean; image_parked: boolean; note: string;
-    preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } } };
+    preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } };
+  job_switch: { to_name: string; back_name: string; cid: string } | null };
 export type StorageLocation = { key: string; name: string; what: string; path: string; fs: string; fast: boolean;
   used_bytes: number; size_complete: boolean; free_bytes: number; total_bytes: number };
 export type StorageInfo = { locations: StorageLocation[]; one_disk: boolean };
@@ -60,6 +61,7 @@ export type Download = { id: string; model_id: string; repo: string; name: strin
   downloaded: number; speed: number; state: "queued" | "downloading" | "done" | "error" | "cancelled"; error: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
+  artifacts: boolean; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
@@ -143,8 +145,10 @@ export const api = {
   system: () => req<SystemInfo>("GET", "/api/system"),
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
-    civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean }>) =>
+    civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
+    artifacts: boolean; job_switch: boolean; builder_model: string }>) =>
     req<Settings>("PUT", "/api/settings", s),
+  jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
 
   checkUpdate: () => req<UpdateInfo>("GET", "/api/update"),
   applyUpdate: () => req<UpdateStatus>("POST", "/api/update"),

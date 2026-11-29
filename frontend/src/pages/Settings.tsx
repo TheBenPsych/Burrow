@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
+import { InstalledModel, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 import { StorageCard } from "../components/StorageCard";
+import { TutorialModal } from "../tutorials";
 import { THEMES, getBookText, getTheme, setBookText, setTheme } from "../theme";
 
 export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }: {
@@ -14,7 +15,9 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
   const [msg, setMsg] = useState("");
   const [theme, setThemeState] = useState(getTheme);
   const [book, setBook] = useState(getBookText);
-  useEffect(() => { api.settings().then(setS); }, []);
+  const [models, setModels] = useState<InstalledModel[]>([]);
+  const [tut, setTut] = useState(false);
+  useEffect(() => { api.settings().then(setS); api.models().then(setModels).catch(() => {}); }, []);
   if (!s) return null;
   const save = async (patch: Parameters<typeof api.saveSettings>[0]) => {
     setS(await api.saveSettings(patch)); setMsg("Saved ✓"); setTimeout(() => setMsg(""), 1500);
@@ -103,6 +106,31 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               </ol></div>}
           </div>
           <StorageCard />
+          <div className="card">
+            <h2>Artifacts and building</h2>
+            <label className="toggle">
+              <input type="checkbox" checked={s.artifacts} onChange={(e) => save({ artifacts: e.target.checked })} />
+              Let the AI show pages, diagrams and documents in a side panel, and offer choices as buttons (recommended)</label>
+            <p className="hint">Ask for a web page, app, mockup, diagram, idea board or long document and it appears live next to the chat.
+              Pages run safely shut off from the internet and from the rest of Burrow. Each chat can turn this off in its own settings.{" "}
+              <button className="linkish" onClick={() => setTut(true)}>Show me how it works</button></p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.job_switch} disabled={!s.artifacts} onChange={(e) => save({ job_switch: e.target.checked })} />
+              Switch to a better model for building things, and back afterwards</label>
+            <div className="row wrap" style={{ gap: 12, marginTop: 8 }}>
+              <label className="field" style={{ minWidth: 280 }}><span>Model for building</span>
+                <select value={s.builder_model} disabled={!s.artifacts || !s.job_switch} onChange={(e) => save({ builder_model: e.target.value })}>
+                  <option value="auto">Automatic: the recommended Coding model{s.builder_auto ? ` (${s.builder_auto.name})` : ""}</option>
+                  {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select></label>
+            </div>
+            <p className="hint" style={{ marginBottom: 0 }}>When you ask for a web page, app, diagram or code, Burrow loads this model for the
+              reply (you'll see "Switching to…" at the top), then puts your usual model back once the chat moves on. Only one model is
+              loaded at a time, and the normal memory checks still protect your PC.
+              {s.builder_model === "auto" && !s.builder_auto && <> The recommended Coding model isn't installed yet, so nothing switches.
+                Get it from <b>Recommended setups → Coding &amp; tech help</b>.</>}</p>
+          </div>
+          {tut && <TutorialModal id="artifacts" onClose={() => setTut(false)} />}
           <div className="card">
             <h2>Long chats</h2>
             <label className="toggle">

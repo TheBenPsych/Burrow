@@ -13,6 +13,13 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 6 | Simple LoRA training tab for consistent characters | Planned |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2) | Planned |
 
+## Artifacts and pick lists (v0.5.3)
+Claude-style artifacts: web pages, small apps, mockups, SVG, Mermaid diagrams, Markdown documents and code open live
+in a side panel (sandboxed, no network), with versions, Copy, Download and Open in tab. Pick lists turn options into
+buttons, and HTML idea boards can send a pick back with `burrow.send()`. Optional switch to the recommended Coding
+model for building jobs, and back afterwards. Later: let artifacts show pictures Burrow made (Stage 4), edit an
+artifact's code by hand, and a "together" mode once small builder models are good enough.
+
 ## Faster swaps and Storage page (v0.5.2)
 The first part of Stage 3: the image engine is parked in RAM instead of closed, the next model is preloaded into spare
 RAM, a RAM watchdog lets go of warm models before the PC runs low, and the top bar times every swap. Settings → Storage
@@ -37,9 +44,9 @@ Ben approved a list of 24 improvements on 2026-11-29. They ship in small batches
 | 6 | Director's note | ✅ v0.5.1 |
 | 7 | Import SillyTavern / Chub character cards | ✅ v0.5.1 |
 | 23, 24 | First-run tour and built-in guides for every feature | ✅ v0.5.1 (new guides added with each feature) |
-| 3 | Lore book: notes that are only sent to the AI when their keywords come up (card lore imports into it) | ✅ v0.5.3 |
-| 4 | Chapters inside a project, with recaps | ✅ v0.5.3 |
-| 5 | Group scenes with several characters | ✅ v0.5.3 |
+| 3 | Lore book: notes that are only sent to the AI when their keywords come up (card lore imports into it) | ✅ v0.5.4 |
+| 4 | Chapters inside a project, with recaps | ✅ v0.5.4 |
+| 5 | Group scenes with several characters | ✅ v0.5.4 |
 | 8 | Gallery filtered by character / project, "use these settings again" | Planned |
 | 9 | One-click fixes: repaint an area, upscale, face / hand fix | Planned |
 | 10 | Plain English → anime tag prompt helper | Planned |

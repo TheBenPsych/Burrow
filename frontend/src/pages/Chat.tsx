@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Character, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, exportUrl, streamChat } from "../api";
+import { Artifact, Version, collectVersions, parse } from "../artifacts";
+import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer } from "../components/Composer";
+import { ReplyBody } from "../components/ReplyBody";
+import { TutorialModal, seen } from "../tutorials";
 import { ContextMeter } from "../components/ContextMeter";
 import { DirectorBox, DirectorPill } from "../components/DirectorNote";
 import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
@@ -95,6 +99,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [factsOpen, setFactsOpen] = useState(false);
   const [factsLater, setFactsLater] = useState(false);
   const [words, setWords] = useState(0);
+  const [art, setArt] = useState<{ id: string; index: number | null } | null>(null);
+  const [tut, setTut] = useState(false);
+  const artClosed = useRef(false);
+  const autoKey = useRef("");  // closed by hand during this reply: don't pop it open again
   const abortRef = useRef<(() => void) | undefined>(undefined);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -109,7 +117,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   }, [convId]);
   useEffect(() => {
     setError(""); setLive(null); setDrawer(false); setEditing(null); setThinkNote(false); setCtxInfo(null);
-    setFactsOpen(false); setFactsLater(false); setWords(0);
+    setFactsOpen(false); setFactsLater(false); setWords(0); setArt(null);
     api.conversation(convId).then(setConv).catch((e) => setError(e.message));
     refreshCtx();
   }, [convId, refreshCtx]);
@@ -144,6 +152,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setError("");
     stick.current = true;
     setLive({ content: "", reasoning: "", steps: [] });
+    artClosed.current = false;
+    autoKey.current = "";
     const s = streamChat(c.id, body, (ev) => {
       if (ev.type === "speaker") setLive((l) => l && { ...l, speaker: { name: ev.name, avatar: ev.avatar } });
       else if (ev.type === "user") setConv((x) => x && { ...x, messages: [...(x.messages || []), ev.message] });
@@ -160,6 +170,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       setContId(null);
       refreshCtx();
       onConvsChanged();
+      refreshSys();
     });
   };
 
@@ -178,6 +189,47 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setText("");
     run({ content: t, speaker: nextSpeaker || null });
   };
+
+  const sendText = useCallback((t: string) => {
+    if (streaming || !conv) return;
+    if (!ready) { setError("Load a chat model first (top right)."); return; }
+    run({ content: t, speaker: nextSpeaker || null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streaming, conv, ready, nextSpeaker]);
+
+  // ---------- artifacts: every version in this chat, the open panel, popping it open while the AI writes ----------
+  const allMsgs = conv?.messages;
+  const versions = useMemo(() => {
+    const base = allMsgs || [];
+    const msgs2 = contId && live ? base.map((m) => (m.id === contId ? { ...m, content: m.content + live.content } : m)) : base;
+    return collectVersions(msgs2, live && !contId ? { id: "live", content: live.content } : null);
+  }, [allMsgs, live?.content, contId]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!live?.content || artClosed.current) return;
+    const text = contId ? ((allMsgs || []).find((m) => m.id === contId)?.content ?? "") + live.content : live.content;
+    const arts = parse(text).artifacts;
+    const last = arts[arts.length - 1];
+    if (!last) return;
+    const key = `${arts.length}:${last.id}`;  // a new artifact (or a new version) started: show it
+    if (key !== autoKey.current) { autoKey.current = key; setArt({ id: last.id, index: null }); }
+  }, [live?.content]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!streaming && art && !seen("artifacts")) setTut(true);  // the guide pops up the first time
+  }, [streaming]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const mine = (msgId: string, a: Artifact, occ: number): [Version[], number] => {
+    const list = versions.get(a.id) ?? [];
+    const v = list.filter((x) => x.msgId === msgId)[occ];
+    return [list, v ? list.indexOf(v) : list.length - 1];
+  };
+  const versionOf = (msgId: string) => (a: Artifact, occ: number) => {
+    const [list, i] = mine(msgId, a, occ);
+    return { n: i + 1, total: list.length };
+  };
+  const openArt = (msgId: string) => (a: Artifact, occ: number) => {
+    const [list, i] = mine(msgId, a, occ);
+    setArt({ id: a.id, index: i >= list.length - 1 ? null : i });
+  };
+  const artList = art ? versions.get(art.id) : undefined;
 
   const regenerate = () => { if (ready && !streaming) run({ regenerate: true, speaker: nextSpeaker || null }); };
   // Group scenes: let a character speak without you writing anything.
@@ -281,6 +333,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
         onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
       {drawer && <ChatSettings conv={conv} onSaved={(c) => { setConv({ ...conv, ...c }); onConvsChanged(); refreshCtx(); }} />}
+      {tut && <TutorialModal id="artifacts" onClose={() => setTut(false)} />}
+      <div className={"chat-split" + (artList?.length ? " with-art" : "")}>
       <div className="chat">
         <div className="msgs" ref={scroller}
           onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
@@ -291,6 +345,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             {msgs.map((m, i) => (
               <div key={m.id} style={{ display: "contents" }}>
                 <MessageView m={m} avatar={speakerOf(m)?.avatar} name={speakerOf(m)?.name}
+                  versionOf={versionOf(m.id)} onOpen={openArt(m.id)} openId={art?.id}
+                  onPick={m.id === msgs[msgs.length - 1]?.id && !streaming ? sendText : undefined}
                   versions={versionList(conv.versions?.[msgs[i - 1]?.id ?? ""], m)} onSwitch={switchTo}
                   extra={contId === m.id && live ? live.content : undefined}
                   onContinue={i === msgs.length - 1 && m.role === "assistant" && !streaming ? () => keepGoing(m) : undefined}
@@ -320,7 +376,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 <div className="bubble">
                   {liveWho && <div className="who">{liveWho.name}</div>}
                   {live.reasoning && <details className="think"><summary>{live.thinkEnd ? `Thought for ${thinkSecs}s` : `Thinking… ${thinkSecs}s`}</summary><div>{live.reasoning}</div></details>}
-                  {live.content && <Markdown text={live.content} streaming />}
+                  {live.content && <ReplyBody text={live.content} streaming versionOf={versionOf("live")} onOpen={openArt("live")}
+                    pickable={false} openId={art?.id} />}
                 </div>
               </div>
             )}
@@ -359,15 +416,31 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             </>} />
           <div className="meta">
             <span>{sys?.llm.model_name ?? (sys?.chat_swapped_out ? "Chat model resting while pictures are made (comes back when you send)" : "No model loaded")}</span>
+            {sys?.job_switch && sys.llm.state === "ready" && (
+              <span className="job-note" title="Burrow switched to a better model for building things. It switches back by itself when the chat moves on.">
+                Picked for building{sys.job_switch.back_name ? ` (your usual: ${sys.job_switch.back_name})` : ""}.
+                <button className="linkish" disabled={streaming} onClick={async () => { await api.jobSwitchBack().catch(() => {}); refreshSys(); }}>
+                  Switch back now</button></span>
+            )}
           </div>
         </div>
+      </div>
+      {art && artList && artList.length > 0 && (
+        <ArtifactPanel versions={artList} index={art.index ?? artList.length - 1} streaming={streaming}
+          onIndex={(i) => setArt({ id: art.id, index: i >= artList.length - 1 ? null : i })}
+          onClose={() => { setArt(null); if (streaming) artClosed.current = true; }}
+          onSend={sendText} onHelp={() => setTut(true)} />
+      )}
       </div>
     </>
   );
 }
 
-function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch }: {
+function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
+  versionOf, onOpen, onPick, openId }: {
   m: Message; avatar?: string; name?: string; extra?: string; onContinue?: () => void;
+  versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
+  onPick?: (t: string) => void; openId?: string | null;
   versions?: VersionInfo[] | null; onSwitch?: (vid: string) => void;
   editing: boolean; onEdit: () => void; onCancelEdit: () => void;
   onSaveEdit: (t: string) => void; onRegenerate?: () => void; onDelete?: () => void;
@@ -391,7 +464,8 @@ function MessageView({ m, avatar, name, extra, editing, onEdit, onCancelEdit, on
         ) : isUser ? m.content : (
           <>
             {m.reasoning && <details className="think"><summary>Thought process</summary><div>{m.reasoning}</div></details>}
-            <Markdown text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined} />
+            <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
+              versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId} />
             {m.truncated && onContinue ? (
               <div className="row" style={{ marginTop: 10 }}>
                 <span className="hint">This reply hit the length limit.</span>
@@ -424,10 +498,11 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
   const [saved, setSaved] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState(conv.project_id ?? "");
+  const [arts, setArts] = useState<boolean | null>(typeof conv.settings.artifacts === "boolean" ? (conv.settings.artifacts as boolean) : null);
   useEffect(() => { api.projects().then(setProjects).catch(() => {}); }, []);
   const save = async () => {
     const c = await api.patchConversation(conv.id, {
-      title, system_prompt: system, settings: { ...conv.settings, generation: { temperature: temp, max_tokens: maxTok } },
+      title, system_prompt: system, settings: { ...conv.settings, generation: { temperature: temp, max_tokens: maxTok }, artifacts: arts ?? undefined },
       project_id: projectId,
     });
     onSaved(c); setSaved(true); setTimeout(() => setSaved(false), 1500);
@@ -452,6 +527,12 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
         <label className="field" style={{ width: 200 }}><span>Max reply length (tokens)</span>
           <input type="number" min={16} max={16384} value={maxTok} onChange={(e) => setMaxTok(+e.target.value)} /></label>
       </div>
+      <label className="field" style={{ maxWidth: 420 }}><span>Artifacts and pick lists in this chat</span>
+        <select value={arts === null ? "" : arts ? "on" : "off"} onChange={(e) => setArts(e.target.value === "" ? null : e.target.value === "on")}>
+          <option value="">Same as Settings</option>
+          <option value="on">On: the AI can show pages, diagrams and option buttons</option>
+          <option value="off">Off: plain text only (saves a little memory)</option>
+        </select></label>
       <button className="btn primary" onClick={save}>{saved ? "Saved ✓" : "Save"}</button>
     </div></div>
   );

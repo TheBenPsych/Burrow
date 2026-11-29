@@ -16,7 +16,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, llm, recommend, safetensors_info, storage, updater, warm
+from . import artifacts, civitai, comfy, config, db, downloads, families, fit, gpu, hf, images, jobswitch, llm
+from . import recommend, safetensors_info, storage, updater, warm
 from . import cards, story
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -92,6 +93,7 @@ async def system() -> dict[str, Any]:
         "image": {**comfy.manager.status(), "vram_mb": await comfy.manager.vram_mb(),
                   "jobs_busy": images.manager.busy()},
         **swapper.status(),
+        "job_switch": jobswitch.switch.status(),
         "safety_mb": config.VRAM_SAFETY_MB,
         "ram_floor_mb": config.RAM_FLOOR_MB,
         "disk": {"free": du.free, "total": du.total},
@@ -127,6 +129,9 @@ class SettingsIn(BaseModel):
     auto_swap: bool | None = None
     auto_compact: bool | None = None
     keep_warm: bool | None = None
+    artifacts: bool | None = None
+    job_switch: bool | None = None
+    builder_model: str | None = Field(None, max_length=300)
     default_ctx: int | None = Field(None, ge=512, le=262144)
     generation: dict[str, Any] | None = None
 
@@ -147,9 +152,23 @@ def _settings() -> dict[str, Any]:
         "auto_swap": bool(db.get_setting("auto_swap", True)),
         "auto_compact": bool(db.get_setting("auto_compact", True)),
         "keep_warm": bool(db.get_setting("keep_warm", True)),
+        "artifacts": bool(db.get_setting("artifacts", True)),
+        "job_switch": bool(db.get_setting("job_switch", True)),
+        "builder_model": db.get_setting("builder_model", "auto") or "auto",
+        "builder_auto": _builder_auto(),
         "default_ctx": db.get_setting("default_ctx", 8192),
         "generation": {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})},
     }
+
+
+def _builder_auto() -> dict[str, Any] | None:
+    """What "Automatic" picks as the building model right now (None = no recommended Coding model installed)."""
+    pick = db.get_setting("builder_model", "auto")
+    db_pick = pick if pick and pick != "auto" else None
+    if db_pick:
+        return None
+    m = jobswitch.builder()
+    return {"id": m["id"], "name": m["name"]} if m else None
 
 
 @app.get("/api/settings")
@@ -173,6 +192,14 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("keep_warm", s.keep_warm)
         if not s.keep_warm:
             warm.preloader.cancel(wait=0)
+    if s.artifacts is not None:
+        db.set_setting("artifacts", s.artifacts)
+    if s.job_switch is not None:
+        db.set_setting("job_switch", s.job_switch)
+        if not s.job_switch:
+            jobswitch.switch.forget()
+    if s.builder_model is not None:
+        db.set_setting("builder_model", s.builder_model.strip() or "auto")
     if s.default_ctx is not None:
         db.set_setting("default_ctx", s.default_ctx)
     if s.generation is not None:
@@ -706,6 +733,78 @@ def chat_stats(cid: str) -> dict[str, Any]:
             "words_total": sum(_words(m["content"]) for m in msgs if m["role"] in ("user", "assistant"))}
 
 
+async def _load_for_job(model_id: str, ctx: int, gpu_layers: int | None) -> None:
+    waited = 0.0
+    while images.manager.busy() and waited < 600:  # let the current picture finish first
+        await asyncio.sleep(0.5)
+        waited += 0.5
+    if images.manager.busy():
+        raise llm.LoadError("pictures are still being made.", code="images_busy")
+    await swapper.load_chat(model_id, ctx, gpu_layers, False)  # frees the image engine if it needs the room
+
+
+async def _job_switch(conv: dict[str, Any], text: str, history: list[dict[str, Any]],
+                      status: dict[str, Any]) -> AsyncIterator[str]:
+    """Before a reply: switch to the building model (or back to the usual one) if that's turned on and needed."""
+    plan = jobswitch.switch.plan(conv, text, history, _ai_name(conv))
+    if not plan:
+        return
+
+    def step(text_: str, state: str = "active") -> str:
+        return _sse({"type": "step", "id": "job", "text": text_, "state": state})
+
+    back = db.get_setting("last_model") or {}
+    if swapper.swapped_out:
+        back = swapper.swapped_out
+    ctx = int(status.get("ctx") or back.get("ctx") or db.get_setting("default_ctx", 8192))
+    if plan["do"] == "to":
+        b = plan["model"]
+        yield step(f"Switching to {b['name']} for this job (Settings → Building)")
+        swapper.say(f"Switching to {b['name']}, the better model for building things…")
+        try:
+            await _load_for_job(b["id"], ctx, None)
+            jobswitch.switch.remember({k: back.get(k) for k in ("model_id", "ctx", "gpu_layers")}, b["id"], conv["id"])
+            yield step(f"Using {b['name']} for this job", "done")
+        except llm.LoadError as e:
+            yield step(f"Couldn't switch to {b['name']}: {e} Using your current model instead.", "error")
+            if llm.manager.status()["state"] != "ready" and back.get("model_id"):
+                await swapper.load_chat(back["model_id"], int(back.get("ctx") or ctx), back.get("gpu_layers"), False)
+        finally:
+            swapper.done()
+    else:
+        m = db.get_model(plan.get("model_id") or "")
+        jobswitch.switch.forget()
+        if not m:
+            return
+        yield step(f"Switching back to your usual model {m['name']}")
+        swapper.say(f"Switching back to {m['name']}…")
+        try:
+            await _load_for_job(m["id"], int(plan.get("ctx") or ctx), plan.get("gpu_layers"))
+            yield step(f"Back on {m['name']}", "done")
+        except llm.LoadError as e:
+            yield step(f"Couldn't switch back to {m['name']}: {e}", "error")
+        finally:
+            swapper.done()
+    status.update(llm.manager.status())
+
+
+@app.post("/api/jobswitch/back")
+async def job_switch_back() -> dict[str, Any]:
+    """The "Switch back now" button."""
+    a = jobswitch.switch.active
+    if not a:
+        return {"switched": False}
+    jobswitch.switch.forget()
+    back = a["back"]
+    if back.get("model_id") and db.get_model(back["model_id"]):
+        swapper.say("Switching back to your usual model…")
+        try:
+            await _load_for_job(back["model_id"], int(back.get("ctx") or 8192), back.get("gpu_layers"))
+        finally:
+            swapper.done()
+    return {"switched": True, **llm.manager.status()}
+
+
 @app.post("/api/conversations/{cid}/chat")
 async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     conv = db.get_conversation(cid)
@@ -789,7 +888,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield _sse({"type": "user", "message": user_msg})
             if speaker:
                 yield _sse({"type": "speaker", "id": speaker["id"], "name": speaker["name"], "avatar": speaker["avatar"]})
-            if needs_swap:
+            async for ev in _job_switch(conv, user_msg["content"] if user_msg else "", history, status):
+                yield ev
+            if needs_swap and llm.manager.status()["state"] != "ready":
                 name = (db.get_model((swapper.swapped_out or {}).get("model_id") or "") or {}).get("name", "")
                 yield step("swap", f"Swapping back to your chat model {name}".strip())
                 await swapper.ensure_chat(images_busy=images.manager.busy)

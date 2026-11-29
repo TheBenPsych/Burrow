@@ -19,6 +19,9 @@ backend/burrow/      FastAPI app (Python 3.12)
   recommend.py       recommended setups: loads recommendations.json (bundled, or the newer copy fetched daily from
                      GitHub main), picks the GPU tier, one-click install with fallbacks (see docs/RECOMMENDATIONS.md)
   downloads.py       background downloads with resume
+  artifacts.py       the artifact / pick-list format taught to the model (PROMPT), a parser (mirrored in
+                     frontend/src/artifacts.ts) and the "is this a building job?" guess
+  jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
                      usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)
   markdown_lite.py   tiny Markdown → HTML for the "book page" story export
@@ -63,6 +66,16 @@ Most new types are data only: add a family to `backend/burrow/recipes.json` (def
 files, `text_encoder_loader` single/dual + `clip_type`, optional `model_sampling` node, `guidance_node`, Civitai
 `base_model_names`) and teach `safetensors_info.classify` to recognise its files. Styles go under `styles`.
 Users (or Claude) can also drop override files into `/data/recipes/*.json`.
+
+## Artifacts and pick lists
+The model writes `<artifact id="…" type="html|svg|mermaid|markdown|code" title="…">…</artifact>` and
+`<choices>\n- option\n</choices>`. The parsers are deliberately forgiving (unquoted attributes, `identifier=`, MIME
+types, a ``` fence inside the tag, a missing closing tag, plain ```html pages / ```svg / ```mermaid fences). Same
+`id` again = a new version. HTML and SVG run in an `<iframe sandbox="allow-scripts allow-modals allow-forms">` (no
+same-origin) with a CSP that blocks all network; the only way out is `burrow.send(text)` → `postMessage`, accepted
+only right after a click inside the frame. Mermaid is rendered in the app (`securityLevel: "strict"`, lazy-loaded)
+and shown as SVG in the same sandbox. The stand-in llama-server answers "make … page", "diagram" and "ideas" with
+artifacts, so `test_artifacts.py` and UI previews work without a GPU.
 
 ## Rules
 - Never commit models, `.db` files or anything under `data/` or `models/`.

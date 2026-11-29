@@ -19,6 +19,44 @@ if args.m and "slow" in args.m:
     time.sleep(3)  # a big model that takes a while to load
 
 
+def artifact_reply(last: str, model: str) -> str:
+    """Pretend to be a model that follows Burrow's artifact / pick-list format (for tests and UI previews)."""
+    low = last.lower()
+    who = os.path.basename(model)
+    if "ideas" in low:
+        return ("Here are three directions to choose from. Click one to pick it.\n\n"
+                '<artifact id="story-ideas" type="html" title="Pick a story idea">\n<!doctype html><html><head><style>'
+                "body{font-family:system-ui;margin:0;padding:24px;background:#1d1b19;color:#eee}"
+                ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}"
+                ".c{background:#2a2622;border-radius:14px;padding:16px}.c h3{margin:0 0 6px}"
+                "button{margin-top:10px;background:#e07a3f;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}"
+                "</style></head><body><h2>Which story?</h2><div class=grid>"
+                "<div class=c><h3>The lighthouse</h3><p>A keeper finds a letter from the future.</p>"
+                "<button onclick=\"burrow.send('Let us write The lighthouse')\">Pick this</button></div>"
+                "<div class=c><h3>Fox market</h3><p>A night market run by foxes.</p>"
+                "<button onclick=\"burrow.send('Let us write Fox market')\">Pick this</button></div>"
+                "<div class=c><h3>Last train</h3><p>The final train out of a sinking city.</p>"
+                "<button onclick=\"burrow.send('Let us write Last train')\">Pick this</button></div>"
+                "</div></body></html>\n</artifact>")
+    if "diagram" in low:
+        return ("Here's the flow as a diagram.\n\n<artifact id=\"flow\" type=\"mermaid\" title=\"How Burrow swaps\">\n"
+                "flowchart LR\n  A[You send a message] --> B{Chat model loaded?}\n  B -- yes --> C[Reply]\n"
+                "  B -- no --> D[Load it] --> C\n</artifact>")
+    if any(k in low for k in ("page", "html", "app", "mockup", "header")):
+        color = "#2f6fdf" if "blue" in low else "#e07a3f"
+        return (f"Here's a first version (written by {who}).\n\n"
+                '<artifact id="landing-page" type="html" title="Bakery landing page">\n'
+                "<!doctype html>\n<html><head><title>Bakery</title><style>\n"
+                f"body{{font-family:Georgia,serif;margin:0;background:#fff8ef;color:#3b2a1a}}\n"
+                f"header{{background:{color};color:#fff;padding:48px 24px;text-align:center}}\n"
+                "main{padding:24px;max-width:640px;margin:auto}\nbutton{font-size:18px;padding:10px 18px}\n"
+                "</style></head><body>\n<header><h1>Crumb &amp; Co.</h1><p>Fresh bread every morning</p></header>\n"
+                "<main><p>Clicks: <b id=n>0</b></p><button onclick=\"n.textContent=+n.textContent+1\">Click me</button></main>\n"
+                "</body></html>\n</artifact>\n\nWhat should I change next?\n\n<choices>\n- Make the header blue\n"
+                "- Add a menu section\n- Add opening hours\n</choices>")
+    return ""
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -37,6 +75,8 @@ class H(BaseHTTPRequestHandler):
         last = body["messages"][-1]["content"]
         system = next((m["content"] for m in body["messages"] if m["role"] == "system"), "")
         reply = f"You said: {last}. " + ("(I follow my character.) " if system else "") + "This is a **fake** reply."
+        if "<artifact" in system and not last.startswith("[Continue"):
+            reply = artifact_reply(last, args.m or "") or reply
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
@@ -46,11 +86,12 @@ class H(BaseHTTPRequestHandler):
             reply = ('Sure! ```json {"name": "Brakka", "avatar": "🔨", "description": "A grumpy elf blacksmith.", '
                      '"system_prompt": "You are Brakka, a grumpy elf blacksmith.", "greeting": "What do you want?", '
                      '"look": "elf, male, burly, short black hair, soot-stained leather apron"} ```')
-        words = reply.split(" ")
+        words = [w for w in reply.replace("\n", "\n ").split(" ")]
         limit = body.get("max_tokens") or 10_000
         finish = "length" if len(words) > limit else "stop"
         thinks = (body.get("chat_template_kwargs") or {}).get("enable_thinking", True)
-        chunks = ([{"reasoning_content": "Thinking about it..."}] if thinks else []) + [{"content": w + " "} for w in words[:limit]]
+        chunks = ([{"reasoning_content": "Thinking about it..."}] if thinks else []) + \
+            [{"content": w if w.endswith("\n") else w + " "} for w in words[:limit]]
         for n, d in enumerate(chunks):
             if "please crash" in last and n == 2:
                 print("CUDA error: out of memory (fake)", flush=True)

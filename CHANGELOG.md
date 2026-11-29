@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.5.3] – 2026-11-29 · Lore book, chapters and group scenes
+## [0.5.4] – 2026-11-29 · Lore book, chapters and group scenes
 
 Bigger worlds, longer stories and more than one character at a time. This update takes about 2 to 5 minutes. Your
 chats, projects, characters and models are kept.
@@ -26,6 +26,34 @@ chats, projects, characters and models are kept.
 ### Bug fixes
 - Chat models whose templates refuse two replies in a row from the same side no longer fail when that happens
   (common in group scenes): Burrow joins them into one turn before sending.
+
+## [0.5.3] – 2026-11-29 · Artifacts and pick lists
+
+Ask for a web page, small app, mockup, diagram, idea board or long document and it appears live in a panel beside the
+chat, like Claude's artifacts. The AI can also offer choices as buttons. This update takes about 2 to 5 minutes. Your
+chats, projects and models are kept.
+
+### Additions
+- **Artifacts side panel.** Web pages and apps (HTML with CSS and JavaScript), SVG pictures, Mermaid diagrams, Markdown
+  documents and code open on the right while the AI writes them: first the code fills in, then the real thing appears
+  and you can click around in it. **Preview / Code** switch the view, and **Copy**, **Download** and **Open in tab**
+  are at the top.
+- **Versions.** When you ask for a change, the AI writes a new version and the old ones are kept. The **‹ v2 of 3 ›**
+  arrows flip between them, and each card in the chat says which version it is.
+- **Pick lists.** The AI can end a reply with options as buttons. Click one and it's sent for you, or press
+  **Something else…** to type your own.
+- **Idea boards that talk back.** HTML pages the AI makes (decision pages, comparisons, idea cards) can have their own
+  **Pick this** buttons that send your choice back into the chat.
+- **The right model for the job (optional).** When you ask for a page, app, diagram or code and the recommended Coding
+  model is installed, Burrow switches to it for the reply ("Switching to … for this job"), then puts your usual model
+  back when the chat moves on. **Switch back now** under the message box does it right away. Choose the model, or turn
+  this off, in **Settings → Artifacts and building**.
+- **A new guide**, "Artifacts and pick lists", pops up the first time you get one and lives on the Help page.
+- Each chat can turn artifacts off in its own settings (the sliders button).
+
+### Changes
+- The AI is now told about artifacts and pick lists in every chat (about 300 words, roughly 450 tokens, counted in the
+  memory ring's "instructions" part). Turning the feature off removes them.
 
 ## [0.5.2] – 2026-11-29 · Faster model swaps and a Storage page
 
