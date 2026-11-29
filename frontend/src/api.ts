@@ -233,6 +233,7 @@ export const api = {
 
   context: (cid: string) => req<ContextInfo>("GET", `/api/conversations/${cid}/context`),
   picturesStatus: () => req<{ on: boolean; model: { id: string; name: string } | null }>("GET", "/api/pictures/status"),
+  keepLook: (cid: string, name: string) => req<Character>("POST", `/api/conversations/${cid}/looks/keep`, { name }),
   stopChat: (cid: string) => req<{ ok: boolean }>("POST", `/api/conversations/${cid}/stop`),
   chatPictures: (cid: string) => req<ChatPictures>("GET", `/api/conversations/${cid}/pictures`),
   drawThis: (cid: string, mid: string, prompt = "", index?: number) =>

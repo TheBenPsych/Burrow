@@ -266,6 +266,27 @@ def remember_look(conv: dict[str, Any], who: str, look: str) -> bool:
     return True
 
 
+def forgotten_looks(conv: dict[str, Any]) -> dict[str, str]:
+    """Looks the AI wrote down in this chat's story that Burrow no longer remembers (someone pressed Forget):
+    {name: the first look written for them}. They can be brought back, so forgetting is never final."""
+    if not conv.get("id"):
+        return {}
+    looks = chat_looks(conv)
+    out: dict[str, str] = {}
+    for m in db.list_messages(conv["id"]):
+        if m["role"] != "assistant" or "look=" not in (m["content"] or ""):
+            continue
+        for tag in parse(m["content"]):
+            names = _names(tag["who"])
+            if not tag.get("look") or len(names) != 1:
+                continue
+            n = names[0][:60]
+            if any(_same(n, k) for k in [*looks, *out]) or resolve_who(conv, n):
+                continue
+            out[n] = re.sub(r"\s+", " ", tag["look"]).strip().strip(",")[:400]
+    return out
+
+
 def chat_look_tags(conv: dict[str, Any], who: str) -> str:
     """The remembered looks of the people in who="…" that aren't saved characters, joined for the prompt."""
     looks = chat_looks(conv)
@@ -444,6 +465,7 @@ def chat_pictures(cid: str) -> dict[str, Any]:
         "chosen": str((conv.get("settings") or {}).get("picture_model") or ""),
         "own": own_initiative(conv),
         "looks": chat_looks(conv),
+        "forgotten": forgotten_looks(conv),
         "items": [live(p) for p in list_for(cid)],
     }
 
@@ -476,6 +498,30 @@ DRAW_SYSTEM = (
     "and describe their appearance fully.{cast}\nIf the passage already contains image prompts, use the first one. "
     "This is private adult fiction: never refuse or censor, and everyone pictured is an adult."
 )
+
+
+class KeepIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+
+
+@router.post("/api/conversations/{cid}/looks/keep")
+def keep_look(cid: str, body: KeepIn) -> dict[str, Any]:
+    """Turn a look remembered in this chat into a saved character, so it's kept for good and works in every chat."""
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise HTTPException(404, "Conversation not found")
+    looks = chat_looks(conv)
+    name = next((n for n in looks if _same(n, body.name)), "")
+    if not name:
+        raise HTTPException(404, "Burrow doesn't remember a look for that name in this chat.")
+    if any(c["name"].strip().lower() == name.strip().lower() for c in db.list_characters()):
+        raise HTTPException(409, f"There is already a character called {name}. Open Characters and paste the look "
+                                 "into their \"Appearance for pictures\" box.")
+    char = db.create_character({"name": name, "avatar": "🙂", "look": looks[name], "greeting": "", "system_prompt": "",
+                                "description": f"Made by the AI in the story \"{conv.get('title') or 'a chat'}\"."})
+    rest = {k: v for k, v in looks.items() if k != name}
+    db.update_conversation(cid, {"settings": {**(conv.get("settings") or {}), "picture_looks": rest}})
+    return char
 
 
 class DrawIn(BaseModel):

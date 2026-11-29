@@ -3,6 +3,7 @@ import { Character, ContextInfo, Conversation, Message, Project, SystemInfo, Ver
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer } from "../components/Composer";
+import { ChatLooks } from "../components/ChatLooks";
 import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
 import { ChatPicture, ChatPictures, PENDING } from "../pictures";
 import { TutorialModal, seen } from "../tutorials";
@@ -364,7 +365,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const togglePictures = async () => {
     if (!conv) return;
     if (!pics?.model) { setPicNote(true); return; }
-    const on = !pics.on;
+    // Already on: the button opens its panel (people in this story, picture model). Turning off is a button in there,
+    // so nobody has to switch pictures off and on again just to see the panel.
+    if (pics.on) { setPicNote(!picNote); return; }
+    await setPicturesOn(true);
+  };
+  const setPicturesOn = async (on: boolean) => {
+    if (!conv || !pics) return;
     const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, pictures: on } });
     setConv({ ...conv, ...c, messages: conv.messages });
     setPics({ ...pics, on });
@@ -383,10 +390,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setConv({ ...conv, ...c, messages: conv.messages });
     refreshPics(); refreshCtx();
   };
-  const forgetLook = async (name: string) => {
-    if (!conv || !pics) return;
-    const looks = { ...pics.looks };
-    delete looks[name];
+  const saveLooks = async (looks: Record<string, string>) => {
+    if (!conv) return;
     const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, picture_looks: looks } });
     setConv({ ...conv, ...c, messages: conv.messages });
     refreshPics();
@@ -536,13 +541,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <label className="toggle" style={{ marginTop: 6 }}>
                     <input type="checkbox" checked={pics.own} onChange={(e) => setPicturesOwn(e.target.checked)} />
                     Let the AI add pictures by itself. Untick to get pictures only when you ask (each picture pauses the chat model for a moment, so this keeps a long story quick).</label>
-                  {Object.keys(pics.looks || {}).length > 0 && (
-                    <span style={{ display: "block", marginTop: 6 }}>Looks remembered in this chat (so they stay the same in every picture):{" "}
-                      {Object.entries(pics.looks).map(([name, look]) => (
-                        <button key={name} className="chip" style={{ margin: "2px 4px 2px 0" }} title={`${look}\n\nClick to forget this look.`}
-                          onClick={() => forgetLook(name)}>{name} <IconX className="ico" /></button>
-                      ))}</span>
-                  )}</span>
+                  <button className="btn small" style={{ display: "block", marginTop: 8 }} onClick={() => setPicturesOn(false)}>Turn pictures off in this chat</button>
+                  <ChatLooks convId={conv.id} pics={pics} onSave={saveLooks} onChanged={refreshPics} go={go} /></span>
               ) : (
                 <span>To draw pictures in chat you need an image model first.{" "}
                   <button className="linkish" onClick={() => go("models", "get-image")}>Get one in Image models</button></span>

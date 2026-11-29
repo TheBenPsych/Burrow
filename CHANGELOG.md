@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.6.5] – 2026-11-29 · A character's look can't be lost by one click
+
+In 0.6.4 one click on a name under Pictures threw that person's look away for good. That's fixed, and the panel now
+explains itself. This update takes about 2 to 4 minutes. Your chats, pictures, characters and models are kept.
+
+### Additions
+- **People in this story.** Click **Pictures** under the message box to see everyone the AI made up in this chat,
+  with what they look like written out, and three clear buttons for each person: **Change look**, **Save to
+  Characters** and **Forget**.
+- **Save to Characters.** Keeps that person for good: they appear on the Characters page with their look filled in,
+  and every chat pictures them the same way.
+- **Bring back.** A look you forgot can be brought back, even one forgotten in 0.6.4, because the AI wrote it into
+  the story the first time it pictured that person. Right after pressing Forget the button says **Undo**.
+- **Change look.** Fix a detail (say, the wrong eye colour) and every later picture uses your version.
+
+### Changes
+- **The Pictures button opens its panel.** When Pictures is already on, clicking the button now shows the panel
+  instead of switching pictures off. To switch them off, press **Turn pictures off in this chat** inside the panel.
+- The Pictures guide (Help page) explains how a look is kept, and how to keep someone for good.
+
+### Bug fixes
+- Clicking a person's name no longer deletes their look.
+
 ## [0.6.4] – 2026-11-29 · Characters that stay the same, and replies that always arrive
 
 Fixes from the first real test of stories with pictures. This update takes about 2 to 4 minutes. Your chats, pictures,

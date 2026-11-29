@@ -8,7 +8,7 @@ export type ChatPicture = {
   model_name?: string; width?: number; height?: number;
 };
 export type ChatPictures = {
-  on: boolean; model: { id: string; name: string } | null; models: { id: string; name: string }[]; chosen: string; own: boolean; looks: Record<string, string>;
+  on: boolean; model: { id: string; name: string } | null; models: { id: string; name: string }[]; chosen: string; own: boolean; looks: Record<string, string>; forgotten: Record<string, string>;
   items: ChatPicture[];
 };
 

@@ -243,6 +243,23 @@ def test_overthinking_still_writes_and_new_people_keep_their_look(client):
     assert any(e["type"] == "step" and "thinking ran long" in e["text"] for e in ev)
     info = wait_pics(client, conv["id"], 2)
     assert info["looks"] == {"Maren Voss": "adult woman, copper red braid, freckles"}
+    assert info["forgotten"] == {}
+    # Forgetting a look is never final: it can be brought back from the story, or kept for good as a character.
+    cid = conv["id"]
+    conv = client.get(f"/api/conversations/{cid}").json()
+    client.patch(f"/api/conversations/{cid}", json={"settings": {**conv["settings"], "picture_looks": {}}})
+    info = client.get(f"/api/conversations/{cid}/pictures").json()
+    assert info["looks"] == {} and info["forgotten"] == {"Maren Voss": "adult woman, copper red braid, freckles"}
+    assert client.post(f"/api/conversations/{cid}/looks/keep", json={"name": "Maren Voss"}).status_code == 404
+    client.patch(f"/api/conversations/{cid}", json={"settings": {**conv["settings"], "picture_looks": info["forgotten"]}})
+    char = client.post(f"/api/conversations/{cid}/looks/keep", json={"name": "Maren"}).json()
+    assert char["name"] == "Maren Voss" and "copper red braid" in char["look"]
+    info = client.get(f"/api/conversations/{cid}/pictures").json()
+    assert info["looks"] == {} and info["forgotten"] == {}
+    client.delete(f"/api/characters/{char['id']}")
+    info = client.get(f"/api/conversations/{cid}/pictures").json()
+    client.patch(f"/api/conversations/{cid}", json={"settings": {**conv["settings"], "picture_looks": info["forgotten"]}})
+    conv = client.get(f"/api/conversations/{cid}").json()
     for p in info["items"]:  # both pictures carry her look, also the one that only named her
         assert db.get_image(p["image_ids"][0])["params"]["user_prompt"].startswith("adult woman, copper red braid, freckles, ")
     system = ctxm.compose_system(db.get_conversation(conv["id"]), None)
