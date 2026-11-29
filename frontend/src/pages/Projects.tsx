@@ -4,6 +4,7 @@ import { Composer } from "../components/Composer";
 import { IconChat, IconEdit, IconFolder, IconNote, IconPlus, IconTrash } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { ModelPicker } from "../components/ModelPicker";
+import { RecommendedSetup } from "../components/RecommendedSetup";
 import { pendingFirst } from "./Chat";
 
 const ICONS = ["📁", "📖", "🐉", "🏰", "🌙", "🔥", "⚔️", "🌊", "🌲", "🚀", "🕵️", "💀", "🌸", "👑", "🎭", "✨"];
@@ -69,6 +70,7 @@ export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onM
         </div></div>
       <label className="field"><span>What is it about? (optional, just for you)</span>
         <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <RecommendedSetup defaultProject={icon === "📖" ? "story" : "allround"} />
       <p className="hint">You can add the world's rules, characters and notes on the next screen.</p>
       {err && <div className="notice bad">{err}</div>}
       <div className="row" style={{ marginTop: 8 }}>
@@ -166,6 +168,10 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
           </div>
 
           <aside className="proj-side">
+            <div className="card">
+              <h2>Best models for this</h2>
+              <RecommendedSetup defaultProject="story" />
+            </div>
             <div className="card">
               <h2>Instructions</h2>
               <p className="hint" style={{ marginTop: 0 }}>Rules every chat here follows: genre, tone, point of view, things to always or never do.</p>
