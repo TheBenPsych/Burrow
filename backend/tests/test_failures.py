@@ -339,3 +339,50 @@ def test_github_rate_limit_message(client, monkeypatch):
     monkeypatch.setattr(updater, "transport", httpx.MockTransport(lambda req: httpx.Response(403)))
     r = client.get("/api/update").json()
     assert "slow down" in r["error"] and r["available"] is False
+
+
+# ---------------- chat engine ----------------
+
+def test_unload_while_loading_is_not_an_error(client):
+    import threading
+    from burrow import config
+    write_gguf(config.LLM_DIR / "slow-Q4_K_M.gguf")
+    client.post("/api/models/scan")
+    slow = next(m for m in client.get("/api/models").json() if m["name"].startswith("slow"))
+    out = {}
+    t = threading.Thread(target=lambda: out.setdefault("r", client.post(f"/api/models/{slow['id']}/load",
+                                                                        json={"ctx": 2048})))
+    t.start()
+    for _ in range(50):
+        if client.get("/api/system").json()["llm"]["state"] == "loading":
+            break
+        time.sleep(0.05)
+    assert client.post("/api/models/unload").json()["state"] == "idle"
+    t.join(10)
+    assert out["r"].status_code == 409 and out["r"].json()["code"] == "superseded"
+    st = client.get("/api/system").json()["llm"]
+    assert st["state"] == "idle" and not st["error"]  # unloading on purpose isn't shown as a failure
+    client.delete(f"/api/models/{slow['id']}")
+
+
+def test_engine_crash_mid_reply_is_explained(client):
+    import json as _json
+    model = next(m for m in client.get("/api/models").json() if m["repo"] == "someone/Test-GGUF")
+    assert client.post(f"/api/models/{model['id']}/load", json={"ctx": 2048}).json()["state"] == "ready"
+    conv = client.post("/api/conversations", json={}).json()
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "please crash now"})
+    events = [_json.loads(line[5:]) for line in r.text.splitlines() if line.startswith("data:")]
+    err = events[-1]
+    assert err["type"] == "error" and "ran out of memory" in err["detail"], err
+    assert client.get("/api/system").json()["llm"]["state"] == "error"
+    client.post("/api/models/unload")
+
+
+def test_gpu_hiccup_is_read_again(monkeypatch):
+    from burrow import gpu
+    answers = [{"available": False, "reason": "nvidia-smi failed: timeout"},
+               {"available": True, "total_mb": 24576, "used_mb": 1000, "free_mb": 23576}]
+    monkeypatch.setattr(gpu, "_query", lambda: answers.pop(0))
+    monkeypatch.setattr(gpu, "_cache", (0.0, {"available": True}))
+    assert gpu.status(max_age=0)["available"] is True
+    assert not answers

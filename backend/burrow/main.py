@@ -81,7 +81,7 @@ async def system() -> dict[str, Any]:
     return {
         "app": config.APP_NAME,
         "version": config.VERSION,
-        "gpu": gpu.status(),
+        "gpu": await asyncio.to_thread(gpu.status),  # nvidia-smi can take a moment; keep replies streaming meanwhile
         "llm": llm.manager.status(),
         "image": {**comfy.manager.status(), "vram_mb": await comfy.manager.vram_mb(),
                   "jobs_busy": images.manager.busy()},

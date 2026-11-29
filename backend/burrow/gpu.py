@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import threading
 import time
 from typing import Any
 
 _cache: tuple[float, dict[str, Any]] | None = None
+_lock = threading.Lock()  # one nvidia-smi at a time
 
 
 def _query() -> dict[str, Any]:
@@ -46,12 +48,18 @@ def _query() -> dict[str, Any]:
 def status(max_age: float = 1.5) -> dict[str, Any]:
     """GPU status, cached for a moment so many UI polls don't spam nvidia-smi."""
     global _cache
-    now = time.monotonic()
-    if _cache and now - _cache[0] < max_age:
-        return _cache[1]
-    s = _query()
-    _cache = (now, s)
-    return s
+    with _lock:
+        now = time.monotonic()
+        if _cache and now - _cache[0] < max_age:
+            return _cache[1]
+        s = _query()
+        if not s["available"] and _cache and _cache[1].get("available"):
+            # nvidia-smi sometimes hiccups when the card is very busy. Ask again before deciding the GPU is gone,
+            # because "can't read the GPU" turns off the fit checks.
+            time.sleep(0.3)
+            s = _query()
+        _cache = (time.monotonic(), s)
+        return s
 
 
 def invalidate() -> None:
