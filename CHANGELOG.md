@@ -13,6 +13,7 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 - **Updates no longer fail when Ubuntu's package servers can't be reached over plain http.** Burrow now downloads
   them over https, and it retries (with longer timeouts) for Ubuntu packages, Python packages and the picture engine
   download, so a flaky connection doesn't stop the update.
+- The update's log now also shows in Docker Desktop (Containers → burrow-updater → Logs), not only inside Burrow.
 - If an update failed, **Settings** now shows what went wrong even after you reload the page (for a day), so you can
   send it to Claude.
 
