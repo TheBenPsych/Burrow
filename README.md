@@ -161,7 +161,7 @@ Burrow's **Settings → Civitai API key**.
 | Use a character card from the internet | Characters → **Import card** → pick the .png or .json file |
 | Start the next chapter of a story | In a project chat, click **Next chapter** at the top |
 | Add a place or fact the AI only needs sometimes | Project → Notes → **Add** → fill in **Keywords** |
-| Have several characters in one scene | Click **Group** under the message box, tick the characters, **Start group scene** |
+| Have several characters in one scene | On the start screen click **Group**, click two or more characters under the box, then type how the scene starts. In a chat that's already open: **Group** under the message box, tick the characters, **Start group scene** |
 | Steer where the story goes | Click **Director** under the message box, write a few words, **Save note** |
 | See a web page, app or diagram the AI made | It opens by itself on the right. Click its card in the chat to open it again; **‹ ›** at the top flips between versions |
 | Turn off artifacts or model switching | **Settings → Artifacts and building** (or one chat only: the sliders button at the top of the chat) |

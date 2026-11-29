@@ -766,3 +766,6 @@ a.btn { text-decoration: none; }
 .panel-sec { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
   border-top: 1px solid var(--line); padding-top: 14px; margin: 6px 0 12px; }
 .known-note { margin-top: 6px; }
+/* locked look box: long model names and status lines stay inside the box */
+.look-box .grow { min-width: 0; }
+.look-box .row.wrap > select { flex: 1 1 160px; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
