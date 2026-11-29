@@ -2,6 +2,12 @@
 
 All notable changes to Burrow. Newest first.
 
+## [0.1.1] – 2026-11-29
+
+### Changed
+- Much faster model downloads: big files now download in 8 pieces at once (like a download manager), with
+  automatic retries. Cancelled downloads still resume where they left off.
+
 ## [0.1.0] – 2026-11-29 · Stage 1: chat + model manager
 
 ### Added

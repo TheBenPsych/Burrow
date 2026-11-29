@@ -169,3 +169,40 @@ def test_hub_search_and_download(client, monkeypatch):
 
     assert client.delete(f"/api/models/{job['model_id']}").json()["ok"]
     assert not (config.LLM_DIR / "acme__Story-12B-GGUF").exists()
+
+
+def test_parallel_download_with_ranges(client, monkeypatch):
+    import os
+    import time
+    from burrow import config, downloads, hf
+    payload = os.urandom(10_000)
+    seen_ranges = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path != "/acme/Big-GGUF/resolve/main/big-Q4_K_M.gguf":
+            return httpx.Response(404)
+        rng = req.headers.get("range")
+        if not rng:
+            return httpx.Response(200, content=payload)
+        s, e = rng.removeprefix("bytes=").split("-")
+        s, e = int(s), min(int(e or len(payload) - 1), len(payload) - 1)
+        seen_ranges.append((s, e))
+        return httpx.Response(206, content=payload[s:e + 1],
+                              headers={"Content-Range": f"bytes {s}-{e}/{len(payload)}"})
+
+    monkeypatch.setattr(hf, "transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(downloads, "SEGMENT", 1024)
+    monkeypatch.setattr(downloads, "PARALLEL_MIN", 2048)
+    job = client.post("/api/downloads", json={"repo": "acme/Big-GGUF", "key": "big-Q4_K_M",
+                                              "files": ["big-Q4_K_M.gguf"], "size_bytes": len(payload)}).json()
+    for _ in range(100):
+        j = next(x for x in client.get("/api/downloads").json() if x["id"] == job["id"])
+        if j["state"] not in ("queued", "downloading"):
+            break
+        time.sleep(0.05)
+    assert j["state"] == "done", j
+    dest = config.LLM_DIR / "acme__Big-GGUF" / "big-Q4_K_M.gguf"
+    assert dest.read_bytes() == payload
+    assert not dest.with_name(dest.name + ".part.json").exists()
+    assert len(seen_ranges) == 1 + 10  # probe + 10 pieces
+    client.delete(f"/api/models/{job['model_id']}")
