@@ -89,6 +89,52 @@ export type HfImageFile = { path: string; size_bytes: number; oid: string; kind:
 export type HfImageRepo = { repo: string; gated: boolean; family: string; license: string; diffusers_only: boolean;
   files: HfImageFile[] };
 
+
+// ---------- images (Stage 2) ----------
+export type ImageKind = "checkpoint" | "diffusion_model" | "lora" | "vae" | "text_encoder";
+export type SizePreset = { label: string; width: number; height: number };
+export type ImageDefaults = { steps: number; cfg: number; sampler: string; scheduler: string; clip_skip?: number;
+  guidance?: number; shift?: number; width: number; height: number };
+export type ImageModel = { id: string; kind: ImageKind; repo: string; name: string; files: string[]; size_bytes: number;
+  meta: { family?: string; variant?: string; base_model?: string; trained_words?: string[];
+    preview?: { url: string; adult: boolean } | null; source?: string; helper?: string };
+  family: string; family_label: string; supported: boolean;
+  defaults?: ImageDefaults; presets?: SizePreset[]; missing_helpers?: string[]; helper_labels?: string[];
+  need_mb?: number; min_mb?: number };
+export type ImageOptions = { samplers: string[]; schedulers: string[];
+  families: Record<string, { label: string; negative: boolean; presets: SizePreset[]; defaults: Partial<ImageDefaults> }>;
+  helpers: Record<string, { label: string; size_mb: number; installed: boolean }>;
+  styles: Record<string, ImageStyle> };
+export type LoraPick = { id: string; strength: number; enabled: boolean };
+export type ImageParams = { model_id: string; prompt: string; negative: string; width: number; height: number;
+  batch: number; steps?: number | null; cfg?: number | null; sampler?: string | null; scheduler?: string | null;
+  seed: number; clip_skip?: number | null; guidance?: number | null; shift?: number | null; loras: LoraPick[];
+  init_image?: string | null; denoise?: number | null; style?: string | null; character_ids?: string[];
+  people?: string; tamer?: boolean };
+export type ImageStyle = { label: string; about: string; families: string[]; prefix: string; negative: string;
+  settings: Partial<ImageDefaults>; presets: SizePreset[]; people: string[]; adult_only: boolean; tamer_tag?: string;
+  example?: string; recommended?: { source: string; civitai_model: number; name: string; size_gb: number } };
+export type ModelUpdate = { update: boolean; error?: string; source?: string; version_name?: string; base_model?: string;
+  size_bytes?: number; need_mb?: number; fit?: FitLevel; have_newer?: boolean };
+export type GalleryImage = { id: string; file: string; width: number; height: number; prompt: string; favorite: boolean;
+  created_at: number; params: Record<string, any> };
+export type ImageJob = { id: string; state: "queued" | "preparing" | "running" | "done" | "error" | "cancelled";
+  status: string; model_name: string; step: number; steps: number; images: GalleryImage[]; error: string; code: string;
+  details: any; created_at: number; has_preview: boolean; preview_n?: number; batch: number; params: ImageParams };
+export type CivitaiFile = { id: number; name: string; size_bytes: number; primary: boolean; fp: string; size: string;
+  model_id: string; installed: boolean };
+export type CivitaiVersion = { id: number; name: string; base_model: string; family: string; trained_words: string[];
+  files: CivitaiFile[]; preview: { url: string; adult: boolean } | null };
+export type CivitaiModel = { id: number; name: string; type: "checkpoint" | "lora"; nsfw: boolean; creator: string;
+  downloads: number; likes: number; base_model: string; family: string; preview: { url: string; adult: boolean } | null;
+  tags: string[]; versions: CivitaiVersion[] };
+export type HfImageResult = { repo: string; author: string; name: string; downloads: number; likes: number;
+  updated: string; gated: boolean; family: string; tags: string[] };
+export type HfImageFile = { path: string; size_bytes: number; oid: string; kind: ImageKind; family: string; model_id: string;
+  installed: boolean };
+export type HfImageRepo = { repo: string; gated: boolean; family: string; license: string; diffusers_only: boolean;
+  files: HfImageFile[] };
+
 export class ApiError extends Error {
   constructor(message: string, public code = "", public details: any = null) { super(message); }
 }
