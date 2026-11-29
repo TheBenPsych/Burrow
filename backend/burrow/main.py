@@ -106,6 +106,7 @@ async def system() -> dict[str, Any]:
         "gpu": await asyncio.to_thread(gpu.status),  # nvidia-smi can take a moment; keep replies streaming meanwhile
         "llm": llm.manager.status(),
         "image": {**comfy.manager.status(), "vram_mb": await comfy.manager.vram_mb(),
+                  "ram_mb": warm.rss_mb(comfy.manager.pid()),
                   "jobs_busy": images.manager.busy()},
         **swapper.status(),
         "job_switch": jobswitch.switch.status(),
@@ -1634,7 +1635,7 @@ async def prepare_images(body: PrepareIn) -> dict[str, Any]:
         return out
     if body.model_id:
         m = db.get_model(body.model_id)
-        if m and m["kind"] in ("checkpoint", "diffusion_model") and not comfy.manager.parked:
+        if m and m["kind"] in ("checkpoint", "diffusion_model") and (not comfy.manager.parked or comfy.manager.emptied):
             out["preload"] = warm.preloader.start([images.model_path(m)], f"image model {m['name']}")
     if comfy.manager.running():
         out["engine"] = "running"

@@ -29,7 +29,8 @@ artifact's code by hand, and a "together" mode once small builder models are goo
 
 ## Faster swaps and Storage page (v0.5.2)
 The first part of Stage 3: the image engine is parked in RAM instead of closed, the next model is preloaded into spare
-RAM, a RAM watchdog lets go of warm models before the PC runs low, and the top bar times every swap. Settings → Storage
+RAM, a RAM watchdog lets go of warm models before the PC runs low, and the top bar times every swap. Since v0.6.10 the
+image engine also stays running when the model itself doesn't fit in spare RAM, and big chat models are partly preloaded. Settings → Storage
 shows each location, its drive type, size, free space and a speed test, with steps to move Docker's disk to a faster
 drive. Later: a choice to keep models in a separate Windows folder (slower) if C: fills up, and measured swap times
 over several runs.
