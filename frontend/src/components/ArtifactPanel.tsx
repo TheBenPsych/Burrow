@@ -1,0 +1,162 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TYPE_LABEL, Version, fileName } from "../artifacts";
+import { IconCheck, IconCopy, IconDownload, IconX } from "./icons";
+import { Markdown } from "./Markdown";
+
+/**
+ * Artifacts run in a sandboxed frame: no same-origin (so no access to Burrow's pages, storage or API), and a
+ * Content-Security-Policy with no network at all (no fetch, no CDNs, no online images, no form posts).
+ * The only way out is window.burrow.send("text"), which posts a message to this page; the chat decides what to do.
+ */
+const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; " +
+  "img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
+const SANDBOX = "allow-scripts allow-modals allow-forms";
+const BRIDGE = "<script>(function(){var last=0;window.burrow={send:function(t){var now=Date.now();if(now-last<800)return;last=now;" +
+  "var ua=navigator.userActivation;parent.postMessage({burrow:'send',text:String(t).slice(0,4000)," +
+  "active:ua?ua.isActive:true},'*');}};})();</script>";
+
+export function frameDoc(content: string, kind: "html" | "svg"): string {
+  const head = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">${BRIDGE}`;
+  if (kind === "svg") {
+    return head + "<style>html,body{margin:0;height:100%;display:grid;place-items:center;background:#fff}" +
+      "body>svg{width:min(92vw,960px)!important;max-width:none!important;height:auto!important;max-height:92vh}</style>" + content;
+  }
+  // put our <meta> before the page's own markup: the parser moves it into <head>, so the page can't loosen it
+  return head + content.replace(/^\s*<!doctype[^>]*>/i, "");
+}
+
+function escapeAttr(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+/** A tab of its own: a plain wrapper page (no scripts) holding the same sandboxed frame. */
+export function openInTab(doc: string, title: string) {
+  const html = `<!doctype html><meta charset="utf-8"><title>${escapeAttr(title)}</title>` +
+    `<style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style>` +
+    `<iframe sandbox="${SANDBOX}" srcdoc="${escapeAttr(doc)}"></iframe>`;
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  window.open(url, "_blank", "noopener");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function download(name: string, text: string, type = "text/plain") {
+  const url = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+let mermaidReady: Promise<typeof import("mermaid").default> | null = null;
+let mermaidN = 0;
+async function renderMermaid(code: string): Promise<string> {
+  if (!mermaidReady) {
+    mermaidReady = import("mermaid").then((m) => {
+      m.default.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
+      return m.default;
+    });
+  }
+  const mermaid = await mermaidReady;
+  const { svg } = await mermaid.render(`burrow-mmd-${++mermaidN}`, code);
+  return svg;
+}
+
+export function SandboxFrame({ doc, title, onSend }: { doc: string; title: string; onSend?: (t: string) => void }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (!ref.current || e.source !== ref.current.contentWindow) return;
+      const d = e.data as { burrow?: string; text?: string; active?: boolean };
+      if (d?.burrow === "send" && typeof d.text === "string" && d.text.trim() && d.active !== false) onSend?.(d.text.trim());
+    };
+    window.addEventListener("message", on);
+    return () => window.removeEventListener("message", on);
+  }, [onSend]);
+  return <iframe ref={ref} className="art-frame" title={title} sandbox={SANDBOX} srcDoc={doc} />;
+}
+
+export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHelp, streaming }: {
+  versions: Version[]; index: number; onIndex: (i: number) => void; onClose: () => void;
+  onSend?: (t: string) => void; onHelp: () => void; streaming: boolean;
+}) {
+  const v = versions[Math.min(index, versions.length - 1)];
+  const writing = !v.complete && streaming;
+  const [tab, setTab] = useState<"preview" | "code">("preview");
+  const [copied, setCopied] = useState(false);
+  const [svg, setSvg] = useState<{ src: string; out: string; err: string } | null>(null);
+  const viewable = v.type !== "code";
+  const show = writing || !viewable ? "code" : tab;
+  const codeRef = useRef<HTMLPreElement>(null);
+
+  useEffect(() => {
+    if (v.type !== "mermaid" || writing) return;
+    let gone = false;
+    renderMermaid(v.content).then((out) => { if (!gone) setSvg({ src: v.content, out, err: "" }); })
+      .catch((e) => { if (!gone) setSvg({ src: v.content, out: "", err: String(e?.message ?? e) }); });
+    return () => { gone = true; };
+  }, [v.type, v.content, writing]);
+  useEffect(() => { // follow the code while it's being written
+    if (writing && codeRef.current) codeRef.current.scrollTop = codeRef.current.scrollHeight;
+  }, [v.content, writing]);
+
+  const doc = useMemo(() => {
+    if (v.type === "html") return frameDoc(v.content, "html");
+    if (v.type === "svg") return frameDoc(v.content, "svg");
+    if (v.type === "mermaid" && svg?.src === v.content && svg.out) return frameDoc(svg.out, "svg");
+    return "";
+  }, [v.type, v.content, svg]);
+
+  const copy = () => { navigator.clipboard?.writeText(v.content); setCopied(true); setTimeout(() => setCopied(false), 1200); };
+  const mime = v.type === "html" ? "text/html" : v.type === "svg" ? "image/svg+xml" : v.type === "markdown" ? "text/markdown" : "text/plain";
+
+  return (
+    <aside className="art-panel" aria-label="Artifact">
+      <div className="art-head">
+        <div className="art-title">
+          <strong title={v.title}>{v.title}</strong>
+          <span className="faint small">{TYPE_LABEL[v.type]}{v.type === "code" && v.language ? ` · ${v.language}` : ""}
+            {writing ? " · writing…" : ""}</span>
+        </div>
+        {versions.length > 1 && (
+          <span className="ver-nav" title="Each time the AI changes this, it's saved as a new version">
+            <button className="icon-btn" disabled={index <= 0} onClick={() => onIndex(index - 1)} aria-label="Older version">‹</button>
+            <span>v{v.n} of {versions.length}</span>
+            <button className="icon-btn" disabled={index >= versions.length - 1} onClick={() => onIndex(index + 1)} aria-label="Newer version">›</button>
+          </span>
+        )}
+        <button className="icon-btn" onClick={onHelp} title="How artifacts work" aria-label="How artifacts work">?</button>
+        <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><IconX /></button>
+      </div>
+      <div className="art-bar">
+        {viewable && (
+          <div className="seg">
+            <button className={show === "preview" ? "on" : ""} disabled={writing} onClick={() => setTab("preview")}>Preview</button>
+            <button className={show === "code" ? "on" : ""} onClick={() => setTab("code")}>Code</button>
+          </div>
+        )}
+        <span className="grow" />
+        <button className="btn small ghost" onClick={copy} title="Copy to clipboard">{copied ? <IconCheck /> : <IconCopy />} Copy</button>
+        <button className="btn small ghost" disabled={writing} onClick={() => download(fileName(v), v.content, mime)} title={`Save as ${fileName(v)}`}>
+          <IconDownload /> Download</button>
+        {(v.type === "html" || v.type === "svg" || v.type === "mermaid") && (
+          <button className="btn small ghost" disabled={writing || !doc} onClick={() => openInTab(doc, v.title)} title="Open in a new browser tab">
+            ↗ Open in tab</button>
+        )}
+      </div>
+      <div className="art-body">
+        {show === "code" ? (
+          <pre className="art-code" ref={codeRef}><code>{v.content}</code></pre>
+        ) : v.type === "markdown" ? (
+          <div className="art-doc"><Markdown text={v.content} /></div>
+        ) : v.type === "mermaid" && svg?.err && svg.src === v.content ? (
+          <div className="art-doc"><div className="notice warn">This diagram has a mistake, so it can't be drawn. Ask the AI to fix
+            it, or look at the Code tab.<br /><span className="faint small">{svg.err}</span></div></div>
+        ) : doc ? (
+          <SandboxFrame key={v.msgId + v.n} doc={doc} title={v.title} onSend={streaming ? undefined : onSend} />
+        ) : (
+          <div className="empty"><span className="spinner" /></div>
+        )}
+      </div>
+    </aside>
+  );
+}

@@ -67,6 +67,16 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "artifacts", title: "Artifacts and pick lists", about: "Live web pages, diagrams, documents and choice buttons in chat.", page: "chat", steps: [
+      { icon: "🌐", title: "Ask for something to look at", text: "Ask for a web page, a small app or game, a mockup, a diagram, an SVG picture, a long document, or a page of ideas to choose from. Plain words are fine: \"Make me a web page for my bakery\"." },
+      { icon: "🪟", title: "It appears live beside the chat", text: "A panel opens on the right. You see the code fill in while the AI writes, then the real thing, and you can click around in it. Click the card in the chat to open it again. Preview and Code switch the view." },
+      { icon: "🔁", title: "Change it, flip between versions", text: "Say what to change, like \"make the header blue\". The AI writes a new version and keeps the old ones. The ‹ › arrows at the top of the panel flip between them. Copy, Download and Open in tab are next to them." },
+      { icon: "👆", title: "Pick with one click", text: "Sometimes the AI offers choices as buttons under its reply. Click one and it's sent for you. Idea pages in the panel can have their own Pick this buttons that work the same way. \"Something else…\" lets you type your own." },
+      { icon: "🔄", title: "The right model for the job", text: "If the recommended Coding model is installed, Burrow can switch to it for building jobs and put your usual model back afterwards, with a banner while it swaps. Turn it on or off in Settings → Artifacts and building." },
+      { icon: "🔒", title: "Safe by design", text: "Pages run in a sealed box: no internet, and no way to touch your chats, files or the rest of Burrow. If you don't want any of this in a chat, turn it off in that chat's settings (the sliders button)." },
+    ],
+  },
+  {
     id: "swaps", title: "Fast swaps and storage", about: "How Burrow switches models quickly, and where your files live.", page: "settings", steps: [
       { icon: "🔄", title: "One big model at a time", text: "Chat and picture models take turns on the graphics card, so each can use all of it. The bar at the top shows each swap with a timer." },
       { icon: "⚡", title: "Kept warm in RAM", text: "Burrow keeps the model you're not using in your PC's RAM, so swapping back takes seconds. It always leaves 3 GB free and lets go by itself if RAM gets low." },

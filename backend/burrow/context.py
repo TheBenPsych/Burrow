@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, AsyncIterator, Awaitable, Callable
 
-from . import db
+from . import artifacts, db
 
 COMPACT_AT = 0.80
 KEEP_AFTER = 0.45
@@ -83,7 +83,8 @@ def director_text(conv: dict[str, Any]) -> str:
 
 def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary: str | None = None) -> str:
     parts = [(conv.get("system_prompt") or "").strip(), project_text(project),
-             summary_text(conv.get("summary", "") if summary is None else summary), director_text(conv)]
+             summary_text(conv.get("summary", "") if summary is None else summary), artifacts.prompt_for(conv),
+             director_text(conv)]  # the director's note stays last: it weighs most
     return "\n\n".join(p for p in parts if p)
 
 
@@ -111,7 +112,8 @@ def usage(conv: dict[str, Any], project: dict[str, Any] | None, history: list[di
     reserve = reply_reserve(max_tokens, ctx)
     parts = {
         "instructions": (approx_tokens(conv.get("system_prompt") or "") if (conv.get("system_prompt") or "").strip() else 0)
-        + (approx_tokens(director_text(conv)) if director_text(conv) else 0),
+        + (approx_tokens(director_text(conv)) if director_text(conv) else 0)
+        + (approx_tokens(artifacts.prompt_for(conv)) if artifacts.prompt_for(conv) else 0),
         "project": approx_tokens(project_text(project)) if project_text(project) else 0,
         "summary": approx_tokens(summary_text(summary)) if summary else 0,
     }

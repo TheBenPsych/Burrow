@@ -21,6 +21,9 @@
   facts to your project's notes, upload text files as notes, and export a story as a book page, Markdown or text.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
   Write one from a single sentence ("a grumpy elf blacksmith"), or import character cards from SillyTavern and Chub.
+- 🪟 **Artifacts and pick lists**: ask for a web page, small app, mockup, diagram, idea board or long document and it
+  appears live in a panel beside the chat, with versions, Copy, Download and Open in tab. The AI can also offer choices
+  as buttons you click. Burrow can switch to the recommended Coding model for these jobs and back (optional).
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
 - ❓ **Built-in guides**: a welcome tour, first-time tips, and a Help page (the **?** at the bottom left).
 - 🪄 **Recommended setups**: tell Burrow what you want to do (all-rounder, stories, anime, realistic pictures, coding)
@@ -120,6 +123,8 @@ Burrow's **Settings → Civitai API key**.
 | Make a character from one sentence | Characters → **New character** → type your idea → **Write it for me** → **Save** |
 | Use a character card from the internet | Characters → **Import card** → pick the .png or .json file |
 | Steer where the story goes | Click **Director** under the message box, write a few words, **Save note** |
+| See a web page, app or diagram the AI made | It opens by itself on the right. Click its card in the chat to open it again; **‹ ›** at the top flips between versions |
+| Turn off artifacts or model switching | **Settings → Artifacts and building** (or one chat only: the sliders button at the top of the chat) |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
 | Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks). It rebuilds from the newest version on GitHub |
@@ -131,6 +136,7 @@ Burrow's **Settings → Civitai API key**.
 - **Q4_K_M, Q6_K, Q8_0…**: the same model squeezed to different sizes. Q4_K_M is the usual sweet spot.
 - **Memory (context)**: how much of the conversation the model remembers at once. 8k is a good default; more uses more VRAM.
 - **Summary**: when a chat gets long, the AI reads a short summary of the oldest messages instead of all of them.
+- **Artifact**: something the AI made for you to look at or use as a whole (a web page, app, diagram or document). It shows in the panel on the right.
 - **Project**: a folder of chats that share instructions, characters and notes (great for one story world).
 - **Thinking**: some models "think" before answering. It makes replies better but slower. The **Think** button switches it.
 - **Checkpoint / image model**: the picture "brain" file (SDXL ones are about 6.5 GB).
