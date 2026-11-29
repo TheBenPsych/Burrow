@@ -20,6 +20,35 @@ fetched from GitHub daily, so it's updated without app releases; Claude reviews 
 recommended LoRAs once Stage 4/6 land, and a "together" mode (chat + pictures side by side) once Stage 3 adds GGUF
 image models.
 
+## Ideas list (from v0.5.1)
+Ben approved a list of 24 improvements on 2026-11-29. They ship in small batches:
+
+| # | Idea | Status |
+| --- | --- | --- |
+| 1 | Character cards with a locked look (portrait + model, style, LoRAs, seed) | ✅ v0.5.1 |
+| 2 | One-sentence character maker | ✅ v0.5.1 |
+| 6 | Director's note | ✅ v0.5.1 |
+| 7 | Import SillyTavern / Chub character cards | ✅ v0.5.1 |
+| 23, 24 | First-run tour and built-in guides for every feature | ✅ v0.5.1 (new guides added with each feature) |
+| 3 | Lore book: notes that are only sent to the AI when their keywords come up (card lore imports into it) | Next |
+| 4 | Chapters inside a project | Next |
+| 5 | Group scenes with several characters | Next |
+| 8 | Gallery filtered by character / project, "use these settings again" | Planned |
+| 9 | One-click fixes: repaint an area, upscale, face / hand fix | Planned |
+| 10 | Plain English → anime tag prompt helper | Planned |
+| 11 | "More like this" variations, pose from a photo | Planned |
+| 12 | Saved outfits and expressions per character | Planned |
+| 13 | Image queue with time remaining | Planned |
+| 14 | Read aloud with a voice per character | Planned |
+| 15 | Talk to type | Planned |
+| 16 | Always-on memory bar with "Free memory now" | Planned |
+| 17 | Downloads: pause, resume, queue, disk cleanup | Planned |
+| 18 | Model speed test and favorites | Planned |
+| 19 | One-click backup and restore | Planned |
+| 20 | PIN lock and blur pictures | Planned |
+| 21 | Use Burrow from your phone on home Wi-Fi | Planned |
+| 22 | "Copy for Claude" button for errors | Planned |
+
 ## Story tools (v0.5.0)
 Versions/branching, search (Ctrl+K), pins, AI-suggested story facts for project notes, text-file notes, export
 (book page / Markdown / text) and word count. Next in this area: "Illustrate this scene" with locked character looks
@@ -53,6 +82,4 @@ checking downloaded files against their published checksums.
 - Trainers dislike spaces in model file names: copy or link the base model to a name without spaces.
 
 ## Ideas parked for later
-- Voice: read replies aloud, talk instead of type.
-- Use Burrow from your phone on your home Wi-Fi.
-- Lorebook / world info for long stories.
+- (Voice, phone access and the lorebook moved to the ideas list above.)
