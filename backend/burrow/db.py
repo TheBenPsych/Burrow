@@ -88,6 +88,15 @@ CREATE TABLE IF NOT EXISTS project_notes (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_notes_project ON project_notes(project_id, created_at);
+CREATE TABLE IF NOT EXISTS message_versions (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    anchor TEXT NOT NULL DEFAULT '',
+    messages TEXT NOT NULL,
+    first_at REAL NOT NULL,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_versions_conv ON message_versions(conversation_id, anchor);
 CREATE TABLE IF NOT EXISTS project_characters (
     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
@@ -151,6 +160,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE conversations ADD COLUMN summary TEXT NOT NULL DEFAULT ''")
     if "summary_upto" not in cols:  # id of the last message folded into the summary
         conn.execute("ALTER TABLE conversations ADD COLUMN summary_upto TEXT NOT NULL DEFAULT ''")
+    if "pinned" not in cols:
+        conn.execute("ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+    if "facts_upto" not in cols:  # last message already checked for story facts
+        conn.execute("ALTER TABLE conversations ADD COLUMN facts_upto TEXT NOT NULL DEFAULT ''")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
+    if "pinned" not in cols:
+        conn.execute("ALTER TABLE projects ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
 
 
 def close() -> None:
@@ -235,6 +251,7 @@ def _conv(r: sqlite3.Row | None) -> dict[str, Any] | None:
         return None
     d = dict(r)
     d["settings"] = json.loads(d["settings"] or "{}")
+    d["pinned"] = bool(d.get("pinned"))
     return d
 
 
@@ -273,9 +290,11 @@ def create_conversation(title: str, character_id: str | None, system_prompt: str
 
 def update_conversation(cid: str, data: dict[str, Any]) -> dict[str, Any] | None:
     fields: dict[str, Any] = {}
-    for k in ("title", "system_prompt", "character_id", "project_id", "summary", "summary_upto"):
+    for k in ("title", "system_prompt", "character_id", "project_id", "summary", "summary_upto", "facts_upto"):
         if k in data:
             fields[k] = data[k]
+    if "pinned" in data:
+        fields["pinned"] = int(bool(data["pinned"]))
     if "settings" in data:
         fields["settings"] = json.dumps(data["settings"] or {})
     if fields:
@@ -308,6 +327,7 @@ def _project(conn: sqlite3.Connection, r: sqlite3.Row | None) -> dict[str, Any] 
     if r is None:
         return None
     d = dict(r)
+    d["pinned"] = bool(d.get("pinned"))
     d["character_ids"] = [x[0] for x in conn.execute(
         "SELECT pc.character_id FROM project_characters pc JOIN characters c ON c.id = pc.character_id"
         " WHERE pc.project_id = ? ORDER BY c.created_at", (d["id"],))]
@@ -319,7 +339,7 @@ def _project(conn: sqlite3.Connection, r: sqlite3.Row | None) -> dict[str, Any] 
 
 def list_projects() -> list[dict[str, Any]]:
     with tx() as conn:
-        rows = conn.execute("SELECT * FROM projects ORDER BY updated_at DESC").fetchall()
+        rows = conn.execute("SELECT * FROM projects ORDER BY pinned DESC, updated_at DESC").fetchall()
         return [_project(conn, r) for r in rows]  # type: ignore[misc]
 
 
@@ -354,6 +374,9 @@ def create_project(p: dict[str, Any]) -> dict[str, Any]:
 
 def update_project(pid: str, p: dict[str, Any]) -> dict[str, Any] | None:
     fields = {k: p[k] for k in PROJECT_FIELDS if k in p}
+    if "pinned" in p:  # pinning doesn't count as an edit
+        with tx() as conn:
+            conn.execute("UPDATE projects SET pinned = ? WHERE id = ?", (int(bool(p["pinned"])), pid))
     with tx() as conn:
         if fields:
             fields["updated_at"] = time.time()
@@ -467,6 +490,130 @@ def delete_messages_from(conv_id: str, mid: str) -> None:
             "DELETE FROM messages WHERE conversation_id = ? AND (created_at > ? OR (created_at = ? AND rowid >= ?))",
             (conv_id, target["created_at"], target["created_at"], target["rowid"]),
         )
+
+
+# ---------- other versions of a reply (branching) ----------
+# Regenerating a reply, or editing one of your messages, keeps the old "tail" of the chat (that message and
+# everything after it) as another version. A version is keyed by its anchor: the id of the message just before
+# it ("" = the very start). Switching swaps the current tail with the chosen one, keeping all message ids.
+
+MAX_VERSIONS = 30
+
+
+def archive_tail(conv_id: str, mid: str) -> str | None:
+    """Move message `mid` and everything after it into a saved version. Returns the anchor, or None."""
+    with tx() as conn:
+        msgs = [dict(r) for r in conn.execute(
+            "SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid", (conv_id,))]
+        idx = next((i for i, m in enumerate(msgs) if m["id"] == mid), None)
+        if idx is None:
+            return None
+        anchor = msgs[idx - 1]["id"] if idx > 0 else ""
+        tail = msgs[idx:]
+        _save_version(conn, conv_id, anchor, tail)
+        conn.executemany("DELETE FROM messages WHERE id = ?", [(m["id"],) for m in tail])
+        return anchor
+
+
+def _save_version(conn: sqlite3.Connection, conv_id: str, anchor: str, tail: list[dict[str, Any]]) -> None:
+    if not tail:
+        return
+    conn.execute(
+        "INSERT INTO message_versions (id, conversation_id, anchor, messages, first_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (new_id(), conv_id, anchor, json.dumps(tail), tail[0]["created_at"], time.time()),
+    )
+    old = conn.execute("SELECT id FROM message_versions WHERE conversation_id = ? AND anchor = ? ORDER BY first_at DESC"
+                       " LIMIT -1 OFFSET ?", (conv_id, anchor, MAX_VERSIONS)).fetchall()
+    conn.executemany("DELETE FROM message_versions WHERE id = ?", [(r[0],) for r in old])
+
+
+def list_versions(conv_id: str) -> dict[str, list[dict[str, Any]]]:
+    """{anchor: [{id, first_at, preview}]} for the saved (not shown) versions."""
+    out: dict[str, list[dict[str, Any]]] = {}
+    with tx() as conn:
+        for r in conn.execute("SELECT id, anchor, first_at, messages FROM message_versions WHERE conversation_id = ?"
+                              " ORDER BY first_at", (conv_id,)):
+            first = (json.loads(r["messages"]) or [{}])[0]
+            out.setdefault(r["anchor"], []).append(
+                {"id": r["id"], "first_at": r["first_at"], "preview": (first.get("content") or "")[:80]})
+    return out
+
+
+def switch_version(conv_id: str, vid: str) -> bool:
+    with tx() as conn:
+        v = conn.execute("SELECT * FROM message_versions WHERE id = ? AND conversation_id = ?", (vid, conv_id)).fetchone()
+        if v is None:
+            return False
+        msgs = [dict(r) for r in conn.execute(
+            "SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid", (conv_id,))]
+        anchor = v["anchor"]
+        if anchor:
+            idx = next((i for i, m in enumerate(msgs) if m["id"] == anchor), None)
+            if idx is None:
+                return False
+            tail = msgs[idx + 1:]
+        else:
+            tail = msgs
+        conn.execute("DELETE FROM message_versions WHERE id = ?", (vid,))
+        _save_version(conn, conv_id, anchor, tail)
+        conn.executemany("DELETE FROM messages WHERE id = ?", [(m["id"],) for m in tail])
+        cols = ("id", "conversation_id", "role", "content", "reasoning", "model", "created_at", "truncated")
+        for m in json.loads(v["messages"]):
+            conn.execute(f"INSERT INTO messages ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                         tuple(m.get(c, 0 if c == "truncated" else "") for c in cols))
+        conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (time.time(), conv_id))
+        return True
+
+
+def prune_versions(conv_id: str) -> None:
+    """Forget versions whose anchor message no longer exists (after a real delete)."""
+    with tx() as conn:
+        ids = {r[0] for r in conn.execute("SELECT id FROM messages WHERE conversation_id = ?", (conv_id,))}
+        rows = conn.execute("SELECT id, anchor FROM message_versions WHERE conversation_id = ?", (conv_id,)).fetchall()
+        dead = [(r["id"],) for r in rows if r["anchor"] and r["anchor"] not in ids]
+        if not ids:
+            dead += [(r["id"],) for r in rows if not r["anchor"]]
+        conn.executemany("DELETE FROM message_versions WHERE id = ?", dead)
+
+
+# ---------- search ----------
+
+def search(q: str, limit: int = 40) -> list[dict[str, Any]]:
+    """Chats whose title or messages contain the words (case-insensitive), newest first, with a snippet."""
+    words = [w for w in q.lower().split() if w][:6]
+    if not words:
+        return []
+    out: dict[str, dict[str, Any]] = {}
+    with tx() as conn:
+        conds = " AND ".join("LOWER(m.content) LIKE ? ESCAPE '\\'" for _ in words)
+        args = [f"%{_esc(w)}%" for w in words]
+        for r in conn.execute(
+            f"SELECT m.conversation_id, m.content, m.created_at FROM messages m WHERE {conds}"
+            " ORDER BY m.created_at DESC LIMIT 400", args):
+            cid = r["conversation_id"]
+            if cid not in out:
+                out[cid] = {"conversation_id": cid, "snippet": _snippet(r["content"], words[0]), "at": r["created_at"]}
+        tconds = " AND ".join("LOWER(title) LIKE ? ESCAPE '\\'" for _ in words)
+        for r in conn.execute(f"SELECT id, updated_at FROM conversations WHERE {tconds}", args):
+            out.setdefault(r["id"], {"conversation_id": r["id"], "snippet": "", "at": r["updated_at"]})
+        res = []
+        for hit in sorted(out.values(), key=lambda h: -h["at"])[:limit]:
+            c = conn.execute("SELECT title, project_id, updated_at FROM conversations WHERE id = ?",
+                             (hit["conversation_id"],)).fetchone()
+            if c:
+                res.append({**hit, "title": c["title"], "project_id": c["project_id"], "updated_at": c["updated_at"]})
+        return res
+
+
+def _esc(w: str) -> str:
+    return w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _snippet(text: str, word: str, width: int = 140) -> str:
+    i = text.lower().find(word)
+    start = max(0, i - width // 3)
+    s = text[start:start + width].replace("\n", " ")
+    return ("…" if start else "") + s + ("…" if start + width < len(text) else "")
 
 
 # ---------- settings ----------
