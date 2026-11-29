@@ -10,9 +10,9 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
   and each refresh restarted the update screen's timer before it ever checked on the update. So it never showed
   progress and never reloaded by itself, even after the update had finished. It now checks every 2 seconds no matter
   what, and notices the new version reliably. (If you're ever stuck on that screen in an older version, just reload the page.)
-- **Updates no longer fail when Ubuntu's package servers can't be reached over plain http.** Burrow now downloads
-  them over https, and it retries (with longer timeouts) for Ubuntu packages, Python packages and the picture engine
-  download, so a flaky connection doesn't stop the update.
+- **Updates no longer fail when Ubuntu's main package server can't be reached** (some networks can't reach
+  archive.ubuntu.com). Burrow now uses https, retries with timeouts, and falls back to backup mirrors. Python packages
+  and the picture engine download also retry, so a flaky connection doesn't stop the update.
 - The update's log now also shows in Docker Desktop (Containers → burrow-updater → Logs), not only inside Burrow.
 - If an update failed, **Settings** now shows what went wrong even after you reload the page (for a day), so you can
   send it to Claude.
