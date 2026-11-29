@@ -22,7 +22,7 @@ export function GpuMeter({ sys }: { sys: SystemInfo | null }) {
       </div>
       <div className="legend">
         <span><i className="dot" style={{ background: "var(--accent)" }} />Burrow</span>
-        <span><i className="dot" style={{ background: "#6d5f4c" }} />Other apps</span>
+        <span><i className="dot" style={{ background: "var(--meter-other)" }} />Other apps</span>
         <span style={{ marginLeft: "auto" }}>{g.temp_c ? `${g.temp_c}°C` : ""}</span>
       </div>
     </div>
