@@ -96,6 +96,7 @@ def test_pose_guide_front_and_back_and_fixing_each_person(client):
     assert len(nodes(wf, "LoadImageMask")) == 2  # each person's body-shaped part
     saved = job["images"][0]["params"]
     assert saved["pose"] == "behind" and saved["layout"] == "front1" and "control" not in saved
+    assert "hug from behind" in saved["prompt"]  # the pose says what it is, too
     # the pose and mask pictures made for the job are cleaned up
     assert set((config.COMFY_WORK_DIR / "input").glob("burrow_*.png")) == before
 
@@ -221,3 +222,25 @@ def test_auto_negative_by_who_is_in_it():
     assert "1boy" in auto_negative(["girl", "girl"], False) and "multiple girls" not in auto_negative(["girl", "girl"], False)
     assert auto_negative(["girl"], True) == []  # one girl with someone unnamed: a second person is wanted
     assert auto_negative([], False) == []
+
+
+def test_draws_again_when_someone_is_missing(client, monkeypatch):
+    from burrow import db, images, pose
+    model, p = setup_pair(client)
+    db.set_setting("fix_people", False)
+    db.set_setting("face_fix", False)
+    monkeypatch.setattr(pose, "have_model", lambda: True)
+    counts = iter([1, 1, 2])
+
+    async def count(self, outputs, want):
+        return next(counts)
+    monkeypatch.setattr(images.ImageJobs, "_count_people", count)
+    job = wait_job(client, client.post("/api/images/jobs", json={**p, "seed": -1}).json()["id"])
+    assert job["state"] == "done" and job["people_tries"] == 3 and job["people_found"] == 2
+    assert len(job["images"]) == 1 and job["images"][0]["params"]["seed"] == job["seed"]
+    # a seed you set is yours: no second try
+    counts = iter([1])
+    job = wait_job(client, client.post("/api/images/jobs", json={**p, "seed": 5}).json()["id"])
+    assert job["state"] == "done" and "people_tries" not in job
+    db.set_setting("fix_people", True)
+    db.set_setting("face_fix", True)

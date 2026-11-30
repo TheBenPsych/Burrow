@@ -147,6 +147,14 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
             <p className="hint">Burrow adds words to avoid based on who's in the picture, on top of anything you type. This stops
               extra strangers and two people melting into one. The words are saved with each picture. {s.auto_negative_about}</p>
             <label className="toggle">
+              <input type="checkbox" checked={s.retry_people} onChange={(e) => save({ retry_people: e.target.checked })} />
+              Draw again when someone is missing (recommended)</label>
+            <p className="hint">After a picture of two or three people, Burrow counts the people it really drew. If someone is
+              missing or cut off, it draws again by itself with a new seed (up to two more tries) and keeps the first
+              picture with everybody in it. Not used when you set a seed or make several at once.
+              {s.pose_reader?.ready ? " The body finder is installed." : s.pose_reader?.error ? ` ${s.pose_reader.error}`
+                : " Needs the small body finder (about 335 MB, downloads by itself; until then this is skipped)."}</p>
+            <label className="toggle">
               <input type="checkbox" checked={s.fix_people} onChange={(e) => save({ fix_people: e.target.checked })} />
               Fix each person after drawing (recommended)</label>
             <p className="hint">After a picture with two or three people is drawn, Burrow repaints each person on their own, with

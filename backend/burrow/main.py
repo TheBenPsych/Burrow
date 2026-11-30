@@ -38,6 +38,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     reapply = asyncio.create_task(phone.on_start())
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
+    if (db.get_setting("fix_people", True) or db.get_setting("retry_people", True)) and pictures.image_models():
+        pose.fetch_in_background()  # the body finder for group pictures (once, about 335 MB, CPU only)
     threading.Thread(target=known.warm, name="known-tags", daemon=True).start()  # the character tag list (~1 s)
     yield
     reapply.cancel()
@@ -161,6 +163,7 @@ class SettingsIn(BaseModel):
     fix_people: bool | None = None
     chat_pose: bool | None = None
     auto_negative: bool | None = None
+    retry_people: bool | None = None
     job_switch: bool | None = None
     builder_model: str | None = Field(None, max_length=300)
     default_ctx: int | None = Field(None, ge=512, le=262144)
@@ -190,6 +193,8 @@ def _settings() -> dict[str, Any]:
         "fix_people": bool(db.get_setting("fix_people", True)),
         "chat_pose": bool(db.get_setting("chat_pose", False)),
         "auto_negative": bool(db.get_setting("auto_negative", True)),
+        "retry_people": bool(db.get_setting("retry_people", True)),
+        "pose_reader": pose.status(),
         "auto_negative_about": images.AUTO_NEGATIVE_ABOUT,
         "face_finder": {"ready": faces.have_model(), "error": faces.state.get("error", "")},
         "job_switch": bool(db.get_setting("job_switch", True)),
@@ -247,6 +252,10 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             pose.fetch_in_background()  # finds each body in the finished picture (CPU only, one download)
     if s.chat_pose is not None:
         db.set_setting("chat_pose", s.chat_pose)
+    if s.retry_people is not None:
+        db.set_setting("retry_people", s.retry_people)
+        if s.retry_people:
+            pose.fetch_in_background()
     if s.auto_negative is not None:
         db.set_setting("auto_negative", s.auto_negative)
     if s.job_switch is not None:

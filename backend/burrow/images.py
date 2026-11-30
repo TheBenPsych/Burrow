@@ -452,6 +452,38 @@ class ImageJobs:
                                               lambda: job["id"] in self._cancel)
         if self._cancelled(job) and not outputs:
             return
+        # Everyone there? With two or three people, count the bodies that were really drawn (on the CPU). If someone
+        # is missing or cut off, draw again with a new seed and keep the first picture with everybody in it.
+        want = len(settings.get("regions") or [])
+        if (want >= 2 and plan["batch"] == 1 and int(p.get("seed", -1)) < 0 and outputs
+                and db.get_setting("retry_people", True)):
+            if not pose.have_model():
+                pose.fetch_in_background()
+            else:
+                best, best_n, best_seed = outputs, await self._count_people(outputs, want), seed
+                tries = 1
+                while best_n < want and tries <= PEOPLE_RETRIES and not self._cancelled(job):
+                    tries += 1
+                    seed += 7919
+                    job.update(step=0, status=f"Someone is missing from the picture. Drawing again (try {tries} of "
+                                              f"{PEOPLE_RETRIES + 1})…")
+                    try:
+                        again = await comfy.manager.run(families.build_workflow(
+                            {**settings, "seed": seed, "prefix": f"burrow/{job['id']}-try{tries}"}), progress,
+                                                        lambda: job["id"] in self._cancel)
+                    except comfy.ComfyError:
+                        break
+                    n_again = await self._count_people(again, want) if again else -1
+                    worse = again if n_again <= best_n else best
+                    if n_again > best_n:
+                        best, best_n, best_seed = again, n_again, seed
+                    for o in worse or []:
+                        (config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]).unlink(missing_ok=True)
+                outputs, seed = best, best_seed
+                settings = {**settings, "seed": seed}
+                job.update(people_tries=tries, people_found=best_n)
+                if self._cancelled(job) and not outputs:
+                    return
         job["status"] = "Saving…"
         saved = []
         self._learn_speed(job)
@@ -495,6 +527,16 @@ class ImageJobs:
             saved.append(self._keep(src, plan, settings["prompt"], {**record, "batch_index": i, **extra}))
         job.update(state="done", status="Done", images=saved, seed=seed)
         self.previews.pop(job["id"], None)
+
+    async def _count_people(self, outputs: list[dict[str, Any]], want: int) -> int:
+        """How many people (with a head in the picture) the first drawn picture shows; `want` if it can't tell."""
+        try:
+            o = outputs[0]
+            data = (config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]).read_bytes()
+            found, _, _ = await asyncio.to_thread(pose.detect, data, want + 3)
+            return sum(1 for f in found if sum(1 for pt in f if pt) >= 5 and any(f[i] for i in (0, 14, 15, 16, 17)))
+        except Exception:  # noqa: BLE001 - never lose a picture over the check
+            return want
 
     # ---------- where each person goes ----------
 
@@ -676,6 +718,11 @@ class ImageJobs:
         family = plan["family"]
         tagged = family in ("sdxl", "sd15")
         user_prompt, user_negative = p.get("prompt", ""), p.get("negative", "")
+        preset = pose.PRESETS.get((p.get("pose") or {}).get("preset") or "") if plan.get("control_file") else None
+        if preset and tagged:  # a ready-made pose also says what it is ("hug"), or the bodies only stand close
+            have = {_norm_tag(t) for t in user_prompt.split(",")}
+            more = [t.strip() for t in preset["tags"].split(",") if t.strip() not in have]
+            user_prompt = ", ".join(x for x in (user_prompt.strip().strip(","), *more) if x)
         lora_ids = {lo.get("id") for lo in p.get("loras") or [] if lo.get("enabled", True)}
         people = self._people(p, model["id"]) if (p.get("regions") or len(p.get("character_ids") or []) >= 2) else []
         weight = float(p.get("look_weight") or 1.0)
@@ -908,6 +955,7 @@ def auto_negative(genders: list[str], partner: bool, soft: bool = False) -> list
     elif soft:  # a girly boy: keep a big masculine man from showing up instead of (or next to) him
         out += ["bara", "muscular male", "faceless male"]
     return out
+PEOPLE_RETRIES = 2  # extra tries when someone is missing from a two- or three-person picture
 POSE_STRENGTH = 0.8  # how firmly the pose guide holds the bodies in place
 
 
