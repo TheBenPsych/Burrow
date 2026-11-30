@@ -605,7 +605,8 @@ class ImageJobs:
             order = pose.left_to_right(found)
             bodies = pose.silhouettes([found[i] for i in order], W, H)
             pick, how = list(range(len(people))), "left_to_right"
-            scores = await asyncio.to_thread(_look_scores, img, bodies, people)
+            seen = await asyncio.to_thread(_look_seen, img, bodies)
+            scores = _look_scores_from(seen, bodies, people) if seen is not None else None
             if scores is not None:
                 best = max(permutations(range(len(bodies)), len(people)),
                            key=lambda perm: sum(scores[j][b] for j, b in enumerate(perm)))
@@ -615,6 +616,9 @@ class ImageJobs:
                 from . import tagger
                 tagger.fetch_auto()
             job["who_is_who"] = how
+            if seen is not None:
+                # hair drawn in the wrong style (the scene mixed the two people up): that person is repainted harder
+                job["strong_people"] = [j for j, b in enumerate(pick) if not _hair_fits(seen[b], people[j])]
             return [bodies[b] for b in pick]
         except Exception as e:  # noqa: BLE001 - the picture still gets its face touch-up
             job["who_is_who_error"] = str(e)[:300]
@@ -722,6 +726,7 @@ class ImageJobs:
                 names.append(name)
                 scale = long_side / max(bw, bh)
                 fixes.append({"x": x0, "y": y0, "w": bw, "h": bh, "mask_image": name, "region": i,
+                              "denoise": STRONG_DENOISE if given and i in job.get("strong_people", []) else 0,
                               "draw_w": max(256, round(bw * scale / 64) * 64),
                               "draw_h": max(256, round(bh * scale / 64) * 64)})
             if not fixes:
@@ -954,7 +959,13 @@ class ImageJobs:
         # never avoid something the description asks for ("pov" stays out of the list when you wrote pov)
         asked = {_norm_tag(t) for t in ", ".join([p.get("prompt", ""), *(str(r.get("extra") or "") for r in
                                                                          p.get("regions") or [])]).split(",")}
-        more = [t for t in auto_negative(genders, partner, soft) if t not in have and t not in asked]
+        from . import tagger
+        said = ", ".join([p.get("prompt", ""), *(str(r.get("extra") or "") for r in p.get("regions") or [])])
+        # lettering is wanted in manga or comic panels, and only there
+        words = auto_negative(genders, partner, soft) + ([] if COMIC_RE.search(said) else TEXT_NEGATIVE)
+        if tagger.NUDE_RE.search(said.lower()):
+            words += CENSOR_NEGATIVE
+        more = [t for t in words if t not in have and t not in asked]
         p["_auto_negative"] = more
         return ", ".join([*more, negative.strip().strip(",")] if negative.strip() else more)
 
@@ -1026,7 +1037,8 @@ GROUP_LORA_SCALE = 1.0  # a trained look keeps its full strength in its own part
 # with two or three people (a setting): not one person, not melted together, and nobody cut off by the picture's edge
 GROUP_NEGATIVE = ["solo", "fused bodies", "merged bodies", "extra limbs"]  # Ben's own test words (v0.7.19)
 MALE_NEGATIVE = ["1boy", "male focus", "faceless male", "muscular male"]  # nobody in it is a man
-AUTO_NEGATIVE_ABOUT = ("Two or three people: solo, fused bodies, merged bodies, extra limbs (never a word you asked for). "
+AUTO_NEGATIVE_ABOUT = ("Unless you ask for manga, comic or panels: text, speech bubble. Two or three people: solo, fused bodies, merged bodies, extra limbs "
+                       "(never a word you asked for). Undressed pictures: censored, bar censor, mosaic censoring, light censor, steam censor. "
                        "Fewer than two girls or boys: multiple girls / multiple boys. "
                        "No man in it (and nobody else asked for): 1boy, male focus, faceless male, muscular male. "
                        "One girly boy: bara, muscular male, faceless male.")
@@ -1049,6 +1061,11 @@ def auto_negative(genders: list[str], partner: bool, soft: bool = False) -> list
     elif soft:  # a girly boy: keep a big masculine man from showing up instead of (or next to) him
         out += ["bara", "muscular male", "faceless male"]
     return out
+STRONG_DENOISE = 0.68  # a person whose hair came out in the other one's style is repainted this much (normal 0.5)
+HAIR_SEEN = 0.3  # how sure the picture tagger must be that it sees a hair tag
+TEXT_NEGATIVE = ["text", "speech bubble"]  # scribbled manga lettering
+COMIC_RE = re.compile(r"\b(manga|comic|comics|panels?|4koma|speech bubbles?|dialogue|text|onomatopoeia|doujin\w*)\b", re.I)
+CENSOR_NEGATIVE = ["censored", "bar censor", "mosaic censoring", "light censor", "steam censor"]  # black bars where the description asks for none
 SCENE_TRIES = 4  # two or three people: scenes drawn at once, the one with everybody in it is kept (setting scene_tries)
 LOOK_SKIP = re.compile(r"^(adult|young (adult|woman|man)|woman|man|mature \w+|1girl|1boy|1other|solo)$")
 
@@ -1102,13 +1119,43 @@ def _owners_by_colors(src: Path, boxes: list[list[int]], people: list[dict[str, 
 def _look_scores(img: Any, bodies: list[Any], people: list[dict[str, Any]]) -> list[list[float]] | None:
     """scores[person][body]: how much each body shows what only that person's look has (the tags the people
     share don't help tell them apart). None when the tagger isn't there or can't run right now."""
+    seen = _look_seen(img, bodies)
+    return _look_scores_from(seen, bodies, people) if seen is not None else None
+
+
+def _hair_fits(seen: dict[str, float], person: dict[str, Any]) -> bool:
+    """Does the body show this person's own hair (style and colour)? True when it can't tell."""
+    from . import tagger
+    hair = [t for t in _look_tags(str(person.get("look") or "")) if tagger.HAIR_RE.search(t)]
+    if not hair or not seen:
+        return True
+    return sum(1 for t in hair if seen.get(t, 0.0) >= HAIR_SEEN) * 2 >= len(hair)
+
+
+def _look_scores_from(seen: list[dict[str, float]], bodies: list[Any],
+                      people: list[dict[str, Any]]) -> list[list[float]]:
+    tags = [_look_tags(str(person.get("look") or "")) for person in people]
+    own = [t - set().union(*(o for k, o in enumerate(tags) if k != j)) for j, t in enumerate(tags)]
+    out = []
+    for j, person in enumerate(people):
+        g = person.get("gender") or ""
+        row = []
+        for b in range(len(bodies)):
+            s = sum(seen[b].get(t, 0.0) for t in own[j])
+            if g in ("girl", "boy"):
+                s += 0.5 * seen[b].get(f"1{g}", 0.0)
+            row.append(s)
+        out.append(row)
+    return out
+
+
+def _look_seen(img: Any, bodies: list[Any]) -> list[dict[str, float]] | None:
+    """What the picture tagger sees on each body (tag -> score). None when it isn't there or can't run now."""
     from . import tagger
     if not tagger.have_model():
         return None
     import cv2
     import numpy as np
-    tags = [_look_tags(str(person.get("look") or "")) for person in people]
-    own = [t - set().union(*(o for k, o in enumerate(tags) if k != j)) for j, t in enumerate(tags)]
     H, W = img.shape[:2]
     seen: list[dict[str, float]] = []
     try:
@@ -1124,17 +1171,7 @@ def _look_scores(img: Any, bodies: list[Any], people: list[dict[str, Any]]) -> l
             seen.append({name.replace("_", " "): p for name, p in general})
     except Exception:  # noqa: BLE001 - not enough memory right now: left to right instead
         return None
-    out = []
-    for j, person in enumerate(people):
-        g = person.get("gender") or ""
-        row = []
-        for b in range(len(bodies)):
-            s = sum(seen[b].get(t, 0.0) for t in own[j])
-            if g in ("girl", "boy"):
-                s += 0.5 * seen[b].get(f"1{g}", 0.0)
-            row.append(s)
-        out.append(row)
-    return out
+    return seen
 POSE_STRENGTH = 0.8  # how firmly the pose guide holds the bodies in place
 
 

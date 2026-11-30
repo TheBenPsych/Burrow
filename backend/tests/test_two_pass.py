@@ -94,7 +94,8 @@ def test_best_scene_who_is_who_and_each_person_repainted(client, monkeypatch):
         return next(counts)
     monkeypatch.setattr(images.ImageJobs, "_count_people", count)
     # the tagger sees Ann's colors on the RIGHT body: she is repainted there, even though she was named first
-    monkeypatch.setattr(images, "_look_scores", lambda img, bodies, people: [[0.1, 0.9], [0.8, 0.0]])
+    monkeypatch.setattr(images, "_look_seen", lambda img, b: [{"short black hair": 0.9, "amber eyes": 0.8},
+                                                              {"pink hair": 0.9, "green eyes": 0.8}])
     seen = {}
     real_fix = images.ImageJobs._fix_people
 
@@ -174,3 +175,39 @@ def test_quick_test_skips_the_touch_ups(client, monkeypatch):
         assert nodes(wf, "EmptyLatentImage")[0]["inputs"]["batch_size"] == 1 and not nodes(wf, "LoraLoader")
     finally:
         db.set_setting("quick_test", False)
+
+
+def test_text_censor_words_and_hair_check(client):
+    from burrow import db, images
+    model, lora, p = setup(client)
+    plan = images.manager.plan(p)
+    m = db.get_model(model["id"])
+    _, neg, _, _ = images.manager._prompts(dict(p), plan, m, split=False, scene=True)
+    assert "speech bubble" in neg and "bar censor" not in neg
+    _, neg, _, _ = images.manager._prompts({**p, "prompt": "manga panels, cafe"}, plan, m, split=False, scene=True)
+    assert "speech bubble" not in neg
+    _, neg, _, _ = images.manager._prompts({**p, "prompt": "bed, nude"}, plan, m, split=False, scene=True)
+    assert "bar censor" in neg
+    ann = {"look": "adult, woman, long pink hair, twintails, green eyes"}
+    assert images._hair_fits({"long pink hair": 0.8, "twintails": 0.6}, ann)
+    assert not images._hair_fits({"short hair": 0.9}, ann)
+    assert images._hair_fits({}, ann)  # can't tell: normal repaint
+
+
+def test_wrong_hair_is_repainted_harder(client, monkeypatch):
+    from burrow import faces, images, pose
+    model, lora, p = setup(client)
+    monkeypatch.setattr(faces, "touch_up_boxes", lambda *a, **k: [])
+    monkeypatch.setattr(pose, "have_model", lambda: True)
+    monkeypatch.setattr(pose, "detect", bodies(2))
+    # left body: Ann's colours but Ben's short black hair; right body: Ben
+    monkeypatch.setattr(images, "_look_seen", lambda img, b: [{"green eyes": 0.9, "white dress": 0.9, "1girl": 0.9,
+                                                               "short black hair": 0.8},
+                                                              {"amber eyes": 0.9, "navy apron": 0.8, "1boy": 0.9,
+                                                               "short black hair": 0.8}])
+    job = wait_job(client, client.post("/api/images/jobs", json={**p, "batch": 2}).json()["id"])
+    assert job["state"] == "done", job
+    assert job["strong_people"] == [0]
+    wf = prompts_seen()[-1]
+    strengths = sorted(k["inputs"]["denoise"] for k in nodes(wf, "KSampler"))
+    assert strengths == [0.5, images.STRONG_DENOISE]
