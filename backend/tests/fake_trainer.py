@@ -1,6 +1,6 @@
 """Stand-in for kohya-ss sdxl_train_network.py: prints the same kind of output and writes a tiny LoRA file.
 
-FAKE_TRAIN_DELAY (seconds per step), FAKE_TRAIN_FAIL=oom|crash change what it does.
+FAKE_TRAIN_DELAY (seconds per step), FAKE_TRAIN_FAIL=oom|oom_fast|spill_fast|crash change what it does.
 """
 
 import json
@@ -36,6 +36,8 @@ for i in range(1, steps + 1):
     if (fail == "oom" or (fail == "oom_fast" and "gradient_checkpointing" not in flags)) and i == 3:
         print("torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB", flush=True)
         sys.exit(1)
+    if fail == "spill_fast" and "gradient_checkpointing" not in flags and i >= 2:
+        time.sleep(0.5)  # a full card on Windows: no error, just very slow steps
     left = int((steps - i) * max(delay, 0.01))
     sys.stderr.write(f"\rsteps:  {i * 100 // steps:3d}%|###       | {i}/{steps} [00:01<{left // 60:02d}:{left % 60:02d},  "
                      f"1.50s/it, avr_loss=0.{900 - i % 100:03d}]")

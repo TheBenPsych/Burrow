@@ -72,7 +72,10 @@ OPTIMIZERS = ("AdamW8bit", "AdamW", "Prodigy")
 VRAM_NEED = {1: 10500, 2: 13000, 3: 15500, 4: 18000}
 # Without gradient checkpointing (the "memory saver") each step is about a third faster but needs much more VRAM.
 # Burrow turns it off when the card clearly has room, and turns it back on by itself if the card still runs out.
-VRAM_FAST = {1: 15000, 2: 20500}
+# Windows doesn't say "out of memory" when the card is full: the NVIDIA driver quietly spills into normal RAM and every
+# step gets 20 to 100 times slower. So fast mode needs a wide margin, and a spill seen once turns it off on this PC.
+VRAM_FAST = {1: 16000, 2: 23000}
+SPILL_FACTOR = 3.0  # a step this many times slower than a normal step means the card spilled into RAM
 RAM_MIN_MB = 5000   # below this it doesn't start at all
 SEC_PER_STEP = 2.8  # first guess for an RTX 3090 at batch 2, 1024 px; learned after each run (even a cancelled one)
 PREP_S = 180        # loading the model and studying the pictures before step 1
@@ -202,7 +205,8 @@ def installed() -> bool:
 
 def _speed() -> float:
     try:
-        return float(db.get_setting("train_sec_per_step", SEC_PER_STEP))
+        # a speed learned from a crawling run (before v0.7.17 those were saved too) would make every estimate hours long
+        return min(float(db.get_setting("train_sec_per_step", SEC_PER_STEP)), SPILL_FACTOR * SEC_PER_STEP)
     except (TypeError, ValueError):
         return SEC_PER_STEP
 
@@ -520,7 +524,7 @@ class Trainer:
         g = gpu.status(0)
         if g.get("available"):
             free = g["total_mb"] - g["used_mb"] - config.VRAM_SAFETY_MB
-            st["fast"] = free >= VRAM_FAST.get(st["batch"], 10**9)
+            st["fast"] = free >= VRAM_FAST.get(st["batch"], 10**9) and not db.get_setting("train_no_fast", False)
             while st["batch"] > 1 and free < VRAM_NEED[st["batch"]]:
                 st["batch"] -= 1  # smaller batches need less VRAM (slower, same result)
             if free < VRAM_NEED[st["batch"]]:
@@ -638,6 +642,14 @@ class Trainer:
                                      "responsive. Close other programs (or give Docker more memory) and try again.",
                                      "low_ram")
                 out = run / "out" / f"{s['trigger']}.safetensors"
+                if s.pop("_spill", False) and s["settings"].get("fast"):
+                    s["settings"]["fast"] = False  # the card filled up and slowed to a crawl: again, with the saver
+                    s.pop("_learned", None)
+                    db.set_setting("train_no_fast", True)  # this PC spills: always use the memory saver from now on
+                    log.write("\n== graphics card full in fast mode (steps got very slow), starting again with the "
+                              "memory saver\n\n")
+                    self._say(s, "The graphics card was too full for fast mode, starting again with the memory saver…")
+                    continue
                 if code != 0 and s["settings"].get("fast") and _oom(tail):
                     s["settings"]["fast"] = False  # ran out of VRAM without the memory saver: again, with it
                     s.pop("_learned", None)
@@ -667,6 +679,10 @@ class Trainer:
                 log.write(f"\n== {s['state']}: {s.get('error', '')}\n")
                 log.close()
             s.pop("_ram_stop", None)
+            s.pop("_last_step_at", None)
+            s.pop("_spill", None)
+            if s.get("_learned") and s["_learned"] > SPILL_FACTOR * self.normal_step_s(s["settings"]):
+                s.pop("_learned")  # a crawl (a full card, another program on the GPU) isn't the real speed: don't learn it
             if s.get("_learned"):  # remember the real speed for the next estimate, even if it was cancelled
                 st = s["settings"]
                 db.set_setting("train_sec_per_step",
@@ -721,8 +737,12 @@ class Trainer:
                 elif "phase" in ev and ev["phase"].startswith("Saving"):
                     p["phase"] = ev["phase"]
                 if "step" in ev:
+                    s["_last_step_at"] = time.monotonic()
                     if first_step is None:
                         first_step = (time.monotonic(), ev["step"])
+                    elif self._spilling(s, (time.monotonic() - first_step[0]) / max(ev["step"] - first_step[1], 1),
+                                        ev["step"] - first_step[1]):
+                        return
                     p.update({k: v for k, v in ev.items() if v is not None})
                     p["phase"] = "Training…"
                     hold.take("training", f"Burrow is training {s['name']}'s look (step {ev['step']} of {ev['steps']})")
@@ -731,13 +751,33 @@ class Trainer:
                         p["sec_per_step"] = round(per, 2)
                         s["_learned"] = per
 
+    def normal_step_s(self, st: dict[str, Any]) -> float:
+        """How long one step should take with these settings (the first guess, not a learned speed that may be slow)."""
+        return SEC_PER_STEP * (int(st["batch"]) / 2) * (int(st["resolution"]) / 1024) ** 2
+
+    def _spilling(self, s: dict[str, Any], per_step: float, steps_seen: int) -> bool:
+        """In fast mode, steps far slower than normal mean the card is full and spilling into RAM: stop this run so
+        it can start again with the memory saver. Returns True when it stopped the trainer."""
+        if not s["settings"].get("fast") or steps_seen < 2 or s.get("_spill"):
+            return False
+        if per_step < SPILL_FACTOR * self.normal_step_s(s["settings"]):
+            return False
+        s["_spill"] = True
+        if self.proc and self.proc.returncode is None:
+            _kill(self.proc, signal.SIGTERM)
+        return True
+
     async def _watch(self, s: dict[str, Any]) -> None:
-        """Never freeze the PC: stop the trainer if free RAM drops below the safety floor."""
+        """Never freeze the PC: stop the trainer if free RAM drops below the safety floor. In fast mode, also stop it
+        if a step takes far too long (the card spilled into RAM), so it can start again with the memory saver."""
         while True:
             await asyncio.sleep(WATCH_EVERY)
             if not warm.ram_ok() and self.proc and self.proc.returncode is None:
                 s["_ram_stop"] = True
                 _kill(self.proc, signal.SIGTERM)
+                return
+            last = s.get("_last_step_at")
+            if last and self._spilling(s, time.monotonic() - last, 2):
                 return
 
     def _finish(self, s: dict[str, Any], c: dict[str, Any], model: dict[str, Any], out: Path) -> None:
