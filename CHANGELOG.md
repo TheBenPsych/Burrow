@@ -3,6 +3,23 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.23] – 2026-11-30 · Two people, drawn the way comic makers do it
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Pictures of two or three people are drawn in two steps.** First Burrow draws 4 versions of the scene with
+  nobody's trained look in it, and keeps the one with everybody in it. Then it redraws each person on their own with
+  only their own look and trained look, and touches up each face. The other 3 versions are kept, hidden.
+- **Burrow tells people apart by their colours.** It reads each person in the picture (hair, eyes, clothes) and
+  matches them to the right character, so a face is never redrawn as the wrong person when they swap sides.
+- A switch for it in Settings → Pictures in chat ("Draw two or three people in two steps", on by default).
+
+### Changes
+- The automatic "things to avoid" for group pictures is shorter (solo, fused bodies, merged bodies, extra limbs).
+- The chat AI is told to describe what people do together with real picture words (hug, holding hands…).
+- The left/right parts of the picture are no longer used for two or three people while the two-step switch is on.
+
 ## [0.7.22] – 2026-11-30 · A simpler Images page
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

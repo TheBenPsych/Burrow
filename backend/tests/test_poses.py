@@ -19,7 +19,10 @@ def client():
     write_safetensors(config.IMAGE_DIR / "checkpoints" / "poses-janku-test.safetensors", SDXL)
     with TestClient(main.app) as c:
         c.post("/api/image-models/scan")
+        from burrow import db as _db
+        _db.set_setting("people_two_pass", False)  # the older one-drawing way (test_two_pass.py covers the new one)
         yield c
+        _db.set_setting("people_two_pass", True)
         c.post("/api/images/stop-engine")
 
 
@@ -204,10 +207,10 @@ def test_group_avoid_words_and_someone_elses_trained_look(client):
     p2 = {**p, "character_ids": [p["character_ids"][0], zed["id"]]}
     _, _, regions, shared = images.manager._prompts(p2, images.manager.plan(p2), db.get_model(model["id"]))
     assert shared == [] and regions[1]["loras"] == [{"file": "zed_burrow.safetensors", "strength": 0.8}]
-    # nobody cut off by the edge, unless that's what was asked for
-    assert "out of frame" in negative and "pov" in negative
-    _, asked, _, _ = images.manager._prompts({**p2, "prompt": "cafe, pov"}, images.manager.plan(p2), db.get_model(model["id"]))
-    assert "pov" not in asked.split(", ") and "cropped" in asked
+    # the short list only (v0.7.23): long lists of avoid words changed the style
+    assert "out of frame" not in negative and "pov" not in negative
+    _, asked, _, _ = images.manager._prompts({**p2, "prompt": "cafe, solo"}, images.manager.plan(p2), db.get_model(model["id"]))
+    assert "solo" not in asked.split(", ") and "fused bodies" in asked
     db.set_setting("auto_negative", False)
     _, negative, _, _ = images.manager._prompts(p2, images.manager.plan(p2), db.get_model(model["id"]))
     assert "fused" not in negative
@@ -222,30 +225,6 @@ def test_auto_negative_by_who_is_in_it():
     assert "1boy" in auto_negative(["girl", "girl"], False) and "multiple girls" not in auto_negative(["girl", "girl"], False)
     assert auto_negative(["girl"], True) == []  # one girl with someone unnamed: a second person is wanted
     assert auto_negative([], False) == []
-
-
-def test_draws_again_when_someone_is_missing(client, monkeypatch):
-    from burrow import db, images, pose
-    model, p = setup_pair(client)
-    db.set_setting("fix_people", False)
-    db.set_setting("face_fix", False)
-    db.set_setting("retry_people", True)  # off by default since v0.7.22
-    monkeypatch.setattr(pose, "have_model", lambda: True)
-    counts = iter([1, 1, 2])
-
-    async def count(self, outputs, want):
-        return next(counts)
-    monkeypatch.setattr(images.ImageJobs, "_count_people", count)
-    job = wait_job(client, client.post("/api/images/jobs", json={**p, "seed": -1}).json()["id"])
-    assert job["state"] == "done" and job["people_tries"] == 3 and job["people_found"] == 2
-    assert len(job["images"]) == 1 and job["images"][0]["params"]["seed"] == job["seed"]
-    # a seed you set is yours: no second try
-    counts = iter([1])
-    job = wait_job(client, client.post("/api/images/jobs", json={**p, "seed": 5}).json()["id"])
-    assert job["state"] == "done" and "people_tries" not in job
-    db.set_setting("retry_people", False)
-    db.set_setting("fix_people", True)
-    db.set_setting("face_fix", True)
 
 
 def test_add_words_switch_off_uses_only_your_words(client):

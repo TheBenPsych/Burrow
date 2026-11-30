@@ -11,6 +11,7 @@ import shutil
 import struct
 import time
 import uuid
+from itertools import permutations
 from pathlib import Path
 from typing import Any
 
@@ -260,6 +261,9 @@ class ImageJobs:
         w = _snap(int(p.get("width") or d["width"]))
         h = _snap(int(p.get("height") or d["height"]))
         batch = max(1, min(int(p.get("batch") or 1), 8))
+        tries = 0
+        if batch == 1 and self.two_pass(p, family):  # two or three people: draw a few scenes, keep the best one
+            tries = batch = max(1, min(int(db.get_setting("scene_tries", SCENE_TRIES) or SCENE_TRIES), 8))
         control_file = ""
         if p.get("pose") and family == "sdxl" and not p.get("init_image"):  # the optional pose guide (ControlNet)
             key = pose_helper(model)
@@ -273,7 +277,8 @@ class ImageJobs:
             lora_bytes += helper["size_bytes"]  # it sits in VRAM next to the model, so the fit check counts it
         est = families.estimate_mb(family, model["size_bytes"], te_bytes, lora_bytes, w, h, batch)
         return {"model": model, "family": family, "loras": loras, "te_files": te_files, "vae_file": vae_file,
-                "width": w, "height": h, "batch": batch, "defaults": d, "control_file": control_file, **est}
+                "width": w, "height": h, "batch": batch, "defaults": d, "control_file": control_file,
+                "tries": tries if tries > 1 else 0, **est}
 
     # ---------- queue ----------
 
@@ -382,7 +387,20 @@ class ImageJobs:
         if seed < 0:
             seed = random.randint(0, 2**48)
         init_image = p.get("init_image") or None
-        prompt, negative, regions, loras = self._prompts(p, plan, model)
+        people: list[dict[str, Any]] = []
+        if self.two_pass(p, plan["family"]):
+            # the way people who make AI comics do it: 1) draw the whole scene with no one's trained look in it (a
+            # trained look pulls EVERY face towards that person), 2) then repaint each person on their own with only
+            # their own look and trained look. `people` are those per-person parts, used only in step 2.
+            _, _, people, shared = self._prompts(p, plan, model, force_split=True)
+            if len(people) < 2:
+                people = []
+        if people:
+            prompt, negative, _, _ = self._prompts(p, plan, model, split=False, scene=True)
+            loras = shared
+            regions: list[dict[str, Any]] = []
+        else:
+            prompt, negative, regions, loras = self._prompts(p, plan, model)
         job["left_out_loras"] = p.pop("_left_out_loras", [])
         job["auto_negative"] = p.pop("_auto_negative", [])
         temp: list[str] = []  # pose and mask pictures made for this job, removed when it ends
@@ -394,7 +412,7 @@ class ImageJobs:
             regions = [{k: v for k, v in r.items() if k != "mask_image"} for r in regions]
         try:
             await self._draw(job, p, plan, model, label, seed, init_image, prompt, negative, regions, loras, masks,
-                             control, front)
+                             control, front, people)
         finally:
             for name in temp:
                 (config.COMFY_WORK_DIR / "input" / name).unlink(missing_ok=True)
@@ -402,7 +420,7 @@ class ImageJobs:
     async def _draw(self, job: dict[str, Any], p: dict[str, Any], plan: dict[str, Any], model: dict[str, Any],
                     label: str, seed: int, init_image: str | None, prompt: str, negative: str,
                     regions: list[dict[str, Any]], loras: list[dict[str, Any]], masks: list[Any], control: Any,
-                    front: int) -> None:
+                    front: int, people: list[dict[str, Any]] | None = None) -> None:
         d = plan["defaults"]
         settings = {
             "family": plan["family"], "variant": (model.get("meta") or {}).get("variant", ""),
@@ -423,8 +441,9 @@ class ImageJobs:
         workflow = families.build_workflow(settings)
         flat: dict[str, Any] | None = None
         if regions or control:  # if the engine refuses the split drawing, draw it the plain way rather than not at all
-            f_prompt, f_negative, _, _ = self._prompts(p, plan, model, split=False)
-            flat = {**settings, "prompt": f_prompt, "negative": f_negative, "regions": [], "loras": plan["loras"],
+            f_prompt, f_negative, _, _ = self._prompts(p, plan, model, split=False, scene=bool(people))
+            flat = {**settings, "prompt": f_prompt, "negative": f_negative, "regions": [],
+                    "loras": loras if people else plan["loras"],
                     "control": None}
 
         def progress(ev: dict[str, Any]) -> None:
@@ -452,45 +471,26 @@ class ImageJobs:
                                               lambda: job["id"] in self._cancel)
         if self._cancelled(job) and not outputs:
             return
-        # Everyone there? With two or three people, count the bodies that were really drawn (on the CPU). If someone
-        # is missing or cut off, draw again with a new seed and keep the first picture with everybody in it.
-        want = len(settings.get("regions") or [])
-        if (want >= 2 and plan["batch"] == 1 and int(p.get("seed", -1)) < 0 and outputs
-                and db.get_setting("retry_people", False)):
-            if not pose.have_model():
-                pose.fetch_in_background()
-            else:
-                best, best_n, best_seed = outputs, await self._count_people(outputs, want), seed
-                tries = 1
-                while best_n < want and tries <= PEOPLE_RETRIES and not self._cancelled(job):
-                    tries += 1
-                    seed += 7919
-                    job.update(step=0, status=f"Someone is missing from the picture. Drawing again (try {tries} of "
-                                              f"{PEOPLE_RETRIES + 1})…")
-                    try:
-                        again = await comfy.manager.run(families.build_workflow(
-                            {**settings, "seed": seed, "prefix": f"burrow/{job['id']}-try{tries}"}), progress,
-                                                        lambda: job["id"] in self._cancel)
-                    except comfy.ComfyError:
-                        break
-                    n_again = await self._count_people(again, want) if again else -1
-                    worse = again if n_again <= best_n else best
-                    if n_again > best_n:
-                        best, best_n, best_seed = again, n_again, seed
-                    for o in worse or []:
-                        (config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]).unlink(missing_ok=True)
-                outputs, seed = best, best_seed
-                settings = {**settings, "seed": seed}
-                job.update(people_tries=tries, people_found=best_n)
-                if self._cancelled(job) and not outputs:
-                    return
+        others: list[dict[str, Any]] = []
+        if people and outputs:
+            # several scenes were drawn at once: keep the one with the right number of people in it
+            if plan.get("tries") and len(outputs) > 1:
+                job["status"] = f"Picking the best of {len(outputs)} drawings…"
+                best = await self._pick_scene(job, outputs, len(people))
+                others = [o for i, o in enumerate(outputs) if i != best]
+                outputs = [outputs[best]]
+                job["scene_picked"] = best
+            settings = {**settings, "regions": people}  # from here on each person is repainted with their own look
+        if self._cancelled(job) and not outputs:
+            return
         job["status"] = "Saving…"
         saved = []
         self._learn_speed(job)
         self.last_model_id = model["id"]
         record = {k: v for k, v in settings.items()
                   if k not in ("prefix", "text_encoders", "model_file", "vae_file", "regions", "control")}
-        record.update(model_id=model["id"], model_name=label, user_prompt=p.get("prompt", ""),
+        record.update(model_id=model["id"], model_name=label, two_pass=bool(people), scene_tries=plan.get("tries") or 0,
+                      people_found=job.get("people_found"), people_split_how="two_pass" if people else "", user_prompt=p.get("prompt", ""),
                       user_negative=p.get("negative", ""), style=p.get("style") or "",
                       character_ids=p.get("character_ids") or [], people=p.get("people", ""),
                       tamer=bool(p.get("tamer")), layout=p.get("layout") or "", auto_negative=job.get("auto_negative", []),
@@ -499,22 +499,36 @@ class ImageJobs:
                       people_split=[r["name"] for r in settings.get("regions") or []], loras=[
             {"id": item.get("id"), "name": lo["name"], "strength": lo["strength"]}
             for item, lo in zip([i for i in (p.get("loras") or []) if i.get("enabled", True)], plan["loras"])])
+        def src_of(o: dict[str, Any]) -> Path:
+            return config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
+
         fix_faces = not init_image and bool(p.get("face_fix", db.get_setting("face_fix", True)))
         fix_people = (not init_image and len(settings.get("regions") or []) >= 2
-                      and bool(p.get("fix_people") if p.get("fix_people") is not None
-                               else db.get_setting("fix_people", False)))
+                      and (bool(people) or bool(p.get("fix_people") if p.get("fix_people") is not None
+                                                else db.get_setting("fix_people", False))))
         for i, o in enumerate(outputs):
             src = config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
             if not src.exists():
                 continue
             extra: dict[str, Any] = {}
             first_src = src
-            bodies = await self._fix_people(job, settings, src, i, masks, front) \
-                if fix_people and not self._cancelled(job) else None
+            face_settings, face_masks = ({**settings, "match_faces": True} if people else settings), masks
+            found = None
+            if people and not self._cancelled(job):
+                found = await self._who_is_who(job, src, people)  # each person's body, matched by their colors
+                if found:
+                    face_masks = found
+                    face_settings = {**settings, "layout_masks": True}  # faces go to the body they're on
+            if people:  # repaint each person only when everyone was found (a guessed area could add a stranger)
+                bodies = await self._fix_people(job, settings, src, i, found, front, given=True) \
+                    if found and not self._cancelled(job) else None
+            else:
+                bodies = await self._fix_people(job, settings, src, i, masks, front) \
+                    if fix_people and not self._cancelled(job) else None
             if bodies:
                 src = bodies[0]
                 extra["people_fixed"] = bodies[1]
-            better = await self._touch_up(job, settings, src, i, masks) \
+            better = await self._touch_up(job, face_settings, src, i, face_masks) \
                 if fix_faces and not self._cancelled(job) else None
             if better:
                 if src != first_src:
@@ -524,19 +538,85 @@ class ImageJobs:
             if src != first_src:  # keep the first drawing too (hidden from the gallery), to compare or undo
                 first = self._keep(first_src, plan, settings["prompt"], {**record, "batch_index": i, "superseded": True})
                 extra["before_touchup"] = first["id"]
-            saved.append(self._keep(src, plan, settings["prompt"], {**record, "batch_index": i, **extra}))
+            if others:  # the other scenes stay (hidden), in case you'd rather have one of them
+                extra["other_tries"] = [self._keep(src_of(o), plan, settings["prompt"],
+                                                   {**record, "batch_index": k + 1, "superseded": True})["id"]
+                                        for k, o in enumerate(others) if src_of(o).exists()]
+                others = []
+            saved.append(self._keep(src, plan, settings["prompt"],
+                                    {**record, "batch_index": job.get("scene_picked", i), **extra}))
         job.update(state="done", status="Done", images=saved, seed=seed)
         self.previews.pop(job["id"], None)
 
-    async def _count_people(self, outputs: list[dict[str, Any]], want: int) -> int:
-        """How many people (with a head in the picture) the first drawn picture shows; `want` if it can't tell."""
+    @staticmethod
+    def two_pass(p: dict[str, Any], family: str) -> bool:
+        """Two or three people on a tag model (SDXL / SD 1.5), drawn from nothing: scene first, then each person."""
+        ids = p.get("character_ids") or []
+        n = len(p.get("regions") or []) or (len(ids) if len(ids) >= 2 else 0)
+        return (family in ("sdxl", "sd15") and not p.get("init_image") and 2 <= n <= MAX_PEOPLE
+                and db.get_setting("people_two_pass", True) is not False)
+
+    async def _count_people(self, outputs: list[dict[str, Any]], want: int, index: int = 0) -> int:
+        """How many people (with a head in the picture) a drawn picture shows; `want` if it can't tell."""
         try:
-            o = outputs[0]
+            o = outputs[index]
             data = (config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]).read_bytes()
             found, _, _ = await asyncio.to_thread(pose.detect, data, want + 3)
-            return sum(1 for f in found if sum(1 for pt in f if pt) >= 5 and any(f[i] for i in (0, 14, 15, 16, 17)))
+            return len(_whole(found))
         except Exception:  # noqa: BLE001 - never lose a picture over the check
             return want
+
+    async def _pick_scene(self, job: dict[str, Any], outputs: list[dict[str, Any]], want: int) -> int:
+        """Which of several drawn scenes to keep: the first with exactly the right number of people, else the
+        closest. Counted on the CPU; without the body finder (still downloading) the first one is kept."""
+        if not pose.have_model():
+            pose.fetch_in_background()
+            return 0
+        counts = [await self._count_people(outputs, want, i) for i in range(len(outputs))]
+        best = min(range(len(outputs)), key=lambda i: (abs(counts[i] - want), counts[i] < want, i))
+        job.update(people_counts=counts, people_found=counts[best])
+        return best
+
+    async def _who_is_who(self, job: dict[str, Any], src: Path, people: list[dict[str, Any]]) -> list[Any] | None:
+        """Each person's body in the finished scene, in the same order as `people`, or None if not everyone was
+        found. Bodies are found on the CPU (DWPose). Who is who is decided by looking: each body is read by the
+        picture tagger (WD, CPU) and matched to the look whose own colors and features it shows most (hair, eyes,
+        clothes), so a face is never repainted as the wrong person when they swapped sides. Without the tagger,
+        left to right. Never raises."""
+        try:
+            if not pose.have_model():
+                pose.fetch_in_background()
+                return None
+            import cv2
+            import numpy as np
+            data = src.read_bytes()
+            img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+            if img is None:
+                return None
+            H, W = img.shape[:2]
+            found, _, _ = await asyncio.to_thread(pose.detect, data, len(people) + 3)
+            found = _whole(found)
+            job["bodies_found"] = len(found)
+            if len(found) < len(people):
+                return None  # someone is missing: repainting a guessed area could add a stranger
+            found = sorted(found, key=pose._size, reverse=True)[:len(people)]  # the biggest, not someone far away
+            order = pose.left_to_right(found)
+            bodies = pose.silhouettes([found[i] for i in order], W, H)
+            pick, how = list(range(len(people))), "left_to_right"
+            scores = await asyncio.to_thread(_look_scores, img, bodies, people)
+            if scores is not None:
+                best = max(permutations(range(len(bodies)), len(people)),
+                           key=lambda perm: sum(scores[j][b] for j, b in enumerate(perm)))
+                if sum(scores[j][b] for j, b in enumerate(best)) > 0:
+                    pick, how = list(best), "colors"
+            else:
+                from . import tagger
+                tagger.fetch_auto()
+            job["who_is_who"] = how
+            return [bodies[b] for b in pick]
+        except Exception as e:  # noqa: BLE001 - the picture still gets its face touch-up
+            job["who_is_who_error"] = str(e)[:300]
+            return None
 
     # ---------- where each person goes ----------
 
@@ -590,7 +670,7 @@ class ImageJobs:
         return regions, pose.rect_masks([(int(r["x"]), 0, int(r["w"]), h) for r in regions], w, h), control, -1
 
     async def _fix_people(self, job: dict[str, Any], settings: dict[str, Any], src: Path, n: int, masks: list[Any],
-                          front: int) -> tuple[Path, int] | None:
+                          front: int, given: bool = False) -> tuple[Path, int] | None:
         """"Fix each person": after the whole picture is drawn, repaint each person's body on its own with only their
         look, words and trained LoRA (one after the other, the person in front last). Bodies are found in the
         finished picture on the CPU when the pose reader is there; otherwise each person's planned part is used.
@@ -609,7 +689,9 @@ class ImageJobs:
             H, W = img.shape[:2]
             wanted = [cv2.resize(m, (W, H)) if m.shape[:2] != (H, W) else m for m in masks]
             bodies = None
-            if pose.have_model():
+            if given:  # the bodies were already found (and matched to their people)
+                pass
+            elif pose.have_model():
                 try:
                     found, _, _ = await asyncio.to_thread(pose.detect, data, len(regions) + 3)
                     found = [f for f in found if sum(1 for pt in f if pt) >= 5]
@@ -646,14 +728,14 @@ class ImageJobs:
             shutil.copy(src, config.COMFY_WORK_DIR / "input" / base)
             names.append(base)
             what = f"{len(fixes)} people"
-            job["status"] = f"Fixing each person ({what})…"
+            job["status"] = f"Drawing each person in their own look ({what})…"
             workflow = families.build_workflow({
                 **settings, "init_image": base, "person_fixes": fixes, "denoise": families.FIX_DENOISE, "batch": 1,
                 "control": None, "prefix": f"burrow/{job['id']}-people{n}"})
 
             def progress(ev: dict[str, Any]) -> None:
                 if ev.get("steps"):
-                    job["status"] = f"Fixing each person ({what})… step {ev['step']} of {ev['steps']}"
+                    job["status"] = f"Drawing each person in their own look ({what})… step {ev['step']} of {ev['steps']}"
 
             outs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
             if not outs or job["id"] in self._cancel:
@@ -709,8 +791,9 @@ class ImageJobs:
             out.append(person)
         return out
 
-    def _prompts(self, p: dict[str, Any], plan: dict[str, Any], model: dict[str, Any],
-                 split: bool = True) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]]:
+    def _prompts(self, p: dict[str, Any], plan: dict[str, Any], model: dict[str, Any], split: bool = True,
+                 force_split: bool = False, scene: bool = False
+                 ) -> tuple[str, str, list[dict[str, Any]], list[dict[str, Any]]]:
         """(prompt, negative, regions, shared LoRAs) for a job. With two or three people on an SDXL / SD 1.5 model
         each person gets their own part of the picture (see families.region_spans) with only their own look,
         words and trained LoRA; the shared prompt keeps just the scene."""
@@ -730,7 +813,7 @@ class ImageJobs:
         people = self._people(p, model["id"]) if (p.get("regions") or len(p.get("character_ids") or []) >= 2) else []
         weight = float(p.get("look_weight") or 1.0)
         can_split = (split and tagged and not p.get("init_image") and 2 <= len(people) <= MAX_PEOPLE
-                     and db.get_setting("split_people", True) is not False)
+                     and (force_split or db.get_setting("split_people", True) is not False))
 
         if can_split:
             # a LoRA that belongs to exactly one person is drawn only in their part; anything else stays shared
@@ -782,6 +865,7 @@ class ImageJobs:
                                                                   else "") if x) if adds else "",
                                                   False, weight, quality=adds)
                 regions.append({"name": person["name"], "prompt": known.escape(text), "x": x, "w": w,
+                                "look": person["look"], "gender": gender,
                                 "loras": [{"file": lo["file"], "strength": round(lo["strength"] * GROUP_LORA_SCALE, 3)}
                                           for lo in mine]})
             if adds:
@@ -796,8 +880,9 @@ class ImageJobs:
             extras = []
             for person in people:
                 if person["look"]:
+                    # the scene of a two-step picture has no trained looks in it, so no trigger words either
                     looks.append(training.with_trigger(person["look"], person["trigger"])
-                                 if person["trigger"] and person["lora_ids"] & lora_ids else person["look"])
+                                 if person["trigger"] and person["lora_ids"] & lora_ids and not scene else person["look"])
                 dropped += person["dropped"]
                 if person["extra"]:
                     extras.append(person["extra"])
@@ -895,6 +980,9 @@ class ImageJobs:
                 owners = await asyncio.to_thread(owners_by_mask, boxes, masks, src)
             else:
                 owners = face_owners(boxes, int(settings["width"]), len(regions)) if regions else []
+                if settings.get("match_faces") and len(boxes) == len(regions) >= 2:
+                    # the bodies overlap too much to be found one by one: tell the faces apart by their colors
+                    owners = await asyncio.to_thread(_owners_by_colors, src, boxes, regions) or owners
             name = f"burrow_{uuid.uuid4().hex[:16]}{src.suffix or '.png'}"
             shutil.copy(src, config.COMFY_WORK_DIR / "input" / name)
             what = "the face" if len(boxes) == 1 else f"{len(boxes)} faces"
@@ -934,11 +1022,9 @@ class ImageJobs:
 
 GROUP_LORA_SCALE = 1.0  # a trained look keeps its full strength in its own part (0.85 lost the likeness, v0.7.20)
 # with two or three people (a setting): not one person, not melted together, and nobody cut off by the picture's edge
-GROUP_NEGATIVE = ["solo", "fused bodies", "merged bodies", "extra limbs", "out of frame", "head out of frame",
-                  "pov", "cropped"]
+GROUP_NEGATIVE = ["solo", "fused bodies", "merged bodies", "extra limbs"]  # Ben's own test words (v0.7.19)
 MALE_NEGATIVE = ["1boy", "male focus", "faceless male", "muscular male"]  # nobody in it is a man
-AUTO_NEGATIVE_ABOUT = ("Two or three people: solo, fused bodies, merged bodies, extra limbs, out of frame, head out of frame, pov, "
-                       "cropped (never a word you asked for). "
+AUTO_NEGATIVE_ABOUT = ("Two or three people: solo, fused bodies, merged bodies, extra limbs (never a word you asked for). "
                        "Fewer than two girls or boys: multiple girls / multiple boys. "
                        "No man in it (and nobody else asked for): 1boy, male focus, faceless male, muscular male. "
                        "One girly boy: bara, muscular male, faceless male.")
@@ -961,7 +1047,87 @@ def auto_negative(genders: list[str], partner: bool, soft: bool = False) -> list
     elif soft:  # a girly boy: keep a big masculine man from showing up instead of (or next to) him
         out += ["bara", "muscular male", "faceless male"]
     return out
-PEOPLE_RETRIES = 2  # extra tries when someone is missing from a two- or three-person picture
+SCENE_TRIES = 4  # two or three people: scenes drawn at once, the one with everybody in it is kept (setting scene_tries)
+LOOK_SKIP = re.compile(r"^(adult|young (adult|woman|man)|woman|man|mature \w+|1girl|1boy|1other|solo)$")
+
+
+def _whole(found: list[Any]) -> list[Any]:
+    """Bodies with enough of them in the picture to count as a person, head included."""
+    return [f for f in found if sum(1 for pt in f if pt) >= 5 and any(f[i] for i in (0, 14, 15, 16, 17))]
+
+
+def _look_tags(look: str) -> set[str]:
+    """A look's tags in the picture tagger's words ("(long black hair:1.2)" -> "long black hair")."""
+    out = set()
+    for t in look.split(","):
+        t = re.sub(r":[\d.]+\)?$", "", t.strip().strip("()")).strip("() ").lower().replace("_", " ")
+        if t and not LOOK_SKIP.match(t):
+            out.add(t)
+    return out
+
+
+def _owners_by_colors(src: Path, boxes: list[list[int]], people: list[dict[str, Any]]) -> list[int] | None:
+    """Whose face each square is, by what the tagger sees around it (hair, eyes, collar). None if it can't tell."""
+    import cv2
+    import numpy as np
+    img = cv2.imread(str(src), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    H, W = img.shape[:2]
+    areas = []
+    for x, y, bw, bh in boxes:  # the face and a bit around it, so the hair and collar are in it too
+        m = np.zeros((H, W), np.float32)
+        m[max(0, int(y - bh * 0.4)):min(H, int(y + bh * 1.6)), max(0, int(x - bw * 0.4)):min(W, int(x + bw * 1.4))] = 1
+        areas.append(m)
+    scores = _look_scores(img, areas, people)
+    if not scores:
+        return None
+    best = max(permutations(range(len(boxes)), len(people)),
+               key=lambda perm: sum(scores[j][b] for j, b in enumerate(perm)))
+    if sum(scores[j][b] for j, b in enumerate(best)) <= 0:
+        return None
+    owners = [-1] * len(boxes)
+    for j, b in enumerate(best):
+        owners[b] = j
+    return owners
+
+
+def _look_scores(img: Any, bodies: list[Any], people: list[dict[str, Any]]) -> list[list[float]] | None:
+    """scores[person][body]: how much each body shows what only that person's look has (the tags the people
+    share don't help tell them apart). None when the tagger isn't there or can't run right now."""
+    from . import tagger
+    if not tagger.have_model():
+        return None
+    import cv2
+    import numpy as np
+    tags = [_look_tags(str(person.get("look") or "")) for person in people]
+    own = [t - set().union(*(o for k, o in enumerate(tags) if k != j)) for j, t in enumerate(tags)]
+    H, W = img.shape[:2]
+    seen: list[dict[str, float]] = []
+    try:
+        for m in bodies:
+            ys, xs = np.where(m > 0.25)
+            if len(xs) < 64:
+                seen.append({})
+                continue
+            px, py = int(W * 0.03), int(H * 0.03)
+            crop = img[max(0, int(ys.min()) - py):int(ys.max()) + py, max(0, int(xs.min()) - px):int(xs.max()) + px]
+            ok, png = cv2.imencode(".png", crop)
+            general, _ = tagger.raw_tags(png.tobytes()) if ok else ([], [])
+            seen.append({name.replace("_", " "): p for name, p in general})
+    except Exception:  # noqa: BLE001 - not enough memory right now: left to right instead
+        return None
+    out = []
+    for j, person in enumerate(people):
+        g = person.get("gender") or ""
+        row = []
+        for b in range(len(bodies)):
+            s = sum(seen[b].get(t, 0.0) for t in own[j])
+            if g in ("girl", "boy"):
+                s += 0.5 * seen[b].get(f"1{g}", 0.0)
+            row.append(s)
+        out.append(row)
+    return out
 POSE_STRENGTH = 0.8  # how firmly the pose guide holds the bodies in place
 
 

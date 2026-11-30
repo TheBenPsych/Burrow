@@ -71,9 +71,9 @@ any other tool for it. To make a picture, write a picture tag on its own line, w
      grey eyes, scar on cheek, white shirt, blue overalls, red scarf"), and name every piece of clothing, top and
      bottom, with its colour. Burrow saves that look under the name. From then on the name is in the list and case 1 applies.
   Scenery or unnamed extras need no who.{known}
-- Two or three people in one picture: Burrow draws each person in their own part of the picture, left to right in
-  the order of who, so their looks never mix. Write the shared scene first (people count, setting, lighting, what they
-  do together, camera), then one line per person that starts with their name and a colon and holds only what that
+- Two or three people in one picture: Burrow draws the whole scene first, then redraws each person on their own
+  with their saved look, so their looks never mix. Write the shared scene first (setting, lighting, what they do
+  together as real Danbooru tags such as hug, holding hands, sitting on lap, face-to-face, camera), then one line per person that starts with their name and a colon and holds only what that
   person does or wears differently in this picture (pose, expression, held things, changed clothes):
   <picture who="Ann, Bea">{pair_scene}
   Ann: {pair_a}

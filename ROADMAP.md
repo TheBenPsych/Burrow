@@ -46,6 +46,18 @@ v0.7.22 took the pose guide, "one in front", swap sides, fix each person and the
 code stays). The DWPose body count misses overlapping people, so the redraw threw away good pictures. Next: a lasting
 way to keep two trained characters right in any pose (see the next section once it's chosen).
 
+## Two people in two steps (v0.7.23)
+Chosen after researching how people make consistent AI comics (Civitai workflows, r/StableDiffusion, model cards).
+- **Scene first**: one prompt with the people count and both looks, no character LoRAs or trigger words, drawn as a
+  batch of 4 (setting `scene_tries`). DWPose counts the people in each; the closest to the right count is kept, the
+  rest are saved hidden (`other_tries`).
+- **Who is who**: bodies found with DWPose; each body crop is read by the WD tagger (CPU) and matched to the look
+  whose own tags (not shared ones) it shows most (`images._look_scores`). Falls back to left to right.
+- **Each person repainted** with only their look and LoRA (`_fix_people`, given bodies), only when everyone was found.
+  When bodies overlap too much to be found, faces are matched by colours instead (`_owners_by_colors`).
+- Setting `people_two_pass` (on). Off = the older one-drawing way with left/right parts.
+Later: try the Anima model (2B, tags + sentences, said to keep people apart better) as a second picture model.
+
 ## LoRA training (v0.7.0)
 Stage 6. A character's locked look becomes practice pictures (24 by default, different framing, angles, expressions
 and places), you untick the bad ones, captions are written from the tags Burrow drew them with, and kohya-ss
