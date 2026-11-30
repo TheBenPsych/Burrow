@@ -177,8 +177,9 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
                   change what {c.name} wears without the usual outfit creeping back in.</label>
                 {otherClothes && <label className="check" style={{ display: "block", margin: "6px 0 10px 24px" }}>
                   <input type="checkbox" checked={uncensored} onChange={(e) => setUncensored(e.target.checked)} />
-                  {" "}<b>Uncensored.</b> A few of those show {c.name} in underwear, a towel or nothing, so nude scenes keep the
-                  same body. Leave it off for everyday characters. Adults only, always.</label>}
+                  {" "}<b>Uncensored.</b> About half of those show {c.name} partly or fully undressed, so scenes without
+                  clothes keep the same face and body. Off unless you tick it. Adults only, always: characters whose tags
+                  read as underage can't use it.</label>}
                 <button className="btn primary" onClick={() => run(async () => {
                   if (s && s.state !== "new") await api.trainDiscard(c.id);
                   return api.trainCollect(c.id, 24, outfits);
