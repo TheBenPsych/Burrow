@@ -3,6 +3,23 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.14] – 2026-11-30 · The right partner in the picture
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- **Feminine boys are drawn as feminine boys.** When a boy's look is girly (frills, blouse, curvy, bob cut and
+  similar), Burrow adds Danbooru's tag for it, `otoko no ko`. Plain `1boy` in an uncensored scene drew a big
+  masculine man instead.
+- **Names are left out of the picture prompt.** Words like `yuna, em` mean nothing to the image model and could pull
+  in someone else. Each person is drawn from their look instead.
+
+### Bug fixes
+- A look written with a weight, like `(adult teenage boy:1.3)`, was read as "unknown person", so the picture asked for
+  `1other` instead of `1boy`. It's read correctly now.
+- `1girl 1boy` written with a space (as the AI sometimes does) is now understood as two counts.
+- Counts typed in the people box (like `2people`) no longer add a second, clashing count.
+
 ## [0.7.13] – 2026-11-30 · No extra strangers in the picture
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

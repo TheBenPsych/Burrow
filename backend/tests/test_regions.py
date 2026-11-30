@@ -247,3 +247,25 @@ def test_one_person_is_solo_unless_someone_else_is_in_it(client, monkeypatch):
     assert "1girl, solo" in p and p.count("masterpiece") == 1  # the look's own quality tags aren't repeated
     assert "solo" not in draw("having sex, bed")
     assert "1girl" not in draw("2girls, beach").replace("2girls", "")
+
+
+def test_weighted_looks_counts_with_spaces_and_names(client, monkeypatch):
+    from burrow import db, faces, images
+    assert images.gender_of("(adult teenage boy:1.3), small chest, bob cut black hair") == "boy"
+    assert images.soft_boy("(adult teenage boy:1.3), bob cut black hair, white blouse with frills, big butt")
+    assert not images.soft_boy("adult, young man, short hair, muscular")
+    assert images.split_counts("1girl 1boy, sex") == "1girl, 1boy, sex"
+    assert images.fill_genders(["girl", ""], ["1girl", "1boy"]) == ["girl", "boy"]
+    model = next(m for m in client.get("/api/image-models").json() if "regions-janku" in m["files"][0])
+    yuna = client.post("/api/characters", json={"name": "Yuna", "look": "(adult futanari woman:1.3), long black hair"}).json()
+    em = client.post("/api/characters", json={"name": "Em", "look": "(adult teenage boy:1.3), bob cut black hair, "
+                                                                    "white blouse with frills, big butt"}).json()
+    monkeypatch.setattr(faces, "touch_up_boxes", lambda *a, **k: [])
+    job = wait_job(client, client.post("/api/images/jobs", json={
+        "model_id": model["id"], "prompt": "2people, 1girl 1boy, yuna, em, sex, bed", "people": "2people, 1girl, 1boy",
+        "style": "anime", "width": 1216, "height": 832, "character_ids": [yuna["id"], em["id"]]}).json()["id"])
+    prompt = db.get_image(job["images"][0]["id"])["prompt"]
+    assert prompt.count("1girl") == 1 and prompt.count("1boy") == 1 and "1other" not in prompt
+    assert "2people" not in prompt and "yuna" not in prompt and ", em," not in prompt and "otoko no ko" in prompt
+    t = texts(last_workflow())
+    assert any("1boy" in x and "otoko no ko" in x and "futanari" not in x for x in t)
