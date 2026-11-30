@@ -472,12 +472,18 @@ class ImageJobs:
         if self._cancelled(job) and not outputs:
             return
         others: list[dict[str, Any]] = []
+        if not people and len(outputs) > 1:
+            # one person, several asked for: the ones that match "nude" in the description come first
+            undressed = await asyncio.to_thread(_undressed_scores, outputs, p)
+            outputs = [outputs[i] for i in sorted(range(len(outputs)), key=lambda i: (-undressed[i], i))]
         if people and outputs:
             # several scenes were drawn at once: keep the one with the right number of people in it
             if not plan.get("tries") and len(outputs) > 1 and pose.have_model():
                 # several asked for ("Make 4"): all are kept, the ones with everybody in them first
                 counts = [await self._count_people(outputs, len(people), i) for i in range(len(outputs))]
-                order = sorted(range(len(outputs)), key=lambda i: (abs(counts[i] - len(people)), counts[i] < len(people), i))
+                undressed = await asyncio.to_thread(_undressed_scores, outputs, p)
+                order = sorted(range(len(outputs)), key=lambda i: (abs(counts[i] - len(people)), counts[i] < len(people),
+                                                                   -undressed[i], i))
                 outputs = [outputs[i] for i in order]
                 job["people_counts"] = [counts[i] for i in order]
             if plan.get("tries") and len(outputs) > 1:
@@ -519,6 +525,7 @@ class ImageJobs:
             src = config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
             if not src.exists():
                 continue
+            job["working_on"] = i  # the chat's chooser shows the live preview on this one's tile
             extra: dict[str, Any] = {}
             first_src = src
             face_settings, face_masks = ({**settings, "match_faces": True} if people else settings), masks
@@ -1090,6 +1097,25 @@ def _no_names(text: str, names: list[str]) -> str:
                     key=len, reverse=True):
         text = re.sub(rf"\b{re.escape(n)}\b", "partner", text, flags=re.I)
     return text
+
+
+def _undressed_scores(outputs: list[dict[str, Any]], p: dict[str, Any]) -> list[float]:
+    """When the description asks for no clothes: how sure the picture tagger is that each picture shows that (so
+    the matching ones come first). All 0 when it isn't asked for or the tagger isn't there."""
+    from . import tagger
+    said = ", ".join([p.get("prompt", ""), *(str(r.get("extra") or "") for r in p.get("regions") or [])]).lower()
+    if not re.search(r"\b(nude|naked|undress\w*|no clothes)\b", said) or not tagger.have_model():
+        return [0.0] * len(outputs)
+    out = []
+    for o in outputs:
+        try:
+            data = (config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]).read_bytes()
+            general, _ = tagger.raw_tags(data)
+            seen = dict(general)
+            out.append(max(seen.get("nude", 0.0), seen.get("completely_nude", 0.0), seen.get("completely nude", 0.0)))
+        except Exception:  # noqa: BLE001 - never lose a picture over the check
+            out.append(0.0)
+    return out
 
 
 def quick_test(p: dict[str, Any]) -> bool:

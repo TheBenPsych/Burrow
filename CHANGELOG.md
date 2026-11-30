@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.7.30] – 2026-11-30 · Trained looks in any outfit
+## [0.7.31] – 2026-11-30 · Trained looks in any outfit
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
 
@@ -14,6 +14,20 @@ This update takes about 2 to 4 minutes. Your chats, pictures, characters and tra
 
 ### Bug fixes
 - Some outfit choices in the practice set never came up in a normal 24-picture set. Now each one does.
+
+## [0.7.30] – 2026-11-30 · Pick your favourite of 4
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- Every picture in a chat or story is now drawn 4 times. The 4 sit side by side (2 by 2 on a small screen) with a live
+  preview while they're drawn, and you click the one you want in the story. You can switch it off in **Settings →
+  Pictures in chat**.
+
+### Changes
+- **Redo** on a set of 4 is now called **Make 4 more**.
+- When you ask for several pictures at once, the ones that best match the description's clothing come first.
+- With **Quick test** on, chats draw one picture instead of 4.
 
 ## [0.7.29] – 2026-11-30 · Words land in the right bubble
 

@@ -8,7 +8,7 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 1 | App shell, chat with history and characters, model download manager, basic freeze protection, one-click updates and shut down | ✅ Done (v0.2.0) |
 | 2 | Image generation (SDXL / Illustrious / Flux / Chroma / Z-Image), image-to-image, LoRA stacks, Civitai + Hugging Face downloads, Anime style, character looks, model update alerts, **basic automatic swapping** (pulled in early from Stage 3) | ✅ Done (v0.3.0) |
 | 3 | Full VRAM manager: smarter swapping (faster swap-back, keep both when they fit, queue-aware), RAM checks, per-model memory history | 🚧 In progress (fast swaps + RAM checks in v0.5.2; chat models fit themselves with 8-bit memory / smaller context in v0.6.1) |
-| 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | 🚧 In progress (pictures in any chat, Draw this and saved looks in v0.6.0; looks remembered per chat for AI-made characters in v0.6.4; face touch-up in v0.6.9; known anime / game characters by their exact tag in v0.7.7; two or three people each in their own part of the picture, with their own look, trained look and face touch-up, in v0.7.11; characters made from a picture, with tags read automatically, in v0.7.12; still to come: reference images) |
+| 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | 🚧 In progress (pictures in any chat, Draw this and saved looks in v0.6.0; looks remembered per chat for AI-made characters in v0.6.4; face touch-up in v0.6.9; known anime / game characters by their exact tag in v0.7.7; two or three people each in their own part of the picture, with their own look, trained look and face touch-up, in v0.7.11; characters made from a picture, with tags read automatically, in v0.7.12; 4 of each chat picture side by side, you pick the one for the story, in v0.7.30; still to come: reference images) |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
 | 6 | Simple LoRA training tab for consistent characters | ✅ Done (v0.7.0) |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8) | Planned |
@@ -69,7 +69,7 @@ sd-scripts trains an SDXL LoRA (rank 16, alpha 8, UNet only, cached latents and 
 the chat and image models are put away. The LoRA is attached to the character (`characters.trained`) and added with
 its trigger word to every picture of them. Later: your own uploaded pictures with automatic booru tagging (WD14),
 Flux / Z-Image training, keeping the best checkpoint from partway through, and a sample picture every few hundred steps.
-v0.7.30: the opt-in outfit mix (`outfit_for`) now rotates usual / other / partly / fully undressed evenly, so every
+v0.7.31: the opt-in outfit mix (`outfit_for`) now rotates usual / other / partly / fully undressed evenly, so every
 clothing state is really in a 24-picture set (before, some never came up). Clothing stays its own caption tag. Off
 for looks that read as underage (`minor_coded`).
 

@@ -802,3 +802,23 @@ a.btn { text-decoration: none; }
 .letter-item.on { border-color: var(--accent); background: var(--accent-soft); }
 .letter-item textarea { width: 100%; resize: vertical; }
 @media (max-width: 760px) { .letter-stage { grid-template-columns: 1fr; } }
+
+/* chat pictures drawn 4 at a time: one row of 4 (2 by 2 on a narrow screen), pick the one for the story */
+.pic-choose { width: 100%; max-width: 900px; }
+.pic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pic-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 720px) { .pic-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pic-cell { position: relative; border-radius: 10px; overflow: hidden; background: var(--panel-2); border: 2px solid transparent;
+  max-height: 520px; }
+.pic-cell.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pic-cell img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pic-cell-pick { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.pic-cell:not(.chosen) .pic-cell-pick:hover img { opacity: .85; }
+.pic-cell-tag { position: absolute; left: 6px; bottom: 6px; font-size: 12px; padding: 2px 8px; border-radius: 7px;
+  background: var(--accent); color: var(--bg); font-weight: 600; pointer-events: none; }
+.pic-cell-open { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: flex; align-items: center;
+  justify-content: center; border-radius: 7px; background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text);
+  text-decoration: none; font-size: 15px; }
+.pic-tile-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+.pic-tile-wait.ok { color: var(--good); }
+.pic-choose-note { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 14px; }

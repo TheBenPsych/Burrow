@@ -16,6 +16,8 @@ def client():
     write_gguf(config.LLM_DIR / "someone__Chat-GGUF" / "chat-Q4_K_M.gguf")
     with TestClient(main.app) as c:
         c.post("/api/image-models/scan")
+        from burrow import db
+        db.set_setting("chat_pick4", False)  # one picture per tag here (test_two_pass.py covers four)
         chat = next(m for m in c.get("/api/models").json() if m["repo"] == "someone/Chat-GGUF")
         assert c.post(f"/api/models/{chat['id']}/load", json={"ctx": 8192}).json()["state"] == "ready"
         yield c
