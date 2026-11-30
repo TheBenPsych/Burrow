@@ -199,10 +199,14 @@ def test_group_avoid_words_and_someone_elses_trained_look(client):
     prompt, negative, regions, shared = images.manager._prompts(p, images.manager.plan(p), db.get_model(model["id"]))
     assert shared == [] and p["_left_out_loras"] == [lora["name"]]
     assert negative.startswith("solo, fused bodies, merged bodies, extra limbs")
-    # Zed picked: his look is only in his part, a little softer
+    # Zed picked: his look is only in his part, at full strength
     p2 = {**p, "character_ids": [p["character_ids"][0], zed["id"]]}
     _, _, regions, shared = images.manager._prompts(p2, images.manager.plan(p2), db.get_model(model["id"]))
-    assert shared == [] and regions[1]["loras"] == [{"file": "zed_burrow.safetensors", "strength": 0.68}]
+    assert shared == [] and regions[1]["loras"] == [{"file": "zed_burrow.safetensors", "strength": 0.8}]
+    # nobody cut off by the edge, unless that's what was asked for
+    assert "out of frame" in negative and "pov" in negative
+    _, asked, _, _ = images.manager._prompts({**p2, "prompt": "cafe, pov"}, images.manager.plan(p2), db.get_model(model["id"]))
+    assert "pov" not in asked.split(", ") and "cropped" in asked
     db.set_setting("auto_negative", False)
     _, negative, _, _ = images.manager._prompts(p2, images.manager.plan(p2), db.get_model(model["id"]))
     assert "fused" not in negative

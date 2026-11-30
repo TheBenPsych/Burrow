@@ -811,7 +811,10 @@ class ImageJobs:
         if not db.get_setting("auto_negative", True):
             return negative
         have = {t.strip().lower() for t in negative.split(",")}
-        more = [t for t in auto_negative(genders, partner, soft) if t not in have]
+        # never avoid something the description asks for ("pov" stays out of the list when you wrote pov)
+        asked = {_norm_tag(t) for t in ", ".join([p.get("prompt", ""), *(str(r.get("extra") or "") for r in
+                                                                         p.get("regions") or [])]).split(",")}
+        more = [t for t in auto_negative(genders, partner, soft) if t not in have and t not in asked]
         p["_auto_negative"] = more
         return ", ".join([*more, negative.strip().strip(",")] if negative.strip() else more)
 
@@ -876,10 +879,13 @@ class ImageJobs:
             self._worker.cancel()
 
 
-GROUP_LORA_SCALE = 0.85  # a trained look was made from pictures of one person alone: a little softer with others
-GROUP_NEGATIVE = ["solo", "fused bodies", "merged bodies", "extra limbs"]  # with two or three people (a setting)
+GROUP_LORA_SCALE = 1.0  # a trained look keeps its full strength in its own part (0.85 lost the likeness, v0.7.20)
+# with two or three people (a setting): not one person, not melted together, and nobody cut off by the picture's edge
+GROUP_NEGATIVE = ["solo", "fused bodies", "merged bodies", "extra limbs", "out of frame", "head out of frame",
+                  "pov", "cropped"]
 MALE_NEGATIVE = ["1boy", "male focus", "faceless male", "muscular male"]  # nobody in it is a man
-AUTO_NEGATIVE_ABOUT = ("Two or three people: solo, fused bodies, merged bodies, extra limbs. "
+AUTO_NEGATIVE_ABOUT = ("Two or three people: solo, fused bodies, merged bodies, extra limbs, out of frame, head out of frame, pov, "
+                       "cropped (never a word you asked for). "
                        "Fewer than two girls or boys: multiple girls / multiple boys. "
                        "No man in it (and nobody else asked for): 1boy, male focus, faceless male, muscular male. "
                        "One girly boy: bara, muscular male, faceless male.")

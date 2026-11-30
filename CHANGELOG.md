@@ -3,6 +3,17 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.20] – 2026-11-30 · Everyone stays in the picture
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- With two or three people, Burrow now also avoids people being cut off by the edge of the picture (never a word
+  you asked for).
+- A trained look keeps its full strength in group pictures, and "fix each person" repaints a little more, so a
+  trained character looks like themselves.
+- A tip under Pose guide: copy the pose from any picture to keep everyone in frame.
+
 ## [0.7.19] – 2026-11-30 · Two-person pictures that work
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

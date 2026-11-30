@@ -307,7 +307,7 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
 
 SCENE_WEIGHT = 0.5  # how much the shared scene still counts inside each person's part (keeps the picture as one)
 REGION_DENOISE = 0.5  # how much of a person's part their own trained look redraws
-FIX_DENOISE = 0.45  # "fix each person": how much of each body is redrawn with only that person's look
+FIX_DENOISE = 0.5  # "fix each person": how much of each body is redrawn with only that person's look
 POSE_END = 0.8  # the pose guide steers the first 80% of the steps, then lets the details settle by themselves
 
 

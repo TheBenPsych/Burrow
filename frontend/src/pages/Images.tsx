@@ -657,7 +657,7 @@ function autoNegative(picked: Character[], people: string): string {
     for (const m of people.matchAll(/(\d)\s*(girl|boy)s?/gi)) for (let i = 0; i < +m[1]; i++) genders.push(m[2].toLowerCase());
   }
   if (!genders.length) return "";
-  const out: string[] = genders.length >= 2 ? ["solo", "fused bodies", "merged bodies", "extra limbs"] : [];
+  const out: string[] = genders.length >= 2 ? ["solo", "fused bodies", "merged bodies", "extra limbs", "out of frame", "head out of frame", "pov", "cropped"] : [];
   const girls = genders.filter((g) => g === "girl").length, boys = genders.filter((g) => g === "boy").length;
   if (girls < 2) out.push("multiple girls");
   if (boys < 2) out.push("multiple boys");
