@@ -28,6 +28,18 @@ itself is a separate one-time download (about 37 GB) that you start from the new
 - Before a clip starts, Burrow puts the chat model away and lets go of a picture model kept in memory, then checks
   there is enough free RAM. If free RAM runs low while it works, it stops the clip to protect your PC.
 
+## [0.7.31] – 2026-11-30 · Trained looks in any outfit
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- **LoRA training**: the optional outfit mix for practice pictures is now spread evenly, so a trained look stays
+  the same person across more kinds of scenes. It's still off unless you tick it.
+- Characters whose tags read as underage can't use the uncensored practice set.
+
+### Bug fixes
+- Some outfit choices in the practice set never came up in a normal 24-picture set. Now each one does.
+
 ## [0.7.30] – 2026-11-30 · Pick your favourite of 4
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

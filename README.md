@@ -67,7 +67,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
   model, style, LoRAs and settings so they keep looking the same.
 - 🎓 **LoRA training**: teach Burrow a character's face for good. It makes practice pictures, you untick the bad
-  ones, and it trains a LoRA (about 45 minutes) that's added to every picture of them by itself.
+  ones, and it trains a LoRA (about 45 minutes) that's added to every picture of them by itself. Tick **Learn them,
+  not the outfit** so they stay the same person in any clothes.
 - 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
   and shows each step at the top of the screen.
 - 🌗 **Six color schemes**, light and dark, in a calm, modern layout, with Burrow's own line-drawn icons (no emoji) that
