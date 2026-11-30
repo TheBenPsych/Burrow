@@ -255,6 +255,14 @@ export function ImagesPage({ sys, refreshSys, go }: {
     } catch (e) { setErr({ msg: (e as Error).message }); } finally { setHelperBusy(false); refreshSys(); }
   };
   const addTags = (tags: string) => setP((x) => ({ ...x, prompt: x.prompt.includes(tags) ? x.prompt : (x.prompt.trim() ? x.prompt.replace(/[,\s]*$/, ", ") : "") + tags }));
+  // Two or more people need room side by side: switch a tall or square picture to the Wide size
+  const widen = (next: typeof p): typeof p => {
+    const m = (next.people || "").match(/\d+/g);
+    const count = Math.max((next.character_ids || []).length, m ? m.reduce((a, n) => a + Number(n), 0) : 0);
+    if (count < 2 || next.width > next.height) return next;
+    const wide = presets.find((s) => /wide/i.test(s.label || "")) || presets.find((s) => s.width > s.height);
+    return wide ? { ...next, width: wide.width, height: wide.height } : next;
+  };
   const picked = lookChars.filter((c) => (p.character_ids || []).includes(c.id));
   const chatMb = sys?.llm.state === "ready" ? sys.llm.est_mb : 0;
   const total = sys?.gpu.available ? (sys.gpu.total_mb || 0) - (sys.safety_mb || 0) : 0;
@@ -304,7 +312,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
             <div className="field"><span className="lbl">Who's in it</span>
               <div className="row wrap" style={{ gap: 6 }}>
                 {style.people.map((w) => <button key={w} className={"btn small" + (p.people === w ? " primary" : "")}
-                  onClick={() => setP({ ...p, people: p.people === w ? "" : w })}>{w}</button>)}
+                  onClick={() => setP(widen({ ...p, people: p.people === w ? "" : w }))}>{w}</button>)}
               </div></div>
           ) : null}
           <div className="field"><span className="lbl" title="Their saved look is added word for word">Characters</span>
@@ -314,8 +322,8 @@ export function ImagesPage({ sys, refreshSys, go }: {
                 {lookChars.map((c) => {
                   const on = (p.character_ids || []).includes(c.id);
                   return <button key={c.id} className={"btn small" + (on ? " primary" : "")} title={c.look}
-                    onClick={() => setP({ ...p, character_ids: on ? (p.character_ids || []).filter((x) => x !== c.id)
-                      : [...(p.character_ids || []), c.id].slice(-3) })}><Glyph v={c.avatar} label={c.name} /> {c.name}</button>;
+                    onClick={() => setP(widen({ ...p, character_ids: on ? (p.character_ids || []).filter((x) => x !== c.id)
+                      : [...(p.character_ids || []), c.id].slice(-3) }))}><Glyph v={c.avatar} label={c.name} /> {c.name}</button>;
                 })}
               </div>}
             {picked.filter((c) => c.wardrobe?.outfits?.length || c.wardrobe?.expressions?.length).map((c) => (

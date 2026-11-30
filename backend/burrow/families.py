@@ -7,6 +7,7 @@ be added there (or in extra *.json files in /data/recipes) without touching the 
 
 from __future__ import annotations
 
+import re
 import json
 import logging
 from pathlib import Path
@@ -301,12 +302,24 @@ def region_mask(g: Graph, w: int, h: int, x: int, rw: int) -> list[Any]:
                      source=piece, x=x, y=0, operation="add"))
 
 
+TEEN_RE = re.compile(r"\b(?:adult\s+)?teen(?:s|age|aged|ager|agers)?\b", re.I)
+
+
+def grown_up(text: str) -> str:
+    """In adults-only styles "teen" words become "young adult": they pull against the style's own adults-only
+    words, which makes a character's age and face drift from picture to picture."""
+    return TEEN_RE.sub("young adult", text or "")
+
+
 def compose_prompt(style: str | None, prompt: str, negative: str, looks: list[str], people: str = "",
                    tamer: bool = False, look_weight: float = 1.0) -> tuple[str, str]:
     """Build the final prompt: style quality tags, people count, saved character looks (word for word), your text."""
     st = STYLES.get(style or "")
     parts: list[str] = []
     neg = negative.strip()
+    if st and st.get("adult_only"):  # everyone is an adult here: age words that say otherwise fight the style
+        prompt = grown_up(prompt)
+        looks = [grown_up(look) for look in looks]
     if st:
         parts.append(st["prefix"])
     if people:
