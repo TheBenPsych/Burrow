@@ -474,6 +474,12 @@ class ImageJobs:
         others: list[dict[str, Any]] = []
         if people and outputs:
             # several scenes were drawn at once: keep the one with the right number of people in it
+            if not plan.get("tries") and len(outputs) > 1 and pose.have_model():
+                # several asked for ("Make 4"): all are kept, the ones with everybody in them first
+                counts = [await self._count_people(outputs, len(people), i) for i in range(len(outputs))]
+                order = sorted(range(len(outputs)), key=lambda i: (abs(counts[i] - len(people)), counts[i] < len(people), i))
+                outputs = [outputs[i] for i in order]
+                job["people_counts"] = [counts[i] for i in order]
             if plan.get("tries") and len(outputs) > 1:
                 job["status"] = f"Picking the best of {len(outputs)} drawings…"
                 best = await self._pick_scene(job, outputs, len(people))
@@ -769,11 +775,15 @@ class ImageJobs:
         out = []
         for r in regs[:MAX_PEOPLE]:
             extra = str(r.get("extra") or "").strip().strip(",")
-            # clothes asked for in the chat's line for this person (or, for picked characters, in the whole prompt)
-            context = extra if p.get("regions") else p.get("prompt", "")
+            # clothes asked for in the chat's line for this person, or in the shared scene ("fully nude" there is
+            # about everyone: their usual outfit must not be drawn back on in their own part)
+            context = ", ".join(x for x in (extra, p.get("prompt", "")) if x.strip())
             ch = db.get_character(r.get("character_id") or "") if r.get("character_id") else None
             if r.get("character_id") and not ch and not str(r.get("look") or "").strip():
                 continue  # a character that was deleted (the Images page may still have them picked)
+            names = [str((db.get_character(o.get("character_id") or "") or {}).get("name") or o.get("name") or "")
+                     for o in regs[:MAX_PEOPLE]]
+            extra = _no_names(extra, names)
             person = {"name": (ch or {}).get("name") or str(r.get("name") or ""), "extra": extra, "lora_ids": set(),
                       "trigger": "", "dropped": []}
             if ch and (ch.get("look") or "").strip():
@@ -1071,6 +1081,15 @@ COMIC_RE = re.compile(r"\b(manga|comic|comics|panels?|4koma|speech bubbles?|dial
 CENSOR_NEGATIVE = ["censored", "bar censor", "mosaic censoring", "light censor", "steam censor"]  # black bars where the description asks for none
 SCENE_TRIES = 4  # two or three people: scenes drawn at once, the one with everybody in it is kept (setting scene_tries)
 LOOK_SKIP = re.compile(r"^(adult|young (adult|woman|man)|woman|man|mature \w+|1girl|1boy|1other|solo)$")
+
+
+def _no_names(text: str, names: list[str]) -> str:
+    """People's names mean nothing to the image model (and can call up someone else): "hands on Yuna's hips" ->
+    "hands on partner's hips"."""
+    for n in sorted({w for name in names for w in (name.strip(), (name.split() or [""])[0]) if len(w) >= 2},
+                    key=len, reverse=True):
+        text = re.sub(rf"\b{re.escape(n)}\b", "partner", text, flags=re.I)
+    return text
 
 
 def quick_test(p: dict[str, Any]) -> bool:
