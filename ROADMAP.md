@@ -27,8 +27,20 @@ Regional prompting with ComfyUI core nodes only (no custom nodes): the canvas is
 everywhere at half strength. A person's trained LoRA is not loaded on the whole picture: after the first pass, their
 part is redrawn (denoise 0.5, `SetLatentNoiseMask`) with their LoRA. ComfyUI's per-prompt LoRA "hooks" would be the
 neater way, but they don't work with its dynamic VRAM (the default since 0.4x), so Burrow doesn't use them. Face
-touch-up matches each face to a person (left to right) and redraws it with only their look and LoRA. Later: let
-people be placed other than side by side (one in front, one behind), and a per-person pose from a reference picture.
+touch-up matches each face to a person (left to right) and redraws it with only their look and LoRA. 
+
+## Two-person pictures that work (v0.7.19)
+- **Pose guide** (optional, SDXL): ControlNet OpenPose (Laxhar/noob_openpose for Illustrious / NoobAI / JANKU,
+  xinsir/controlnet-openpose-sdxl-1.0 for other SDXL), a 2.4 GB helper download offered the first time. Nine
+  ready-made poses drawn by `pose.py`, or a pose read from any picture with DWPose (YOLOX + dw-ll ONNX on the CPU,
+  335 MB, downloaded once). With a pose, each person's part of the picture is their stick figure's body shape.
+- **One in front, one behind**: body-shaped parts where the front person keeps all of theirs.
+- **Fix each person**: after drawing, each body (found on the CPU with DWPose, or the planned part) is cropped,
+  repainted at denoise 0.45 with only that person's words and LoRA (front person last), and blended back.
+- **Automatic things to avoid** by who is in the picture (`images.auto_negative`), saved with each picture.
+- Trained looks of characters who aren't in a group picture are left out; a person's own LoRA is a little softer (×0.85).
+- **Make 4 to choose from**, swap sides and "X in front" on chat pictures; click a small one to show it big.
+Later: per-person poses for three people from the chat, an IP-Adapter reference per person.
 
 ## LoRA training (v0.7.0)
 Stage 6. A character's locked look becomes practice pictures (24 by default, different framing, angles, expressions

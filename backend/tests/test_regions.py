@@ -19,6 +19,8 @@ def client():
     write_safetensors(config.IMAGE_DIR / "loras" / "maren_burrow.safetensors", SDXL_LORA)
     with TestClient(main.app) as c:
         c.post("/api/image-models/scan")
+        from burrow import db
+        db.set_setting("fix_people", False)  # these tests read the drawing's own workflow (test_poses.py covers it)
         yield c
         c.post("/api/images/stop-engine")
 

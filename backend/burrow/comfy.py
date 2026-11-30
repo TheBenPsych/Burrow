@@ -30,6 +30,7 @@ burrow:
   vae: vae
   text_encoders: text_encoders
   clip: text_encoders
+  controlnet: controlnet
 """
 
 

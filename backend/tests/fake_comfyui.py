@@ -43,9 +43,13 @@ NODES = {
                  "latent_image", "denoise"},
     "VAEDecode": {"samples", "vae"},
     "SaveImage": {"images", "filename_prefix"},
+    "ControlNetLoader": {"control_net_name"},
+    "ControlNetApplyAdvanced": {"positive", "negative", "control_net", "image", "strength", "start_percent",
+                                "end_percent"},
 }
 FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "clip_name": "text_encoders",
-           "clip_name1": "text_encoders", "clip_name2": "text_encoders", "vae_name": "vae", "lora_name": "loras"}
+           "clip_name1": "text_encoders", "clip_name2": "text_encoders", "vae_name": "vae", "lora_name": "loras",
+           "control_net_name": "controlnet"}
 CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion"}}
 
 ap = argparse.ArgumentParser()

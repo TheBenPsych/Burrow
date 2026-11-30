@@ -11,11 +11,16 @@ function waitText(s?: number | null) {
 }
 
 /** One picture inside a reply: a placeholder while it's drawn (with live preview), then the picture. */
-export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag }: {
+export type RedoOpts = { batch?: number; layout?: string; swap?: boolean };
+
+export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose }: {
   pic?: ChatPicture; prompt: string; writing?: boolean; onDrawTag?: () => void;
-  onRedo?: (p: ChatPicture) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
+  onRedo?: (p: ChatPicture, opts?: RedoOpts) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
+  onChoose?: (p: ChatPicture, imageId: string) => void;
 }) {
   const [showPrompt, setShowPrompt] = useState(false);
+  const [more, setMore] = useState(false);
+  const names = (pic?.who || "").split(/\s*(?:,|&|\band\b)\s*/i).map((x) => x.trim()).filter(Boolean);
   const [loaded, setLoaded] = useState(false);
   const lastPreview = useRef("");
   const [before, setBefore] = useState(false);  // look at the first drawing, from before the face touch-up
@@ -58,10 +63,12 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         {done
           ? <a className="pic-frame" style={style} href={imageUrl(id)} target="_blank" rel="noreferrer" title="Open full size">{inside}</a>
           : <div className="pic-frame" style={style}>{inside}</div>}
-        {done && pic.image_ids.slice(1).map((x) => (
-          <a key={x} href={imageUrl(x)} target="_blank" rel="noreferrer" title="Open full size">
+        {done && pic.image_ids.slice(1).map((x) => onChoose
+          ? <button key={x} className="pic-pick" title="Show this one big instead" onClick={() => onChoose(pic, x)}>
+            <img className="pic-extra" src={thumbUrl(x)} alt={text} loading="lazy" /></button>
+          : <a key={x} href={imageUrl(x)} target="_blank" rel="noreferrer" title="Open full size">
             <img className="pic-extra" src={thumbUrl(x)} alt={text} loading="lazy" /></a>
-        ))}
+        )}
       </div>
     );
   } else {
@@ -75,10 +82,27 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         <button className="linkish" onClick={() => setShowPrompt(!showPrompt)}>{showPrompt ? "Hide prompt" : "Prompt"}</button>
         {pic && !PENDING.includes(pic.state) && onRedo && (
           <button className="linkish" onClick={() => onRedo(pic)} title="Draw it again with a new seed"><IconRefresh className="ico" /> Redo</button>)}
+        {pic && !PENDING.includes(pic.state) && onRedo && (
+          <button className="linkish" onClick={() => setMore(!more)} aria-expanded={more} title="Other ways to draw it again">
+            {more ? "Fewer options" : "More options"}</button>)}
+        {more && pic && onRedo && (
+          <span className="pic-more">
+            <button className="linkish" onClick={() => { setMore(false); onRedo(pic, { batch: 4 }); }}
+              title="Draws four, then click the one you like best">Make 4 to choose from</button>
+            {names.length >= 2 && names.length <= 3 && (
+              <button className="linkish" onClick={() => { setMore(false); onRedo(pic, { swap: true }); }}
+                title="The people change places">Swap sides</button>)}
+            {names.length === 2 && names.map((n, i) => (
+              <button key={n} className="linkish" onClick={() => { setMore(false); onRedo(pic, { layout: `front${i}` }); }}
+                title={`${n} in front, the other right behind`}>{n} in front</button>))}
+            {names.length === 2 && (
+              <button className="linkish" onClick={() => { setMore(false); onRedo(pic, { layout: "side" }); }}
+                title="Each person on their own side">Side by side</button>)}
+          </span>)}
         {pic?.state === "done" && pic.before_id && (
           <button className="linkish" onClick={() => setBefore(!before)}
-            title="Burrow redrew the face in more detail after the picture was made. Click to compare.">
-            {before ? "Show the touched-up face" : "Face touched up. See it before"}</button>)}
+            title="Burrow redrew the faces (and each person, in group pictures) in more detail after the picture was made. Click to compare.">
+            {before ? "Show the touched-up picture" : "Touched up. See it before"}</button>)}
         {showPrompt && <span className="pic-prompt">{pic?.who ? `${pic.who}: ` : ""}{text}</span>}
       </figcaption>
     </figure>

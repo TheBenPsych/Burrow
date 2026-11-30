@@ -194,6 +194,32 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
             m, c, n = model, clip, neg
         return m, out(g.add("CLIPTextEncode", text=text, clip=c)), n
 
+    if job.get("person_fixes"):  # "fix each person": repaint each body on its own, with only that person's look
+        base = out(g.add("LoadImage", image=job["init_image"]))
+        for n, fix in enumerate(job["person_fixes"]):
+            who = int(fix.get("region", -1))
+            if 0 <= who < len(regions):
+                if who not in region_parts:
+                    region_parts[who] = region_part(who, regions[who]["prompt"])
+                f_model, f_pos, f_neg = region_parts[who]
+            else:
+                f_model, f_pos, f_neg = model, pos, neg
+            x, y, bw, bh = int(fix["x"]), int(fix["y"]), int(fix["w"]), int(fix["h"])
+            crop = out(g.add("ImageCrop", image=base, width=bw, height=bh, x=x, y=y))
+            big = out(g.add("ImageScale", image=crop, upscale_method="lanczos", width=int(fix["draw_w"]),
+                            height=int(fix["draw_h"]), crop="disabled"))
+            body = out(g.add("LoadImageMask", image=fix["mask_image"], channel="red"))
+            latent = out(g.add("SetLatentNoiseMask", samples=out(g.add("VAEEncode", pixels=big, vae=vae)), mask=body))
+            ks = g.add("KSampler", model=f_model, seed=int(job["seed"]) + 100 + n, steps=int(job["steps"]),
+                       cfg=float(job["cfg"]), sampler_name=job["sampler"], scheduler=job["scheduler"], positive=f_pos,
+                       negative=f_neg, latent_image=latent, denoise=float(job.get("denoise", FIX_DENOISE)))
+            new = out(g.add("VAEDecode", samples=out(ks), vae=vae))
+            new = out(g.add("ImageScale", image=new, upscale_method="lanczos", width=bw, height=bh, crop="disabled"))
+            base = out(g.add("ImageCompositeMasked", destination=base, source=new, x=x, y=y, resize_source=False,
+                             mask=body))
+        g.add("SaveImage", images=base, filename_prefix=job.get("prefix", "burrow"))
+        return g.nodes
+
     if job.get("detail_boxes"):  # face touch-up: redraw small squares of a finished picture at full size
         base = out(g.add("LoadImage", image=job["init_image"]))
         side = int(job.get("detail_size") or 1024)
@@ -241,13 +267,21 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
 
     use_regions = bool(regions) and img is None
     if use_regions:  # the shared scene everywhere (a little weaker), each person's own words only in their part
-        masks = [region_mask(g, w, h, int(r["x"]), int(r["w"])) for r in regions]
+        masks = [out(g.add("LoadImageMask", image=r["mask_image"], channel="red")) if r.get("mask_image")
+                 else region_mask(g, w, h, int(r["x"]), int(r["w"])) for r in regions]
         pos = out(g.add("ConditioningSetMask", conditioning=pos, strength=SCENE_WEIGHT, set_cond_area="default",
                         mask=out(g.add("SolidMask", value=1.0, width=w, height=h))))
         for r, m in zip(regions, masks):
             c = out(g.add("CLIPTextEncode", text=r["prompt"], clip=clip))
             c = out(g.add("ConditioningSetMask", conditioning=c, strength=1.0, set_cond_area="default", mask=m))
             pos = out(g.add("ConditioningCombine", conditioning_1=pos, conditioning_2=c))
+    control = job.get("control")
+    if control and img is None:  # pose guide: each body goes where its stick figure is
+        cn = out(g.add("ControlNetLoader", control_net_name=control["file"]))
+        guide = g.add("ControlNetApplyAdvanced", positive=pos, negative=neg, control_net=cn,
+                      image=out(g.add("LoadImage", image=control["image"])), strength=float(control.get("strength", 0.8)),
+                      start_percent=0.0, end_percent=float(control.get("end", POSE_END)))
+        pos, neg = out(guide, 0), out(guide, 1)
     ks = g.add("KSampler", model=model, seed=int(job["seed"]), steps=int(job["steps"]), cfg=float(job["cfg"]),
                sampler_name=job["sampler"], scheduler=job["scheduler"], positive=pos, negative=neg,
                latent_image=latent, denoise=denoise)
@@ -273,6 +307,8 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
 
 SCENE_WEIGHT = 0.5  # how much the shared scene still counts inside each person's part (keeps the picture as one)
 REGION_DENOISE = 0.5  # how much of a person's part their own trained look redraws
+FIX_DENOISE = 0.45  # "fix each person": how much of each body is redrawn with only that person's look
+POSE_END = 0.8  # the pose guide steers the first 80% of the steps, then lets the details settle by themselves
 
 
 def region_spans(n: int, width: int, close: bool = False) -> list[tuple[int, int]]:

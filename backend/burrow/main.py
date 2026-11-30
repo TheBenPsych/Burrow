@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
-from . import recommend, safetensors_info, storage, updater, warm
+from . import pose, recommend, safetensors_info, storage, updater, warm
 from . import backup, backupfolder, busy, cards, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -158,6 +158,9 @@ class SettingsIn(BaseModel):
     pictures: bool | None = None
     face_fix: bool | None = None
     split_people: bool | None = None
+    fix_people: bool | None = None
+    chat_pose: bool | None = None
+    auto_negative: bool | None = None
     job_switch: bool | None = None
     builder_model: str | None = Field(None, max_length=300)
     default_ctx: int | None = Field(None, ge=512, le=262144)
@@ -184,6 +187,10 @@ def _settings() -> dict[str, Any]:
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
         "split_people": bool(db.get_setting("split_people", True)),
+        "fix_people": bool(db.get_setting("fix_people", True)),
+        "chat_pose": bool(db.get_setting("chat_pose", False)),
+        "auto_negative": bool(db.get_setting("auto_negative", True)),
+        "auto_negative_about": images.AUTO_NEGATIVE_ABOUT,
         "face_finder": {"ready": faces.have_model(), "error": faces.state.get("error", "")},
         "job_switch": bool(db.get_setting("job_switch", True)),
         "builder_model": db.get_setting("builder_model", "auto") or "auto",
@@ -234,6 +241,14 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             faces.fetch_in_background()
     if s.split_people is not None:
         db.set_setting("split_people", s.split_people)
+    if s.fix_people is not None:
+        db.set_setting("fix_people", s.fix_people)
+        if s.fix_people:
+            pose.fetch_in_background()  # finds each body in the finished picture (CPU only, one download)
+    if s.chat_pose is not None:
+        db.set_setting("chat_pose", s.chat_pose)
+    if s.auto_negative is not None:
+        db.set_setting("auto_negative", s.auto_negative)
     if s.job_switch is not None:
         db.set_setting("job_switch", s.job_switch)
         if not s.job_switch:
@@ -1559,6 +1574,13 @@ class LoraIn(BaseModel):
     enabled: bool = True
 
 
+class PoseIn(BaseModel):
+    """A ready-made pose (preset) or one read from a picture (people: 18 [x, y] shares or null each; aspect: w/h)."""
+    preset: str = ""
+    people: list[list[list[float] | None]] = Field([], max_length=6)
+    aspect: float = Field(1.0, ge=0.2, le=5)
+
+
 class ImageJobIn(BaseModel):
     model_id: str
     prompt: str = Field("", max_length=8000)
@@ -1583,6 +1605,11 @@ class ImageJobIn(BaseModel):
     character_ids: list[str] = Field([], max_length=3)
     people: str = Field("", max_length=60)
     tamer: bool = False
+    # two or three people: "side" (left to right), "front0" / "front1" (that person in front of the other)
+    layout: str = Field("", pattern=r"^(|side|front0|front1)$")
+    pose: PoseIn | None = None  # the optional pose guide
+    pose_strength: float | None = Field(None, ge=0.2, le=1.5)
+    fix_people: bool | None = None  # repaint each person on their own after drawing (None: the setting)
 
 
 @app.post("/api/images/jobs")
@@ -1604,6 +1631,54 @@ async def start_image_job(j: ImageJobIn) -> dict[str, Any]:
     job = images.manager.start(cards.apply_locked_looks(j.model_dump()))
     upkeep.mark_used(j.model_id)
     return job
+
+
+@app.get("/api/poses")
+def list_poses(w: int = 1216, h: int = 832) -> dict[str, Any]:
+    """Ready-made poses (points as shares of a w x h picture, for previews) and whether the pose reader is there."""
+    w, h = max(256, min(w, 2048)), max(256, min(h, 2048))
+    return {"presets": pose.presets_for(w, h), "reader": pose.status()}
+
+
+class PoseReadIn(BaseModel):
+    image: str = ""  # an uploaded picture (from /api/images/upload)
+    image_id: str = ""  # or one from the gallery
+
+
+@app.post("/api/poses/read")
+def read_pose(body: PoseReadIn) -> dict[str, Any]:
+    """Find the people in a picture and read their poses (on the CPU). The picture itself isn't kept."""
+    if body.image:
+        if not images.INPUT_NAME_RE.match(body.image):
+            raise HTTPException(400, "Bad picture")
+        path = config.COMFY_WORK_DIR / "input" / body.image
+    elif body.image_id:
+        img = db.get_image(body.image_id)
+        path = config.GALLERY_DIR / img["file"] if img else None
+    else:
+        raise HTTPException(400, "Pick a picture first.")
+    if not path or not path.exists():
+        raise HTTPException(404, "That picture is missing. Add it again.")
+    if not pose.have_model():
+        pose.fetch_in_background()
+        st = pose.status()
+        raise HTTPException(409, st["error"] or "The pose reader is downloading (one time only, about "
+                                 f"{pose.SIZE_MB} MB). Try again in a minute.")
+    try:
+        people, _, (w, h) = pose.detect(path.read_bytes())
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - a broken download: fetch it again next time
+        for f in (pose.DETECTOR, pose.READER):
+            f.unlink(missing_ok=True)
+        raise HTTPException(500, f"The pose reader didn't work ({e}). Press the button again to download it afresh.") from e
+    people = [p for p in people if sum(1 for pt in p if pt) >= 5][:3]
+    if body.image:
+        path.unlink(missing_ok=True)
+    if not people:
+        raise HTTPException(400, "No people found in that picture. Try one where the bodies are clearer.")
+    order = pose.left_to_right(people)
+    return {"people": pose.to_shares([people[i] for i in order], w, h), "aspect": round(w / h, 4), "count": len(people)}
 
 
 @app.get("/api/images/jobs")

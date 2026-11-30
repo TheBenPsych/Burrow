@@ -141,6 +141,24 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               left to right in the order they're named, with only their own look and their own trained look. That stops
               one person's scar, hair or outfit from showing up on the other. Their faces are touched up one by one, each
               as their own person. Works with SDXL models (Illustrious, Pony, NoobAI) and SD 1.5.</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.auto_negative} onChange={(e) => save({ auto_negative: e.target.checked })} />
+              Fill in "Things to avoid" automatically (recommended)</label>
+            <p className="hint">Burrow adds words to avoid based on who's in the picture, on top of anything you type. This stops
+              extra strangers and two people melting into one. The words are saved with each picture. {s.auto_negative_about}</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.fix_people} onChange={(e) => save({ fix_people: e.target.checked })} />
+              Fix each person after drawing (recommended)</label>
+            <p className="hint">After a picture with two or three people is drawn, Burrow repaints each person on their own, with
+              only their look and trained look, the person in front last. This keeps looks from mixing and fixes bodies
+              that melted together. Adds about a third more time. Burrow downloads a small body finder (about 335 MB,
+              runs on the processor, not the graphics card) the first time, to find each person in the picture.</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.chat_pose} onChange={(e) => save({ chat_pose: e.target.checked })} />
+              Use the pose guide in chat pictures</label>
+            <p className="hint">When a picture of two or three people says hugging, sitting, walking hand in hand, facing each other
+              or one behind the other, Burrow holds the bodies in that pose. Needs the pose guide download (about 2.4 GB,
+              offered the first time you pick a pose on the Images page). SDXL models only. Off by default.</p>
           </div>
           <div className="card">
             <h2>Artifacts and building</h2>

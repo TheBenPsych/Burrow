@@ -14,7 +14,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import comfy, config, db, faces, families, hold, known
+from . import comfy, config, db, faces, families, hold, known, pose
 from .vram import RoomError, swapper
 
 KEEP_FINISHED = 40  # finished jobs remembered for the "recent" list
@@ -260,9 +260,20 @@ class ImageJobs:
         w = _snap(int(p.get("width") or d["width"]))
         h = _snap(int(p.get("height") or d["height"]))
         batch = max(1, min(int(p.get("batch") or 1), 8))
+        control_file = ""
+        if p.get("pose") and family == "sdxl" and not p.get("init_image"):  # the optional pose guide (ControlNet)
+            key = pose_helper(model)
+            helper = find_helper(key)
+            if not helper:
+                h_info = families.HELPERS[key]
+                raise ImageError(f"The pose guide needs one download first: {h_info['label']} (about "
+                                 f"{h_info['size_mb'] / 1024:.1f} GB). Or turn the pose guide off.", "missing_helpers",
+                                 {"helpers": [key], "family": family})
+            control_file = helper["files"][0]
+            lora_bytes += helper["size_bytes"]  # it sits in VRAM next to the model, so the fit check counts it
         est = families.estimate_mb(family, model["size_bytes"], te_bytes, lora_bytes, w, h, batch)
         return {"model": model, "family": family, "loras": loras, "te_files": te_files, "vae_file": vae_file,
-                "width": w, "height": h, "batch": batch, "defaults": d, **est}
+                "width": w, "height": h, "batch": batch, "defaults": d, "control_file": control_file, **est}
 
     # ---------- queue ----------
 
@@ -345,6 +356,8 @@ class ImageJobs:
         label = model["name"]
         swapper.last_image_files = [model_path(model)] + [config.kind_dir("text_encoder") / f for f in plan["te_files"]] + (
             [config.kind_dir("vae") / plan["vae_file"]] if plan["vae_file"] else [])
+        if plan.get("control_file"):
+            swapper.last_image_files.append(config.kind_dir("controlnet") / plan["control_file"])
         swapper.begin("image")
         from_ram = comfy.manager.parked and not comfy.manager.emptied
         if from_ram:
@@ -370,6 +383,27 @@ class ImageJobs:
             seed = random.randint(0, 2**48)
         init_image = p.get("init_image") or None
         prompt, negative, regions, loras = self._prompts(p, plan, model)
+        job["left_out_loras"] = p.pop("_left_out_loras", [])
+        job["auto_negative"] = p.pop("_auto_negative", [])
+        temp: list[str] = []  # pose and mask pictures made for this job, removed when it ends
+        try:
+            regions, masks, control, front = self._layout(p, plan, regions, temp)
+        except Exception as e:  # noqa: BLE001 - a pose that can't be used: draw without it rather than not at all
+            job["pose_error"] = str(e)[:300]
+            masks, control, front = [], None, -1
+            regions = [{k: v for k, v in r.items() if k != "mask_image"} for r in regions]
+        try:
+            await self._draw(job, p, plan, model, label, seed, init_image, prompt, negative, regions, loras, masks,
+                             control, front)
+        finally:
+            for name in temp:
+                (config.COMFY_WORK_DIR / "input" / name).unlink(missing_ok=True)
+
+    async def _draw(self, job: dict[str, Any], p: dict[str, Any], plan: dict[str, Any], model: dict[str, Any],
+                    label: str, seed: int, init_image: str | None, prompt: str, negative: str,
+                    regions: list[dict[str, Any]], loras: list[dict[str, Any]], masks: list[Any], control: Any,
+                    front: int) -> None:
+        d = plan["defaults"]
         settings = {
             "family": plan["family"], "variant": (model.get("meta") or {}).get("variant", ""),
             "loader": "checkpoint" if model["kind"] == "checkpoint" else "split",
@@ -383,13 +417,15 @@ class ImageJobs:
             "shift": float(p.get("shift") or d.get("shift") or 3.0),
             "init_image": init_image, "denoise": float(p.get("denoise") or 0.6),
             "mask_image": p.get("mask_image") if init_image else None, "mask_grow": int(p.get("mask_grow") or 8),
-            "prefix": f"burrow/{job['id']}",
+            "prefix": f"burrow/{job['id']}", "control": control,
+            "layout_masks": any(r.get("mask_image") for r in regions),
         }
         workflow = families.build_workflow(settings)
         flat: dict[str, Any] | None = None
-        if regions:  # if the engine refuses the split drawing, draw it the plain way rather than not at all
+        if regions or control:  # if the engine refuses the split drawing, draw it the plain way rather than not at all
             f_prompt, f_negative, _, _ = self._prompts(p, plan, model, split=False)
-            flat = {**settings, "prompt": f_prompt, "negative": f_negative, "regions": [], "loras": plan["loras"]}
+            flat = {**settings, "prompt": f_prompt, "negative": f_negative, "regions": [], "loras": plan["loras"],
+                    "control": None}
 
         def progress(ev: dict[str, Any]) -> None:
             if "preview" in ev:
@@ -411,6 +447,7 @@ class ImageJobs:
                 raise  # out of memory, a crash or a stuck picture: drawing it again the other way won't help
             job["regions_error"] = str(e)[:300]
             settings = flat
+            masks, front = [], -1
             outputs = await comfy.manager.run(families.build_workflow(settings), progress,
                                               lambda: job["id"] in self._cancel)
         if self._cancelled(job) and not outputs:
@@ -420,28 +457,173 @@ class ImageJobs:
         self._learn_speed(job)
         self.last_model_id = model["id"]
         record = {k: v for k, v in settings.items()
-                  if k not in ("prefix", "text_encoders", "model_file", "vae_file", "regions")}
+                  if k not in ("prefix", "text_encoders", "model_file", "vae_file", "regions", "control")}
         record.update(model_id=model["id"], model_name=label, user_prompt=p.get("prompt", ""),
                       user_negative=p.get("negative", ""), style=p.get("style") or "",
                       character_ids=p.get("character_ids") or [], people=p.get("people", ""),
-                      tamer=bool(p.get("tamer")),
+                      tamer=bool(p.get("tamer")), layout=p.get("layout") or "", auto_negative=job.get("auto_negative", []),
+                      pose=(p.get("pose") or {}).get("preset") or ("picture" if p.get("pose") else "")
+                      if settings.get("control") else "",
                       people_split=[r["name"] for r in settings.get("regions") or []], loras=[
             {"id": item.get("id"), "name": lo["name"], "strength": lo["strength"]}
             for item, lo in zip([i for i in (p.get("loras") or []) if i.get("enabled", True)], plan["loras"])])
         fix_faces = not init_image and bool(p.get("face_fix", db.get_setting("face_fix", True)))
+        fix_people = (not init_image and len(settings.get("regions") or []) >= 2
+                      and bool(p.get("fix_people") if p.get("fix_people") is not None
+                               else db.get_setting("fix_people", True)))
         for i, o in enumerate(outputs):
             src = config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
             if not src.exists():
                 continue
             extra: dict[str, Any] = {}
-            better = await self._touch_up(job, settings, src, i) if fix_faces and not self._cancelled(job) else None
-            if better:  # keep the first drawing too (hidden from the gallery), so the touch-up can be compared or undone
-                first = self._keep(src, plan, settings["prompt"], {**record, "batch_index": i, "superseded": True})
-                extra = {"before_touchup": first["id"], "faces_fixed": better[1]}
+            first_src = src
+            bodies = await self._fix_people(job, settings, src, i, masks, front) \
+                if fix_people and not self._cancelled(job) else None
+            if bodies:
+                src = bodies[0]
+                extra["people_fixed"] = bodies[1]
+            better = await self._touch_up(job, settings, src, i, masks) \
+                if fix_faces and not self._cancelled(job) else None
+            if better:
+                if src != first_src:
+                    src.unlink(missing_ok=True)  # the in-between step isn't kept, only the first and last drawing
                 src = better[0]
+                extra["faces_fixed"] = better[1]
+            if src != first_src:  # keep the first drawing too (hidden from the gallery), to compare or undo
+                first = self._keep(first_src, plan, settings["prompt"], {**record, "batch_index": i, "superseded": True})
+                extra["before_touchup"] = first["id"]
             saved.append(self._keep(src, plan, settings["prompt"], {**record, "batch_index": i, **extra}))
         job.update(state="done", status="Done", images=saved, seed=seed)
         self.previews.pop(job["id"], None)
+
+    # ---------- where each person goes ----------
+
+    def _layout(self, p: dict[str, Any], plan: dict[str, Any], regions: list[dict[str, Any]],
+                temp: list[str]) -> tuple[list[dict[str, Any]], list[Any], dict[str, Any] | None, int]:
+        """(regions, a body mask per person, pose guide or None, which person is in front or -1).
+
+        Side by side (the usual): each person keeps their strip of the picture. With a pose guide, each person's part
+        is their stick figure's body shape instead. "One in front, one behind": the front person gets the middle
+        from the chest down and is drawn over the one behind."""
+        w, h = plan["width"], plan["height"]
+        n = len(regions)
+        people: list[pose.Person] | None = None
+        preset_layout = ""
+        control = None
+        want = p.get("pose") or {}
+        if plan.get("control_file") and want:
+            if want.get("preset") in pose.PRESETS:
+                people = pose.preset(want["preset"], w, h)
+                preset_layout = pose.PRESETS[want["preset"]]["layout"]
+            elif want.get("people"):
+                people = pose.from_shares(want["people"], float(want.get("aspect") or 1), w, h)
+            if people:
+                name = save_upload(pose.draw(people, w, h), "png")
+                temp.append(name)
+                control = {"file": plan["control_file"], "image": name,
+                           "strength": max(0.2, min(float(p.get("pose_strength") or POSE_STRENGTH), 1.5))}
+        layout = str(p.get("layout") or "")
+        if preset_layout == "front_back" and layout not in ("front0", "front1"):
+            layout = "front0"
+        front = int(layout[-1]) if n == 2 and layout in ("front0", "front1") else -1
+        if not regions:
+            return regions, [], control, -1
+        masks: list[Any] = []
+        if people and len(people) == n:
+            if front >= 0:  # a ready-made pose lists the front person first; a read one: the biggest is in front
+                big = 0 if want.get("preset") else max(range(n), key=lambda i: pose._size(people[i]))
+                order = [big, 1 - big] if front == 0 else [1 - big, big]
+            else:
+                order = pose.left_to_right(people)
+            masks = pose.silhouettes([people[i] for i in order], w, h, front)
+        elif front >= 0:
+            masks = pose.front_back_masks(w, h, front)
+        if masks:
+            out = []
+            for r, m in zip(regions, masks):
+                name = save_upload(pose.mask_png(m), "png")
+                temp.append(name)
+                out.append({**r, "mask_image": name})
+            return out, masks, control, front
+        return regions, pose.rect_masks([(int(r["x"]), 0, int(r["w"]), h) for r in regions], w, h), control, -1
+
+    async def _fix_people(self, job: dict[str, Any], settings: dict[str, Any], src: Path, n: int, masks: list[Any],
+                          front: int) -> tuple[Path, int] | None:
+        """"Fix each person": after the whole picture is drawn, repaint each person's body on its own with only their
+        look, words and trained LoRA (one after the other, the person in front last). Bodies are found in the
+        finished picture on the CPU when the pose reader is there; otherwise each person's planned part is used.
+        Returns (new file, people redrawn), or None to keep the picture. Never raises."""
+        regions = settings.get("regions") or []
+        if len(regions) < 2 or len(masks) != len(regions):
+            return None
+        names: list[str] = []
+        try:
+            import cv2
+            import numpy as np
+            data = src.read_bytes()
+            img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+            if img is None:
+                return None
+            H, W = img.shape[:2]
+            wanted = [cv2.resize(m, (W, H)) if m.shape[:2] != (H, W) else m for m in masks]
+            bodies = None
+            if pose.have_model():
+                try:
+                    found, _, _ = await asyncio.to_thread(pose.detect, data, len(regions) + 3)
+                    found = [f for f in found if sum(1 for pt in f if pt) >= 5]
+                    pick = pose.match(pose.silhouettes(found, W, H), wanted) if found else None
+                    if pick:
+                        bodies = pose.silhouettes([found[j] for j in pick], W, H, front)
+                        job["bodies_found"] = len(found)
+                except Exception as e:  # noqa: BLE001 - the planned parts work too
+                    job["pose_error"] = str(e)[:300]
+            else:
+                pose.fetch_in_background()
+            bodies = bodies or wanted
+            order = [i for i in range(len(regions)) if i != front] + ([front] if front >= 0 else [])
+            long_side = 512 if settings["family"] == "sd15" else 1024
+            fixes = []
+            for i in order:
+                m = bodies[i]
+                ys, xs = np.where(m > 0.25)
+                if len(xs) < 64:
+                    continue
+                px, py = int(W * 0.04), int(H * 0.04)
+                x0, y0 = max(0, int(xs.min()) - px) // 8 * 8, max(0, int(ys.min()) - py) // 8 * 8
+                x1, y1 = min(W, int(xs.max()) + px), min(H, int(ys.max()) + py)
+                bw, bh = max(8, (x1 - x0) // 8 * 8), max(8, (y1 - y0) // 8 * 8)
+                name = save_upload(pose.mask_png(m[y0:y0 + bh, x0:x0 + bw]), "png")
+                names.append(name)
+                scale = long_side / max(bw, bh)
+                fixes.append({"x": x0, "y": y0, "w": bw, "h": bh, "mask_image": name, "region": i,
+                              "draw_w": max(256, round(bw * scale / 64) * 64),
+                              "draw_h": max(256, round(bh * scale / 64) * 64)})
+            if not fixes:
+                return None
+            base = f"burrow_{uuid.uuid4().hex[:16]}{src.suffix or '.png'}"
+            shutil.copy(src, config.COMFY_WORK_DIR / "input" / base)
+            names.append(base)
+            what = f"{len(fixes)} people"
+            job["status"] = f"Fixing each person ({what})…"
+            workflow = families.build_workflow({
+                **settings, "init_image": base, "person_fixes": fixes, "denoise": families.FIX_DENOISE, "batch": 1,
+                "control": None, "prefix": f"burrow/{job['id']}-people{n}"})
+
+            def progress(ev: dict[str, Any]) -> None:
+                if ev.get("steps"):
+                    job["status"] = f"Fixing each person ({what})… step {ev['step']} of {ev['steps']}"
+
+            outs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
+            if not outs or job["id"] in self._cancel:
+                return None
+            new = config.COMFY_WORK_DIR / "output" / (outs[0].get("subfolder") or "") / outs[0]["filename"]
+            return (new, len(fixes)) if new.exists() else None
+        except Exception as e:  # noqa: BLE001 - fixing must never cost you the picture
+            job["fix_people_error"] = str(e)[:300]
+            return None
+        finally:
+            for name in names:
+                (config.COMFY_WORK_DIR / "input" / name).unlink(missing_ok=True)
 
     # ---------- prompts ----------
 
@@ -506,7 +688,12 @@ class ImageJobs:
             for person in people:
                 for lid in person["lora_ids"] & lora_ids:
                     owners[lid] = owners.get(lid, 0) + 1
-            shared = [lo for lo in plan["loras"] if owners.get(lo.get("id"), 0) != 1]
+            # another character's trained look, ticked under LoRAs but not in this picture, would pull every person
+            # towards that one character (it was trained on pictures of them alone): it's left out
+            others = {(c.get("trained") or {}).get("lora_id") for c in db.list_characters()} - {None, ""}
+            others -= {lid for person in people for lid in person["lora_ids"]}
+            shared = [lo for lo in plan["loras"] if owners.get(lo.get("id"), 0) != 1 and lo.get("id") not in others]
+            left_out = [lo["name"] for lo in plan["loras"] if lo.get("id") in others]
             looks_tags = {_norm_tag(t) for person in people for t in person["look"].split(",") if t.strip()}
             # names ("yuna, em") mean nothing to the image model and can pull in someone else: each person is drawn
             # from their look instead
@@ -543,7 +730,10 @@ class ImageJobs:
                                                                   "otoko no ko" if gender == "boy" and soft_boy(look)
                                                                   else "") if x), False, weight)
                 regions.append({"name": person["name"], "prompt": known.escape(text), "x": x, "w": w,
-                                "loras": [{"file": lo["file"], "strength": lo["strength"]} for lo in mine]})
+                                "loras": [{"file": lo["file"], "strength": round(lo["strength"] * GROUP_LORA_SCALE, 3)}
+                                          for lo in mine]})
+            negative = self._auto_negative(p, negative, genders, False, soft)
+            p["_left_out_loras"] = left_out
             return known.escape(prompt), negative, regions, shared
 
         # one person (or a model that reads sentences): everything in one prompt, as before
@@ -596,11 +786,34 @@ class ImageJobs:
             avoid = [a for a in avoid if a.lower() not in have]
             if avoid:
                 user_negative = ", ".join([user_negative.strip().strip(","), *avoid]).strip(", ")
+        if tagged:  # who's in it, for the automatic "things to avoid"
+            said = [t.strip().lower() for t in split_counts(f"{count}, {user_prompt}").split(",") if t.strip()]
+            if looks:
+                genders = fill_genders([gender_of(lk) for lk in looks], said)
+            else:
+                genders = []
+                for t in said:
+                    m = re.match(r"^(\d)\s*(girl|boy)s?$", t)
+                    if m:
+                        genders += [m.group(2)] * int(m.group(1))
+            user_negative = self._auto_negative(p, user_negative, genders, bool(PARTNER_RE.search(user_prompt)),
+                                                any(g == "boy" and soft_boy(lk) for g, lk in zip(genders, looks)))
         prompt, negative = families.compose_prompt(p.get("style"), user_prompt, user_negative, looks,
                                                    count, bool(p.get("tamer")), weight)
         if tagged:  # "albedo (overlord)" keeps its brackets instead of becoming a weight
             prompt = known.escape(prompt)
         return prompt, negative, [], plan["loras"]
+
+    @staticmethod
+    def _auto_negative(p: dict[str, Any], negative: str, genders: list[str], partner: bool, soft: bool = False) -> str:
+        """Add the automatic "things to avoid" for who's in the picture (Settings > Pictures in chat can switch it
+        off). The added words are remembered with the picture (auto_negative)."""
+        if not db.get_setting("auto_negative", True):
+            return negative
+        have = {t.strip().lower() for t in negative.split(",")}
+        more = [t for t in auto_negative(genders, partner, soft) if t not in have]
+        p["_auto_negative"] = more
+        return ", ".join([*more, negative.strip().strip(",")] if negative.strip() else more)
 
     def _keep(self, src: Path, plan: dict[str, Any], prompt: str, record: dict[str, Any]) -> dict[str, Any]:
         name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}{src.suffix or '.png'}"
@@ -609,7 +822,8 @@ class ImageJobs:
         w, h = png_size(dest)
         return db.add_image(name, w or plan["width"], h or plan["height"], prompt, record)
 
-    async def _touch_up(self, job: dict[str, Any], settings: dict[str, Any], src: Path, n: int) -> tuple[Path, int] | None:
+    async def _touch_up(self, job: dict[str, Any], settings: dict[str, Any], src: Path, n: int,
+                        masks: list[Any] | None = None) -> tuple[Path, int] | None:
         """Face touch-up: find faces that came out small and redraw each one at full size with the same model, then
         blend it back. Returns (new file, faces redrawn), or None to keep the picture as it is. Never raises: if
         anything goes wrong the first drawing simply stays."""
@@ -621,7 +835,10 @@ class ImageJobs:
                 boxes = await asyncio.to_thread(faces.touch_up_boxes, src)
             if not boxes:
                 return None
-            owners = face_owners(boxes, int(settings["width"]), len(regions)) if regions else []
+            if regions and masks and len(masks) == len(regions) and settings.get("layout_masks"):
+                owners = await asyncio.to_thread(owners_by_mask, boxes, masks, src)
+            else:
+                owners = face_owners(boxes, int(settings["width"]), len(regions)) if regions else []
             name = f"burrow_{uuid.uuid4().hex[:16]}{src.suffix or '.png'}"
             shutil.copy(src, config.COMFY_WORK_DIR / "input" / name)
             what = "the face" if len(boxes) == 1 else f"{len(boxes)} faces"
@@ -657,6 +874,57 @@ class ImageJobs:
     async def shutdown(self) -> None:
         if self._worker:
             self._worker.cancel()
+
+
+GROUP_LORA_SCALE = 0.85  # a trained look was made from pictures of one person alone: a little softer with others
+GROUP_NEGATIVE = ["solo", "fused bodies", "merged bodies", "extra limbs"]  # with two or three people (a setting)
+MALE_NEGATIVE = ["1boy", "male focus", "faceless male", "muscular male"]  # nobody in it is a man
+AUTO_NEGATIVE_ABOUT = ("Two or three people: solo, fused bodies, merged bodies, extra limbs. "
+                       "Fewer than two girls or boys: multiple girls / multiple boys. "
+                       "No man in it (and nobody else asked for): 1boy, male focus, faceless male, muscular male. "
+                       "One girly boy: bara, muscular male, faceless male.")
+
+
+def auto_negative(genders: list[str], partner: bool, soft: bool = False) -> list[str]:
+    """Words for "things to avoid" from who's in the picture: ["girl", "boy"] -> no fused bodies, no third person.
+    Image models trained on lots of one-person and couple pictures add strangers or melt two people together
+    unless told not to. partner: one person drawn with someone unnamed (then a second person is wanted)."""
+    n, girls, boys = len(genders), genders.count("girl"), genders.count("boy")
+    if not n or (n == 1 and partner):
+        return []
+    out = list(GROUP_NEGATIVE) if n >= 2 else []
+    if girls < 2:
+        out.append("multiple girls")
+    if boys < 2:
+        out.append("multiple boys")
+    if boys == 0 and "" not in genders:
+        out += MALE_NEGATIVE
+    elif soft:  # a girly boy: keep a big masculine man from showing up instead of (or next to) him
+        out += ["bara", "muscular male", "faceless male"]
+    return out
+POSE_STRENGTH = 0.8  # how firmly the pose guide holds the bodies in place
+
+
+def pose_helper(model: dict[str, Any]) -> str:
+    """Which pose guide fits a model: the NoobAI one for Illustrious / NoobAI models (JANKU too), else plain SDXL."""
+    meta = model.get("meta") or {}
+    words = f"{meta.get('base_model', '')} {model.get('name', '')}".lower()
+    return "openpose_noob" if any(w in words for w in ("illustrious", "noob", "janku")) else "openpose_sdxl"
+
+
+def owners_by_mask(boxes: list[list[int]], masks: list[Any], src: Path) -> list[int]:
+    """Whose face each square is when people have body-shaped parts (a pose, or one in front of the other): the
+    person whose part covers most of the square."""
+    import cv2
+    import numpy as np
+    img = cv2.imread(str(src), cv2.IMREAD_GRAYSCALE)
+    H, W = img.shape[:2] if img is not None else masks[0].shape[:2]
+    ms = [cv2.resize(m, (W, H)) if m.shape[:2] != (H, W) else m for m in masks]
+    out = []
+    for x, y, bw, bh in boxes:
+        cover = [float(np.asarray(m[max(0, y):y + bh, max(0, x):x + bw]).sum()) for m in ms]
+        out.append(int(np.argmax(cover)) if max(cover) > 0 else -1)
+    return out
 
 
 def face_owners(boxes: list[list[int]], width: int, n: int) -> list[int]:

@@ -8,6 +8,7 @@ import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, Ic
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { PaintMask } from "../components/PaintMask";
+import { PeopleControls, PoseGuide } from "../components/PeopleControls";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
 
@@ -271,7 +272,16 @@ export function ImagesPage({ sys, refreshSys, go }: {
     const wide = presets.find((s) => /wide/i.test(s.label || "")) || presets.find((s) => s.width > s.height);
     return wide ? { ...next, width: wide.width, height: wide.height } : next;
   };
-  const picked = lookChars.filter((c) => (p.character_ids || []).includes(c.id));
+  // in the order they were picked: that's left to right in the picture
+  const picked = (p.character_ids || []).map((id) => lookChars.find((c) => c.id === id)).filter((c): c is Character => !!c);
+  // a character's trained look: with several people it's used only on its own character (and left out if they aren't in it)
+  const loraNote = (id: string): string => {
+    const owner = chars.find((c) => c.trained?.lora_id === id);
+    if (!owner || picked.length < 2) return "";
+    return picked.some((c) => c.id === owner.id)
+      ? `Used only on ${owner.name}'s part of the picture. Picking ${owner.name} adds it by itself, so ticking it here isn't needed.`
+      : `Left out: ${owner.name} isn't in this picture, and their trained look would pull everyone towards them.`;
+  };
   const chatMb = sys?.llm.state === "ready" ? sys.llm.est_mb : 0;
   const total = sys?.gpu.available ? (sys.gpu.total_mb || 0) - (sys.safety_mb || 0) : 0;
   const willSwap = model?.need_mb && chatMb && total && model.need_mb > total - chatMb - Math.max((sys?.gpu.used_mb || 0) - chatMb - (sys?.image.vram_mb || 0), 0);
@@ -343,6 +353,8 @@ export function ImagesPage({ sys, refreshSys, go }: {
             ))}
           </div>
 
+          {(model?.family === "sdxl" || model?.family === "sd15") && <PeopleControls p={p} setP={setP} picked={picked} />}
+
           <div className="field"><span className="lbl">Describe the picture</span>
             <TagBox rows={4} value={p.prompt} onChange={(v) => setP({ ...p, prompt: v })} on={tagMode}
               placeholder={style?.example || "A cozy fox reading in a candle-lit library, detailed, warm light"} />
@@ -371,13 +383,19 @@ export function ImagesPage({ sys, refreshSys, go }: {
                   <input type="checkbox" checked={!!p.tamer} onChange={(e) => setP({ ...p, tamer: e.target.checked })} /> Keep it tamer</label>}
               </div>
               {style?.adult_only && <span className="hint" style={{ display: "block", marginTop: 6 }}>Always avoided in this style: child, loli, shota, underage.</span>}
+              {(model?.family === "sdxl" || model?.family === "sd15") &&
+                <span className="hint" style={{ display: "block", marginTop: 6 }}>Burrow also adds words to avoid based on who's in it{autoNegative(picked, p.people || "") ? `, here: ${autoNegative(picked, p.people || "")}` : ""}.
+                  (Settings → Pictures in chat)</span>}
             </label>
           )}
 
           <div className="panel-sec">Extras</div>
-          <LoraStack loras={loras} picks={p.loras} family={model?.family} onChange={(l) => setP({ ...p, loras: l })}
+          <LoraStack loras={loras} picks={p.loras} family={model?.family} onChange={(l) => setP({ ...p, loras: l })} noteFor={loraNote}
             onWord={(w) => setP({ ...p, prompt: p.prompt.includes(w) ? p.prompt : (p.prompt ? p.prompt.replace(/[,\s]*$/, ", ") : "") + w })}
             onGet={() => go("models", "get-image")} />
+
+          {model?.family === "sdxl" && !p.init_image &&
+            <PoseGuide p={p} setP={setP} count={picked.length >= 2 ? picked.length : peopleCount(p.people || "")} />}
 
           <StartPicture name={p.init_image ?? null} denoise={p.denoise ?? 0.6}
             onChange={(init_image, denoise) => setP({ ...p, init_image, denoise })} />
@@ -588,9 +606,9 @@ function HelpersNotice({ model, onStarted }: { model: ImageModel; onStarted: () 
   );
 }
 
-function LoraStack({ loras, picks, family, onChange, onWord, onGet }: {
+function LoraStack({ loras, picks, family, onChange, onWord, onGet, noteFor }: {
   loras: ImageModel[]; picks: LoraPick[]; family?: string; onChange: (l: LoraPick[]) => void;
-  onWord: (w: string) => void; onGet: () => void;
+  onWord: (w: string) => void; onGet: () => void; noteFor?: (id: string) => string;
 }) {
   const shown = picks.filter((x) => loras.some((l) => l.id === x.id));
   const free = loras.filter((l) => !shown.some((x) => x.id === l.id));
@@ -610,6 +628,7 @@ function LoraStack({ loras, picks, family, onChange, onWord, onGet }: {
             </div>
             <input type="range" min={-1} max={2} step={0.05} value={pick.strength} onChange={(e) => set(i, { strength: +e.target.value })} style={{ width: "100%" }} />
             {mismatch && <div className="hint" style={{ color: "var(--warn)" }}>Made for {l.family_label} models, so it may not work with this one.</div>}
+            {pick.enabled && noteFor?.(pick.id) && <div className="hint">{noteFor(pick.id)}</div>}
             {!!l.meta.trained_words?.length && <div className="row wrap" style={{ gap: 4 }}>
               {l.meta.trained_words.slice(0, 6).map((w) => <button key={w} className="chip" onClick={() => onWord(w)} title="Add to the description">+ {w}</button>)}
             </div>}
@@ -626,6 +645,30 @@ function LoraStack({ loras, picks, family, onChange, onWord, onGet }: {
         )}
     </div>
   );
+}
+
+/** A preview of the words Burrow adds to "Things to avoid" (mirrors backend images.auto_negative; the real list
+ * is worked out when the picture is made and saved with it). */
+function autoNegative(picked: Character[], people: string): string {
+  let genders: string[] = picked.map((c) => (/\b(girl|woman|female|futanari)\b/i.test(c.look || "") ? "girl"
+    : /\b(boy|man|male)\b/i.test(c.look || "") ? "boy" : ""));
+  if (!picked.length) {
+    genders = [];
+    for (const m of people.matchAll(/(\d)\s*(girl|boy)s?/gi)) for (let i = 0; i < +m[1]; i++) genders.push(m[2].toLowerCase());
+  }
+  if (!genders.length) return "";
+  const out: string[] = genders.length >= 2 ? ["solo", "fused bodies", "merged bodies", "extra limbs"] : [];
+  const girls = genders.filter((g) => g === "girl").length, boys = genders.filter((g) => g === "boy").length;
+  if (girls < 2) out.push("multiple girls");
+  if (boys < 2) out.push("multiple boys");
+  if (!boys && !genders.includes("")) out.push("1boy", "male focus", "faceless male", "muscular male");
+  return out.join(", ");
+}
+
+/** "1girl, 1boy" -> 2 */
+function peopleCount(people: string): number {
+  const m = people.match(/\d+/g);
+  return m ? m.reduce((a, n) => a + Number(n), 0) : 0;
 }
 
 function StartPicture({ name, denoise, onChange }: { name: string | null; denoise: number; onChange: (n: string | null, d: number) => void }) {
