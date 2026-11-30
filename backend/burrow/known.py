@@ -127,9 +127,10 @@ def _names() -> dict[str, list[tuple[Tag, list[str]]]]:
         if len(words) == 2:  # Danbooru writes Japanese names family name first: "hakurei reimu" = "reimu hakurei"
             keys.add(f"{words[1]} {words[0]}")
         for a in t.aliases:
-            ab, _ = split_quals(a)
+            ab, aq = split_quals(a)
             if ab and len(norm(ab)) >= 3:
                 keys.add(norm(ab))
+            nq += [norm(q) for q in aq if norm(q) not in nq]  # "yuna (final fantasy)" names the series in words
         for k in keys:
             if k:
                 idx.setdefault(k, []).append((t, nq))
@@ -163,12 +164,16 @@ def _qual_hit(quals: list[str], text: str) -> bool:
     return False
 
 
-def find_in_text(text: str, limit: int = 4) -> list[dict[str, Any]]:
+def find_in_text(text: str, limit: int = 4, skip: Any = ()) -> list[dict[str, Any]]:
     """Known characters a message names: [{name, tag, count, how}] (most likely first).
 
     A name only counts when it's safe: a series in the text that matches the tag's ("Albedo from Overlord"), or a
-    full multi-word name ("hatsune miku"), or a single unusual word that is clearly one popular character ("makima",
-    "frieren"). Ordinary words ("rain", "angel") never count on their own."""
+    full multi-word name ("hatsune miku"), or a single unusual word that is a character's whole tag ("frieren").
+    A bare first name whose tag has a series ("Yuna" -> "yuna (ff10)") needs the series named too, because it's
+    usually someone's own character. Ordinary words ("rain", "angel") never count on their own, and nor do the names
+    in skip (the user's own saved characters)."""
+    own = {norm(x) for x in skip if norm(x)}
+    own |= {w.split()[0] for w in own}  # "Yuna Reyes" is also called "Yuna"
     words = norm(text).split()
     if not words:
         return []
@@ -183,7 +188,7 @@ def find_in_text(text: str, limit: int = 4) -> list[dict[str, Any]]:
                 continue
             key = " ".join(words[i:i + n])
             cands = idx.get(key)
-            if not cands:
+            if not cands or key in own:
                 continue
             single = n == 1
             rest = f" {' '.join(words[:i] + ['|'] + words[i + n:])} "  # the series must be named apart from the name
@@ -200,6 +205,8 @@ def find_in_text(text: str, limit: int = 4) -> list[dict[str, Any]]:
                     best = plain[0][0]
                     if single and best.count < 300:
                         continue
+                elif single:  # a bare first name and no series named: not enough to be sure
+                    continue
                 else:  # only "name (series)" tags and no series in the text: clear only if one is far more popular
                     top = sorted(cands, key=lambda c: -c[0].count)
                     if len(top) > 1 and top[0][0].count < 3 * top[1][0].count:

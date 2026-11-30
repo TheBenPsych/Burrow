@@ -4,9 +4,13 @@ from test_pictures import client  # noqa: F401  (the same app with a chat model 
 
 def test_find_named_characters():
     from burrow import known
-    tags = lambda s: [f["tag"] for f in known.find_in_text(s)]  # noqa: E731
+    tags = lambda s, skip=(): [f["tag"] for f in known.find_in_text(s, skip=skip)]  # noqa: E731
     assert tags("Show Albedo from Overlord staring at the user") == ["albedo (overlord)"]
-    assert tags("draw makima and frieren at a cafe") == ["makima (chainsaw man)", "frieren"]
+    assert tags("draw makima from chainsaw man and frieren at a cafe") == ["makima (chainsaw man)", "frieren"]
+    # a bare first name with no series is usually the user's own character (Yuna, not "yuna (ff10)")
+    assert tags("Yuna standing in a garden") == []
+    assert tags("Yuna from Final Fantasy X") == ["yuna (ff10)"]
+    assert tags("Albedo from Overlord", skip=["Albedo"]) == []  # the user's own Albedo wins
     assert tags("Rem from Re:Zero") == ["rem (re:zero)"]
     assert tags("Reimu Hakurei at the shrine") == ["hakurei reimu"]  # either name order
     # ordinary words and the user's own made-up names never count
