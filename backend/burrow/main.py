@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pose, recommend, safetensors_info, storage, tagger, updater, warm
+from . import video
 from . import backup, backupfolder, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -51,6 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     reapply.cancel()
     warm.preloader.cancel(wait=0)
     await training.trainer.shutdown()
+    await video.manager.shutdown()
     await images.manager.shutdown()
     await comfy.manager.shutdown()
     await llm.manager.shutdown()
@@ -69,6 +71,7 @@ app.include_router(phone.router)
 app.include_router(backup.router)
 app.include_router(backupfolder.router)
 app.include_router(diag.router)
+app.include_router(video.router)
 app.include_router(voice.router)
 app.include_router(pictures.router)
 app.include_router(training.router)
@@ -85,6 +88,11 @@ async def _load_error(_req: Any, e: llm.LoadError) -> JSONResponse:
 
 @app.exception_handler(images.ImageError)
 async def _image_error(_req: Any, e: images.ImageError) -> JSONResponse:
+    return JSONResponse({"detail": str(e), "code": e.code, "details": e.details}, status_code=409)
+
+
+@app.exception_handler(video.VideoError)
+async def _video_error(_req: Any, e: video.VideoError) -> JSONResponse:
     return JSONResponse({"detail": str(e), "code": e.code, "details": e.details}, status_code=409)
 
 
@@ -1372,7 +1380,9 @@ def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
 
 @app.get("/api/image-models")
 def list_image_models() -> list[dict[str, Any]]:
-    return [_image_model_out(m) for kind in config.IMAGE_KINDS for m in db.list_models(kind)]
+    # video models and video LoRAs live on the Video page (they can't draw pictures)
+    return [_image_model_out(m) for kind in config.IMAGE_KINDS for m in db.list_models(kind)
+            if not video.is_video_model(m)]
 
 
 @app.post("/api/image-models/scan")
@@ -1781,8 +1791,8 @@ async def prepare_images(body: PrepareIn) -> dict[str, Any]:
 
 @app.post("/api/images/stop-engine")
 async def stop_image_engine() -> dict[str, Any]:
-    if images.manager.busy():
-        raise HTTPException(409, "Pictures are still being made. Cancel them first.")
+    if images.manager.busy() or video.manager.busy():
+        raise HTTPException(409, "Pictures or clips are still being made. Cancel them first.")
     await comfy.manager.stop()
     return comfy.manager.status()
 

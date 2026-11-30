@@ -4,7 +4,7 @@ import {
   ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB,
   imageUrl, inputUrl, thumbUrl,
 } from "../api";
-import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconX } from "../components/icons";
+import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconVideo, IconX } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { PaintMask } from "../components/PaintMask";
@@ -847,6 +847,7 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
           <a className="btn small" href={imageUrl(img.id)} download={img.file}><IconDownload /> Save to PC</a>
           <button className="btn small" onClick={onReuse} title="Put this picture's settings back in the form">Use these settings</button>
           <button className="btn small" onClick={onStart} title="Make new versions of this picture">Use as starting picture</button>
+          <a className="btn small" href={`#/video/${img.id}`} title="Turn this picture into a short moving clip"><IconVideo /> Animate</a>
           <span className="grow" />
           {lockedFor ? <span className="lock-badge" title={`To delete this picture, open Characters, open ${lockedFor} and press Unlock first.`}><IconLock className="ico" /> {lockedFor}'s locked look</span>
             : sure ? <button className="btn small danger" onClick={onDelete}>Really delete</button>

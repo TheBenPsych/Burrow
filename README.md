@@ -3,10 +3,10 @@
 # Burrow
 
 **Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and make pictures
-(videos are coming), all in one simple app. No node graphs, no command lines, no cloud.
+and short video clips, all in one simple app. No node graphs, no command lines, no cloud.
 
-> **Status:** Stages 1, 2 and 6 are done (chat, characters, pictures with LoRAs, the model manager, automatic model
-> swapping, one-click updates, LoRA training for characters) and Stage 4 has begun: the AI can draw pictures right in the chat. After Stage 7, Stage 8 adds a local coding agent. See
+> **Status:** Stages 1, 2, 5 and 6 are done (chat, characters, pictures with LoRAs, the model manager, automatic model
+> swapping, one-click updates, video clips, LoRA training for characters) and Stage 4 has begun: the AI can draw pictures right in the chat. After Stage 7, Stage 8 adds a local coding agent. See
 > [ROADMAP.md](ROADMAP.md).
 
 ---
@@ -33,6 +33,9 @@
 - 👯 **Two-person pictures**: pick the characters, describe the scene, and Burrow handles the rest: it draws 4
   versions of the scene, keeps the one with everybody in it, works out who is who by their colours, and redraws each
   person with their own look and trained look.
+- 🎞️ **Video clips**: press **Animate** under any picture and it becomes a short moving clip (2 to 5 seconds) that
+  starts from that exact picture, so your characters and anime style stay the same. Fast clips take about 1 to 3
+  minutes; press **Make HD** on the ones you like. Uses Wan 2.2 (free licence, no built-in filter), one-time download.
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
 - 📚 **Lore book, chapters and group scenes**: notes that only reach the AI when their keywords come up, numbered
   chapters with automatic recaps, and chats with several characters taking turns.
@@ -163,6 +166,9 @@ Burrow's **Settings → Civitai API key**.
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
 | Make a character's face the same every time (best) | Lock their look first, then sidebar → **LoRA training** → pick them → **Make 24 practice pictures** → click the bad ones to leave them out → **Start training** (about 45 minutes; chat and pictures wait meanwhile) |
 | Picture a character from an anime, manga or game | Just name them with the series in a chat ("show Albedo from Overlord"). For a lasting character: Characters → **New character** → type their name under **From an anime, manga or game?** → click them. A green dot means anime models know them well; a red one means get a LoRA from Civitai |
+| Turn a picture into a moving clip | Press **Animate** under the picture (in a chat or in Images). The first time, the Video page asks you to press **Get it** on **Wan 2.2 Animate** (about 37 GB, once). Then type what should move (optional) and press **Make clip** |
+| Make a clip better | On the Video page, press **Make HD** under the clip (same picture, words and seed, sharper; several times slower) |
+| Add a move or effect to clips | Video page → **Find video LoRAs** → **Get** → tick it under **Video LoRAs** |
 | Put words in speech bubbles | Ask for a manga page, comic panels or speech bubbles (the bubbles come out empty). Open the picture → **Add words** → click a bubble → type what they say → **Save as a new picture** |
 | Find the right tag while typing a picture | On Images (anime models), start typing in **Describe the picture**: pick a suggestion with the arrow keys and Enter |
 | Make a character from a picture | Characters → **New character** → drop the picture into **Start from a picture** → check the **Appearance for pictures** tags → type a name → **Save**. The first time, it downloads the picture reader (about 470 MB) |
@@ -196,6 +202,7 @@ Burrow's **Settings → Civitai API key**.
 - **LoRA**: a small add-on file that teaches an image model a style or a character. The slider sets how strong it is.
 - **Trigger word**: a made-up word (like `maren_burrow`) that a trained LoRA learned to connect with your character.
   Burrow adds it to their pictures for you.
+- **Clip**: a short video Burrow makes from a picture. **Fast** is 480p; **HD** is 720p.
 - **Steps, CFG, sampler**: picture-quality knobs. The recommended values are filled in for you.
 
 ## Where your stuff is kept

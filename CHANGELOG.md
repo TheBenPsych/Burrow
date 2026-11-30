@@ -3,6 +3,31 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.8.0] – 2026-11-30 · Video
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept. The video model
+itself is a separate one-time download (about 37 GB) that you start from the new **Video** page.
+
+### Additions
+- **Video** (Stage 5): a new page that turns a picture into a short moving clip (2, 3 or 5 seconds). The clip starts
+  from your picture, so characters, trained looks and the picture's style carry over. Anime pictures stay anime.
+- **Animate** button under every chat picture and in the Images viewer.
+- **From a description**: Burrow draws the first picture with your picture model and characters, then animates it.
+  With the optional text-to-video model it can also go straight from words.
+- **Fast** clips (480p, about 1 to 3 minutes) and **Make HD** (720p, same picture, words and seed) for the ones you like.
+- **Video models**: Wan 2.2 Animate (recommended), Wan 2.2 Text to video and the smaller Wan 2.2 Light, each with its
+  download size and whether it fits your graphics card.
+- **Video LoRAs** from Civitai, with strength sliders. Paired files are each put on the right half of the model.
+- An **Advanced** drawer: anime look on or off, speed-up on or off, steps, seed and things to avoid.
+
+### Changes
+- Video files and video LoRAs stay off the Images page, since they can't draw pictures.
+- While a clip is being made, chat and pictures wait for it (with a message saying so), like during LoRA training.
+
+### Performance fixes
+- Before a clip starts, Burrow puts the chat model away and lets go of a picture model kept in memory, then checks
+  there is enough free RAM. If free RAM runs low while it works, it stops the clip to protect your PC.
+
 ## [0.7.31] – 2026-11-30 · Trained looks in any outfit
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

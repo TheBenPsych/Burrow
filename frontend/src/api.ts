@@ -170,6 +170,28 @@ export type HfImageFile = { path: string; size_bytes: number; oid: string; kind:
 export type HfImageRepo = { repo: string; gated: boolean; family: string; license: string; diffusers_only: boolean;
   files: HfImageFile[] };
 
+// ---- video (Stage 5) ----
+export type VideoFileDl = { state: string; downloaded: number; total: number; speed: number; error: string; id: string } | null;
+export type VideoEngine = { key: string; label: string; short: string; about: string; modes: ("image" | "text")[];
+  recommended: boolean; fps: number; ready: boolean; size_mb: number; missing_mb: number; downloading: boolean;
+  need_mb: number; min_mb: number; fit: string;
+  files: { key: string; label: string; size_mb: number; installed: boolean; download: VideoFileDl }[] };
+export type VideoEngines = { engines: VideoEngine[]; speeds: Record<string, number>; default_motion: string; negative: string };
+export type VideoLora = { key: string; name: string; files: { id: string; file: string; half: string }[]; size_bytes: number;
+  base_model: string; engines: string[]; trained_words: string[]; preview: { url: string; adult: boolean } | null };
+export type VideoLoraPick = { key: string; strength: number; enabled: boolean };
+export type Clip = { id: string; file: string; image_id: string; prompt: string; params: Record<string, any>; width: number;
+  height: number; frames: number; fps: number; seconds: number; favorite: boolean; created_at: number };
+export type VideoParams = { engine: string; quality: "fast" | "hd"; prompt: string; negative?: string; image_id?: string;
+  start_image?: string; shape?: string; seconds: number; seed?: number; loras: VideoLoraPick[]; anime?: boolean | null;
+  speedup?: boolean; steps?: number | null; cfg?: number | null; shift?: number | null; long_side?: number | null;
+  picture?: { model_id: string; prompt: string; style?: string; character_ids?: string[]; width?: number; height?: number } };
+export type VideoJob = { id: string; state: "queued" | "preparing" | "drawing" | "running" | "done" | "error" | "cancelled";
+  status: string; params: VideoParams; error: string; code: string; created_at: number; step: number; total_steps: number;
+  video: Clip | null; has_preview: boolean; preview_n?: number; label: string; image_id: string; eta_s?: number | null;
+  width?: number; height?: number };
+export const clipUrl = (id: string) => `/api/videos/${id}/file`;
+
 export class ApiError extends Error {
   constructor(message: string, public code = "", public details: any = null) { super(message); }
 }
@@ -417,6 +439,22 @@ export const api = {
   },
   letterSave: (id: string, letters: Letter[], chat_picture = "") =>
     req<GalleryImage>("POST", `/api/images/${id}/letter`, { letters, chat_picture }),
+  videoEngines: () => req<VideoEngines>("GET", "/api/video/engines"),
+  installVideo: (key: string) => req<{ started: number }>("POST", `/api/video/engines/${key}/install`),
+  videoLoras: () => req<VideoLora[]>("GET", "/api/video/loras"),
+  deleteVideoLora: (key: string) => req("DELETE", `/api/video/loras/${key}`),
+  searchVideoLoras: (q: string, engine: string, cursor = "") =>
+    req<{ items: CivitaiModel[]; next: string }>("GET", `/api/video/loras/search?q=${encodeURIComponent(q)}&engine=${engine}&cursor=${encodeURIComponent(cursor)}`),
+  downloadVideoLora: (civitai_model: number, civitai_version: number) =>
+    req<{ started: number }>("POST", "/api/video/loras/download", { civitai_model, civitai_version }),
+  startVideo: (p: VideoParams) => req<VideoJob>("POST", "/api/video/jobs", p),
+  videoJobs: () => req<VideoJob[]>("GET", "/api/video/jobs"),
+  cancelVideo: (id: string) => req("POST", `/api/video/jobs/${id}/cancel`),
+  clearVideoJob: (id: string) => req("DELETE", `/api/video/jobs/${id}`),
+  clips: (image_id = "") => req<Clip[]>("GET", `/api/videos?image_id=${encodeURIComponent(image_id)}`),
+  deleteClip: (id: string) => req("DELETE", `/api/videos/${id}`),
+  favoriteClip: (id: string, favorite: boolean) => req<Clip>("PATCH", `/api/videos/${id}`, { favorite }),
+  clipHd: (id: string) => req<VideoJob>("POST", `/api/videos/${id}/hd`),
   galleryAsStart: (id: string) => req<{ name: string }>("POST", `/api/images/${id}/as-start`),
   stopImageEngine: () => req("POST", "/api/images/stop-engine"),
   storage: () => req<StorageInfo>("GET", "/api/storage"),

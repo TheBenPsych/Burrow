@@ -8,7 +8,7 @@ import { IconBox, IconCog, IconFolder, IconHelp, IconImage, IconLock, IconPlus, 
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
-import { ComingSoon } from "./pages/ComingSoon";
+import { VideoPage } from "./pages/Video";
 import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
@@ -146,7 +146,7 @@ export function App() {
     { key: "models", label: "Models", icon: <IconBox /> },
     { key: "setups", label: "Recommended setups", icon: <IconWand /> },
     { key: "image", label: "Images", icon: <IconImage /> },
-    { key: "video", label: "Video", icon: <IconVideo />, soon: 5 },
+    { key: "video", label: "Video", icon: <IconVideo /> },
     { key: "training", label: "LoRA training", icon: <IconSpark /> },
   ];
   const projOf = (c: Conversation) => projects.find((p) => p.id === c.project_id);
@@ -163,7 +163,7 @@ export function App() {
       onUpdate={() => setDialog("update")} updateFail={updateFail} />; break;
     case "help": body = <HelpPage />; break;
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
-    case "video": body = <ComingSoon title="Video" stage={5} text="Text-to-video and image-to-video." />; break;
+    case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
     case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
     default:
       body = route.id

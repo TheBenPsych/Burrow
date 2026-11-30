@@ -51,6 +51,10 @@ def classify(header: dict[str, Any]) -> dict[str, Any]:
     if any(("lora_down" in k or "lora_up" in k or ".lora_A." in k or ".lora_B." in k or "lora_unet_" in k
             or ".lokr_" in k or ".hada_" in k) for k in keys[:5000]):
         out["kind"] = "lora"
+        if any(("cross_attn" in k or "self_attn" in k) and "blocks" in k and "double_blocks" not in k
+               and "transformer_blocks" not in k for k in keys[:5000]):
+            out["family"] = "wan"  # a video LoRA (Wan 2.1 / 2.2): used on the Video page, never on pictures
+            return out
         base = (meta.get("ss_base_model_version") or meta.get("modelspec.architecture") or "").lower()
         if any(k.startswith("lora_te2_") or "text_encoder_2" in k for k in keys) or "sdxl" in base:
             out["family"] = "sdxl"
@@ -82,6 +86,16 @@ def classify(header: dict[str, Any]) -> dict[str, Any]:
             if out["family"] in ("flux", "zimage", "chroma") and not out["has_text_encoder"]:
                 out["kind"] = "diffusion_model"  # just the diffusion part, wrapped in a checkpoint prefix
             return out
+
+    # ---- video models (Wan 2.2): told apart by the size of their first layer ----
+    wan = unet if "patch_embedding.weight" in unet else (ks if "patch_embedding.weight" in ks else None)
+    if wan is not None and any("cross_attn" in k for k in wan):
+        prefix = "model.diffusion_model." if wan is unet else ""
+        shape = (header.get(prefix + "patch_embedding.weight") or {}).get("shape") or []
+        dim, in_dim = (shape[0], shape[1]) if len(shape) >= 2 else (0, 0)
+        out.update(kind="diffusion_model", family="wan", video=True,
+                   variant={36: "i2v", 16: "t2v", 48: "ti2v"}.get(in_dim, ""), width_dim=dim)
+        return out
 
     # ---- diffusion model on its own (Flux, Chroma, Z-Image) ----
     if "double_blocks.0.img_attn.norm.key_norm.scale" in ks or "double_blocks.0.img_attn.norm.key_norm.weight" in ks:

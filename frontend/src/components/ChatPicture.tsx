@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { imageUrl, thumbUrl } from "../api";
 import { ChatPicture, PENDING } from "../pictures";
-import { IconRefresh, IconX } from "./icons";
+import { IconRefresh, IconVideo, IconX } from "./icons";
 import { canLetter } from "./Lettering";
 
 const MAX_H = 520;  // tallest a chat picture is shown
@@ -87,6 +87,9 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         {pic && !PENDING.includes(pic.state) && onRedo && pic.image_ids.length <= 1 && (
           <button className="linkish" onClick={() => onRedo(pic, { batch: 4 })}
             title="Draws four, then click the one you like best">Make 4 to choose from</button>)}
+        {pic?.state === "done" && pic.image_ids.length > 0 && (
+          <a className="linkish" href={`#/video/${firstId || pic.image_ids[0]}`} title="Turn this picture into a short moving clip">
+            <IconVideo className="ico" /> Animate</a>)}
         {pic?.state === "done" && pic.image_ids.length > 0 && onLetter && canLetter(text) && (
           <button className="linkish" onClick={() => onLetter(pic)} title="Click a speech bubble and type what they say">Add words</button>)}
         {pic?.state === "done" && pic.before_id && (
