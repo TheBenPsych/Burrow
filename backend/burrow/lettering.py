@@ -85,8 +85,10 @@ def _filled(mask):
     return out
 
 
-def _is_bubble(gray, filled, area: float, total: float) -> bool:
-    """A bright, rounded, closed shape with a dark outline around it."""
+def _is_bubble(gray, filled, area: float, total: float, soft: bool = False) -> bool:
+    """A bright, flat, rounded, closed shape with a darker outline around it. A white shirt or a lit wall fails:
+    they have shading (not flat), folds (not round) or no line around them. soft: the outline may be light grey
+    (drawn bubbles often have one), it only has to be clearly darker than the inside."""
     import cv2
     import numpy as np
     if not 0.002 * total <= area <= 0.3 * total:
@@ -101,17 +103,35 @@ def _is_bubble(gray, filled, area: float, total: float) -> bool:
     x, y, w, h = cv2.boundingRect(c)
     if min(w, h) < 24 or max(w, h) / max(1, min(w, h)) > 4.5:
         return False
+    H, W = gray.shape
+    full, _ = cv2.findContours(filled, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    pts = max(full, key=cv2.contourArea).reshape(-1, 2)  # every point, so lengths along the edge count
+    if float(((pts[:, 0] <= 1) | (pts[:, 1] <= 1) | (pts[:, 0] >= W - 2) | (pts[:, 1] >= H - 2)).mean()) > 0.45:
+        return False  # mostly cut off by the picture's edge: a background or a shirt, not a bubble
+    inside = gray[filled > 0]
+    # the white itself, away from any words or scribbles in it (their soft edges aren't shading)
+    clean = cv2.erode((gray >= 200).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2)
+    paper = gray[(filled > 0) & (clean > 0)]
+    # paper-flat white (words or scribbles in it are fine); a shirt or a wall has shading
+    if float((inside >= 225).mean()) < 0.7 or (paper.size and float(np.percentile(paper, 95) - np.percentile(paper, 5)) > 12):
+        return False
     k = np.ones((5, 5), np.uint8)
     ring = cv2.dilate(filled, k, iterations=1) & ~filled
     vals = gray[ring > 0]
-    return vals.size > 0 and float((vals < 150).mean()) > 0.45  # most of the edge is an ink line
+    if not vals.size:
+        return False
+    line = vals < (float(np.median(inside)) - 45 if soft else 150)
+    return float(line.mean()) > (0.6 if soft else 0.45)  # most of the edge is a line
 
 
 def find_bubbles(path: Path, limit: int = 24) -> list[dict[str, Any]]:
     """Every speech bubble Burrow can see in a picture, biggest first: box, middle and outline points."""
+    return find_bubbles_in(_load(path), limit)
+
+
+def find_bubbles_in(img, limit: int = 24) -> list[dict[str, Any]]:
     import cv2
     import numpy as np
-    img = _load(path)
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     H, W = gray.shape
     bright = (gray >= 225).astype(np.uint8) * 255
@@ -119,8 +139,8 @@ def find_bubbles(path: Path, limit: int = 24) -> list[dict[str, Any]]:
     found = []
     for i in range(1, n):
         x, y, w, h, area = stats[i]
-        if area < 0.002 * W * H or area > 0.3 * W * H or x == 0 or y == 0 or x + w >= W or y + h >= H:
-            continue  # tiny specks, the whole background, and shapes cut off by the edge
+        if area < 0.002 * W * H or area > 0.3 * W * H:
+            continue  # tiny specks and the whole background (a bubble cut off by the edge is fine)
         sub = (labels[y:y + h, x:x + w] == i).astype(np.uint8) * 255
         pad = cv2.copyMakeBorder(sub, 3, 3, 3, 3, cv2.BORDER_CONSTANT, value=0)
         filled = _filled(pad)[3:-3, 3:-3]
@@ -151,6 +171,44 @@ def _middle(mask) -> tuple[int, int]:
     return int(mx), int(my)
 
 
+def _shape_at(gray, x: int, y: int):
+    """The speech bubble holding (x, y), holes filled, or None (a white shirt or wall is not a bubble). Drawn bubbles often have a soft grey outline with a
+    gap, or touch a white panel gutter or a white shirt; a plain fill would run out through those into half the
+    picture. So the shape is cut out by brightness, and if it is too big, thin bridges are snipped (opened with a
+    growing brush) until the bubble stands on its own."""
+    import cv2
+    import numpy as np
+    H, W = gray.shape
+    total = float(W * H)
+    def size_at(t: int) -> float:
+        _, lab = cv2.connectedComponents((gray >= t).astype(np.uint8), connectivity=4)
+        return float(_filled((lab == lab[y, x]).astype(np.uint8) * 255).sum() / 255) if lab[y, x] else 0.0
+
+    for thresh in (225, 205):
+        if not gray[y, x] >= thresh:
+            continue
+        # a bubble ends at its ink line; white that keeps going a little darker is shading (a shirt, a wall)
+        if size_at(thresh - 25) > 1.25 * size_at(thresh):
+            continue
+        bright = (gray >= thresh).astype(np.uint8) * 255
+        for k in (0, 5, 9, 15, 23):
+            part = bright if not k else cv2.morphologyEx(
+                bright, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+            if not part[y, x]:
+                break
+            _, labels = cv2.connectedComponents(part, connectivity=4)
+            piece = (labels == labels[y, x]).astype(np.uint8) * 255
+            if k:  # give back the edge the brush took off, without crossing the bubble's own outline
+                piece = cv2.dilate(piece, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))) & bright
+            filled = _filled(piece)
+            area = float(filled.sum() / 255)
+            if area < 0.002 * total:
+                break
+            if _is_bubble(gray, filled, area, total, soft=True):
+                return filled
+    return None
+
+
 def bubble_at(img, x: int, y: int):
     """(mask, drawn) for the bubble under a click: the bright shape you clicked in, or (no bubble there) a plain
     round bubble Burrow draws itself, centred on the click. drawn=True means Burrow drew it."""
@@ -167,14 +225,10 @@ def bubble_at(img, x: int, y: int):
             k = int(np.argmin((xs + x0 - x) ** 2 + (ys + y0 - y) ** 2))
             x, y = int(xs[k] + x0), int(ys[k] + y0)
     if gray[y, x] >= 200:
-        flood = np.zeros((H + 2, W + 2), np.uint8)
-        cv2.floodFill(gray.copy(), flood, (x, y), 255, loDiff=22, upDiff=22,
-                      flags=4 | cv2.FLOODFILL_MASK_ONLY | (255 << 8))
-        filled = _filled(flood[1:-1, 1:-1])
-        area = float(filled.sum() / 255)
-        if 0.001 * W * H <= area <= 0.35 * W * H:
-            return filled, False
-    # no bubble there (or the click leaked into a bright background): draw one
+        found = _shape_at(gray, x, y)
+        if found is not None:
+            return found, False
+    # no bubble there (or only something white that isn't one, like a shirt): draw one, never wipe the picture
     mask = np.zeros((H, W), np.uint8)
     ax, ay = int(W * 0.17), int(H * 0.075)
     cx, cy = min(max(x, ax + 4), W - ax - 4), min(max(y, ay + 4), H - ay - 4)
