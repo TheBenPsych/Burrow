@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.18] – 2026-11-30 · Pictures work again after deleting a character
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Bug fixes
+- Making a picture no longer fails with "list index out of range" when a character that was deleted was still
+  picked on the Images page. The deleted character is left out (and unpicked).
+- When a picture fails for an unexpected reason, the problem report now says where in Burrow it happened.
+
 ## [0.7.17] – 2026-11-30 · Training no longer crawls on a full graphics card
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

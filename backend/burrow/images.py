@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import traceback
 import random
 import re
 import shutil
@@ -320,7 +322,9 @@ class ImageJobs:
                 job.update(state="error", status="Failed", error=str(e), code=getattr(e, "code", "failed"),
                            details=getattr(e, "details", {}))
             except Exception as e:  # noqa: BLE001
-                job.update(state="error", status="Failed", error=f"Making the picture failed: {e}", code="failed")
+                logging.exception("Picture job %s failed", jid)  # the full trace goes to Burrow's log
+                job.update(state="error", status="Failed", error=f"Making the picture failed: {e}", code="failed",
+                           details={"where": _where(e)})
             finally:
                 swapper.done()
                 self._cancel.discard(jid)
@@ -454,6 +458,8 @@ class ImageJobs:
             # clothes asked for in the chat's line for this person (or, for picked characters, in the whole prompt)
             context = extra if p.get("regions") else p.get("prompt", "")
             ch = db.get_character(r.get("character_id") or "") if r.get("character_id") else None
+            if r.get("character_id") and not ch and not str(r.get("look") or "").strip():
+                continue  # a character that was deleted (the Images page may still have them picked)
             person = {"name": (ch or {}).get("name") or str(r.get("name") or ""), "extra": extra, "lora_ids": set(),
                       "trigger": "", "dropped": []}
             if ch and (ch.get("look") or "").strip():
@@ -504,8 +510,8 @@ class ImageJobs:
             looks_tags = {_norm_tag(t) for person in people for t in person["look"].split(",") if t.strip()}
             # names ("yuna, em") mean nothing to the image model and can pull in someone else: each person is drawn
             # from their look instead
-            looks_tags |= {_norm_tag(n) for person in people for n in (person["name"], person["name"].split()[0])
-                           if person["name"].strip()}
+            looks_tags |= {_norm_tag(n) for person in people for n in (person["name"], (person["name"].split() or [""])[0])
+                           if n.strip()}
             written = split_counts(", ".join(x for x in (p.get("people", ""), user_prompt) if x.strip()))
             scene = ", ".join(t.strip() for t in written.split(",")
                               if t.strip() and _norm_tag(t) not in looks_tags)  # each look goes in its own part only
@@ -666,6 +672,13 @@ def face_owners(boxes: list[list[int]], width: int, n: int) -> list[int]:
             out[i] = who
         return out
     return [families.region_of(b[0] + b[2] / 2, width, n) for b in boxes]
+
+
+def _where(e: BaseException) -> str:
+    """The last few lines of Burrow's own code an error went through ("images.py:507 in _prompts"), so a problem
+    report says where it happened."""
+    frames = [f for f in traceback.extract_tb(e.__traceback__) if "/burrow/" in f.filename.replace("\\", "/")]
+    return " <- ".join(f"{Path(f.filename).name}:{f.lineno} in {f.name}" for f in reversed(frames[-3:]))
 
 
 def _snap(v: int) -> int:
