@@ -153,3 +153,24 @@ def test_faces_told_apart_by_colors_when_bodies_overlap(client, monkeypatch):
             assert "pink hair" in pos
         else:
             assert "short black hair" in pos
+
+
+def test_quick_test_skips_the_touch_ups(client, monkeypatch):
+    from burrow import db, faces, images, pose
+    model, lora, p = setup(client)
+    called = []
+    monkeypatch.setattr(faces, "touch_up_boxes", lambda *a, **k: called.append(1) or [])
+    monkeypatch.setattr(pose, "have_model", lambda: True)
+    monkeypatch.setattr(pose, "detect", bodies(2))
+    db.set_setting("quick_test", True)
+    try:
+        assert images.manager.plan(p)["tries"] == 0 and images.manager.plan(p)["batch"] == 1
+        job = wait_job(client, client.post("/api/images/jobs", json=p).json()["id"])
+        assert job["state"] == "done", job
+        assert not called and "who_is_who" not in job
+        params = job["images"][0]["params"]
+        assert params["quick"] and "people_fixed" not in params and "other_tries" not in params
+        wf = prompts_seen()[-1]
+        assert nodes(wf, "EmptyLatentImage")[0]["inputs"]["batch_size"] == 1 and not nodes(wf, "LoraLoader")
+    finally:
+        db.set_setting("quick_test", False)

@@ -56,6 +56,7 @@ Chosen after researching how people make consistent AI comics (Civitai workflows
 - **Each person repainted** with only their look and LoRA (`_fix_people`, given bodies), only when everyone was found.
   When bodies overlap too much to be found, faces are matched by colours instead (`_owners_by_colors`).
 - Setting `people_two_pass` (on). Off = the older one-drawing way with left/right parts.
+- v0.7.24: setting `quick_test` (Images page): one drawing, no repaint or touch-up, for fast checks.
 Later: try the Anima model (2B, tags + sentences, said to keep people apart better) as a second picture model.
 
 ## LoRA training (v0.7.0)

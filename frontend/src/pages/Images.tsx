@@ -153,6 +153,9 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const [addWords, setAddWords] = useState(true);
   useEffect(() => { api.settings().then((s) => setAddWords(s.add_words !== false)).catch(() => {}); }, []);
   const flipAddWords = (on: boolean) => { setAddWords(on); api.saveSettings({ add_words: on }).catch(() => setAddWords(!on)); };
+  const [quick, setQuick] = useState(false);
+  useEffect(() => { api.settings().then((s) => setQuick(!!s.quick_test)).catch(() => {}); }, []);
+  const flipQuick = (on: boolean) => { setQuick(on); api.saveSettings({ quick_test: on }).catch(() => setQuick(!on)); };
 
   const mains = useMemo(() => (models || []).filter((m) => m.kind === "checkpoint" || m.kind === "diffusion_model"), [models]);
   const loras = useMemo(() => (models || []).filter((m) => m.kind === "lora"), [models]);
@@ -382,6 +385,12 @@ export function ImagesPage({ sys, refreshSys, go }: {
           <div className="hint" style={{ marginBottom: 12 }}>{addWords
             ? "On: Burrow adds quality words in front, who's in it (\"1girl, 1boy\") and automatic things to avoid."
             : "Off: only your words and your characters' looks are used (plus the adults-only safety words, always)."}</div>
+          <label className="toggle" style={{ marginBottom: 4 }}>
+            <input type="checkbox" checked={quick} onChange={(e) => flipQuick(e.target.checked)} />
+            Quick test (skip the touch-ups)</label>
+          <div className="hint" style={{ marginBottom: 12 }}>{quick
+            ? "On: one drawing only, with no redrawing of each person and no face touch-up. Much faster, so faces and trained looks are rougher. Good for checking the pose and the people count. Chat pictures use it too."
+            : "Off: the full picture. With two or three people Burrow draws 4 scenes, keeps the best, redraws each person in their own look and touches up the faces."}</div>
           {(!fam || fam.negative) && (
             <label className="field"><span>Things to avoid (optional)</span>
               <textarea rows={2} value={p.negative} onChange={(e) => setP({ ...p, negative: e.target.value })}

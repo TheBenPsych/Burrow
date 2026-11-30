@@ -167,6 +167,7 @@ class SettingsIn(BaseModel):
     face_fix: bool | None = None
     split_people: bool | None = None
     people_two_pass: bool | None = None
+    quick_test: bool | None = None
     fix_people: bool | None = None
     chat_pose: bool | None = None
     auto_negative: bool | None = None
@@ -199,6 +200,7 @@ def _settings() -> dict[str, Any]:
         "face_fix": bool(db.get_setting("face_fix", True)),
         "split_people": bool(db.get_setting("split_people", True)),
         "people_two_pass": bool(db.get_setting("people_two_pass", True)),
+        "quick_test": bool(db.get_setting("quick_test", False)),
         "fix_people": bool(db.get_setting("fix_people", False)),
         "chat_pose": bool(db.get_setting("chat_pose", False)),
         "auto_negative": bool(db.get_setting("auto_negative", True)),
@@ -262,6 +264,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             pose.fetch_in_background()  # finds each body in the finished picture (CPU only, one download)
     if s.chat_pose is not None:
         db.set_setting("chat_pose", s.chat_pose)
+    if s.quick_test is not None:
+        db.set_setting("quick_test", s.quick_test)
     if s.people_two_pass is not None:
         db.set_setting("people_two_pass", s.people_two_pass)
         if s.people_two_pass:

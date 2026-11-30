@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.24] – 2026-11-30 · Quick test pictures
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Quick test switch** on the Images page. On means one drawing only: no redrawing of each person and no face
+  touch-up. It's much faster for checking poses and the people count, but faces and trained looks are rougher.
+  Chat pictures follow the same switch. Off by default.
+
 ## [0.7.23] – 2026-11-30 · Two people, drawn the way comic makers do it
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
