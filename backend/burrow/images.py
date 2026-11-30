@@ -15,7 +15,7 @@ from itertools import permutations
 from pathlib import Path
 from typing import Any
 
-from . import comfy, config, db, faces, families, hold, known, pose
+from . import comfy, config, db, faces, families, hold, known, lettering, pose
 from .vram import RoomError, swapper
 
 KEEP_FINISHED = 40  # finished jobs remembered for the "recent" list
@@ -494,6 +494,7 @@ class ImageJobs:
                       user_negative=p.get("negative", ""), style=p.get("style") or "",
                       character_ids=p.get("character_ids") or [], people=p.get("people", ""),
                       tamer=bool(p.get("tamer")), layout=p.get("layout") or "", auto_negative=job.get("auto_negative", []),
+                      bubbles=lettering.wants_bubbles(p),
                       pose=(p.get("pose") or {}).get("preset") or ("picture" if p.get("pose") else "")
                       if settings.get("control") else "",
                       people_split=[r["name"] for r in settings.get("regions") or []], loras=[
@@ -811,6 +812,8 @@ class ImageJobs:
         # the "Burrow adds words" switch: off means only your words and your characters' looks (and the adults-only
         # safety words, which are always there), so you can see what the added words do
         adds = bool(p.get("add_words") if p.get("add_words") is not None else db.get_setting("add_words", True))
+        if tagged and adds:  # comic pages: empty speech bubbles, for words added afterwards (lettering.py)
+            user_prompt, user_negative = lettering.blank_bubbles(p, user_prompt, user_negative)
         preset = pose.PRESETS.get((p.get("pose") or {}).get("preset") or "") if plan.get("control_file") else None
         if preset and tagged and adds:  # a ready-made pose also says what it is ("hug"), or the bodies only stand close
             have = {_norm_tag(t) for t in user_prompt.split(",")}

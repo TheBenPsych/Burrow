@@ -161,6 +161,7 @@ Burrow's **Settings → Civitai API key**.
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
 | Make a character's face the same every time (best) | Lock their look first, then sidebar → **LoRA training** → pick them → **Make 24 practice pictures** → click the bad ones to leave them out → **Start training** (about 45 minutes; chat and pictures wait meanwhile) |
 | Picture a character from an anime, manga or game | Just name them with the series in a chat ("show Albedo from Overlord"). For a lasting character: Characters → **New character** → type their name under **From an anime, manga or game?** → click them. A green dot means anime models know them well; a red one means get a LoRA from Civitai |
+| Put words in speech bubbles | Ask for a manga page, comic panels or speech bubbles (the bubbles come out empty). Open the picture → **Add words** → click a bubble → type what they say → **Save as a new picture** |
 | Find the right tag while typing a picture | On Images (anime models), start typing in **Describe the picture**: pick a suggestion with the arrow keys and Enter |
 | Make a character from a picture | Characters → **New character** → drop the picture into **Start from a picture** → check the **Appearance for pictures** tags → type a name → **Save**. The first time, it downloads the picture reader (about 470 MB) |
 | Make a character from one sentence | Characters → **New character** → type your idea → **Write it for me** → **Save** |

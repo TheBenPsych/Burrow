@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { imageUrl, thumbUrl } from "../api";
 import { ChatPicture, PENDING } from "../pictures";
 import { IconRefresh, IconX } from "./icons";
+import { canLetter } from "./Lettering";
 
 const MAX_H = 520;  // tallest a chat picture is shown
 
@@ -13,10 +14,10 @@ function waitText(s?: number | null) {
 /** One picture inside a reply: a placeholder while it's drawn (with live preview), then the picture. */
 export type RedoOpts = { batch?: number; layout?: string; swap?: boolean };
 
-export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose }: {
+export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose, onLetter }: {
   pic?: ChatPicture; prompt: string; writing?: boolean; onDrawTag?: () => void;
   onRedo?: (p: ChatPicture, opts?: RedoOpts) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
-  onChoose?: (p: ChatPicture, imageId: string) => void;
+  onChoose?: (p: ChatPicture, imageId: string) => void; onLetter?: (p: ChatPicture) => void;
 }) {
   const [showPrompt, setShowPrompt] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -83,6 +84,8 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         {pic && !PENDING.includes(pic.state) && onRedo && (
           <button className="linkish" onClick={() => onRedo(pic, { batch: 4 })}
             title="Draws four, then click the one you like best">Make 4 to choose from</button>)}
+        {pic?.state === "done" && pic.image_ids.length > 0 && onLetter && canLetter(text) && (
+          <button className="linkish" onClick={() => onLetter(pic)} title="Click a speech bubble and type what they say">Add words</button>)}
         {pic?.state === "done" && pic.before_id && (
           <button className="linkish" onClick={() => setBefore(!before)}
             title="Burrow redrew the faces (and each person, in group pictures) in more detail after the picture was made. Click to compare.">
