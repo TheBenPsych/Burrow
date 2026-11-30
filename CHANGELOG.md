@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.28] – 2026-11-30 · Story pictures follow the scene
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- When you ask for several pictures at once ("Make 4"), the ones with everybody in them come first.
+- Names in the story's picture descriptions are swapped for words the image model understands.
+
+### Bug fixes
+- In pictures of two or three people, what the scene says about clothing now wins over each character's usual
+  outfit. Before, the usual outfit could be drawn back on.
+
 ## [0.7.27] – 2026-11-30 · One thinking timer
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
