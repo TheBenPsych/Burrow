@@ -38,7 +38,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     reapply = asyncio.create_task(phone.on_start())
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
-    if (db.get_setting("fix_people", True) or db.get_setting("retry_people", True)) and pictures.image_models():
+    if not db.get_setting("people_extras_reset", False):  # v0.7.22: these group-picture extras are now off for everyone
+        for key in ("fix_people", "retry_people", "chat_pose"):
+            db.set_setting(key, False)
+        db.set_setting("people_extras_reset", True)
+    if (db.get_setting("fix_people", False) or db.get_setting("retry_people", False)) and pictures.image_models():
         pose.fetch_in_background()  # the body finder for group pictures (once, about 335 MB, CPU only)
     threading.Thread(target=known.warm, name="known-tags", daemon=True).start()  # the character tag list (~1 s)
     yield
@@ -163,6 +167,7 @@ class SettingsIn(BaseModel):
     fix_people: bool | None = None
     chat_pose: bool | None = None
     auto_negative: bool | None = None
+    add_words: bool | None = None
     retry_people: bool | None = None
     job_switch: bool | None = None
     builder_model: str | None = Field(None, max_length=300)
@@ -190,10 +195,11 @@ def _settings() -> dict[str, Any]:
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
         "split_people": bool(db.get_setting("split_people", True)),
-        "fix_people": bool(db.get_setting("fix_people", True)),
+        "fix_people": bool(db.get_setting("fix_people", False)),
         "chat_pose": bool(db.get_setting("chat_pose", False)),
         "auto_negative": bool(db.get_setting("auto_negative", True)),
-        "retry_people": bool(db.get_setting("retry_people", True)),
+        "add_words": bool(db.get_setting("add_words", True)),
+        "retry_people": bool(db.get_setting("retry_people", False)),
         "pose_reader": pose.status(),
         "auto_negative_about": images.AUTO_NEGATIVE_ABOUT,
         "face_finder": {"ready": faces.have_model(), "error": faces.state.get("error", "")},
@@ -258,6 +264,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             pose.fetch_in_background()
     if s.auto_negative is not None:
         db.set_setting("auto_negative", s.auto_negative)
+    if s.add_words is not None:
+        db.set_setting("add_words", s.add_words)
     if s.job_switch is not None:
         db.set_setting("job_switch", s.job_switch)
         if not s.job_switch:

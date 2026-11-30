@@ -229,6 +229,7 @@ def test_draws_again_when_someone_is_missing(client, monkeypatch):
     model, p = setup_pair(client)
     db.set_setting("fix_people", False)
     db.set_setting("face_fix", False)
+    db.set_setting("retry_people", True)  # off by default since v0.7.22
     monkeypatch.setattr(pose, "have_model", lambda: True)
     counts = iter([1, 1, 2])
 
@@ -242,5 +243,28 @@ def test_draws_again_when_someone_is_missing(client, monkeypatch):
     counts = iter([1])
     job = wait_job(client, client.post("/api/images/jobs", json={**p, "seed": 5}).json()["id"])
     assert job["state"] == "done" and "people_tries" not in job
+    db.set_setting("retry_people", False)
     db.set_setting("fix_people", True)
     db.set_setting("face_fix", True)
+
+
+def test_add_words_switch_off_uses_only_your_words(client):
+    from burrow import db
+    model, p = setup_pair(client)
+    db.set_setting("fix_people", False)
+    db.set_setting("face_fix", False)
+    try:
+        for adds in (True, False):
+            db.set_setting("add_words", adds)
+            job = wait_job(client, client.post("/api/images/jobs", json=p).json()["id"])
+            assert job["state"] == "done", job
+            img = job["images"][0]
+            wf = prompts_seen()[-1]
+            texts = " | ".join(n["inputs"]["text"] for n in nodes(wf, "CLIPTextEncode"))
+            assert ("masterpiece" in img["prompt"]) is adds
+            assert ("1girl" in texts) is adds and "pink hair" in texts  # the looks always stay
+            assert bool(img["params"]["auto_negative"]) is adds
+            assert "loli" in img["params"]["negative"] or "child" in img["params"]["negative"]  # the safety words always stay
+    finally:
+        db.set_setting("add_words", True)
+        db.set_setting("face_fix", True)

@@ -42,6 +42,10 @@ touch-up matches each face to a person (left to right) and redraws it with only 
 - **Make 4 to choose from**, swap sides and "X in front" on chat pictures; click a small one to show it big.
 Later: per-person poses for three people from the chat, an IP-Adapter reference per person.
 
+v0.7.22 took the pose guide, "one in front", swap sides, fix each person and the automatic redraw off the page (the
+code stays). The DWPose body count misses overlapping people, so the redraw threw away good pictures. Next: a lasting
+way to keep two trained characters right in any pose (see the next section once it's chosen).
+
 ## LoRA training (v0.7.0)
 Stage 6. A character's locked look becomes practice pictures (24 by default, different framing, angles, expressions
 and places), you untick the bad ones, captions are written from the tags Burrow drew them with, and kohya-ss

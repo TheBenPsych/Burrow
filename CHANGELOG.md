@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.22] – 2026-11-30 · A simpler Images page
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **"Let Burrow add its own words" switch** (Images page and Settings). Off means a picture uses only your words and
+  your characters' looks: no quality words in front, no people count, no automatic things to avoid. The adults-only
+  safety words always stay. Handy for seeing what the added words really do.
+
+### Changes
+- The Images page is simpler. "Where they stand", "Swap sides", "Fix each person" and the Extras section are gone.
+  Your characters' trained looks are added by the character buttons, as before.
+- Add-ons (LoRAs for extra styles or effects) and Start picture moved into Advanced.
+- Chat pictures keep "Make 4 to choose from" and drop the swap and "in front" options.
+- "Draw again when someone is missing", "Fix each person" and the chat pose guide are turned off and taken out of
+  Settings.
+
+### Bug fixes
+- A picture with everyone in it was sometimes thrown away and drawn again, because the people counter missed
+  people who overlap. The automatic redraw is off now.
+
 ## [0.7.21] – 2026-11-30 · Nobody left out
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

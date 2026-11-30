@@ -19,8 +19,6 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
   onChoose?: (p: ChatPicture, imageId: string) => void;
 }) {
   const [showPrompt, setShowPrompt] = useState(false);
-  const [more, setMore] = useState(false);
-  const names = (pic?.who || "").split(/\s*(?:,|&|\band\b)\s*/i).map((x) => x.trim()).filter(Boolean);
   const [loaded, setLoaded] = useState(false);
   const lastPreview = useRef("");
   const [before, setBefore] = useState(false);  // look at the first drawing, from before the face touch-up
@@ -83,22 +81,8 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         {pic && !PENDING.includes(pic.state) && onRedo && (
           <button className="linkish" onClick={() => onRedo(pic)} title="Draw it again with a new seed"><IconRefresh className="ico" /> Redo</button>)}
         {pic && !PENDING.includes(pic.state) && onRedo && (
-          <button className="linkish" onClick={() => setMore(!more)} aria-expanded={more} title="Other ways to draw it again">
-            {more ? "Fewer options" : "More options"}</button>)}
-        {more && pic && onRedo && (
-          <span className="pic-more">
-            <button className="linkish" onClick={() => { setMore(false); onRedo(pic, { batch: 4 }); }}
-              title="Draws four, then click the one you like best">Make 4 to choose from</button>
-            {names.length >= 2 && names.length <= 3 && (
-              <button className="linkish" onClick={() => { setMore(false); onRedo(pic, { swap: true }); }}
-                title="The people change places">Swap sides</button>)}
-            {names.length === 2 && names.map((n, i) => (
-              <button key={n} className="linkish" onClick={() => { setMore(false); onRedo(pic, { layout: `front${i}` }); }}
-                title={`${n} in front, the other right behind`}>{n} in front</button>))}
-            {names.length === 2 && (
-              <button className="linkish" onClick={() => { setMore(false); onRedo(pic, { layout: "side" }); }}
-                title="Each person on their own side">Side by side</button>)}
-          </span>)}
+          <button className="linkish" onClick={() => onRedo(pic, { batch: 4 })}
+            title="Draws four, then click the one you like best">Make 4 to choose from</button>)}
         {pic?.state === "done" && pic.before_id && (
           <button className="linkish" onClick={() => setBefore(!before)}
             title="Burrow redrew the faces (and each person, in group pictures) in more detail after the picture was made. Click to compare.">
