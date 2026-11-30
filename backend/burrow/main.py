@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
-from . import pose, recommend, safetensors_info, storage, updater, warm
+from . import pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import backup, backupfolder, busy, cards, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -42,8 +42,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         for key in ("fix_people", "retry_people", "chat_pose"):
             db.set_setting(key, False)
         db.set_setting("people_extras_reset", True)
-    if (db.get_setting("fix_people", False) or db.get_setting("retry_people", False)) and pictures.image_models():
+    if (db.get_setting("people_two_pass", True) or db.get_setting("fix_people", False)) and pictures.image_models():
         pose.fetch_in_background()  # the body finder for group pictures (once, about 335 MB, CPU only)
+        if db.get_setting("people_two_pass", True):
+            tagger.fetch_auto()  # tells who is who in group pictures by their colors (once, ~470 MB, CPU)
     threading.Thread(target=known.warm, name="known-tags", daemon=True).start()  # the character tag list (~1 s)
     yield
     reapply.cancel()
@@ -164,6 +166,7 @@ class SettingsIn(BaseModel):
     pictures: bool | None = None
     face_fix: bool | None = None
     split_people: bool | None = None
+    people_two_pass: bool | None = None
     fix_people: bool | None = None
     chat_pose: bool | None = None
     auto_negative: bool | None = None
@@ -195,6 +198,7 @@ def _settings() -> dict[str, Any]:
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
         "split_people": bool(db.get_setting("split_people", True)),
+        "people_two_pass": bool(db.get_setting("people_two_pass", True)),
         "fix_people": bool(db.get_setting("fix_people", False)),
         "chat_pose": bool(db.get_setting("chat_pose", False)),
         "auto_negative": bool(db.get_setting("auto_negative", True)),
@@ -258,6 +262,11 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             pose.fetch_in_background()  # finds each body in the finished picture (CPU only, one download)
     if s.chat_pose is not None:
         db.set_setting("chat_pose", s.chat_pose)
+    if s.people_two_pass is not None:
+        db.set_setting("people_two_pass", s.people_two_pass)
+        if s.people_two_pass:
+            pose.fetch_in_background()
+            tagger.fetch_auto()
     if s.retry_people is not None:
         db.set_setting("retry_people", s.retry_people)
         if s.retry_people:

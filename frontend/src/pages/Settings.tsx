@@ -135,12 +135,15 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
                 Until then it uses a simpler built-in one that misses some faces.</>}
               {s.face_fix && s.face_finder.error && <> <strong>{s.face_finder.error}</strong></>}</p>
             <label className="toggle">
-              <input type="checkbox" checked={s.split_people} onChange={(e) => save({ split_people: e.target.checked })} />
-              Give each person their own side of the picture (recommended)</label>
-            <p className="hint">With two or three people in one picture, Burrow draws each person in their own part,
-              left to right in the order they're named, with only their own look and their own trained look. That stops
-              one person's scar, hair or outfit from showing up on the other. Their faces are touched up one by one, each
-              as their own person. Works with SDXL models (Illustrious, Pony, NoobAI) and SD 1.5.</p>
+              <input type="checkbox" checked={s.people_two_pass} onChange={(e) => save({ people_two_pass: e.target.checked })} />
+              Draw two or three people in two steps (recommended)</label>
+            <p className="hint">This is how people who make AI comics keep characters right. First Burrow draws 4 versions of
+              the scene with nobody's trained look in it and keeps the one with everybody in it. Then it works out who is
+              who by their hair and eye colours and redraws each person on their own with only their own look and trained
+              look. Last, it touches up each face. It takes longer than one drawing. The other 3 versions are kept
+              hidden. Works with SDXL models (Illustrious, Pony, NoobAI) and SD 1.5. Burrow downloads a body finder
+              (about 335 MB) and a picture reader (about 470 MB) the first time; both run on the processor, not the
+              graphics card.</p>
             <label className="toggle">
               <input type="checkbox" checked={s.auto_negative} onChange={(e) => save({ auto_negative: e.target.checked })} />
               Fill in "Things to avoid" automatically (recommended)</label>

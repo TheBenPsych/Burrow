@@ -15,6 +15,7 @@ list, so the person can still add one with a click.
 from __future__ import annotations
 
 import csv
+import os
 import re
 import threading
 import time
@@ -98,6 +99,15 @@ def fetch() -> bool:
     finally:
         state["downloading"] = False
         _fetch_lock.release()
+
+
+AUTO_FETCH = os.environ.get("BURROW_TAGGER_AUTO", "auto") != "off"  # "off": no download unless asked (tests)
+
+
+def fetch_auto() -> None:
+    """Download in the background without being asked (group pictures use it to tell people apart)."""
+    if AUTO_FETCH:
+        fetch_in_background()
 
 
 def fetch_in_background() -> None:
