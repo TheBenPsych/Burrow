@@ -97,7 +97,7 @@ async def _install(part: str) -> None:
             files = [(f["path"], int(f.get("size") or 0)) for f in tree
                      if f.get("type") == "file" and not f["path"].startswith(".") and f["path"].lower() != "readme.md"]
             st["total"] = sum(s for _, s in files)
-            async with hf.client(timeout=httpx.Timeout(60, connect=20)) as c:
+            async with hf.client(auth=False, timeout=httpx.Timeout(60, connect=20)) as c:  # public files: no token
                 for name, size in files:
                     dest = STT_DIR / name
                     if dest.exists():

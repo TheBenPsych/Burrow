@@ -147,6 +147,7 @@ Burrow's **Settings → Civitai API key**.
 | See how much room Burrow uses, or free some up | Settings → **Space used and clean up** |
 | Back up everything (also your trained looks) | Settings → Backup and restore → paste a folder such as `D:\Burrow backups` and press **Use this folder** once (another drive is best), then **Back up now** |
 | Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |
+| Choose what Burrow checks online | Settings → **Going online** |
 | Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows |
 | Forgot your PIN | Start → type **PowerShell** → Enter → type `docker exec burrow python -m burrow.lock --reset` → Enter, then Stop Burrow and Start Burrow |
 | Hear replies out loud | Settings → Voice → **Install** next to Read aloud, then press the speaker under a reply |
@@ -209,7 +210,7 @@ Burrow's **Settings → Civitai API key**.
 
 Chats, characters, settings and downloaded models are stored inside Docker (in volumes named `burrow-data` and
 `burrow-models`), which makes models load much faster than from a normal Windows folder. They survive restarts and
-updates. Nothing is ever uploaded anywhere.
+updates. Nothing is ever uploaded anywhere (see **Your privacy** below).
 
 **Moving to a faster drive.** Everything Burrow keeps lives in Docker's disk, a single file Docker Desktop keeps on
 one of your drives (usually C:). **Settings → Storage** shows how fast it is (**Test speed**) and, under **How to move
@@ -217,6 +218,25 @@ everything to a faster drive**, the steps to move it: shut down Burrow, then in 
 → Resources → Advanced → Disk image location**, click **Browse**, pick an empty folder on your fastest drive (an NVMe
 SSD is best) and click **Apply & restart**. Wait until Docker says *Engine running*, then start Burrow again. Where the
 Burrow folder itself (with Start Burrow.bat) sits doesn't change speed.
+
+## Your privacy
+
+Burrow is built so that what you write and make stays yours:
+
+- **Nothing leaves your PC.** Chats, characters, pictures, videos and trained looks are only stored on this PC. There
+  is no account, no tracking and no usage statistics, and Burrow switches off the ones built into the engines it uses.
+- **Only this PC can open it.** Burrow listens on `localhost` only. With **Use from your phone** on, devices on your
+  home Wi-Fi can reach it too, and then a PIN is required. Other websites open in your browser can't reach Burrow.
+- **You decide what it checks online.** Settings → **Going online** shows everything that can ever go online and lets
+  you turn automatic checks off completely. Model searches and downloads only happen when you press the button.
+- **Safe downloads.** Models are only downloaded as `.gguf` or `.safetensors` files (formats that can't run hidden
+  code), and each download is checked against the fingerprint the website lists.
+- **Keys stay put.** Your Hugging Face token and Civitai key are never shown in full, never put in backups, and hidden
+  in **Copy for Claude** reports. Hugging Face searches are sent without your token.
+- **Pictures carry no hidden text.** New pictures don't have the prompt stored inside the file, and older ones have it
+  removed when you download them.
+- **Backups** contain your chats and pictures, so keep them on another drive or a USB stick rather than a cloud folder.
+  Burrow warns you if the backup folder you pick is synced to the cloud.
 
 ## Fast model swaps
 

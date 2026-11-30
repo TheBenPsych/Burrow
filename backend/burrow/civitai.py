@@ -24,15 +24,15 @@ def family_for(base_model: str) -> str:
     return families.family_for_base_model(base_model)
 
 
-def headers() -> dict[str, str]:
+def headers(auth: bool = True) -> dict[str, str]:
     h = {"User-Agent": f"{config.APP_NAME}/{config.VERSION}"}
     key = (db.get_setting("civitai_token", "") or "").strip()
-    if key:
+    if key and auth:
         h["Authorization"] = f"Bearer {key}"
     return h
 
 
-def client(**kw: Any) -> httpx.AsyncClient:
+def client(auth: bool = True, **kw: Any) -> httpx.AsyncClient:
     home = httpx.URL(config.CIVITAI_ENDPOINT).host
 
     async def keep_key_at_home(req: httpx.Request) -> None:
@@ -40,15 +40,20 @@ def client(**kw: Any) -> httpx.AsyncClient:
         if req.url.host != home:
             req.headers.pop("Authorization", None)
 
-    return httpx.AsyncClient(base_url=config.CIVITAI_ENDPOINT, headers=headers(), follow_redirects=True,
+    return httpx.AsyncClient(base_url=config.CIVITAI_ENDPOINT, headers=headers(auth), follow_redirects=True,
                              timeout=kw.pop("timeout", 20), transport=transport,
                              event_hooks={"request": [keep_key_at_home]}, **kw)
 
 
-async def _get(path: str, params: dict[str, Any] | None = None) -> Any:
+async def _get(path: str, params: dict[str, Any] | None = None, anonymous: bool = False) -> Any:
+    """anonymous=True asks without your key first (used by update checks, so Civitai can't list the models you have
+    under your account); only if Civitai insists is the key added."""
     try:
-        async with client() as c:
+        async with client(auth=not anonymous) as c:
             r = await c.get(path, params=params)
+        if anonymous and r.status_code in (401, 403, 404) and "Authorization" in headers():
+            async with client() as c:
+                r = await c.get(path, params=params)
     except httpx.HTTPError as e:
         raise CivitaiError(f"Couldn't reach Civitai ({e.__class__.__name__}). Check your internet connection.") from e
     if r.status_code == 401:
@@ -132,5 +137,5 @@ async def search(query: str = "", kind: str = "checkpoint", sort: str = "popular
     return {"items": items, "next": (data.get("metadata") or {}).get("nextCursor") or ""}
 
 
-async def model(model_id: int) -> dict[str, Any]:
-    return _model(await _get(f"/api/v1/models/{int(model_id)}"))
+async def model(model_id: int, anonymous: bool = False) -> dict[str, Any]:
+    return _model(await _get(f"/api/v1/models/{int(model_id)}", anonymous=anonymous))

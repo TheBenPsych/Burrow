@@ -25,11 +25,11 @@ export function ImageInstalled({ reloadKey, onGet, onStarted }: { reloadKey: num
   const reload = useCallback(() => api.imageModels().then(setModels).catch(() => setModels([])), []);
   useEffect(() => { reload(); }, [reload, reloadKey]);
   useEffect(() => { api.imageOptions().then(setOpts).catch(() => {}); }, []);
-  const check = useCallback(async () => {
+  const check = useCallback(async (auto = false) => {
     setChecking(true);
-    try { setUpdates(await api.imageModelUpdates()); } catch (e) { setErr((e as Error).message); } finally { setChecking(false); }
+    try { setUpdates(await api.imageModelUpdates(auto)); } catch (e) { setErr((e as Error).message); } finally { setChecking(false); }
   }, []);
-  useEffect(() => { if (models?.some((m) => m.meta.source)) check(); }, [models?.length, check]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (models?.some((m) => m.meta.source)) check(true); }, [models?.length, check]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!models) return <div className="muted">Loading…</div>;
   if (!models.length) {
@@ -46,7 +46,7 @@ export function ImageInstalled({ reloadKey, onGet, onStarted }: { reloadKey: num
       <div className="row wrap">
         <span className="hint grow">Burrow checks each file to see what kind of model it is. VRAM is an estimate for one 1024×1024 picture.</span>
         <button className="btn small" onClick={() => api.scanImageModels().then(reload)} title="Pick up .safetensors files you copied in yourself">Rescan folders</button>
-        <button className="btn small" onClick={check} disabled={checking}><IconRefresh /> {checking ? "Checking…" : "Check for updates"}</button>
+        <button className="btn small" onClick={() => check()} disabled={checking}><IconRefresh /> {checking ? "Checking…" : "Check for updates"}</button>
       </div>
       {err && <ErrorNote>{err}</ErrorNote>}
       {groups.map(([title, list]) => list.length > 0 && (

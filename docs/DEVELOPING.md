@@ -57,6 +57,12 @@ backend/burrow/      FastAPI app (Python 3.12)
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
                      usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)
   markdown_lite.py   tiny Markdown → HTML for the "book page" story export
+  guard.py           front door: refuses foreign Host headers (DNS rebinding) and cross-site API requests
+                     (Sec-Fetch-Site), adds CSP / X-Frame-Options / no-referrer / CORP headers. lock.py does the
+                     Origin check for state-changing requests and the PIN. Privacy rules for new code: no automatic
+                     outbound calls unless main.online_checks() allows them; never send HF/Civitai keys for searches or
+                     lookups that work without them; keep secrets out of backups (backup.SECRETS) and diag reports
+  pngmeta.py         strips PNG text/EXIF chunks (prompt metadata) from pictures when they are downloaded or zipped
   db.py              SQLite (+ message_versions: saved "tails" for reply versions / branching)
                       (chats, projects + notes + cast, characters, settings, installed models)
   gpu.py             nvidia-smi reader

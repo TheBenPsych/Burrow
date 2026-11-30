@@ -103,7 +103,8 @@ export type YourPicture = { id: string; bytes: number; width: number; height: nu
 export type YourFile = { key: string; name: string; bytes: number; what: string };
 export type Yours = { models: YourModel[]; pictures: YourPicture[]; files: YourFile[] };
 export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb: number; message: string };
-export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
+export type OnlineChecks = "updates" | "off" | "all";
+export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number; online_checks: OnlineChecks;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
   artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
@@ -111,7 +112,7 @@ export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; me
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
 
 export type UpdateInfo = { current: string; latest: string | null; available: boolean; can_update: boolean;
-  error: string; notes: { version: string; notes: string }[]; minutes?: [number, number] };
+  error: string; notes: { version: string; notes: string }[]; minutes?: [number, number]; skipped?: boolean };
 export type UpdateStatus = { state: "idle" | "running" | "ok" | "failed"; log: string; step: number; steps: number;
   label: string; percent: number; quiet_s: number };
 
@@ -233,7 +234,7 @@ export type PhoneStatus = { available: boolean; wanted: boolean; on: boolean; pi
 export type BackupEstimate = { with_pictures: { pictures: number; size_bytes: number }; without_pictures: { pictures: number; size_bytes: number };
   trained?: { count: number; size_bytes: number } };
 /** The backup folder Burrow itself saves into (any browser; needs Docker Desktop). */
-export type PcFolder = { available: boolean; path: string };
+export type PcFolder = { available: boolean; path: string; cloud?: boolean };
 export type PcBackup = { name: string; size_bytes: number; modified: number };
 export type RestoreResult = { ok: boolean; pictures_added: number; trained_added?: number; from_version: string; created_at: number;
   missing_models: string[]; saved_before: string };
@@ -253,11 +254,11 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string }>) =>
+    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
 
-  checkUpdate: () => req<UpdateInfo>("GET", "/api/update"),
+  checkUpdate: (auto = false) => req<UpdateInfo>("GET", `/api/update${auto ? "?auto=true" : ""}`),
   applyUpdate: (force = false) => req<UpdateStatus>("POST", `/api/update${force ? "?force=true" : ""}`),
   busy: () => req<{ reasons: string[] }>("GET", "/api/busy"),
   updateStatus: () => req<UpdateStatus>("GET", "/api/update/status"),
@@ -348,7 +349,7 @@ export const api = {
     req<LlmStatus>("POST", `/api/models/${id}/load`, { ctx, gpu_layers: gpu_layers ?? null }),
   unload: () => req<LlmStatus>("POST", "/api/models/unload"),
   deleteModel: (id: string) => req("DELETE", `/api/models/${id}`),
-  updates: () => req<Record<string, ModelUpdate>>("GET", "/api/models/updates"),
+  updates: (auto = false) => req<Record<string, ModelUpdate>>("GET", `/api/models/updates${auto ? "?auto=true" : ""}`),
 
   hubSearch: (q: string, sort: string) =>
     req<HubResult[]>("GET", `/api/hub/search?q=${encodeURIComponent(q)}&sort=${sort}`),
@@ -402,7 +403,7 @@ export const api = {
     { source: "hf", repo, path: f.path, size_bytes: f.size_bytes, family: f.family, kind: f.kind, oid: f.oid }),
   downloadCivitaiModel: (civitai_model: number) => req<Download>("POST", "/api/image-downloads",
     { source: "civitai", civitai_model }),
-  imageModelUpdates: () => req<Record<string, ModelUpdate>>("GET", "/api/image-models/updates"),
+  imageModelUpdates: (auto = false) => req<Record<string, ModelUpdate>>("GET", `/api/image-models/updates${auto ? "?auto=true" : ""}`),
   updateImageModel: (id: string) => req<Download>("POST", `/api/image-models/${id}/update`),
   updateChatModel: (id: string) => req<Download>("POST", `/api/models/${id}/update`),
   downloadHelpers: (keys: string[]) => req<Download[]>("POST", "/api/image-downloads/helpers", { keys }),

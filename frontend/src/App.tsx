@@ -76,11 +76,13 @@ export function App() {
   }, []);
 
   const checkUpdate = useCallback(() => api.checkUpdate().then((u) => { setUpdate(u); return u; }), []);
+  // Burrow's own hourly look (Settings → "Going online" can turn it off); the Check now button is checkUpdate.
+  const autoCheckUpdate = useCallback(() => api.checkUpdate(true).then((u) => { if (!u.skipped) setUpdate(u); return u; }), []);
   useEffect(() => {
-    checkUpdate().catch(() => {});
-    const t = setInterval(() => checkUpdate().catch(() => {}), 60 * 60 * 1000);
+    autoCheckUpdate().catch(() => {});
+    const t = setInterval(() => autoCheckUpdate().catch(() => {}), 60 * 60 * 1000);
     return () => clearInterval(t);
-  }, [checkUpdate]);
+  }, [autoCheckUpdate]);
 
   useEffect(() => {
     const on = () => setRoute(parseHash());
@@ -110,7 +112,7 @@ export function App() {
   }, [route.page]);
   useEffect(() => {
     const check = async () => {
-      const [a, b] = await Promise.all([api.updates().catch(() => ({})), api.imageModelUpdates().catch(() => ({}))]);
+      const [a, b] = await Promise.all([api.updates(true).catch(() => ({})), api.imageModelUpdates(true).catch(() => ({}))]);
       setModelUpdates([...Object.values(a), ...Object.values(b)].filter((u: any) => u?.update).length);
     };
     const first = setTimeout(check, 15000);

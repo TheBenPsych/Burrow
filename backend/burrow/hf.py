@@ -27,25 +27,31 @@ class HubError(RuntimeError):
     pass
 
 
-def headers() -> dict[str, str]:
+def headers(auth: bool = True) -> dict[str, str]:
     h = {"User-Agent": f"{config.APP_NAME}/{config.VERSION}"}
     token = (db.get_setting("hf_token", "") or "").strip()
-    if token:
+    if token and auth:
         h["Authorization"] = f"Bearer {token}"
     return h
 
 
-def client(**kw: Any) -> httpx.AsyncClient:
+def client(auth: bool = True, **kw: Any) -> httpx.AsyncClient:
+    """auth=False leaves your token out: Hugging Face then can't tie the request to your account."""
     return httpx.AsyncClient(
-        base_url=config.HF_ENDPOINT, headers=headers(), follow_redirects=True,
+        base_url=config.HF_ENDPOINT, headers=headers(auth), follow_redirects=True,
         timeout=kw.pop("timeout", 20), transport=transport, **kw,
     )
 
 
 async def _get_json(path: str, params: dict[str, Any] | None = None) -> Any:
+    """Searches and model pages go out WITHOUT your token, so your searches aren't linked to your account. Only when
+    Hugging Face says it needs a login (a private or gated model) is the same request sent again with the token."""
     try:
-        async with client() as c:
+        async with client(auth=False) as c:
             r = await c.get(path, params=params)
+        if r.status_code in (401, 403, 404) and "Authorization" in headers():
+            async with client() as c:
+                r = await c.get(path, params=params)
     except httpx.HTTPError as e:
         raise HubError(f"Couldn't reach Hugging Face ({e.__class__.__name__}). Check your internet connection.") from e
     if r.status_code == 401:

@@ -5,8 +5,19 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+# No telemetry, usage statistics or "phone home" from any library Burrow or its engines use (Hugging Face libraries,
+# the trainer's helpers, Gradio, Weights & Biases...). Set here so every engine Burrow starts inherits them.
+NO_TELEMETRY = {
+    "HF_HUB_DISABLE_TELEMETRY": "1", "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
+    "DO_NOT_TRACK": "1", "DISABLE_TELEMETRY": "1", "ANONYMIZED_TELEMETRY": "False", "GRADIO_ANALYTICS_ENABLED": "False",
+    "WANDB_MODE": "disabled", "WANDB_DISABLED": "true", "WANDB_SILENT": "true", "COMET_DISABLE_AUTO_LOGGING": "1",
+    "TRANSFORMERS_NO_ADVISORY_WARNINGS": "1", "BITSANDBYTES_NOWELCOME": "1", "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+}
+for _k, _v in NO_TELEMETRY.items():
+    os.environ.setdefault(_k, _v)
+
 APP_NAME = "Burrow"
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 
 
 def _path(name: str, default: str) -> Path:

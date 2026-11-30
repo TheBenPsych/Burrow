@@ -19,9 +19,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
-from . import pose, recommend, safetensors_info, storage, tagger, updater, warm
+from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import video
-from . import backup, backupfolder, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -60,7 +60,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     db.close()
 
 
-app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
+# No /docs, /redoc or /openapi.json: a full map of the API helps nobody but someone poking at it.
+app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(cards.router)
 app.include_router(story.router)
 app.include_router(image_tools.router)
@@ -79,6 +81,7 @@ app.include_router(busy.router)
 app.include_router(known.router)
 app.include_router(lettering.router)
 app.middleware("http")(lock.middleware)
+app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
 
 
 @app.exception_handler(llm.LoadError)
@@ -188,6 +191,19 @@ class SettingsIn(BaseModel):
     builder_model: str | None = Field(None, max_length=300)
     default_ctx: int | None = Field(None, ge=512, le=262144)
     generation: dict[str, Any] | None = None
+    online_checks: str | None = Field(None, pattern="^(updates|off|all)$")
+
+
+# What Burrow may look up online on its own (everything else only happens when you press a button):
+#   "updates": new Burrow versions and recommended setups (asks GitHub; nothing about you is sent)
+#   "off":     nothing at all
+#   "all":     also looks for newer versions of your models (tells Hugging Face / Civitai which models you have)
+ONLINE_DEFAULT = "updates"
+
+
+def online_checks() -> str:
+    v = db.get_setting("online_checks", ONLINE_DEFAULT)
+    return v if v in ("updates", "off", "all") else ONLINE_DEFAULT
 
 
 def _hint(token: str) -> str:
@@ -227,6 +243,7 @@ def _settings() -> dict[str, Any]:
         "builder_auto": _builder_auto(),
         "default_ctx": db.get_setting("default_ctx", 8192),
         "generation": {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})},
+        "online_checks": online_checks(),
     }
 
 
@@ -306,6 +323,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("default_ctx", s.default_ctx)
     if s.generation is not None:
         db.set_setting("generation", {k: v for k, v in s.generation.items() if k in DEFAULT_GEN})
+    if s.online_checks is not None:
+        db.set_setting("online_checks", s.online_checks)
     return _settings()
 
 
@@ -1282,8 +1301,10 @@ async def delete_model(mid: str) -> dict[str, bool]:
 
 
 @app.get("/api/models/updates")
-async def check_updates() -> dict[str, Any]:
+async def check_updates(auto: bool = False) -> dict[str, Any]:
     """Compare each downloaded file's fingerprint with the one on Hugging Face right now."""
+    if auto and online_checks() != "all":
+        return {}  # automatic look-ups would tell Hugging Face which models you have: only when you press Check
     results = {}
     for m in db.list_models("llm"):
         if m["repo"] == "local" or not m["file_oids"]:
@@ -1412,8 +1433,10 @@ def patch_image_model(mid: str, p: ImageModelPatch) -> dict[str, Any]:
 
 
 @app.get("/api/image-models/updates")
-async def image_model_updates() -> dict[str, Any]:
+async def image_model_updates(auto: bool = False) -> dict[str, Any]:
     """Newer versions of your image models on Civitai / Hugging Face, and whether they still fit your GPU."""
+    if auto and online_checks() != "all":
+        return {}
     budget = fit.total_budget_mb(gpu.status())
     results: dict[str, Any] = {}
     civ_cache: dict[int, Any] = {}
@@ -1425,7 +1448,7 @@ async def image_model_updates() -> dict[str, Any]:
                 if meta.get("source") == "civitai" and meta.get("civitai_model"):
                     cid = int(meta["civitai_model"])
                     if cid not in civ_cache:
-                        civ_cache[cid] = await civitai.model(cid)
+                        civ_cache[cid] = await civitai.model(cid, anonymous=True)
                     item = civ_cache[cid]
                     newest = item["versions"][0] if item["versions"] else None
                     if not newest or newest["id"] == meta.get("civitai_version") or not newest["files"]:
@@ -1538,6 +1561,16 @@ def _civitai_model_id(model_id: Any, version_id: Any, file_id: Any) -> str:
     return f"civitai__{model_id}_{version_id}_{file_id}"
 
 
+REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")  # owner/name on Hugging Face
+
+
+def _safe_repo_path(path: str, endings: tuple[str, ...]) -> bool:
+    """A file inside a Hugging Face repo that can't climb out of Burrow's model folder."""
+    parts = path.split("/")
+    return (bool(path) and len(path) < 400 and path.lower().endswith(endings) and "\\" not in path
+            and not path.startswith("/") and all(p not in ("", ".", "..") for p in parts))
+
+
 class ImageDownloadIn(BaseModel):
     source: str  # civitai | hf | helper
     civitai_model: int | None = None
@@ -1594,8 +1627,8 @@ async def start_image_download(d: ImageDownloadIn) -> dict[str, Any]:
             repo=f"civitai/{item['id']}", name=name, items=[{"url": f["download_url"], "dest": _safe_name(f["name"])}],
             size_bytes=f["size_bytes"], meta=meta, kind_hint="lora" if item["type"] == "lora" else "")
     if d.source == "hf":
-        if not d.repo or not d.path.endswith(".safetensors") or ".." in d.path or d.path.startswith("/"):
-            raise HTTPException(400, "Bad file")
+        if not REPO_RE.match(d.repo) or not _safe_repo_path(d.path, (".safetensors",)):
+            raise HTTPException(400, "Bad file")  # .safetensors only: never older formats that can run code
         stem = d.path.rsplit("/", 1)[-1][:-12]
         return downloads.manager.start_image(
             model_id=downloads.model_id_for(d.repo, d.path), source="hf", repo=d.repo,
@@ -1810,7 +1843,13 @@ def gallery_file(iid: str) -> FileResponse:
     im = db.get_image(iid)
     if not im or not (config.GALLERY_DIR / im["file"]).exists():
         raise _404("Picture not found")
-    return FileResponse(config.GALLERY_DIR / im["file"], headers={"Cache-Control": "max-age=31536000, immutable"})
+    path = config.GALLERY_DIR / im["file"]
+    cache = {"Cache-Control": "private, max-age=31536000, immutable"}
+    if path.suffix.lower() == ".png":
+        data = path.read_bytes()
+        if pngmeta.has_text(data):  # an older picture with the prompt hidden inside: never let that leave
+            return Response(pngmeta.strip(data), media_type="image/png", headers=cache)
+    return FileResponse(path, headers=cache)
 
 
 THUMB_DIR = config.DATA_DIR / "thumbs"
@@ -1845,7 +1884,7 @@ def gallery_thumb(iid: str) -> FileResponse:
     src = config.GALLERY_DIR / im["file"] if im else None
     if not src or not src.exists():
         raise _404("Picture not found")
-    cache = {"Cache-Control": "max-age=31536000, immutable"}
+    cache = {"Cache-Control": "private, max-age=31536000, immutable"}
     dest = THUMB_DIR / f"{im['id']}.webp"
     try:
         if dest.exists() or _make_thumb(src, dest):
@@ -1944,7 +1983,11 @@ def zip_images(z: ZipIn) -> Response:
             if name in used:
                 name = f"{iid}-{name}"
             used.add(name)
-            zf.write(config.GALLERY_DIR / im["file"], name)
+            src = config.GALLERY_DIR / im["file"]
+            if src.suffix.lower() == ".png":
+                zf.writestr(name, pngmeta.strip(src.read_bytes()))  # no hidden prompt text in shared pictures
+            else:
+                zf.write(src, name)
     if not used:
         raise _404("None of those pictures were found")
     return Response(buf.getvalue(), media_type="application/zip",
@@ -2023,8 +2066,8 @@ def list_downloads() -> list[dict[str, Any]]:
 
 @app.post("/api/downloads")
 async def start_download(d: DownloadIn) -> dict[str, Any]:
-    if not d.files or any(".." in f or f.startswith("/") for f in d.files):
-        raise HTTPException(400, "Bad file list")
+    if not REPO_RE.match(d.repo) or not d.files or not all(_safe_repo_path(f, (".gguf",)) for f in d.files):
+        raise HTTPException(400, "Bad file list")  # chat models are .gguf files only (no runnable code inside)
     return downloads.manager.start(d.repo, d.key, d.files, d.size_bytes, d.oids, d.quant)
 
 
@@ -2057,7 +2100,8 @@ async def _rec_error(_req: Any, e: recommend.RecError) -> JSONResponse:
 @app.get("/api/recommendations")
 async def recommendations(uncensored: bool | None = None, tier: str | None = None,
                           refresh: bool = False) -> dict[str, Any]:
-    await recommend.refresh(force=refresh)
+    if refresh or online_checks() != "off":
+        await recommend.refresh(force=refresh)
     return recommend.overview(uncensored, tier)
 
 
@@ -2083,7 +2127,10 @@ async def install_recommendation(sid: str, body: RecInstallIn) -> dict[str, Any]
 # ---------------- updates and shut down ----------------
 
 @app.get("/api/update")
-async def update_check() -> dict[str, Any]:
+async def update_check(auto: bool = False) -> dict[str, Any]:
+    if auto and online_checks() == "off":  # the page's own hourly look: not allowed to go online by itself
+        return {"current": config.VERSION, "latest": None, "available": False, "notes": [], "error": "",
+                "can_update": updater.docker_available(), "minutes": list(updater.DEFAULT_MINUTES), "skipped": True}
     return await updater.check()
 
 
@@ -2130,7 +2177,9 @@ def run() -> None:
 
     import uvicorn
 
-    uvicorn.run("burrow.main:app", host="0.0.0.0", port=int(os.environ.get("BURROW_PORT", "7700")))
+    # 0.0.0.0 inside the container only; Docker publishes the port on 127.0.0.1 of your PC (see docker-compose.yml)
+    uvicorn.run("burrow.main:app", host="0.0.0.0", port=int(os.environ.get("BURROW_PORT", "7700")),
+                server_header=False)
 
 
 if __name__ == "__main__":

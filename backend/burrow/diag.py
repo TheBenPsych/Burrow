@@ -1,7 +1,7 @@
 """'Copy for Claude': a plain-text report of what Burrow was doing when something went wrong.
 
 The report has the version, the graphics card, what's loaded, memory and disk, the last errors Burrow logged and the
-ends of the engine logs. It never includes tokens, your PIN, chats or prompts. Paths to your home folder are hidden.
+ends of the engine logs. It never includes tokens, your PIN, chats or prompts. Your user name in folder paths and e-mail addresses are hidden.
 """
 
 from __future__ import annotations
@@ -22,7 +22,15 @@ from . import comfy, config, db, gpu, images, llm, warm
 router = APIRouter()
 
 _recent: collections.deque[str] = collections.deque(maxlen=30)
-SECRETS = re.compile(r"(hf_[A-Za-z0-9]{8,}|(?:token|key|pin|password)[\"']?\s*[:=]\s*[\"']?[^\s\"',}]+)", re.I)
+SECRETS = re.compile(
+    r"(hf_[A-Za-z0-9]{8,}"                                                    # Hugging Face tokens
+    r"|(?:token|key|pin|password|secret|auth\w*)[\"']?\s*[:=]\s*[\"']?[^\s\"',}&]+"  # key=..., "token": "..."
+    r"|Bearer\s+[A-Za-z0-9._~+/=-]+"                                            # Authorization headers
+    r"|\b[0-9a-f]{32}\b"                                                       # Civitai API keys (32 hex)
+    r"|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})",                         # e-mail addresses
+    re.I)
+# Your Windows / Linux user name inside paths (C:\Users\Ben\..., /home/ben/..., /mnt/c/Users/ben/...)
+USER_PATHS = re.compile(r"(?i)((?:[a-z]:)?[\\/](?:users|home|root)[\\/])[^\\/\s\"']+")
 
 
 class _Ring(logging.Handler):
@@ -44,7 +52,8 @@ for name in ("", "uvicorn.error", "burrow"):
 
 
 def scrub(text: str) -> str:
-    return SECRETS.sub("[hidden]", text)
+    """Hide tokens, keys, e-mail addresses and your user name in folder paths."""
+    return USER_PATHS.sub(r"\1~", SECRETS.sub("[hidden]", text))
 
 
 def _tail(path: Any, n: int) -> str:
@@ -102,7 +111,6 @@ def report(body: ReportIn) -> str:
     if (config.LOG_DIR / "backup-folder.log").exists():
         parts += ["", "## Backup folder (last time it couldn't be found)", _tail(config.LOG_DIR / "backup-folder.log", 12)]
     text = "\n".join(parts)
-    text = re.sub(r"/(?:home|Users|root)/[^/\s]+", "/~", text)
     return scrub(text)[-30000:]
 
 
