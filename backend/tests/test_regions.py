@@ -269,3 +269,26 @@ def test_weighted_looks_counts_with_spaces_and_names(client, monkeypatch):
     assert "2people" not in prompt and "yuna" not in prompt and ", em," not in prompt and "otoko no ko" in prompt
     t = texts(last_workflow())
     assert any("1boy" in x and "otoko no ko" in x and "futanari" not in x for x in t)
+
+
+def test_adult_style_age_words_portrait_words_and_flat_counts(client, monkeypatch):
+    from burrow import db, faces, families
+    assert families.grown_up("(adult teenage boy:1.3), teen, canteen") == "(young adult boy:1.3), young adult, canteen"
+    p, _ = families.compose_prompt("anime", "teenager, park", "", ["teen girl, red hair"])
+    assert "teen" not in p.replace("canteen", "") and "young adult girl" in p
+    model = next(m for m in client.get("/api/image-models").json() if "regions-janku" in m["files"][0])
+    a = client.post("/api/characters", json={"name": "Nia", "look": "adult, young woman, red hair, standing, bedroom, soft lighting"}).json()
+    b = client.post("/api/characters", json={"name": "Tom", "look": "adult, young man, blue hair"}).json()
+    monkeypatch.setattr(faces, "touch_up_boxes", lambda *a, **k: [])
+
+    def draw(prompt):
+        return wait_job(client, client.post("/api/images/jobs", json={
+            "model_id": model["id"], "prompt": prompt, "style": "anime", "character_ids": [a["id"], b["id"]]}).json()["id"])
+    draw("2people, beach, sunset")
+    assert not any("bedroom" in x or "standing" in x for x in texts(last_workflow()))  # her portrait's room stays out
+    db.set_setting("split_people", False)
+    try:
+        prompt = draw("2people, beach, sunset")["images"][0]["prompt"]
+        assert "2people" not in prompt and "1girl, 1boy" in prompt
+    finally:
+        db.set_setting("split_people", True)
