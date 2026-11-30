@@ -262,7 +262,7 @@ class ImageJobs:
         h = _snap(int(p.get("height") or d["height"]))
         batch = max(1, min(int(p.get("batch") or 1), 8))
         tries = 0
-        if batch == 1 and self.two_pass(p, family):  # two or three people: draw a few scenes, keep the best one
+        if batch == 1 and self.two_pass(p, family) and not quick_test(p):  # two or three people: draw a few scenes, keep the best one
             tries = batch = max(1, min(int(db.get_setting("scene_tries", SCENE_TRIES) or SCENE_TRIES), 8))
         control_file = ""
         if p.get("pose") and family == "sdxl" and not p.get("init_image"):  # the optional pose guide (ControlNet)
@@ -489,7 +489,7 @@ class ImageJobs:
         self.last_model_id = model["id"]
         record = {k: v for k, v in settings.items()
                   if k not in ("prefix", "text_encoders", "model_file", "vae_file", "regions", "control")}
-        record.update(model_id=model["id"], model_name=label, two_pass=bool(people), scene_tries=plan.get("tries") or 0,
+        record.update(model_id=model["id"], model_name=label, quick=quick_test(p), two_pass=bool(people), scene_tries=plan.get("tries") or 0,
                       people_found=job.get("people_found"), people_split_how="two_pass" if people else "", user_prompt=p.get("prompt", ""),
                       user_negative=p.get("negative", ""), style=p.get("style") or "",
                       character_ids=p.get("character_ids") or [], people=p.get("people", ""),
@@ -502,7 +502,9 @@ class ImageJobs:
         def src_of(o: dict[str, Any]) -> Path:
             return config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
 
-        fix_faces = not init_image and bool(p.get("face_fix", db.get_setting("face_fix", True)))
+        quick = quick_test(p)  # "Quick test": just the scene, no repaint or touch-up (much faster)
+        job["quick"] = quick
+        fix_faces = not init_image and not quick and bool(p.get("face_fix", db.get_setting("face_fix", True)))
         fix_people = (not init_image and len(settings.get("regions") or []) >= 2
                       and (bool(people) or bool(p.get("fix_people") if p.get("fix_people") is not None
                                                 else db.get_setting("fix_people", False))))
@@ -514,7 +516,7 @@ class ImageJobs:
             first_src = src
             face_settings, face_masks = ({**settings, "match_faces": True} if people else settings), masks
             found = None
-            if people and not self._cancelled(job):
+            if people and not quick and not self._cancelled(job):
                 found = await self._who_is_who(job, src, people)  # each person's body, matched by their colors
                 if found:
                     face_masks = found
@@ -524,7 +526,7 @@ class ImageJobs:
                     if found and not self._cancelled(job) else None
             else:
                 bodies = await self._fix_people(job, settings, src, i, masks, front) \
-                    if fix_people and not self._cancelled(job) else None
+                    if fix_people and not quick and not self._cancelled(job) else None
             if bodies:
                 src = bodies[0]
                 extra["people_fixed"] = bodies[1]
@@ -1049,6 +1051,11 @@ def auto_negative(genders: list[str], partner: bool, soft: bool = False) -> list
     return out
 SCENE_TRIES = 4  # two or three people: scenes drawn at once, the one with everybody in it is kept (setting scene_tries)
 LOOK_SKIP = re.compile(r"^(adult|young (adult|woman|man)|woman|man|mature \w+|1girl|1boy|1other|solo)$")
+
+
+def quick_test(p: dict[str, Any]) -> bool:
+    """The "Quick test" switch (Images page and Settings): one drawing, no repaint, no face touch-up."""
+    return bool(p.get("quick") if p.get("quick") is not None else db.get_setting("quick_test", False))
 
 
 def _whole(found: list[Any]) -> list[Any]:
