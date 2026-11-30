@@ -9,10 +9,26 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 2 | Image generation (SDXL / Illustrious / Flux / Chroma / Z-Image), image-to-image, LoRA stacks, Civitai + Hugging Face downloads, Anime style, character looks, model update alerts, **basic automatic swapping** (pulled in early from Stage 3) | ✅ Done (v0.3.0) |
 | 3 | Full VRAM manager: smarter swapping (faster swap-back, keep both when they fit, queue-aware), RAM checks, per-model memory history | 🚧 In progress (fast swaps + RAM checks in v0.5.2; chat models fit themselves with 8-bit memory / smaller context in v0.6.1) |
 | 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | 🚧 In progress (pictures in any chat, Draw this and saved looks in v0.6.0; looks remembered per chat for AI-made characters in v0.6.4; face touch-up in v0.6.9; known anime / game characters by their exact tag in v0.7.7; two or three people each in their own part of the picture, with their own look, trained look and face touch-up, in v0.7.11; characters made from a picture, with tags read automatically, in v0.7.12; 4 of each chat picture side by side, you pick the one for the story, in v0.7.30; still to come: reference images) |
-| 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | Planned |
+| 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | ✅ Done (v0.8.0, untested on a real GPU until Ben tries it) |
 | 6 | Simple LoRA training tab for consistent characters | ✅ Done (v0.7.0) |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8) | Planned |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | Planned (after Stage 7) |
+
+## Video (v0.8.0)
+Stage 5. Chosen 2026-11-30 after checking what runs on a 3090 in ComfyUI 0.46 with no custom nodes: **Wan 2.2**
+(Apache 2.0, no content filter, the largest LoRA library on Civitai). Newer open models (LTX-2.x) are recommended with 64 GB RAM
+and carry licence conditions; Wan 2.5+ are closed. Files: Comfy-Org/Wan-2.2 (fp8 14B halves, the 4-step
+lightx2v LoRAs, UMT5 fp8, Wan 2.1 / 2.2 VAE). Code: `backend/burrow/video.py`, UI `frontend/src/pages/Video.tsx`.
+- **Animate** (image-to-video 14B): the clip starts from a gallery picture, so character LoRAs (SDXL) never need to
+  work in video. Two KSamplerAdvanced passes (high-noise half, then low-noise half), cfg 1 with the speed-up LoRAs.
+- **Fast** 480p (4 steps) / **HD** 720p (6 steps), same seed. Sizes keep the picture's shape at the trained area.
+- **From a description**: draws a first picture through the normal picture queue, then animates it. Or Text to
+  video 14B / Light 5B straight from words.
+- Video LoRAs: Civitai versions with high + low files go on the matching half (named high/low/HN/LN); one file goes on both.
+- Safety: chat model put away, parked picture model let go, 6 GB free RAM wanted before start, clip stopped if free
+  RAM stays under the floor; `hold` keeps chat and pictures off the card meanwhile.
+Later: longer clips by chaining the last frame, first + last frame clips, a "make a clip" tag the chat model can
+write in stories, MP4 export, frame smoothing (interpolation), clips in backups and in Space used, and a GGUF option if RAM turns out to be tight.
 
 ## Characters from a picture (v0.7.12)
 New character → Start from a picture runs SmilingWolf/wd-swinv2-tagger-v3 (ONNX, CPU only, downloaded once to

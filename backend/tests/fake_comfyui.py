@@ -46,11 +46,23 @@ NODES = {
     "ControlNetLoader": {"control_net_name"},
     "ControlNetApplyAdvanced": {"positive", "negative", "control_net", "image", "strength", "start_percent",
                                 "end_percent"},
+    # video (Stage 5)
+    "LoraLoaderModelOnly": {"model", "lora_name", "strength_model"},
+    "ModelSamplingSD3": {"model", "shift"},
+    "WanImageToVideo": {"positive", "negative", "vae", "width", "height", "length", "batch_size"},
+    "Wan22ImageToVideoLatent": {"vae", "width", "height", "length", "batch_size"},
+    "EmptyHunyuanLatentVideo": {"width", "height", "length", "batch_size"},
+    "KSamplerAdvanced": {"model", "add_noise", "noise_seed", "steps", "cfg", "sampler_name", "scheduler", "positive",
+                         "negative", "latent_image", "start_at_step", "end_at_step", "return_with_leftover_noise"},
+    "SaveWEBM": {"images", "filename_prefix", "codec", "fps", "crf"},
 }
+# optional inputs (may be given or left out)
+OPTIONAL = {"WanImageToVideo": {"start_image", "clip_vision_output", "ref_pad_image"},
+            "Wan22ImageToVideoLatent": {"start_image"}, "CLIPLoader": {"device"}}
 FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "clip_name": "text_encoders",
            "clip_name1": "text_encoders", "clip_name2": "text_encoders", "vae_name": "vae", "lora_name": "loras",
            "control_net_name": "controlnet"}
-CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion"}}
+CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan"}}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=8188)
@@ -92,7 +104,7 @@ def validate(prompt):
         if cls not in NODES:
             errors.append(f"{nid}: unknown node {cls}")
             continue
-        if set(inputs) != NODES[cls]:
+        if not (NODES[cls] <= set(inputs) <= NODES[cls] | OPTIONAL.get(cls, set())):
             errors.append(f"{nid}: {cls} inputs {sorted(inputs)} != {sorted(NODES[cls])}")
         for k, v in inputs.items():
             if isinstance(v, list):
@@ -109,8 +121,10 @@ def validate(prompt):
 
 def run(pid, prompt):
     time.sleep(0.2)
-    save = next(n for n in prompt.values() if n["class_type"] == "SaveImage")
-    lat = next((n for n in prompt.values() if n["class_type"].startswith("Empty")), None)
+    save = next(n for n in prompt.values() if n["class_type"] in ("SaveImage", "SaveWEBM"))
+    video = save["class_type"] == "SaveWEBM"
+    lat = next((n for n in prompt.values() if n["class_type"].startswith("Empty")
+                and "length" not in n["inputs"]), None)
     w, h, b = ((lat["inputs"]["width"], lat["inputs"]["height"], lat["inputs"]["batch_size"]) if lat else (64, 64, 1))
     text = " ".join(n["inputs"].get("text", "") for n in prompt.values() if n["class_type"] == "CLIPTextEncode")
     if "TRIGGER_OOM" in text:
@@ -127,9 +141,9 @@ def run(pid, prompt):
     sub, stem = (prefix.rsplit("/", 1) if "/" in prefix else ("", prefix))
     (OUT / sub).mkdir(parents=True, exist_ok=True)
     imgs = []
-    for i in range(b):
-        name = f"{stem}_{i:05d}_.png"
-        (OUT / sub / name).write_bytes(png(min(w, 64), min(h, 64)))
+    for i in range(1 if video else b):
+        name = f"{stem}_{i:05d}_.webm" if video else f"{stem}_{i:05d}_.png"
+        (OUT / sub / name).write_bytes(b"\x1aE\xdf\xa3fake-webm" if video else png(min(w, 64), min(h, 64)))
         imgs.append({"filename": name, "subfolder": sub, "type": "output"})
     (OUT.parent / "last_prompt.json").write_text(json.dumps(prompt))
     history[pid] = {"outputs": {"9": {"images": imgs}}, "status": {"status_str": "success", "completed": True,

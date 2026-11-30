@@ -49,6 +49,9 @@ backend/burrow/      FastAPI app (Python 3.12)
                      Pillow and the bundled OFL fonts in assets/fonts (Comic Neue Bold, Bangers). UI: Lettering.tsx
   tagger.py          Start from a picture: WD tagger (SmilingWolf/wd-swinv2-tagger-v3, ONNX on the CPU, downloaded once to
                      models/tools), keeps look tags only (build_look); /api/characters/describe-picture is in cards.py
+  video.py           Stage 5 video clips: Wan 2.2 files (Comfy-Org/Wan-2.2) and engines, downloads, fit estimate,
+                     video LoRAs (high/low halves), the workflow (WanImageToVideo + two KSamplerAdvanced, or the 5B),
+                     the job queue (optionally draws the first picture via images.manager), the videos table, its API
   hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),

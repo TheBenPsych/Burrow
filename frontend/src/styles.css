@@ -822,3 +822,10 @@ a.btn { text-decoration: none; }
 .pic-tile-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
 .pic-tile-wait.ok { color: var(--good); }
 .pic-choose-note { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 14px; }
+/* ---- Video (Stage 5) ---- */
+.clip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.clip-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+.clip-card video { width: 100%; max-height: 420px; border-radius: 8px; background: #000; display: block; object-fit: contain; }
+.clip-start { width: 96px; max-height: 140px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: none; }
+.clip-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 60vh; overflow: auto; }
+.clip-pick .pic-pick img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; display: block; }

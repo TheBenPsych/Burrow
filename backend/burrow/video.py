@@ -1,0 +1,1017 @@
+"""Video (Stage 5): turn a picture into a short moving clip, or make one from a description.
+
+The engine is Wan 2.2 (Apache 2.0, no built-in content filter), run by the same hidden ComfyUI that draws
+pictures, so the VRAM manager, the activity banner and every safety check are shared:
+
+- **Animate a picture** (the main way): Wan 2.2 image-to-video 14B. The clip starts from your picture, so your
+  character, their trained look and the anime style all carry over from the picture model.
+- **From a description**: Burrow draws a first picture with your picture model (characters, looks and styles work
+  as usual) and animates it. Or, with a text-to-video model installed, it goes straight to video.
+- **Fast** (about 1 to 3 minutes): 480p with the 4-step speed-up LoRAs (lightx2v). **HD**: the same clip again at
+  720p with more steps, for the clips you like.
+
+The 14B models come in two halves: a "high noise" half for the rough motion (first steps) and a "low noise" half for
+the details (last steps). ComfyUI loads one after the other. Video LoRAs from Civitai usually come as a high + low
+pair too; Burrow puts each half on the matching model (a single file goes on both).
+
+Nothing here uses a node graph: the workflow is built in code (build_workflow) like the picture one.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import random
+import re
+import shutil
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
+
+from . import cards, civitai, comfy, config, db, downloads, fit, gpu, hold, images, warm
+from .vram import RoomError, swapper
+
+router = APIRouter()
+
+VIDEO_DIR = config.DATA_DIR / "videos"
+REPO = "Comfy-Org/Wan-2.2"  # Comfy-Org's ready-to-use copies of the official Wan 2.2 files
+MB = 1024 * 1024
+
+# Every file a video model needs. Shared files (the text encoder, the VAE) are downloaded once.
+FILES: dict[str, dict[str, Any]] = {
+    "umt5": {"kind": "text_encoder", "path": "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+             "size_mb": 6736, "label": "Text reader (UMT5-XXL, fp8)"},
+    "vae21": {"kind": "vae", "path": "split_files/vae/wan_2.1_vae.safetensors", "size_mb": 254,
+              "label": "Video VAE (Wan 2.1)"},
+    "vae22": {"kind": "vae", "path": "split_files/vae/wan2.2_vae.safetensors", "size_mb": 1409,
+              "label": "Video VAE (Wan 2.2)"},
+    "i2v_high": {"kind": "diffusion_model", "size_mb": 14295, "label": "Wan 2.2 image-to-video, motion half",
+                 "path": "split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"},
+    "i2v_low": {"kind": "diffusion_model", "size_mb": 14295, "label": "Wan 2.2 image-to-video, detail half",
+                "path": "split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"},
+    "i2v_fast_high": {"kind": "lora", "size_mb": 1227, "label": "4-step speed-up (motion half)",
+                      "path": "split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"},
+    "i2v_fast_low": {"kind": "lora", "size_mb": 1227, "label": "4-step speed-up (detail half)",
+                     "path": "split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors"},
+    "t2v_high": {"kind": "diffusion_model", "size_mb": 14294, "label": "Wan 2.2 text-to-video, motion half",
+                 "path": "split_files/diffusion_models/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors"},
+    "t2v_low": {"kind": "diffusion_model", "size_mb": 14294, "label": "Wan 2.2 text-to-video, detail half",
+                "path": "split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors"},
+    "t2v_fast_high": {"kind": "lora", "size_mb": 1227, "label": "4-step speed-up (motion half)",
+                      "path": "split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors"},
+    "t2v_fast_low": {"kind": "lora", "size_mb": 1227, "label": "4-step speed-up (detail half)",
+                     "path": "split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors"},
+    "ti2v_5b": {"kind": "diffusion_model", "size_mb": 10000, "label": "Wan 2.2 5B (text or picture to video)",
+                "path": "split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors"},
+}
+for _k, _f in FILES.items():
+    _f["file"] = _f["path"].rsplit("/", 1)[-1]
+    _f["repo"] = REPO
+
+# The video models you can pick. "high"/"low": the two halves (14B). "single": one model (5B).
+ENGINES: dict[str, dict[str, Any]] = {
+    "wan22_i2v": {
+        "label": "Wan 2.2 Animate (14B)", "short": "Animate pictures",
+        "about": "The best way to make clips: starts from your picture, so your characters and anime style stay "
+                 "exactly as drawn. Recommended.",
+        "modes": ["image"], "files": ["umt5", "vae21", "i2v_high", "i2v_low", "i2v_fast_high", "i2v_fast_low"],
+        "high": "i2v_high", "low": "i2v_low", "fast": ["i2v_fast_high", "i2v_fast_low"], "vae": "vae21",
+        "fps": 16, "latent": "wan21", "recommended": True,
+        "civitai_base": ["Wan Video 2.2 I2V-A14B", "Wan Video 14B i2v 480p", "Wan Video 14B i2v 720p"],
+    },
+    "wan22_t2v": {
+        "label": "Wan 2.2 Text to video (14B)", "short": "Straight from words",
+        "about": "Makes a clip from a description alone, with no first picture. Characters can't be kept the same "
+                 "this way, so for story clips use Animate.",
+        "modes": ["text"], "files": ["umt5", "vae21", "t2v_high", "t2v_low", "t2v_fast_high", "t2v_fast_low"],
+        "high": "t2v_high", "low": "t2v_low", "fast": ["t2v_fast_high", "t2v_fast_low"], "vae": "vae21",
+        "fps": 16, "latent": "wan21",
+        "civitai_base": ["Wan Video 2.2 T2V-A14B", "Wan Video 14B t2v"],
+    },
+    "wan22_5b": {
+        "label": "Wan 2.2 Light (5B)", "short": "Smaller download",
+        "about": "A smaller model that does both (picture or words to video) at 24 frames a second. Less detail "
+                 "and weaker motion than the 14B ones, but half the download.",
+        "modes": ["image", "text"], "files": ["umt5", "vae22", "ti2v_5b"], "single": "ti2v_5b", "fast": [],
+        "vae": "vae22", "fps": 24, "latent": "wan22",
+        "civitai_base": ["Wan Video 2.2 TI2V-5B"],
+    },
+}
+
+# Fast and HD settings. 14B: the speed-up LoRAs make 4 to 6 steps enough (cfg 1, so no "avoid" words).
+QUALITY: dict[str, dict[str, Any]] = {
+    "fast": {"label": "Fast", "long": 832, "short": 480, "steps": 4, "steps_5b": 20},
+    "hd": {"label": "HD", "long": 1280, "short": 720, "steps": 6, "steps_5b": 30},
+}
+LENGTHS = {2: 33, 3: 49, 5: 81}  # seconds -> frames at 16 fps (Wan was trained on up to 81 frames)
+LENGTHS_5B = {2: 49, 3: 73, 5: 121}  # the 5B runs at 24 fps
+SHIFT = 5.0
+NEGATIVE = ("blurry, low quality, worst quality, jpeg artifacts, static, still picture, frozen, overexposed, "
+            "deformed, bad anatomy, bad hands, extra fingers, fused fingers, extra limbs, messy background, "
+            "subtitles, watermark, text, walking backwards")
+ANIME = "anime style, 2d anime animation, cel shading, clean lineart, "
+DEFAULT_MOTION = "natural gentle movement, breathing, blinking, hair and clothes moving slightly, subtle camera motion"
+
+ACT_MB_PER_MPF = 95  # activations: MB per megapixel per frame (480p x 81 frames is about 3 GB)
+RAM_NEEDED_MB = 6000  # free RAM wanted before a clip starts (the model halves stream through RAM)
+JOB_LIMIT = 40
+
+
+# ---------------- the videos table ----------------
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS videos (
+    id TEXT PRIMARY KEY,
+    file TEXT NOT NULL,
+    image_id TEXT NOT NULL DEFAULT '',
+    prompt TEXT NOT NULL DEFAULT '',
+    params TEXT NOT NULL DEFAULT '{}',
+    width INTEGER NOT NULL DEFAULT 0,
+    height INTEGER NOT NULL DEFAULT 0,
+    frames INTEGER NOT NULL DEFAULT 0,
+    fps REAL NOT NULL DEFAULT 16,
+    favorite INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_videos_created ON videos(created_at);
+"""
+_schema_ready = False
+
+
+def _tx():  # type: ignore[no-untyped-def]
+    global _schema_ready
+    if not _schema_ready:
+        with db.tx() as conn:
+            conn.executescript(SCHEMA)
+        _schema_ready = True
+    return db.tx()
+
+
+def _row(r: Any) -> dict[str, Any] | None:
+    if r is None:
+        return None
+    d = dict(r)
+    d["params"] = json.loads(d["params"] or "{}")
+    d["favorite"] = bool(d["favorite"])
+    d["seconds"] = round(d["frames"] / d["fps"], 1) if d["fps"] else 0
+    return d
+
+
+def add_video(file: str, image_id: str, prompt: str, params: dict[str, Any], width: int, height: int,
+              frames: int, fps: float) -> dict[str, Any]:
+    vid = db.new_id()
+    with _tx() as conn:
+        conn.execute("INSERT INTO videos (id, file, image_id, prompt, params, width, height, frames, fps, created_at)"
+                     " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     (vid, file, image_id, prompt, json.dumps(params), width, height, frames, fps, time.time()))
+        return _row(conn.execute("SELECT * FROM videos WHERE id = ?", (vid,)).fetchone())  # type: ignore[return-value]
+
+
+def list_videos(limit: int = 100, before: float | None = None, image_id: str = "") -> list[dict[str, Any]]:
+    q, args = "SELECT * FROM videos WHERE created_at < ?", [before or 1e18]
+    if image_id:
+        q += " AND image_id = ?"
+        args.append(image_id)
+    q += " ORDER BY created_at DESC LIMIT ?"
+    args.append(limit)
+    with _tx() as conn:
+        return [_row(r) for r in conn.execute(q, args)]  # type: ignore[misc]
+
+
+def get_video(vid: str) -> dict[str, Any] | None:
+    with _tx() as conn:
+        return _row(conn.execute("SELECT * FROM videos WHERE id = ?", (vid,)).fetchone())
+
+
+def delete_video(vid: str) -> bool:
+    v = get_video(vid)
+    if not v:
+        return False
+    (VIDEO_DIR / v["file"]).unlink(missing_ok=True)
+    with _tx() as conn:
+        conn.execute("DELETE FROM videos WHERE id = ?", (vid,))
+    return True
+
+
+# ---------------- files and models ----------------
+
+def file_model_id(key: str) -> str:
+    f = FILES[key]
+    return downloads.model_id_for(f["repo"], f["path"])
+
+
+def find_file(key: str) -> dict[str, Any] | None:
+    """The installed copy of a video file: downloaded by Burrow, or copied into the right folder by hand."""
+    f = FILES[key]
+    m = db.get_model(file_model_id(key))
+    if m and (config.kind_dir(m["kind"]) / m["files"][0]).exists():
+        return m
+    for m in db.list_models(f["kind"]):
+        if Path(m["files"][0]).name == f["file"] and (config.kind_dir(f["kind"]) / m["files"][0]).exists():
+            return m
+    return None
+
+
+def _file_name(key: str) -> str:
+    m = find_file(key)
+    if not m:
+        raise VideoError(f"A video model file is missing: {FILES[key]['label']}. Get it on the Video page.",
+                         "missing_files")
+    return m["files"][0]
+
+
+def is_video_model(m: dict[str, Any]) -> bool:
+    """Video files and video LoRAs stay off the picture pages (they can't draw pictures)."""
+    meta = m.get("meta") or {}
+    if meta.get("video") or meta.get("family") == "wan":
+        return True
+    names = {f["file"] for f in FILES.values()}
+    return Path(m["files"][0]).name in names
+
+
+def _downloading(model_id: str) -> dict[str, Any] | None:
+    for j in downloads.manager.list():
+        if j["model_id"] == model_id and j["state"] in ("queued", "downloading", "paused", "error"):
+            return {"state": j["state"], "downloaded": j.get("downloaded", 0), "total": j.get("total", 0),
+                    "speed": j.get("speed", 0), "error": j.get("error", ""), "id": j["id"]}
+    return None
+
+
+def need_mb(engine: str, quality: str, width: int, height: int, frames: int, lora_mb: int = 0) -> dict[str, int]:
+    """VRAM a clip needs: the bigger model half (one is on the card at a time), its LoRAs and the frames."""
+    e = ENGINES[engine]
+    main = max(FILES[k]["size_mb"] for k in ([e["single"]] if e.get("single") else [e["high"], e["low"]]))
+    fast = FILES[e["fast"][0]]["size_mb"] if e.get("fast") else 0
+    act = int(ACT_MB_PER_MPF * (width * height / 1e6) * frames * (0.5 if e["latent"] == "wan22" else 1.0))
+    need = main + fast + lora_mb + act + 700
+    # ComfyUI's dynamic VRAM streams the weights it can't keep on the card (slower, never a crash)
+    least = int(0.55 * main) + act + 700
+    return {"need_mb": need, "min_mb": min(least, need)}
+
+
+def engines_out() -> list[dict[str, Any]]:
+    budget = fit.total_budget_mb(gpu.status())
+    out = []
+    for key, e in ENGINES.items():
+        files = []
+        for fk in e["files"]:
+            m = find_file(fk)
+            files.append({"key": fk, "label": FILES[fk]["label"], "size_mb": FILES[fk]["size_mb"],
+                          "installed": bool(m), "download": None if m else _downloading(file_model_id(fk))})
+        fast = QUALITY["fast"]
+        frames = (LENGTHS_5B if e.get("single") else LENGTHS)[5]
+        est = need_mb(key, "fast", fast["long"], fast["short"], frames)
+        missing = [f for f in files if not f["installed"]]
+        out.append({
+            "key": key, "label": e["label"], "short": e["short"], "about": e["about"], "modes": e["modes"],
+            "recommended": bool(e.get("recommended")), "fps": e["fps"], "files": files,
+            "ready": not missing, "size_mb": sum(f["size_mb"] for f in files),
+            "missing_mb": sum(f["size_mb"] for f in missing),
+            "downloading": any(f["download"] and f["download"]["state"] in ("queued", "downloading") for f in files),
+            **est, "fit": fit.classify(est["need_mb"], budget) if budget else "unknown",
+        })
+    return out
+
+
+def install(engine: str) -> list[dict[str, Any]]:
+    if engine not in ENGINES:
+        raise HTTPException(404, "Unknown video model")
+    started = []
+    for fk in ENGINES[engine]["files"]:
+        if find_file(fk):
+            continue
+        f = FILES[fk]
+        started.append(downloads.manager.start_image(
+            model_id=file_model_id(fk), source="hf", repo=f["repo"], name=f["label"],
+            items=[{"url": downloads.hf_url(f["repo"], f["path"]), "dest": f["file"]}],
+            size_bytes=f["size_mb"] * MB, meta={"source": "hf", "hf_path": f["path"], "video": fk, "family": "wan"},
+            kind_hint=f["kind"]))
+    return started
+
+
+# ---------------- video LoRAs ----------------
+
+HIGH_RE = re.compile(r"(high|(^|[^a-z])hn([^a-z]|$)|_h\.)", re.I)
+LOW_RE = re.compile(r"(low|(^|[^a-z])ln([^a-z]|$)|_l\.)", re.I)
+
+
+def noise_half(name: str) -> str:
+    """Which model half a video LoRA file belongs on: "high", "low" or "both" (from its name)."""
+    n = Path(name).stem
+    hi, lo = bool(HIGH_RE.search(n)), bool(LOW_RE.search(n))
+    if hi and not lo:
+        return "high"
+    if lo and not hi:
+        return "low"
+    return "both"
+
+
+def engines_for_base(base: str) -> list[str]:
+    b = (base or "").lower()
+    if "5b" in b:
+        return ["wan22_5b"]
+    if "t2v" in b:
+        return ["wan22_t2v"]
+    if "i2v" in b:
+        return ["wan22_i2v"]
+    return ["wan22_i2v", "wan22_t2v"]
+
+
+def video_loras() -> list[dict[str, Any]]:
+    """Installed video LoRAs, one entry per Civitai version (its high and low files together)."""
+    groups: dict[str, dict[str, Any]] = {}
+    speedups = {FILES[k]["file"] for e in ENGINES.values() for k in e.get("fast") or []}
+    for m in db.list_models("lora"):
+        meta = m.get("meta") or {}
+        if not is_video_model(m) or Path(m["files"][0]).name in speedups or meta.get("video") in FILES:
+            continue
+        key = f"civitai_{meta['civitai_version']}" if meta.get("civitai_version") else m["id"]
+        g = groups.setdefault(key, {"key": key, "name": m["name"], "files": [], "size_bytes": 0,
+                                    "base_model": meta.get("base_model", ""),
+                                    "engines": engines_for_base(meta.get("base_model", "")),
+                                    "trained_words": meta.get("trained_words") or [],
+                                    "preview": meta.get("preview"), "installed_at": m.get("installed_at", 0)})
+        g["files"].append({"id": m["id"], "file": m["files"][0], "half": meta.get("half") or noise_half(m["files"][0])})
+        g["size_bytes"] += m["size_bytes"]
+    return sorted(groups.values(), key=lambda g: -(g["installed_at"] or 0))
+
+
+def _lora_files(picks: list[dict[str, Any]], engine: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int, list[str]]:
+    """Your LoRA picks -> (on the high half, on the low half, MB on the card at once, trigger words)."""
+    by_key = {g["key"]: g for g in video_loras()}
+    high: list[dict[str, Any]] = []
+    low: list[dict[str, Any]] = []
+    words: list[str] = []
+    mb_hi = mb_lo = 0
+    for p in picks:
+        if not p.get("enabled", True):
+            continue
+        g = by_key.get(p.get("key") or "")
+        if not g:
+            raise VideoError("One of the video LoRAs isn't installed any more.", "missing_lora")
+        s = float(p.get("strength", 1.0))
+        words += [w for w in g["trained_words"][:3] if w]
+        for f in g["files"]:
+            size = (db.get_model(f["id"]) or {}).get("size_bytes", 0) // MB
+            item = {"file": f["file"], "strength": s, "name": g["name"]}
+            if ENGINES[engine].get("single") or f["half"] in ("high", "both"):
+                high.append(item)
+                mb_hi += size
+            if not ENGINES[engine].get("single") and f["half"] in ("low", "both"):
+                low.append(item)
+                mb_lo += size
+    return high, low, max(mb_hi, mb_lo), words
+
+
+def start_lora_download(item: dict[str, Any], version_id: int | None) -> list[dict[str, Any]]:
+    """Download every .safetensors file of a Civitai video LoRA version (usually a high + low pair)."""
+    v = next((v for v in item["versions"] if v["id"] == version_id), None) if version_id \
+        else (item["versions"][0] if item["versions"] else None)
+    if not v or not v["files"]:
+        raise HTTPException(404, "That LoRA isn't on Civitai any more.")
+    started = []
+    for f in v["files"]:
+        if not f["download_url"]:
+            continue
+        name = item["name"] if len(item["versions"]) < 2 else f"{item['name']} · {v['name']}"
+        meta = {"source": "civitai", "civitai_model": item["id"], "civitai_version": v["id"], "version_name": v["name"],
+                "base_model": v["base_model"], "family": "wan", "video": True, "half": noise_half(f["name"]),
+                "trained_words": v["trained_words"], "preview": v["preview"] or item["preview"], "sha256": f["sha256"]}
+        base = re.sub(r"[^A-Za-z0-9._ ()+-]+", "_", f["name"]).strip(" .") or "video-lora.safetensors"
+        started.append(downloads.manager.start_image(
+            model_id=f"civitai__{item['id']}_{v['id']}_{f['id']}", source="civitai", repo=f"civitai/{item['id']}",
+            name=name, items=[{"url": f["download_url"], "dest": base}], size_bytes=f["size_bytes"], meta=meta,
+            kind_hint="lora"))
+    return started
+
+
+# ---------------- sizes and the workflow ----------------
+
+def _snap(v: float, step: int) -> int:
+    return max(step * 8, int(round(v / step)) * step)
+
+
+def clip_size(src_w: int, src_h: int, quality: str, step: int = 16, long_side: int = 0) -> tuple[int, int]:
+    """The clip's size: the picture's own shape (so nothing is cut off), at 480p (Fast) or 720p (HD)."""
+    q = QUALITY.get(quality, QUALITY["fast"])
+    long_ = long_side or q["long"]
+    short = round(long_ * q["short"] / q["long"])
+    if not src_w or not src_h:
+        src_w, src_h = q["long"], q["short"]
+    aspect = src_w / src_h
+    if aspect >= 1:
+        w = long_
+        h = w / aspect
+        if h < short * 0.8:  # very wide pictures: keep the height usable
+            h = short * 0.8
+    else:
+        h = long_
+        w = h * aspect
+        if w < short * 0.8:
+            w = short * 0.8
+    # keep the area near the trained size (480p: 832x480 = 0.4 MP), wide or tall
+    area, want = w * h, long_ * short
+    k = (want / area) ** 0.5
+    return _snap(w * k, step), _snap(h * k, step)
+
+
+class Graph:
+    def __init__(self) -> None:
+        self.nodes: dict[str, dict[str, Any]] = {}
+
+    def add(self, cls: str, **inputs: Any) -> list[Any]:
+        nid = str(len(self.nodes) + 1)
+        self.nodes[nid] = {"class_type": cls, "inputs": inputs}
+        return [nid, 0]
+
+
+def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
+    """settings -> ComfyUI API workflow. Keys: engine, files {key: file}, prompt, negative, width, height, frames,
+    fps, steps, cfg, shift, seed, speedup (bool), loras_high / loras_low [{file, strength}], start_image (input
+    file or ""), prefix, crf."""
+    e = ENGINES[s["engine"]]
+    f = s["files"]
+    g = Graph()
+    clip = g.add("CLIPLoader", clip_name=f["umt5"], type="wan")
+    vae = g.add("VAELoader", vae_name=f[e["vae"]])
+    pos = g.add("CLIPTextEncode", text=s["prompt"], clip=clip)
+    neg = g.add("CLIPTextEncode", text=s["negative"], clip=clip)
+    start = g.add("LoadImage", image=s["start_image"]) if s.get("start_image") else None
+
+    def model_for(key: str, extra: list[str], loras: list[dict[str, Any]]) -> list[Any]:
+        m = g.add("UNETLoader", unet_name=f[key], weight_dtype="default")
+        for k in extra:
+            m = g.add("LoraLoaderModelOnly", model=m, lora_name=f[k], strength_model=1.0)
+        for lo in loras:
+            m = g.add("LoraLoaderModelOnly", model=m, lora_name=lo["file"], strength_model=float(lo["strength"]))
+        return g.add("ModelSamplingSD3", model=m, shift=float(s["shift"]))
+
+    w, h, n = int(s["width"]), int(s["height"]), int(s["frames"])
+    seed = int(s["seed"])
+    if e.get("single"):  # the 5B: one model, one sampler
+        model = model_for(e["single"], [], s.get("loras_high") or [])
+        lat_in = {"vae": vae, "width": w, "height": h, "length": n, "batch_size": 1}
+        if start:
+            lat_in["start_image"] = start
+        latent = g.add("Wan22ImageToVideoLatent", **lat_in)
+        samples = g.add("KSampler", model=model, seed=seed, steps=int(s["steps"]), cfg=float(s["cfg"]),
+                        sampler_name="uni_pc", scheduler="simple", positive=pos, negative=neg, latent_image=latent,
+                        denoise=1.0)
+    else:  # the 14B: the motion half does the first half of the steps, the detail half the rest
+        fast = e["fast"] if s.get("speedup", True) else []
+        hi = model_for(e["high"], fast[:1], s.get("loras_high") or [])
+        lo = model_for(e["low"], fast[1:], s.get("loras_low") or [])
+        if start:
+            i2v = g.add("WanImageToVideo", positive=pos, negative=neg, vae=vae, width=w, height=h, length=n,
+                        batch_size=1, start_image=start)
+            pos, neg, latent = [i2v[0], 0], [i2v[0], 1], [i2v[0], 2]
+        else:
+            latent = g.add("EmptyHunyuanLatentVideo", width=w, height=h, length=n, batch_size=1)
+        steps = int(s["steps"])
+        split = max(1, steps // 2)
+        common = {"cfg": float(s["cfg"]), "sampler_name": "euler", "scheduler": "simple", "positive": pos,
+                  "negative": neg, "steps": steps}
+        part = g.add("KSamplerAdvanced", model=hi, add_noise="enable", noise_seed=seed, latent_image=latent,
+                     start_at_step=0, end_at_step=split, return_with_leftover_noise="enable", **common)
+        samples = g.add("KSamplerAdvanced", model=lo, add_noise="disable", noise_seed=seed, latent_image=part,
+                        start_at_step=split, end_at_step=10000, return_with_leftover_noise="disable", **common)
+    frames = g.add("VAEDecode", samples=samples, vae=vae)
+    g.add("SaveWEBM", images=frames, filename_prefix=s["prefix"], codec="vp9", fps=float(s["fps"]),
+          crf=float(s.get("crf", 24)))
+    return g.nodes
+
+
+# ---------------- jobs ----------------
+
+class VideoError(RuntimeError):
+    def __init__(self, message: str, code: str = "video_error", details: dict[str, Any] | None = None):
+        super().__init__(message)
+        self.code = code
+        self.details = details or {}
+
+
+def _speed_key(engine: str, quality: str) -> str:
+    return f"{engine}:{quality}"
+
+
+class VideoJobs:
+    def __init__(self) -> None:
+        self.jobs: dict[str, dict[str, Any]] = {}
+        self.previews: dict[str, bytes] = {}
+        self._queue: asyncio.Queue[str] = asyncio.Queue()
+        self._worker: asyncio.Task[None] | None = None
+        self._cancel: set[str] = set()
+
+    def busy(self) -> bool:
+        return any(j["state"] in ("queued", "preparing", "drawing", "running") for j in self.jobs.values())
+
+    def list(self) -> list[dict[str, Any]]:
+        for j in self.jobs.values():
+            j["eta_s"] = self._eta(j)
+        return sorted(self.jobs.values(), key=lambda j: j["created_at"], reverse=True)[:20]
+
+    def _eta(self, j: dict[str, Any]) -> int | None:
+        if j["state"] == "running" and j.get("first_step_at") and j.get("step"):
+            per = (time.time() - j["first_step_at"]) / max(j["step"], 1)
+            return round(per * max(j["total_steps"] - j["step"], 0) + 15)
+        sp = (db.get_setting("video_speed", {}) or {}).get(_speed_key(j["params"]["engine"], j["params"]["quality"]))
+        if not sp or j["state"] not in ("queued", "preparing", "drawing", "running"):
+            return None
+        return round(sp * j.get("frames", 81) / 81)
+
+    def start(self, p: dict[str, Any]) -> dict[str, Any]:
+        engine = p.get("engine") or ""
+        if engine not in ENGINES:
+            raise VideoError("Pick a video model first.", "no_engine")
+        e = ENGINES[engine]
+        missing = [FILES[k]["label"] for k in e["files"] if not find_file(k)]
+        if missing:
+            raise VideoError(f"{e['label']} still needs: {', '.join(missing)}. Press Get it on the Video page.",
+                             "missing_files", {"engine": engine})
+        has_start = bool(p.get("image_id") or p.get("start_image") or p.get("picture"))
+        if has_start and "image" not in e["modes"]:
+            raise VideoError(f"{e['label']} makes clips from words only. Pick Wan 2.2 Animate to start from a picture.",
+                             "wrong_engine")
+        if not has_start and "text" not in e["modes"]:
+            raise VideoError(f"{e['label']} needs a picture to start from.", "needs_picture")
+        if p.get("image_id") and not db.get_image(p["image_id"]):
+            raise VideoError("That picture isn't in the gallery any more.", "missing_image")
+        if p.get("start_image") and not (config.COMFY_WORK_DIR / "input" / p["start_image"]).exists():
+            raise VideoError("The starting picture is missing. Add it again.", "missing_image")
+        _lora_files(p.get("loras") or [], engine)  # checks they are all still there
+        jid = uuid.uuid4().hex[:16]
+        job = {"id": jid, "state": "queued", "status": "Waiting…", "params": p, "error": "", "code": "",
+               "details": {}, "created_at": time.time(), "step": 0, "total_steps": 0, "video": None,
+               "has_preview": False, "label": e["label"], "image_id": p.get("image_id") or ""}
+        self.jobs[jid] = job
+        done = sorted((j for j in self.jobs.values() if j["state"] in ("done", "error", "cancelled")),
+                      key=lambda j: j["created_at"], reverse=True)
+        for old in done[JOB_LIMIT:]:
+            self.jobs.pop(old["id"], None)
+            self.previews.pop(old["id"], None)
+        self._queue.put_nowait(jid)
+        if self._worker is None or self._worker.done():
+            self._worker = asyncio.create_task(self._work())
+        return job
+
+    def cancel(self, jid: str) -> bool:
+        job = self.jobs.get(jid)
+        if not job or job["state"] not in ("queued", "preparing", "drawing", "running"):
+            return False
+        self._cancel.add(jid)
+        if job.get("picture_job"):
+            images.manager.cancel(job["picture_job"])
+        if job["state"] == "queued":
+            job.update(state="cancelled", status="Cancelled")
+        return True
+
+    def clear(self, jid: str) -> None:
+        job = self.jobs.get(jid)
+        if job and job["state"] in ("done", "error", "cancelled"):
+            self.jobs.pop(jid, None)
+            self.previews.pop(jid, None)
+
+    def _cancelled(self, job: dict[str, Any]) -> bool:
+        if job["id"] in self._cancel:
+            job.update(state="cancelled", status="Cancelled")
+            return True
+        return False
+
+    async def _work(self) -> None:
+        while not self._queue.empty():
+            jid = await self._queue.get()
+            job = self.jobs.get(jid)
+            if not job or job["state"] == "cancelled":
+                continue
+            try:
+                await self._run(job)
+            except RoomError as e:
+                job.update(state="error", status="Not enough VRAM", error=str(e), code=e.code, details=e.details)
+            except (VideoError, comfy.ComfyError, images.ImageError) as e:
+                job.update(state="error", status="Failed", error=str(e).replace("picture", "clip")
+                           if isinstance(e, comfy.ComfyError) else str(e), code=getattr(e, "code", "failed"),
+                           details=getattr(e, "details", {}))
+            except Exception as e:  # noqa: BLE001
+                logging.exception("Video job %s failed", jid)
+                job.update(state="error", status="Failed", error=f"Making the clip failed: {e}", code="failed")
+            finally:
+                if hold.holder and hold.holder.get("what") == "video":
+                    hold.release()
+                swapper.done()
+                self._cancel.discard(jid)
+        swapper.preload_chat()
+
+    async def _first_picture(self, job: dict[str, Any]) -> str:
+        """"From a description": draw the first picture with your picture model, then animate it."""
+        pic = dict(job["params"]["picture"])
+        job.update(state="drawing", status="Drawing the first picture…")
+        ij = images.manager.start(cards.apply_locked_looks(pic))
+        job["picture_job"] = ij["id"]
+        while ij["state"] in ("queued", "preparing", "running"):
+            if job["id"] in self._cancel:
+                images.manager.cancel(ij["id"])
+            job["status"] = f"First picture: {ij.get('status') or 'drawing…'}"
+            await asyncio.sleep(0.5)
+        if ij["state"] != "done" or not ij.get("images"):
+            if job["id"] in self._cancel:
+                return ""
+            raise VideoError(f"The first picture didn't work: {ij.get('error') or ij.get('status')}",
+                             ij.get("code") or "picture_failed")
+        return ij["images"][0]["id"]
+
+    async def _run(self, job: dict[str, Any]) -> None:
+        p = job["params"]
+        engine = p["engine"]
+        e = ENGINES[engine]
+        quality = p.get("quality") if p.get("quality") in QUALITY else "fast"
+        if hold.busy():
+            raise VideoError(hold.message("video"), "busy")
+        image_id = p.get("image_id") or ""
+        if p.get("picture") and not image_id:
+            image_id = await self._first_picture(job)
+            if not image_id or self._cancelled(job):
+                return
+            job["image_id"] = p["image_id"] = image_id
+        job.update(state="preparing", status="Checking your graphics card…")
+        start_image, src_w, src_h, picture = "", 0, 0, None
+        if image_id:
+            picture = db.get_image(image_id)
+            if not picture:
+                raise VideoError("That picture isn't in the gallery any more.", "missing_image")
+            start_image, src_w, src_h = images.from_gallery(picture), picture["width"], picture["height"]
+        elif p.get("start_image"):
+            src = config.COMFY_WORK_DIR / "input" / p["start_image"]
+            start_image = f"burrow_{uuid.uuid4().hex[:16]}{src.suffix}"
+            shutil.copy(src, config.COMFY_WORK_DIR / "input" / start_image)
+            src_w, src_h = _image_size(src)
+        elif p.get("shape") == "tall":
+            src_w, src_h = 9, 16
+        elif p.get("shape") == "square":
+            src_w, src_h = 1, 1
+        try:
+            await self._animate(job, p, e, engine, quality, start_image, src_w, src_h, picture)
+        finally:
+            if start_image:
+                (config.COMFY_WORK_DIR / "input" / start_image).unlink(missing_ok=True)
+
+    async def _animate(self, job: dict[str, Any], p: dict[str, Any], e: dict[str, Any], engine: str, quality: str,
+                       start_image: str, src_w: int, src_h: int, picture: dict[str, Any] | None) -> None:
+        single = bool(e.get("single"))
+        q = QUALITY[quality]
+        width, height = clip_size(src_w, src_h, quality, 32 if single else 16, int(p.get("long_side") or 0))
+        seconds = int(p.get("seconds") or 5)
+        frames = (LENGTHS_5B if single else LENGTHS).get(seconds) or (LENGTHS_5B if single else LENGTHS)[5]
+        speedup = bool(p.get("speedup", True)) and not single
+        steps = int(p.get("steps") or (q["steps_5b"] if single else (q["steps"] if speedup else 20 + 10 * (quality == "hd"))))
+        cfg = float(p["cfg"]) if p.get("cfg") is not None else (5.0 if single else (1.0 if speedup else 3.5))
+        loras_high, loras_low, lora_mb, words = _lora_files(p.get("loras") or [], engine)
+        files = {k: _file_name(k) for k in e["files"]}
+        est = need_mb(engine, quality, width, height, frames, lora_mb)
+        job.update(frames=frames, width=width, height=height, need_mb=est["need_mb"])
+
+        anime = p.get("anime")
+        if anime is None:  # the picture was drawn in the anime style: keep it that way
+            anime = bool(picture and (picture.get("params") or {}).get("style") == "anime")
+        motion = (p.get("prompt") or "").strip() or DEFAULT_MOTION
+        prompt = (ANIME if anime else "") + ", ".join(w for w in words if w.lower() not in motion.lower()) \
+            + (", " if [w for w in words if w.lower() not in motion.lower()] else "") + motion
+        negative = (p.get("negative") or "").strip() or NEGATIVE
+
+        label = e["label"]
+        swapper.last_image_files = [config.kind_dir(FILES[k]["kind"]) / files[k] for k in e["files"]]
+        swapper.begin("image")
+        room = await swapper.make_room_for_image(est["need_mb"], est["min_mb"], label)
+        job["vram_level"] = room["level"]
+        if self._cancelled(job):
+            return
+        r = warm.ram()
+        if r.get("available_mb") and r["available_mb"] < RAM_NEEDED_MB and comfy.manager.running():
+            await comfy.manager.park(empty=True)  # let go of a picture model kept warm in RAM
+            r = warm.ram()
+        if r.get("available_mb") and r["available_mb"] < RAM_NEEDED_MB:
+            raise VideoError(
+                f"Only {r['available_mb'] / 1024:.1f} GB of RAM is free and a clip needs about "
+                f"{RAM_NEEDED_MB / 1024:.0f} GB. Close other programs (browser tabs, games) and try again. "
+                "Burrow stopped to protect your PC.", "low_ram")
+        hold.take("video", "Burrow is making a video", "the Video page")
+        if comfy.manager.status()["state"] != "ready":
+            msg = "Starting the engine (the first time takes about a minute)…"
+            job["status"] = msg
+            swapper.say(msg, "image")
+            await comfy.manager.ensure_started()
+        if self._cancelled(job):
+            return
+        msg = f"Loading {label} (the first clip reads about {FILES[e.get('single') or e['high']]['size_mb'] / 1024:.0f} GB)…"
+        job.update(state="running", status=msg, started_at=time.time(), total_steps=steps)
+        swapper.say(msg, "image")
+
+        seed = int(p.get("seed", -1))
+        if seed < 0:
+            seed = random.randint(0, 2**48)
+        settings = {"engine": engine, "files": files, "prompt": prompt, "negative": negative, "width": width,
+                    "height": height, "frames": frames, "fps": e["fps"], "steps": steps, "cfg": cfg,
+                    "shift": float(p.get("shift") or SHIFT), "seed": seed, "speedup": speedup,
+                    "loras_high": loras_high, "loras_low": loras_low, "start_image": start_image,
+                    "prefix": f"burrow-video/{job['id']}", "crf": 18 if quality == "hd" else 24}
+        workflow = build_workflow(settings)
+        sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
+        state = {"phase": 0}
+
+        def progress(ev: dict[str, Any]) -> None:
+            if "preview" in ev:
+                self.previews[job["id"]] = ev["preview"]
+                job["has_preview"] = True
+                job["preview_n"] = job.get("preview_n", 0) + 1
+            if ev.get("node") in sampler_ids:
+                state["phase"] = sampler_ids.index(ev["node"])
+            if ev.get("node") and workflow.get(ev["node"], {}).get("class_type") == "VAEDecode":
+                job["status"] = "Turning it into frames…"
+            if ev.get("node") and workflow.get(ev["node"], {}).get("class_type") == "SaveWEBM":
+                job["status"] = "Saving the clip…"
+            if ev.get("steps"):
+                if swapper.activity and swapper.activity.get("kind") == "image":
+                    swapper.done()
+                if not job.get("first_step_at"):
+                    job["first_step_at"] = time.time()
+                done_before = 0 if state["phase"] == 0 or single else max(1, steps // 2)
+                step = min(done_before + int(ev["step"]), steps)
+                what = "" if single else (" (motion)" if state["phase"] == 0 else " (details)")
+                job.update(step=step, status=f"Animating{what}… step {step} of {steps}")
+
+        stop = asyncio.Event()
+
+        async def ram_guard() -> None:  # never let a clip squeeze the PC's RAM until it freezes
+            low = 0
+            while not stop.is_set():
+                await asyncio.sleep(3)
+                r = warm.ram()
+                low = low + 1 if r.get("available_mb") and r["available_mb"] < config.RAM_FLOOR_MB else 0
+                if low >= 2:  # twice in a row: a short dip while a model half loads is normal
+                    job["ram_stop"] = True
+                    self._cancel.add(job["id"])
+                    return
+
+        guard = asyncio.create_task(ram_guard())
+        try:
+            outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
+        finally:
+            stop.set()
+            guard.cancel()
+        if job.get("ram_stop"):
+            raise VideoError("Free RAM got too low while making the clip, so Burrow stopped it to protect your PC. "
+                             "Try Fast, a shorter clip, or close other programs.", "low_ram")
+        if self._cancelled(job) or not outputs:
+            if not outputs and not self._cancelled(job):
+                raise VideoError("The engine finished but no clip came out.", "no_output")
+            return
+        o = outputs[0]
+        src = config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
+        if not src.exists():
+            raise VideoError("The clip file is missing after making it.", "no_output")
+        VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+        name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}{src.suffix or '.webm'}"
+        shutil.move(str(src), VIDEO_DIR / name)
+        took = time.time() - (job.get("started_at") or time.time())
+        speeds = db.get_setting("video_speed", {}) or {}
+        key = _speed_key(engine, quality)
+        per81 = took * 81 / max(frames, 1)
+        speeds[key] = round(per81 if key not in speeds else 0.6 * speeds[key] + 0.4 * per81, 1)
+        db.set_setting("video_speed", speeds)
+        record = {k: v for k, v in settings.items() if k not in ("files", "prefix", "start_image")}
+        record.update(quality=quality, seconds=seconds, user_prompt=p.get("prompt") or "", anime=anime,
+                      loras=p.get("loras") or [], took_s=round(took), source="picture" if image_id_of(p) else "text",
+                      start_upload=bool(p.get("start_image")), shape=p.get("shape") or "", hd_of=p.get("hd_of") or "")
+        video = add_video(name, image_id_of(p), prompt, record, width, height, frames, e["fps"])
+        job.update(state="done", status="Done", video=video, seed=seed)
+        self.previews.pop(job["id"], None)
+
+    async def shutdown(self) -> None:
+        if self._worker:
+            self._worker.cancel()
+
+
+def image_id_of(p: dict[str, Any]) -> str:
+    return p.get("image_id") or ""
+
+
+def _image_size(path: Path) -> tuple[int, int]:
+    w, h = images.png_size(path)
+    if w and h:
+        return w, h
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            return im.size
+    except Exception:  # noqa: BLE001
+        return 0, 0
+
+
+manager = VideoJobs()
+
+
+# ---------------- API ----------------
+
+class LoraPick(BaseModel):
+    key: str
+    strength: float = Field(1.0, ge=-2, le=3)
+    enabled: bool = True
+
+
+class PictureIn(BaseModel):
+    """The first picture for "From a description" (same fields as the Images page)."""
+    model_id: str
+    prompt: str = ""
+    negative: str = ""
+    style: str = ""
+    character_ids: list[str] = Field([], max_length=3)
+    width: int = Field(0, ge=0, le=2048)
+    height: int = Field(0, ge=0, le=2048)
+
+
+class VideoJobIn(BaseModel):
+    engine: str
+    quality: str = "fast"
+    prompt: str = Field("", max_length=4000)
+    negative: str = Field("", max_length=2000)
+    image_id: str = ""
+    start_image: str = ""  # an uploaded picture (from /api/images/upload)
+    picture: PictureIn | None = None
+    shape: str = ""  # straight from words: wide | tall | square
+    seconds: int = Field(5, ge=1, le=10)
+    seed: int = -1
+    loras: list[LoraPick] = Field([], max_length=6)
+    anime: bool | None = None
+    # the advanced drawer
+    speedup: bool = True
+    steps: int | None = Field(None, ge=1, le=60)
+    cfg: float | None = Field(None, ge=0, le=15)
+    shift: float | None = Field(None, ge=0, le=20)
+    long_side: int | None = Field(None, ge=256, le=1600)
+    hd_of: str = ""
+
+
+@router.get("/api/video/engines")
+def api_engines() -> dict[str, Any]:
+    st = db.get_setting("video_speed", {}) or {}
+    return {"engines": engines_out(), "qualities": {k: {"label": v["label"]} for k, v in QUALITY.items()},
+            "lengths": list(LENGTHS), "speeds": st, "default_motion": DEFAULT_MOTION, "negative": NEGATIVE}
+
+
+@router.post("/api/video/engines/{key}/install")
+async def api_install(key: str) -> dict[str, Any]:
+    try:
+        started = install(key)
+    except Exception as e:  # noqa: BLE001 - e.g. not enough disk space
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(400, str(e)) from e
+    return {"started": len(started), "engines": engines_out()}
+
+
+@router.get("/api/video/loras")
+def api_loras() -> list[dict[str, Any]]:
+    return video_loras()
+
+
+@router.delete("/api/video/loras/{key}")
+def api_delete_lora(key: str) -> dict[str, bool]:
+    g = next((g for g in video_loras() if g["key"] == key), None)
+    if not g:
+        raise HTTPException(404, "Not found")
+    for f in g["files"]:
+        m = db.get_model(f["id"])
+        if m:
+            downloads.delete_files(m)
+            db.delete_model(m["id"])
+    return {"ok": True}
+
+
+@router.get("/api/video/loras/search")
+async def api_lora_search(q: str = "", engine: str = "wan22_i2v", sort: str = "popular", cursor: str = "") -> dict[str, Any]:
+    e = ENGINES.get(engine) or ENGINES["wan22_i2v"]
+    data = await civitai.search(q, "lora", sort, e["civitai_base"], cursor)  # type: ignore[arg-type]
+    have = {(m.get("meta") or {}).get("civitai_version") for m in db.list_models("lora")}
+    for item in data["items"]:
+        for v in item["versions"]:
+            v["installed"] = v["id"] in have
+    return data
+
+
+class LoraDownloadIn(BaseModel):
+    civitai_model: int
+    civitai_version: int | None = None
+
+
+@router.post("/api/video/loras/download")
+async def api_lora_download(body: LoraDownloadIn) -> dict[str, Any]:
+    item = await civitai.model(body.civitai_model)
+    try:
+        started = start_lora_download(item, body.civitai_version)
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, str(e)) from e
+    return {"started": len(started)}
+
+
+@router.post("/api/video/jobs")
+async def api_start(j: VideoJobIn) -> dict[str, Any]:
+    if j.quality not in QUALITY:
+        raise HTTPException(400, "Unknown quality")
+    if j.start_image and not images.INPUT_NAME_RE.match(j.start_image):
+        raise HTTPException(400, "Bad starting picture")
+    if j.picture and not (j.picture.prompt.strip() or j.picture.character_ids):
+        raise HTTPException(400, "Describe the first picture first.")
+    p = j.model_dump()
+    if p["picture"] is None:
+        p.pop("picture")
+    else:
+        pic = p["picture"]
+        for k in ("width", "height"):
+            if not pic[k]:
+                pic.pop(k)
+    return manager.start(p)
+
+
+@router.get("/api/video/jobs")
+def api_jobs() -> list[dict[str, Any]]:
+    return manager.list()
+
+
+@router.post("/api/video/jobs/{jid}/cancel")
+async def api_cancel(jid: str) -> dict[str, bool]:
+    return {"ok": manager.cancel(jid)}
+
+
+@router.delete("/api/video/jobs/{jid}")
+def api_clear(jid: str) -> dict[str, bool]:
+    manager.clear(jid)
+    return {"ok": True}
+
+
+@router.get("/api/video/jobs/{jid}/preview")
+def api_preview(jid: str) -> Response:
+    data = manager.previews.get(jid)
+    if not data:
+        raise HTTPException(404, "No preview yet")
+    kind = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
+    return Response(data, media_type=kind, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/videos")
+def api_videos(before: float | None = None, limit: int = 60, image_id: str = "") -> list[dict[str, Any]]:
+    return list_videos(min(max(limit, 1), 300), before, image_id)
+
+
+@router.get("/api/videos/{vid}/file")
+def api_video_file(vid: str, download: bool = False) -> FileResponse:
+    v = get_video(vid)
+    if not v or not (VIDEO_DIR / v["file"]).exists():
+        raise HTTPException(404, "Clip not found")
+    return FileResponse(VIDEO_DIR / v["file"], media_type="video/webm",
+                        filename=f"burrow-clip-{v['file']}" if download else None,
+                        headers={"Cache-Control": "max-age=31536000, immutable"})
+
+
+class VideoPatch(BaseModel):
+    favorite: bool | None = None
+
+
+@router.patch("/api/videos/{vid}")
+def api_patch_video(vid: str, body: VideoPatch) -> dict[str, Any]:
+    if not get_video(vid):
+        raise HTTPException(404, "Clip not found")
+    if body.favorite is not None:
+        with _tx() as conn:
+            conn.execute("UPDATE videos SET favorite = ? WHERE id = ?", (int(body.favorite), vid))
+    return get_video(vid)  # type: ignore[return-value]
+
+
+@router.delete("/api/videos/{vid}")
+def api_delete_video(vid: str) -> dict[str, bool]:
+    if not delete_video(vid):
+        raise HTTPException(404, "Clip not found")
+    return {"ok": True}
+
+
+@router.post("/api/videos/{vid}/hd")
+async def api_make_hd(vid: str) -> dict[str, Any]:
+    """The same clip again in HD: same picture, words, seed and LoRAs, at 720p with more steps."""
+    v = get_video(vid)
+    if not v:
+        raise HTTPException(404, "Clip not found")
+    pr = v["params"]
+    p = {"engine": pr.get("engine"), "quality": "hd", "prompt": pr.get("user_prompt", ""),
+         "negative": pr.get("negative") if pr.get("negative") != NEGATIVE else "", "image_id": v["image_id"],
+         "seconds": pr.get("seconds", 5), "seed": pr.get("seed", -1), "loras": pr.get("loras") or [],
+         "anime": pr.get("anime"), "speedup": pr.get("speedup", True), "shape": pr.get("shape", ""), "hd_of": vid}
+    if pr.get("start_upload") or (v["image_id"] and not db.get_image(v["image_id"])):
+        raise HTTPException(409, "The starting picture isn't in the gallery, so this clip can't be redone in HD. "
+                                 "Animate the picture again with HD picked.")
+    return manager.start(p)

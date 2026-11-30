@@ -12,9 +12,9 @@ from typing import Any
 holder: dict[str, Any] | None = None
 
 
-def take(what: str, text: str) -> None:
+def take(what: str, text: str, where: str = "LoRA training") -> None:
     global holder
-    holder = {"what": what, "text": text}
+    holder = {"what": what, "text": text, "where": where}
 
 
 def release() -> None:
@@ -29,5 +29,6 @@ def busy() -> bool:
 def message(doing: str) -> str:
     """Why `doing` (e.g. "Pictures") has to wait."""
     text = (holder or {}).get("text") or "Burrow is busy with a job that needs the whole graphics card"
+    where = (holder or {}).get("where") or "LoRA training"
     return f"{text}, so {doing} can't use the graphics card right now. It's all yours again when that's done (or " \
-           "cancel it in LoRA training)."
+           f"cancel it in {where})."
