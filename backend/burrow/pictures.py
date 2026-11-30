@@ -228,14 +228,15 @@ def user_text(conv: dict[str, Any], recent: list[dict[str, Any]] | None = None, 
 
 def known_named(conv: dict[str, Any], text: str) -> list[dict[str, Any]]:
     """Known anime / game characters named in the text that aren't one of the user's own saved characters."""
-    return [f for f in known.find_in_text(text) if not resolve_who(conv, f["name"])]
+    own = [c["name"] for c in db.list_characters()]
+    return [f for f in known.find_in_text(text, skip=own) if not resolve_who(conv, f["name"])]
 
 
 def known_for(conv: dict[str, Any], name: str, context: str) -> str:
     """The exact character tag for a name in who="…", when the chat makes clear which known character it is."""
     if resolve_who(conv, name):  # the user's own character of that name wins
         return ""
-    for f in known.find_in_text(f"{context}\n{user_text(conv)}", limit=8):
+    for f in known.find_in_text(f"{context}\n{user_text(conv)}", limit=8, skip=[c["name"] for c in db.list_characters()]):
         if known.has_tag(name, f["name"]) or known.has_tag(f["name"], name):
             return f["tag"]
     return ""

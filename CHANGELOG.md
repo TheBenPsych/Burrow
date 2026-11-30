@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.15] – 2026-11-30 · Your own characters stay yours
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Bug fixes
+- **Your own characters are no longer swapped for a famous one with the same name.** "Turn into a prompt" turned
+  Yuna into Yuna from Final Fantasy. A saved character's name never pulls in a known character now, and a bare
+  first name only counts as a known character when you name the series too ("Yuna from Final Fantasy X").
+
 ## [0.7.14] – 2026-11-30 · The right partner in the picture
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

@@ -192,12 +192,17 @@ def clean_helper_reply(text: str, tags: bool) -> str:
     return ", ".join(dict.fromkeys(short or out))
 
 
+def own_names() -> list[str]:
+    """The user's own saved characters: a known character with the same name never replaces them."""
+    return [c["name"] for c in db.list_characters() if (c.get("name") or "").strip()]
+
+
 def helper_context(body: HelperIn, tags: bool) -> str:
     """What the page already adds by itself, so the chat model doesn't fight it."""
     notes: list[str] = []
     if body.people:
         notes.append(f"The people count is already set to \"{body.people}\": start with exactly those count tags.")
-    named = known.find_in_text(body.text) if tags else []
+    named = known.find_in_text(body.text, skip=own_names()) if tags else []
     if named:
         notes.append("Known characters in the idea, with the exact tag the image model knows them by (use it as the "
                      "first tag of their group):\n" + known.hint_lines(named))
@@ -227,6 +232,6 @@ async def prompt_helper(body: HelperIn) -> dict[str, Any]:
     if not prompt:
         raise HTTPException(502, "The chat model didn't write a prompt. Try again.")
     if tags:  # a known character the model described in its own words: put the exact tag in anyway
-        for f in reversed(known.find_in_text(body.text)):
+        for f in reversed(known.find_in_text(body.text, skip=own_names())):
             prompt = known.add_tag(prompt, f["tag"])
     return {"prompt": prompt, "kind": "tags" if tags else "sentences"}
