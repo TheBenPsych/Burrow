@@ -50,7 +50,15 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const [bulkErr, setBulkErr] = useState("");
   const [lastSeed, setLastSeed] = useState<number | null>(null);
   const [chars, setChars] = useState<Character[]>([]);
-  useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
+  useEffect(() => {
+    api.characters().then((cs) => {
+      setChars(cs);
+      // a character deleted since this form was last used can't stay picked
+      const have = new Set(cs.map((c) => c.id));
+      setP((x) => ((x.character_ids || []).every((id) => have.has(id)) ? x
+        : { ...x, character_ids: (x.character_ids || []).filter((id) => have.has(id)) }));
+    }).catch(() => {});
+  }, []);
 
   const reloadModels = useCallback(() => api.imageModels().then(setModels).catch(() => setModels([])), []);
   useEffect(() => { reloadModels(); api.imageOptions().then(setOpts).catch(() => {}); }, [reloadModels]);

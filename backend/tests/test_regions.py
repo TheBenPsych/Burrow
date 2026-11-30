@@ -292,3 +292,17 @@ def test_adult_style_age_words_portrait_words_and_flat_counts(client, monkeypatc
         assert "2people" not in prompt and "1girl, 1boy" in prompt
     finally:
         db.set_setting("split_people", True)
+
+
+def test_a_deleted_character_still_picked_is_left_out(client):
+    """v0.7.18: the Images page kept a deleted character picked; the picture failed with "list index out of range"."""
+    from burrow import db, images
+    model = next(m for m in client.get("/api/image-models").json() if "regions-janku" in m["files"][0])
+    ids = ["0123456789abcdef"] + [client.post("/api/characters", json={"name": n, "look": lk}).json()["id"]
+                                  for n, lk in (("Ann", "adult, woman, pink hair"), ("Ben", "adult, man, black hair"))]
+    p = {"model_id": model["id"], "prompt": "cafe, sitting", "negative": "", "batch": 1, "seed": 1, "width": 1216,
+         "height": 832, "loras": [], "style": "anime", "character_ids": ids, "people": "1girl, 1boy"}
+    _, _, regions, _ = images.manager._prompts(p, images.manager.plan(p), db.get_model(model["id"]))
+    assert [r["name"] for r in regions] == ["Ann", "Ben"]
+    job = wait_job(client, client.post("/api/images/jobs", json=p).json()["id"])
+    assert job["state"] == "done", job
