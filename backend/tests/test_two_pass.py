@@ -211,3 +211,21 @@ def test_wrong_hair_is_repainted_harder(client, monkeypatch):
     wf = prompts_seen()[-1]
     strengths = sorted(k["inputs"]["denoise"] for k in nodes(wf, "KSampler"))
     assert strengths == [0.5, images.STRONG_DENOISE]
+
+
+def test_scene_clothing_wins_over_the_saved_outfit_and_names_leave_the_lines(client):
+    from burrow import db, images
+    model, lora, p = setup(client)
+    ids = p["character_ids"]
+    q = {**p, "prompt": "1girl 1boy, fully nude, bedroom", "character_ids": [],
+         "regions": [{"name": "Ann", "character_id": ids[0], "extra": "hands on Ben's shoulders"},
+                     {"name": "Ben", "character_id": ids[1], "extra": "smiling at Ann"}]}
+    plan = images.manager.plan(q)
+    m = db.get_model(model["id"])
+    _, _, regions, _ = images.manager._prompts(dict(q), plan, m, force_split=True)
+    assert "white dress" not in regions[0]["prompt"] and "navy apron" not in regions[1]["prompt"]
+    assert "pink hair" in regions[0]["prompt"] and "partner's shoulders" in regions[0]["prompt"]
+    assert "Ben" not in regions[0]["prompt"] and "smiling at partner" in regions[1]["prompt"]
+    prompt, neg, _, _ = images.manager._prompts(dict(q), plan, m, split=False, scene=True)
+    assert "white dress" not in prompt and "navy apron" not in prompt and "fully nude" in prompt
+    assert images._no_names("kissing Mika Sato, Mika smiles", ["Mika Sato"]) == "kissing partner, partner smiles"

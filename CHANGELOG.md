@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.7.28] – 2026-11-30 · Words land in the right bubble
+## [0.7.29] – 2026-11-30 · Words land in the right bubble
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
 
@@ -12,6 +12,17 @@ This update takes about 2 to 4 minutes. Your chats, pictures, characters and tra
   by the picture's edge. Before, it drew a new bubble next to them instead.
 - Clicking something white that isn't a bubble, like a shirt, no longer wipes it. Burrow draws a new bubble there
   instead.
+## [0.7.28] – 2026-11-30 · Story pictures follow the scene
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- When you ask for several pictures at once ("Make 4"), the ones with everybody in them come first.
+- Names in the story's picture descriptions are swapped for words the image model understands.
+
+### Bug fixes
+- In pictures of two or three people, what the scene says about clothing now wins over each character's usual
+  outfit. Before, the usual outfit could be drawn back on.
 
 ## [0.7.27] – 2026-11-30 · One thinking timer
 
