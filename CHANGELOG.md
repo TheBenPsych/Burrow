@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.25] – 2026-11-30 · Right hair on the right person
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- With two or three people, Burrow checks each person's hair after the scene is drawn. If someone got the other
+  person's hairstyle, that person is redrawn more strongly with their own look.
+- Scribbled lettering and speech bubbles are avoided automatically, unless you ask for manga, comic or panels.
+
+### Bug fixes
+- Fewer blocked-out patches in some pictures.
+
 ## [0.7.24] – 2026-11-30 · Quick test pictures
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

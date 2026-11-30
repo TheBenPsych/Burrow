@@ -212,7 +212,7 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
             latent = out(g.add("SetLatentNoiseMask", samples=out(g.add("VAEEncode", pixels=big, vae=vae)), mask=body))
             ks = g.add("KSampler", model=f_model, seed=int(job["seed"]) + 100 + n, steps=int(job["steps"]),
                        cfg=float(job["cfg"]), sampler_name=job["sampler"], scheduler=job["scheduler"], positive=f_pos,
-                       negative=f_neg, latent_image=latent, denoise=float(job.get("denoise", FIX_DENOISE)))
+                       negative=f_neg, latent_image=latent, denoise=float(fix.get("denoise") or job.get("denoise", FIX_DENOISE)))
             new = out(g.add("VAEDecode", samples=out(ks), vae=vae))
             new = out(g.add("ImageScale", image=new, upscale_method="lanczos", width=bw, height=bh, crop="disabled"))
             base = out(g.add("ImageCompositeMasked", destination=base, source=new, x=x, y=y, resize_source=False,

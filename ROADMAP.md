@@ -57,6 +57,7 @@ Chosen after researching how people make consistent AI comics (Civitai workflows
   When bodies overlap too much to be found, faces are matched by colours instead (`_owners_by_colors`).
 - Setting `people_two_pass` (on). Off = the older one-drawing way with left/right parts.
 - v0.7.24: setting `quick_test` (Images page): one drawing, no repaint or touch-up, for fast checks.
+- v0.7.25: a person whose hair tags the tagger doesn't see is repainted at `STRONG_DENOISE` 0.68; automatic text and censor words to avoid (text only when no manga/comic/panel words).
 Later: try the Anima model (2B, tags + sentences, said to keep people apart better) as a second picture model.
 
 ## LoRA training (v0.7.0)
