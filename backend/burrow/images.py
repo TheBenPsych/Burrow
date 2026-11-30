@@ -36,13 +36,50 @@ CLOSE_RE = re.compile(r"\b(sex|kiss\w*|hug\w*|embrac\w*|cuddl\w*|straddl\w*|maki
 
 def gender_of(look: str) -> str:
     """"girl", "boy" or "" from a person's appearance tags (futanari counts as girl, the way Danbooru tags it)."""
-    lk = re.sub(r"\([^)]*\)", " ", look or "")  # "albedo (overlord)": the series in brackets says nothing
+    lk = re.sub(r"\(([^()]*?):[\d.]+\)", r"\1", look or "")  # "(adult teenage boy:1.3)" -> its words
+    lk = re.sub(r"\([^)]*\)", " ", lk)  # "albedo (overlord)": the series in brackets says nothing
     g, b = GIRL_RE.search(lk), BOY_RE.search(lk)
     if g and (not b or g.start() < b.start()):
         return "girl"
     if b:
         return "boy"
     return "girl" if GIRLISH_RE.search(lk) else ""
+
+
+SOFT_BOY_RE = re.compile(r"\b(femboy|trap|otoko no ko|crossdress\w*|androgynous|feminine|girly|frill\w*|blouse|"
+                         r"skirt|dress|stockings|thighhighs|curvy|wide hips|big butt|lipstick|makeup|bob cut)\b", re.I)
+
+
+def soft_boy(look: str) -> bool:
+    """A feminine-looking boy. Plain "1boy" in a sex scene draws a big masculine man, so Danbooru's own tag for
+    a girly boy ("otoko no ko") goes in with him."""
+    lk = re.sub(r"\(([^()]*?):[\d.]+\)", r"\1", look or "")
+    hits = {m.lower() for m in SOFT_BOY_RE.findall(lk)}
+    return bool(hits & {"femboy", "trap", "otoko no ko"}) or len(hits) >= 2
+
+
+def split_counts(text: str) -> str:
+    """"1girl 1boy" (one tag) -> "1girl, 1boy" (two), so each count is read."""
+    return re.sub(r"\b(\d+\s*(?:girls?|boys?|others?|people))\s+(?=\d+\s*(?:girls?|boys?|others?|people)\b)",
+                  r"\1, ", text or "", flags=re.I)
+
+
+def fill_genders(genders: list[str], said: list[str]) -> list[str]:
+    """People whose look doesn't say girl or boy get what the written count leaves over ("1girl, 1boy" with one
+    girl known -> the other is a boy)."""
+    want = {"girl": 0, "boy": 0}
+    for t in said:
+        m = re.match(r"^(\d+)\s*(girl|boy)s?$", t.strip(), re.I)
+        if m:
+            want[m.group(2).lower()] += int(m.group(1))
+    out = list(genders)
+    for i, g in enumerate(out):
+        if not g:
+            for k in ("girl", "boy"):
+                if want[k] > out.count(k):
+                    out[i] = k
+                    break
+    return out
 
 
 def count_tags(genders: list[str]) -> str:
@@ -458,16 +495,22 @@ class ImageJobs:
                     owners[lid] = owners.get(lid, 0) + 1
             shared = [lo for lo in plan["loras"] if owners.get(lo.get("id"), 0) != 1]
             looks_tags = {_norm_tag(t) for person in people for t in person["look"].split(",") if t.strip()}
-            scene = ", ".join(t.strip() for t in user_prompt.split(",")
+            # names ("yuna, em") mean nothing to the image model and can pull in someone else: each person is drawn
+            # from their look instead
+            looks_tags |= {_norm_tag(n) for person in people for n in (person["name"], person["name"].split()[0])
+                           if person["name"].strip()}
+            written = split_counts(", ".join(x for x in (p.get("people", ""), user_prompt) if x.strip()))
+            scene = ", ".join(t.strip() for t in written.split(",")
                               if t.strip() and _norm_tag(t) not in looks_tags)  # each look goes in its own part only
             scene_no_count = ", ".join(t.strip() for t in scene.split(",") if t.strip() and not COUNT_RE.match(t.strip()))
-            # the people count comes from who is really in it ("1girl, 1boy"), not the AI's guess: a made-up count
-            # like "2people" means nothing to the image model, and it fills the gap with extra strangers
-            genders = [gender_of(person["look"]) for person in people]
-            said = [t.strip() for t in scene.split(",") if t.strip() and COUNT_RE.match(t.strip())]
-            if all(genders) or not all(VALID_COUNT_RE.match(t) for t in said) or not said:
-                scene = ", ".join(x for x in (count_tags(genders), scene_no_count) if x)
-            prompt, negative = families.compose_prompt(p.get("style"), scene, user_negative, [], p.get("people", ""),
+            # the people count comes from who is really in it ("1girl, 1boy"), not a guess: a made-up count like
+            # "2people" means nothing to the image model, and it fills the gap with extra strangers
+            said = list(dict.fromkeys(t.strip().lower() for t in scene.split(",")
+                                      if t.strip() and COUNT_RE.match(t.strip())))
+            genders = fill_genders([gender_of(person["look"]) for person in people], said)
+            soft = any(g == "boy" and soft_boy(person["look"]) for g, person in zip(genders, people))
+            scene = ", ".join(x for x in (count_tags(genders), "otoko no ko" if soft else "", scene_no_count) if x)
+            prompt, negative = families.compose_prompt(p.get("style"), scene, user_negative, [], "",
                                                        bool(p.get("tamer")))
             close = bool(CLOSE_RE.search(f"{scene} {' '.join(person['extra'] for person in people)}"))
             spans = families.region_spans(len(people), plan["width"], close)
@@ -482,7 +525,10 @@ class ImageJobs:
                     extra, _ = known.change_wins(extra, person["dropped"], bool(known.in_tags(look)))
                 # one person in this part ("1girl"), so a "having sex" scene doesn't draw a whole couple in each half
                 text, _ = families.compose_prompt(p.get("style"), ", ".join(x for x in (extra, scene_no_count) if x),
-                                                  "", [look] if look else [], count_tags([gender]), False, weight)
+                                                  "", [look] if look else [], ", ".join(
+                                                      x for x in (count_tags([gender]) if gender else "",
+                                                                  "otoko no ko" if gender == "boy" and soft_boy(look)
+                                                                  else "") if x), False, weight)
                 regions.append({"name": person["name"], "prompt": known.escape(text), "x": x, "w": w,
                                 "loras": [{"file": lo["file"], "strength": lo["strength"]} for lo in mine]})
             return known.escape(prompt), negative, regions, shared
@@ -516,7 +562,8 @@ class ImageJobs:
                 COUNT_RE.match(t.strip()) for t in user_prompt.split(",") if t.strip()):
             # one person and no people count: say so ("1girl, solo"), or the model may add strangers,
             # especially in uncensored pictures. Not "solo" when the picture has someone else in it.
-            mine = count_tags([gender_of(looks[0])])
+            g = gender_of(looks[0])
+            mine = count_tags([g]) + (", otoko no ko" if g == "boy" and soft_boy(looks[0]) else "")
             count = mine if PARTNER_RE.search(user_prompt) else f"{mine}, solo"
         if tagged:
             # asked for other clothes (or none): they win over the usual outfit of a saved or known character
