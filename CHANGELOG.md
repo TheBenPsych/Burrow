@@ -3,6 +3,34 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.8.1] – 2026-11-30 · Privacy and security check-up
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Settings → Going online**: choose what Burrow may check by itself (Burrow updates only, nothing at all, or also
+  your models), plus a plain list of everything that can ever go online.
+- **Download check**: every model download is compared with the fingerprint the website lists, so a damaged or
+  changed file is caught and removed.
+- **Backup folder warning** when the folder you pick is synced to a cloud service (OneDrive, Dropbox, Google Drive…).
+
+### Changes
+- Burrow only answers on this PC (or your home network with phone access on). Other websites open in your browser
+  can no longer reach it, even with tricks.
+- Pages inside Burrow (including artifacts) can't load anything from the internet or send data out.
+- Model update checks now only happen when you press **Check for updates**, unless you turn them on.
+- Hugging Face searches and update checks no longer send your token, so they aren't linked to your account.
+- Backups no longer contain your Hugging Face token, Civitai key or PIN. After restoring on a new PC, type the keys in
+  Settings again.
+- New pictures no longer carry the prompt hidden inside the file, and it is removed from older pictures when you
+  download them.
+- **Copy for Claude** reports hide your Windows user name, keys and e-mail addresses more thoroughly.
+- The picture engine runs fully offline, and no library Burrow uses may send usage statistics.
+
+### Bug fixes
+- Safer checks on model file names and download paths.
+- Updated the picture library Burrow uses to fix known security problems.
+
 ## [0.8.0] – 2026-11-30 · Video
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept. The video model

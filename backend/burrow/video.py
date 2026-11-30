@@ -976,7 +976,7 @@ def api_video_file(vid: str, download: bool = False) -> FileResponse:
         raise HTTPException(404, "Clip not found")
     return FileResponse(VIDEO_DIR / v["file"], media_type="video/webm",
                         filename=f"burrow-clip-{v['file']}" if download else None,
-                        headers={"Cache-Control": "max-age=31536000, immutable"})
+                        headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 class VideoPatch(BaseModel):

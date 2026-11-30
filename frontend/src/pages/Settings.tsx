@@ -3,7 +3,7 @@ import { InstalledModel, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from 
 import { StorageCard } from "../components/StorageCard";
 import { CleanupCard } from "../components/CleanupCard";
 import { VoiceCard } from "../components/VoiceCard";
-import { BackupCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
+import { BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
 import { TutorialModal } from "../tutorials";
 import { THEMES, getBookText, getTheme, setBookText, setTheme } from "../theme";
 
@@ -114,6 +114,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
           <VoiceCard />
           <BackupCard />
           <PrivacyCard />
+          <OnlineCard />
           <PhoneCard />
           <ProblemCard />
           <div className="card">

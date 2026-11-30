@@ -31,7 +31,11 @@ from . import busy, config, db, families
 router = APIRouter()
 
 BACKUP_DIR = config.DATA_DIR / "backups"
-KEEP_LOCAL = ("pin_hash", "pin_salt", "pin_sessions", "phone_access", "phone_last_apply", "backup_folder")
+KEEP_LOCAL = ("pin_hash", "pin_salt", "pin_sessions", "phone_access", "phone_last_apply", "backup_folder",
+              "hf_token", "civitai_token")
+# Never written into a backup: a backup may end up on a USB stick or a synced folder, and these unlock your accounts
+# (Hugging Face, Civitai) or Burrow itself. After restoring on a new PC you type the keys in Settings again.
+SECRETS = ("hf_token", "civitai_token", "pin_hash", "pin_salt", "pin_sessions")
 MAX_UPLOAD = 64 * 1024 ** 3
 FORMAT = 1
 
@@ -42,12 +46,16 @@ def _tmp_dir() -> Path:
     return d
 
 
-def _copy_db(dest: Path) -> None:
+def _copy_db(dest: Path, without_secrets: bool = False) -> None:
     """A consistent copy of the live database (safe while Burrow is running)."""
     out = sqlite3.connect(dest)
     try:
         with db.tx() as conn:
             conn.backup(out)
+        if without_secrets:
+            out.execute(f"DELETE FROM settings WHERE key IN ({','.join('?' * len(SECRETS))})", SECRETS)
+            out.commit()
+            out.execute("VACUUM")  # so the removed keys don't linger in the file's free space
     finally:
         out.close()
 
@@ -95,7 +103,7 @@ def build(pictures: bool = True, trained: bool = True) -> Path:
         raise HTTPException(507, "Not enough free disk space to make the backup. Try Disk cleanup first.")
     tmp = Path(tempfile.mkdtemp(dir=_tmp_dir()))
     dbcopy = tmp / "burrow.db"
-    _copy_db(dbcopy)
+    _copy_db(dbcopy, without_secrets=True)
     zpath = tmp / "backup.zip"
     manifest = {"app": config.APP_NAME, "version": config.VERSION, "format": FORMAT, "created_at": time.time(),
                 "models": [{k: m[k] for k in MODEL_KEYS} for m in db.list_models()],

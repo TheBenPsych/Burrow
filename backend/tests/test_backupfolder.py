@@ -79,7 +79,7 @@ def test_paths_are_checked_before_docker_sees_them():
 
 def test_choose_save_list_and_restore(client, pc):
     fake, folder = pc
-    assert client.get("/api/backup/folder").json() == {"available": True, "path": ""}
+    assert client.get("/api/backup/folder").json() == {"available": True, "path": "", "cloud": False}
     assert client.post("/api/backup/folder/save", json={}).status_code == 400  # nothing chosen yet
     r = client.put("/api/backup/folder", json={"path": "E:\\Nope"})
     assert r.status_code == 400 and "couldn't find" in r.json()["detail"]

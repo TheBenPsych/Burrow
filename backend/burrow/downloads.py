@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import errno
 import json
 import re
@@ -205,6 +206,13 @@ class DownloadManager:
                 async with mk(timeout=httpx.Timeout(60, connect=20)) as c:
                     for item in job["items"]:
                         done_bytes = await self._fetch(c, job, item["url"], root / item["dest"], done_bytes)
+                job["status"] = "Checking the files…"
+                for item, want in zip(job["items"], expected_hashes(job)):
+                    if want and not await asyncio.to_thread(hash_ok, root / item["dest"], want):
+                        (root / item["dest"]).unlink(missing_ok=True)
+                        raise ValueError("The downloaded file didn't match the one on the website (it was damaged or "
+                                         "changed on the way), so Burrow deleted it. Press Try again.")
+                job.pop("status", None)
                 if job["kind"] == "llm":
                     rel = [i["dest"] for i in job["items"]]
                     size = sum((config.LLM_DIR / p).stat().st_size for p in rel)
@@ -407,6 +415,28 @@ class DownloadManager:
 
 
 manager = DownloadManager()
+
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def expected_hashes(job: dict[str, Any]) -> list[str]:
+    """The SHA-256 the website lists for each file of a download ("" when it doesn't list one)."""
+    oids = {k: str(v or "").lower() for k, v in (job.get("oids") or {}).items()}
+    if job["kind"] == "llm":
+        want = [oids.get(f, "") for f in job["files"]]
+    else:
+        want = [next(iter(oids.values()), "") or str((job.get("meta") or {}).get("sha256") or "").lower()]
+        want += [""] * (len(job["items"]) - 1)
+    return [w if _SHA256.match(w) else "" for w in want]
+
+
+def hash_ok(path: Path, want: str) -> bool:
+    """True when the file's SHA-256 is the one the website gave (proves it arrived complete and unchanged)."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(8 * 1024 * 1024):
+            h.update(chunk)
+    return h.hexdigest() == want
 
 INCOMING_DIR = config.IMAGE_DIR / "incoming"
 

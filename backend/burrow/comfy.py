@@ -99,6 +99,9 @@ class ComfyManager:
                 config.COMFY_PYTHON, config.COMFY_MAIN,
                 "--listen", "127.0.0.1", "--port", str(config.COMFY_PORT),
                 "--disable-auto-launch", "--disable-partner-nodes", "--preview-method", "auto",
+                # privacy: no internet from the engine's own page or paid "partner" nodes, no add-on nodes, and no
+                # prompt or settings written into the picture files (they'd travel along when you share a picture)
+                "--offline", "--disable-metadata", "--disable-all-custom-nodes", "--disable-product-tips",
                 "--extra-model-paths-config", str(paths),
                 "--input-directory", str(self.work / "input"),
                 "--output-directory", str(self.work / "output"),

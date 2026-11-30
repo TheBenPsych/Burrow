@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FolderBackup, allowed, backupName, backupToFolder, chooseFolder, folderSupported, forgetFolder, listBackups, savedFolder } from "../backupFolder";
-import { BackupEstimate, PcBackup, PcFolder, LockStatus, PhoneStatus, RestoreResult, api, fmtBytes, restoreBackup } from "../api";
+import { BackupEstimate, PcBackup, PcFolder, LockStatus, OnlineChecks, PhoneStatus, RestoreResult, api, fmtBytes, restoreBackup } from "../api";
 import { CopyForClaude, ErrorNote } from "./CopyForClaude";
 import { IconCheck, IconLock } from "./icons";
 
@@ -58,6 +58,54 @@ export function PrivacyCard() {
         <input type="checkbox" checked={st.blur} onChange={(e) => blur(e.target.checked)} />
         Blur pictures until I point at them or open them</label>
       <p className="hint">Handy when someone might look over your shoulder. Pictures sharpen when you move the mouse over them, or tap them on a phone.</p>
+    </div>
+  );
+}
+
+const ONLINE: { key: OnlineChecks; label: string; about: string }[] = [
+  { key: "updates", label: "Burrow updates only",
+    about: "Burrow asks GitHub now and then whether a new version or a better recommended setup is out. Nothing about you, your chats or your models is sent." },
+  { key: "off", label: "Nothing",
+    about: "Burrow never goes online by itself. Press Check now (Updates, below) or Check for updates (Models) when you want to look." },
+  { key: "all", label: "Updates and my models",
+    about: "Also looks for newer versions of your models twice a day. That tells Hugging Face and Civitai which models you have." },
+];
+
+/** Settings → Going online: what Burrow may look up by itself, and a plain list of everything that ever goes online. */
+export function OnlineCard() {
+  const [mode, setMode] = useState<OnlineChecks | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.settings().then((s) => setMode(s.online_checks ?? "updates")).catch(() => {}); }, []);
+  const pick = async (m: OnlineChecks) => {
+    setErr(""); setMode(m);
+    try { setMode((await api.saveSettings({ online_checks: m })).online_checks); } catch (e) { setErr((e as Error).message); }
+  };
+  if (!mode) return null;
+  return (
+    <div className="card">
+      <h2>Going online</h2>
+      <p className="hint" style={{ marginTop: 0 }}>Your chats, characters, pictures and videos never leave this PC. There is no tracking or usage
+        statistics of any kind. Burrow only goes online to download things you pick, and for the checks you allow here.</p>
+      <div className="field"><span>What Burrow may check by itself</span></div>
+      <div className="seg" role="radiogroup" aria-label="What Burrow may check by itself">
+        {ONLINE.map((o) => <button key={o.key} role="radio" aria-checked={mode === o.key} className={mode === o.key ? "on" : ""}
+          onClick={() => pick(o.key)}>{o.label}</button>)}
+      </div>
+      <p className="hint">{ONLINE.find((o) => o.key === mode)?.about}</p>
+      {err && <div className="notice bad" style={{ marginTop: 8 }}>{err}</div>}
+      <details style={{ marginTop: 8 }}>
+        <summary className="hint" style={{ cursor: "pointer" }}>Everything that can ever go online</summary>
+        <ul className="hint" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+          <li><b>Searching and downloading models</b> (Hugging Face, Civitai), only when you search or press Download. Searches on
+            Hugging Face are sent without your token, so they aren't linked to your account. Every download is checked against
+            the fingerprint the website lists.</li>
+          <li><b>Small helper files</b> for face touch-up, group pictures, voice and starting from a picture (Hugging Face, once each,
+            when you first use that feature).</li>
+          <li><b>Updates</b> (GitHub): the version check you allow above, and the Update button when you press it.</li>
+          <li><b>Model preview pictures</b> while you browse Civitai on the Models pages.</li>
+          <li>The LoRA trainer may fetch its standard text helpers from Hugging Face the first time it runs.</li>
+        </ul>
+      </details>
     </div>
   );
 }
@@ -167,6 +215,9 @@ function PcFolderBox({ pc, setPc, pictures, trained, onRestored }: {
       ) : (
         <>
           <div>Backup folder: <b>{pc.path}</b>{list ? (list.length ? <> · last backup {new Date(list[0].modified * 1000).toLocaleString()}</> : " · no backups in it yet") : ""}</div>
+          {pc.cloud && <div className="notice warn" style={{ marginTop: 8 }}>This looks like a cloud folder (OneDrive, Dropbox, Google Drive…).
+            Anything saved here is uploaded to that company's servers, including all your chats and pictures. For full privacy, pick a
+            folder on another drive or a USB stick instead.</div>}
           <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
             <button className="btn primary" disabled={!!work} onClick={save}>
               {work === "save" ? <><span className="spinner" /> Saving the backup…</> : "Back up now"}</button>

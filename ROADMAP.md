@@ -223,3 +223,12 @@ agent lives inside Burrow:
 - **Search and gallery filters** read everything each time; add a proper search index when libraries get big.
 - **Lore and the director's note** sit at the start of what the AI reads, so changing them makes it re-read the
   whole chat. Moving them near the end would make the next reply start sooner.
+
+## Privacy and security (v0.8.1 check-up), still open
+- **Burrow can control Docker** (needed for Update, Shut down, phone access and the backup folder). That is a lot of
+  power for one app; the Stage 7 Windows app should replace it with a small, limited helper.
+- **Phone access uses plain http** on your home Wi-Fi, so someone on the same Wi-Fi could in theory read traffic. Fine
+  at home; an https option (a certificate made on first start) would fix it.
+- **Locked backups**: an optional password that encrypts backup files.
+- **Civitai searches** still send your Civitai key (it is needed to see some models). Update checks no longer do.
+

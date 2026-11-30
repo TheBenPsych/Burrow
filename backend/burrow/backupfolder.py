@@ -186,8 +186,19 @@ async def list_backups() -> list[dict[str, Any]]:
     return sorted(out, key=lambda b: b["modified"], reverse=True)
 
 
+# Folders that copy themselves to someone's servers. Backups hold every chat and picture, so Burrow says so.
+CLOUD = ("onedrive", "dropbox", "google drive", "googledrive", "my drive", "icloud", "mega", "box sync", "pcloud",
+         "sync.com", "nextcloud", "proton drive")
+
+
+def cloud_synced(path: str) -> bool:
+    parts = [p.strip() for p in path.lower().replace("\\", "/").split("/")]
+    return any(p == c or p.startswith((c + " ", c + "-", c + "_")) for p in parts for c in CLOUD)
+
+
 def status() -> dict[str, Any]:
-    return {"available": available(), "path": setting().get("path", "")}
+    path = setting().get("path", "")
+    return {"available": available(), "path": path, "cloud": cloud_synced(path)}
 
 
 @router.get("/api/backup/folder")
