@@ -34,6 +34,8 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
       ? <div className="pic-wait"><span className="spinner" /><span>Picture coming once the reply is written…</span></div>
       : <div className="pic-wait"><span>This picture hasn't been drawn (the reply was stopped, or Pictures was off).</span>
         {onDrawTag && <button className="btn small primary" onClick={onDrawTag}>Draw it</button>}</div>;
+  } else if ((PENDING.includes(pic.state) && (pic.batch || 1) > 1) || (pic.state === "done" && pic.image_ids.length > 1)) {
+    body = <Chooser pic={pic} text={text} onChoose={onChoose} onCancel={onCancel} before={before} />;
   } else if (PENDING.includes(pic.state) || (pic.state === "done" && pic.image_ids.length)) {
     // One frame that already has the finished picture's shape, so nothing jumps: first a spinner, then the live
     // preview stretched to fit, then the picture itself fading in on top once its file has loaded.
@@ -80,8 +82,9 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
       <figcaption>
         <button className="linkish" onClick={() => setShowPrompt(!showPrompt)}>{showPrompt ? "Hide prompt" : "Prompt"}</button>
         {pic && !PENDING.includes(pic.state) && onRedo && (
-          <button className="linkish" onClick={() => onRedo(pic)} title="Draw it again with a new seed"><IconRefresh className="ico" /> Redo</button>)}
-        {pic && !PENDING.includes(pic.state) && onRedo && (
+          <button className="linkish" onClick={() => onRedo(pic)} title="Draw it again with a new seed">
+            <IconRefresh className="ico" /> {pic.image_ids.length > 1 ? "Make 4 more" : "Redo"}</button>)}
+        {pic && !PENDING.includes(pic.state) && onRedo && pic.image_ids.length <= 1 && (
           <button className="linkish" onClick={() => onRedo(pic, { batch: 4 })}
             title="Draws four, then click the one you like best">Make 4 to choose from</button>)}
         {pic?.state === "done" && pic.image_ids.length > 0 && onLetter && canLetter(text) && (
@@ -93,5 +96,52 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         {showPrompt && <span className="pic-prompt">{pic?.who ? `${pic.who}: ` : ""}{text}</span>}
       </figcaption>
     </figure>
+  );
+}
+
+/** Several drawn at once (chats draw 4 of each picture): a row of tiles, 2 by 2 on a narrow screen. While they're
+ * drawn, the live preview shows on the tile being worked on. Once all are done, click one to put it in the story. */
+function Chooser({ pic, text, onChoose, onCancel, before }: {
+  pic: ChatPicture; text: string; before: boolean;
+  onChoose?: (p: ChatPicture, imageId: string) => void; onCancel?: (p: ChatPicture) => void;
+}) {
+  const done = pic.state === "done";
+  const ids = done ? (pic.order?.length === pic.image_ids.length ? pic.order : pic.image_ids) : [];
+  const n = done ? ids.length : Math.min(pic.batch || 4, 4);
+  const chosen = pic.image_ids[0];
+  const w = pic.width || 832, h = pic.height || 1216;
+  const live = !done && pic.has_preview ? `/api/images/jobs/${pic.job_id}/preview?n=${pic.preview_n ?? 0}` : "";
+  const on = (pic.working_on ?? -1) < 0 ? 0 : pic.working_on!;
+  return (
+    <div className="pic-choose">
+      <div className={"pic-grid" + (n > 2 ? " four" : "")}>
+        {Array.from({ length: n }, (_, i) => {
+          const id = ids[i];
+          const isChosen = done && id === chosen;
+          const src = isChosen && before && pic.before_id ? pic.before_id : id;
+          const inside = done
+            ? <img src={imageUrl(src)} alt={text} loading="lazy" />
+            : i === on && live ? <img src={live} alt="" />
+            : <span className={"pic-tile-wait" + (i < on ? " ok" : "")}>{i < on ? "Done ✓" : <span className="spinner" />}</span>;
+          return (
+            <div key={id || i} className={"pic-cell" + (isChosen ? " chosen" : "")} style={{ aspectRatio: `${w} / ${h}` }}>
+              {done && onChoose
+                ? <button className="pic-cell-pick" title={isChosen ? "This one is in the story" : "Put this one in the story"}
+                  onClick={() => !isChosen && onChoose(pic, id)}>{inside}</button>
+                : inside}
+              {isChosen && <span className="pic-cell-tag">In the story</span>}
+              {done && <a className="pic-cell-open" href={imageUrl(src)} target="_blank" rel="noreferrer" title="Open full size">⤢</a>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="pic-choose-note">
+        {done
+          ? <span>Click the picture you want in the story.</span>
+          : <><span className="spinner" /><span>{(pic.status || "Waiting for the picture engine…") + (pic.state === "queued" ? waitText(pic.wait_s) : "")}
+            {" "}You can pick once all {n} are done.</span>
+            {onCancel && <button className="icon-btn" title="Cancel these pictures" onClick={() => onCancel(pic)}><IconX /></button>}</>}
+      </div>
+    </div>
   );
 }

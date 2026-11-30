@@ -22,6 +22,7 @@ def client():
         from burrow import db
         db.set_setting("fix_people", False)  # these tests read the drawing's own workflow (test_poses.py covers it)
         from burrow import db as _db
+        _db.set_setting("chat_pick4", False)  # one picture per chat tag, so the drawing is easy to read
         _db.set_setting("people_two_pass", False)  # the older one-drawing way (test_two_pass.py covers the new one)
         yield c
         _db.set_setting("people_two_pass", True)

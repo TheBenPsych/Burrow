@@ -28,7 +28,8 @@
   as buttons you click. Burrow can switch to the recommended Coding model for these jobs and back (optional).
 - 🖼️ **Pictures in chat**: the AI draws scenes right in the story, by itself or when you ask, and characters with a
   saved look keep looking the same, and with two or three people Burrow draws the scene first and then redraws
-  each person with their own look, so their looks never mix. Press **Draw this** under any reply to picture that moment.
+  each person with their own look, so their looks never mix. Each picture is drawn 4 times and you click the one you
+  want in the story. Press **Draw this** under any reply to picture that moment.
 - 👯 **Two-person pictures**: pick the characters, describe the scene, and Burrow handles the rest: it draws 4
   versions of the scene, keeps the one with everybody in it, works out who is who by their colours, and redraws each
   person with their own look and trained look.

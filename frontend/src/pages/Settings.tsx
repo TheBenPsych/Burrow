@@ -135,6 +135,12 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
                 Until then it uses a simpler built-in one that misses some faces.</>}
               {s.face_fix && s.face_finder.error && <> <strong>{s.face_finder.error}</strong></>}</p>
             <label className="toggle">
+              <input type="checkbox" checked={s.chat_pick4} onChange={(e) => save({ chat_pick4: e.target.checked })} />
+              Draw 4 of every chat picture, and I pick one (recommended)</label>
+            <p className="hint">Each picture in a chat or story is drawn 4 times. The best guess shows big and the other 3
+              sit under it: click one to put it in the story instead. Takes about 4 times as long. With Quick test on
+              (Images page), only one is drawn.</p>
+            <label className="toggle">
               <input type="checkbox" checked={s.people_two_pass} onChange={(e) => save({ people_two_pass: e.target.checked })} />
               Draw two or three people in two steps (recommended)</label>
             <p className="hint">This is how people who make AI comics keep characters right. First Burrow draws 4 versions of
