@@ -30,6 +30,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [sure, setSure] = useState("");
+  const [newPortrait, setNewPortrait] = useState(""); // an uploaded picture waiting to become the portrait on Save
   const [lore, setLore] = useState<{ c: Character; lore: { title: string; keys: string[]; content: string }[] } | null>(null);
   const makeWorld = async () => {
     if (!lore) return;
@@ -50,8 +51,12 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
     try {
       const { id, look_recipe: _r, portrait: _p, ...body } = edit;
       body.wardrobe = edit.wardrobe || {};
-      if (id) await api.updateCharacter(id, body); else {
-        const c = await api.createCharacter(body);
+      if (id) {
+        await api.updateCharacter(id, body);
+        if (newPortrait) { const c = await api.setPortrait(id, newPortrait); setNewPortrait(""); if (stay) setEdit({ ...edit, portrait: c.portrait }); }
+      } else {
+        let c = await api.createCharacter(body);
+        if (newPortrait) { c = await api.setPortrait(c.id, newPortrait); setNewPortrait(""); }
         setEdit({ ...c }); reload(); return; // stay open so they can make a portrait right away
       }
       if (stay) { await reload(); return; }
@@ -77,7 +82,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
         <div className="row">
           <input ref={fileRef} type="file" accept=".png,.json,image/png,application/json" hidden onChange={(e) => importCard(e.target.files?.[0])} />
           <button className="btn" onClick={() => fileRef.current?.click()} title="Import a SillyTavern / Chub character card (.png or .json)"><IconUpload /> Import card</button>
-          <button className="btn primary" onClick={() => setEdit({ ...EMPTY })}><IconPlus /> New character</button>
+          <button className="btn primary" onClick={() => { setNewPortrait(""); setEdit({ ...EMPTY }); }}><IconPlus /> New character</button>
         </div></div>
       <div className="page narrow">
         <div>
@@ -97,7 +102,7 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
                 <div className="desc">{c.description || <span className="faint">No description</span>}</div>
                 <div className="row">
                   <button className="btn small primary" onClick={() => onChat(c.id)}>Chat</button>
-                  <button className="btn small" onClick={() => setEdit({ ...c })}>Edit</button>
+                  <button className="btn small" onClick={() => { setNewPortrait(""); setEdit({ ...c }); }}>Edit</button>
                 </div>
               </div>
             ))}
@@ -106,6 +111,8 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
       </div>
       {edit && (
         <Modal title={edit.id ? `Edit ${edit.name}` : "New character"} onClose={() => { setEdit(null); reload(); }}>
+          <PictureStart key={edit.id || "new"} edit={edit} onLook={(d) => setEdit((e) => (e ? { ...e, ...d } : e))}
+            portraitId={newPortrait} onPortrait={setNewPortrait} />
           {!edit.id && <IdeaBox onDraft={(d) => setEdit({ ...edit, ...d })} />}
           <KnownCharacterFinder onPick={(h) => {
             const rest = (edit.look || "").split(",").map((t) => t.trim())
@@ -361,6 +368,125 @@ function TrainBox({ c, onGo }: { c: Character; onGo: () => void }) {
           ? `${c.name} is a known character, so this usually isn't needed. To train one anyway, lock a look above first: the practice pictures start from it.`
           : "Lock a look above first: the practice pictures start from it."}</span>}
       </div>
+    </div>
+  );
+}
+
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/** "Start from a picture": drop a picture, the picture reader (CPU only) writes the appearance tags. */
+function PictureStart({ edit, onLook, portraitId, onPortrait }: {
+  edit: Edit; onLook: (d: Partial<Character>) => void;
+  portraitId: string; onPortrait: (imageId: string) => void;
+}) {
+  const [open, setOpen] = useState(!edit.id);
+  const [drag, setDrag] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [preview, setPreview] = useState("");
+  const [dropped, setDropped] = useState<string[]>([]);
+  const [undo, setUndo] = useState<Partial<Character> | null>(null);
+  const [asPortrait, setAsPortrait] = useState(!edit.look_recipe?.image_id);
+  const [lastImage, setLastImage] = useState("");
+  const [writing, setWriting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const ready = async () => {
+    let s = await api.taggerStatus();
+    if (s.ready) return true;
+    if (!s.downloading) s = await api.taggerFetch();
+    for (;;) {
+      if (s.ready) return true;
+      if (!s.downloading && s.error) throw new Error(s.error);
+      setBusy(`Getting the picture reader ready (one time only): ${s.done_mb} of about ${s.total_mb} MB…`);
+      await sleep(1500);
+      s = await api.taggerStatus();
+    }
+  };
+
+  const read = async (p: { data?: string; image_id?: string }) => {
+    setErr(""); setDropped([]);
+    try {
+      setBusy("Getting ready…");
+      await ready();
+      setBusy("Reading the picture…");
+      const r = await api.describePicture({ ...p, keep: true });
+      const before = { look: edit.look || "", name: edit.name };
+      setUndo(before);
+      onLook({ look: r.look, name: edit.name.trim() ? edit.name : r.name });
+      setDropped(r.dropped);
+      setLastImage(r.image_id);
+      if (p.data && r.image_id && asPortrait) onPortrait(r.image_id);
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  };
+
+  const take = async (f: File | undefined) => {
+    if (!f) return;
+    if (!f.type.startsWith("image/")) { setErr("That isn't a picture. Use a PNG, JPG or WEBP."); return; }
+    const data = await readFile(f);
+    setPreview(data);
+    await read({ data });
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const writeRest = async () => {
+    setWriting(true); setErr("");
+    try {
+      const d = await api.generateCharacter(`${edit.name.trim() || "A character"} who looks like this: ${edit.look}`);
+      onLook({ ...d, look: edit.look, name: edit.name.trim() || d.name });
+    } catch (e) { setErr((e as Error).message); } finally { setWriting(false); }
+  };
+
+  const addBack = (t: string) => {
+    onLook({ look: [(edit.look || "").replace(/[,\s]+$/, ""), t].filter(Boolean).join(", ") });
+    setDropped(dropped.filter((x) => x !== t));
+  };
+
+  if (!open) return (
+    <div className="row wrap" style={{ marginBottom: 10 }}>
+      <button className="btn small ghost" onClick={() => setOpen(true)}>Read the look from a picture</button>
+    </div>);
+
+  return (
+    <div className="idea-box">
+      <span className="label"><strong>Start from a picture (optional)</strong></span>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => take(e.target.files?.[0])} />
+      <div className="row" style={{ alignItems: "stretch", gap: 12, marginTop: 6 }}>
+        {preview && <img src={preview} alt="" style={{ width: 84, height: 84, objectFit: "cover", borderRadius: 8 }} />}
+        <div className={"dropzone grow" + (drag ? " on" : "")} role="button" tabIndex={0}
+          onClick={() => !busy && fileRef.current?.click()}
+          onKeyDown={(e) => { if (e.key === "Enter" && !busy) fileRef.current?.click(); }}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); if (!busy) take(e.dataTransfer.files[0]); }}>
+          {busy ? <><span className="spinner" /> {busy}</> : "Drop a picture of them here, or click to pick one"}
+        </div>
+      </div>
+      <div className="row wrap" style={{ marginTop: 6, gap: 12 }}>
+        <label className="row" style={{ gap: 6 }}>
+          <input type="checkbox" checked={asPortrait} onChange={(e) => {
+            setAsPortrait(e.target.checked);
+            if (e.target.checked && lastImage) onPortrait(lastImage);
+            if (!e.target.checked) onPortrait("");
+          }} /> <span className="hint">Use the picture as their portrait</span></label>
+        {edit.portrait && !busy && <button className="btn small ghost" onClick={() => read({ image_id: edit.portrait })}>
+          Read their current portrait instead</button>}
+      </div>
+      <span className="hint">Burrow reads the picture and writes their "Appearance for pictures" tags below. Chat pictures of
+        them use those tags. Best with one person, drawn or anime style.</span>
+      {undo && !busy && <div className="notice good" style={{ marginTop: 8 }}>
+        Filled in the appearance tags from the picture. Look them over below and remove anything that isn't really them.
+        {" "}<button className="btn small ghost" onClick={() => { onLook(undo); setUndo(null); setDropped([]); }}>Undo</button>
+        {" "}<button className="btn small" disabled={writing} onClick={writeRest}>
+          {writing ? <><span className="spinner" /> Writing…</> : "Write their personality too"}</button>
+      </div>}
+      {dropped.length > 0 && <div style={{ marginTop: 8 }}>
+        <span className="hint">Left out, because they belong to one picture, not to who they are (pose, mood, background,
+          nudity). Click one to add it anyway:</span>
+        <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
+          {dropped.map((t) => <button key={t} className="chip" onClick={() => addBack(t)}>+ {t}</button>)}
+        </div></div>}
+      {portraitId && <span className="hint" style={{ display: "block", marginTop: 4 }}>The picture becomes their portrait when you press Save.</span>}
+      {err && <ErrorNote>{err}</ErrorNote>}
     </div>
   );
 }

@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.12] – 2026-11-29 · Characters from a picture
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Make a character from a picture.** Characters → **New character** → drop a picture into **Start from a picture**.
+  Burrow reads it and fills in **Appearance for pictures** with tags for their hair, eyes, body and outfit, and
+  every picture of them in chats uses those tags. If it's a character anime models know (like Albedo), their exact
+  tag and name are filled in too. Things that only belong to that one picture (pose, mood, background, nudity) are
+  left out, shown as buttons so you can add one back with a click. The picture becomes their portrait (untick to
+  skip), and **Write their personality too** lets the chat model write the rest from their look.
+- **Read an existing character's look from a picture.** Characters → **Edit** → **Read the look from a picture**,
+  or **Read their current portrait**. **Undo** puts the old tags back.
+- **Imported character cards get a look.** Once the picture reader is downloaded, importing a card reads the card
+  art and fills in their appearance tags.
+
+### Changes
+- The picture reader (a WD tagger, about 470 MB) downloads by itself the first time you use it, with a progress
+  line. It runs on the processor, never the graphics card, so nothing has to be unloaded, and it only takes RAM
+  for a few minutes after you use it. If RAM is low it says so instead of loading.
+
 ## [0.7.11] – 2026-11-29 · Two people, two separate looks
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

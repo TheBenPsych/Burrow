@@ -40,6 +40,8 @@ backend/burrow/      FastAPI app (Python 3.12)
                      DominikDoom/a1111-sd-webui-tagcomplete, MIT): /api/tags/search autocomplete, find_in_text (names
                      in a message -> exact tag, used by pictures / prompt helper / character maker), escape() for
                      ComfyUI brackets, change_wins() (asked-for clothes beat a character's usual outfit)
+  tagger.py          Start from a picture: WD tagger (SmilingWolf/wd-swinv2-tagger-v3, ONNX on the CPU, downloaded once to
+                     models/tools), keeps look tags only (build_look); /api/characters/describe-picture is in cards.py
   hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
