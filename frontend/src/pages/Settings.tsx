@@ -155,6 +155,12 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
             <p className="hint">Burrow adds the style's quality words in front ("masterpiece, best quality…"), who's in it
               ("1girl, 1boy"), and the automatic "things to avoid". Turn this off to draw with only your words and your
               characters' looks. The adults-only safety words are always kept. Same switch as on the Images page.</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.blank_bubbles} onChange={(e) => save({ blank_bubbles: e.target.checked })} />
+              Empty speech bubbles on comic pages (recommended)</label>
+            <p className="hint">Image models can't spell, so words they put in speech bubbles come out as scribbles. When a
+              picture asks for manga, comic panels or speech bubbles, Burrow asks for empty bubbles instead. Then open the
+              picture and press "Add words" to type what each person says. Burrow writes it in a clean comic font.</p>
           </div>
           <div className="card">
             <h2>Artifacts and building</h2>

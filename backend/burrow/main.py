@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import backup, backupfolder, busy, cards, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -74,6 +74,7 @@ app.include_router(pictures.router)
 app.include_router(training.router)
 app.include_router(busy.router)
 app.include_router(known.router)
+app.include_router(lettering.router)
 app.middleware("http")(lock.middleware)
 
 
@@ -172,6 +173,7 @@ class SettingsIn(BaseModel):
     chat_pose: bool | None = None
     auto_negative: bool | None = None
     add_words: bool | None = None
+    blank_bubbles: bool | None = None
     retry_people: bool | None = None
     job_switch: bool | None = None
     builder_model: str | None = Field(None, max_length=300)
@@ -205,6 +207,7 @@ def _settings() -> dict[str, Any]:
         "chat_pose": bool(db.get_setting("chat_pose", False)),
         "auto_negative": bool(db.get_setting("auto_negative", True)),
         "add_words": bool(db.get_setting("add_words", True)),
+        "blank_bubbles": bool(db.get_setting("blank_bubbles", True)),
         "retry_people": bool(db.get_setting("retry_people", False)),
         "pose_reader": pose.status(),
         "auto_negative_about": images.AUTO_NEGATIVE_ABOUT,
@@ -279,6 +282,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("auto_negative", s.auto_negative)
     if s.add_words is not None:
         db.set_setting("add_words", s.add_words)
+    if s.blank_bubbles is not None:
+        db.set_setting("blank_bubbles", s.blank_bubbles)
     if s.job_switch is not None:
         db.set_setting("job_switch", s.job_switch)
         if not s.job_switch:

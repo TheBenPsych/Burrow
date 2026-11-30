@@ -784,3 +784,21 @@ a.btn { text-decoration: none; }
 .pic-extra.chosen { outline: 2px solid var(--accent); }
 .pic-pick { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
 .pic-more { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
+
+/* Add words to speech bubbles (components/Lettering.tsx) */
+.letter-stage { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr); gap: 14px; align-items: start; }
+.letter-frame { position: relative; margin: 0 auto; cursor: crosshair; border-radius: 10px;
+  overflow: hidden; background: var(--code-bg); }
+.letter-frame img, .letter-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+.letter-frame polygon { fill: transparent; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 10 8; opacity: .85;
+  vector-effect: non-scaling-stroke; }
+.letter-frame polygon.used { opacity: .35; }
+.letter-pin circle { fill: var(--accent); opacity: .85; }
+.letter-pin.on circle { stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; opacity: 1; }
+.letter-pin text { fill: #fff; font-weight: 700; pointer-events: none; }
+.letter-busy { position: absolute; top: 10px; right: 10px; }
+.letter-list { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow-y: auto; }
+.letter-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.letter-item.on { border-color: var(--accent); background: var(--accent-soft); }
+.letter-item textarea { width: 100%; resize: vertical; }
+@media (max-width: 760px) { .letter-stage { grid-template-columns: 1fr; } }

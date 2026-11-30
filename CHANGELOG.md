@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.26] – 2026-11-30 · Words in speech bubbles
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Add words** to speech bubbles. Open a manga, comic or speech-bubble picture (on the Images page, or under the
+  picture in a chat) and press **Add words**. Click a bubble, type what they say, and Burrow writes it in a clean
+  comic font, sized and wrapped to fit. Pick Talking or Shouting, ALL CAPS, and smaller or bigger words. Click where
+  there's no bubble and Burrow draws one. Your picture without words is always kept.
+- New setting: **Empty speech bubbles on comic pages** (Settings → Pictures in chat, on by default). Pictures that ask
+  for manga, comic panels or speech bubbles now get empty bubbles, ready for your words.
+
 ## [0.7.25] – 2026-11-30 · Right hair on the right person
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

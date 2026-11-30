@@ -44,6 +44,9 @@ backend/burrow/      FastAPI app (Python 3.12)
                      DominikDoom/a1111-sd-webui-tagcomplete, MIT): /api/tags/search autocomplete, find_in_text (names
                      in a message -> exact tag, used by pictures / prompt helper / character maker), escape() for
                      ComfyUI brackets, change_wins() (asked-for clothes beat a character's usual outfit)
+  lettering.py       speech bubble lettering: blank_bubbles() asks comic pages for empty bubbles (images._prompts),
+                     find_bubbles / bubble_at (OpenCV, CPU), fit() wraps words to the bubble's shape, render() with
+                     Pillow and the bundled OFL fonts in assets/fonts (Comic Neue Bold, Bangers). UI: Lettering.tsx
   tagger.py          Start from a picture: WD tagger (SmilingWolf/wd-swinv2-tagger-v3, ONNX on the CPU, downloaded once to
                      models/tools), keeps look tags only (build_look); /api/characters/describe-picture is in cards.py
   hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message

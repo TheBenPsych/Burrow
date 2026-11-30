@@ -105,7 +105,7 @@ export type Yours = { models: YourModel[]; pictures: YourPicture[]; files: YourF
 export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb: number; message: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-  artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
+  artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
@@ -149,6 +149,9 @@ export type ModelUpdate = { update: boolean; error?: string; source?: string; ve
   size_bytes?: number; need_mb?: number; fit?: FitLevel; have_newer?: boolean };
 export type GalleryImage = { id: string; file: string; width: number; height: number; prompt: string; favorite: boolean;
   created_at: number; params: Record<string, any> };
+export type Letter = { x: number; y: number; text: string; font: "comic" | "shout"; caps: boolean; scale: number };
+export type BubbleInfo = { base_id: string; width: number; height: number; lettered: boolean; letters: Letter[];
+  bubbles: { x: number; y: number; w: number; h: number; cx: number; cy: number; points: number[][] }[] };
 export type ImageJob = { id: string; state: "queued" | "preparing" | "running" | "done" | "error" | "cancelled";
   status: string; model_name: string; step: number; steps: number; images: GalleryImage[]; error: string; code: string;
   details: any; created_at: number; has_preview: boolean; preview_n?: number; batch: number; params: ImageParams;
@@ -228,7 +231,7 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; retry_people: boolean; job_switch: boolean; builder_model: string }>) =>
+    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
 
@@ -405,6 +408,15 @@ export const api = {
   uploadStart: (data: string) => req<{ name: string }>("POST", "/api/images/upload", { data }),
   poses: (w: number, h: number) => req<{ presets: PosePreset[]; reader: { ready: boolean; downloading: boolean; done_mb: number; total_mb: number; error: string } }>("GET", `/api/poses?w=${w}&h=${h}`),
   readPose: (image: string) => req<{ people: PosePoint[][]; aspect: number; count: number }>("POST", "/api/poses/read", { image }),
+  bubbles: (id: string) => req<BubbleInfo>("GET", `/api/images/${id}/bubbles`),
+  letterPreview: async (id: string, letters: Letter[]): Promise<Blob> => {
+    const r = await fetch(`/api/images/${id}/letter/preview`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ letters }) });
+    if (!r.ok) throw new ApiError((await r.json().catch(() => ({}))).detail || `Error ${r.status}`);
+    return r.blob();
+  },
+  letterSave: (id: string, letters: Letter[], chat_picture = "") =>
+    req<GalleryImage>("POST", `/api/images/${id}/letter`, { letters, chat_picture }),
   galleryAsStart: (id: string) => req<{ name: string }>("POST", `/api/images/${id}/as-start`),
   stopImageEngine: () => req("POST", "/api/images/stop-engine"),
   storage: () => req<StorageInfo>("GET", "/api/storage"),

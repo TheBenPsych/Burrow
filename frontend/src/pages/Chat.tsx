@@ -15,6 +15,7 @@ import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/Gro
 import { FirstTime } from "../tutorials";
 import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
+import { Lettering } from "../components/Lettering";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { Markdown } from "../components/Markdown";
 import { ModelPicker } from "../components/ModelPicker";
@@ -136,6 +137,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [project, setProject] = useState<Project | null>(null);
   const [ctxInfo, setCtxInfo] = useState<ContextInfo | null>(null);
   const [text, setText] = useState("");
+  const [lettering, setLettering] = useState<ChatPicture | null>(null);  // "Add words" open for this picture
   const [live, setLive] = useState<Live>(null);
   const [error, setError] = useState("");
   const [drawer, setDrawer] = useState(false);
@@ -435,6 +437,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       try { await api.choosePicture(p.id, imageId); } catch (e) { setError((e as Error).message); } refreshPics();
     },
     onCancel: async (p: ChatPicture) => { await api.cancelPicture(p.id).catch(() => {}); refreshPics(); },
+    onLetter: (p: ChatPicture) => setLettering(p),
     onGoImages: () => go("models", "get-image"),
   };
 
@@ -457,6 +460,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 
   return (
     <>
+      {lettering && <Lettering imageId={lettering.image_ids[0]} chatPicture={lettering.id} onClose={() => setLettering(null)}
+        onSaved={() => { setLettering(null); refreshPics(); }} />}
       <div className="topbar">
         <h1 title={conv.title}>
           {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button><span className="crumb-sep">/</span></>}

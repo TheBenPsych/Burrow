@@ -8,6 +8,7 @@ import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, Ic
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { PaintMask } from "../components/PaintMask";
+import { canLetter, Lettering } from "../components/Lettering";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
 
@@ -540,6 +541,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
       })()}
       {open && <Lightbox img={open} lockedFor={lockedFor.get(open.id) || ""} onClose={() => setOpen(null)}
         onJob={(j) => { setJobs((js) => [j, ...js]); refreshSys(); setOpen(null); }}
+        onLettered={(g) => { setOpen(g); reloadGallery(); }}
         onChange={(g) => { setOpen(g); setGallery((all) => all.map((x) => x.id === g.id ? g : x)); }}
         onDelete={() => { api.deleteImage(open.id).then(() => { setOpen(null); reloadGallery(); }); }}
         onReuse={() => {
@@ -789,13 +791,14 @@ function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
   );
 }
 
-function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStart, onJob }: {
+function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStart, onJob, onLettered }: {
   img: GalleryImage; lockedFor: string; onClose: () => void; onChange: (g: GalleryImage) => void; onDelete: () => void;
-  onReuse: () => void; onStart: () => void; onJob: (j: ImageJob) => void;
+  onReuse: () => void; onStart: () => void; onJob: (j: ImageJob) => void; onLettered: (g: GalleryImage) => void;
 }) {
   const q = img.params || {};
   const [sure, setSure] = useState(false);
   const [paint, setPaint] = useState(false);
+  const [words, setWords] = useState(false);
   const [mask, setMask] = useState<string | null>(null);
   const [fix, setFix] = useState<"face" | "hands" | "custom">("face");
   const [extra, setExtra] = useState("");
@@ -806,6 +809,9 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
     try { onJob(await api.redo(img.id, mode === "repaint" ? { mode, mask: mask!, fix, extra } : { mode })); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
+  if (words) {
+    return <Lettering imageId={img.id} onClose={() => setWords(false)} onSaved={(g) => { setWords(false); onLettered(g); }} />;
+  }
   if (paint) {
     return (
       <Modal title="Fix an area" onClose={onClose}>
@@ -851,6 +857,9 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
           <button className="btn small" disabled={!!busy} onClick={() => tool("close")} title="4 pictures with small changes to this exact one"><GlyphSvg name="wand" /> Small changes</button>
           <button className="btn small" disabled={!!busy} onClick={() => tool("upscale")} title="Twice the size, with sharper detail"><GlyphSvg name="search" /> Upscale 2×</button>
           <button className="btn small" disabled={!!busy} onClick={() => setPaint(true)} title="Paint over a face, hands or anything else and have just that part redrawn"><GlyphSvg name="brush" /> Fix an area</button>
+          {canLetter(img.prompt, q) && (
+            <button className="btn small" onClick={() => setWords(true)} title="Click a speech bubble and type what they say">
+              <GlyphSvg name="chat" /> {q.lettered_from ? "Change the words" : "Add words"}</button>)}
         </div>
         {err && <ErrorNote>{err}</ErrorNote>}
         <div className="muted" style={{ whiteSpace: "pre-wrap" }}>{img.prompt}</div>
