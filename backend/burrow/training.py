@@ -131,9 +131,30 @@ _CLOTHES_RE = re.compile(r"\b(" + "|".join(re.escape(w) for w in CLOTHES) + r")s
 # Practice-picture outfits for "learn the person, not the outfit".
 OTHER_OUTFITS = ["black dress", "hoodie, jeans", "white t-shirt, denim shorts", "pajamas", "winter coat, knit hat",
                  "kimono", "business suit", "tank top, cargo pants", "sweater, long skirt", "leather jacket, black pants",
-                 "school uniform", "sundress"]
-UNDRESSED = ["underwear", "bath towel", "nude, completely nude", "topless, jeans", "lingerie", "swimsuit"]
+                 "sports jersey, track pants", "sundress"]
+# Uncensored practice set (opt-in, adults only): one in four pictures fully undressed, one in four partly, so the LoRA
+# learns the same body with or without clothes. Clothing is its own caption tag, so a scene's clothing words win later.
+NUDE = "nude, completely nude"
+PARTLY = ["underwear", "lingerie", "bath towel", "topless, jeans", "swimsuit", "open shirt, panties"]
 OUTFIT_MODES = ("same", "varied", "varied_nsfw")
+# Words that make a look read as underage. Such a character never gets undressed practice pictures.
+_MINOR_RE = re.compile(r"\b(child|children|kid|kids|toddler|baby face|infant|loli|lolita|shota|shotacon|underage|"
+                       r"preteen|pre-teen|teen|teens|teenage|teenager|young (girl|boy)|little (girl|boy)|schoolgirl|"
+                       r"schoolboy|school uniform|serafuku|elementary|middle school|high school|aged down|"
+                       r"(1[0-7]|[1-9]) ?(years? old|yo|y/o))\b", re.I)
+
+
+def minor_coded(look: str) -> bool:
+    return bool(_MINOR_RE.search(look or ""))
+
+
+def outfit_for(k: int, outfits: str) -> str:
+    """Clothing words for practice batch k ("" = the usual outfit from the look)."""
+    if outfits == "varied":
+        return OTHER_OUTFITS[k % len(OTHER_OUTFITS)] if k % 3 else ""  # two in three wear something else
+    if outfits == "varied_nsfw":
+        return ["", OTHER_OUTFITS[k % len(OTHER_OUTFITS)], PARTLY[(k // 4) % len(PARTLY)], NUDE][k % 4]
+    return ""
 
 
 def is_clothing(tag: str) -> bool:
@@ -327,6 +348,9 @@ class Trainer:
                                      "type model to train.")
         if not (c.get("look") or "").strip():
             raise HTTPException(400, "Add appearance tags first, so every practice picture shows the same person.")
+        if outfits == "varied_nsfw" and minor_coded(c.get("look") or ""):
+            raise HTTPException(400, f"{c['name']}'s appearance tags read as underage, so Burrow won't make uncensored "
+                                     "practice pictures. Untick Uncensored, or change the tags if the character is an adult.")
         if hold.busy():
             raise HTTPException(409, hold.message("practice pictures"))
         s = self.get(c["id"]) or self.new(c)
@@ -342,11 +366,9 @@ class Trainer:
             batch = min(2, count - n)
             k = first + len(jobs)
             idea = VARIATIONS[k % len(VARIATIONS)]
-            if outfits == "varied" and k % 3:  # two in three wear something else
-                idea = f"{OTHER_OUTFITS[k % len(OTHER_OUTFITS)]}, {idea}"
-            elif outfits == "varied_nsfw" and k % 4:
-                extra = UNDRESSED[k % len(UNDRESSED)] if k % 4 == 3 else OTHER_OUTFITS[k % len(OTHER_OUTFITS)]
-                idea = f"adult, {extra}, {idea}"
+            wear = outfit_for(k, outfits)
+            if wear:
+                idea = f"adult, {wear}, {idea}" if outfits == "varied_nsfw" else f"{wear}, {idea}"
             p = cards.picture_params(c, cards.PictureIn(prompt=idea, batch=batch, new_seed=True))
             p["training"] = s["id"]
             try:

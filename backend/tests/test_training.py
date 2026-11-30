@@ -227,6 +227,30 @@ def test_varied_outfits_practice_set(client):
     assert client.post(f"/api/characters/{ch['id']}/training/collect", json={"count": 2, "outfits": "bogus"}).status_code == 422
 
 
+def test_uncensored_set_covers_every_clothing_state():
+    from burrow import training
+    wear = [training.outfit_for(k, "varied_nsfw") for k in range(12)]  # 24 pictures = 12 batches of 2
+    assert wear.count(training.NUDE) == 3 and wear.count("") == 3
+    assert len({w for w in wear if w in training.PARTLY}) == 3
+    assert all(training.outfit_for(k, "same") == "" for k in range(12))
+    assert not any(training.NUDE in training.outfit_for(k, "varied") for k in range(12))
+    look = "adult, young woman, silver hair, scar on cheek, white shirt, red knit scarf"
+    cap_look = training.look_for(look, f"adult, {training.NUDE}, full body")
+    assert "shirt" not in cap_look and "scarf" not in cap_look and "silver hair" in cap_look
+
+
+def test_uncensored_refused_for_underage_looks(client):
+    from burrow import training
+    assert training.minor_coded("adult, schoolgirl, pink hair")
+    assert training.minor_coded("girl, 16 years old")
+    assert not training.minor_coded("adult, young woman, baby blue eyes, minor scar")
+    ch, _ = _locked(client, "Tamsin")
+    from burrow import db
+    db.update_character(ch["id"], {**db.get_character(ch["id"]), "look": "loli, pink hair"})
+    r = client.post(f"/api/characters/{ch['id']}/training/collect", json={"count": 2, "outfits": "varied_nsfw"})
+    assert r.status_code == 400 and "underage" in r.json()["detail"]
+
+
 def test_length_follows_the_number_of_pictures():
     from burrow import training
     assert training.preset_steps("normal", 19, 2) == 855  # 90 passes over 19 pictures, 2 at a time

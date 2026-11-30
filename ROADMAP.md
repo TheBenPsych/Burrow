@@ -69,6 +69,9 @@ sd-scripts trains an SDXL LoRA (rank 16, alpha 8, UNet only, cached latents and 
 the chat and image models are put away. The LoRA is attached to the character (`characters.trained`) and added with
 its trigger word to every picture of them. Later: your own uploaded pictures with automatic booru tagging (WD14),
 Flux / Z-Image training, keeping the best checkpoint from partway through, and a sample picture every few hundred steps.
+v0.7.31: the opt-in outfit mix (`outfit_for`) now rotates usual / other / partly / fully undressed evenly, so every
+clothing state is really in a 24-picture set (before, some never came up). Clothing stays its own caption tag. Off
+for looks that read as underage (`minor_coded`).
 
 ## Pictures in chat (v0.6.0)
 The first part of Stage 4. The chat model writes `<picture who="Name">tags</picture>` and Burrow draws it after the
