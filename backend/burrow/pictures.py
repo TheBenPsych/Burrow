@@ -416,6 +416,14 @@ def split_people(prompt: str, names: list[str]) -> tuple[str, dict[str, str]]:
     return scene, extras
 
 
+def chat_batch() -> int:
+    """How many of each chat picture are drawn to choose from (Settings: "Draw 4 of each picture"). One with Quick
+    test on, so a test stays quick."""
+    if images.quick_test({}):
+        return 1
+    return 4 if db.get_setting("chat_pick4", True) else 1
+
+
 def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "",
                opts: dict[str, Any] | None = None) -> dict[str, Any]:
     """opts (from the picture's Redo menu): batch (pictures to choose from), layout ("front0" / "front1" / "side"),
@@ -467,7 +475,7 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "",
         r"\b(2|3|two|three)\s*(girls|boys|people|others)\b|\b1girl, 1boy\b|landscape|scenery|wide shot", prompt, re.I)))
     if char_ids:
         p["look_weight"] = LOOK_WEIGHT
-    p["batch"] = max(1, min(int(opts.get("batch") or 1), 4))
+    p["batch"] = max(1, min(int(opts.get("batch") or chat_batch()), 4))
     _size(p, model, shape, bool(wide))
     return cards.apply_locked_looks(p)
 
@@ -528,7 +536,7 @@ def _group_params(conv: dict[str, Any], model: dict[str, Any], scene: str, extra
     opts = opts or {}
     if opts.get("swap"):  # the Redo menu's "Swap sides": the people change places
         p["regions"] = regions = regions[::-1]
-    p["batch"] = max(1, min(int(opts.get("batch") or 1), 4))
+    p["batch"] = max(1, min(int(opts.get("batch") or chat_batch()), 4))
     everything = " ".join([scene, *extras.values()])
     layout = str(opts.get("layout") or "")
     if not layout and len(regions) == 2 and BEHIND_RE.search(everything):
@@ -623,7 +631,10 @@ def live(pic: dict[str, Any]) -> dict[str, Any]:
             return {**pic, "image_ids": [], "state": "error", "error": "This picture was deleted from Images. Press Redo to draw it again."}
         # the size lets the chat keep the right space for it before the file has loaded
         before = (kept[0].get("params") or {}).get("before_touchup") or ""
-        return {**pic, "image_ids": [im["id"] for im in kept], "width": kept[0]["width"], "height": kept[0]["height"],
+        # "order": the same pictures in the order they were drawn, so the chooser doesn't shuffle when one is picked
+        order = [im["id"] for _, im in sorted(enumerate(kept), key=lambda x: (x[1].get("created_at") or 0, x[0]))]
+        return {**pic, "image_ids": [im["id"] for im in kept], "order": order,
+                "width": kept[0]["width"], "height": kept[0]["height"],
                 "before_id": before if before and db.get_image(before) else ""}
     if pic["state"] not in PENDING:
         return pic
@@ -637,6 +648,8 @@ def live(pic: dict[str, Any]) -> dict[str, Any]:
     return {**pic, "state": job["state"], "status": job.get("status", ""), "step": job.get("step", 0),
             "width": int(job["params"].get("width") or 1024), "height": int(job["params"].get("height") or 1024),
             "steps": job.get("steps", 0), "has_preview": job.get("has_preview", False),
+            "batch": int(job.get("batch") or job["params"].get("batch") or 1),
+            "working_on": job.get("working_on", -1),
             "preview_n": job.get("preview_n", 0), "wait_s": job.get("wait_s"), "model_name": job.get("model_name", "")}
 
 

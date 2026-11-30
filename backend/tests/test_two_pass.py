@@ -229,3 +229,33 @@ def test_scene_clothing_wins_over_the_saved_outfit_and_names_leave_the_lines(cli
     prompt, neg, _, _ = images.manager._prompts(dict(q), plan, m, split=False, scene=True)
     assert "white dress" not in prompt and "navy apron" not in prompt and "fully nude" in prompt
     assert images._no_names("kissing Mika Sato, Mika smiles", ["Mika Sato"]) == "kissing partner, partner smiles"
+
+
+def test_chat_pictures_come_in_fours_unless_switched_off_or_quick():
+    from burrow import db, pictures
+    try:
+        db.set_setting("chat_pick4", True)
+        db.set_setting("quick_test", False)
+        assert pictures.chat_batch() == 4
+        db.set_setting("quick_test", True)
+        assert pictures.chat_batch() == 1
+        db.set_setting("quick_test", False)
+        db.set_setting("chat_pick4", False)
+        assert pictures.chat_batch() == 1
+    finally:
+        db.set_setting("chat_pick4", True)
+        db.set_setting("quick_test", False)
+
+
+def test_pictures_that_match_no_clothes_come_first(monkeypatch, tmp_path):
+    from burrow import config, images, tagger
+    out = config.COMFY_WORK_DIR / "output"
+    out.mkdir(parents=True, exist_ok=True)
+    for i in range(3):
+        (out / f"undress-{i}.png").write_bytes(bytes([i]))
+    seen = {0: [("dress", 0.9)], 1: [("completely_nude", 0.8)], 2: [("nude", 0.4)]}
+    monkeypatch.setattr(tagger, "have_model", lambda: True)
+    monkeypatch.setattr(tagger, "raw_tags", lambda data: (seen[data[0]], []))
+    outputs = [{"filename": f"undress-{i}.png", "subfolder": ""} for i in range(3)]
+    assert images._undressed_scores(outputs, {"prompt": "bed, fully nude"}) == [0.0, 0.8, 0.4]
+    assert images._undressed_scores(outputs, {"prompt": "bed, white dress"}) == [0.0, 0.0, 0.0]
