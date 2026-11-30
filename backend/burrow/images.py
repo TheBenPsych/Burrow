@@ -456,7 +456,7 @@ class ImageJobs:
         # is missing or cut off, draw again with a new seed and keep the first picture with everybody in it.
         want = len(settings.get("regions") or [])
         if (want >= 2 and plan["batch"] == 1 and int(p.get("seed", -1)) < 0 and outputs
-                and db.get_setting("retry_people", True)):
+                and db.get_setting("retry_people", False)):
             if not pose.have_model():
                 pose.fetch_in_background()
             else:
@@ -502,7 +502,7 @@ class ImageJobs:
         fix_faces = not init_image and bool(p.get("face_fix", db.get_setting("face_fix", True)))
         fix_people = (not init_image and len(settings.get("regions") or []) >= 2
                       and bool(p.get("fix_people") if p.get("fix_people") is not None
-                               else db.get_setting("fix_people", True)))
+                               else db.get_setting("fix_people", False)))
         for i, o in enumerate(outputs):
             src = config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
             if not src.exists():
@@ -718,8 +718,11 @@ class ImageJobs:
         family = plan["family"]
         tagged = family in ("sdxl", "sd15")
         user_prompt, user_negative = p.get("prompt", ""), p.get("negative", "")
+        # the "Burrow adds words" switch: off means only your words and your characters' looks (and the adults-only
+        # safety words, which are always there), so you can see what the added words do
+        adds = bool(p.get("add_words") if p.get("add_words") is not None else db.get_setting("add_words", True))
         preset = pose.PRESETS.get((p.get("pose") or {}).get("preset") or "") if plan.get("control_file") else None
-        if preset and tagged:  # a ready-made pose also says what it is ("hug"), or the bodies only stand close
+        if preset and tagged and adds:  # a ready-made pose also says what it is ("hug"), or the bodies only stand close
             have = {_norm_tag(t) for t in user_prompt.split(",")}
             more = [t.strip() for t in preset["tags"].split(",") if t.strip() not in have]
             user_prompt = ", ".join(x for x in (user_prompt.strip().strip(","), *more) if x)
@@ -756,9 +759,10 @@ class ImageJobs:
                                       if t.strip() and COUNT_RE.match(t.strip())))
             genders = fill_genders([gender_of(person["look"]) for person in people], said)
             soft = any(g == "boy" and soft_boy(person["look"]) for g, person in zip(genders, people))
-            scene = ", ".join(x for x in (count_tags(genders), "otoko no ko" if soft else "", scene_no_count) if x)
+            if adds:
+                scene = ", ".join(x for x in (count_tags(genders), "otoko no ko" if soft else "", scene_no_count) if x)
             prompt, negative = families.compose_prompt(p.get("style"), scene, user_negative, [], "",
-                                                       bool(p.get("tamer")))
+                                                       bool(p.get("tamer")), quality=adds)
             close = bool(CLOSE_RE.search(f"{scene} {' '.join(person['extra'] for person in people)}"))
             spans = families.region_spans(len(people), plan["width"], close)
             regions = []
@@ -775,11 +779,13 @@ class ImageJobs:
                                                   "", [look] if look else [], ", ".join(
                                                       x for x in (count_tags([gender]) if gender else "",
                                                                   "otoko no ko" if gender == "boy" and soft_boy(look)
-                                                                  else "") if x), False, weight)
+                                                                  else "") if x) if adds else "",
+                                                  False, weight, quality=adds)
                 regions.append({"name": person["name"], "prompt": known.escape(text), "x": x, "w": w,
                                 "loras": [{"file": lo["file"], "strength": round(lo["strength"] * GROUP_LORA_SCALE, 3)}
                                           for lo in mine]})
-            negative = self._auto_negative(p, negative, genders, False, soft)
+            if adds:
+                negative = self._auto_negative(p, negative, genders, False, soft)
             p["_left_out_loras"] = left_out
             return known.escape(prompt), negative, regions, shared
 
@@ -816,9 +822,9 @@ class ImageJobs:
                 not COUNT_RE.match(t.strip()) or VALID_COUNT_RE.match(t.strip())))
             if bad:
                 user_prompt = ", ".join(t for t in tags_ if t not in bad)
-            if len(looks) >= 2 and not count and not any(VALID_COUNT_RE.match(t) for t in tags_):
+            if adds and len(looks) >= 2 and not count and not any(VALID_COUNT_RE.match(t) for t in tags_):
                 count = count_tags([gender_of(lk) for lk in looks])
-        if tagged and len(looks) == 1 and not count and not any(
+        if adds and tagged and len(looks) == 1 and not count and not any(
                 COUNT_RE.match(t.strip()) for t in user_prompt.split(",") if t.strip()):
             # one person and no people count: say so ("1girl, solo"), or the model may add strangers,
             # especially in uncensored pictures. Not "solo" when the picture has someone else in it.
@@ -830,10 +836,10 @@ class ImageJobs:
             has_known = bool(known.in_tags(user_prompt) or any(known.in_tags(lk) for lk in looks))
             user_prompt, avoid = known.change_wins(user_prompt, dropped, has_known)
             have = {t.strip().lower() for t in user_negative.split(",")}
-            avoid = [a for a in avoid if a.lower() not in have]
+            avoid = [a for a in avoid if a.lower() not in have] if adds else []
             if avoid:
                 user_negative = ", ".join([user_negative.strip().strip(","), *avoid]).strip(", ")
-        if tagged:  # who's in it, for the automatic "things to avoid"
+        if tagged and adds:  # who's in it, for the automatic "things to avoid"
             said = [t.strip().lower() for t in split_counts(f"{count}, {user_prompt}").split(",") if t.strip()]
             if looks:
                 genders = fill_genders([gender_of(lk) for lk in looks], said)
@@ -846,7 +852,7 @@ class ImageJobs:
             user_negative = self._auto_negative(p, user_negative, genders, bool(PARTNER_RE.search(user_prompt)),
                                                 any(g == "boy" and soft_boy(lk) for g, lk in zip(genders, looks)))
         prompt, negative = families.compose_prompt(p.get("style"), user_prompt, user_negative, looks,
-                                                   count, bool(p.get("tamer")), weight)
+                                                   count, bool(p.get("tamer")), weight, quality=adds)
         if tagged:  # "albedo (overlord)" keeps its brackets instead of becoming a weight
             prompt = known.escape(prompt)
         return prompt, negative, [], plan["loras"]

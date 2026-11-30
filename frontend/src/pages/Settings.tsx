@@ -147,26 +147,11 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
             <p className="hint">Burrow adds words to avoid based on who's in the picture, on top of anything you type. This stops
               extra strangers and two people melting into one. The words are saved with each picture. {s.auto_negative_about}</p>
             <label className="toggle">
-              <input type="checkbox" checked={s.retry_people} onChange={(e) => save({ retry_people: e.target.checked })} />
-              Draw again when someone is missing (recommended)</label>
-            <p className="hint">After a picture of two or three people, Burrow counts the people it really drew. If someone is
-              missing or cut off, it draws again by itself with a new seed (up to two more tries) and keeps the first
-              picture with everybody in it. Not used when you set a seed or make several at once.
-              {s.pose_reader?.ready ? " The body finder is installed." : s.pose_reader?.error ? ` ${s.pose_reader.error}`
-                : " Needs the small body finder (about 335 MB, downloads by itself; until then this is skipped)."}</p>
-            <label className="toggle">
-              <input type="checkbox" checked={s.fix_people} onChange={(e) => save({ fix_people: e.target.checked })} />
-              Fix each person after drawing (recommended)</label>
-            <p className="hint">After a picture with two or three people is drawn, Burrow repaints each person on their own, with
-              only their look and trained look, the person in front last. This keeps looks from mixing and fixes bodies
-              that melted together. Adds about a third more time. Burrow downloads a small body finder (about 335 MB,
-              runs on the processor, not the graphics card) the first time, to find each person in the picture.</p>
-            <label className="toggle">
-              <input type="checkbox" checked={s.chat_pose} onChange={(e) => save({ chat_pose: e.target.checked })} />
-              Use the pose guide in chat pictures</label>
-            <p className="hint">When a picture of two or three people says hugging, sitting, walking hand in hand, facing each other
-              or one behind the other, Burrow holds the bodies in that pose. Needs the pose guide download (about 2.4 GB,
-              offered the first time you pick a pose on the Images page). SDXL models only. Off by default.</p>
+              <input type="checkbox" checked={s.add_words} onChange={(e) => save({ add_words: e.target.checked })} />
+              Let Burrow add its own words to pictures (recommended)</label>
+            <p className="hint">Burrow adds the style's quality words in front ("masterpiece, best quality…"), who's in it
+              ("1girl, 1boy"), and the automatic "things to avoid". Turn this off to draw with only your words and your
+              characters' looks. The adults-only safety words are always kept. Same switch as on the Images page.</p>
           </div>
           <div className="card">
             <h2>Artifacts and building</h2>

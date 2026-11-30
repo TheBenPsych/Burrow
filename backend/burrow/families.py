@@ -348,15 +348,16 @@ def grown_up(text: str) -> str:
 
 
 def compose_prompt(style: str | None, prompt: str, negative: str, looks: list[str], people: str = "",
-                   tamer: bool = False, look_weight: float = 1.0) -> tuple[str, str]:
-    """Build the final prompt: style quality tags, people count, saved character looks (word for word), your text."""
+                   tamer: bool = False, look_weight: float = 1.0, quality: bool = True) -> tuple[str, str]:
+    """Build the final prompt: style quality tags, people count, saved character looks (word for word), your text.
+    quality=False leaves out the style's quality tags (the "Burrow adds words" switch is off)."""
     st = STYLES.get(style or "")
     parts: list[str] = []
     neg = negative.strip()
     if st and st.get("adult_only"):  # everyone is an adult here: age words that say otherwise fight the style
         prompt = grown_up(prompt)
         looks = [grown_up(look) for look in looks]
-    if st:
+    if st and quality:
         parts.append(st["prefix"])
     if people:
         parts.append(people)

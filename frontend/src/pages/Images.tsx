@@ -8,7 +8,6 @@ import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, Ic
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { PaintMask } from "../components/PaintMask";
-import { PeopleControls, PoseGuide } from "../components/PeopleControls";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
 
@@ -32,7 +31,12 @@ export function ImagesPage({ sys, refreshSys, go }: {
 }) {
   const [models, setModels] = useState<ImageModel[] | null>(null);
   const [opts, setOpts] = useState<ImageOptions | null>(null);
-  const [p, setP] = useState<ImageParams>(() => ({ ...EMPTY, ...load(STORE, {}) }));
+  const [p, setP] = useState<ImageParams>(() => {
+    // v0.7.22: where-they-stand, the pose guide and "fix each person" left this page, so old saved choices are dropped,
+    // and so are characters' trained looks ticked by hand (the character buttons add those)
+    const saved = { ...EMPTY, ...load(STORE, {}) } as ImageParams;
+    return { ...saved, layout: "", pose: null, pose_strength: undefined, fix_people: undefined };
+  });
   const [jobs, setJobs] = useState<ImageJob[]>([]);
   const [err, setErr] = useState<{ msg: string; code?: string; details?: any } | null>(null);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
@@ -145,6 +149,10 @@ export function ImagesPage({ sys, refreshSys, go }: {
     } finally { setBulkBusy(""); }
   }
   useEffect(() => { save(STORE, { ...p, init_image: null }); }, [p]);
+  // the "Burrow adds words" switch (a setting, so chat pictures follow it too)
+  const [addWords, setAddWords] = useState(true);
+  useEffect(() => { api.settings().then((s) => setAddWords(s.add_words !== false)).catch(() => {}); }, []);
+  const flipAddWords = (on: boolean) => { setAddWords(on); api.saveSettings({ add_words: on }).catch(() => setAddWords(!on)); };
 
   const mains = useMemo(() => (models || []).filter((m) => m.kind === "checkpoint" || m.kind === "diffusion_model"), [models]);
   const loras = useMemo(() => (models || []).filter((m) => m.kind === "lora"), [models]);
@@ -353,8 +361,6 @@ export function ImagesPage({ sys, refreshSys, go }: {
             ))}
           </div>
 
-          {(model?.family === "sdxl" || model?.family === "sd15") && <PeopleControls p={p} setP={setP} picked={picked} />}
-
           <div className="field"><span className="lbl">Describe the picture</span>
             <TagBox rows={4} value={p.prompt} onChange={(v) => setP({ ...p, prompt: v })} on={tagMode}
               placeholder={style?.example || "A cozy fox reading in a candle-lit library, detailed, warm light"} />
@@ -370,6 +376,12 @@ export function ImagesPage({ sys, refreshSys, go }: {
                 ? "Waking up your chat model to write it. The image model comes back by itself when you make the picture."
                 : "Your chat model writes the prompt, so it loads first (a short wait)."}</div>}
           </div>
+          <label className="toggle" style={{ marginBottom: 4 }}>
+            <input type="checkbox" checked={addWords} onChange={(e) => flipAddWords(e.target.checked)} />
+            Let Burrow add its own words</label>
+          <div className="hint" style={{ marginBottom: 12 }}>{addWords
+            ? "On: Burrow adds quality words in front, who's in it (\"1girl, 1boy\") and automatic things to avoid."
+            : "Off: only your words and your characters' looks are used (plus the adults-only safety words, always)."}</div>
           {(!fam || fam.negative) && (
             <label className="field"><span>Things to avoid (optional)</span>
               <textarea rows={2} value={p.negative} onChange={(e) => setP({ ...p, negative: e.target.value })}
@@ -383,22 +395,14 @@ export function ImagesPage({ sys, refreshSys, go }: {
                   <input type="checkbox" checked={!!p.tamer} onChange={(e) => setP({ ...p, tamer: e.target.checked })} /> Keep it tamer</label>}
               </div>
               {style?.adult_only && <span className="hint" style={{ display: "block", marginTop: 6 }}>Always avoided in this style: child, loli, shota, underage.</span>}
-              {(model?.family === "sdxl" || model?.family === "sd15") &&
+              {(model?.family === "sdxl" || model?.family === "sd15") && addWords &&
                 <span className="hint" style={{ display: "block", marginTop: 6 }}>Burrow also adds words to avoid based on who's in it{autoNegative(picked, p.people || "") ? `, here: ${autoNegative(picked, p.people || "")}` : ""}.
                   (Settings → Pictures in chat)</span>}
             </label>
           )}
 
-          <div className="panel-sec">Extras</div>
-          <LoraStack loras={loras} picks={p.loras} family={model?.family} onChange={(l) => setP({ ...p, loras: l })} noteFor={loraNote}
-            onWord={(w) => setP({ ...p, prompt: p.prompt.includes(w) ? p.prompt : (p.prompt ? p.prompt.replace(/[,\s]*$/, ", ") : "") + w })}
-            onGet={() => go("models", "get-image")} />
-
-          {model?.family === "sdxl" && !p.init_image &&
-            <PoseGuide p={p} setP={setP} count={picked.length >= 2 ? picked.length : peopleCount(p.people || "")} />}
-
-          <StartPicture name={p.init_image ?? null} denoise={p.denoise ?? 0.6}
-            onChange={(init_image, denoise) => setP({ ...p, init_image, denoise })} />
+          {p.init_image && <StartPicture name={p.init_image} denoise={p.denoise ?? 0.6}
+            onChange={(init_image, denoise) => setP({ ...p, init_image, denoise })} />}
 
           <div className="panel-sec">Size</div>
           <div className="field">
@@ -441,7 +445,14 @@ export function ImagesPage({ sys, refreshSys, go }: {
               {model?.family === "zimage" &&
                 <label><span>Shift</span><input type="number" step={0.1} min={0} max={20} value={p.shift ?? recommended?.shift ?? 3} onChange={(e) => setP({ ...p, shift: +e.target.value })} /></label>}
             </div>
-            {style && <div className="hint" style={{ margin: "4px 0 8px" }}>Quality tags this style adds in front: {style.prefix}</div>}
+            <div className="hint" style={{ margin: "8px 0 4px" }}>Add-ons (LoRAs): only for extra styles or effects. Your characters'
+              trained looks are added by the character buttons, so you never need to pick them here.</div>
+            <LoraStack loras={loras} picks={p.loras} family={model?.family} onChange={(l) => setP({ ...p, loras: l })} noteFor={loraNote}
+              onWord={(w) => setP({ ...p, prompt: p.prompt.includes(w) ? p.prompt : (p.prompt ? p.prompt.replace(/[,\s]*$/, ", ") : "") + w })}
+              onGet={() => go("models", "get-image")} />
+            {!p.init_image && <StartPicture name={null} denoise={p.denoise ?? 0.6}
+              onChange={(init_image, denoise) => setP({ ...p, init_image, denoise })} />}
+            {style && addWords && <div className="hint" style={{ margin: "4px 0 8px" }}>Quality tags this style adds in front: {style.prefix}</div>}
             <button className="btn small ghost" onClick={() => model && choose(model)}><IconRefresh /> Back to recommended settings</button>
           </details>
 
@@ -665,11 +676,6 @@ function autoNegative(picked: Character[], people: string): string {
   return out.join(", ");
 }
 
-/** "1girl, 1boy" -> 2 */
-function peopleCount(people: string): number {
-  const m = people.match(/\d+/g);
-  return m ? m.reduce((a, n) => a + Number(n), 0) : 0;
-}
 
 function StartPicture({ name, denoise, onChange }: { name: string | null; denoise: number; onChange: (n: string | null, d: number) => void }) {
   const [err, setErr] = useState("");
