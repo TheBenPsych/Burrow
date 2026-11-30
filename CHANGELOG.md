@@ -3,6 +3,14 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.17] – 2026-11-30 · Training no longer crawls on a full graphics card
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Bug fixes
+- Training no longer slows to a crawl (hours instead of about an hour) when the graphics card fills up. Burrow
+  notices and starts again with the memory saver by itself.
+
 ## [0.7.16] – 2026-11-30 · Your own characters stay yours
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

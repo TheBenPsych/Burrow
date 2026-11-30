@@ -240,7 +240,8 @@ def test_fast_mode_falls_back_to_the_memory_saver(client, monkeypatch):
     ch, _ = _locked(client, "Speedy")
     client.post(f"/api/characters/{ch['id']}/training/collect", json={"count": 10})
     wait_state(client, ch["id"], ["picking"])
-    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "total_mb": 24576, "used_mb": 600})
+    # a 48 GB card: clearly room for fast mode (a 24 GB card keeps the memory saver at 2 pictures at a time)
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "total_mb": 49152, "used_mb": 600})
     monkeypatch.setenv("FAKE_TRAIN_FAIL", "oom_fast")
     client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
     s = wait_state(client, ch["id"], ["done", "error"])
@@ -256,3 +257,32 @@ def test_fast_mode_falls_back_to_the_memory_saver(client, monkeypatch):
     s = wait_state(client, ch["id"], ["done", "error"])
     assert s["state"] == "done" and s["settings"]["fast"] is True
     assert "gradient_checkpointing" not in json.loads(open(os.environ["FAKE_TRAIN_SEEN"]).read())["flags"]
+
+
+def test_fast_mode_that_crawls_restarts_with_the_memory_saver(client, monkeypatch):
+    """Windows spills a full card into RAM instead of failing: steps crawl. Burrow notices, starts again with the memory
+    saver, and never uses fast mode on this PC again. A crawling speed isn't learned for later estimates."""
+    from burrow import db, gpu, training
+    ch, _ = _locked(client, "Crawly")
+    client.post(f"/api/characters/{ch['id']}/training/collect", json={"count": 10})
+    wait_state(client, ch["id"], ["picking"])
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "total_mb": 49152, "used_mb": 600})
+    monkeypatch.setattr(training, "SEC_PER_STEP", 0.02)
+    monkeypatch.setenv("FAKE_TRAIN_FAIL", "spill_fast")
+    db.set_setting("train_no_fast", False)
+    before = db.get_setting("train_sec_per_step", None)
+    client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
+    s = wait_state(client, ch["id"], ["done", "error"])
+    assert s["state"] == "done", s
+    assert s["settings"]["fast"] is False
+    assert "graphics card full in fast mode" in training.LOG_FILE.read_text()
+    assert "gradient_checkpointing" in json.loads(open(os.environ["FAKE_TRAIN_SEEN"]).read())["flags"]
+    assert db.get_setting("train_no_fast", False) is True
+    assert db.get_setting("train_sec_per_step", None) == before or \
+        float(db.get_setting("train_sec_per_step")) <= training.SPILL_FACTOR * 0.02 * 2
+    # next time: straight to the memory saver
+    monkeypatch.setenv("FAKE_TRAIN_FAIL", "")
+    client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
+    s = wait_state(client, ch["id"], ["done", "error"])
+    assert s["state"] == "done" and s["settings"]["fast"] is False
+    db.set_setting("train_no_fast", False)
