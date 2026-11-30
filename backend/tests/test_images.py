@@ -497,7 +497,9 @@ def test_anime_style_and_character_look(client):
     assert texts[0] == ("masterpiece, best quality, amazing quality, very aesthetic, anime coloring, 1girl, adult, "
                         "young woman, long wavy pink hair, green eyes, mole under left eye, cream sweater, denim apron, "
                         "reading a book, cozy cafe")
-    assert texts[1].startswith("child, loli, shota, underage, my own list") and texts[1].endswith("lazynsfw")
+    # the style's adults-only words, then the automatic ones for one girl alone (v0.7.19), then your own list
+    assert texts[1].startswith("child, loli, shota, underage, multiple girls, multiple boys, 1boy, male focus") \
+        and "my own list" in texts[1] and texts[1].endswith("lazynsfw")
     ks = next(n for n in p.values() if n["class_type"] == "KSampler")["inputs"]
     assert (ks["sampler_name"], ks["steps"], ks["cfg"]) == ("euler_ancestral", 28, 5.0)
     assert next(n for n in p.values() if n["class_type"] == "CLIPSetLastLayer")["inputs"]["stop_at_clip_layer"] == -2

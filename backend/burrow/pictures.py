@@ -416,7 +416,11 @@ def split_people(prompt: str, names: list[str]) -> tuple[str, dict[str, str]]:
     return scene, extras
 
 
-def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> dict[str, Any]:
+def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "",
+               opts: dict[str, Any] | None = None) -> dict[str, Any]:
+    """opts (from the picture's Redo menu): batch (pictures to choose from), layout ("front0" / "front1" / "side"),
+    swap (the people change sides)."""
+    opts = opts or {}
     char_ids = resolve_who(conv, who)
     model = pick_model(conv, char_ids)
     if not model:
@@ -425,7 +429,7 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> 
     names = _names(who)
     scene, extras = split_people(prompt, names)
     if 2 <= len(names) <= images.MAX_PEOPLE:
-        return _group_params(conv, model, scene, extras, names, char_ids, shape)
+        return _group_params(conv, model, scene, extras, names, char_ids, shape, opts)
     if extras:  # one person (or a crowd): their own line simply joins the description
         prompt = ", ".join([scene, *extras.values()]) if scene else ", ".join(extras.values())
     remembered = chat_look_tags(conv, who)
@@ -463,6 +467,7 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "") -> 
         r"\b(2|3|two|three)\s*(girls|boys|people|others)\b|\b1girl, 1boy\b|landscape|scenery|wide shot", prompt, re.I)))
     if char_ids:
         p["look_weight"] = LOOK_WEIGHT
+    p["batch"] = max(1, min(int(opts.get("batch") or 1), 4))
     _size(p, model, shape, bool(wide))
     return cards.apply_locked_looks(p)
 
@@ -478,8 +483,27 @@ def _size(p: dict[str, Any], model: dict[str, Any], shape: str, wide: bool) -> N
         p["width"], p["height"] = (768, 512) if wide else (512, 768) if shape != "square" else (512, 512)
 
 
+BEHIND_RE = re.compile(r"\b(from behind|behind (him|her|them)|hug\w* from behind|back hug|spooning)\b", re.I)
+# words in a scene -> a ready-made pose for the optional pose guide in chat pictures
+POSE_WORDS = [("behind", BEHIND_RE),
+              ("hug", re.compile(r"\b(hug\w*|embrac\w*|cuddl\w*)\b", re.I)),
+              ("walking", re.compile(r"\b(walking|holding hands|hand in hand)\b", re.I)),
+              ("sitting", re.compile(r"\b(sitting|seated|on (a|the) (bench|couch|sofa))\b", re.I)),
+              ("facing", re.compile(r"\b(facing each other|face to face|looking at each other)\b", re.I)),
+              ("close", re.compile(r"\b(arm in arm|side by side|leaning on)\b", re.I))]
+
+
+def pose_for(scene: str, people: int) -> str:
+    """The ready-made pose that matches a scene's words, or "" (then no pose guide)."""
+    if people == 3:
+        return "huddle3" if re.search(r"\b(arms? around|huddl\w*|group hug)\b", scene, re.I) else ""
+    if people != 2:
+        return ""
+    return next((key for key, rx in POSE_WORDS if rx.search(scene or "")), "")
+
+
 def _group_params(conv: dict[str, Any], model: dict[str, Any], scene: str, extras: dict[str, str], names: list[str],
-                  char_ids: list[str], shape: str) -> dict[str, Any]:
+                  char_ids: list[str], shape: str, opts: dict[str, Any] | None = None) -> dict[str, Any]:
     """Two or three people: each one gets their own part of the picture (left to right in the order of who) with only
     their own look, their own line and their own trained look, so features never jump from one to the other."""
     tags = wants_tags(model)
@@ -501,13 +525,29 @@ def _group_params(conv: dict[str, Any], model: dict[str, Any], scene: str, extra
     p: dict[str, Any] = {"model_id": model["id"], "prompt": scene, "negative": "", "batch": 1, "seed": -1,
                          "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": "",
                          "regions": regions, "look_weight": LOOK_WEIGHT}
+    opts = opts or {}
+    if opts.get("swap"):  # the Redo menu's "Swap sides": the people change places
+        p["regions"] = regions = regions[::-1]
+    p["batch"] = max(1, min(int(opts.get("batch") or 1), 4))
+    everything = " ".join([scene, *extras.values()])
+    layout = str(opts.get("layout") or "")
+    if not layout and len(regions) == 2 and BEHIND_RE.search(everything):
+        layout = "front0"  # "hugging from behind": side by side would melt them together
+    if layout in ("front0", "front1", "side"):
+        p["layout"] = layout
+    if db.get_setting("chat_pose", False) and (model.get("meta") or {}).get("family") == "sdxl" \
+            and images.find_helper(images.pose_helper(model)):
+        key = pose_for(everything, len(regions))
+        if key and not (layout == "side" and key == "behind"):
+            p["pose"] = {"preset": key}
     _size(p, model, shape, wide=shape not in ("tall", "square"))  # two or three people: wide unless asked otherwise
     return cards.apply_locked_looks(p)
 
 
-def _start(pic: dict[str, Any], conv: dict[str, Any], shape: str = "") -> dict[str, Any]:
+def _start(pic: dict[str, Any], conv: dict[str, Any], shape: str = "",
+           opts: dict[str, Any] | None = None) -> dict[str, Any]:
     try:
-        params = job_params(conv, pic["prompt"], pic["who"], shape)
+        params = job_params(conv, pic["prompt"], pic["who"], shape, opts)
         job = images.manager.start(params)
         from . import upkeep  # late import: keeps disk cleanup from calling this image model "unused"
         upkeep.mark_used(params["model_id"])
@@ -630,8 +670,14 @@ def chat_pictures(cid: str) -> dict[str, Any]:
     }
 
 
+class RedoIn(BaseModel):
+    batch: int = Field(1, ge=1, le=4)  # several to choose from
+    layout: str = Field("", pattern=r"^(|side|front0|front1)$")  # who's in front (two people)
+    swap: bool = False  # the people change sides
+
+
 @router.post("/api/pictures/{pid}/redo")
-async def redo_picture(pid: str) -> dict[str, Any]:
+async def redo_picture(pid: str, body: RedoIn | None = None) -> dict[str, Any]:
     pic = get(pid)
     if not pic:
         raise HTTPException(404, "Picture not found")
@@ -640,7 +686,23 @@ async def redo_picture(pid: str) -> dict[str, Any]:
         raise HTTPException(404, "Conversation not found")
     if pic["state"] in PENDING and pic["job_id"]:
         images.manager.cancel(pic["job_id"])
-    return _start(pic, conv)
+    return _start(pic, conv, opts=body.model_dump() if body else None)
+
+
+class ChooseIn(BaseModel):
+    image_id: str
+
+
+@router.post("/api/pictures/{pid}/choose")
+def choose_picture(pid: str, body: ChooseIn) -> dict[str, Any]:
+    """Several were made: show this one big in the chat (the others stay as small pictures beside it)."""
+    pic = get(pid)
+    if not pic:
+        raise HTTPException(404, "Picture not found")
+    if body.image_id not in pic["image_ids"]:
+        raise HTTPException(400, "That picture isn't one of these.")
+    _update(pid, image_ids=[body.image_id] + [i for i in pic["image_ids"] if i != body.image_id])
+    return live(get(pid) or pic)
 
 
 @router.post("/api/pictures/{pid}/cancel")

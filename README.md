@@ -29,6 +29,9 @@
 - 🖼️ **Pictures in chat**: the AI draws scenes right in the story, by itself or when you ask, and characters with a
   saved look keep looking the same, and with two or three people each one is drawn in their own part of the picture
   so their looks never mix. Press **Draw this** under any reply to picture that moment.
+- 👯 **Two-person pictures**: a pose guide (ready-made poses like a hug, or copy the pose from any picture), "one in
+  front, one behind", "fix each person" (each body is repainted with only its own look), automatic "things to avoid",
+  and "Make 4 to choose from" on any chat picture.
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
 - 📚 **Lore book, chapters and group scenes**: notes that only reach the AI when their keywords come up, numbered
   chapters with automatic recaps, and chats with several characters taking turns.

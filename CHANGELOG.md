@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.19] – 2026-11-30 · Two-person pictures that work
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Pose guide (optional).** On the Images page, pick a ready-made pose (side by side, hugging, one behind the other,
+  sitting, walking hand in hand and more) or copy the pose of the people in any picture. Each body is drawn where its
+  stick figure is, so two people can't melt into one. The first time, Burrow offers the download (about 2.4 GB).
+- **One in front, one behind.** For two people, choose who stands in front. Chat pictures that say "from behind"
+  use it by themselves.
+- **Fix each person.** After a picture of two or three people is drawn, each person is repainted on their own with
+  only their own look and trained look. On by default (Settings → Pictures in chat).
+- **Make 4 to choose from.** Under a chat picture, More options → Make 4 to choose from; click the one you like to
+  show it big. Swap sides and "who's in front" are there too.
+- **Swap sides** on the Images page.
+
+### Changes
+- **Things to avoid are filled in automatically** based on who's in the picture, on top of anything you type
+  (switch off in Settings → Pictures in chat). The words are saved with each picture.
+- Improved pictures for certain character types.
+- A character's trained look ticked under LoRAs is only used on that character, and left out when they aren't in
+  the picture.
+
 ## [0.7.18] – 2026-11-30 · Pictures work again after deleting a character
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

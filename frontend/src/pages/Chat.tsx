@@ -428,7 +428,12 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     } catch (e) { setError((e as Error).message); }
   };
   const picHandlers: PictureHandlers = {
-    onRedo: async (p: ChatPicture) => { try { await api.redoPicture(p.id); } catch (e) { setError((e as Error).message); } refreshPics(); },
+    onRedo: async (p: ChatPicture, opts?: { batch?: number; layout?: string; swap?: boolean }) => {
+      try { await api.redoPicture(p.id, opts); } catch (e) { setError((e as Error).message); } refreshPics();
+    },
+    onChoose: async (p: ChatPicture, imageId: string) => {
+      try { await api.choosePicture(p.id, imageId); } catch (e) { setError((e as Error).message); } refreshPics();
+    },
     onCancel: async (p: ChatPicture) => { await api.cancelPicture(p.id).catch(() => {}); refreshPics(); },
     onGoImages: () => go("models", "get-image"),
   };

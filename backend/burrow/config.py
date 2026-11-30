@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "Burrow"
-VERSION = "0.7.18"
+VERSION = "0.7.19"
 
 
 def _path(name: str, default: str) -> Path:
@@ -21,9 +21,9 @@ LLM_DIR = MODELS_DIR / "llm"
 LLM_DIR.mkdir(parents=True, exist_ok=True)
 # Image models live in one folder per kind (the names ComfyUI expects).
 IMAGE_DIR = MODELS_DIR / "image"
-IMAGE_KINDS = ("checkpoint", "diffusion_model", "lora", "vae", "text_encoder")
+IMAGE_KINDS = ("checkpoint", "diffusion_model", "lora", "vae", "text_encoder", "controlnet")
 KIND_DIRS = {"checkpoint": "checkpoints", "diffusion_model": "diffusion_models", "lora": "loras",
-             "vae": "vae", "text_encoder": "text_encoders"}
+             "vae": "vae", "text_encoder": "text_encoders", "controlnet": "controlnet"}
 for _d in KIND_DIRS.values():
     (IMAGE_DIR / _d).mkdir(parents=True, exist_ok=True)
 

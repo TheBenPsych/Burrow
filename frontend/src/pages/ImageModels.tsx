@@ -8,7 +8,7 @@ import { Modal } from "../components/Modal";
 import { ErrorNote } from "../components/CopyForClaude";
 
 const KIND_LABEL: Record<string, string> = {
-  checkpoint: "Model", diffusion_model: "Model", lora: "LoRA", vae: "Helper", text_encoder: "Helper",
+  checkpoint: "Model", diffusion_model: "Model", lora: "LoRA", vae: "Helper", text_encoder: "Helper", controlnet: "Pose guide",
 };
 const ADULT_KEY = "burrow.showAdultPreviews";
 const readAdult = () => { try { return localStorage.getItem(ADULT_KEY) === "1"; } catch { return false; } };
@@ -39,7 +39,7 @@ export function ImageInstalled({ reloadKey, onGet, onStarted }: { reloadKey: num
   const groups: [string, ImageModel[]][] = [
     ["Image models", models.filter((m) => m.kind === "checkpoint" || m.kind === "diffusion_model")],
     ["LoRAs", models.filter((m) => m.kind === "lora")],
-    ["Helper files (text encoders and VAEs)", models.filter((m) => m.kind === "vae" || m.kind === "text_encoder")],
+    ["Helper files (text encoders, VAEs and pose guides)", models.filter((m) => m.kind === "vae" || m.kind === "text_encoder" || m.kind === "controlnet")],
   ];
   return (
     <div className="stack">
@@ -64,7 +64,7 @@ export function ImageInstalled({ reloadKey, onGet, onStarted }: { reloadKey: num
                       {m.meta.base_model ? ` · ${m.meta.base_model}` : ""}
                       {m.meta.trained_words?.length ? ` · trigger: ${m.meta.trained_words.slice(0, 3).join(", ")}` : ""}</div>
                   </div>
-                  {m.kind !== "vae" && m.kind !== "text_encoder" && (m.supported
+                  {m.kind !== "vae" && m.kind !== "text_encoder" && m.kind !== "controlnet" && (m.supported
                     ? <span className="badge">{m.family_label}</span>
                     : <select value="" onChange={(e) => api.patchImageModel(m.id, { family: e.target.value }).then(reload)} title="Burrow couldn't tell. What kind of model is it?">
                       <option value="">Unknown type: pick one…</option>

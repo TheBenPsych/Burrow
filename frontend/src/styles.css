@@ -769,3 +769,18 @@ a.btn { text-decoration: none; }
 /* locked look box: long model names and status lines stay inside the box */
 .look-box .grow { min-width: 0; }
 .look-box .row.wrap > select { flex: 1 1 160px; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+
+/* pose guide picker (v0.7.19) */
+.pose-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pose-chip { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 88px; padding: 6px 4px;
+  border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; font: inherit;
+  font-size: 12px; line-height: 1.2; text-align: center; cursor: pointer; }
+.pose-chip:hover { border-color: var(--accent); }
+.pose-chip.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pose-chip:disabled { opacity: 0.6; cursor: wait; }
+.pose-fig { display: block; border-radius: 4px; }
+.pose-off { display: flex; align-items: center; justify-content: center; width: 72px; height: 48px; border-radius: 4px;
+  background: var(--panel-2); color: var(--faint); font-size: 18px; }
+.pic-extra.chosen { outline: 2px solid var(--accent); }
+.pic-pick { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.pic-more { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }

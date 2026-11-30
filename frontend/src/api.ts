@@ -105,7 +105,7 @@ export type Yours = { models: YourModel[]; pictures: YourPicture[]; files: YourF
 export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb: number; message: string };
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-  artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
+  artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
@@ -117,7 +117,7 @@ export type UpdateStatus = { state: "idle" | "running" | "ok" | "failed"; log: s
 
 
 // ---------- images (Stage 2) ----------
-export type ImageKind = "checkpoint" | "diffusion_model" | "lora" | "vae" | "text_encoder";
+export type ImageKind = "checkpoint" | "diffusion_model" | "lora" | "vae" | "text_encoder" | "controlnet";
 export type SizePreset = { label: string; width: number; height: number };
 export type ImageDefaults = { steps: number; cfg: number; sampler: string; scheduler: string; clip_skip?: number;
   guidance?: number; shift?: number; width: number; height: number };
@@ -136,7 +136,12 @@ export type ImageParams = { mask_image?: string | null; model_id: string; prompt
   batch: number; steps?: number | null; cfg?: number | null; sampler?: string | null; scheduler?: string | null;
   seed: number; clip_skip?: number | null; guidance?: number | null; shift?: number | null; loras: LoraPick[];
   init_image?: string | null; denoise?: number | null; style?: string | null; character_ids?: string[];
-  people?: string; tamer?: boolean };
+  people?: string; tamer?: boolean;
+  layout?: "" | "side" | "front0" | "front1"; pose?: PosePick | null; pose_strength?: number | null; fix_people?: boolean | null };
+/** A pose guide: a ready-made one, or one read from a picture (18 [x, y] points per person, as shares of it). */
+export type PosePoint = [number, number] | null;
+export type PosePick = { preset?: string; people?: PosePoint[][]; aspect?: number };
+export type PosePreset = { key: string; label: string; people_count: number; layout: string; people: PosePoint[][] };
 export type ImageStyle = { label: string; about: string; families: string[]; prefix: string; negative: string;
   settings: Partial<ImageDefaults>; presets: SizePreset[]; people: string[]; adult_only: boolean; tamer_tag?: string;
   example?: string; recommended?: { source: string; civitai_model: number; name: string; size_gb: number } };
@@ -223,7 +228,7 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; job_switch: boolean; builder_model: string }>) =>
+    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; job_switch: boolean; builder_model: string }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
 
@@ -292,7 +297,9 @@ export const api = {
   chatPictures: (cid: string) => req<ChatPictures>("GET", `/api/conversations/${cid}/pictures`),
   drawThis: (cid: string, mid: string, prompt = "", index?: number) =>
     req<ChatPicture>("POST", `/api/conversations/${cid}/messages/${mid}/draw`, { prompt, index }),
-  redoPicture: (pid: string) => req<ChatPicture>("POST", `/api/pictures/${pid}/redo`),
+  redoPicture: (pid: string, opts?: { batch?: number; layout?: string; swap?: boolean }) =>
+    req<ChatPicture>("POST", `/api/pictures/${pid}/redo`, opts || {}),
+  choosePicture: (pid: string, image_id: string) => req<ChatPicture>("POST", `/api/pictures/${pid}/choose`, { image_id }),
   cancelPicture: (pid: string) => req<{ ok: boolean }>("POST", `/api/pictures/${pid}/cancel`),
   compact: (cid: string) => req<ContextInfo & { folded: number }>("POST", `/api/conversations/${cid}/compact`),
   saveSummary: (cid: string, summary: string) => req<ContextInfo>("PUT", `/api/conversations/${cid}/summary`, { summary }),
@@ -396,6 +403,8 @@ export const api = {
     return r.blob();
   },
   uploadStart: (data: string) => req<{ name: string }>("POST", "/api/images/upload", { data }),
+  poses: (w: number, h: number) => req<{ presets: PosePreset[]; reader: { ready: boolean; downloading: boolean; done_mb: number; total_mb: number; error: string } }>("GET", `/api/poses?w=${w}&h=${h}`),
+  readPose: (image: string) => req<{ people: PosePoint[][]; aspect: number; count: number }>("POST", "/api/poses/read", { image }),
   galleryAsStart: (id: string) => req<{ name: string }>("POST", `/api/images/${id}/as-start`),
   stopImageEngine: () => req("POST", "/api/images/stop-engine"),
   storage: () => req<StorageInfo>("GET", "/api/storage"),

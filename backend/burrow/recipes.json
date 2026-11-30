@@ -33,6 +33,22 @@
       "repo": "Comfy-Org/z_image_turbo",
       "path": "split_files/vae/ae.safetensors",
       "size_mb": 320
+    },
+    "openpose_noob": {
+      "kind": "controlnet",
+      "file": "noob_openpose.safetensors",
+      "label": "Pose guide for Illustrious / NoobAI (OpenPose ControlNet)",
+      "repo": "Laxhar/noob_openpose",
+      "path": "openpose_pre.safetensors",
+      "size_mb": 2387
+    },
+    "openpose_sdxl": {
+      "kind": "controlnet",
+      "file": "xinsir_openpose_sdxl.safetensors",
+      "label": "Pose guide for SDXL (OpenPose ControlNet)",
+      "repo": "xinsir/controlnet-openpose-sdxl-1.0",
+      "path": "diffusion_pytorch_model.safetensors",
+      "size_mb": 2387
     }
   },
   "families": {
