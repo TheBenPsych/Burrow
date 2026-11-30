@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.13] – 2026-11-30 · No extra strangers in the picture
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- **The people count comes from who's really in the picture.** Burrow now writes the count the image model knows
+  (`1girl, 1boy`, `2girls`, futanari counted as a girl) from each person's look. Before, the AI sometimes wrote
+  `2people`, which the model doesn't understand, so it added strangers.
+- **One person per side.** In a picture of two or three people, each person's side now says it holds one person
+  (`1girl` or `1boy`). Before, each side got the whole scene, so an uncensored scene could draw a whole couple on each
+  side.
+- **People who touch get more shared space.** In a hug, a kiss or sex, the two sides overlap much more, so the two
+  bodies can meet in the middle.
+- **One person alone is marked "solo".** A picture of one character with no count gets `1girl, solo` (or
+  `1boy, solo`), unless the picture has someone else in it.
+- The AI is told to write the count the Danbooru way and never `2people`.
+
+### Bug fixes
+- A look that had the quality tags in it (`masterpiece, best quality…`) no longer repeats them in the prompt.
+
 ## [0.7.12] – 2026-11-29 · Characters from a picture
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

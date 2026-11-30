@@ -197,3 +197,53 @@ def test_falls_back_to_one_prompt_if_the_engine_refuses(client, monkeypatch):
         "model_id": model["id"], "prompt": "2girls, beach", "character_ids": [a["id"], b["id"]]}).json()["id"])
     assert job["state"] == "done" and len(calls) == 2, job
     assert job["images"][0]["params"]["people_split"] == []
+
+
+def test_people_count_comes_from_who_is_in_it():
+    from burrow import images
+    assert images.gender_of("adult futanari woman, long black hair") == "girl"
+    assert images.gender_of("adult teenage boy, bob cut black hair") == "boy"
+    assert images.gender_of("adult, mature female, old woman, scar on cheek") == "girl"
+    assert images.gender_of("albedo (overlord), long black hair, white dress") == "girl"
+    assert images.gender_of("tall, red hair") == ""
+    assert images.count_tags(["girl", "boy"]) == "1girl, 1boy"
+    assert images.count_tags(["girl", "girl", ""]) == "2girls, 1other"
+
+
+def test_uncensored_pair_gets_a_real_count_and_one_person_per_part(client, monkeypatch):
+    from burrow import db, faces, families
+    model = next(m for m in client.get("/api/image-models").json() if "regions-janku" in m["files"][0])
+    yuna = client.post("/api/characters", json={"name": "Yuna", "look": "adult futanari woman, long black hair"}).json()
+    em = client.post("/api/characters", json={"name": "Em", "look": "adult, young man, bob cut black hair"}).json()
+    monkeypatch.setattr(faces, "touch_up_boxes", lambda *a, **k: [])
+    job = wait_job(client, client.post("/api/images/jobs", json={
+        "model_id": model["id"], "prompt": "2people, fully naked, having sex, bed, intimate", "style": "anime",
+        "width": 1216, "height": 832, "character_ids": [yuna["id"], em["id"]]}).json()["id"])
+    assert job["state"] == "done", job
+    prompt = db.get_image(job["images"][0]["id"])["prompt"]
+    assert "1girl, 1boy" in prompt and "2people" not in prompt
+    wf = last_workflow()
+    t = texts(wf)
+    assert any(x.count("1girl") == 1 and "futanari" in x and "1boy" not in x for x in t)  # Yuna's part: just her
+    assert any("1boy" in x and "bob cut" in x and "1girl" not in x for x in t)
+    # touching: the two parts overlap a lot more than side by side
+    piece = next(n for n in wf.values() if n["class_type"] == "MaskComposite" and n["inputs"]["x"] > 0)
+    assert piece["inputs"]["x"] < 1216 // 2 - 100
+    assert families.region_spans(2, 1216, close=True)[1][0] < families.region_spans(2, 1216)[1][0]
+
+
+def test_one_person_is_solo_unless_someone_else_is_in_it(client, monkeypatch):
+    from burrow import db, faces
+    model = next(m for m in client.get("/api/image-models").json() if "regions-janku" in m["files"][0])
+    ann = client.post("/api/characters", json={
+        "name": "Ann", "look": "masterpiece, best quality, adult, young woman, green eyes"}).json()
+    monkeypatch.setattr(faces, "touch_up_boxes", lambda *a, **k: [])
+
+    def draw(prompt):
+        job = wait_job(client, client.post("/api/images/jobs", json={
+            "model_id": model["id"], "prompt": prompt, "style": "anime", "character_ids": [ann["id"]]}).json()["id"])
+        return db.get_image(job["images"][0]["id"])["prompt"]
+    p = draw("nude, lying on bed")
+    assert "1girl, solo" in p and p.count("masterpiece") == 1  # the look's own quality tags aren't repeated
+    assert "solo" not in draw("having sex, bed")
+    assert "1girl" not in draw("2girls, beach").replace("2girls", "")

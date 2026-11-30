@@ -274,10 +274,10 @@ SCENE_WEIGHT = 0.5  # how much the shared scene still counts inside each person'
 REGION_DENOISE = 0.5  # how much of a person's part their own trained look redraws
 
 
-def region_spans(n: int, width: int) -> list[tuple[int, int]]:
+def region_spans(n: int, width: int, close: bool = False) -> list[tuple[int, int]]:
     """Side-by-side parts of the picture, one per person, left to right: [(x, width)] in pixels. Neighbours overlap a
-    little (with soft edges) so there's no seam down the middle."""
-    overlap = max(16, width // 24) // 8 * 8
+    little (with soft edges) so there's no seam down the middle; a lot when they touch (a hug, a kiss, sex)."""
+    overlap = max(16, width // (8 if close else 24)) // 8 * 8
     step = width / max(n, 1)
     spans = []
     for i in range(n):
@@ -311,7 +311,10 @@ def compose_prompt(style: str | None, prompt: str, negative: str, looks: list[st
         parts.append(st["prefix"])
     if people:
         parts.append(people)
+    prefix_tags = {t.strip().lower() for t in st["prefix"].split(",")} if st else set()
     for look in looks:
+        if prefix_tags:  # a look that carries the style's quality tags too would repeat them
+            look = ", ".join(t.strip() for t in look.split(",") if t.strip() and t.strip().lower() not in prefix_tags)
         look = look.strip().strip(",")
         if not look:
             continue
