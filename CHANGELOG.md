@@ -3,51 +3,52 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.7.15] – 2026-11-30 · Your own characters stay yours
+## [0.7.16] – 2026-11-30 · Your own characters stay yours
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
 
 ### Bug fixes
-- **Your own characters are no longer swapped for a famous one with the same name.** "Turn into a prompt" turned
-  Yuna into Yuna from Final Fantasy. A saved character's name never pulls in a known character now, and a bare
-  first name only counts as a known character when you name the series too ("Yuna from Final Fantasy X").
+- Your own characters are no longer swapped for a famous character with the same name.
 
-## [0.7.14] – 2026-11-30 · The right partner in the picture
-
-This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
-
-### Changes
-- **Feminine boys are drawn as feminine boys.** When a boy's look is girly (frills, blouse, curvy, bob cut and
-  similar), Burrow adds Danbooru's tag for it, `otoko no ko`. Plain `1boy` in an uncensored scene drew a big
-  masculine man instead.
-- **Names are left out of the picture prompt.** Words like `yuna, em` mean nothing to the image model and could pull
-  in someone else. Each person is drawn from their look instead.
-
-### Bug fixes
-- A look written with a weight, like `(adult teenage boy:1.3)`, was read as "unknown person", so the picture asked for
-  `1other` instead of `1boy`. It's read correctly now.
-- `1girl 1boy` written with a space (as the AI sometimes does) is now understood as two counts.
-- Counts typed in the people box (like `2people`) no longer add a second, clashing count.
-
-## [0.7.13] – 2026-11-30 · No extra strangers in the picture
+## [0.7.15] – 2026-11-30 · Steadier group pictures
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
 
 ### Changes
-- **The people count comes from who's really in the picture.** Burrow now writes the count the image model knows
-  (`1girl, 1boy`, `2girls`, futanari counted as a girl) from each person's look. Before, the AI sometimes wrote
-  `2people`, which the model doesn't understand, so it added strangers.
-- **One person per side.** In a picture of two or three people, each person's side now says it holds one person
-  (`1girl` or `1boy`). Before, each side got the whole scene, so an uncensored scene could draw a whole couple on each
-  side.
-- **People who touch get more shared space.** In a hug, a kiss or sex, the two sides overlap much more, so the two
-  bodies can meet in the middle.
-- **One person alone is marked "solo".** A picture of one character with no count gets `1girl, solo` (or
-  `1boy, solo`), unless the picture has someone else in it.
-- The AI is told to write the count the Danbooru way and never `2people`.
+- **Two people switch the picture to Wide.** On the Images page, picking a two-person button under "Who's in it"
+  (or a second character) changes a tall or square picture to the Wide size.
+- **Portrait words stay out of group scenes.** Words in a look that describe the portrait and not the person
+  (standing, a room, the lighting) are left out when that character is drawn with others, so they don't fight the
+  scene.
+- **Age words match the style.** In adults-only styles, age words that clash with the style are replaced with
+  "young adult", so a character's age and face stop drifting between pictures.
+- Pictures of four or more people (or with the split switched off) also get a people count the image model knows.
+- The update notes for the last few versions were shortened to plain headlines.
+
+## [0.7.14] – 2026-11-30 · Better pictures of certain character types
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- Updated how the image generator describes certain character types, so they match their saved look.
+- Character names are left out of the picture prompt. Each person is drawn from their look.
 
 ### Bug fixes
-- A look that had the quality tags in it (`masterpiece, best quality…`) no longer repeats them in the prompt.
+- A look written with a weight in brackets is now read correctly.
+- People counts written without a comma, or typed in the people box, are now understood.
+
+## [0.7.13] – 2026-11-30 · No extra people in the picture
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- The people count now comes from who's really in the picture, so the image model stops adding extra people.
+- In a picture of two or three people, each side holds exactly one person.
+- People who are close together get more shared space in the picture.
+- A picture of one character alone is marked as one person.
+
+### Bug fixes
+- A look that had the quality tags in it no longer repeats them in the prompt.
 
 ## [0.7.12] – 2026-11-29 · Characters from a picture
 
@@ -78,7 +79,7 @@ This update takes about 2 to 4 minutes. Your chats, pictures, characters and tra
 - **Each person gets their own side of the picture.** With two or three people in one picture, Burrow now draws
   each person in their own part, left to right in the order they're named. Each part gets only that person's look,
   and a trained look (LoRA) is only used on its own person. Before, everyone's tags went into one list and a trained
-  look changed the whole picture, so Maren's scar and wrinkles showed up on Albedo's face. Works with SDXL models
+  look changed the whole picture, so one person's features showed up on the other. Works with SDXL models
   (Illustrious, Pony, NoobAI, JANKU) and SD 1.5, in chats and on the Images page when you pick two or three
   characters. You can turn it off in Settings → Pictures in chat.
 - **Faces are touched up one person at a time.** In a picture of two or three people, every face that isn't a
@@ -163,7 +164,7 @@ This update takes about 2 to 4 minutes. Your chats, pictures, characters and tra
 
 ### Changes
 - **Asking for other clothes now works with known characters.** A character tag pulls in their usual outfit so
-  strongly that "nude" or "red dress" was mostly ignored. Now the clothes you ask for go first and a little stronger,
+  strongly that other clothes were mostly ignored. Now the clothes you ask for go first and a little stronger,
   the usual outfit is left out of the look, and its pieces go into "Things to avoid" for that picture (only when
   you asked for other clothes; otherwise "Things to avoid" stays exactly as you left it). The adults-only words stay.
 
@@ -241,8 +242,7 @@ pictures, characters and trained looks are kept.
   With it on, about two in three practice pictures show the character in other clothes (a dress, a hoodie, a coat,
   a kimono…), so the trained look holds the face and body, and later pictures can change the outfit without the
   usual one creeping back in.
-- **Uncensored** (a second tick, off by default). Some of those practice pictures show the character in underwear,
-  a towel or nothing, so nude scenes keep the same body. Leave it off for everyday characters. The adults-only
+- **Uncensored** (a second tick, off by default) widens the practice pictures for uncensored use. The adults-only
   safety words stay on.
 
 ### Changes

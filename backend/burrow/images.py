@@ -92,6 +92,10 @@ def count_tags(genders: list[str]) -> str:
     return ", ".join(parts)
 
 
+PORTRAIT_TAGS = {"standing", "sitting", "bedroom", "indoors", "outdoors", "soft lighting", "simple background",
+                 "white background", "looking at viewer", "portrait", "upper body", "full body", "cowboy shot", "solo"}
+
+
 def _norm_tag(t: str) -> str:
     """A tag without weights or brackets, for comparing ("(red scarf:1.1)" == "red scarf")."""
     return re.sub(r"\s+", " ", re.sub(r"[()\\]|:[\d.]+", "", t)).strip().lower()
@@ -468,7 +472,10 @@ class ImageJobs:
                 if trimmed != look:
                     person["dropped"] = [t for t in training.split_look(look)[1].split(",") if t.strip()]
                 look = trimmed
-            person["look"] = look
+            # where and how they stood in their portrait ("standing, bedroom") isn't part of the person: in a
+            # scene with others it fights the scene's own place and pose
+            person["look"] = ", ".join(t.strip() for t in look.split(",")
+                                       if t.strip() and _norm_tag(t) not in PORTRAIT_TAGS)
             out.append(person)
         return out
 
@@ -558,6 +565,16 @@ class ImageJobs:
                     # a trained look is called up by its trigger word, next to the appearance tags it was trained with
                     looks.append(training.with_trigger(look, own["trigger"]) if own and own["id"] in lora_ids else look)
         count = p.get("people", "")
+        if tagged:  # one prompt for everyone (four or more people, or the split is off): still a count the model knows
+            user_prompt, count = split_counts(user_prompt), split_counts(count)
+            tags_ = [t.strip() for t in user_prompt.split(",") if t.strip()]
+            bad = [t for t in tags_ if COUNT_RE.match(t) and not VALID_COUNT_RE.match(t)]
+            count = ", ".join(t.strip() for t in count.split(",") if t.strip() and (
+                not COUNT_RE.match(t.strip()) or VALID_COUNT_RE.match(t.strip())))
+            if bad:
+                user_prompt = ", ".join(t for t in tags_ if t not in bad)
+            if len(looks) >= 2 and not count and not any(VALID_COUNT_RE.match(t) for t in tags_):
+                count = count_tags([gender_of(lk) for lk in looks])
         if tagged and len(looks) == 1 and not count and not any(
                 COUNT_RE.match(t.strip()) for t in user_prompt.split(",") if t.strip()):
             # one person and no people count: say so ("1girl, solo"), or the model may add strangers,
