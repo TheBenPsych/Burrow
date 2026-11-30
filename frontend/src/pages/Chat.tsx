@@ -236,7 +236,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       else if (ev.type === "user") setConv((x) => x && { ...x, messages: [...(x.messages || []), ev.message] });
       else if (ev.type === "content") setLive((l) => l && { ...l, content: l.content + ev.text, thinkEnd: l.thinkStart && !l.thinkEnd ? Date.now() : l.thinkEnd });
       else if (ev.type === "reasoning") setLive((l) => l && { ...l, reasoning: l.reasoning + ev.text, thinkStart: l.thinkStart ?? Date.now() });
-      else if (ev.type === "step") setLive((l) => l && { ...l, steps: [...l.steps.filter((x) => x.id !== ev.id), { id: ev.id, text: ev.text, state: ev.state }] });
+      else if (ev.type === "step") setLive((l) => l && { ...l, steps: [...l.steps.filter((x) => x.id !== ev.id), { id: ev.id, text: ev.text, state: ev.state }],
+        // Burrow cut the thinking short: stop the "Thinking… Ns" timer there.
+        thinkEnd: ev.id === "thinklong" && l.thinkStart && !l.thinkEnd ? Date.now() : l.thinkEnd });
       else if (ev.type === "pictures") refreshPics();
       else if (ev.type === "error") setError(ev.detail);
     });
@@ -453,10 +455,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const thinkSecs = live?.thinkStart ? Math.max(1, Math.round(((live.thinkEnd ?? Date.now()) - live.thinkStart) / 1000)) : 0;
   const liveSteps: Step[] = live ? [
     ...live.steps,
-    ...(live.reasoning ? [{ id: "think", text: live.thinkEnd ? `Thought for ${thinkSecs}s` : `Thinking… ${thinkSecs}s`, state: (live.thinkEnd ? "done" : "active") as Step["state"] }] : []),
     ...(live.content ? [{ id: "write", text: contId ? "Continuing the reply" : "Writing the reply", state: "active" as const }] : []),
   ] : [];
-  if (live && liveSteps.length === 0) liveSteps.push({ id: "wait", text: "Reading the conversation", state: "active" });
+  // The thinking timer lives in the reply bubble, so only fall back to "Reading the conversation" before anything streams.
+  if (live && liveSteps.length === 0 && !live.reasoning) liveSteps.push({ id: "wait", text: "Reading the conversation", state: "active" });
 
   return (
     <>
@@ -513,7 +515,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 )}
               </div>
             ))}
-            {live && (
+            {live && liveSteps.length > 0 && (
               <div className="steps" role="status" aria-live="polite">
                 {liveSteps.map((st) => (
                   <div key={st.id} className={"step " + st.state}>
@@ -586,7 +588,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <button className="icon-btn" onClick={() => setThinkNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
           )}
           <Composer value={text} onChange={setText} onSend={send} onStop={stopReply} streaming={streaming || orphan}
-            placeholder={ready ? (character ? `Message ${character.name}…` : "Reply…") : "Load a chat model to start (top right)"}
+            placeholder={!ready ? "Load a chat model to start (top right)"
+              : members.length >= 2 ? (nextSpeaker ? `Message ${members.find((c) => c.id === nextSpeaker)?.name ?? "the group"}…`
+                : `Message the group (${members.map((c) => c.name).join(", ")})…`)
+              : character ? `Message ${character.name}…` : "Reply…"}
             left={<>
               <button className={"pill" + (think ? " on" : "")} onClick={toggleThink} aria-pressed={think}
                 title={think ? "Think first: ON. The AI plans before it writes (slower, more careful). Click to turn off."

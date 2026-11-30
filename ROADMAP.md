@@ -58,6 +58,7 @@ Chosen after researching how people make consistent AI comics (Civitai workflows
 - Setting `people_two_pass` (on). Off = the older one-drawing way with left/right parts.
 - v0.7.24: setting `quick_test` (Images page): one drawing, no repaint or touch-up, for fast checks.
 - v0.7.25: a person whose hair tags the tagger doesn't see is repainted at `STRONG_DENOISE` 0.68; automatic text and censor words to avoid (text only when no manga/comic/panel words).
+- v0.7.27: one thinking timer (in the reply bubble only; stops on "thinklong"); group-aware message box placeholder.
 - v0.7.26: speech bubble lettering (`lettering.py`): comic/manga/bubble prompts get `blank speech bubble` (setting `blank_bubbles`); "Add words" finds bubbles on the CPU, wipes scribbles and fits words in Comic Neue / Bangers; saved as a new picture (`lettered_from`, `letters`). Later: the chat model could suggest each bubble's line from the story.
 Later: try the Anima model (2B, tags + sentences, said to keep people apart better) as a second picture model.
 

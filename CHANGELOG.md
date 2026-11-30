@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.27] – 2026-11-30 · One thinking timer
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Changes
+- In group chats, the message box now says who you're writing to: the whole group, or the person you picked under
+  "Who answers".
+
+### Bug fixes
+- Only one "Thinking…" timer shows while the AI thinks (it was showing twice).
+- When the thinking runs long and Burrow moves on to writing, the timer now stops instead of counting up.
+
 ## [0.7.26] – 2026-11-30 · Words in speech bubbles
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
