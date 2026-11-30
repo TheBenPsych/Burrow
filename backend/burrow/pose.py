@@ -133,12 +133,11 @@ def _facing(w: int, h: int) -> list[Person]:
 
 
 def _hug(w: int, h: int) -> list[Person]:
+    """Chest to chest, seen from the side: each one's arms go around the other's back, heads beside each other."""
     a, b = 0.44, 0.56
-    ra, rb = _at(a, b, 1.25, w, h)[0], _at(b, a, 1.22, w, h)[0]
-    return [figure(a, 0.08, 1.25, w, h, 0.75, {3: (0.0, 0.27), 4: (ra + 0.02, 0.27), 6: (0.10, 0.31),
-                                                 7: (ra + 0.06, 0.36)}),
-            figure(b, 0.10, 1.22, w, h, -0.75, {3: (-0.10, 0.31), 4: (rb - 0.06, 0.36), 6: (0.0, 0.27),
-                                                  7: (rb - 0.02, 0.27)})]
+    return [figure(a, 0.08, 1.25, w, h, 0.7, {3: (-0.03, 0.32), 4: (0.08, 0.37), 6: (0.11, 0.30), 7: (0.19, 0.31)}),
+            figure(b, 0.10, 1.22, w, h, -0.7, {3: (-0.11, 0.26), 4: (-0.19, 0.24), 6: (0.03, 0.30),
+                                                7: (-0.08, 0.33)})]
 
 
 def _behind(w: int, h: int) -> list[Person]:
@@ -176,15 +175,15 @@ def _huddle3(w: int, h: int) -> list[Person]:
 
 
 PRESETS: dict[str, dict[str, Any]] = {
-    "side": {"label": "Side by side", "people": 2, "layout": "side", "make": _side},
-    "close": {"label": "Close together", "people": 2, "layout": "side", "make": _close},
-    "facing": {"label": "Facing each other", "people": 2, "layout": "side", "make": _facing},
-    "hug": {"label": "Hugging", "people": 2, "layout": "side", "make": _hug},
-    "behind": {"label": "One behind the other", "people": 2, "layout": "front_back", "make": _behind},
-    "sitting": {"label": "Sitting together", "people": 2, "layout": "side", "make": _sitting},
-    "walking": {"label": "Walking hand in hand", "people": 2, "layout": "side", "make": _walking},
-    "row3": {"label": "Three in a row", "people": 3, "layout": "side", "make": _row3},
-    "huddle3": {"label": "Arms around each other", "people": 3, "layout": "side", "make": _huddle3},
+    "side": {"tags": "standing side by side", "label": "Side by side", "people": 2, "layout": "side", "make": _side},
+    "close": {"tags": "standing, arm around waist", "label": "Close together", "people": 2, "layout": "side", "make": _close},
+    "facing": {"tags": "facing another, looking at another, holding hands", "label": "Facing each other", "people": 2, "layout": "side", "make": _facing},
+    "hug": {"tags": "hug, hugging, arms around each other, face-to-face", "label": "Hugging", "people": 2, "layout": "side", "make": _hug},
+    "behind": {"tags": "hug from behind, arms around waist", "label": "One behind the other", "people": 2, "layout": "front_back", "make": _behind},
+    "sitting": {"tags": "sitting, side-by-side", "label": "Sitting together", "people": 2, "layout": "side", "make": _sitting},
+    "walking": {"tags": "walking, holding hands", "label": "Walking hand in hand", "people": 2, "layout": "side", "make": _walking},
+    "row3": {"tags": "standing, side-by-side", "label": "Three in a row", "people": 3, "layout": "side", "make": _row3},
+    "huddle3": {"tags": "arm around shoulder, side-by-side", "label": "Arms around each other", "people": 3, "layout": "side", "make": _huddle3},
 }
 
 

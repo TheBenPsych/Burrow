@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.7.21] – 2026-11-30 · Nobody left out
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Additions
+- **Draws again when someone is missing.** After a picture of two or three people, Burrow counts the people it
+  really drew. If someone is missing or cut off, it draws again by itself (up to two more tries) and keeps the
+  first picture with everybody in it. On by default (Settings → Pictures in chat).
+
+### Changes
+- A ready-made pose now also adds its own words to the description (Hugging adds "hug, arms around each other"), so
+  the picture shows the action and not just two bodies standing close.
+- The Hugging pose was redrawn with the arms wrapped around each other.
+
 ## [0.7.20] – 2026-11-30 · Everyone stays in the picture
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
