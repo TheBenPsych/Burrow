@@ -121,6 +121,9 @@ export function PoseGuide({ p, setP, count }: { p: ImageParams; setP: (p: ImageP
           <button className="btn small ghost" style={{ marginTop: 4 }} onClick={() => choose(null)}><IconX /> Turn off</button>
         </>
       )}
+      {!pick && count >= 2 && <div className="hint" style={{ marginTop: 6 }}>Tip: with two or more people, a pose is what keeps
+        everyone in the picture. For a pose that isn't listed, press <strong>From a picture</strong> and add any picture
+        with that pose: only the pose is copied, not the people.</div>}
       {err && <ErrorNote style={{ marginTop: 6 }}>{err}</ErrorNote>}
     </div>
   );
