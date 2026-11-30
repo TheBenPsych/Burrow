@@ -115,3 +115,65 @@ def test_chat_picture_shows_the_lettered_one(client):
     assert pictures.get(pic["id"])["image_ids"] == [copy["id"], im["id"]]  # the original stays as a choice
     again = client.post(f"/api/images/{copy['id']}/letter", json={"letters": [{"x": 250, "y": 220, "text": "Yo!"}]}).json()
     assert pictures.get(pic["id"])["image_ids"] == [again["id"], im["id"]]
+
+
+def test_bubble_touching_a_gutter_and_white_shirt():
+    """A bubble whose soft outline has a gap onto a white panel gutter that leads to a big white area: the click
+    still finds the bubble instead of drawing a new one (Ben's first try, v0.7.26)."""
+    from burrow import lettering
+    img = np.full((900, 700, 3), 110, np.uint8)
+    img[:, 330:336] = 255  # white gutter between two panels
+    img[600:, 336:] = 250  # a big white shirt in the right panel
+    cv2.ellipse(img, (120, 200), (60, 150), 0, 0, 360, (255, 255, 255), -1)  # tall narrow bubble
+    cv2.ellipse(img, (120, 200), (60, 150), 0, 0, 360, (170, 170, 170), 3)
+    img = cv2.GaussianBlur(img, (3, 3), 0)
+    img[195:205, 178:330] = 255  # its outline is open on the right, onto the gutter
+    mask, drawn = lettering.bubble_at(img, 120, 200)
+    assert not drawn
+    ys, xs = np.nonzero(mask)
+    assert xs.max() < 200 and 40 < xs.min() < 80 and ys.min() > 30 and ys.max() < 370
+    f = lettering.fit(mask, "testing the chat")
+    assert f and all(mask[t + f["line_h"] // 2, m] for _, m, t in f["lines"])
+    # clicking the white shirt is not a bubble: Burrow draws a new one there instead of wiping the shirt
+    _, drawn = lettering.bubble_at(img, 520, 750)
+    assert drawn
+
+
+def test_shaded_white_shirt_is_not_a_bubble():
+    """A white shirt with an outline and soft shading is not wiped when clicked (Ben, v0.7.26)."""
+    from burrow import lettering
+    img = np.full((900, 700, 3), 110, np.uint8)
+    shirt = np.zeros((900, 700), np.uint8)
+    cv2.ellipse(shirt, (350, 450), (160, 120), 0, 0, 360, 255, -1)
+    shade = np.tile(np.linspace(255, 205, 700).astype(np.uint8), (900, 1))  # lit on one side
+    img[shirt > 0] = np.stack([shade] * 3, -1)[shirt > 0]
+    cv2.ellipse(img, (350, 450), (160, 120), 0, 0, 360, (30, 30, 30), 3)
+    _, drawn = lettering.bubble_at(img, 300, 450)
+    assert drawn
+
+
+def test_soft_scribbles_and_noise_still_a_bubble():
+    """A drawn bubble is a little blurry and noisy, with soft scribbles in it: still found, still used."""
+    from burrow import lettering
+    rng = np.random.default_rng(2)
+    img = np.full((900, 700, 3), 120, np.uint8)
+    cv2.ellipse(img, (350, 300), (180, 110), 0, 0, 360, (252, 252, 252), -1)
+    cv2.ellipse(img, (350, 300), (180, 110), 0, 0, 360, (40, 40, 40), 3, cv2.LINE_AA)
+    cv2.putText(img, "blah wrrd", (230, 310), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (20, 20, 20), 3, cv2.LINE_AA)
+    img = cv2.GaussianBlur(img, (5, 5), 0)
+    img = np.clip(img.astype(int) + rng.integers(-3, 4, img.shape), 0, 255).astype(np.uint8)
+    mask, drawn = lettering.bubble_at(img, 350, 300)
+    assert not drawn and mask[300, 200] and not mask[300, 100]
+    assert lettering._is_bubble(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), mask, float(mask.sum() / 255), 900 * 700)
+
+
+def test_bubble_cut_off_by_the_edge():
+    """Manga bubbles are often cut off by the picture's edge: still a bubble."""
+    from burrow import lettering
+    img = np.full((900, 700, 3), 120, np.uint8)
+    cv2.ellipse(img, (30, 250), (90, 160), 0, 0, 360, (255, 255, 255), -1)
+    cv2.ellipse(img, (30, 250), (90, 160), 0, 0, 360, (20, 20, 20), 3)
+    mask, drawn = lettering.bubble_at(img, 40, 250)
+    assert not drawn and mask[250, 2] and mask[250, 100]
+    found = lettering.find_bubbles_in(img)
+    assert len(found) == 1
