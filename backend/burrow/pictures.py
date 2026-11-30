@@ -36,8 +36,9 @@ TAG_RE = re.compile(r"<picture\b([^>]*)>([\s\S]*?)</picture\s*>", re.I)
 SKIP_RE = re.compile(r"<artifact\b[\s\S]*?(?:</artifact\s*>|$)", re.I)
 ATTR_RE = re.compile(r'([a-zA-Z_]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))')
 
-GUIDE_TAGS = ("comma-separated Danbooru-style tags, most important first, about 15 to 35: people count (1girl, 1boy, "
-              "2girls...), appearance, clothing, pose and action, expression, setting, lighting, camera angle. No "
+GUIDE_TAGS = ("comma-separated Danbooru-style tags, most important first, about 15 to 35: people count as Danbooru "
+              "writes it (1girl, 1boy, 2girls, 1girl 1boy, solo; never \"2people\" or \"two people\"), appearance, "
+              "clothing, pose and action, expression, setting, lighting, camera angle. No "
               "quality tags (Burrow adds them), no sentences")
 KNOWN_TAGS = """
 - A character from an existing anime, manga or game (the user names them, like "Albedo from Overlord"): the image

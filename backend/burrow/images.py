@@ -20,6 +20,41 @@ MAX_PEOPLE = 3  # people who each get their own part of a picture
 COUNT_RE = re.compile(r"^(\d+\+?\s*(girls?|boys?|others?|people)|solo|multiple (girls|boys)|group)$", re.I)
 
 
+GIRL_RE = re.compile(r"\b(futanari|futa|\d*girls?|woman|women|female|lady|wife|mother|mom|queen|princess|"
+                     r"maid|nun|witch|goddess|sister|daughter|her)\b", re.I)
+BOY_RE = re.compile(r"\b(\d*boys?|man|men|male|husband|father|dad|king|prince|bishounen|brother|son|him)\b", re.I)
+GIRLISH_RE = re.compile(r"\b(dress|skirt|breasts?|bikini|bra|lipstick|ponytail|twintails)\b", re.I)
+VALID_COUNT_RE = re.compile(r"^(\d(girls?|boys?|others?)|solo|multiple (girls|boys)|futanari)$", re.I)
+# tags that mean someone else is in the picture with them, so a picture of one named person isn't "solo"
+PARTNER_RE = re.compile(r"\b(sex|kiss\w*|hug\w*|embrac\w*|cuddl\w*|couple|partner|holding hands|making out|"
+                        r"with (him|her|them|a man|a woman|another)|1boy|1girl|penis|paizuri|fellatio|"
+                        r"handjob|cunnilingus|riding|straddling|lap pillow|other)\b", re.I)
+# close-up contact: two people overlap a lot, so their parts of the picture overlap more too
+CLOSE_RE = re.compile(r"\b(sex|kiss\w*|hug\w*|embrac\w*|cuddl\w*|straddl\w*|making out|on top|lap|"
+                      r"intimate|holding each other|missionary|cowgirl position|doggystyle)\b", re.I)
+
+
+def gender_of(look: str) -> str:
+    """"girl", "boy" or "" from a person's appearance tags (futanari counts as girl, the way Danbooru tags it)."""
+    lk = re.sub(r"\([^)]*\)", " ", look or "")  # "albedo (overlord)": the series in brackets says nothing
+    g, b = GIRL_RE.search(lk), BOY_RE.search(lk)
+    if g and (not b or g.start() < b.start()):
+        return "girl"
+    if b:
+        return "boy"
+    return "girl" if GIRLISH_RE.search(lk) else ""
+
+
+def count_tags(genders: list[str]) -> str:
+    """Danbooru people-count tags for a list of genders: ["girl", "boy"] -> "1girl, 1boy"."""
+    parts = []
+    for g, word in (("girl", "girl"), ("boy", "boy"), ("", "other")):
+        n = genders.count(g)
+        if n:
+            parts.append(f"{n}{word}" + ("s" if n > 1 else ""))
+    return ", ".join(parts)
+
+
 def _norm_tag(t: str) -> str:
     """A tag without weights or brackets, for comparing ("(red scarf:1.1)" == "red scarf")."""
     return re.sub(r"\s+", " ", re.sub(r"[()\\]|:[\d.]+", "", t)).strip().lower()
@@ -426,11 +461,18 @@ class ImageJobs:
             scene = ", ".join(t.strip() for t in user_prompt.split(",")
                               if t.strip() and _norm_tag(t) not in looks_tags)  # each look goes in its own part only
             scene_no_count = ", ".join(t.strip() for t in scene.split(",") if t.strip() and not COUNT_RE.match(t.strip()))
+            # the people count comes from who is really in it ("1girl, 1boy"), not the AI's guess: a made-up count
+            # like "2people" means nothing to the image model, and it fills the gap with extra strangers
+            genders = [gender_of(person["look"]) for person in people]
+            said = [t.strip() for t in scene.split(",") if t.strip() and COUNT_RE.match(t.strip())]
+            if all(genders) or not all(VALID_COUNT_RE.match(t) for t in said) or not said:
+                scene = ", ".join(x for x in (count_tags(genders), scene_no_count) if x)
             prompt, negative = families.compose_prompt(p.get("style"), scene, user_negative, [], p.get("people", ""),
                                                        bool(p.get("tamer")))
-            spans = families.region_spans(len(people), plan["width"])
+            close = bool(CLOSE_RE.search(f"{scene} {' '.join(person['extra'] for person in people)}"))
+            spans = families.region_spans(len(people), plan["width"], close)
             regions = []
-            for person, (x, w) in zip(people, spans):
+            for person, gender, (x, w) in zip(people, genders, spans):
                 mine = [lo for lo in plan["loras"] if owners.get(lo.get("id"), 0) == 1 and lo.get("id") in person["lora_ids"]]
                 look = person["look"]
                 if person["trigger"] and any(lo.get("id") for lo in mine):
@@ -438,8 +480,9 @@ class ImageJobs:
                 extra = person["extra"]
                 if extra:  # asked-for clothes in their own words win over their usual outfit
                     extra, _ = known.change_wins(extra, person["dropped"], bool(known.in_tags(look)))
+                # one person in this part ("1girl"), so a "having sex" scene doesn't draw a whole couple in each half
                 text, _ = families.compose_prompt(p.get("style"), ", ".join(x for x in (extra, scene_no_count) if x),
-                                                  "", [look] if look else [], "", False, weight)
+                                                  "", [look] if look else [], count_tags([gender]), False, weight)
                 regions.append({"name": person["name"], "prompt": known.escape(text), "x": x, "w": w,
                                 "loras": [{"file": lo["file"], "strength": lo["strength"]} for lo in mine]})
             return known.escape(prompt), negative, regions, shared
@@ -468,6 +511,13 @@ class ImageJobs:
                         dropped += [t for t in training.split_look(ch["look"])[1].split(",") if t.strip()]
                     # a trained look is called up by its trigger word, next to the appearance tags it was trained with
                     looks.append(training.with_trigger(look, own["trigger"]) if own and own["id"] in lora_ids else look)
+        count = p.get("people", "")
+        if tagged and len(looks) == 1 and not count and not any(
+                COUNT_RE.match(t.strip()) for t in user_prompt.split(",") if t.strip()):
+            # one person and no people count: say so ("1girl, solo"), or the model may add strangers,
+            # especially in uncensored pictures. Not "solo" when the picture has someone else in it.
+            mine = count_tags([gender_of(looks[0])])
+            count = mine if PARTNER_RE.search(user_prompt) else f"{mine}, solo"
         if tagged:
             # asked for other clothes (or none): they win over the usual outfit of a saved or known character
             has_known = bool(known.in_tags(user_prompt) or any(known.in_tags(lk) for lk in looks))
@@ -477,7 +527,7 @@ class ImageJobs:
             if avoid:
                 user_negative = ", ".join([user_negative.strip().strip(","), *avoid]).strip(", ")
         prompt, negative = families.compose_prompt(p.get("style"), user_prompt, user_negative, looks,
-                                                   p.get("people", ""), bool(p.get("tamer")), weight)
+                                                   count, bool(p.get("tamer")), weight)
         if tagged:  # "albedo (overlord)" keeps its brackets instead of becoming a weight
             prompt = known.escape(prompt)
         return prompt, negative, [], plan["loras"]
