@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Character, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
+import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
 import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
-import { IconChat, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPin, IconPlus, IconTrash, IconUpload } from "../components/icons";
+import { IconChat, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPin, IconPlus, IconTrash, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphPicker, GlyphSvg, PROJECT_ICONS, glyphFor } from "../components/glyphs";
 import { ModelPicker } from "../components/ModelPicker";
@@ -274,6 +274,8 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               ))}
             </div>
 
+            <ProjectCode projectId={p.id} go={go} />
+
             <div className={"card mem " + (sharePct > 40 ? "bad" : sharePct > 25 ? "warn" : "")}>
               <h2>Memory use</h2>
               <div className="meter"><div className="ours" style={{ width: `${Math.min(sharePct, 100)}%` }} /></div>
@@ -329,5 +331,36 @@ function EditHead({ p, onClose, onSave }: { p: Project; onClose: () => void; onS
       <div className="row"><button className="btn primary" onClick={() => onSave({ name, icon, description })}>Save</button>
         <button className="btn ghost" onClick={onClose}>Cancel</button></div>
     </Modal>
+  );
+}
+
+
+/** Code projects that grew out of this project's chats ("Build this in Code"), plus a way to start one here. */
+function ProjectCode({ projectId, go }: { projectId: string; go: (page: string, id?: string) => void }) {
+  const [list, setList] = useState<CodeProject[]>([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.codeProjects(projectId).then(setList).catch(() => {}); }, [projectId]);
+  const start = async () => {
+    if (!text.trim()) return;
+    setBusy(true); setErr("");
+    try { const r = await api.codeStart(text.trim(), false, projectId); go("code", r.project.id); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card">
+      <h2>Code</h2>
+      <p className="hint">Build something for this project with the coding helper: press the <strong>&lt;/&gt;</strong> button under
+        any reply in its chats, or describe it here.</p>
+      {list.map((c) => <button key={c.id} className="btn small ghost" style={{ display: "flex", width: "100%" }}
+        onClick={() => go("code", c.id)}><IconCode className="ico" /> {c.name}</button>)}
+      <div className="row" style={{ marginTop: 8 }}>
+        <input className="grow" type="text" value={text} placeholder="What should it make?" onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && start()} />
+        <button className="btn small" disabled={busy || !text.trim()} onClick={start}>Talk it through</button>
+      </div>
+      {err && <ErrorNote style={{ marginTop: 8 }}>{err}</ErrorNote>}
+    </div>
   );
 }

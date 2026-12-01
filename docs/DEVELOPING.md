@@ -55,6 +55,8 @@ backend/burrow/      FastAPI app (Python 3.12)
   coder.py           Stage 8 coding helper: code projects (/data/code/<id>, metadata in /data/code-meta), tasks
                      (event list + the model's messages), the tool-calling agent loop with approvals and caps, starters,
                      ZIP in/out, HTML preview inlining, /api/code/*. llm.complete_tools streams tool calls
+  websearch.py       v0.10.1 web: the private SearXNG container (burrow-search), search(), read() (public addresses
+                     only), and research() for chats with the Web switch on
   sandbox.py         the sandbox: builds burrow-sandbox:1 on request, runs each command in a fresh locked-down
                      container (container_spec) that only mounts the project's sub-folder of the data volume
   autoupdate.py      Stage 7: bundled change list (/api/changelog), the browser's time zone, opt-in night-time installs

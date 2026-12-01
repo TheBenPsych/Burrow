@@ -13,13 +13,14 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconCopy, IconDownload, IconEdit, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconCode, IconCopy, IconDownload, IconEdit, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Lettering } from "../components/Lettering";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { Markdown } from "../components/Markdown";
 import { ModelPicker } from "../components/ModelPicker";
 import { ErrorNote } from "../components/CopyForClaude";
+import { WebPill } from "./Code";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
 type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
@@ -50,7 +51,8 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [picInfo, setPicInfo] = useState<{ on: boolean; model: { id: string; name: string } | null } | null>(null);
-  const [picsOn, setPicsOn] = useState<boolean | null>(null);  // null = not touched: the chat starts with the default
+  const [picsOn, setPicsOn] = useState<boolean | null>(null);
+  const [webOn, setWebOn] = useState(false);  // null = not touched: the chat starts with the default
   const [picNote, setPicNote] = useState(false);
   const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
@@ -68,8 +70,10 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
       if (group && !crew) { setError("Pick at least two characters for a group scene (or press Group again for one)."); return; }
       let c = await api.createConversation(crew ? crew[0] : pick);
       if (crew) c = await api.setGroup(c.id, crew);
-      if (picsOn !== null && picInfo && picsOn !== picInfo.on) {
-        await api.patchConversation(c.id, { settings: { ...c.settings, pictures: picsOn } });
+      if ((picsOn !== null && picInfo && picsOn !== picInfo.on) || webOn) {
+        const extra: Record<string, unknown> = webOn ? { web: true } : {};
+        if (picsOn !== null && picInfo && picsOn !== picInfo.on) extra.pictures = picsOn;
+        c = { ...c, ...(await api.patchConversation(c.id, { settings: { ...c.settings, ...extra } })) };
       }
       pendingFirst.set(c.id, t);
       onConvsChanged();
@@ -95,6 +99,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                 title="Group scene: pick two or more characters below. They take turns answering, each in their own voice."
                 onClick={() => setGroup(group ? null : (pick ? [pick] : []))}>
                 <IconUsers className="ico" /> {group?.length ? `Group (${group.length})` : "Group"}</button>}
+              <WebPill on={webOn} onToggle={() => setWebOn(!webOn)} />
               <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
             </>}
             placeholder={!ready ? "Load a chat model to start (top right)"
@@ -371,6 +376,18 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setConv({ ...conv, pinned: c.pinned }); onConvsChanged();
   };
 
+  const webOn = conv?.settings?.web === true;
+  const toggleWeb = async () => {
+    if (!conv) return;
+    const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, web: !webOn } });
+    setConv({ ...conv, ...c, messages: conv.messages });
+  };
+  const buildInCode = async (m: Message) => {
+    if (!conv) return;
+    try { const r = await api.codeFromChat(conv.id, m.id); go("code", r.project.id); }
+    catch (e) { setError((e as Error).message); }
+  };
+
   const toggleThink = async () => {
     if (!conv) return;
     const on = !think;
@@ -508,7 +525,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   onDelete={streaming ? undefined : () => deleteFrom(m)}
                   pictures={pics?.items.filter((p) => p.message_id === m.id)}
                   picHandlers={{ ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) }}
-                  onDraw={m.role === "assistant" && !streaming ? () => drawThis(m) : undefined} />
+                  onDraw={m.role === "assistant" && !streaming ? () => drawThis(m) : undefined}
+                  onCode={m.role === "assistant" && !streaming ? () => buildInCode(m) : undefined} />
                 {conv.summary_upto === m.id && conv.summary && (
                   <div className="fold-line" title="The AI now reads a summary of everything above instead of the full text">
                     <span>Everything above is summarized for the AI</span></div>
@@ -602,6 +620,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   : picturesOn ? `Pictures: ON. The AI can draw scenes in this chat (with ${pics.model.name}). Click to turn off.`
                   : "Pictures: OFF. The AI only writes text. Click to let it draw scenes."}>
                 <IconImage className="ico" /> Pictures</button>
+              <WebPill on={webOn} onToggle={toggleWeb} />
               <GroupPill conv={conv} open={groupOpen} onToggle={() => setGroupOpen(!groupOpen)} />
               <DirectorPill conv={conv} open={directorOpen} onToggle={() => setDirectorOpen(!directorOpen)} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
@@ -630,8 +649,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 }
 
 function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
-  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw }: {
-  pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void;
+  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode }: {
+  pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void; onCode?: () => void;
   m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
   versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
   onPick?: (t: string) => void; openId?: string | null;
@@ -676,6 +695,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             <button className="icon-btn" title="Copy" onClick={() => navigator.clipboard?.writeText(m.content)}><IconCopy /></button>
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
             {onDraw && <button className="icon-btn" title="Draw this: make a picture of this part of the story" onClick={onDraw}><IconImage /></button>}
+            {onCode && <button className="icon-btn" title="Build this in Code: talk it through with the coding helper, then build it" onClick={onCode}><IconCode /></button>}
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}
             {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}
             {onDelete && <button className="icon-btn" title="Delete this and everything after it" onClick={onDelete}><IconTrash /></button>}

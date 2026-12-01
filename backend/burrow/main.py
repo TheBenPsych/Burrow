@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import autoupdate, coder, video
+from . import autoupdate, coder, video, websearch
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -53,6 +53,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     reapply.cancel()
     night.cancel()
     warm.preloader.cancel(wait=0)
+    await websearch.box.stop()
     await training.trainer.shutdown()
     await video.manager.shutdown()
     await images.manager.shutdown()
@@ -1105,6 +1106,17 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield step("swap", "Chat model is back", "done")
             done, recent, _ = ctxm.split_history(conv, history)
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker)
+            ask_text = user_msg["content"] if user_msg else (
+                history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
+            if ask_text and not cont_msg and websearch.chat_on(conv):
+                found = ""
+                async for kind, sid, text_, state in websearch.research(ask_text, recent, llm.manager.chat_stream):
+                    if kind == "step":
+                        yield step(sid, text_, state)
+                    else:
+                        found = text_
+                if found:
+                    system = (system + "\n\n" if system else "") + found
             messages = build_prompt(conv, ctxm.label_turns(conv, recent), ctx, ctxm.reply_reserve(max_tokens, ctx), system)
             if cont_msg:
                 messages.append({"role": "user", "content": CONTINUE_PROMPT})
