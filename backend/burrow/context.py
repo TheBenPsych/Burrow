@@ -176,7 +176,9 @@ def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary
         head = "\n\n".join(x for x in [(speaker.get("system_prompt") or "").strip(), group_text(speaker, members)] if x)
     else:
         head = (conv.get("system_prompt") or "").strip()
-    parts = [head, project_text(project, scan_text(recent)),
+    from . import you  # (here: you.py uses this module)
+
+    parts = [head, you.text_for(conv), project_text(project, scan_text(recent)),
              summary_text(conv.get("summary", "") if summary is None else summary), artifacts.prompt_for(conv),
              pictures.prompt_for(conv, recent), director_text(conv)]  # the director's note stays last: it weighs most
     return "\n\n".join(p for p in parts if p)
@@ -207,8 +209,10 @@ def usage(conv: dict[str, Any], project: dict[str, Any] | None, history: list[di
     def count(text: str) -> int:
         return approx_tokens(text) if text and text.strip() else 0
 
+    from . import you
+
     parts = {
-        "instructions": count(conv.get("system_prompt") or "") + count(director_text(conv))
+        "instructions": count(conv.get("system_prompt") or "") + count(director_text(conv)) + count(you.text_for(conv))
         + count(artifacts.prompt_for(conv)) + count(pictures.prompt_for(conv, recent)),
         "project": count(project_text(project, scan_text(history))),
         "summary": approx_tokens(summary_text(summary)) if summary else 0,

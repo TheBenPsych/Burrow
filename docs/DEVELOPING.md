@@ -8,6 +8,7 @@ backend/burrow/      FastAPI app (Python 3.12)
                      (speculative decoding: draft-mtp or ngram-mod, retried without on failure)
   attachments.py     pictures and files sent with a message: saving (Pillow, pypdf, docx/odt/epub), FILES block with
                      BM25-picked chunks; llm.vision_file + main._picture_reader turn on --mmproj when needed
+  you.py             About you: personas, memory across chats, quick replies, Write my line (/api/you, router)
   sampling.py        per-reply sampling: model file / family / standard settings, story floor, DRY "stop repeating"
   comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
   families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,

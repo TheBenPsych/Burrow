@@ -365,7 +365,7 @@ input[type=text], input[type=password], input[type=number], input[type=search], 
 .composer-box:focus-within { border-color: var(--line-strong); }
 .composer-box.drop-over { border-color: var(--accent); border-style: dashed; }
 /* attached pictures and files (v0.12.0) */
-.att-row, .msg-atts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.att-row, .msg-atts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
 .att-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 4px 6px 4px 6px; border-radius: 12px;
   background: var(--panel-2); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 13px; }
 .att-chip img { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; }
@@ -886,3 +886,8 @@ a.btn { text-decoration: none; }
 .set-search .ico { width: 16px; height: 16px; color: var(--faint); flex: none; }
 .set-search input { border: 0; background: none; padding: 9px 0; min-width: 0; flex: 1; box-shadow: none; outline: none; }
 .set-search input::-webkit-search-cancel-button { display: none; }
+
+/* About you (v0.13.0) */
+.quick-row { max-width: var(--chat-w); margin: 0 auto 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.persona-row { display: flex; gap: 10px; align-items: flex-start; }
+.persona-row .toggle { margin-top: 8px; white-space: nowrap; }

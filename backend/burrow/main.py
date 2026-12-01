@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, sampling, video, websearch
+from . import attachments, autoupdate, coder, sampling, video, websearch, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -69,6 +69,7 @@ app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan,
 app.include_router(cards.router)
 app.include_router(coder.router)
 app.include_router(autoupdate.router)
+app.include_router(you.router)
 app.include_router(story.router)
 app.include_router(image_tools.router)
 app.include_router(upkeep.router)

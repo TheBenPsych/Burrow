@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.13.0] – 2026-12-01 · About you
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **About you**: tell the AI your name, or your character's name and looks (Settings → Chat → About you). In
+  stories it then knows which character is yours and won't write your lines for you. Make several personas and pick
+  one per chat.
+- **Memory across chats**: press **Remember** at the top of a chat and Burrow suggests things about you from that
+  chat. You tick what to keep, and the AI knows them in every chat. Nothing is saved by itself, everything stays on
+  your PC, and you can change or forget anything in Settings. Each chat can turn it off.
+- **Write my line**: a button under the message box in story chats. The AI writes your next message in your voice,
+  and you can change it before sending. Type a hint first to steer it.
+- **One-click replies**: buttons like "Keep going", "Describe it" and "Skip ahead" above the message box in story
+  chats. Change them, or where they show, in Settings → Chat.
+- A new guide, "About you", in Help.
+
+### Bug fixes
+- A file attached next to a picture no longer stretches to the picture's height.
+
 ## [0.12.0] – 2026-12-01 · Show the AI pictures and files
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

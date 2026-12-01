@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Attachment, Character, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
+import { AboutYou, Attachment, Character, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer } from "../components/Composer";
+import { RememberDialog } from "../components/AboutYou";
 import { ChatLooks } from "../components/ChatLooks";
 import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
 import { ChatPicture, ChatPictures, PENDING } from "../pictures";
@@ -13,7 +14,7 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconClip, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Lettering } from "../components/Lettering";
 import { Glyph, GlyphSvg } from "../components/glyphs";
@@ -156,6 +157,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [nextSpeaker, setNextSpeaker] = useState("");
   const [chapterBusy, setChapterBusy] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
+  const [rememberOpen, setRememberOpen] = useState(false);
+  const [you, setYou] = useState<AboutYou | null>(null);
+  const [lineBusy, setLineBusy] = useState(false);
+  useEffect(() => { api.you().then(setYou).catch(() => {}); }, [convId]);
   const [factsLater, setFactsLater] = useState(false);
   const [words, setWords] = useState(0);
   const [art, setArt] = useState<{ id: string; index: number | null } | null>(null);
@@ -295,6 +300,16 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (first) { pendingFirst.delete(conv.id); run({ content: first }, undefined, conv); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv?.id, convId]);
+
+  const writeMyLine = async () => {
+    if (!conv || lineBusy || streaming) return;
+    if (!ready) { setError("Load a chat model first (top right)."); return; }
+    setLineBusy(true); setError("");
+    try { const r = await api.writeMyLine(conv.id, text.trim()); setText(r.text); }
+    catch (e) { setError((e as Error).message); } finally { setLineBusy(false); }
+  };
+  const storyChat = !!(conv?.character_id || conv?.project_id || groupIds(conv).length);
+  const quickShown = you && you.quick_replies.length > 0 && (you.quick_on === "all" || (you.quick_on === "stories" && storyChat));
 
   const send = () => {
     const t = text.trim();
@@ -520,10 +535,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           {chapterBusy ? <><span className="spinner" /> Writing recap…</> : <><IconBook /> Next chapter</>}</button>}
         {conv.project_id && <button className="btn ghost" onClick={() => setFactsOpen(true)} title="Find new facts in this chat and add them to the project's notes">
           <IconNote /> Story notes</button>}
+        <button className="btn ghost" onClick={() => setRememberOpen(true)} title="Pick things from this chat for the AI to remember about you in every chat">
+          <IconHeart /> Remember</button>
         <button className={"icon-btn" + (drawer ? " on" : "")} onClick={() => setDrawer(!drawer)} title="Chat settings" aria-label="Chat settings">
           <IconSliders /></button>
         {picker}
       </div>
+      {rememberOpen && <RememberDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => { setRememberOpen(false); refreshCtx(); }} />}
       {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
         onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
       {drawer && <ChatSettings conv={conv} onSaved={(c) => { setConv({ ...conv, ...c }); onConvsChanged(); refreshCtx(); }} />}
@@ -630,6 +648,14 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             <div className="think-note"><IconBulb className="ico" /><span>{THINK_NOTE}</span>
               <button className="icon-btn" onClick={() => setThinkNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
           )}
+          {quickShown && !streaming && (
+            <div className="quick-row">
+              {you!.quick_replies.map((q, i) => (
+                <button key={i} className="btn small ghost" title={q.text} disabled={!ready && q.send}
+                  onClick={() => (q.send ? sendText(q.text) : setText((x) => (x ? x + " " : "") + q.text))}>{q.label}</button>
+              ))}
+            </div>
+          )}
           <input ref={attPick} type="file" multiple hidden
             accept="image/*,.pdf,.docx,.odt,.epub,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml,.log,.srt,.rtf,.py,.js,.ts,.java,.c,.cpp,.cs,.go,.rs,.lua,.sql,.css"
             onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) addFiles(f); }} />
@@ -667,6 +693,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <DirectorPill conv={conv} open={directorOpen} onToggle={() => setDirectorOpen(!directorOpen)} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
               <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
+              {storyChat && <button className="pill" onClick={writeMyLine} disabled={lineBusy || streaming}
+                title="Write my line: the AI writes your next message in your voice (put a hint in the box first if you like). You can change it before sending.">
+                {lineBusy ? <span className="spinner" /> : <IconWand className="ico" />} Write my line</button>}
               <button className="pill" onClick={() => attPick.current?.click()}
                 title={sys?.llm.can_see ? "Attach pictures or files (PDF, Word, text). You can also paste or drop them here."
                   : "Attach files (PDF, Word, text) or pictures. To let the AI see pictures, use a model that can see (Models → Add picture reading)."}>
@@ -761,6 +790,10 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
   const [custom, setCustom] = useState<boolean>(wasCustom);
   const [temp, setTemp] = useState<number>(gen.temperature ?? 0.8);
   const [noRepeat, setNoRepeat] = useState<boolean | null>(typeof conv.settings.no_repeat === "boolean" ? (conv.settings.no_repeat as boolean) : null);
+  const [persona, setPersona] = useState<string>(typeof conv.settings.persona === "string" ? (conv.settings.persona as string) : "");
+  const [memory, setMemory] = useState<boolean | null>(typeof conv.settings.memory === "boolean" ? (conv.settings.memory as boolean) : null);
+  const [aboutYou, setAboutYou] = useState<AboutYou | null>(null);
+  useEffect(() => { api.you().then(setAboutYou).catch(() => {}); }, []);
   const [maxTok, setMaxTok] = useState<number>(gen.max_tokens ?? 1024);
   const [saved, setSaved] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -770,7 +803,7 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
   const save = async () => {
     const c = await api.patchConversation(conv.id, {
       title, system_prompt: system, settings: { ...conv.settings, generation: { temperature: temp, max_tokens: maxTok, custom: custom ? 1 : 0 },
-        artifacts: arts ?? undefined, no_repeat: noRepeat ?? undefined },
+        artifacts: arts ?? undefined, no_repeat: noRepeat ?? undefined, persona: persona || undefined, memory: memory ?? undefined },
       project_id: projectId,
     });
     onSaved(c); setSaved(true); setTimeout(() => setSaved(false), 1500);
@@ -805,6 +838,21 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
           <option value="on">On: the AI can show pages, diagrams and option buttons</option>
           <option value="off">Off: plain text only (saves a little memory)</option>
         </select></label>
+      <div className="row wrap" style={{ gap: 16 }}>
+        <label className="field" style={{ minWidth: 220 }}><span>You are</span>
+          <select value={persona} onChange={(e) => setPersona(e.target.value)}>
+            <option value="">Same as Settings{aboutYou?.persona_default ? ` (${aboutYou.personas.find((p) => p.id === aboutYou.persona_default)?.name ?? ""})` : ""}</option>
+            <option value="none">Nobody in particular ("the user")</option>
+            {aboutYou?.personas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <span className="hint">Make personas in Settings → Chat → About you.</span></label>
+        <label className="field" style={{ minWidth: 220 }}><span>Memory about you in this chat</span>
+          <select value={memory === null ? "" : memory ? "on" : "off"} onChange={(e) => setMemory(e.target.value === "" ? null : e.target.value === "on")}>
+            <option value="">Same as Settings</option>
+            <option value="on">On: the AI knows what it remembers about you</option>
+            <option value="off">Off for this chat</option>
+          </select></label>
+      </div>
       <label className="field" style={{ maxWidth: 420 }}><span>Stop repeating phrases in this chat</span>
         <select value={noRepeat === null ? "" : noRepeat ? "on" : "off"} onChange={(e) => setNoRepeat(e.target.value === "" ? null : e.target.value === "on")}>
           <option value="">Same as Settings</option>

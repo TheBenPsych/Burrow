@@ -62,6 +62,11 @@ export function attachmentsOf(m: Message): Attachment[] {
   if (!m.attachments) return [];
   try { const v = JSON.parse(m.attachments); return Array.isArray(v) ? v : []; } catch { return []; }
 }
+export type Persona = { id: string; name: string; about: string };
+export type Memory = { id: string; text: string; created_at: number; from_chat: string };
+export type QuickReply = { label: string; text: string; send: boolean };
+export type AboutYou = { personas: Persona[]; persona_default: string; memory_on: boolean; memories: Memory[];
+  quick_replies: QuickReply[]; quick_on: "stories" | "all" | "off" };
 export const attachmentUrl = (cid: string, aid: string) => `/api/conversations/${cid}/attachments/${aid}`;
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
   settings: Record<string, unknown>; updated_at: number; messages?: Message[]; project_id?: string | null;
@@ -422,6 +427,15 @@ export const api = {
   download: (repo: string, f: HubFile, vision?: HubVision | null) => req<Download>("POST", "/api/downloads",
     { repo, key: f.key, files: f.files, size_bytes: f.size_bytes + (vision?.size_bytes || 0),
       oids: vision ? { ...f.oids, [vision.path]: vision.oid } : f.oids, quant: f.quant, vision_file: vision?.path || "" }),
+  you: () => req<AboutYou>("GET", "/api/you"),
+  saveYou: (p: Partial<{ personas: Persona[]; persona_default: string; memory_on: boolean; quick_replies: QuickReply[];
+    quick_on: AboutYou["quick_on"] }>) => req<AboutYou>("PUT", "/api/you", p),
+  addMemories: (texts: string[], from_chat = "") => req<AboutYou>("POST", "/api/you/memories", { texts, from_chat }),
+  editMemory: (id: string, text: string) => req<AboutYou>("PUT", `/api/you/memories/${id}`, { text }),
+  deleteMemory: (id: string) => req<AboutYou>("DELETE", `/api/you/memories/${id}`),
+  forgetAll: () => req<AboutYou>("DELETE", "/api/you/memories"),
+  suggestMemories: (cid: string) => req<{ suggestions: string[] }>("POST", `/api/conversations/${cid}/memories/suggest`),
+  writeMyLine: (cid: string, hint = "") => req<{ text: string }>("POST", `/api/conversations/${cid}/write-my-line`, { hint }),
   addVision: (id: string) => req<{ ok: boolean; already?: boolean; job?: Download }>("POST", `/api/models/${id}/vision`),
   attach: (cid: string, name: string, data: string, mime: string) =>
     req<Attachment>("POST", `/api/conversations/${cid}/attachments`, { name, data, mime }),
