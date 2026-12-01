@@ -1,5 +1,5 @@
 import { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { InstalledModel, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
+import { InstalledModel, NoRepeat, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 import { StorageCard } from "../components/StorageCard";
 import { CleanupCard } from "../components/CleanupCard";
 import { VoiceCard } from "../components/VoiceCard";
@@ -173,15 +173,59 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
                 <select value={s.default_ctx} onChange={(e) => save({ default_ctx: +e.target.value })}>
                   {[4096, 8192, 16384, 32768, 65536].map((c) => <option key={c} value={c}>{c / 1024}k</option>)}
                 </select></label>
-              <label className="field" style={{ minWidth: 220 }}><span>Creativity: {g.temperature.toFixed(2)}</span>
-                <input type="range" min={0} max={2} step={0.05} value={g.temperature}
-                  onChange={(e) => setS({ ...s, generation: { ...g, temperature: +e.target.value } })}
-                  onMouseUp={() => save({ generation: s.generation })} onKeyUp={() => save({ generation: s.generation })} style={{ width: "100%" }} /></label>
               <label className="field" style={{ width: 180 }}><span>Max reply length</span>
                 <input type="number" value={g.max_tokens} onChange={(e) => setS({ ...s, generation: { ...g, max_tokens: +e.target.value } })}
                   onBlur={() => save({ generation: s.generation })} /></label>
             </div>
             <p className="hint" style={{ margin: 0 }}>Each chat can override these in its own Settings panel.</p>
+          </div>
+          </Item>
+          <Item k="chat">
+          <div className="card">
+            <h2>Creativity</h2>
+            <label className="toggle"><input type="radio" name="sampling_mode" checked={s.sampling_mode === "model"}
+              onChange={() => save({ sampling_mode: "model" })} /> Use each model's recommended settings (recommended)</label>
+            <p className="hint" style={{ marginTop: 4 }}>Every model is made to work best with its own settings. Burrow reads them from the
+              model file, or uses what the model's makers recommend. Story fine-tunes get Burrow's standard story settings, and story chats are
+              never set colder than 0.7.</p>
+            {s.sampling_mode === "model" && s.sampling_now && (
+              <p className="hint">Now: <b>{s.sampling_now.model}</b> uses {s.sampling_now.label} (creativity {s.sampling_now.temperature}
+                {s.sampling_now.top_k ? `, top-k ${s.sampling_now.top_k}` : ""}{s.sampling_now.top_p != null ? `, top-p ${s.sampling_now.top_p}` : ""}
+                {s.sampling_now.min_p ? `, min-p ${s.sampling_now.min_p}` : ""}).</p>)}
+            <label className="toggle"><input type="radio" name="sampling_mode" checked={s.sampling_mode === "mine"}
+              onChange={() => save({ sampling_mode: "mine" })} /> My own setting for every model</label>
+            {s.sampling_mode === "mine" && (
+              <label className="field" style={{ maxWidth: 360, marginTop: 8 }}><span>Creativity: {g.temperature.toFixed(2)}</span>
+                <input type="range" min={0} max={2} step={0.05} value={g.temperature}
+                  onChange={(e) => setS({ ...s, generation: { ...g, temperature: +e.target.value } })}
+                  onMouseUp={() => save({ generation: s.generation })} onKeyUp={() => save({ generation: s.generation })} style={{ width: "100%" }} />
+                <span className="hint">Low = focused and predictable. High = wild and creative.</span></label>)}
+          </div>
+          </Item>
+          <Item k="chat">
+          <div className="card">
+            <h2>Stop repeating phrases</h2>
+            <label className="field" style={{ maxWidth: 420 }}><span>Use it in</span>
+              <select value={s.no_repeat} onChange={(e) => save({ no_repeat: e.target.value as NoRepeat })}>
+                <option value="stories">Story and character chats (recommended)</option>
+                <option value="all">Every chat</option>
+                <option value="off">No chats</option>
+              </select></label>
+            <p className="hint" style={{ marginBottom: 0 }}>In long stories, AI models start reusing the same phrases ("a shiver ran down
+              her spine"). This gently stops the AI from repeating a run of words it already wrote. It's left off in normal chats because
+              code and lists need exact repeats. Each chat can change this in its own Settings panel.</p>
+          </div>
+          </Item>
+          <Item k="chat">
+          <div className="card">
+            <h2>Faster replies</h2>
+            <label className="toggle"><input type="checkbox" checked={s.fast_replies} onChange={(e) => save({ fast_replies: e.target.checked })} />
+              Write replies faster (recommended)</label>
+            <p className="hint" style={{ marginBottom: 0 }}>The AI guesses a few words ahead and checks them all at once. The reply is exactly
+              the same, only quicker. Some models (Qwen 3.5 and newer, GLM, DeepSeek) have extra "look ahead" layers built in and get the biggest
+              boost; others reuse words they already wrote, which helps most with thinking, rewrites and code. If a model can't use it, Burrow
+              loads it the normal way by itself. Takes effect the next time a chat model loads.
+              {s.sampling_now?.speed_up ? ` Now in use: ${s.sampling_now.speed_up === "mtp" ? "built-in look-ahead layers" : "reusing earlier words"}.` : ""}</p>
           </div>
           </Item>
           <Item k="chat">

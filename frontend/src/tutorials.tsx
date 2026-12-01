@@ -132,6 +132,15 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "broom", title: "Free memory now", text: "Want to play a game? Press \"Free memory now\". Burrow unloads the chat model and the image engine so the game gets your whole PC. Load the model again when you're back." },
       { icon: "timer", title: "Speed test", text: "In Models → My chat models, load a model and press \"Speed test\". It shows how many tokens (about ¾ of a word each) it writes per second. 8 or more is comfortable to read along." },
       { icon: "star", title: "Favourites", text: "Press the star next to a model to put it at the top of every model menu." },
+      { icon: "bolt", title: "Faster replies", text: "Settings → Chat → Faster replies lets the AI guess a few words ahead and check them in one go. The reply is exactly the same, only quicker. It's on unless you turn it off." },
+    ],
+  },
+  {
+    id: "model-settings", icon: "sparkles", title: "Each model at its best", about: "Recommended settings per model, and no more repeated phrases.", page: "settings", steps: [
+      { icon: "sparkles", title: "Recommended settings", text: "Every model is made to work best with its own settings. Burrow uses them by itself: Settings → Chat → Creativity shows which ones the loaded model is using." },
+      { icon: "book", title: "Stories stay lively", text: "Story fine-tunes get Burrow's standard story settings, and story chats are never set colder than 0.7, so scenes don't go flat." },
+      { icon: "refresh", title: "Stop repeating phrases", text: "In story and character chats, the AI is gently stopped from reusing runs of words it already wrote. Change where it's used in Settings → Chat, or per chat in the chat's own Settings." },
+      { icon: "sliders", title: "Your own setting", text: "Prefer to choose? Pick \"My own setting for every model\" in Settings → Chat → Creativity, or set Creativity for just one chat in that chat's Settings panel." },
     ],
   },
   {

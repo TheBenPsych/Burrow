@@ -14,6 +14,30 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Ideas from other local AI apps (from v0.11.0)
+On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan and SillyTavern. Ben asked for all of it:
+
+| # | Idea | Status |
+| --- | --- | --- |
+| 0 | Each model's recommended settings, stop repeating phrases (DRY), faster replies (MTP / n-gram speculative decoding) | ✅ v0.11.0 |
+| 1 | Show the AI a picture (vision models with their mmproj file) | Planned |
+| 2 | Attach files to a chat (PDF, Word, text) | Planned |
+| 3 | "About you" persona and memory across chats (local, viewable, deletable) | Planned |
+| 4 | Writing page: a manuscript with AI help inline | Planned |
+| 5 | "Write my line" and one-click reply buttons | Planned |
+| 6 | Compare two models side by side, blind test | Planned |
+| 7 | Let other apps use Burrow's models (local API, off by default) | Planned |
+| 8 | Secure (https) phone connection | Planned |
+
+v0.11.0 notes: `sampling.py` picks sampling per reply: the GGUF's `general.sampling.*`, else a family table
+(Qwen think/plain, Gemma, gpt-oss, GLM, DeepSeek, Magistral, Mistral, Llama), else standard min-p settings; names that
+look like story fine-tunes use standard. Story chats get at least 0.7. Setting `sampling_mode` model/mine (old installs
+with the slider moved keep "mine"); per chat `generation.custom`. DRY (`no_repeat`: stories/all/off, per chat
+`no_repeat`) adds `<` and `>` as sequence breakers so picture tags aren't penalised. `fast_replies`: `--spec-type
+draft-mtp` when the GGUF has `nextn_predict_layers`, else `ngram-mod`; a load that fails with it is retried without and
+the model is remembered in `spec_off_models`. Later: an optional small "helper" draft model (needs a matching vocabulary
+and its VRAM in the fit check).
+
 ## Web search and talk-first coding (v0.10.1)
 `backend/burrow/websearch.py`: SearXNG container `burrow-search` (image searxng/searxng, started on first use on
 Burrow's own Docker network, settings.yml in /data/searxng with limiter off, JSON on, logging driver none, stopped on

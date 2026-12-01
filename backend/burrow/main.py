@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import autoupdate, coder, video, websearch
+from . import autoupdate, coder, sampling, video, websearch
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -203,6 +203,9 @@ class SettingsIn(BaseModel):
     builder_model: str | None = Field(None, max_length=300)
     default_ctx: int | None = Field(None, ge=512, le=262144)
     generation: dict[str, Any] | None = None
+    sampling_mode: str | None = Field(None, pattern="^(model|mine)$")
+    no_repeat: str | None = Field(None, pattern="^(stories|all|off)$")
+    fast_replies: bool | None = None
     online_checks: str | None = Field(None, pattern="^(updates|off|all)$")
     auto_update: bool | None = None
 
@@ -256,9 +259,24 @@ def _settings() -> dict[str, Any]:
         "builder_auto": _builder_auto(),
         "default_ctx": db.get_setting("default_ctx", 8192),
         "generation": {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})},
+        "sampling_mode": _sampling_mode(),
+        "sampling_now": _sampling_now(),
+        "no_repeat": db.get_setting("no_repeat", "stories"),
+        "fast_replies": bool(db.get_setting("fast_replies", True)),
         "online_checks": online_checks(),
         "auto_update": autoupdate.status(),
     }
+
+
+def _sampling_now() -> dict[str, Any] | None:
+    """The loaded chat model's recommended settings, for the Creativity card in Settings."""
+    model = db.get_model(llm.manager.model_id) if llm.manager.model_id else None
+    if not model:
+        return None
+    rec = sampling.recommended(model["name"], llm.model_info(model), think=False)
+    return {"model": model["name"], "label": rec["label"], "temperature": rec["temperature"],
+            "top_p": rec.get("top_p"), "top_k": rec.get("top_k"), "min_p": rec.get("min_p"),
+            "speed_up": llm.manager.spec}
 
 
 def _builder_auto() -> dict[str, Any] | None:
@@ -337,6 +355,14 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("default_ctx", s.default_ctx)
     if s.generation is not None:
         db.set_setting("generation", {k: v for k, v in s.generation.items() if k in DEFAULT_GEN})
+    if s.sampling_mode is not None:
+        db.set_setting("sampling_mode", s.sampling_mode)
+    if s.no_repeat is not None:
+        db.set_setting("no_repeat", s.no_repeat)
+    if s.fast_replies is not None:
+        db.set_setting("fast_replies", s.fast_replies)
+        if s.fast_replies:
+            db.set_setting("spec_off_models", [])  # give every model another try
     if s.online_checks is not None:
         db.set_setting("online_checks", s.online_checks)
     if s.auto_update is not None:
@@ -639,9 +665,42 @@ def _sse(obj: dict[str, Any]) -> str:
 
 
 def _gen(conv: dict[str, Any]) -> dict[str, Any]:
-    gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {}), **(conv["settings"].get("generation") or {})}
+    global_gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})}
+    chat_gen = sampling.old_chat_custom(conv["settings"].get("generation") or {})
+    gen = {**global_gen, **{k: v for k, v in chat_gen.items() if k in ("max_tokens",)}}
     gen["think"] = _think(conv)
+    story = _is_story(conv)
+    model = db.get_model(llm.manager.model_id) if llm.manager.model_id else None
+    picked = sampling.resolve(
+        model_name=(model or {}).get("name", ""), info=llm.model_info(model) if model else {},
+        think=gen["think"], story=story, mode=_sampling_mode(), global_gen=global_gen, chat_gen=chat_gen,
+        no_repeat=_no_repeat(conv, story))
+    gen.update(picked)
     return gen
+
+
+def _is_story(conv: dict[str, Any]) -> bool:
+    """Story or character chats (anything but a plain Assistant chat outside a project)."""
+    return bool(conv.get("character_id") or conv.get("project_id") or (conv["settings"].get("group") or []))
+
+
+def _sampling_mode() -> str:
+    """"model" = each model's recommended settings (default), "mine" = the Creativity slider in Settings.
+    Before v0.11.0 there was only the slider: if you had moved it away from 0.8, keep using your setting."""
+    mode = db.get_setting("sampling_mode", None)
+    if mode in ("model", "mine"):
+        return mode
+    t = (db.get_setting("generation", {}) or {}).get("temperature")
+    return "mine" if t is not None and abs(float(t) - 0.8) > 1e-6 else "model"
+
+
+def _no_repeat(conv: dict[str, Any], story: bool) -> bool:
+    """"Stop repeating phrases": per chat on/off, else Settings (stories = story and character chats only)."""
+    v = conv["settings"].get("no_repeat")
+    if isinstance(v, bool):
+        return v
+    pick = db.get_setting("no_repeat", "stories")
+    return pick == "all" or (pick == "stories" and story)
 
 
 def _think(conv: dict[str, Any]) -> bool:
