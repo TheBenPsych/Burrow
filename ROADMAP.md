@@ -23,7 +23,7 @@ On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan a
 | 1 | Show the AI a picture (vision models with their mmproj file) | ✅ v0.12.0 |
 | 2 | Attach files to a chat (PDF, Word, text) | ✅ v0.12.0 |
 | 3 | "About you" persona and memory across chats (local, viewable, deletable) | ✅ v0.13.0 |
-| 4 | Writing page: a manuscript with AI help inline | Planned |
+| 4 | Writing page: a manuscript with AI help inline | ✅ v0.14.0 |
 | 5 | "Write my line" and one-click reply buttons | ✅ v0.13.0 |
 | 6 | Compare two models side by side, blind test | Planned |
 | 7 | Let other apps use Burrow's models (local API, off by default) | Planned |
@@ -52,6 +52,14 @@ v0.13.0 notes: `you.py` (router): settings `personas` [{id,name,about}], `person
 the chat's own prompt (newest memories first, about 900 tokens). Memories are only added by the user (suggestions from
 `/memories/suggest` are picked in a dialog). Write my line asks the model out of character for the user's next
 message. Later: memories the AI proposes by itself mid-chat (still confirmed by you), per-project personas.
+
+v0.14.0 notes: `writing.py` (router) owns the `manuscripts` table (id, title, text, project_id, times; created on
+first use). `/api/writing/{id}/assist` streams SSE: the page sends the text on screen plus a range (the paragraph
+around the cursor when nothing is selected); the prompt holds the passage, text before it (85% of the room) and after
+it (15%), the project's notes (`context.project_text`), and the task. Story sampling via `sampling.resolve`, DRY for
+Expand / Keep writing, 0.3 for Fix mistakes, thinking off. Accepting only replaces the passage if it is unchanged.
+`from_chat` builds the text from the chat's story (picture, page and choice tags removed). Later: chapters, a
+side-by-side diff, version history, and drawing a picture for a scene.
 
 ## Web search and talk-first coding (v0.10.1)
 `backend/burrow/websearch.py`: SearXNG container `burrow-search` (image searxng/searxng, started on first use on

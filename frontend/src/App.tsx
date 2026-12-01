@@ -5,7 +5,7 @@ import { SwapBanner } from "./components/SwapBanner";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
 import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
 import { SearchDialog } from "./components/SearchDialog";
-import { IconBox, IconCode, IconCog, IconFolder, IconHelp, IconImage, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
+import { IconBook, IconBox, IconCode, IconCog, IconFolder, IconHelp, IconImage, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
@@ -16,6 +16,7 @@ import { SettingsPage } from "./pages/Settings";
 import { SetupsPage } from "./pages/Setups";
 import { TrainingPage } from "./pages/Training";
 import { CodePage } from "./pages/Code";
+import { WritePage } from "./pages/Write";
 import { recApi } from "./recommend";
 import { Glyph } from "./components/glyphs";
 import { HelpPage, TutorialModal, seen } from "./tutorials";
@@ -152,6 +153,7 @@ export function App() {
   const nav: { key: string; label: string; icon: ReactNode; soon?: number }[] = [
     { key: "projects", label: "Projects", icon: <IconFolder /> },
     { key: "characters", label: "Characters", icon: <IconUsers /> },
+    { key: "write", label: "Write", icon: <IconBook /> },
     { key: "models", label: "Models", icon: <IconBox /> },
     { key: "setups", label: "Recommended setups", icon: <IconWand /> },
     { key: "image", label: "Images", icon: <IconImage /> },
@@ -175,6 +177,7 @@ export function App() {
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
     case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
+    case "write": body = <WritePage key={route.id || "all"} id={route.id} go={go} />; break;
     case "code": body = <CodePage key={route.id || "all"} id={route.id} go={go} />; break;
     default:
       body = route.id

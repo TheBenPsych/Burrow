@@ -529,7 +529,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         {words > 0 && <span className="faint small words" title="Words written by the AI in this chat">{words.toLocaleString()} words</span>}
         <button className={"icon-btn pin" + (conv.pinned ? " on" : "")} onClick={togglePin} title={conv.pinned ? "Unpin" : "Pin to the top of the sidebar"}
           aria-pressed={!!conv.pinned}><IconPin /></button>
-        <ExportMenu cid={conv.id} />
+        <ExportMenu cid={conv.id} go={go} />
         {conv.project_id && <button className="btn ghost" onClick={nextChapter} disabled={chapterBusy || streaming}
           title="Write a recap of this chapter into the project's notes and start the next chapter">
           {chapterBusy ? <><span className="spinner" /> Writing recap…</> : <><IconBook /> Next chapter</>}</button>}
@@ -889,7 +889,7 @@ function VersionNav({ list, onSwitch }: { list: VersionInfo[]; onSwitch: (vid: s
   );
 }
 
-function ExportMenu({ cid }: { cid: string }) {
+function ExportMenu({ cid, go }: { cid: string; go: (page: string, id?: string) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -901,12 +901,13 @@ function ExportMenu({ cid }: { cid: string }) {
   return (
     <div className="menu-wrap" ref={ref}>
       <button className="icon-btn" title="Export / download this chat" aria-label="Export" onClick={() => setOpen(!open)}><IconDownload /></button>
-      {open && <ExportOptions kind="conversations" id={cid} onPick={() => setOpen(false)} />}
+      {open && <ExportOptions kind="conversations" id={cid} onPick={() => setOpen(false)}
+        onWrite={async () => { setOpen(false); const m = await api.newManuscript({ from_chat: cid }); go("write", m.id); }} />}
     </div>
   );
 }
 
-export function ExportOptions({ kind, id, onPick }: { kind: "conversations" | "projects"; id: string; onPick: () => void }) {
+export function ExportOptions({ kind, id, onPick, onWrite }: { kind: "conversations" | "projects"; id: string; onPick: () => void; onWrite?: () => void }) {
   const [mode, setMode] = useState<"story" | "chat">("story");
   const item = (format: "md" | "txt" | "html", label: string, hint: string) => (
     <a className="menu-item" href={exportUrl(kind, id, format, mode)} target={format === "html" ? "_blank" : undefined}
@@ -922,6 +923,7 @@ export function ExportOptions({ kind, id, onPick }: { kind: "conversations" | "p
       {item("html", "Book page", "Opens a printable page. Use Print → Save as PDF for a PDF.")}
       {item("md", "Markdown (.md)", "Keeps bold and italics. Opens in most writing apps.")}
       {item("txt", "Plain text (.txt)", "Just the words.")}
+      {onWrite && <button className="menu-item" onClick={onWrite}><strong>Open in Write</strong><span>Turns the story into a manuscript you can edit, with the AI's help.</span></button>}
     </div>
   );
 }

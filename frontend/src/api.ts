@@ -436,6 +436,13 @@ export const api = {
   forgetAll: () => req<AboutYou>("DELETE", "/api/you/memories"),
   suggestMemories: (cid: string) => req<{ suggestions: string[] }>("POST", `/api/conversations/${cid}/memories/suggest`),
   writeMyLine: (cid: string, hint = "") => req<{ text: string }>("POST", `/api/conversations/${cid}/write-my-line`, { hint }),
+  manuscripts: () => req<Manuscript[]>("GET", "/api/writing"),
+  manuscript: (id: string) => req<Manuscript>("GET", `/api/writing/${id}`),
+  newManuscript: (body: { title?: string; text?: string; project_id?: string | null; from_chat?: string }) =>
+    req<Manuscript>("POST", "/api/writing", body),
+  saveManuscript: (id: string, body: { title?: string; text?: string; project_id?: string }) =>
+    req<Manuscript>("PUT", `/api/writing/${id}`, body),
+  deleteManuscript: (id: string) => req<{ ok: boolean }>("DELETE", `/api/writing/${id}`),
   addVision: (id: string) => req<{ ok: boolean; already?: boolean; job?: Download }>("POST", `/api/models/${id}/vision`),
   attach: (cid: string, name: string, data: string, mime: string) =>
     req<Attachment>("POST", `/api/conversations/${cid}/attachments`, { name, data, mime }),
@@ -570,9 +577,15 @@ export type ChatEvent =
 /** Stream a chat reply. Call the returned abort() to stop early. */
 export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[] },
   onEvent: (e: ChatEvent) => void): { done: Promise<void>; abort: () => void } {
+  return streamPost(`/api/conversations/${cid}/chat`, body, onEvent as (e: { type: string; detail?: string }) => void);
+}
+
+/** POST and read the server's event stream (each event a JSON object). */
+export function streamPost<E extends { type: string }>(path: string, body: unknown,
+  onEvent: (e: E | { type: "error"; detail: string }) => void): { done: Promise<void>; abort: () => void } {
   const ctrl = new AbortController();
   const done = (async () => {
-    const r = await fetch(`/api/conversations/${cid}/chat`, {
+    const r = await fetch(path, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal,
     });
     if (!r.ok || !r.body) {
@@ -603,6 +616,17 @@ export function streamChat(cid: string, body: { content?: string; regenerate?: b
     if (e?.name !== "AbortError") onEvent({ type: "error", detail: "Lost connection to Burrow." });
   });
   return { done, abort: () => ctrl.abort() };
+}
+
+export type Manuscript = { id: string; title: string; text?: string; preview?: string; project_id: string | null;
+  created_at: number; updated_at: number; words: number };
+export type WriteAction = "rewrite" | "expand" | "shorten" | "polish" | "dialogue" | "continue" | "custom";
+export type WriteEvent = { type: "content"; text: string } | { type: "step"; text: string } | { type: "done" } | { type: "error"; detail: string };
+
+/** Ask the AI to help with a passage of a manuscript (streams its suggestion). */
+export function streamAssist(id: string, body: { action: WriteAction; text: string; start: number; end: number; instruction?: string },
+  onEvent: (e: WriteEvent) => void) {
+  return streamPost<WriteEvent>(`/api/writing/${id}/assist`, body, onEvent);
 }
 
 export const fmtBytes = (b: number) => {
