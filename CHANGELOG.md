@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.10.3] – 2026-12-01 · Easier to read coding steps
+## [0.11.1] – 2026-12-01 · Easier to read coding steps
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
 
@@ -18,6 +18,23 @@ This update takes about 3 to 6 minutes. Everything you made is kept.
 
 ### Bug fixes
 - With Web on, the Sources list at the end of an answer now keeps the same numbers as the [n] marks in the text.
+## [0.11.0] – 2026-12-01 · Every model at its best
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Each model's recommended settings**: every model is made to work best with its own "creativity" settings. Burrow
+  now uses them by itself, read from the model file or from what the model's makers recommend, instead of one set
+  for every model. Settings → Chat → Creativity shows which settings the loaded model uses, or lets you pick your own.
+- **Stop repeating phrases**: in story and character chats, the AI is gently stopped from reusing runs of words it
+  already wrote. Choose where it's used in Settings → Chat, or per chat in the chat's Settings panel.
+- **Faster replies**: the AI guesses a few words ahead and checks them in one go. The reply is exactly the same,
+  only quicker. Models with built-in look-ahead layers get the biggest boost. On unless you turn it off.
+- A new guide, "Each model at its best", in Help.
+
+### Changes
+- Story fine-tunes keep Burrow's standard story settings, and story chats are never set colder than 0.7.
+- A chat's own Creativity is now a choice: "same as Settings" (the default) or a slider for just that chat.
 
 ## [0.10.2] – 2026-12-01 · Better web answers
 

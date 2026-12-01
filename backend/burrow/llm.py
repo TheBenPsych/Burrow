@@ -43,6 +43,25 @@ def model_info(model: dict[str, Any]) -> dict[str, Any]:
     return _meta_cache[model["id"]]
 
 
+# "Faster replies" (speculative decoding): the model guesses a few words ahead and checks them all in one go, so the
+# reply is exactly the same, only quicker. MTP uses prediction layers built into some models (Qwen 3.5+, GLM,
+# DeepSeek); n-gram reuses word runs that already appeared (thinking repeated in the answer, rewrites, code) and needs
+# no extra memory to speak of (about 16 MB).
+SPEC_ARGS = {
+    "mtp": ["--spec-type", "draft-mtp"],
+    "ngram": ["--spec-type", "ngram-mod"],
+}
+
+
+def speed_mode(model: dict[str, Any]) -> str:
+    """Which speed-up to use for this model ("" = none)."""
+    if not db.get_setting("fast_replies", True):
+        return ""
+    if model["id"] in (db.get_setting("spec_off_models", []) or []):
+        return ""
+    return "mtp" if (model_info(model).get("mtp_layers") or 0) > 0 else "ngram"
+
+
 def forget_model(model_id: str) -> None:
     _meta_cache.pop(model_id, None)
 
@@ -58,6 +77,7 @@ class LlamaManager:
         self.gpu_layers = -1
         self.est_mb = 0
         self.kv_cache = "f16"
+        self.spec = ""  # "mtp" / "ngram" / "": the "faster replies" trick in use
         self.fit_note = ""  # e.g. "Loaded with 12K memory instead of 16K so it fits"
         self.error = ""
         self.started_at = 0.0
@@ -81,6 +101,7 @@ class LlamaManager:
             "kv_cache": self.kv_cache,
             "fit_note": self.fit_note if self.state in ("loading", "ready") else "",
             "error": self.error,
+            "speed_up": self.spec if self.state in ("loading", "ready") else "",
         }
 
     def _log_tail(self, n: int = 12) -> str:
@@ -120,7 +141,7 @@ class LlamaManager:
     # ---------- load / unload ----------
 
     async def load(self, model_id: str, ctx: int = 8192, gpu_layers: int | None = None,
-                   force: bool = False, shrink: bool = True) -> dict[str, Any]:
+                   force: bool = False, shrink: bool = True, fast: bool = True) -> dict[str, Any]:
         """Load a chat model. If it doesn't quite fit and `shrink` is on, Burrow fits it by itself (8-bit KV cache,
         then a smaller context) instead of refusing. Callers that can free VRAM another way (closing the image
         engine) pass shrink=False first so they get the chance to do that before anything is cut."""
@@ -164,6 +185,8 @@ class LlamaManager:
             ]
             if kv_cache != "f16":  # a quantized V cache needs flash attention
                 args += ["-ctk", kv_cache, "-ctv", kv_cache, "-fa", "on"]
+            self.spec = speed_mode(model) if fast else ""
+            args += SPEC_ARGS.get(self.spec, [])
             log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
             log.write("$ " + " ".join(args) + "\n")
             log.flush()
@@ -186,6 +209,13 @@ class LlamaManager:
             # Another model was picked, or Unload was pressed, while this one was still loading. Leave that alone.
             raise LoadError(f"Stopped loading {model['name']} because something else was asked for.",
                             code="superseded")
+        if not ok and self.spec and self.proc is proc:
+            # The speed-up isn't supported for this model (or this engine build): load it the normal way and
+            # remember, so the next load doesn't try again.
+            off = set(db.get_setting("spec_off_models", []) or [])
+            off.add(model_id)
+            db.set_setting("spec_off_models", sorted(off))
+            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=False)
         if not ok:
             tail = self._log_tail()
             await self.unload()

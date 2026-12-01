@@ -14,6 +14,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 ## What it does today
 
 - 💬 **Chat** like Claude or ChatGPT (it opens on a blank chat, ready to type), with replies that stream in word by word, a Stop button, edit, retry and full history.
+- 🎚️ **Every model at its best**: each chat model gets the settings its makers recommend (read from the model file
+  or Burrow's list), story chats gently avoid repeating phrases, and replies come faster by guessing a few words ahead.
 - 📁 **Projects**: keep a story world's chats together, with shared instructions, a cast of characters and notes that
   every chat in it knows about.
 - 🧠 **Long-chat memory**: when a chat gets long, Burrow summarizes the oldest messages so the AI never loses the

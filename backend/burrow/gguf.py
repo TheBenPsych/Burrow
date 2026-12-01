@@ -11,6 +11,9 @@ _SCALAR = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?
 _STRING, _ARRAY = 8, 9
 
 
+SAMPLING_PREFIX = "general.sampling."
+
+
 class GGUFError(ValueError):
     pass
 
@@ -68,6 +71,11 @@ def read_metadata(path: str | Path) -> dict[str, Any]:
         for _ in range(kv_count):
             key = _read_str(f)
             t = _read(f, "<I")
+            if t == _ARRAY:  # remember how long every array is (the vocabulary size, for one), even skipped ones
+                at = f.tell()
+                _read(f, "<I")
+                meta["__len__." + key] = _read(f, "<Q")
+                f.seek(at)
             meta[key] = _read_value(f, t, keep_arrays=True)
         return meta
 
@@ -115,4 +123,14 @@ def summarize(meta: dict[str, Any]) -> dict[str, Any]:
         "layers": int(layers),
         "kv_bytes_per_token": kv_bytes_per_token,
         "has_chat_template": "tokenizer.chat_template" in meta,
+        "basename": meta.get("general.basename", "") or "",
+        "finetune": meta.get("general.finetune", "") or "",
+        # Sampling settings the model's makers wrote into the file (general.sampling.*), if any.
+        "sampling": {k[len(SAMPLING_PREFIX):]: v for k, v in meta.items()
+                     if k.startswith(SAMPLING_PREFIX) and isinstance(v, (int, float)) and not isinstance(v, bool)},
+        # Built-in "predict the next few words" layers (MTP / NextN): llama.cpp can use them to write faster.
+        "mtp_layers": int(_num(g("nextn_predict_layers")) or 0),
+        "tokenizer": meta.get("tokenizer.ggml.model", "") or "",
+        "tokenizer_pre": meta.get("tokenizer.ggml.pre", "") or "",
+        "vocab_size": int(meta.get("__len__.tokenizer.ggml.tokens") or 0),
     }
