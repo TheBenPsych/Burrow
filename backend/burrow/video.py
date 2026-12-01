@@ -74,6 +74,19 @@ for _k, _f in FILES.items():
     _f["file"] = _f["path"].rsplit("/", 1)[-1]
     _f["repo"] = REPO
 
+# Community fine-tunes from Civitai: downloaded by version id (a Civitai API key may be needed: Settings).
+REMIX_MODEL = 2003153  # "Wan2.2-Remix (T2V&I2V)", I2V v3.0, checked 2026-12-01; the 4-step speed-up is built in
+FILES.update({
+    "remix_high": {"kind": "diffusion_model", "size_mb": 13630, "label": "Wan 2.2 Remix, motion half",
+                   "civitai_version": 2770795, "file": "wan22_remix_i2v_high_v3.0_fp8.safetensors",
+                   "sha256": "2ac60c97ca6911090cdbdf055b685af3646b7bd93c19c9aae0f86f4ea018e97d"},
+    "remix_low": {"kind": "diffusion_model", "size_mb": 13630, "label": "Wan 2.2 Remix, detail half",
+                  "civitai_version": 2771407, "file": "wan22_remix_i2v_low_v3.0_fp8.safetensors",
+                  "sha256": "a239063c377e530229c4e5b1fecdcbe9de1201a30126dd42297435287e713229"},
+})
+for _k in ("remix_high", "remix_low"):
+    FILES[_k].update(repo=f"civitai/{REMIX_MODEL}", path=f"civitai/{FILES[_k]['civitai_version']}/{FILES[_k]['file']}")
+
 # The video models you can pick. "high"/"low": the two halves (14B). "single": one model (5B).
 ENGINES: dict[str, dict[str, Any]] = {
     "wan22_i2v": {
@@ -83,6 +96,16 @@ ENGINES: dict[str, dict[str, Any]] = {
         "modes": ["image"], "files": ["umt5", "vae21", "i2v_high", "i2v_low", "i2v_fast_high", "i2v_fast_low"],
         "high": "i2v_high", "low": "i2v_low", "fast": ["i2v_fast_high", "i2v_fast_low"], "vae": "vae21",
         "fps": 16, "latent": "wan21", "recommended": True,
+        "civitai_base": ["Wan Video 2.2 I2V-A14B", "Wan Video 14B i2v 480p", "Wan Video 14B i2v 720p"],
+    },
+    "wan22_i2v_remix": {
+        "label": "Wan 2.2 Remix (14B, uncensored)", "short": "Animate, adult-tuned",
+        "about": "A community version of Animate, tuned on adult motion and with the speed-up built in. Use it for "
+                 "uncensored clips; the normal Animate is better at everyday movement. From Civitai (may need your "
+                 "Civitai API key in Settings).",
+        "modes": ["image"], "files": ["umt5", "vae21", "remix_high", "remix_low"],
+        "high": "remix_high", "low": "remix_low", "fast": [], "baked": True, "vae": "vae21",
+        "fps": 16, "latent": "wan21",
         "civitai_base": ["Wan Video 2.2 I2V-A14B", "Wan Video 14B i2v 480p", "Wan Video 14B i2v 720p"],
     },
     "wan22_t2v": {
@@ -274,7 +297,7 @@ def engines_out() -> list[dict[str, Any]]:
         missing = [f for f in files if not f["installed"]]
         out.append({
             "key": key, "label": e["label"], "short": e["short"], "about": e["about"], "modes": e["modes"],
-            "recommended": bool(e.get("recommended")), "fps": e["fps"], "files": files,
+            "recommended": bool(e.get("recommended")), "fps": e["fps"], "files": files, "baked": bool(e.get("baked")),
             "ready": not missing, "size_mb": sum(f["size_mb"] for f in files),
             "missing_mb": sum(f["size_mb"] for f in missing),
             "downloading": any(f["download"] and f["download"]["state"] in ("queued", "downloading") for f in files),
@@ -291,6 +314,15 @@ def install(engine: str) -> list[dict[str, Any]]:
         if find_file(fk):
             continue
         f = FILES[fk]
+        if f.get("civitai_version"):
+            started.append(downloads.manager.start_image(
+                model_id=file_model_id(fk), source="civitai", repo=f["repo"], name=f["label"],
+                items=[{"url": f"{config.CIVITAI_ENDPOINT}/api/download/models/{f['civitai_version']}",
+                        "dest": f["file"]}],
+                size_bytes=f["size_mb"] * MB, kind_hint=f["kind"],
+                meta={"source": "civitai", "civitai_model": REMIX_MODEL, "civitai_version": f["civitai_version"],
+                      "video": fk, "family": "wan", "sha256": f["sha256"]}))
+            continue
         started.append(downloads.manager.start_image(
             model_id=file_model_id(fk), source="hf", repo=f["repo"], name=f["label"],
             items=[{"url": downloads.hf_url(f["repo"], f["path"]), "dest": f["file"]}],
@@ -323,7 +355,7 @@ def engines_for_base(base: str) -> list[str]:
     if "t2v" in b:
         return ["wan22_t2v"]
     if "i2v" in b:
-        return ["wan22_i2v"]
+        return ["wan22_i2v", "wan22_i2v_remix"]
     return ["wan22_i2v", "wan22_t2v"]
 
 
@@ -681,8 +713,9 @@ class VideoJobs:
         width, height = clip_size(src_w, src_h, quality, 32 if single else 16, int(p.get("long_side") or 0))
         seconds = int(p.get("seconds") or 5)
         frames = (LENGTHS_5B if single else LENGTHS).get(seconds) or (LENGTHS_5B if single else LENGTHS)[5]
-        speedup = bool(p.get("speedup", True)) and not single
-        lively = LIVELY_STEPS if speedup and p.get("lively", True) else 0
+        baked = bool(e.get("baked"))  # the speed-up is built into the model: always 4-step, no LoRA, no lively
+        speedup = (bool(p.get("speedup", True)) or baked) and not single
+        lively = LIVELY_STEPS if speedup and not baked and p.get("lively", True) else 0
         steps = int(p.get("steps") or (q["steps_5b"] if single else (q["steps"] + lively if speedup else 20 + 10 * (quality == "hd"))))
         lively = min(lively, max(0, steps - 2))
         cfg = float(p["cfg"]) if p.get("cfg") is not None else (5.0 if single else (1.0 if speedup else 3.5))

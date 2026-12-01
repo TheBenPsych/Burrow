@@ -175,7 +175,7 @@ def test_video_lora_pair_goes_on_matching_halves(client):
                                            "trained_words": ["w4ve"], "video": True})
     loras = client.get("/api/video/loras").json()
     g = next(x for x in loras if x["key"] == "civitai_555")
-    assert sorted(f["half"] for f in g["files"]) == ["high", "low"] and g["engines"] == ["wan22_i2v"]
+    assert sorted(f["half"] for f in g["files"]) == ["high", "low"] and g["engines"] == ["wan22_i2v", "wan22_i2v_remix"]
     assert not any("lightx2v" in f["file"] for x in loras for f in x["files"])  # the speed-ups aren't listed
     im = gallery_picture(1216, 832, style="")
     job = client.post("/api/video/jobs", json={"engine": "wan22_i2v", "image_id": im["id"], "seconds": 3,
@@ -262,3 +262,28 @@ def test_no_talking_unless_asked(client):
         assert wait(client, job["id"])["state"] == "done"
         neg = [n["inputs"]["text"] for n in last_prompt().values() if n["class_type"] == "CLIPTextEncode"][1]
         assert ("talking" in neg) is not talks
+
+
+def test_adult_tuned_remix_engine(client, monkeypatch):
+    from burrow import downloads, video
+    eng = {e["key"]: e for e in client.get("/api/video/engines").json()["engines"]}
+    assert eng["wan22_i2v_remix"]["ready"] and eng["wan22_i2v_remix"]["baked"]
+    # downloads come from Civitai by version id, checked against the listed fingerprint
+    real = video.find_file
+    monkeypatch.setattr(video, "find_file", lambda k: None if k.startswith("remix") else real(k))
+    seen = []
+    monkeypatch.setattr(downloads.manager, "start_image", lambda **kw: seen.append(kw) or kw)
+    assert client.post("/api/video/engines/wan22_i2v_remix/install").json()["started"] == 2
+    assert all(s["source"] == "civitai" and "/api/download/models/27" in s["items"][0]["url"]
+               and len(s["meta"]["sha256"]) == 64 for s in seen)
+    monkeypatch.setattr(video, "find_file", real)
+    # the speed-up is built in: no speed-up LoRAs, no livelier steps, 4 steps at cfg 1
+    im = gallery_picture()
+    job = client.post("/api/video/jobs", json={"engine": "wan22_i2v_remix", "image_id": im["id"]}).json()
+    assert wait(client, job["id"])["state"] == "done"
+    p = last_prompt()
+    ks = [n["inputs"] for n in p.values() if n["class_type"] == "KSamplerAdvanced"]
+    assert len(ks) == 2 and ks[0]["steps"] == 4 and ks[0]["cfg"] == 1.0
+    assert "LoraLoaderModelOnly" not in classes(p)
+    assert {n["inputs"]["unet_name"] for n in p.values() if n["class_type"] == "UNETLoader"} == \
+        {video.FILES["remix_high"]["file"], video.FILES["remix_low"]["file"]}

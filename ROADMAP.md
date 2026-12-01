@@ -32,6 +32,8 @@ lightx2v LoRAs, UMT5 fp8, Wan 2.1 / 2.2 VAE). Code: `backend/burrow/video.py`, U
   before a clip if needed; the clip guard needs 3 low reads in a row.
 - v0.8.3: Fast clip took ~3 min and looked slow-motion (known lightx2v effect). "Livelier motion" (default on): 2 extra
   steps on the plain high-noise model at cfg 3.5 first, then the speed-up halves (Fast 2+2+2, HD 2+3+3).
+- v0.8.4: NO_TALKING negative unless the words ask for mouth actions. v0.8.5: engine `wan22_i2v_remix` (Civitai model
+  2003153, I2V v3.0 high/low fp8, lightx2v baked in: `baked` = 4/6 steps, cfg 1, no speed-up LoRA, no lively steps).
 Later: longer clips by chaining the last frame, first + last frame clips, a "make a clip" tag the chat model can
 write in stories, MP4 export, frame smoothing (interpolation), clips in backups and in Space used, and a GGUF option if RAM turns out to be tight.
 
