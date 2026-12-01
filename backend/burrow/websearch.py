@@ -406,6 +406,7 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any):
              "Your own training knowledge is out of date. For anything current (newest versions, recent releases, "
              "news, prices) answer ONLY from these results, even if they disagree with what you remember; the "
              "results win. If they don't clearly answer it, say so instead of guessing. Cite the results you use "
-             "like [1] (the numbers below), and end with a short Sources list of those links.\n\n"
+             "like [3], using the numbers below. End with a short Sources list of only the results you cited, each "
+             "keeping its SAME number from below (never renumber them 1, 2, 3), like: [3] Title - link\n\n"
              + "\n\n".join(lines))
     yield ("found", "", block, "")
