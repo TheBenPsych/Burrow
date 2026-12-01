@@ -3,6 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.8.3] – 2026-12-01 · Livelier video motion
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters, trained looks and clips are kept.
+
+### Changes
+- **Livelier motion** (on by default): clips no longer look like slow motion, and every action you write is more
+  likely to happen. Each clip takes about a minute longer. You can turn it off in the Video page's advanced settings.
+- Each clip now shows how long it took to make.
+- The loading pop-up says "Video model" instead of "Image model" when a clip is being made.
+
 ## [0.8.2] – 2026-12-01 · Video memory fix
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

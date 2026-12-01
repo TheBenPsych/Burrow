@@ -93,7 +93,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail }:
               Burrow can use {(sys.ram.total_mb / 1024).toFixed(1)} GB of RAM ({(sys.ram.available_mb / 1024).toFixed(1)} GB free right now).
               {sys.warm.image_parked && " The image model is warm in RAM."}
               {!sys.warm.image_parked && sys.warm.image_engine_kept && " The image engine is kept running for the next picture."}
-              {sys.last_swap && ` Last swap: ${sys.last_swap.to === "chat" ? "to chat" : "to pictures"} in ${sys.last_swap.seconds.toFixed(1)} s.`}
+              {sys.last_swap && ` Last swap: ${sys.last_swap.to === "chat" ? "to chat" : sys.last_swap.to === "video" ? "to video" : "to pictures"} in ${sys.last_swap.seconds.toFixed(1)} s.`}
             </div>}
             {sys?.warm.note && <div className={"notice" + (sys.warm.image_engine_kept ? "" : " warn")} style={{ marginTop: 10 }}>{sys.warm.note}</div>}
             {sys && sys.ram.total_mb > 0 && sys.ram.total_mb < 20 * 1024 && <div className="notice" style={{ marginTop: 10 }}>

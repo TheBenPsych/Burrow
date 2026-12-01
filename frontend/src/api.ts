@@ -21,7 +21,7 @@ export type StorageLocation = { key: string; name: string; what: string; path: s
   used_bytes: number; size_complete: boolean; free_bytes: number; total_bytes: number };
 export type StorageInfo = { locations: StorageLocation[]; one_disk: boolean };
 export type SpeedResult = { key: string; read_mb_s: number; write_mb_s: number; rating: string; load_17gb_s: number };
-export type LastSwap = { to: "chat" | "image"; seconds: number; warm: boolean; at: number;
+export type LastSwap = { to: "chat" | "image" | "video"; seconds: number; warm: boolean; at: number;
   steps: { text: string; seconds: number }[] };
 export type LookRecipe = { model_id?: string; style?: string; negative?: string; seed?: number; width?: number;
   height?: number; loras?: { id: string; strength: number }[]; image_id?: string; locked_at?: number };
@@ -185,7 +185,7 @@ export type Clip = { id: string; file: string; image_id: string; prompt: string;
   height: number; frames: number; fps: number; seconds: number; favorite: boolean; created_at: number };
 export type VideoParams = { engine: string; quality: "fast" | "hd"; prompt: string; negative?: string; image_id?: string;
   start_image?: string; shape?: string; seconds: number; seed?: number; loras: VideoLoraPick[]; anime?: boolean | null;
-  speedup?: boolean; steps?: number | null; cfg?: number | null; shift?: number | null; long_side?: number | null;
+  speedup?: boolean; lively?: boolean; steps?: number | null; cfg?: number | null; shift?: number | null; long_side?: number | null;
   picture?: { model_id: string; prompt: string; style?: string; character_ids?: string[]; width?: number; height?: number } };
 export type VideoJob = { id: string; state: "queued" | "preparing" | "drawing" | "running" | "done" | "error" | "cancelled";
   status: string; params: VideoParams; error: string; code: string; created_at: number; step: number; total_steps: number;

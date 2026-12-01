@@ -112,9 +112,11 @@ QUALITY: dict[str, dict[str, Any]] = {
 LENGTHS = {2: 33, 3: 49, 5: 81}  # seconds -> frames at 16 fps (Wan was trained on up to 81 frames)
 LENGTHS_5B = {2: 49, 3: 73, 5: 121}  # the 5B runs at 24 fps
 SHIFT = 5.0
+LIVELY_STEPS = 2  # "Livelier motion": first steps without the speed-up LoRA, at this guidance
+LIVELY_CFG = 3.5
 NEGATIVE = ("blurry, low quality, worst quality, jpeg artifacts, static, still picture, frozen, overexposed, "
             "deformed, bad anatomy, bad hands, extra fingers, fused fingers, extra limbs, messy background, "
-            "subtitles, watermark, text, walking backwards")
+            "subtitles, watermark, text, walking backwards, slow motion")
 ANIME = "anime style, 2d anime animation, cel shading, clean lineart, "
 DEFAULT_MOTION = "natural gentle movement, breathing, blinking, hair and clothes moving slightly, subtle camera motion"
 
@@ -444,8 +446,8 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
     neg = g.add("CLIPTextEncode", text=s["negative"], clip=clip)
     start = g.add("LoadImage", image=s["start_image"]) if s.get("start_image") else None
 
-    def model_for(key: str, extra: list[str], loras: list[dict[str, Any]]) -> list[Any]:
-        m = g.add("UNETLoader", unet_name=f[key], weight_dtype="default")
+    def model_for(key: str, extra: list[str], loras: list[dict[str, Any]], base: Any = None) -> list[Any]:
+        m = base or g.add("UNETLoader", unet_name=f[key], weight_dtype="default")
         for k in extra:
             m = g.add("LoraLoaderModelOnly", model=m, lora_name=f[k], strength_model=1.0)
         for lo in loras:
@@ -465,7 +467,8 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
                         denoise=1.0)
     else:  # the 14B: the motion half does the first half of the steps, the detail half the rest
         fast = e["fast"] if s.get("speedup", True) else []
-        hi = model_for(e["high"], fast[:1], s.get("loras_high") or [])
+        hi_unet = g.add("UNETLoader", unet_name=f[e["high"]], weight_dtype="default")  # one copy, shared below
+        hi = model_for(e["high"], fast[:1], s.get("loras_high") or [], hi_unet)
         lo = model_for(e["low"], fast[1:], s.get("loras_low") or [])
         if start:
             i2v = g.add("WanImageToVideo", positive=pos, negative=neg, vae=vae, width=w, height=h, length=n,
@@ -474,11 +477,20 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
         else:
             latent = g.add("EmptyHunyuanLatentVideo", width=w, height=h, length=n, batch_size=1)
         steps = int(s["steps"])
-        split = max(1, steps // 2)
+        lively = int(s.get("lively_steps") or 0) if fast else 0
+        split = lively + max(1, (steps - lively) // 2)
         common = {"cfg": float(s["cfg"]), "sampler_name": "euler", "scheduler": "simple", "positive": pos,
                   "negative": neg, "steps": steps}
-        part = g.add("KSamplerAdvanced", model=hi, add_noise="enable", noise_seed=seed, latent_image=latent,
-                     start_at_step=0, end_at_step=split, return_with_leftover_noise="enable", **common)
+        if lively:
+            # The speed-up LoRAs make motion small and slow. The first steps (where the movement is decided) run
+            # on the plain motion half with real guidance, so the clip moves properly and follows every action.
+            plain = model_for(e["high"], [], s.get("loras_high") or [], hi_unet)
+            latent = g.add("KSamplerAdvanced", model=plain, add_noise="enable", noise_seed=seed, latent_image=latent,
+                           start_at_step=0, end_at_step=lively, return_with_leftover_noise="enable",
+                           **{**common, "cfg": LIVELY_CFG})
+        part = g.add("KSamplerAdvanced", model=hi, add_noise="disable" if lively else "enable", noise_seed=seed,
+                     latent_image=latent, start_at_step=lively, end_at_step=split, return_with_leftover_noise="enable",
+                     **common)
         samples = g.add("KSamplerAdvanced", model=lo, add_noise="disable", noise_seed=seed, latent_image=part,
                         start_at_step=split, end_at_step=10000, return_with_leftover_noise="disable", **common)
     frames = g.add("VAEDecode", samples=samples, vae=vae)
@@ -668,7 +680,9 @@ class VideoJobs:
         seconds = int(p.get("seconds") or 5)
         frames = (LENGTHS_5B if single else LENGTHS).get(seconds) or (LENGTHS_5B if single else LENGTHS)[5]
         speedup = bool(p.get("speedup", True)) and not single
-        steps = int(p.get("steps") or (q["steps_5b"] if single else (q["steps"] if speedup else 20 + 10 * (quality == "hd"))))
+        lively = LIVELY_STEPS if speedup and p.get("lively", True) else 0
+        steps = int(p.get("steps") or (q["steps_5b"] if single else (q["steps"] + lively if speedup else 20 + 10 * (quality == "hd"))))
+        lively = min(lively, max(0, steps - 2))
         cfg = float(p["cfg"]) if p.get("cfg") is not None else (5.0 if single else (1.0 if speedup else 3.5))
         loras_high, loras_low, lora_mb, words = _lora_files(p.get("loras") or [], engine)
         files = {k: _file_name(k) for k in e["files"]}
@@ -685,7 +699,7 @@ class VideoJobs:
 
         label = e["label"]
         swapper.last_image_files = [config.kind_dir(FILES[k]["kind"]) / files[k] for k in e["files"]]
-        swapper.begin("image")
+        swapper.begin("video")
         room = await swapper.make_room_for_image(est["need_mb"], est["min_mb"], label)
         job["vram_level"] = room["level"]
         if self._cancelled(job):
@@ -719,7 +733,7 @@ class VideoJobs:
             seed = random.randint(0, 2**48)
         settings = {"engine": engine, "files": files, "prompt": prompt, "negative": negative, "width": width,
                     "height": height, "frames": frames, "fps": e["fps"], "steps": steps, "cfg": cfg,
-                    "shift": float(p.get("shift") or SHIFT), "seed": seed, "speedup": speedup,
+                    "shift": float(p.get("shift") or SHIFT), "seed": seed, "speedup": speedup, "lively_steps": lively,
                     "loras_high": loras_high, "loras_low": loras_low, "start_image": start_image,
                     "prefix": f"burrow-video/{job['id']}", "crf": 18 if quality == "hd" else 24}
         workflow = build_workflow(settings)
@@ -742,9 +756,10 @@ class VideoJobs:
                     swapper.done()
                 if not job.get("first_step_at"):
                     job["first_step_at"] = time.time()
-                done_before = 0 if state["phase"] == 0 or single else max(1, steps // 2)
+                bounds = [workflow[i]["inputs"].get("start_at_step", 0) for i in sampler_ids]
+                done_before = 0 if single else int(bounds[state["phase"]])
                 step = min(done_before + int(ev["step"]), steps)
-                what = "" if single else (" (motion)" if state["phase"] == 0 else " (details)")
+                what = "" if single else (" (details)" if state["phase"] == len(sampler_ids) - 1 else " (motion)")
                 job.update(step=step, status=f"Animating{what}… step {step} of {steps}")
 
         stop = asyncio.Event()
@@ -852,6 +867,7 @@ class VideoJobIn(BaseModel):
     anime: bool | None = None
     # the advanced drawer
     speedup: bool = True
+    lively: bool = True  # first steps without the speed-up so motion isn't slow
     steps: int | None = Field(None, ge=1, le=60)
     cfg: float | None = Field(None, ge=0, le=15)
     shift: float | None = Field(None, ge=0, le=20)
@@ -1013,7 +1029,8 @@ async def api_make_hd(vid: str) -> dict[str, Any]:
     p = {"engine": pr.get("engine"), "quality": "hd", "prompt": pr.get("user_prompt", ""),
          "negative": pr.get("negative") if pr.get("negative") != NEGATIVE else "", "image_id": v["image_id"],
          "seconds": pr.get("seconds", 5), "seed": pr.get("seed", -1), "loras": pr.get("loras") or [],
-         "anime": pr.get("anime"), "speedup": pr.get("speedup", True), "shape": pr.get("shape", ""), "hd_of": vid}
+         "anime": pr.get("anime"), "speedup": pr.get("speedup", True),
+         "lively": bool(pr.get("lively_steps", LIVELY_STEPS)), "shape": pr.get("shape", ""), "hd_of": vid}
     if pr.get("start_upload") or (v["image_id"] and not db.get_image(v["image_id"])):
         raise HTTPException(409, "The starting picture isn't in the gallery, so this clip can't be redone in HD. "
                                  "Animate the picture again with HD picked.")

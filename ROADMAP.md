@@ -30,6 +30,8 @@ lightx2v LoRAs, UMT5 fp8, Wan 2.1 / 2.2 VAE). Code: `backend/burrow/video.py`, U
 - v0.8.2 (first real test on Ben's PC): ComfyUI's pinned-RAM staging filled the 24 GB WSL machine. ComfyUI now starts
   with `--fast-disk` when total RAM is under 48 GB (setting `comfy_fast_disk`: auto/on/off), and is restarted that way
   before a clip if needed; the clip guard needs 3 low reads in a row.
+- v0.8.3: Fast clip took ~3 min and looked slow-motion (known lightx2v effect). "Livelier motion" (default on): 2 extra
+  steps on the plain high-noise model at cfg 3.5 first, then the speed-up halves (Fast 2+2+2, HD 2+3+3).
 Later: longer clips by chaining the last frame, first + last frame clips, a "make a clip" tag the chat model can
 write in stories, MP4 export, frame smoothing (interpolation), clips in backups and in Space used, and a GGUF option if RAM turns out to be tight.
 
