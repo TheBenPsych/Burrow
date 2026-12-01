@@ -408,7 +408,9 @@ function TaskView({ pid, tid, st, onCreated, onChanged, onOpenFile }: {
         {!tid && <div className="empty"><div className="big"><IconCode /></div>Tell the helper what you want. It makes a short plan, then
           works through it. You'll approve each change and each command.</div>}
         {t && t.plan.length > 0 && <PlanCard plan={t.plan} />}
-        {t?.events.map((e) => <Step key={e.n} e={e} onAnswer={answer} onOpenFile={onOpenFile} />)}
+        {t && groupEvents(t.events).map((g) => g.quiet
+          ? <QuietGroup key={g.items[0].n} items={g.items} onOpenFile={onOpenFile} />
+          : <Step key={g.items[0].n} e={g.items[0]} onAnswer={answer} onOpenFile={onOpenFile} />)}
         {t && !busy && t.state === "stopped" && <div className="hint">Stopped. Type below to carry on.</div>}
         <div ref={end} />
       </div>
@@ -465,103 +467,184 @@ function Diff({ text }: { text: string }) {
   );
 }
 
-function Step({ e, onAnswer, onOpenFile }: { e: CodeEvent; onAnswer: (b: Parameters<typeof api.codeAnswer>[1]) => void;
-  onOpenFile: (p: string) => void }) {
-  const [note, setNote] = useState("");
-  const [all, setAll] = useState(false);
-  const [net, setNet] = useState(!!e.internet);
-  const out = useRef<HTMLPreElement>(null);
-  useEffect(() => { if (out.current) out.current.scrollTop = out.current.scrollHeight; }, [e.output]);
-  const pendingNow = e.state === "pending";
+// Finished, routine steps (looked at a file, read a page, saved a change, ran a command) fold into one quiet line,
+// so the feed shows only what matters: the conversation, what's running now, and anything waiting for an OK.
+function isQuiet(e: CodeEvent) {
   switch (e.kind) {
-    case "you": return <div className="code-you">{e.text}</div>;
-    case "say": return <div className="code-say"><Markdown text={e.text || ""} /></div>;
-    case "thought": return <details className="code-thought"><summary>Thought it through</summary><div>{e.text}</div></details>;
-    case "thinking": return <div className="code-line"><span className="spinner" /> Thinking…{e.chars ? ` (${Math.round((e.chars || 0) / 4)} words so far)` : ""}</div>;
-    case "look": return <div className="code-line faint">· {e.text}</div>;
-    case "plan": return null; // shown as the plan card at the top
-    case "status": return <div className="code-line">{e.state === "running" ? <span className="spinner" /> : <IconCheck className="ico" />} {e.text}</div>;
+    case "look": case "thought": case "plan": return true;
+    case "status": return e.state !== "running";
+    case "web": case "run": return e.state !== "pending" && e.state !== "running";
+    case "change": return e.state !== "pending";
+    default: return false;
+  }
+}
+
+function groupEvents(events: CodeEvent[]) {
+  const out: { quiet: boolean; items: CodeEvent[] }[] = [];
+  for (const e of events) {
+    if (e.kind === "plan") continue; // shown as the plan card at the top
+    const q = isQuiet(e);
+    const last = out[out.length - 1];
+    if (q && last?.quiet) last.items.push(e);
+    else out.push({ quiet: q, items: [e] });
+  }
+  return out;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const host = (u?: string) => { try { return new URL(u || "").hostname.replace(/^www\./, ""); } catch { return u || ""; } };
+const failedRun = (e: CodeEvent) => e.kind === "run" && (e.state === "error" || (e.state === "done" && e.exit !== 0));
+
+function summarize(items: CodeEvent[]) {
+  const n = (f: (e: CodeEvent) => boolean) => items.filter(f).length;
+  const files = new Set(items.filter((e) => e.kind === "change" && (e.state === "allowed" || e.state === "auto")).map((e) => e.path)).size;
+  const parts = [
+    n((e) => e.kind === "look") && `Looked at ${plural(n((e) => e.kind === "look"), "thing", "things")}`,
+    n((e) => e.kind === "web" && e.what !== "read_page" && e.state === "done") && `Searched the web ${plural(n((e) => e.kind === "web" && e.what !== "read_page" && e.state === "done"), "time", "times")}`,
+    n((e) => e.kind === "web" && e.what === "read_page" && e.state === "done") && `Read ${plural(n((e) => e.kind === "web" && e.what === "read_page" && e.state === "done"), "page", "pages")}`,
+    files && `Changed ${plural(files, "file", "files")}`,
+    n((e) => e.kind === "run" && e.state === "done") && `Ran ${plural(n((e) => e.kind === "run" && e.state === "done"), "command", "commands")}`,
+    n((e) => e.kind === "status") && items.filter((e) => e.kind === "status").slice(-1)[0].text,
+  ].filter(Boolean) as string[];
+  if (!parts.length) parts.push(n((e) => e.kind === "thought") ? "Thought it through" : "Skipped a step");
+  const failed = n(failedRun) + n((e) => e.kind === "web" && e.state === "error");
+  const skipped = n((e) => e.state === "skipped" || e.state === "stopped");
+  return { text: parts.join(" · "), failed, skipped };
+}
+
+function QuietGroup({ items, onOpenFile }: { items: CodeEvent[]; onOpenFile: (p: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const s = summarize(items);
+  return (
+    <div className={"code-quiet" + (open ? " open" : "")}>
+      <button className="code-quiet-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="chev">{open ? "▾" : "▸"}</span>
+        <span className="grow">{s.text}</span>
+        {s.failed > 0 && <span className="warnish">{plural(s.failed, "try", "tries")} didn't work</span>}
+        {s.skipped > 0 && <span className="faint">{s.skipped} skipped</span>}
+      </button>
+      {open && <div className="code-quiet-list">{items.map((e) => <QuietItem key={e.n} e={e} onOpenFile={onOpenFile} />)}</div>}
+    </div>
+  );
+}
+
+function QuietItem({ e, onOpenFile }: { e: CodeEvent; onOpenFile: (p: string) => void }) {
+  const bad = failedRun(e) || e.state === "error";
+  const off = e.state === "skipped" || e.state === "stopped";
+  const mark = bad ? <span className="mk bad">✕</span> : off ? <span className="mk">–</span> : <span className="mk good">✓</span>;
+  const extra = (label: string, body: React.ReactNode) => <details className="code-more"><summary>{label}</summary>{body}</details>;
+  switch (e.kind) {
+    case "look": return <div className="code-qi">{mark}<span>{e.text}</span></div>;
+    case "status": return <div className="code-qi">{mark}<span>{e.text}</span></div>;
+    case "thought": return <div className="code-qi"><span className="mk">·</span><div className="grow">{extra("Its thinking", <div className="code-thought-text">{e.text}</div>)}</div></div>;
     case "web": {
-      const label = e.what === "read_page" ? "Read a web page" : "Search the web";
+      const read = e.what === "read_page";
       return (
-        <div className={"code-card" + (pendingNow ? " ask" : "")}>
-          <div className="row"><b>{label}</b><span className="muted code-target">{e.target}</span><span className="grow" />
-            {e.state === "pending" ? <span className="badge accent">Waiting for you</span>
-              : e.state === "running" ? <span className="badge"><span className="spinner" /> Looking</span>
-              : e.state === "skipped" ? <span className="badge">Skipped</span>
-              : e.state === "error" ? <span className="badge too_big">Didn't work</span>
-              : <span className="badge fits">Done</span>}</div>
-          {e.state === "error" && e.note && <div className="hint">{e.note}</div>}
-          {pendingNow && <div className="code-actions">
-            <button className="btn primary" onClick={() => onAnswer({ event: e.n, allow: true })}><IconCheck /> Allow once</button>
-            <button className="btn" onClick={() => onAnswer({ event: e.n, allow: true, all_web: true })}>Allow the web for this task</button>
-            <button className="btn" onClick={() => onAnswer({ event: e.n, allow: false })}>No</button>
-          </div>}
-          {!!e.results?.length && <details className="code-out"><summary>{e.results.length} results</summary>
-            <ul className="code-results">{e.results.map((r) => <li key={r.url}>
-              <a href={r.url} target="_blank" rel="noreferrer noopener">{r.title}</a><span className="faint small"> {r.snippet}</span></li>)}</ul></details>}
-          {e.what === "read_page" && e.state === "done" && e.text && <div className="hint">{e.text}</div>}
-        </div>
+        <div className="code-qi">{mark}<div className="grow">
+          <div>{read ? <>Read <a href={e.target} target="_blank" rel="noreferrer noopener">{host(e.target)}</a></> : <>Searched for “{e.target}”</>}
+            {off && <span className="faint"> (skipped)</span>}</div>
+          {e.state === "error" && e.note && <div className="faint small">{e.note}</div>}
+          {!!e.results?.length && extra(plural(e.results.length, "result", "results"), <ul className="code-results">{e.results.map((r) => <li key={r.url}>
+            <a href={r.url} target="_blank" rel="noreferrer noopener">{r.title}</a><span className="faint small"> {r.snippet}</span></li>)}</ul>)}
+        </div></div>
       );
     }
-    case "ask": return <div className="notice code-ask"><b>Question for you:</b> {e.text}</div>;
-    case "stuck": return <div className="notice warn">{e.text}</div>;
-    case "error": return <div className="notice bad">{e.text}</div>;
-    case "done": return <div className="notice good"><IconCheck className="ico" /> {e.text}</div>;
     case "change": {
-      const label = e.action === "create" ? "New file" : e.action === "replace" ? "Rewrite" : "Change";
+      const verb = e.action === "create" ? "Made" : e.action === "replace" ? "Rewrote" : "Changed";
       return (
-        <div className={"code-card" + (pendingNow ? " ask" : "")}>
-          <div className="row"><b>{label}</b><button className="linkish" onClick={() => onOpenFile(e.path || "")}>{e.path}</button>
-            <span className="grow" /><StateBadge s={e.state} /></div>
-          <Diff text={e.diff || ""} />
-          {e.note && <div className="hint">Your note: {e.note}</div>}
-          {pendingNow && <div className="code-actions">
-            <button className="btn primary" onClick={() => onAnswer({ event: e.n, allow: true, all_edits: all })}><IconCheck /> Allow</button>
-            <input className="grow" placeholder="Skip with a note (optional): what should it do instead?" value={note} onChange={(x) => setNote(x.target.value)} />
-            <button className="btn" onClick={() => onAnswer({ event: e.n, allow: false, note })}>Skip</button>
-            <label className="small row"><input type="checkbox" checked={all} onChange={(x) => setAll(x.target.checked)} /> Allow all changes for this task</label>
-          </div>}
-        </div>
+        <div className="code-qi">{mark}<div className="grow">
+          <div>{off ? "Skipped a change to " : `${verb} `}<button className="linkish" onClick={() => onOpenFile(e.path || "")}>{e.path}</button></div>
+          {e.note && <div className="faint small">Your note: {e.note}</div>}
+          {e.diff && extra("Show changes", <Diff text={e.diff} />)}
+        </div></div>
       );
     }
-    case "run": {
-      const failed = e.state === "done" && e.exit !== 0;
-      return (
-        <div className={"code-card" + (pendingNow ? " ask" : "")}>
-          <div className="row"><b>Run</b>{e.why && <span className="muted">{e.why}</span>}<span className="grow" />
-            {e.internet && <span className="badge tight" title="This command may use the internet">uses internet</span>}
-            <StateBadge s={e.state} exit={e.exit} seconds={e.seconds} /></div>
-          <pre className="code-cmd">$ {e.command}</pre>
-          {pendingNow && <div className="code-actions">
-            <button className="btn primary" onClick={() => onAnswer({ event: e.n, allow: true, internet: net, all_runs: all })}><IconCheck /> Allow</button>
-            <input className="grow" placeholder="Skip with a note (optional)" value={note} onChange={(x) => setNote(x.target.value)} />
-            <button className="btn" onClick={() => onAnswer({ event: e.n, allow: false, note })}>Skip</button>
-            <label className="small row"><input type="checkbox" checked={net} onChange={(x) => setNet(x.target.checked)} /> Let this command use the internet</label>
-            <label className="small row"><input type="checkbox" checked={all} onChange={(x) => setAll(x.target.checked)} /> Run offline commands without asking</label>
-          </div>}
-          {(e.output || e.state === "running") && (
-            <details className="code-out" open={e.state === "running" || failed || e.state === "error"}>
-              <summary>Output{e.state === "running" && <> <span className="spinner" /></>}</summary>
-              <pre ref={out}>{e.output || "…"}</pre>
-            </details>
-          )}
-        </div>
-      );
-    }
+    case "run": return (
+      <div className="code-qi">{mark}<div className="grow">
+        <div>{e.why || "Ran a command"}<span className="faint small">
+          {off ? " (skipped)" : bad ? ` · didn't work${e.exit != null ? ` (code ${e.exit})` : ""}` : ""}{e.seconds ? ` · ${Math.round(e.seconds)}s` : ""}</span></div>
+        {e.note && <div className="faint small">Your note: {e.note}</div>}
+        {extra(e.output ? "Show command and output" : "Show command", <>
+          <pre className="code-cmd">$ {e.command}</pre>{e.output && <pre className="code-outtext">{e.output}</pre>}</>)}
+      </div></div>
+    );
     default: return null;
   }
 }
 
-function StateBadge({ s, exit, seconds }: { s?: string; exit?: number | null; seconds?: number }) {
-  if (s === "pending") return <span className="badge accent">Waiting for you</span>;
-  if (s === "running") return <span className="badge"><span className="spinner" /> Running</span>;
-  if (s === "skipped") return <span className="badge">Skipped</span>;
-  if (s === "stopped") return <span className="badge">Stopped</span>;
-  if (s === "error") return <span className="badge too_big">Couldn't run</span>;
-  if (s === "done") return exit === 0
-    ? <span className="badge fits">Worked{seconds ? ` · ${Math.round(seconds)}s` : ""}</span>
-    : <span className="badge too_big">Failed ({exit ?? "?"}){seconds ? ` · ${Math.round(seconds)}s` : ""}</span>;
-  if (s === "allowed" || s === "auto") return <span className="badge fits">Saved</span>;
-  return null;
+function Step({ e, onAnswer, onOpenFile }: { e: CodeEvent; onAnswer: (b: Parameters<typeof api.codeAnswer>[1]) => void;
+  onOpenFile: (p: string) => void }) {
+  const out = useRef<HTMLPreElement>(null);
+  useEffect(() => { if (out.current) out.current.scrollTop = out.current.scrollHeight; }, [e.output]);
+  if (e.state === "pending" && (e.kind === "run" || e.kind === "change" || e.kind === "web"))
+    return <Approval e={e} onAnswer={onAnswer} />;
+  switch (e.kind) {
+    case "you": return <div className="code-you">{e.text}</div>;
+    case "say": return <div className="code-say"><Markdown text={e.text || ""} /></div>;
+    case "thinking": return <div className="code-now"><span className="spinner" /> Thinking…{e.chars ? <span className="faint"> {Math.round((e.chars || 0) / 4)} words so far</span> : null}</div>;
+    case "status": return <div className="code-now"><span className="spinner" /> {e.text}</div>;
+    case "web": return <div className="code-now"><span className="spinner" />
+      {e.what === "read_page" ? <>Reading {host(e.target)}…</> : <>Searching the web for “{e.target}”…</>}</div>;
+    case "run": return (
+      <div className="code-now-box">
+        <div className="code-now"><span className="spinner" /> {e.why || "Running a command"}…</div>
+        <details className="code-more"><summary>Show command and live output</summary>
+          <pre className="code-cmd">$ {e.command}</pre><pre ref={out} className="code-outtext">{e.output || "…"}</pre></details>
+      </div>
+    );
+    case "ask": return <div className="notice code-ask"><b>Question for you:</b> {e.text}</div>;
+    case "stuck": return <div className="notice warn">{e.text}</div>;
+    case "error": return <div className="notice bad">{e.text}</div>;
+    case "done": return <div className="notice good"><IconCheck className="ico" /> {e.text}</div>;
+    default: return null;
+  }
+}
+
+// The one place that asks for an OK: a plain sentence, Allow / Skip, and everything else tucked away.
+function Approval({ e, onAnswer }: { e: CodeEvent; onAnswer: (b: Parameters<typeof api.codeAnswer>[1]) => void }) {
+  const [note, setNote] = useState("");
+  const [all, setAll] = useState(false);
+  const [net, setNet] = useState(!!e.internet);
+  const adds = (e.diff || "").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).length;
+  const dels = (e.diff || "").split("\n").filter((l) => l.startsWith("-") && !l.startsWith("---")).length;
+  let title: React.ReactNode, detail: React.ReactNode = null, allowBody: Parameters<typeof api.codeAnswer>[1];
+  let allLabel = "";
+  if (e.kind === "run") {
+    title = e.why || "Run a command";
+    detail = <details className="code-more"><summary>Show command</summary><pre className="code-cmd">$ {e.command}</pre></details>;
+    allowBody = { event: e.n, allow: true, internet: net, all_runs: all };
+    allLabel = "Run offline commands without asking";
+  } else if (e.kind === "change") {
+    const verb = e.action === "create" ? "Make a new file" : e.action === "replace" ? "Rewrite" : "Change";
+    title = <>{verb} <code>{e.path}</code></>;
+    detail = <details className="code-more"><summary>Show changes <span className="faint">(+{adds} −{dels})</span></summary><Diff text={e.diff || ""} /></details>;
+    allowBody = { event: e.n, allow: true, all_edits: all };
+    allLabel = "Allow all file changes for this task";
+  } else {
+    title = e.what === "read_page" ? <>Read a page on {host(e.target)}</> : <>Search the web for “{e.target}”</>;
+    if (e.what === "read_page") detail = <div className="faint small code-target">{e.target}</div>;
+    allowBody = { event: e.n, allow: true, all_web: all };
+    allLabel = "Allow the web for the rest of this task";
+  }
+  const needsNet = e.kind === "web" || (e.kind === "run" && net);
+  return (
+    <div className="code-approve">
+      <div className="code-approve-label">Needs your OK</div>
+      <div className="code-approve-title">{title}</div>
+      {needsNet && <div className="faint small">Uses the internet</div>}
+      {detail}
+      <div className="code-approve-buttons">
+        <button className="btn primary" onClick={() => onAnswer(allowBody)}><IconCheck /> Allow</button>
+        <button className="btn" onClick={() => onAnswer({ event: e.n, allow: false, note })}>Skip</button>
+      </div>
+      <details className="code-more">
+        <summary>More options</summary>
+        <div className="code-approve-more">
+          <label className="small"><input type="checkbox" checked={all} onChange={(x) => setAll(x.target.checked)} /> {allLabel}</label>
+          {e.kind === "run" && <label className="small"><input type="checkbox" checked={net} onChange={(x) => setNet(x.target.checked)} /> Let this command use the internet</label>}
+          {e.kind !== "web" && <input placeholder="If you skip, tell it what to do instead (optional)" value={note} onChange={(x) => setNote(x.target.value)} />}
+        </div>
+      </details>
+    </div>
+  );
 }
