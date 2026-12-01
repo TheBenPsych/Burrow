@@ -253,3 +253,12 @@ def test_engine_loads_disk_backed_on_smaller_pcs(monkeypatch):
     db.set_setting("comfy_fast_disk", "on")
     assert comfy.fast_disk()
     db.set_setting("comfy_fast_disk", "auto")
+
+
+def test_no_talking_unless_asked(client):
+    im = gallery_picture()
+    for words, talks in (("she smiles and winks", False), ("she talks to the viewer", True)):
+        job = client.post("/api/video/jobs", json={"engine": "wan22_i2v", "image_id": im["id"], "prompt": words}).json()
+        assert wait(client, job["id"])["state"] == "done"
+        neg = [n["inputs"]["text"] for n in last_prompt().values() if n["class_type"] == "CLIPTextEncode"][1]
+        assert ("talking" in neg) is not talks

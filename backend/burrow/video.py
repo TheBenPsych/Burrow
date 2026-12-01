@@ -114,6 +114,8 @@ LENGTHS_5B = {2: 49, 3: 73, 5: 121}  # the 5B runs at 24 fps
 SHIFT = 5.0
 LIVELY_STEPS = 2  # "Livelier motion": first steps without the speed-up LoRA, at this guidance
 LIVELY_CFG = 3.5
+NO_TALKING = "talking, speaking, moving mouth, lip sync, "  # Wan makes characters chat unless told not to
+TALK_WORDS = ("talk", "speak", "say", "sing", "chat", "whisper", "shout", "yell", "mouth", "lips", "kiss")
 NEGATIVE = ("blurry, low quality, worst quality, jpeg artifacts, static, still picture, frozen, overexposed, "
             "deformed, bad anatomy, bad hands, extra fingers, fused fingers, extra limbs, messy background, "
             "subtitles, watermark, text, walking backwards, slow motion")
@@ -696,6 +698,8 @@ class VideoJobs:
         prompt = (ANIME if anime else "") + ", ".join(w for w in words if w.lower() not in motion.lower()) \
             + (", " if [w for w in words if w.lower() not in motion.lower()] else "") + motion
         negative = (p.get("negative") or "").strip() or NEGATIVE
+        if not (p.get("negative") or "").strip() and not any(w in motion.lower() for w in TALK_WORDS):
+            negative = NO_TALKING + negative
 
         label = e["label"]
         swapper.last_image_files = [config.kind_dir(FILES[k]["kind"]) / files[k] for k in e["files"]]
@@ -1027,7 +1031,7 @@ async def api_make_hd(vid: str) -> dict[str, Any]:
         raise HTTPException(404, "Clip not found")
     pr = v["params"]
     p = {"engine": pr.get("engine"), "quality": "hd", "prompt": pr.get("user_prompt", ""),
-         "negative": pr.get("negative") if pr.get("negative") != NEGATIVE else "", "image_id": v["image_id"],
+         "negative": pr.get("negative") if pr.get("negative") not in (NEGATIVE, NO_TALKING + NEGATIVE) else "", "image_id": v["image_id"],
          "seconds": pr.get("seconds", 5), "seed": pr.get("seed", -1), "loras": pr.get("loras") or [],
          "anime": pr.get("anime"), "speedup": pr.get("speedup", True),
          "lively": bool(pr.get("lively_steps", LIVELY_STEPS)), "shape": pr.get("shape", ""), "hd_of": vid}
