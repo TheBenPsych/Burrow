@@ -27,7 +27,7 @@ export function SwapBanner({ sys }: { sys: SystemInfo | null }) {
       <span className="swap-time" aria-label="seconds so far">{secs.toFixed(1)} s</span></div>;
   }
   if (last && recent) {
-    const what = last.to === "chat" ? "Chat model" : "Image model";
+    const what = last.to === "chat" ? "Chat model" : last.to === "video" ? "Video model" : "Image model";
     const detail = last.steps.map((s) => `${s.text}: ${s.seconds.toFixed(1)} s`).join("\n");
     return <div className="swap-banner done" role="status" title={detail}>
       <IconCheck className="ico" /><span className="grow">{what} ready in <b>{last.seconds.toFixed(1)} s</b>

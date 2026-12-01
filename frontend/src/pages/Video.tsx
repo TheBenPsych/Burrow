@@ -178,6 +178,7 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
   // the advanced drawer
   const [anime, setAnime] = useState<"auto" | "on" | "off">("auto");
   const [speedup, setSpeedup] = useState(true);
+  const [lively, setLively] = useState(true);
   const [steps, setSteps] = useState("");
   const [seed, setSeed] = useState("");
   const [negative, setNegative] = useState("");
@@ -220,7 +221,7 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
     setBusy(true); setErr("");
     const p: VideoParams = {
       engine: engine.key, quality, prompt: motion, seconds, loras: picks.filter((x) => usable.some((u) => u.key === x.key)),
-      speedup, steps: steps ? Number(steps) : null, seed: seed ? Number(seed) : -1, negative,
+      speedup, lively, steps: steps ? Number(steps) : null, seed: seed ? Number(seed) : -1, negative,
       anime: anime === "auto" ? null : anime === "on",
     };
     if (source === "picture") {
@@ -363,6 +364,9 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
           {engine && !engine.key.includes("5b") && <label className="toggle">
             <input type="checkbox" checked={speedup} onChange={(e) => setSpeedup(e.target.checked)} />
             Speed-up LoRAs (4 steps instead of 20; turn off only for the slowest, most careful clips)</label>}
+          {engine && !engine.key.includes("5b") && speedup && <label className="toggle">
+            <input type="checkbox" checked={lively} onChange={(e) => setLively(e.target.checked)} />
+            Livelier motion (2 extra careful steps first, so movement isn't slow-motion and every action happens; about a minute longer)</label>}
           <label className="field"><span>Steps (empty = automatic)</span>
             <input type="number" min={1} max={60} value={steps} onChange={(e) => setSteps(e.target.value)} placeholder="automatic" /></label>
           <label className="field"><span>Seed (empty = random)</span>
@@ -485,7 +489,8 @@ function ClipCard({ c, onChange, onStarted, go }: { c: Clip; onChange: () => voi
       <video src={clipUrl(c.id)} poster={poster} controls loop muted playsInline preload="metadata"
         style={{ aspectRatio: `${c.width} / ${c.height}` }} />
       <div className="row wrap" style={{ gap: 4, marginTop: 6 }}>
-        <span className="hint">{hd ? "HD" : "Fast"} · {c.seconds} s · {c.width}×{c.height}</span>
+        <span className="hint">{hd ? "HD" : "Fast"} · {c.seconds} s · {c.width}×{c.height}
+          {c.params.took_s ? ` · took ${minutes(c.params.took_s)}` : ""}</span>
         <span className="grow" />
         <button className="icon-btn" title={c.favorite ? "Favorite" : "Add to favorites"}
           onClick={() => api.favoriteClip(c.id, !c.favorite).then(onChange)}><IconStar className={"ico" + (c.favorite ? " filled" : "")} /></button>

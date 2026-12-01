@@ -125,12 +125,18 @@ def test_animate_a_picture_fast_then_hd(client):
     assert not hold.busy()  # the graphics card is free again
     p = last_prompt()
     cs = classes(p)
-    assert cs.count("UNETLoader") == 2 and cs.count("KSamplerAdvanced") == 2 and "WanImageToVideo" in cs
+    assert cs.count("UNETLoader") == 2 and cs.count("KSamplerAdvanced") == 3 and "WanImageToVideo" in cs
     assert cs.count("LoraLoaderModelOnly") == 2 and "SaveWEBM" in cs
     i2v = next(n for n in p.values() if n["class_type"] == "WanImageToVideo")["inputs"]
     assert i2v["height"] > i2v["width"] and i2v["length"] == 81 and "start_image" in i2v
     ks = [n["inputs"] for n in p.values() if n["class_type"] == "KSamplerAdvanced"]
-    assert ks[0]["end_at_step"] == 2 and ks[1]["start_at_step"] == 2 and ks[0]["cfg"] == 1.0
+    # livelier motion: 2 plain steps with real guidance, then the speed-up halves (2 + 2)
+    assert [(k["start_at_step"], k["end_at_step"]) for k in ks] == [(0, 2), (2, 4), (4, 10000)]
+    assert ks[0]["cfg"] == 3.5 and ks[1]["cfg"] == 1.0 and ks[0]["steps"] == 6
+    assert ks[0]["add_noise"] == "enable" and ks[1]["add_noise"] == "disable"
+    plain = p[ks[0]["model"][0]]["inputs"]["model"][0]
+    assert p[plain]["class_type"] == "UNETLoader"  # no speed-up LoRA on the first steps, same loaded model
+    assert j["video"]["params"]["took_s"] >= 0
     text = [n["inputs"]["text"] for n in p.values() if n["class_type"] == "CLIPTextEncode"]
     assert text[0].startswith("anime style") and "she waves" in text[0]  # anime picture -> anime clip
     v = j["video"]
@@ -146,7 +152,13 @@ def test_animate_a_picture_fast_then_hd(client):
     i2v = next(n for n in last_prompt().values() if n["class_type"] == "WanImageToVideo")["inputs"]
     assert i2v["height"] >= 1100 and j2["video"]["params"]["seed"] == 7 and j2["video"]["params"]["hd_of"] == v["id"]
     ks = [n["inputs"] for n in last_prompt().values() if n["class_type"] == "KSamplerAdvanced"]
-    assert ks[0]["steps"] == 6
+    assert ks[0]["steps"] == 8 and len(ks) == 3
+
+    # without livelier motion: the plain two-half layout
+    job = client.post("/api/video/jobs", json={"engine": "wan22_i2v", "image_id": im["id"], "lively": False}).json()
+    assert wait(client, job["id"])["state"] == "done"
+    ks = [n["inputs"] for n in last_prompt().values() if n["class_type"] == "KSamplerAdvanced"]
+    assert len(ks) == 2 and ks[0]["end_at_step"] == 2 and ks[0]["steps"] == 4
 
     assert client.delete(f"/api/videos/{v['id']}").json()["ok"]
     assert client.get(f"/api/videos/{v['id']}/file").status_code == 404
