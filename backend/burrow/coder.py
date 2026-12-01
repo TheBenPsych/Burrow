@@ -464,7 +464,9 @@ def _project_snapshot(root: Path) -> str:
 
 
 def _system(t: dict[str, Any], root: Path) -> str:
-    web = "\n\nThe web is ON for this task." if t.get("allow_web") else \
+    when = f"\n\nToday's date is {websearch.today()}. Your knowledge is older than that: check current versions on the web "\
+        "instead of trusting memory, and never put an old year in a search."
+    web = when + "\n\nThe web is ON for this task." if t.get("allow_web") else \
         "\n\nThe web is OFF for this task: web_search / read_page will ask Ben first."
     base = (TALK if t.get("mode") == "talk" else SYSTEM) + web
     plan = "\n".join(f"[{'x' if s.get('done') else ' '}] {s.get('text', '')}" for s in t.get("plan") or []) or "(none yet)"

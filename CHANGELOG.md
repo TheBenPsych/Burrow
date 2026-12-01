@@ -3,6 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.10.2] – 2026-12-01 · Better web answers
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Bug fixes
+- Web answers about "the newest" anything could be badly out of date. The AI now knows today's date, no longer adds
+  an old year to its searches, reads up to three pages instead of two (skipping video pages it can't read), and is
+  told to answer from what it found rather than from its older memory, or to say when the results don't settle it.
+- The coding helper also knows today's date, so it checks current versions instead of trusting memory.
+
 ## [0.10.1] – 2026-12-01 · Web search, and talk before building
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

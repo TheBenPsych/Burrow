@@ -308,10 +308,36 @@ def chat_on(conv: dict[str, Any] | None) -> bool:
     return ((conv or {}).get("settings") or {}).get("web") is True
 
 
-QUERY_PROMPT = """You decide whether a web search would help answer the user's latest message.
+QUERY_PROMPT = """Today's date is {today}. Your own knowledge stops well before that, so anything about "newest",
+"latest", "current" or recent events must be searched.
+You decide whether a web search would help answer the user's latest message.
 If it needs current facts, news, prices, versions, documentation, or anything you might not know, reply with 1 or 2
-short web search queries, one per line, and nothing else. If no search is needed (chit-chat, stories, role-play,
-opinions, things you clearly know), reply with exactly: NONE"""
+short web search queries, one per line, and nothing else. Don't put a year in a query unless the user named that
+year (write "latest" instead). If no search is needed (chit-chat, stories, role-play, opinions, things that never
+change), reply with exactly: NONE"""
+
+# Pages that are video or sign-in walls: their search snippet is kept, but they aren't opened.
+NO_READ = ("youtube.com", "youtu.be", "tiktok.com", "instagram.com", "facebook.com", "x.com", "twitter.com",
+           "pinterest.com", "linkedin.com")
+
+
+def today() -> str:
+    from . import autoupdate  # late import: the browser's time zone lives there
+    return autoupdate.local_now().strftime("%A %d %B %Y")
+
+
+def _this_year() -> int:
+    from . import autoupdate
+    return autoupdate.local_now().year
+
+
+def _drop_old_years(q: str, question: str) -> str:
+    """Models add the year they were trained in ("latest Minecraft 2024"). Past years the user didn't type go."""
+    year = _this_year()
+    for y in set(re.findall(r"\b(19\d\d|20\d\d)\b", q)):
+        if int(y) < year and y not in question:
+            q = re.sub(rf"\s*\b{y}\b", "", q)
+    return re.sub(r"\s{2,}", " ", q).strip()
 
 
 def _queries(text: str) -> list[str]:
@@ -329,7 +355,7 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any):
     ("step", id, text, state) as it goes and finally ("found", "", block for the system prompt, "")."""
     yield ("step", "web", "Deciding whether to search the web", "active")
     last_ai = next((m["content"] for m in reversed(recent) if m["role"] == "assistant"), "")[:1200]
-    msgs = [{"role": "system", "content": QUERY_PROMPT},
+    msgs = [{"role": "system", "content": QUERY_PROMPT.format(today=today())},
             {"role": "user", "content": (f"(The assistant's previous reply, for context: {last_ai})\n\n" if last_ai else "")
                                         + f"Latest message: {question[:3000]}"}]
     got: list[str] = []
@@ -340,7 +366,7 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any):
     except Exception as e:  # noqa: BLE001 - the reply can still be written without the web
         yield ("step", "web", f"Couldn't decide on a search ({e}). Answering without the web.", "error")
         return
-    queries = _queries("".join(got))
+    queries = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in _queries("".join(got))) if q]
     if not queries:
         yield ("step", "web", "No web search needed for this one", "done")
         return
@@ -360,22 +386,26 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any):
     if not hits:
         return
     pages: dict[str, str] = {}
-    for h in hits[:2]:
+    readable = [h for h in hits if not any((urlparse(h["url"]).hostname or "").endswith(d) for d in NO_READ)]
+    for h in readable[:3]:
         host = urlparse(h["url"]).hostname or h["url"]
         yield ("step", f"read{len(pages)}", f"Reading {host}", "active")
         try:
-            page = await read(h["url"], limit=3500)
+            page = await read(h["url"], limit=4500)
             pages[h["url"]] = page["text"]
             yield ("step", f"read{len(pages) - 1}", f"Read {host}", "done")
         except WebError as e:
             yield ("step", f"read{len(pages)}", f"Couldn't read {host}: {e}", "error")
     lines = []
-    for n, h in enumerate(hits[:6], 1):
+    for n, h in enumerate(hits[:8], 1):
         lines.append(f"[{n}] {h['title']} ({h['url']})\n{h['snippet']}")
         if h["url"] in pages:
             lines.append(f"Page text:\n{pages[h['url']]}")
-    block = ("WEB RESULTS (found just now for the user's latest message; Burrow searched the web because the user "
-             "turned Web on for this chat). Use them when they help, prefer them over older knowledge for current "
-             "facts, and cite the ones you use like [1], with a short Sources list of their links at the end.\n\n"
+    block = (f"WEB RESULTS. Today's date is {today()}. These were found on the web just now for the user's latest "
+             "message (the user turned Web on for this chat).\n"
+             "Your own training knowledge is out of date. For anything current (newest versions, recent releases, "
+             "news, prices) answer ONLY from these results, even if they disagree with what you remember; the "
+             "results win. If they don't clearly answer it, say so instead of guessing. Cite the results you use "
+             "like [1] (the numbers below), and end with a short Sources list of those links.\n\n"
              + "\n\n".join(lines))
     yield ("found", "", block, "")
