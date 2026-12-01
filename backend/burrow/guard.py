@@ -81,6 +81,8 @@ async def middleware(request: Request, call_next: Any) -> Any:
     if not host_ok(request.headers.get("host")):
         return JSONResponse({"detail": "Burrow only answers on this PC or your home network.", "code": "bad_host"},
                             status_code=421)
+    from . import tls
+    tls.note_host(request.headers.get("host"))  # the address your phone used goes into the https certificate
     if request.url.path.startswith("/api/") and from_other_site(request):
         return JSONResponse({"detail": "This request came from another website, so Burrow ignored it.",
                              "code": "foreign"}, status_code=403)

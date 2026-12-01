@@ -170,6 +170,13 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "secure-phone", icon: "lock", title: "Secure phone connection", about: "Use Burrow on your phone over https.", page: "settings", steps: [
+      { icon: "lock", title: "Why", text: "Phones call plain http \"not secure\", and then voice typing and Add to Home Screen don't fully work. Burrow also has a secure address for your phone." },
+      { icon: "phone", title: "Once per phone", text: "Turn on Settings → Privacy → Use from your phone. Then on the phone, open that same card and tap Get Burrow's certificate, and follow the steps for iPhone or Android." },
+      { icon: "star", title: "Then", text: "Open the https address the card shows (port 7443) and save it to your home screen. The certificate only works for home-network addresses, so it can't be misused for real websites." },
+    ],
+  },
+  {
     id: "model-settings", icon: "sparkles", title: "Each model at its best", about: "Recommended settings per model, and no more repeated phrases.", page: "settings", steps: [
       { icon: "sparkles", title: "Recommended settings", text: "Every model is made to work best with its own settings. Burrow uses them by itself: Settings → Chat → Creativity shows which ones the loaded model is using." },
       { icon: "book", title: "Stories stay lively", text: "Story fine-tunes get Burrow's standard story settings, and story chats are never set colder than 0.7, so scenes don't go flat." },

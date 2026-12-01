@@ -12,6 +12,7 @@ services:
       # Only this PC can open Burrow. Settings -> "Use from your phone" switches this to your home network
       # (it needs a PIN first). You never need to change it here.
       - "${BURROW_BIND:-127.0.0.1}:7700:7700"
+      - "${BURROW_BIND:-127.0.0.1}:7443:7443"   # the secure (https) address for phones (only used with phone access)
     environment:
       - BURROW_BIND=${BURROW_BIND:-127.0.0.1}
     labels:

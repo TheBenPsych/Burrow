@@ -72,7 +72,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🔊 **Voice**: replies read aloud with a different voice for each character, and talk-to-type with the microphone.
   Both run on the processor, so the graphics card stays free.
 - 🔒 **Safe and private**: one-click backup and restore (trained looks included) into a folder you choose, an optional PIN lock, blurred pictures, and use from your
-  phone on your home Wi-Fi. Something broken? Every error has a **Copy for Claude** button.
+  phone on your home Wi-Fi over a secure (https) connection. Something broken? Every error has a **Copy for Claude** button.
 - 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
 - 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
@@ -168,7 +168,7 @@ Burrow's **Settings → Civitai API key**.
 | Back up everything (also your trained looks) | Settings → Backup and restore → paste a folder such as `D:\Burrow backups` and press **Use this folder** once (another drive is best), then **Back up now** |
 | Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |
 | Choose what Burrow checks online | Settings → **Going online** |
-| Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows |
+| Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows (including the one-time secure-connection setup) |
 | Forgot your PIN | Start → type **PowerShell** → Enter → type `docker exec burrow python -m burrow.lock --reset` → Enter, then Stop Burrow and Start Burrow |
 | Hear replies out loud | Settings → Voice → **Install** next to Read aloud, then press the speaker under a reply |
 | Give a character their own voice | Characters → **Edit** → Voice for reading aloud → **Try it** → Save |
@@ -253,7 +253,8 @@ Burrow is built so that what you write and make stays yours:
 - **Nothing leaves your PC.** Chats, characters, pictures, videos and trained looks are only stored on this PC. There
   is no account, no tracking and no usage statistics, and Burrow switches off the ones built into the engines it uses.
 - **Only this PC can open it.** Burrow listens on `localhost` only. With **Use from your phone** on, devices on your
-  home Wi-Fi can reach it too, and then a PIN is required. Other websites open in your browser can't reach Burrow.
+  home Wi-Fi can reach it too, and then a PIN is required. Phones can use a secure (https) address with a certificate
+  made on your PC that only works for home-network addresses. Other websites open in your browser can't reach Burrow.
 - **You decide what it checks online.** Settings → **Going online** shows everything that can ever go online and lets
   you turn automatic checks off completely. Model searches and downloads only happen when you press the button.
 - **Safe downloads.** Models are only downloaded as `.gguf` or `.safetensors` files (formats that can't run hidden

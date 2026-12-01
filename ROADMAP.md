@@ -27,7 +27,7 @@ On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan a
 | 5 | "Write my line" and one-click reply buttons | ✅ v0.13.0 |
 | 6 | Compare two models side by side, blind test | ✅ v0.15.0 |
 | 7 | Let other apps use Burrow's models (local API, off by default) | ✅ v0.15.0 |
-| 8 | Secure (https) phone connection | Planned |
+| 8 | Secure (https) phone connection | ✅ v0.16.0 |
 
 v0.11.0 notes: `sampling.py` picks sampling per reply: the GGUF's `general.sampling.*`, else a family table
 (Qwen think/plain, Gemma, gpt-oss, GLM, DeepSeek, Magistral, Mistral, Llama), else standard min-p settings; names that
@@ -70,6 +70,13 @@ fields, always the loaded model (a resting one is brought back like a chat). Set
 (Bearer or x-api-key; compared in constant time); requests with an Origin header are refused; `api_key` is in
 backup SECRETS. Reach: only this PC unless phone access is on. Later: let an app ask for a model by name (with
 fit checks), embeddings.
+
+v0.16.0 notes: `tls.py`: while phone access is on, an asyncio TLS front door on 7443 (published next to 7700 in
+docker-compose.yml) pipes decrypted bytes to 127.0.0.1:7700. A home CA (EC P-256, 10 years, NameConstraints: private
+IPv4 ranges + localhost/.local/.lan/.home.arpa/.internal) signs an 800-day server cert whose SANs are localhost,
+127.0.0.1 and the home addresses phones used (noted from Host headers in `guard.middleware`, setting `tls_hosts`,
+max 8); the cert is remade and hot-reloaded when one is added. Keys live in /data/tls (0600), never in backups.
+`/api/tls/burrow-home.crt` serves the CA as DER for the phone to install. Later: a QR code with the address.
 
 ## Web search and talk-first coding (v0.10.1)
 `backend/burrow/websearch.py`: SearXNG container `burrow-search` (image searxng/searxng, started on first use on
