@@ -21,6 +21,21 @@ This update takes about 3 to 6 minutes. Everything you made is kept.
 ### Changes
 - Backups now include the pictures and files you sent in chats.
 
+## [0.11.1] – 2026-12-01 · Easier to read coding steps
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Changes
+- The coding helper's steps are much calmer to read. Finished steps (looking at files, web searches, pages read,
+  saved changes, finished commands) fold into one quiet line like "Searched the web 1 time · Read 2 pages". Click it
+  to see each step.
+- Anything that needs your OK now shows in one clear box: a plain sentence saying what it wants to do, then big
+  **Allow** and **Skip** buttons. The raw command or the file changes sit behind a "Show" link, and the extra
+  choices are under **More options**.
+- Fewer badges and more space between steps.
+
+### Bug fixes
+- With Web on, the Sources list at the end of an answer now keeps the same numbers as the [n] marks in the text.
 ## [0.11.0] – 2026-12-01 · Every model at its best
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
