@@ -361,10 +361,10 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
                 onClick={() => setAnime(a)}>{a === "auto" ? "Same as the picture" : a === "on" ? "Always" : "Never"}</button>)}
             </div>
             <div className="hint">Adds "anime style, 2d animation, cel shading" so the clip doesn't drift towards a real-life look.</div></div>
-          {engine && !engine.key.includes("5b") && <label className="toggle">
+          {engine && !engine.key.includes("5b") && !engine.baked && <label className="toggle">
             <input type="checkbox" checked={speedup} onChange={(e) => setSpeedup(e.target.checked)} />
             Speed-up LoRAs (4 steps instead of 20; turn off only for the slowest, most careful clips)</label>}
-          {engine && !engine.key.includes("5b") && speedup && <label className="toggle">
+          {engine && !engine.key.includes("5b") && !engine.baked && speedup && <label className="toggle">
             <input type="checkbox" checked={lively} onChange={(e) => setLively(e.target.checked)} />
             Livelier motion (2 extra careful steps first, so movement isn't slow-motion and every action happens; about a minute longer)</label>}
           <label className="field"><span>Steps (empty = automatic)</span>

@@ -3,6 +3,14 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.8.5] – 2026-12-01 · Another Animate model
+
+This update takes about 2 to 4 minutes. Everything you made is kept.
+
+### Additions
+- **Wan 2.2 Remix** on the Video page: a community-tuned version of Animate for more kinds of motion, with the
+  speed-up built in. It shares the text reader and VAE with Animate, so it adds about 27 GB.
+
 ## [0.8.4] – 2026-12-01 · Fewer talking faces in clips
 
 This update takes about 2 to 4 minutes. Everything you made is kept.

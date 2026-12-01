@@ -174,7 +174,7 @@ export type HfImageRepo = { repo: string; gated: boolean; family: string; licens
 // ---- video (Stage 5) ----
 export type VideoFileDl = { state: string; downloaded: number; total: number; speed: number; error: string; id: string } | null;
 export type VideoEngine = { key: string; label: string; short: string; about: string; modes: ("image" | "text")[];
-  recommended: boolean; fps: number; ready: boolean; size_mb: number; missing_mb: number; downloading: boolean;
+  recommended: boolean; baked?: boolean; fps: number; ready: boolean; size_mb: number; missing_mb: number; downloading: boolean;
   need_mb: number; min_mb: number; fit: string;
   files: { key: string; label: string; size_mb: number; installed: boolean; download: VideoFileDl }[] };
 export type VideoEngines = { engines: VideoEngine[]; speeds: Record<string, number>; default_motion: string; negative: string };
