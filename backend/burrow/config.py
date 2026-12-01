@@ -17,7 +17,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.8.5"
+VERSION = "0.9.0"
 
 
 def _path(name: str, default: str) -> Path:
@@ -50,6 +50,7 @@ LOG_DIR = DATA_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = DATA_DIR / "burrow.db"
+CHANGELOG_PATH = Path(os.environ.get("BURROW_CHANGELOG", "/opt/burrow/CHANGELOG.md"))  # bundled change list
 STATIC_DIR = Path(os.environ.get("BURROW_STATIC_DIR", Path(__file__).parent / "static"))
 
 LLAMA_SERVER_BIN = os.environ.get("LLAMA_SERVER_BIN", "/app/llama-server")

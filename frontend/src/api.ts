@@ -16,7 +16,7 @@ export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatu
   ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
   warm: { enabled: boolean; image_parked: boolean; image_engine_kept?: boolean; note: string;
     preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } };
-  job_switch: { to_name: string; back_name: string; cid: string } | null; training?: TrainRunning | null };
+  job_switch: { to_name: string; back_name: string; cid: string } | null; training?: TrainRunning | null; updating?: boolean };
 export type StorageLocation = { key: string; name: string; what: string; path: string; fs: string; fast: boolean;
   used_bytes: number; size_complete: boolean; free_bytes: number; total_bytes: number };
 export type StorageInfo = { locations: StorageLocation[]; one_disk: boolean };
@@ -107,7 +107,11 @@ export type OnlineChecks = "updates" | "off" | "all";
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number; online_checks: OnlineChecks;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
   artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
-  generation: { temperature: number; top_p: number; min_p: number; max_tokens: number } };
+  generation: { temperature: number; top_p: number; min_p: number; max_tokens: number };
+  auto_update: AutoUpdate };
+export type AutoUpdate = { on: boolean; waiting: string; local_time: string; clock_known: boolean;
+  last: { from: string; to: string; at: number } | null };
+export type ChangeEntry = { version: string; date: string; notes: string };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
 
@@ -254,13 +258,16 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks }>) =>
+    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
 
   checkUpdate: (auto = false) => req<UpdateInfo>("GET", `/api/update${auto ? "?auto=true" : ""}`),
   applyUpdate: (force = false) => req<UpdateStatus>("POST", `/api/update${force ? "?force=true" : ""}`),
   busy: () => req<{ reasons: string[] }>("GET", "/api/busy"),
+  changelog: (since = "", limit = 0) => req<{ current: string; versions: ChangeEntry[] }>("GET",
+    `/api/changelog?since=${encodeURIComponent(since)}&limit=${limit}`),
+  setClock: (offset_min: number) => req<{ offset_min: number }>("PUT", "/api/settings/clock", { offset_min }),
   updateStatus: () => req<UpdateStatus>("GET", "/api/update/status"),
   shutdown: (force = false) => req<{ ok: boolean }>("POST", `/api/shutdown${force ? "?force=true" : ""}`),
 

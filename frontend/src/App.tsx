@@ -3,6 +3,7 @@ import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { GpuMeter } from "./components/GpuMeter";
 import { SwapBanner } from "./components/SwapBanner";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
+import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
 import { SearchDialog } from "./components/SearchDialog";
 import { IconBox, IconCog, IconFolder, IconHelp, IconImage, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
@@ -91,6 +92,11 @@ export function App() {
   }, []);
 
   const refreshSys = useCallback(() => { api.system().then(setSys).catch(() => {}); }, []);
+  // An update started somewhere else (another tab, the phone, or by itself at night): show its progress screen here too.
+  useEffect(() => { if (sys?.updating && phase === "running") setPhase("updating"); }, [sys?.updating, phase]);
+  // Tell Burrow this computer's time zone (Docker's clock is UTC), so night-time updates happen at night.
+  useEffect(() => { api.setClock(-new Date().getTimezoneOffset()).catch(() => {}); }, []);
+  const [whatsNew, closeWhatsNew] = useWhatsNew(sys?.version);
   useEffect(() => {
     refreshSys();
     // A tab nobody is looking at doesn't need live numbers; catch up the moment it's shown again.
@@ -162,7 +168,7 @@ export function App() {
     case "project": body = route.id ? <ProjectPage key={route.id} id={route.id} sys={sys} refreshSys={refreshSys} go={go} onChanged={refreshConvs} />
       : <ProjectsPage go={go} onChanged={refreshConvs} />; break;
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
-      onUpdate={() => setDialog("update")} updateFail={updateFail} />; break;
+      onUpdate={() => setDialog("update")} updateFail={updateFail} section={route.id} />; break;
     case "help": body = <HelpPage />; break;
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
@@ -249,6 +255,7 @@ export function App() {
         {body}
       </main>
       {searching && <SearchDialog projects={projects} onClose={() => setSearching(false)} onOpen={(id) => { setSearching(false); openConv(id); }} />}
+      {whatsNew.length > 0 && phase === "running" && !locked && !tour && <WhatsNew items={whatsNew} onClose={closeWhatsNew} />}
       {dialog === "update" && update && <UpdateDialog info={update} onClose={() => setDialog(null)}
         onStarted={() => { setDialog(null); setUpdateFail(""); setPhase("updating"); }} />}
       {dialog === "shutdown" && <ShutdownDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); setPhase("off"); }} />}

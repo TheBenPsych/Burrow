@@ -11,8 +11,17 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 4 | Story mode: the chat model makes pictures mid-story with consistent characters (saved looks, reference images, LoRAs) | 🚧 In progress (pictures in any chat, Draw this and saved looks in v0.6.0; looks remembered per chat for AI-made characters in v0.6.4; face touch-up in v0.6.9; known anime / game characters by their exact tag in v0.7.7; two or three people each in their own part of the picture, with their own look, trained look and face touch-up, in v0.7.11; characters made from a picture, with tags read automatically, in v0.7.12; 4 of each chat picture side by side, you pick the one for the story, in v0.7.30; still to come: reference images) |
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | ✅ Done (v0.8.0, untested on a real GPU until Ben tries it) |
 | 6 | Simple LoRA training tab for consistent characters | ✅ Done (v0.7.0) |
-| 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8) | Planned |
+| 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | Planned (after Stage 7) |
+
+## Polish (v0.9.0)
+Stage 7. Settings is split into seven sections with a search box (cards are tagged with a section; while searching
+every card is rendered and filtered by its text). Look and feel adds Automatic (Ember Night / Paper Day by the
+computer's light or dark mode), chat text size, Wide chat and Less motion (all in localStorage). After an update the
+page shows What's new once (the CHANGELOG is now bundled into the image, `/api/changelog`), and Settings → Updates
+and help lists every change. `autoupdate.py`: opt-in night installs (3 to 6 local time from the browser's time zone,
+45 min without clicks, nothing busy, once a night, never when Going online is "Nothing"). Open tabs switch to the
+update screen when any update starts. Later: an installer for Windows instead of Docker (around Stage 8).
 
 ## Video (v0.8.0)
 Stage 5. Chosen 2026-11-30 after checking what runs on a 3090 in ComfyUI 0.46 with no custom nodes: **Wan 2.2**

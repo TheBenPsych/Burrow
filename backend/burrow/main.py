@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import video
+from . import autoupdate, video
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -37,6 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     swapper.start_watchdog()
     backup.cleanup_tmp()
     reapply = asyncio.create_task(phone.on_start())
+    night = asyncio.create_task(autoupdate.night_watch())  # does nothing unless automatic installs are on
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if not db.get_setting("people_extras_reset", False):  # v0.7.22: these group-picture extras are now off for everyone
@@ -50,6 +51,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     threading.Thread(target=known.warm, name="known-tags", daemon=True).start()  # the character tag list (~1 s)
     yield
     reapply.cancel()
+    night.cancel()
     warm.preloader.cancel(wait=0)
     await training.trainer.shutdown()
     await video.manager.shutdown()
@@ -64,6 +66,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(cards.router)
+app.include_router(autoupdate.router)
 app.include_router(story.router)
 app.include_router(image_tools.router)
 app.include_router(upkeep.router)
@@ -80,6 +83,7 @@ app.include_router(training.router)
 app.include_router(busy.router)
 app.include_router(known.router)
 app.include_router(lettering.router)
+app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
 
@@ -142,7 +146,13 @@ async def system() -> dict[str, Any]:
         "safety_mb": config.VRAM_SAFETY_MB,
         "ram_floor_mb": config.RAM_FLOOR_MB,
         "disk": {"free": du.free, "total": du.total},
+        "updating": _updating(),  # an update started elsewhere (or at night): open tabs show it
     }
+
+
+def _updating() -> bool:
+    u = updater.status()
+    return u["state"] == "running" and u["quiet_s"] < 900
 
 
 # ---------------- storage ----------------
@@ -192,6 +202,7 @@ class SettingsIn(BaseModel):
     default_ctx: int | None = Field(None, ge=512, le=262144)
     generation: dict[str, Any] | None = None
     online_checks: str | None = Field(None, pattern="^(updates|off|all)$")
+    auto_update: bool | None = None
 
 
 # What Burrow may look up online on its own (everything else only happens when you press a button):
@@ -244,6 +255,7 @@ def _settings() -> dict[str, Any]:
         "default_ctx": db.get_setting("default_ctx", 8192),
         "generation": {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})},
         "online_checks": online_checks(),
+        "auto_update": autoupdate.status(),
     }
 
 
@@ -325,6 +337,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("generation", {k: v for k, v in s.generation.items() if k in DEFAULT_GEN})
     if s.online_checks is not None:
         db.set_setting("online_checks", s.online_checks)
+    if s.auto_update is not None:
+        db.set_setting("auto_update", s.auto_update)
     return _settings()
 
 

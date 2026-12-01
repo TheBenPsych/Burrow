@@ -5,7 +5,7 @@
 **Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and make pictures
 and short video clips, all in one simple app. No node graphs, no command lines, no cloud.
 
-> **Status:** Stages 1, 2, 5 and 6 are done (chat, characters, pictures with LoRAs, the model manager, automatic model
+> **Status:** Stages 1, 2, 5, 6 and 7 are done (easier Settings and smoother updates in v0.9.0; chat, characters, pictures with LoRAs, the model manager, automatic model
 > swapping, one-click updates, video clips, LoRA training for characters) and Stage 4 has begun: the AI can draw pictures right in the chat. After Stage 7, Stage 8 adds a local coding agent. See
 > [ROADMAP.md](ROADMAP.md).
 
@@ -72,7 +72,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
   and shows each step at the top of the screen.
 - 🌗 **Six color schemes**, light and dark, in a calm, modern layout, with Burrow's own line-drawn icons (no emoji) that
-  take on each scheme's colour. Change it any time in **Settings → Appearance**.
+  take on each scheme's colour. Change it any time in **Settings → Look and feel** (there's also **Automatic**, which follows Windows' light or dark mode, plus chat text size, a wide chat and less motion).
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.
 
@@ -144,6 +144,9 @@ Burrow's **Settings → Civitai API key**.
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
 | Give a game your whole PC | Press **Free memory now** under the memory bar at the bottom of the sidebar |
 | Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
+| Find any setting | Settings → type in the **Search settings** box (top left) |
+| See what changed in each update | Settings → Updates and help → **See every change** |
+| Let updates install by themselves at night | Settings → Updates and help → **Install updates by themselves at night** (off unless you turn it on) |
 | See how much room Burrow uses, or free some up | Settings → **Space used and clean up** |
 | Back up everything (also your trained looks) | Settings → Backup and restore → paste a folder such as `D:\Burrow backups` and press **Use this folder** once (another drive is best), then **Back up now** |
 | Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |

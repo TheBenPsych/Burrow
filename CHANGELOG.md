@@ -3,6 +3,24 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.9.0] – 2026-12-01 · Stage 7: easier Settings, reading options and smoother updates
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Settings in sections**: Look and feel, Chat, Pictures, Graphics card and memory, Storage and backups, Privacy and
+  online, Updates and help. A **search box** finds any setting across all of them.
+- **Automatic color scheme**: Ember Night when Windows is in dark mode, Paper Day when it's light.
+- **Reading options**: text size for chats (Smaller, Normal, Large, Larger), a Wide chat option for big screens,
+  and Less motion.
+- **What's new**: after Burrow updates, it shows what changed the first time you open it.
+- **See every change**: the full list of changes, right inside Burrow (Settings → Updates and help).
+- **Install updates by themselves at night** (off unless you turn it on): between 3 and 6 in the morning, only when
+  Burrow has been left alone and nothing is running, with the same safe roll-back as the Update button.
+
+### Changes
+- If an update starts from another tab or your phone, every open Burrow tab now shows its progress screen.
+
 ## [0.8.5] – 2026-12-01 · Another Animate model
 
 This update takes about 2 to 4 minutes. Everything you made is kept.
