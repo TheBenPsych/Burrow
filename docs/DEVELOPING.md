@@ -4,7 +4,9 @@
 ```
 backend/burrow/      FastAPI app (Python 3.12)
   main.py            HTTP API + serves the built UI
-  llm.py             starts/stops llama-server as a child process (one model at a time)
+  llm.py             starts/stops llama-server as a child process (one model at a time); "faster replies"
+                     (speculative decoding: draft-mtp or ngram-mod, retried without on failure)
+  sampling.py        per-reply sampling: model file / family / standard settings, story floor, DRY "stop repeating"
   comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
   families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,
                      workflow builder (API-format graphs), styles and prompt composing

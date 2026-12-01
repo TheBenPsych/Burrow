@@ -11,6 +11,13 @@ p.add_argument("-m")
 p.add_argument("--host", default="127.0.0.1")
 p.add_argument("--port", type=int, default=8081)
 args, _ = p.parse_known_args()
+import sys  # noqa: E402
+if os.environ.get("FAKE_LLAMA_ARGS"):  # tests read the command line the engine was started with
+    with open(os.environ["FAKE_LLAMA_ARGS"], "w") as _f:
+        json.dump(sys.argv[1:], _f)
+if args.m and "nospec" in args.m and "--spec-type" in sys.argv:
+    print("error: speculative decoding not supported for this model (fake)", flush=True)
+    raise SystemExit(1)
 if args.m and "broken" in args.m:
     print("error: failed to load model (fake)", flush=True)
     raise SystemExit(1)
@@ -72,6 +79,9 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if os.environ.get("FAKE_LLAMA_BODIES"):  # tests check the sampling settings Burrow sent
+            with open(os.environ["FAKE_LLAMA_BODIES"], "a") as _f:
+                _f.write(json.dumps({k: v for k, v in body.items() if k != "messages"}) + "\n")
         if body.get("tools"):
             return self.agent(body)
         last = body["messages"][-1]["content"]

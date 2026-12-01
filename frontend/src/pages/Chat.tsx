@@ -710,7 +710,11 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
   const gen = (conv.settings.generation as Record<string, number> | undefined) || {};
   const [title, setTitle] = useState(conv.title);
   const [system, setSystem] = useState(conv.system_prompt);
+  // Chats saved before v0.11.0 stored 0.8 even when untouched: that counts as "the model's recommended".
+  const wasCustom = gen.custom !== undefined ? !!gen.custom : gen.temperature !== undefined && Math.abs(gen.temperature - 0.8) > 1e-6;
+  const [custom, setCustom] = useState<boolean>(wasCustom);
   const [temp, setTemp] = useState<number>(gen.temperature ?? 0.8);
+  const [noRepeat, setNoRepeat] = useState<boolean | null>(typeof conv.settings.no_repeat === "boolean" ? (conv.settings.no_repeat as boolean) : null);
   const [maxTok, setMaxTok] = useState<number>(gen.max_tokens ?? 1024);
   const [saved, setSaved] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -719,7 +723,8 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
   useEffect(() => { api.projects().then(setProjects).catch(() => {}); }, []);
   const save = async () => {
     const c = await api.patchConversation(conv.id, {
-      title, system_prompt: system, settings: { ...conv.settings, generation: { temperature: temp, max_tokens: maxTok }, artifacts: arts ?? undefined },
+      title, system_prompt: system, settings: { ...conv.settings, generation: { temperature: temp, max_tokens: maxTok, custom: custom ? 1 : 0 },
+        artifacts: arts ?? undefined, no_repeat: noRepeat ?? undefined },
       project_id: projectId,
     });
     onSaved(c); setSaved(true); setTimeout(() => setSaved(false), 1500);
@@ -738,9 +743,13 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
         <textarea rows={4} value={system} onChange={(e) => setSystem(e.target.value)}
           placeholder="e.g. You are a gritty fantasy narrator. Never break character." /></label>
       <div className="row wrap" style={{ gap: 24 }}>
-        <label className="field grow" style={{ minWidth: 220 }}><span>Creativity: {temp.toFixed(2)}</span>
-          <input type="range" min={0} max={2} step={0.05} value={temp} onChange={(e) => setTemp(+e.target.value)} style={{ width: "100%" }} />
-          <span className="hint">Low = focused and predictable. High = wild and creative.</span></label>
+        <div className="field grow" style={{ minWidth: 220 }}>
+          <label className="toggle"><input type="checkbox" checked={!custom} onChange={(e) => setCustom(!e.target.checked)} />
+            Creativity: same as Settings</label>
+          {custom && (<label className="field" style={{ marginTop: 6 }}><span>Creativity for this chat: {temp.toFixed(2)}</span>
+            <input type="range" min={0} max={2} step={0.05} value={temp} onChange={(e) => setTemp(+e.target.value)} style={{ width: "100%" }} />
+            <span className="hint">Low = focused and predictable. High = wild and creative.</span></label>)}
+        </div>
         <label className="field" style={{ width: 200 }}><span>Max reply length (tokens)</span>
           <input type="number" min={16} max={16384} value={maxTok} onChange={(e) => setMaxTok(+e.target.value)} /></label>
       </div>
@@ -749,6 +758,12 @@ function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conv
           <option value="">Same as Settings</option>
           <option value="on">On: the AI can show pages, diagrams and option buttons</option>
           <option value="off">Off: plain text only (saves a little memory)</option>
+        </select></label>
+      <label className="field" style={{ maxWidth: 420 }}><span>Stop repeating phrases in this chat</span>
+        <select value={noRepeat === null ? "" : noRepeat ? "on" : "off"} onChange={(e) => setNoRepeat(e.target.value === "" ? null : e.target.value === "on")}>
+          <option value="">Same as Settings</option>
+          <option value="on">On: the AI avoids reusing runs of words it already wrote</option>
+          <option value="off">Off</option>
         </select></label>
       <button className="btn primary" onClick={save}>{saved ? <><IconCheck className="ico" /> Saved</> : "Save"}</button>
     </div></div>
