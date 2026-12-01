@@ -52,6 +52,7 @@ backend/burrow/      FastAPI app (Python 3.12)
   video.py           Stage 5 video clips: Wan 2.2 files (Comfy-Org/Wan-2.2) and engines, downloads, fit estimate,
                      video LoRAs (high/low halves), the workflow (WanImageToVideo + two KSamplerAdvanced, or the 5B),
                      the job queue (optionally draws the first picture via images.manager), the videos table, its API
+  autoupdate.py      Stage 7: bundled change list (/api/changelog), the browser's time zone, opt-in night-time installs
   hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),

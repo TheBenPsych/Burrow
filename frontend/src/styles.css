@@ -829,3 +829,48 @@ a.btn { text-decoration: none; }
 .clip-start { width: 96px; max-height: 140px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: none; }
 .clip-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 60vh; overflow: auto; }
 .clip-pick .pic-pick img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; display: block; }
+
+/* Stage 7 (v0.9.0): reading text size, chat width, less motion */
+:root { --read-size: 15px; }
+:root[data-textsize="small"] { --read-size: 14px; }
+:root[data-textsize="large"] { --read-size: 17px; }
+:root[data-textsize="larger"] { --read-size: 19px; }
+.msg .bubble, .composer textarea { font-size: var(--read-size); }
+:root[data-prose="book"] .msg.assistant .md { font-size: calc(var(--read-size) + 3px); }
+:root[data-chatwidth="wide"] { --chat-w: 1080px; }
+:root[data-motion="less"] *, :root[data-motion="less"] *::before, :root[data-motion="less"] *::after {
+  transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+/* the loading spinner still turns (slowly), so you can tell Burrow is working */
+:root[data-motion="less"] .spinner { animation-duration: 2.4s !important; }
+
+/* Stage 7: Settings in sections, with a search box */
+.settings-wrap { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 22px; max-width: 1140px; margin: 0 auto; align-items: start; }
+.settings-nav { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; }
+.settings-nav .search { margin-bottom: 10px; }
+.settings-nav button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 12px; border-radius: 10px;
+  border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+.settings-nav button:hover { background: var(--panel-2); color: var(--text); }
+.settings-nav button.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.settings-nav button .ico { width: 17px; height: 17px; flex: none; }
+.settings-nav button .n { margin-left: auto; font-size: 12px; color: var(--faint); font-weight: 400; }
+.settings-body { min-width: 0; }
+.settings-body > .sec-head { margin: 0 0 4px; font-size: 20px; }
+.settings-body > .sec-blurb { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+.settings-body .hidden-by-search { display: none !important; }
+.settings-body mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 3px; }
+.theme-opt .sw.split i { flex: 1; }
+.change-list h3 { margin: 0 0 2px; font-size: 16px; }
+.change-list .when { font-size: 12px; color: var(--faint); margin-bottom: 4px; }
+.change-list > div + div { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+@media (max-width: 860px) {
+  .settings-wrap { grid-template-columns: 1fr; gap: 12px; }
+  .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .settings-nav .search { flex-basis: 100%; }
+  .settings-nav button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; }
+  .settings-nav button .ico, .settings-nav button .n { display: none; }
+}
+.set-search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 8px 0 12px; }
+.set-search:focus-within { border-color: var(--accent); }
+.set-search .ico { width: 16px; height: 16px; color: var(--faint); flex: none; }
+.set-search input { border: 0; background: none; padding: 9px 0; min-width: 0; flex: 1; box-shadow: none; outline: none; }
+.set-search input::-webkit-search-cancel-button { display: none; }

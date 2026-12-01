@@ -6,7 +6,8 @@ import { App } from "./App";
 import "./theme.css";
 import "./styles.css";
 import "./artifacts.css";
-import { applyAppearance } from "./theme";
+import { applyAppearance, watchSystemTheme } from "./theme";
 
 applyAppearance();
+watchSystemTheme();
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

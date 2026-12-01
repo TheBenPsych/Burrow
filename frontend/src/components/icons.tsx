@@ -32,6 +32,12 @@ export const IconSearch = P("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM21 21l-4.3-4.
 export const IconUpload = P("M12 21V9M7 14l5-5 5 5M5 3h14");
 export const IconHeart = P("M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z");
 
+export const IconPalette = P("M12 21a9 9 0 1 1 9-9c0 2.2-1.8 3.5-4 3.5h-2a2 2 0 0 0-1.4 3.4A1.3 1.3 0 0 1 12 21ZM7.5 11h.01M10 7h.01M15 7.5h.01M17 11.5h.01");
+export const IconChip = P("M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4");
+export const IconDrive = P("M3 13h18v6H3zM5 13l2.5-8h9L19 13M7 16h.01M11 16h.01");
+export const IconShield = P("M12 21s8-3.5 8-10V5l-8-2-8 2v6c0 6.5 8 10 8 10Z");
+export const IconLifebuoy = P("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6");
+
 // Burrow's "Tunnel" mark: three arches going deeper. Single color, follows the color scheme's accent.
 // The 28px sidebar slot uses the full mark; `small` is the simpler version for 20px and under.
 export const Logo = ({ small = false }: { small?: boolean }) => small ? (
