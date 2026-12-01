@@ -8,6 +8,8 @@ backend/burrow/      FastAPI app (Python 3.12)
                      (speculative decoding: draft-mtp or ngram-mod, retried without on failure)
   attachments.py     pictures and files sent with a message: saving (Pillow, pypdf, docx/odt/epub), FILES block with
                      BM25-picked chunks; llm.vision_file + main._picture_reader turn on --mmproj when needed
+  compare.py         Compare two models: one message, both replies, votes (/api/compare, router)
+  openai_api.py      Let other apps use Burrow: OpenAI-compatible /v1 (off by default, key needed, router)
   writing.py         Write page: manuscripts and AI help on a passage (/api/writing, router)
   you.py             About you: personas, memory across chats, quick replies, Write my line (/api/you, router)
   sampling.py        per-reply sampling: model file / family / standard settings, story floor, DRY "stop repeating"

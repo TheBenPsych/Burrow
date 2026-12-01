@@ -92,6 +92,16 @@ class H(BaseHTTPRequestHandler):
         reply = f"You said: {last}. " + ("(I follow my character.) " if system else "") + "This is a **fake** reply."
         if "<artifact" in system and not last.startswith("[Continue"):
             reply = artifact_reply(last, args.m or "") or reply
+        if not body.get("stream"):  # an app asked for the whole reply at once (Burrow's app connection)
+            out = json.dumps({"id": "x", "object": "chat.completion", "model": body.get("model", ""),
+                              "choices": [{"index": 0, "message": {"role": "assistant", "content": reply},
+                                           "finish_reason": "stop"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+            return
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()

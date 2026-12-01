@@ -17,6 +17,7 @@ import { SetupsPage } from "./pages/Setups";
 import { TrainingPage } from "./pages/Training";
 import { CodePage } from "./pages/Code";
 import { WritePage } from "./pages/Write";
+import { ComparePage } from "./pages/Compare";
 import { recApi } from "./recommend";
 import { Glyph } from "./components/glyphs";
 import { HelpPage, TutorialModal, seen } from "./tutorials";
@@ -177,6 +178,7 @@ export function App() {
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
     case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
+    case "compare": body = <ComparePage go={go} />; break;
     case "write": body = <WritePage key={route.id || "all"} id={route.id} go={go} />; break;
     case "code": body = <CodePage key={route.id || "all"} id={route.id} go={go} />; break;
     default:
@@ -185,7 +187,7 @@ export function App() {
         : <ChatHome sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} onOpen={openConv} go={go} />;
   }
 
-  const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project");
+  const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project") || (key === "models" && route.page === "compare");
   if (locked) return <LockScreen onUnlocked={() => window.location.reload()} />;
   return (
     <div className={"app" + (collapsed ? " collapsed" : "")}>

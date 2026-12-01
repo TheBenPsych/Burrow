@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, sampling, video, websearch, writing, you
+from . import attachments, autoupdate, coder, compare, openai_api, sampling, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -71,6 +71,8 @@ app.include_router(coder.router)
 app.include_router(autoupdate.router)
 app.include_router(you.router)
 app.include_router(writing.router)
+app.include_router(compare.router)
+app.include_router(openai_api.router)
 app.include_router(story.router)
 app.include_router(image_tools.router)
 app.include_router(upkeep.router)
