@@ -169,3 +169,42 @@ def test_chat_with_web_on_searches_and_cites(client, fake_web):
     assert "Searching the web" in r.text and 1 <= len(fake_web["search"]) <= 2
     assert fake_web["read"][:1] == ["https://docs.fabricmc.net/"]
     client.post("/api/models/unload")
+
+
+def test_old_years_are_dropped_and_date_is_given(monkeypatch):
+    from datetime import datetime, timezone
+    from burrow import autoupdate, websearch
+    monkeypatch.setattr(autoupdate, "local_now", lambda now=None: datetime(2026, 12, 1, tzinfo=timezone.utc))
+    assert websearch._drop_old_years("Latest Minecraft version 2024", "What is the newest Minecraft version?") == \
+        "Latest Minecraft version"
+    assert websearch._drop_old_years("minecraft 2024 updates", "what changed in 2024?") == "minecraft 2024 updates"
+    assert websearch._drop_old_years("news 2026", "news") == "news 2026"
+    assert "2026" in websearch.today()
+
+
+def test_research_skips_video_pages_and_says_results_win(monkeypatch):
+    from burrow import websearch
+    opened = []
+
+    async def search(q, n=6):
+        return [{"title": "Video", "url": "https://www.youtube.com/watch?v=1", "snippet": "v"},
+                {"title": "Official", "url": "https://www.minecraft.net/x", "snippet": "26.3"}]
+
+    async def read(url, limit=12000):
+        opened.append(url)
+        return {"url": url, "title": "", "text": "Minecraft 26.3 is out"}
+
+    async def stream(msgs, params):
+        assert "Today's date is" in msgs[0]["content"]
+        yield {"type": "content", "text": "Latest Minecraft version 2024"}
+
+    monkeypatch.setattr(websearch, "search", search)
+    monkeypatch.setattr(websearch, "read", read)
+
+    async def go():
+        return [x async for x in websearch.research("What is the newest Minecraft version?", [], stream)]
+    out = asyncio.run(go())
+    assert opened == ["https://www.minecraft.net/x"]
+    assert any("“Latest Minecraft version”" in x[2] for x in out if x[0] == "step")
+    block = out[-1][2]
+    assert "results win" in block and "Today's date is" in block and "youtube" in block  # snippet kept, page not opened
