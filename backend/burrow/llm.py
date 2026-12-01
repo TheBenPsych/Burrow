@@ -291,6 +291,78 @@ class LlamaManager:
         finally:
             self.active -= 1
 
+    async def complete_tools(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], params: dict[str, Any],
+                             on_text: Any = None) -> dict[str, Any]:
+        """One reply that may call tools (the coding helper). Streams, so Stop cancels it at once; returns
+        {"content", "reasoning", "tool_calls": [{"id", "name", "arguments"}], "finish"}."""
+        params = {**params, "extra": {**(params.get("extra") or {}), "tools": tools, "parallel_tool_calls": False}}
+        content: list[str] = []
+        reasoning: list[str] = []
+        finish = ""
+        calls: dict[int, dict[str, Any]] = {}
+        self.active += 1
+        try:
+            if self.state != "ready":
+                raise LoadError("No chat model is loaded.", code="not_loaded")
+            body: dict[str, Any] = {"messages": messages, "stream": True}
+            for key in ("temperature", "top_p", "max_tokens", "min_p", "top_k", "repeat_penalty"):
+                if params.get(key) is not None:
+                    body[key] = params[key]
+            if params.get("think") is False:
+                body["chat_template_kwargs"] = {"enable_thinking": False}
+            body.update(params["extra"])
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
+                    async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
+                        if r.status_code != 200:
+                            text = (await r.aread()).decode(errors="replace")
+                            code = "no_tools" if "tool" in text.lower() else "engine_error"
+                            raise LoadError(f"The chat engine returned an error: {text[:500]}", code=code)
+                        async for line in r.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            data = line[5:].strip()
+                            if data == "[DONE]":
+                                break
+                            try:
+                                chunk = json.loads(data)
+                            except json.JSONDecodeError:
+                                continue
+                            for choice in chunk.get("choices", []):
+                                if choice.get("finish_reason"):
+                                    finish = choice["finish_reason"]
+                                delta = choice.get("delta") or {}
+                                if delta.get("reasoning_content"):
+                                    reasoning.append(delta["reasoning_content"])
+                                    if on_text:
+                                        on_text("reasoning", delta["reasoning_content"])
+                                if delta.get("content"):
+                                    content.append(delta["content"])
+                                    if on_text:
+                                        on_text("content", delta["content"])
+                                for tc in delta.get("tool_calls") or []:
+                                    slot = calls.setdefault(int(tc.get("index", len(calls))),
+                                                            {"id": "", "name": "", "arguments": ""})
+                                    slot["id"] = tc.get("id") or slot["id"]
+                                    fn = tc.get("function") or {}
+                                    slot["name"] += fn.get("name") or ""
+                                    slot["arguments"] += fn.get("arguments") or ""
+                                    if on_text:
+                                        on_text("tool", fn.get("arguments") or "")
+            except httpx.TransportError as e:
+                if await self._crashed():
+                    raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed") from e
+                raise LoadError(f"Lost the connection to the chat engine ({e.__class__.__name__}).",
+                                code="engine_error") from e
+        finally:
+            self.active -= 1
+        out_calls = []
+        for i in sorted(calls):
+            c = calls[i]
+            out_calls.append({"id": c["id"] or f"call_{i}_{int(time.time() * 1000) % 100000}", "name": c["name"].strip(),
+                              "arguments": c["arguments"]})
+        return {"content": "".join(content), "reasoning": "".join(reasoning), "tool_calls": out_calls, "finish": finish}
+
     async def _crashed(self) -> bool:
         """Did the engine die? (Waits a moment, so a crash that just happened shows up with its log.)"""
         for _ in range(10):

@@ -1,0 +1,70 @@
+/* ---------- Code page (the coding helper, Stage 8) ---------- */
+.code-gap { margin-bottom: 14px; }
+.code-log { max-height: 180px; overflow: auto; background: var(--code-bg); padding: 8px 10px; border-radius: 8px; font: 12px/1.5 var(--mono); white-space: pre-wrap; margin: 8px 0 0; }
+.code-starters { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 10px 0 12px; }
+.code-starter { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--text); cursor: pointer; font: inherit; }
+.code-starter span { font-size: 12.5px; color: var(--muted); }
+.code-starter.on { border-color: var(--accent); background: var(--accent-soft); }
+.code-proj { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; cursor: pointer; color: var(--text); font: inherit; }
+.code-proj:hover { border-color: var(--line-strong); }
+.code-settings { margin-top: 12px; }
+.code-settings select, .code-settings textarea { width: 100%; }
+.code-split { display: flex; flex: 1; min-height: 0; }
+.code-side { flex: 0 0 240px; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 6px 6px 16px; }
+.code-side-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 6px 4px; font-size: 12px; color: var(--faint);
+  text-transform: uppercase; letter-spacing: .04em; }
+.code-tasks, .code-files { display: flex; flex-direction: column; }
+.code-task-item, .code-file { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--text); padding: 5px 8px;
+  border-radius: 7px; cursor: pointer; font: inherit; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.code-file { font: 12.5px/1.4 var(--mono); padding-top: 3px; padding-bottom: 3px; }
+.code-task-item:hover, .code-file:hover:not(:disabled) { background: var(--panel-2); }
+.code-task-item.on, .code-file.on { background: var(--accent-soft); }
+.code-file:disabled { cursor: default; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); margin-right: 7px; vertical-align: 1px; }
+.dot.running, .dot.waiting_ok { background: var(--accent); }
+.dot.done { background: var(--good); }
+.dot.error { background: var(--bad); }
+.code-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.code-task { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.code-feed { flex: 1; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+.code-feed > * { max-width: 860px; width: 100%; margin-left: auto; margin-right: auto; }
+.code-you { align-self: flex-end; max-width: 640px !important; margin-right: 0 !important; width: auto !important; background: var(--panel-2);
+  border-radius: 14px; padding: 9px 14px; white-space: pre-wrap; }
+.code-line { font-size: 13px; display: flex; align-items: center; gap: 7px; }
+.code-line .ico { width: 14px; height: 14px; color: var(--good); }
+.code-thought summary { cursor: pointer; font-size: 13px; color: var(--faint); }
+.code-thought > div { white-space: pre-wrap; font-size: 13px; color: var(--muted); margin-top: 6px; max-height: 260px; overflow: auto; }
+.code-plan { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--panel); position: sticky; top: -18px; z-index: 1; }
+.code-plan-step { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 2px 0; }
+.code-plan-step.done { color: var(--muted); text-decoration: line-through; }
+.code-plan-step .ico { width: 15px; height: 15px; color: var(--good); }
+.code-plan-step .box { width: 13px; height: 13px; border: 1.5px solid var(--line-strong); border-radius: 4px; flex: none; }
+.code-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.code-card.ask { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.code-card .row { flex-wrap: wrap; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: 13px var(--mono); }
+.code-diff { margin: 0; max-height: 340px; overflow: auto; background: var(--code-bg); border-radius: 8px; padding: 6px 0; font: 12.5px/1.5 var(--mono); }
+.code-diff > div { padding: 0 10px; white-space: pre-wrap; word-break: break-word; }
+.code-diff .add { background: color-mix(in srgb, var(--good) 16%, transparent); }
+.code-diff .del { background: color-mix(in srgb, var(--bad) 16%, transparent); }
+.code-diff .hunk { color: var(--faint); }
+.code-cmd { margin: 0; background: var(--code-bg); border-radius: 8px; padding: 7px 10px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
+.code-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.code-actions input:not([type]) { min-width: 180px; }
+.code-out summary { cursor: pointer; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.code-out pre { margin: 6px 0 0; max-height: 300px; overflow: auto; background: var(--code-bg); border-radius: 8px; padding: 8px 10px;
+  font: 12px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; }
+.code-ask { border-color: var(--accent); }
+.code-composer { border-top: 1px solid var(--line); padding: 10px 22px 14px; display: flex; flex-direction: column; gap: 8px; }
+.code-composer > * { max-width: 860px; width: 100%; margin: 0 auto; }
+.code-composer textarea { resize: vertical; min-height: 46px; }
+.code-trust { gap: 16px; flex-wrap: wrap; color: var(--muted); }
+.code-trust label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.code-panel { flex-basis: min(46%, 820px); }
+.code-img { flex: 1; display: grid; place-items: center; background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.code-img img { width: min(80%, 512px); image-rendering: pixelated; }
+@media (max-width: 900px) {
+  .code-side { display: none; }
+  .code-panel { position: fixed; inset: 0; z-index: 30; min-width: 0; }
+}

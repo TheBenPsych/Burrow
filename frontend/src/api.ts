@@ -253,7 +253,45 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
   return data;
 }
 
+
+// ---------- coding helper (Stage 8) ----------
+export type CodeSettings = { code_model: string; code_ctx: number; code_mem_mb: number; code_timeout_min: number;
+  code_fail_limit: number; code_think: boolean; code_instructions: string; models: { id: string; name: string }[]; auto_name: string };
+export type CodeProject = { id: string; name: string; starter: string; created_at: number; updated_at: number };
+export type CodeFile = { path: string; dir: boolean; depth: number; size?: number; heavy?: boolean };
+export type CodeTaskInfo = { id: string; title: string; state: string; created_at: number; updated_at: number };
+export type CodeProjectFull = CodeProject & { tasks: CodeTaskInfo[]; files: CodeFile[];
+  jars: { path: string; name: string; size: number; at: number }[] };
+export type CodeEvent = { n: number; t: number; kind: string; text?: string; state?: string; steps?: { text: string; done: boolean }[];
+  path?: string; action?: string; diff?: string; note?: string; command?: string; why?: string; internet?: boolean;
+  output?: string; exit?: number | null; seconds?: number; chars?: number };
+export type CodeTask = { id: string; project_id: string; title: string; state: string; rev: number; events: CodeEvent[];
+  plan: { text: string; done: boolean }[]; allow_edits: boolean; allow_runs: boolean; model: string };
+export type CodeStatus = { sandbox: { ready: boolean; docker: boolean; api_ok: boolean; image: boolean; note: string;
+  setup: { running: boolean; log: string; error: string; elapsed_s: number } };
+  model: { id: string; name: string } | null; busy: string | null;
+  starters: { id: string; label: string; about: string }[]; limits: { mem_mb: number; cpus: number; timeout_min: number } };
+
 export const api = {
+  codeSettings: () => req<CodeSettings>("GET", "/api/code/settings"),
+  saveCodeSettings: (s: Partial<CodeSettings>) => req<CodeSettings>("PUT", "/api/code/settings", s),
+  codeStatus: () => req<CodeStatus>("GET", "/api/code/status"),
+  codeSetup: () => req<unknown>("POST", "/api/code/sandbox/setup"),
+  codeProjects: () => req<CodeProject[]>("GET", "/api/code/projects"),
+  codeNewProject: (name: string, starter: string) => req<{ project: CodeProject; task: string | null }>("POST", "/api/code/projects", { name, starter }),
+  codeProject: (id: string) => req<CodeProjectFull>("GET", `/api/code/projects/${id}`),
+  codeRename: (id: string, name: string) => req<CodeProject>("PATCH", `/api/code/projects/${id}`, { name }),
+  codeDelete: (id: string) => req<unknown>("DELETE", `/api/code/projects/${id}?confirm=delete`),
+  codeFile: (id: string, path: string) => req<{ text?: string; binary?: boolean; size: number }>("GET", `/api/code/projects/${id}/file?path=${encodeURIComponent(path)}`),
+  codePreview: (id: string, path: string) => req<{ html: string; kind: "html" | "svg" }>("GET", `/api/code/projects/${id}/preview?path=${encodeURIComponent(path)}`),
+  codeNewTask: (id: string, text: string) => req<{ id: string }>("POST", `/api/code/projects/${id}/tasks`, { text }),
+  codeTask: (tid: string, rev = -1) => req<({ changed: false; rev: number }) | ({ changed: true } & CodeTask)>("GET", `/api/code/tasks/${tid}?rev=${rev}`),
+  codeSay: (tid: string, text: string) => req<unknown>("POST", `/api/code/tasks/${tid}/say`, { text }),
+  codeAnswer: (tid: string, body: { event: number; allow: boolean; note?: string; internet?: boolean; all_edits?: boolean; all_runs?: boolean }) =>
+    req<unknown>("POST", `/api/code/tasks/${tid}/answer`, body),
+  codeStop: (tid: string) => req<unknown>("POST", `/api/code/tasks/${tid}/stop`),
+  codeTrust: (tid: string, body: { allow_edits?: boolean; allow_runs?: boolean }) => req<unknown>("POST", `/api/code/tasks/${tid}/trust`, body),
+  codeDeleteTask: (tid: string) => req<unknown>("DELETE", `/api/code/tasks/${tid}`),
   system: () => req<SystemInfo>("GET", "/api/system"),
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
@@ -551,3 +589,14 @@ export const fmtAgo = (t: number) => {
 };
 export const exportUrl = (kind: "conversations" | "projects", id: string, format: "md" | "txt" | "html", mode: "story" | "chat") =>
   `/api/${kind}/${id}/export?format=${format}&mode=${mode}`;
+
+/** A project from a .zip (sent as the raw request body). */
+export async function uploadCodeZip(file: File): Promise<{ project: CodeProject; files: number }> {
+  let r: Response;
+  const name = file.name.replace(/\.zip$/i, "").slice(0, 80) || "Uploaded project";
+  try { r = await fetch(`/api/code/projects/upload?name=${encodeURIComponent(name)}`, { method: "POST", headers: { "Content-Type": "application/zip" }, body: file }); }
+  catch { throw new ApiError("Can't reach Burrow. Is it still running?"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(typeof data.detail === "string" ? data.detail : `Error ${r.status}`);
+  return data;
+}

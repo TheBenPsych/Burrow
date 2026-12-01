@@ -27,6 +27,7 @@ export const IconFolder = P("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 
 export const IconBulb = P("M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z");
 export const IconCheck = P("M5 12.5 10 17 19 7");
 export const IconNote = P("M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5");
+export const IconCode = P("M8 7 3 12l5 5M16 7l5 5-5 5M14 4l-4 16");
 export const IconPin = P("M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z");
 export const IconSearch = P("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM21 21l-4.3-4.3");
 export const IconUpload = P("M12 21V9M7 14l5-5 5 5M5 3h14");

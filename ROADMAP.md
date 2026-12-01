@@ -12,7 +12,28 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 5 | Video generation (text-to-video, image-to-video) with models that fit 24 GB | ✅ Done (v0.8.0, untested on a real GPU until Ben tries it) |
 | 6 | Simple LoRA training tab for consistent characters | ✅ Done (v0.7.0) |
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
-| 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | Planned (after Stage 7) |
+| 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
+
+## Coding helper (v0.10.0)
+Stage 8, first version. Code: `backend/burrow/coder.py` (projects, tasks, the agent loop, its API), `sandbox.py`
+(the throwaway command containers), UI `frontend/src/pages/Code.tsx`.
+- **Agent loop**: OpenAI-style tool calls through llama-server (`--jinja`): update_plan, list_files, read_file, search,
+  edit_file (exact unique replace), write_file, run, ask, finish. One tool call per step (suits small models), the
+  plan and the top of the file tree go into the system prompt every step, old tool results are shortened first when
+  memory fills. Caps: 4 failed commands/edits in a row (setting), the same call 3 times, 60 steps.
+- **Approvals**: every change (unified diff) and command waits for Allow/Skip with an optional note; per task "allow
+  file changes" and "allow offline commands" switches. Internet is per command and always asked.
+- **Sandbox**: a fresh container per command from the Docker socket (image `burrow-sandbox:1`, built on Set up from
+  eclipse-temurin 25 + JDK 21, git, Python + Pillow, Node). Mounts only `code/<project>` and `code-cache` sub-folders of
+  the data volume (needs Docker API 1.45+), user 1000, all capabilities dropped, no-new-privileges, read-only root,
+  memory/CPU/process caps, a time limit, network `none` unless allowed. Refuses when free RAM would drop under the floor.
+- **Model**: Settings "code_model" or the recommended Coding model (jobswitch.builder), loaded through the swapper's
+  fit checks with 32K memory (falls back to 24K/16K). Thinking on by default.
+- **Starters**: Fabric = FabricMC/fabric-example-mod (Minecraft 26.3, Java 25 at the time), NeoForge = the newest
+  NeoForgeMDKs/MDK-*-ModDevGradle, cloned in the sandbox when you make the project.
+Next: one-click publish to GitHub, testing the best local coding models on the Minecraft test and putting the winner
+in Recommended setups, undo a whole task (git), code projects in backups / Space used, opening a Windows folder.
+Note: with internet allowed, a command's container is on Docker's normal network and could reach services on the PC.
 
 ## Polish (v0.9.0)
 Stage 7. Settings is split into seven sections with a search box (cards are tagged with a section; while searching

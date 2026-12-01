@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.10.0] – 2026-12-01 · Stage 8: a coding helper on your own PC
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Code** page (new in the sidebar): a coding helper that runs on your own PC with a local model. Tell it what to
+  build; it makes a short plan, reads and changes files, runs builds and fixes its own errors.
+- **You approve everything**: each file change shows a before/after with Allow or Skip (you can add a note), and
+  each command waits for Allow. A Stop button ends it at once.
+- **A locked sandbox for commands**: they run in a separate box that only sees that project's files, with no access
+  to your PC, your graphics card or the rest of Burrow, memory and time limits, and no internet unless you allow it
+  for that one command. Set it up once on the Code page (about 1 GB).
+- **Starters**: empty folder, web page, or a Minecraft mod (Fabric or NeoForge, newest version, copied from their
+  official starters). Or upload a ZIP of a project you have.
+- **Getting it out**: download the project as a ZIP, download the built mod file, and preview HTML design pages and
+  textures in a side panel.
+- **It can't loop forever**: it stops and asks after a few failed tries in a row, the same step three times, or a
+  long run of steps.
+- **Helper settings**: which model, how much memory for long tasks, sandbox memory, time per command, and standing
+  instructions it reads every step.
+
+### Changes
+- Updates and Shut down now wait while the coding helper is working on a task.
+
 ## [0.9.0] – 2026-12-01 · Stage 7: easier Settings, reading options and smoother updates
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

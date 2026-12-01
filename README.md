@@ -73,6 +73,10 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   and shows each step at the top of the screen.
 - 🌗 **Six color schemes**, light and dark, in a calm, modern layout, with Burrow's own line-drawn icons (no emoji) that
   take on each scheme's colour. Change it any time in **Settings → Look and feel** (there's also **Automatic**, which follows Windows' light or dark mode, plus chat text size, a wide chat and less motion).
+- 💻 **Coding helper**: the **Code** page has a helper that writes and fixes code with a local model, like a
+  small Claude Code on your own PC. It plans, edits files and runs builds in a locked sandbox (offline unless you
+  allow internet), and you approve every change and command. Starters for Minecraft mods (Fabric, NeoForge) and web
+  pages; download the result as a ZIP or the built mod file.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.
 
@@ -188,6 +192,10 @@ Burrow's **Settings → Civitai API key**.
 | Make a picture bigger and sharper | Click the picture → **Upscale 2×** |
 | Not sure how to describe a picture | Write it in plain words → **✨ Turn into a prompt** |
 | Want a list of things to avoid (blurry, extra fingers…) | Press **Suggest** under "Things to avoid". It stays empty unless you do (one exception: when you ask for other clothes, a character's usual outfit pieces are added there so they don't come back) |
+| Get the coding helper ready (once) | Sidebar → **Code** → **Set up the sandbox** (about 1 GB, a few minutes) |
+| Make a Minecraft mod with the helper | Code → click **Minecraft mod (Fabric)** or **(NeoForge)** → type a name → **Make project** → wait for "The starter is ready" → type what you want (for example "Add a ruby item with its own texture, then build the mod") → **Send**. Press **Allow** on each change and command (the first build asks for internet and takes 10+ minutes) |
+| Get the mod file out | On the project, press the orange button with the mod's name at the top (it appears after a build worked). Put the file in your Minecraft `mods` folder |
+| Stop the coding helper | Press **Stop** next to the message box |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
 | Fix a broken install | Double-click **Rebuild Burrow.bat** (only if Claude asks). It rebuilds from the newest version on GitHub |
@@ -238,6 +246,8 @@ Burrow is built so that what you write and make stays yours:
   in **Copy for Claude** reports. Hugging Face searches are sent without your token.
 - **Pictures carry no hidden text.** New pictures don't have the prompt stored inside the file, and older ones have it
   removed when you download them.
+- **The coding helper's commands** run in a locked box that only sees that project's files, offline unless you allow
+  internet for that one command. Code projects aren't in backups: use the project's **ZIP** button to keep a copy.
 - **Backups** contain your chats and pictures, so keep them on another drive or a USB stick rather than a cloud folder.
   Burrow warns you if the backup folder you pick is synced to the cloud.
 
