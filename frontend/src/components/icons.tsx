@@ -5,6 +5,8 @@ const P = (d: string) => (props: { className?: string }) => (
 export const IconChat = P("M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z");
 export const IconBox = P("M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8");
 export const IconImage = P("M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01");
+export const IconClip = P("M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9");
+export const IconFile = P("M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6");
 export const IconVideo = P("M3 6h13v12H3zM16 10l5-3v10l-5-3");
 export const IconSpark = P("M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6");
 export const IconUsers = P("M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8");

@@ -136,6 +136,14 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "attach", icon: "upload", title: "Pictures and files in chat", about: "Show the AI a picture, or ask about a PDF or Word file.", page: "chat", steps: [
+      { icon: "upload", title: "Attach", text: "Press Attach under the message box, or paste or drop a picture or file onto it. PDF, Word, EPUB and text files work, up to 25 MB." },
+      { icon: "image", title: "Pictures", text: "Models that can see look at your pictures. The first time, Burrow reloads the model with its picture reader, which takes a few seconds." },
+      { icon: "download", title: "Picture reading", text: "In Models → My chat models, press Add picture reading on a model. It works when the model's Hugging Face page has a picture reader (an mmproj file)." },
+      { icon: "book", title: "Long files", text: "Short files are read whole. For long ones, Burrow finds the parts that match your question, so ask specific questions for the best answers." },
+    ],
+  },
+  {
     id: "model-settings", icon: "sparkles", title: "Each model at its best", about: "Recommended settings per model, and no more repeated phrases.", page: "settings", steps: [
       { icon: "sparkles", title: "Recommended settings", text: "Every model is made to work best with its own settings. Burrow uses them by itself: Settings → Chat → Creativity shows which ones the loaded model is using." },
       { icon: "book", title: "Stories stay lively", text: "Story fine-tunes get Burrow's standard story settings, and story chats are never set colder than 0.7, so scenes don't go flat." },

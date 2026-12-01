@@ -204,6 +204,12 @@ function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
                   setErr(""); try { await api.updateChatModel(m.id); onStarted(); reload(); refreshSys(); } catch (e) { setErr((e as Error).message); }
                 }}>Update</button></>}
               {upd && !upd.update && !upd.error && <span className="badge">Up to date</span>}
+              {m.can_see ? <span className="badge" title="This model can look at pictures you attach in chat">Can see pictures</span>
+                : m.repo !== "local" && <button className="btn small ghost" disabled={!!busy} title="Download this model's picture reader (if its page has one) so you can show it pictures in chat"
+                  onClick={async () => {
+                    setBusy("see:" + m.id); setErr("");
+                    try { const r = await api.addVision(m.id); if (r.job) onStarted(); reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+                  }}>{busy === "see:" + m.id ? <><span className="spinner" /> Checking…</> : <><IconImage /> Add picture reading</>}</button>}
               {loaded ? <span className="badge fits"><span className="dot" />Loaded</span>
                 : <button className="btn small" disabled={!!busy} onClick={() => load(m)}>{busy === m.id ? <><span className="spinner" /> Loading…</> : "Load"}</button>}
               <button className="icon-btn" title="Delete" onClick={() => setConfirm(m)}><IconTrash /></button>
@@ -277,10 +283,11 @@ function Browse({ sys, onStarted }: { sys: SystemInfo | null; onStarted: () => v
 function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => void; onStarted: () => void }) {
   const [data, setData] = useState<HubRepo | null>(null);
   const [err, setErr] = useState("");
+  const [withEyes, setWithEyes] = useState(true);
   useEffect(() => { api.hubRepo(repo).then(setData).catch((e) => setErr(e.message)); }, [repo]);
   const get = async (f: HubRepo["files"][number]) => {
     setErr("");
-    try { await api.download(repo, f); onStarted(); } catch (e) { setErr((e as Error).message); }
+    try { await api.download(repo, f, withEyes ? data?.vision : null); onStarted(); } catch (e) { setErr((e as Error).message); }
   };
   return (
     <Modal title={repo.split("/")[1] ?? repo} onClose={onClose}>
@@ -296,6 +303,9 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
         {err && <ErrorNote>{err}</ErrorNote>}
         {!data && !err && <div className="muted"><span className="spinner" /> Loading files…</div>}
         {data && data.files.length === 0 && <div className="notice">No .gguf chat model files in this repo.</div>}
+        {data?.vision && (
+          <label className="toggle"><input type="checkbox" checked={withEyes} onChange={(e) => setWithEyes(e.target.checked)} />
+            Also get picture reading ({fmtBytes(data.vision.size_bytes)}), so you can show this model pictures in chat</label>)}
         <div className="list">
           {data?.files.map((f) => (
             <div className="item" key={f.key} style={{ padding: "10px 12px" }}>

@@ -5,7 +5,7 @@ export type Gpu = {
 };
 export type LlmStatus = {
   state: "idle" | "loading" | "ready" | "error"; model_id: string | null; model_name: string | null;
-  ctx: number; gpu_layers: number; est_mb: number; error: string; kv_cache?: string; fit_note?: string;
+  ctx: number; gpu_layers: number; est_mb: number; error: string; kv_cache?: string; fit_note?: string; speed_up?: string; vision?: boolean; can_see?: boolean;
 };
 export type ImageEngine = { state: "off" | "starting" | "ready" | "error"; busy: boolean; error: string; parked?: boolean;
   vram_mb: number; jobs_busy: boolean };
@@ -54,7 +54,15 @@ export type TaggerStatus = { ready: boolean; downloading: boolean; done_mb: numb
 export type PictureLook = { look: string; dropped: string[]; known_tag: string; name: string; image_id: string };
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
-  reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string };
+  reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string; attachments?: string };
+export type Attachment = { id: string; kind: "image" | "file"; name: string; bytes: number; width?: number; height?: number;
+  chars?: number; pages?: number; tokens?: number };
+/** The pictures and files sent with a message (stored as JSON text). */
+export function attachmentsOf(m: Message): Attachment[] {
+  if (!m.attachments) return [];
+  try { const v = JSON.parse(m.attachments); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+export const attachmentUrl = (cid: string, aid: string) => `/api/conversations/${cid}/attachments/${aid}`;
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
   settings: Record<string, unknown>; updated_at: number; messages?: Message[]; project_id?: string | null;
   summary?: string; summary_upto?: string; pinned?: boolean; created_at?: number; versions?: Versions; facts_upto?: string;
@@ -74,7 +82,7 @@ export type ContextInfo = { ctx: number; ctx_source: "loaded" | "resting" | "def
   summary: string; auto_compact: boolean; think: boolean };
 export type FitLevel = "fits" | "tight" | "too_big" | "unknown";
 export type InstalledModel = { id: string; repo: string; name: string; files: string[]; size_bytes: number;
-  need_mb: number; fit: FitLevel; fit_text: string; loaded: boolean; meta?: ModelMeta;
+  need_mb: number; fit: FitLevel; fit_text: string; loaded: boolean; meta?: ModelMeta; can_see?: boolean;
   info: { architecture?: string; context_length?: number; layers?: number } };
 export type HubResult = { repo: string; author: string; name: string; downloads: number; likes: number;
   updated: string; gated: boolean; tags: string[] };
@@ -83,7 +91,8 @@ export type HubFile = { key: string; files: string[]; size_bytes: number; oids: 
   room_for_images?: boolean;
   model_id: string; installed: boolean };
 export type HubRepo = { repo: string; gated: boolean; license: string; tags: string[]; budget_mb: number;
-  ctx: number; files: HubFile[] };
+  ctx: number; files: HubFile[]; vision?: HubVision | null };
+export type HubVision = { path: string; size_bytes: number; oid: string };
 export type Download = { id: string; model_id: string; repo: string; name: string; total: number; kind?: "llm" | "image";
   downloaded: number; speed: number; state: "queued" | "downloading" | "done" | "error" | "cancelled" | "paused"; error: string;
   position?: number };
@@ -410,8 +419,12 @@ export const api = {
   hubRepo: (repo: string) => req<HubRepo>("GET", `/api/hub/repo?repo=${encodeURIComponent(repo)}`),
 
   downloads: () => req<Download[]>("GET", "/api/downloads"),
-  download: (repo: string, f: HubFile) => req<Download>("POST", "/api/downloads",
-    { repo, key: f.key, files: f.files, size_bytes: f.size_bytes, oids: f.oids, quant: f.quant }),
+  download: (repo: string, f: HubFile, vision?: HubVision | null) => req<Download>("POST", "/api/downloads",
+    { repo, key: f.key, files: f.files, size_bytes: f.size_bytes + (vision?.size_bytes || 0),
+      oids: vision ? { ...f.oids, [vision.path]: vision.oid } : f.oids, quant: f.quant, vision_file: vision?.path || "" }),
+  addVision: (id: string) => req<{ ok: boolean; already?: boolean; job?: Download }>("POST", `/api/models/${id}/vision`),
+  attach: (cid: string, name: string, data: string, mime: string) =>
+    req<Attachment>("POST", `/api/conversations/${cid}/attachments`, { name, data, mime }),
   cancelDownload: (id: string) => req("POST", `/api/downloads/${id}/cancel`),
   clearDownload: (id: string) => req("DELETE", `/api/downloads/${id}`),
   retryDownload: (id: string) => req("POST", `/api/downloads/${id}/retry`),
@@ -541,7 +554,7 @@ export type ChatEvent =
   | { type: "error"; detail: string };
 
 /** Stream a chat reply. Call the returned abort() to stop early. */
-export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean },
+export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[] },
   onEvent: (e: ChatEvent) => void): { done: Promise<void>; abort: () => void } {
   const ctrl = new AbortController();
   const done = (async () => {

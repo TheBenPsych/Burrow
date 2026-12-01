@@ -81,10 +81,13 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if os.environ.get("FAKE_LLAMA_BODIES"):  # tests check the sampling settings Burrow sent
             with open(os.environ["FAKE_LLAMA_BODIES"], "a") as _f:
-                _f.write(json.dumps({k: v for k, v in body.items() if k != "messages"}) + "\n")
+                _f.write(json.dumps(body) + "\n")
         if body.get("tools"):
             return self.agent(body)
         last = body["messages"][-1]["content"]
+        if isinstance(last, list):  # a message with pictures: text parts + image_url parts
+            pics = sum(1 for p in last if p.get("type") == "image_url")
+            last = " ".join(p.get("text", "") for p in last if p.get("type") == "text") + f" [saw {pics} picture(s)]"
         system = next((m["content"] for m in body["messages"] if m["role"] == "system"), "")
         reply = f"You said: {last}. " + ("(I follow my character.) " if system else "") + "This is a **fake** reply."
         if "<artifact" in system and not last.startswith("[Continue"):

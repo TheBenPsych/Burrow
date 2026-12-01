@@ -9,9 +9,11 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import signal
 import time
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -30,6 +32,7 @@ CRASHED = ("The chat engine stopped in the middle of the reply. This usually mea
            "smaller context size or a smaller model, then load it again.\n")
 
 _meta_cache: dict[str, dict[str, Any]] = {}
+_see_cache: dict[str, tuple[float, bool]] = {}
 
 
 def model_info(model: dict[str, Any]) -> dict[str, Any]:
@@ -47,6 +50,9 @@ def model_info(model: dict[str, Any]) -> dict[str, Any]:
 # reply is exactly the same, only quicker. MTP uses prediction layers built into some models (Qwen 3.5+, GLM,
 # DeepSeek); n-gram reuses word runs that already appeared (thinking repeated in the answer, rewrites, code) and needs
 # no extra memory to speak of (about 16 MB).
+# Memory the picture reader needs on top of its file (its working space for one picture).
+VISION_EXTRA_MB = 512
+
 SPEC_ARGS = {
     "mtp": ["--spec-type", "draft-mtp"],
     "ngram": ["--spec-type", "ngram-mod"],
@@ -62,8 +68,30 @@ def speed_mode(model: dict[str, Any]) -> str:
     return "mtp" if (model_info(model).get("mtp_layers") or 0) > 0 else "ngram"
 
 
+def vision_file(model: dict[str, Any]) -> Path | None:
+    """The model's "picture reader" (mmproj GGUF) when one sits next to it. Models downloaded through Burrow live in
+    their own folder; for loose files in the main folder the reader's name must start like the model's."""
+    first = config.LLM_DIR / model["files"][0]
+    in_repo = "/" in model["files"][0]
+    folder = config.LLM_DIR / model["files"][0].split("/", 1)[0] if in_repo else config.LLM_DIR
+    try:
+        found = sorted(p for p in (folder.rglob("*.gguf") if in_repo else folder.glob("*.gguf"))
+                       if "mmproj" in p.name.lower())
+    except OSError:
+        return None
+    if not in_repo:
+        stem = re.split(r"[-_.](?:Q\d|IQ\d|F16|BF16|UD-)", first.name, maxsplit=1, flags=re.I)[0].lower()
+        found = [p for p in found if stem and stem in p.name.lower()]
+    if not found:
+        return None
+    # Prefer the full-precision reader (F16/BF16): it's small either way and reads pictures best.
+    found.sort(key=lambda p: (not re.search(r"b?f16", p.name, re.I), p.stat().st_size))
+    return found[0]
+
+
 def forget_model(model_id: str) -> None:
     _meta_cache.pop(model_id, None)
+    _see_cache.pop(model_id, None)
 
 
 class LlamaManager:
@@ -78,6 +106,7 @@ class LlamaManager:
         self.est_mb = 0
         self.kv_cache = "f16"
         self.spec = ""  # "mtp" / "ngram" / "": the "faster replies" trick in use
+        self.vision = False  # loaded with its picture reader (mmproj)
         self.fit_note = ""  # e.g. "Loaded with 12K memory instead of 16K so it fits"
         self.error = ""
         self.started_at = 0.0
@@ -102,7 +131,21 @@ class LlamaManager:
             "fit_note": self.fit_note if self.state in ("loading", "ready") else "",
             "error": self.error,
             "speed_up": self.spec if self.state in ("loading", "ready") else "",
+            "vision": self.vision if self.state in ("loading", "ready") else False,
+            "can_see": self.can_see(),
         }
+
+    def can_see(self) -> bool:
+        """The loaded model has a picture reader next to it (it may not be switched on yet)."""
+        if not self.model_id or self.state not in ("loading", "ready"):
+            return False
+        hit = _see_cache.get(self.model_id)
+        if hit and time.monotonic() - hit[0] < 20:
+            return hit[1]
+        m = db.get_model(self.model_id)
+        ok = bool(m and vision_file(m))
+        _see_cache[self.model_id] = (time.monotonic(), ok)
+        return ok
 
     def _log_tail(self, n: int = 12) -> str:
         try:
@@ -141,7 +184,8 @@ class LlamaManager:
     # ---------- load / unload ----------
 
     async def load(self, model_id: str, ctx: int = 8192, gpu_layers: int | None = None,
-                   force: bool = False, shrink: bool = True, fast: bool = True) -> dict[str, Any]:
+                   force: bool = False, shrink: bool = True, fast: bool = True,
+                   vision: bool = False) -> dict[str, Any]:
         """Load a chat model. If it doesn't quite fit and `shrink` is on, Burrow fits it by itself (8-bit KV cache,
         then a smaller context) instead of refusing. Callers that can free VRAM another way (closing the image
         engine) pass shrink=False first so they get the chance to do that before anything is cut."""
@@ -153,6 +197,9 @@ class LlamaManager:
         path = config.LLM_DIR / model["files"][0]
         if not path.exists():
             raise LoadError(f"Model file is missing: {model['files'][0]}", code="missing_file")
+        mmproj = vision_file(model) if vision else None
+        if mmproj:  # the picture reader takes its own memory on the graphics card: count it in the fit check
+            model = {**model, "size_bytes": model["size_bytes"] + mmproj.stat().st_size + VISION_EXTRA_MB * fit.MB}
 
         async with self._lock:
             plan = await asyncio.to_thread(self.plan, model, ctx)  # nvidia-smi can be slow: don't freeze the app
@@ -185,8 +232,12 @@ class LlamaManager:
             ]
             if kv_cache != "f16":  # a quantized V cache needs flash attention
                 args += ["-ctk", kv_cache, "-ctv", kv_cache, "-fa", "on"]
-            self.spec = speed_mode(model) if fast else ""
+            # Pictures and the speed-up don't mix in every engine build, so a model that reads pictures runs without it.
+            self.spec = speed_mode(model) if fast and not mmproj else ""
             args += SPEC_ARGS.get(self.spec, [])
+            self.vision = bool(mmproj)
+            if mmproj:
+                args += ["--mmproj", str(mmproj)]
             log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
             log.write("$ " + " ".join(args) + "\n")
             log.flush()
@@ -215,7 +266,7 @@ class LlamaManager:
             off = set(db.get_setting("spec_off_models", []) or [])
             off.add(model_id)
             db.set_setting("spec_off_models", sorted(off))
-            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=False)
+            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=False, vision=vision)
         if not ok:
             tail = self._log_tail()
             await self.unload()
@@ -259,6 +310,7 @@ class LlamaManager:
                 await proc.wait()
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
         self.kv_cache, self.fit_note = "f16", ""
+        self.spec, self.vision = "", False
         gpu.invalidate()
 
     async def unload(self) -> dict[str, Any]:

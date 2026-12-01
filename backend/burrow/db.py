@@ -163,6 +163,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE messages ADD COLUMN truncated INTEGER NOT NULL DEFAULT 0")
     if "speaker" not in cols:  # group scenes: which character wrote this reply ('' = the chat's own character)
         conn.execute("ALTER TABLE messages ADD COLUMN speaker TEXT NOT NULL DEFAULT ''")
+    if "attachments" not in cols:  # v0.12.0: pictures and files sent with a message (JSON list, '' = none)
+        conn.execute("ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT ''")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(project_notes)")}
     if "keys" not in cols:  # lore book: comma-separated keywords; a note with keys is only sent when one comes up
         conn.execute("ALTER TABLE project_notes ADD COLUMN keys TEXT NOT NULL DEFAULT ''")
@@ -499,14 +501,14 @@ def list_messages(conv_id: str) -> list[dict[str, Any]]:
 
 
 def add_message(conv_id: str, role: str, content: str, reasoning: str = "", model: str = "",
-                speaker: str = "") -> dict[str, Any]:
+                speaker: str = "", attachments: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     mid = new_id()
     now = time.time()
     with tx() as conn:
         conn.execute(
-            "INSERT INTO messages (id, conversation_id, role, content, reasoning, model, created_at, speaker)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (mid, conv_id, role, content, reasoning, model, now, speaker),
+            "INSERT INTO messages (id, conversation_id, role, content, reasoning, model, created_at, speaker, attachments)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (mid, conv_id, role, content, reasoning, model, now, speaker, json.dumps(attachments) if attachments else ""),
         )
         conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (now, conv_id))
         return dict(conn.execute("SELECT * FROM messages WHERE id = ?", (mid,)).fetchone())
@@ -610,7 +612,8 @@ def switch_version(conv_id: str, vid: str) -> bool:
         conn.execute("DELETE FROM message_versions WHERE id = ?", (vid,))
         _save_version(conn, conv_id, anchor, tail)
         conn.executemany("DELETE FROM messages WHERE id = ?", [(m["id"],) for m in tail])
-        cols = ("id", "conversation_id", "role", "content", "reasoning", "model", "created_at", "truncated", "speaker")
+        cols = ("id", "conversation_id", "role", "content", "reasoning", "model", "created_at", "truncated", "speaker",
+                "attachments")
         for m in json.loads(v["messages"]):
             conn.execute(f"INSERT INTO messages ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
                          tuple(m.get(c, 0 if c == "truncated" else "") for c in cols))

@@ -363,6 +363,18 @@ input[type=text], input[type=password], input[type=number], input[type=search], 
 .composer-box { max-width: var(--chat-w); margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
   padding: 14px 12px 10px 18px; box-shadow: 0 2px 16px rgba(0, 0, 0, .14); }
 .composer-box:focus-within { border-color: var(--line-strong); }
+.composer-box.drop-over { border-color: var(--accent); border-style: dashed; }
+/* attached pictures and files (v0.12.0) */
+.att-row, .msg-atts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.att-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 4px 6px 4px 6px; border-radius: 12px;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 13px; }
+.att-chip img { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; }
+.att-chip.busy { opacity: .7; }
+.att-chip .icon-btn { width: 24px; height: 24px; }
+.att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.msg-att-img { max-width: min(280px, 100%); max-height: 220px; border-radius: 12px; cursor: zoom-in; display: block; }
+.att-big { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, .82); display: grid; place-items: center; cursor: zoom-out; padding: 16px; }
+.att-big img { max-width: 100%; max-height: 100%; border-radius: 10px; }
 .composer-box textarea { border: 0; background: none; padding: 2px 4px 6px 0; resize: none; max-height: 320px; min-height: 28px; outline: none; width: 100%; display: block; line-height: 1.5; }
 .composer-box.big textarea { min-height: 56px; font-size: 16px; }
 .composer-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }

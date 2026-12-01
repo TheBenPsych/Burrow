@@ -3,6 +3,24 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.12.0] – 2026-12-01 · Show the AI pictures and files
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Attach pictures and files to a message**: press **Attach** under the message box, or paste or drop them onto it.
+  PDF, Word, EPUB, text, Markdown, CSV and code files work, up to 25 MB each.
+- **Show the AI a picture**: models that can see (their Hugging Face page has a "picture reader", an mmproj file)
+  look at the pictures you attach. Burrow switches picture reading on by itself the first time a picture is sent.
+- **Picture reading for your models**: when you download a model that has a picture reader, Burrow offers to get it
+  too. For models you already have, press **Add picture reading** in Models → My chat models.
+- **Ask about long files**: the AI reads a whole file when it fits in its memory. For long files, Burrow picks the
+  parts that best match your question, right on your PC.
+- A new guide, "Pictures and files in chat", in Help.
+
+### Changes
+- Backups now include the pictures and files you sent in chats.
+
 ## [0.11.1] – 2026-12-01 · Easier to read coding steps
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
