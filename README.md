@@ -77,6 +77,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   small Claude Code on your own PC. It plans, edits files and runs builds in a locked sandbox (offline unless you
   allow internet), and you approve every change and command. Starters for Minecraft mods (Fabric, NeoForge) and web
   pages; download the result as a ZIP or the built mod file.
+- 🌐 **Private web search**: switch **Web** on in a chat (or for a coding task) and the AI can search and read pages,
+  through Burrow's own private search box. Off until you turn it on, and every search is shown.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.
 
@@ -195,6 +197,9 @@ Burrow's **Settings → Civitai API key**.
 | Get the coding helper ready (once) | Sidebar → **Code** → **Set up the sandbox** (about 1 GB, a few minutes) |
 | Make a Minecraft mod with the helper | Code → click **Minecraft mod (Fabric)** or **(NeoForge)** → type a name → **Make project** → wait for "The starter is ready" → type what you want (for example "Add a ruby item with its own texture, then build the mod") → **Send**. Press **Allow** on each change and command (the first build asks for internet and takes 10+ minutes) |
 | Get the mod file out | On the project, press the orange button with the mod's name at the top (it appears after a build worked). Put the file in your Minecraft `mods` folder |
+| Let a chat look things up online | Press **Web** in the message box so it lights up (only for that chat). The first time, Burrow downloads its private search box (about 200 MB) |
+| Plan a coding project by talking first | Code → type your idea in **What do you want to make?** → **Start talking**. Ask questions; when the plan looks right, press **Start building** |
+| Turn a chat idea into code | Press the **</>** button under the reply → talk it through → **Start building** |
 | Stop the coding helper | Press **Stop** next to the message box |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |
@@ -246,6 +251,8 @@ Burrow is built so that what you write and make stays yours:
   in **Copy for Claude** reports. Hugging Face searches are sent without your token.
 - **Pictures carry no hidden text.** New pictures don't have the prompt stored inside the file, and older ones have it
   removed when you download them.
+- **Web search** is off until you switch on **Web** in a chat or for a coding task. Searches go through Burrow's own
+  private search box (no account, no cookies, no log), and Burrow never opens pages on your PC or home network.
 - **The coding helper's commands** run in a locked box that only sees that project's files, offline unless you allow
   internet for that one command. Code projects aren't in backups: use the project's **ZIP** button to keep a copy.
 - **Backups** contain your chats and pictures, so keep them on another drive or a USB stick rather than a cloud folder.

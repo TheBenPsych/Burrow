@@ -103,6 +103,8 @@ export function OnlineCard() {
             when you first use that feature).</li>
           <li><b>Updates</b> (GitHub): the version check you allow above, and the Update button when you press it.</li>
           <li><b>Model preview pictures</b> while you browse Civitai on the Models pages.</li>
+          <li><b>Web search</b>, only in chats or coding tasks where you switched <b>Web</b> on, through Burrow's own private
+            search box (downloaded the first time). Pages on your PC or home network are never opened.</li>
           <li><b>The coding helper</b> (Code page): setting up its sandbox when you press Set up, a Minecraft starter when you
             make one, and a command only when you allow internet for that command. Every other command runs offline.</li>
           <li>The LoRA trainer may fetch its standard text helpers from Hugging Face the first time it runs.</li>

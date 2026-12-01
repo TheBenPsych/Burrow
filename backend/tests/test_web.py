@@ -1,0 +1,171 @@
+"""v0.10.1: private web search + page reading (coding helper and chats with Web on), talk-first tasks, Build this in Code."""
+import asyncio
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from test_coder import Script, pending, wait_state
+
+
+@pytest.fixture(scope="module")
+def client():
+    from burrow import main
+    with TestClient(main.app) as c:
+        yield c
+
+
+@pytest.fixture()
+def fake_web(monkeypatch):
+    from burrow import websearch
+    seen = {"search": [], "read": []}
+
+    async def search(q, n=6):
+        seen["search"].append(q)
+        return [{"title": "Fabric docs", "url": "https://docs.fabricmc.net/", "snippet": "Minecraft 26.3"},
+                {"title": "Example", "url": "https://example.org/x", "snippet": "more"}]
+
+    async def read(url, limit=12000):
+        seen["read"].append(url)
+        return {"url": url, "title": "Page", "text": "Loom 1.19 is current."}
+
+    monkeypatch.setattr(websearch, "search", search)
+    monkeypatch.setattr(websearch, "read", read)
+    return seen
+
+
+@pytest.fixture()
+def fake_model(monkeypatch):
+    from burrow import coder, llm
+
+    async def no_load(t):
+        return None
+
+    monkeypatch.setattr(coder, "ensure_model", no_load)
+    monkeypatch.setattr(llm.manager, "status", lambda: {"state": "ready", "ctx": 32768, "model_id": "m",
+                                                         "model_name": "Fake coder"})
+
+    def use(replies):
+        s = Script(replies)
+        monkeypatch.setattr(llm.manager, "complete_tools", s)
+        return s
+    return use
+
+
+def test_page_text_and_queries():
+    from burrow import websearch
+    title, text = websearch.html_to_text("<html><head><title>T &amp; Co</title><style>x{}</style></head><body>"
+                                         "<nav>menu</nav><h1>Hello</h1><p>One   two</p><script>evil()</script>"
+                                         "<ul><li>a</li></ul></body></html>")
+    assert title == "T & Co" and "## Hello" in text and "One two" in text and "- a" in text
+    assert "evil" not in text and "menu" not in text
+    assert websearch._queries("NONE") == []
+    assert websearch._queries("1. fabric loom version\n- Query 2: minecraft 26.3 java\nthird") == \
+        ["fabric loom version", "minecraft 26.3 java"]
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:7700/api/settings", "http://localhost/x", "http://192.168.1.1/",
+                                 "http://10.0.0.5/", "http://[::1]/", "http://169.254.169.254/latest/meta-data"])
+def test_reading_never_reaches_this_pc_or_home_network(url):
+    from burrow import websearch
+    with pytest.raises(websearch.WebError):
+        asyncio.run(websearch.read(url))
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://x.org/", "javascript:alert(1)", "https://a:b@x.org/"])
+def test_only_plain_web_addresses(url):
+    from burrow import websearch
+    with pytest.raises(websearch.WebError):
+        websearch.check_url(url)
+
+
+def test_helper_asks_before_the_web_then_can_be_trusted(client, fake_model, fake_web):
+    pid = client.post("/api/code/projects", json={"name": "Web", "starter": "empty"}).json()["project"]["id"]
+    s = fake_model([("web_search", {"query": "fabric latest minecraft"}),
+                    ("read_page", {"url": "https://docs.fabricmc.net/"}),
+                    ("web_search", {"query": "neoforge"}),
+                    ("finish", {"summary": "Looked it up."})])
+    tid = client.post(f"/api/code/projects/{pid}/tasks", json={"text": "check versions"}).json()["id"]
+    t = wait_state(client, tid, ("waiting_ok",))
+    w = pending(t, "web")
+    assert w["what"] == "web_search" and w["target"] == "fabric latest minecraft" and not fake_web["search"]
+    client.post(f"/api/code/tasks/{tid}/answer", json={"event": w["n"], "allow": True})
+    t = wait_state(client, tid, ("waiting_ok",))
+    w2 = pending(t, "web")
+    assert w2["what"] == "read_page"
+    client.post(f"/api/code/tasks/{tid}/answer", json={"event": w2["n"], "allow": True, "all_web": True})
+    t = wait_state(client, tid, ("done",))
+    assert fake_web["search"] == ["fabric latest minecraft", "neoforge"]  # third one didn't ask: web switched on
+    assert t["allow_web"] is True
+    tools = [m["content"] for m in s.seen[-1] if m["role"] == "tool"]
+    assert "https://docs.fabricmc.net/" in tools[0] and "Loom 1.19" in tools[1]
+    assert "The web is ON" in s.seen[-1][0]["content"]
+
+
+def test_web_off_by_default_and_skip_keeps_going(client, fake_model, fake_web):
+    pid = client.post("/api/code/projects", json={"name": "Web2", "starter": "empty"}).json()["project"]["id"]
+    s = fake_model([("web_search", {"query": "x"}), "Fine, no web."])
+    tid = client.post(f"/api/code/projects/{pid}/tasks", json={"text": "x"}).json()["id"]
+    t = wait_state(client, tid, ("waiting_ok",))
+    assert t["allow_web"] is False and "The web is OFF" in s.seen[0][0]["content"]
+    client.post(f"/api/code/tasks/{tid}/answer", json={"event": pending(t, "web")["n"], "allow": False})
+    wait_state(client, tid, ("idle",))
+    assert fake_web["search"] == []
+
+
+def test_talk_first_then_start_building(client, fake_model, fake_web):
+    s = fake_model([("update_plan", {"steps": [{"text": "Set up the Fabric starter"}, {"text": "Add a ruby"}]}),
+                    "Here's the plan. Press Start building when you're happy."])
+    r = client.post("/api/code/start", json={"text": "I want a mod with rubies", "web": True}).json()
+    tid, pid = r["task"], r["project"]["id"]
+    t = wait_state(client, tid, ("idle",))
+    assert t["mode"] == "talk" and t["allow_web"] is True and t["plan"][1]["text"] == "Add a ruby"
+    from burrow import coder
+    assert "TALK mode" in s.seen[0][0]["content"]
+    # in talk mode a change is refused without touching files
+    s2 = fake_model([("write_file", {"path": "a.txt", "content": "x"})])
+    client.post(f"/api/code/tasks/{tid}/say", json={"text": "just write it"})
+    t = wait_state(client, tid, ("idle",))
+    assert not (coder.project_root(pid) / "a.txt").exists()
+    assert "Start building" in t["events"][-1]["text"]
+    s3 = fake_model([("write_file", {"path": "a.txt", "content": "x"}), ("finish", {"summary": "Built."})])
+    client.post(f"/api/code/tasks/{tid}/trust", json={"allow_edits": True})
+    assert client.post(f"/api/code/tasks/{tid}/build").json()["ok"]
+    t = wait_state(client, tid, ("done",))
+    assert t["mode"] == "build" and (coder.project_root(pid) / "a.txt").read_text() == "x"
+    assert "TALK mode" not in s3.seen[0][0]["content"]
+    assert any(m["content"].startswith("I want a mod") for m in s3.seen[0] if m["role"] == "user")  # same conversation
+
+
+def test_build_this_in_code_from_a_project_chat(client, fake_model):
+    from burrow import db
+    proj = client.post("/api/projects", json={"name": "Mods"}).json()
+    conv = db.create_conversation("Ruby ideas", None, "", project_id=proj["id"])
+    db.add_message(conv["id"], "user", "ideas for a ruby mod?")
+    reply = db.add_message(conv["id"], "assistant", "A ruby ore, ruby tools and a ruby block.")
+    s = fake_model(["What Minecraft version do you play?"])
+    r = client.post("/api/code/from-chat", json={"conversation_id": conv["id"], "message_id": reply["id"]}).json()
+    t = wait_state(client, r["task"], ("idle",))
+    assert t["mode"] == "talk" and r["project"]["burrow_project"] == proj["id"]
+    first = next(m for m in s.seen[0] if m["role"] == "user")["content"]
+    assert "ruby tools" in first and "Ruby ideas" in first and "ideas for a ruby mod" in first
+    linked = client.get("/api/code/projects", params={"burrow_project": proj["id"]}).json()
+    assert [p["id"] for p in linked] == [r["project"]["id"]]
+
+
+def test_chat_with_web_on_searches_and_cites(client, fake_web):
+    from burrow import db, websearch
+    from conftest import write_gguf
+    from burrow import config, main
+    write_gguf(config.LLM_DIR / "someone__Web-GGUF" / "web-Q4_K_M.gguf")
+    main.scan_local_models()
+    m = next(x for x in db.list_models() if x["repo"] == "someone/Web-GGUF")
+    assert client.post(f"/api/models/{m['id']}/load", json={"ctx": 4096}).json()["state"] == "ready"
+    conv = client.post("/api/conversations", json={}).json()
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "what is the newest minecraft?"})
+    assert "Searching the web" not in r.text and not fake_web["search"]  # Web is off unless turned on
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"web": True}})
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "what is the newest minecraft?"})
+    assert "Searching the web" in r.text and 1 <= len(fake_web["search"]) <= 2
+    assert fake_web["read"][:1] == ["https://docs.fabricmc.net/"]
+    client.post("/api/models/unload")

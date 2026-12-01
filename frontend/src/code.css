@@ -68,3 +68,9 @@
   .code-side { display: none; }
   .code-panel { position: fixed; inset: 0; z-index: 30; min-width: 0; }
 }
+.code-talk-start textarea { width: 100%; resize: vertical; }
+.code-talk-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); font-size: 14px; }
+.code-target { font: 12.5px var(--mono); word-break: break-all; }
+.code-results { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.code-results li { margin-bottom: 4px; }

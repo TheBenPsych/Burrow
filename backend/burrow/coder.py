@@ -41,7 +41,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from . import config, db, hold, images, jobswitch, llm, sandbox
+from . import config, db, hold, images, jobswitch, llm, sandbox, websearch
 from .vram import swapper
 
 router = APIRouter()
@@ -154,12 +154,12 @@ def touch_project(pid: str) -> None:
         pass
 
 
-def new_project(name: str, starter: str = "empty") -> dict[str, Any]:
+def new_project(name: str, starter: str = "empty", burrow_project: str | None = None) -> dict[str, Any]:
     pid = uuid.uuid4().hex[:12]
     root = CODE_DIR / pid
     root.mkdir(parents=True)
     meta = {"id": pid, "name": (name or "New project").strip()[:80], "starter": starter,
-            "created_at": _now(), "updated_at": _now()}
+            "created_at": _now(), "updated_at": _now(), "burrow_project": burrow_project or None}
     if starter == "web":
         (root / "index.html").write_text("<!doctype html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n"
                                          f"  <title>{meta['name']}</title>\n</head>\n<body>\n"
@@ -352,10 +352,11 @@ def list_tasks(pid: str) -> list[dict[str, Any]]:
     return sorted(out, key=lambda x: -(x["updated_at"] or 0))
 
 
-def new_task(pid: str, title: str) -> dict[str, Any]:
+def new_task(pid: str, title: str, mode: str = "build") -> dict[str, Any]:
     t = {"id": uuid.uuid4().hex[:12], "project_id": pid, "title": title.strip()[:80] or "Task", "state": "idle",
          "created_at": _now(), "updated_at": _now(), "events": [], "messages": [], "plan": [],
-         "allow_edits": False, "allow_runs": False, "rev": 0, "model": ""}
+         "allow_edits": False, "allow_runs": False, "rev": 0, "model": "",
+         "mode": mode if mode in ("talk", "build") else "build", "allow_web": bool(db.get_setting("code_web_default", False))}
     save_task(t)
     return t
 
@@ -394,11 +395,30 @@ TOOLS = [
                "exit code and output.",
         {"command": S, "internet": {"type": "boolean", "description": "true only if it must download something"},
          "why": {**S, "description": "One short line for Ben: what this command does"}}, ["command", "why"]),
+    _fn("web_search", "Search the web (Burrow's private search box). Returns titles, addresses and short snippets. "
+                      "Use it for current versions, docs and examples. Ben may need to allow it.",
+        {"query": S}, ["query"]),
+    _fn("read_page", "Read a web page as plain text (for docs, READMEs, example code). Ben may need to allow it.",
+        {"url": S}, ["url"]),
     _fn("ask", "Ask Ben a question and stop until he answers. For real choices or when you are stuck.",
         {"question": S}, ["question"]),
     _fn("finish", "The task is done (or can't be done). Tell Ben in 1-3 plain sentences what you did and how to try it.",
         {"summary": S}, ["summary"]),
 ]
+
+TALK_TOOLS = {"update_plan", "list_files", "read_file", "search", "web_search", "read_page"}
+
+TALK = """You are Burrow's coding helper, in TALK mode: Ben wants to talk the project through with you before you
+build anything. Ben is not a programmer: keep answers short, plain and friendly.
+- Answer his questions, suggest ideas, and ask him about the choices that matter (what it should do, how it should
+  look, which Minecraft version or loader if it's a mod). One or two questions at a time.
+- You may look at the project's files (list_files, read_file, search) and, if the web is on, look things up
+  (web_search, read_page) to check current versions and how things are done. Say what you found in a sentence.
+- You can NOT change files or run commands in this mode. Don't write the code into the chat either.
+- When you agree on what to build, write the plan with update_plan (2-8 short steps) and tell Ben to press
+  "Start building" when he's happy with it.
+- If the project folder is empty, the plan's first step sets the project up (for a Minecraft mod: download the
+  official starter with git clone, with internet)."""
 
 SYSTEM = """You are Burrow's coding helper. You work inside ONE project folder for Ben, who is not a programmer:
 keep anything you say to him short and plain.
@@ -420,6 +440,11 @@ Rules:
   builds can add --offline.
 - Never start servers, game clients or anything that keeps running: every command has a time limit.
 - Never pretend a command worked. Use the real output.
+- Web: web_search and read_page look things up (current versions, docs, examples). Prefer official sources. Ben may
+  have to allow each one. To download files into the project, use run with internet=true (git clone, curl).
+- A new empty project: set it up yourself (for a Fabric mod: git clone --depth 1
+  https://github.com/FabricMC/fabric-example-mod into a temp folder, copy its files in, remove its .git; for
+  NeoForge: the newest NeoForgeMDKs/MDK-<version>-ModDevGradle repository). Check versions on the web if it's on.
 
 Minecraft mods: the built mod is build/libs/<name>.jar. Item and block textures are 16x16 PNGs in
 src/main/resources/assets/<modid>/textures/item/ and .../block/. Make them with a small python3 Pillow script (pixel
@@ -439,9 +464,12 @@ def _project_snapshot(root: Path) -> str:
 
 
 def _system(t: dict[str, Any], root: Path) -> str:
+    web = "\n\nThe web is ON for this task." if t.get("allow_web") else \
+        "\n\nThe web is OFF for this task: web_search / read_page will ask Ben first."
+    base = (TALK if t.get("mode") == "talk" else SYSTEM) + web
     plan = "\n".join(f"[{'x' if s.get('done') else ' '}] {s.get('text', '')}" for s in t.get("plan") or []) or "(none yet)"
     extra = (db.get_setting("code_instructions", "") or "").strip()
-    return (SYSTEM + ("\n\nBen's standing instructions:\n" + extra if extra else "")
+    return (base + ("\n\nBen's standing instructions:\n" + extra if extra else "")
             + f"\n\nYour plan right now:\n{plan}\n\nProject folder (top levels):\n{_project_snapshot(root)}")
 
 
@@ -717,6 +745,42 @@ async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) 
             save_task(t)
         return await _run_command(t, e, command, internet)
 
+    if name in ("web_search", "read_page"):
+        what = str(args.get("query" if name == "web_search" else "url") or "").strip()
+        if not what:
+            return "Error: empty " + ("query." if name == "web_search" else "address."), "fail"
+        e = event(t, "web", what=name, target=what[:500], state="running" if t.get("allow_web") else "pending",
+                  results=[], text="")
+        if e["state"] == "pending":
+            ans = await _wait_ok(t, e)
+            if not ans.get("allow"):
+                e["state"], e["note"] = "skipped", (ans.get("note") or "")[:500]
+                save_task(t)
+                return ("Ben said no to this web lookup." + (f" He said: {e['note']}" if e["note"] else "")
+                        + " Carry on without it."), "ok"
+            if ans.get("all_web"):
+                t["allow_web"] = True
+            e["state"] = "running"
+            save_task(t)
+        try:
+            if name == "web_search":
+                hits = await websearch.search(what)
+                e["results"] = hits
+                e["state"] = "done"
+                save_task(t)
+                if not hits:
+                    return "No results. Try other words.", "ok"
+                return "\n\n".join(f"{i}. {h['title']}\n{h['url']}\n{h['snippet']}" for i, h in enumerate(hits, 1)), "ok"
+            page = await websearch.read(what, limit=10000)
+            e["text"] = page["title"] or page["url"]
+            e["state"] = "done"
+            save_task(t)
+            return f"{page['title']}\n{page['url']}\n\n{page['text']}", "ok"
+        except websearch.WebError as err:
+            e["state"], e["note"] = "error", str(err)
+            save_task(t)
+            return f"Web error: {err}", "ok"
+
     if name == "ask":
         q = str(args.get("question") or "").strip() or "What should I do next?"
         event(t, "ask", text=q)
@@ -807,7 +871,8 @@ async def work(t: dict[str, Any]) -> None:
 
             if llm.manager.status()["state"] != "ready":
                 await ensure_model(t)
-            reply = await llm.manager.complete_tools(msgs, TOOLS, gen_params(), on_text=on_text)
+            tools = [x for x in TOOLS if x["function"]["name"] in TALK_TOOLS] if t.get("mode") == "talk" else TOOLS
+            reply = await llm.manager.complete_tools(msgs, tools, gen_params(), on_text=on_text)
             t["events"].remove(thinking)
             for i, ev in enumerate(t["events"]):
                 ev["n"] = i
@@ -830,7 +895,11 @@ async def work(t: dict[str, Any]) -> None:
                 return
             c = calls[0]
             args = _parse_args(c["arguments"])
-            if args is None:
+            if t.get("mode") == "talk" and c["name"] not in TALK_TOOLS:
+                result, outcome = ("You are in talk mode, so you can't change files or run commands yet. Write the "
+                                   "plan with update_plan and ask Ben to press Start building."), "stop"
+                event(t, "say", text="I'm ready to do that. Press **Start building** when you're happy with the plan.")
+            elif args is None:
                 result, outcome = (f"Error: the arguments for {c['name']} were not valid JSON. Send them again as "
                                    "a JSON object."), "fail"
             else:
@@ -1010,6 +1079,19 @@ class Rename(BaseModel):
 
 class Say(BaseModel):
     text: str = Field(..., min_length=1, max_length=20000)
+    mode: str = "build"
+
+
+class StartTalk(BaseModel):
+    text: str = Field(..., min_length=1, max_length=20000)
+    name: str = Field("", max_length=80)
+    burrow_project: str | None = Field(None, max_length=64)
+    web: bool | None = None
+
+
+class FromChat(BaseModel):
+    conversation_id: str = Field(..., max_length=64)
+    message_id: str | None = Field(None, max_length=64)
 
 
 class Answer(BaseModel):
@@ -1018,6 +1100,7 @@ class Answer(BaseModel):
     note: str = Field("", max_length=2000)
     internet: bool | None = None
     all_edits: bool = False
+    all_web: bool = False
     all_runs: bool = False
 
 
@@ -1039,8 +1122,9 @@ async def code_setup() -> dict[str, Any]:
 
 
 @router.get("/api/code/projects")
-def code_projects() -> list[dict[str, Any]]:
-    return list_projects()
+def code_projects(burrow_project: str = "") -> list[dict[str, Any]]:
+    out = list_projects()
+    return [p for p in out if p.get("burrow_project") == burrow_project] if burrow_project else out
 
 
 @router.post("/api/code/projects")
@@ -1153,10 +1237,68 @@ async def code_new_task(pid: str, body: Say) -> dict[str, Any]:
     get_project(pid)
     if busy():
         raise HTTPException(409, "The coding helper is already working on a task. Stop it or wait for it to finish.")
-    t = new_task(pid, body.text.split("\n")[0])
+    t = new_task(pid, body.text.split("\n")[0], body.mode)
     start(t, body.text)
     touch_project(pid)
     return {"id": t["id"]}
+
+
+def _name_from(text: str) -> str:
+    words = re.sub(r"\s+", " ", text).strip().split(" ")
+    name = " ".join(words[:6])
+    return (name[:60] + ("…" if len(words) > 6 else "")) or "New project"
+
+
+def _talk(text: str, name: str, burrow_project: str | None, web: bool | None) -> dict[str, Any]:
+    if busy():
+        raise HTTPException(409, "The coding helper is already working on a task. Stop it or wait for it to finish.")
+    meta = new_project(name or _name_from(text), "empty", burrow_project)
+    t = new_task(meta["id"], _name_from(text), "talk")
+    if web is not None:
+        t["allow_web"] = bool(web)
+        save_task(t)
+    start(t, text)
+    return {"project": meta, "task": t["id"]}
+
+
+@router.post("/api/code/start")
+async def code_start(body: StartTalk) -> dict[str, Any]:
+    """Start a new code project with a conversation (talk first, build when you're ready)."""
+    return _talk(body.text, body.name, body.burrow_project, body.web)
+
+
+@router.post("/api/code/from-chat")
+async def code_from_chat(body: FromChat) -> dict[str, Any]:
+    """"Build this in Code" under a chat reply: a new code project, linked to the chat's Burrow project, that starts
+    by talking through what the reply described."""
+    conv = db.get_conversation(body.conversation_id)
+    if not conv:
+        raise HTTPException(404, "No such chat.")
+    msgs = [m for m in db.list_messages(conv["id"]) if m["role"] in ("user", "assistant")]
+    pick = next((m for m in msgs if m["id"] == body.message_id), None) if body.message_id else None
+    if pick:
+        context = pick["content"]
+        before = [m for m in msgs if m["created_at"] <= pick["created_at"]][-4:-1]
+    else:
+        context, before = "", msgs[-4:]
+    lines = [f"{'Me' if m['role'] == 'user' else 'AI'}: {m['content'][:1500]}" for m in before]
+    text = (f"I'd like to build this. It comes from my chat “{conv['title']}”.\n\n"
+            + ("Earlier in the chat:\n" + "\n\n".join(lines) + "\n\n" if lines else "")
+            + (f"The part to build:\n{context[:8000]}\n\n" if context else "")
+            + "Let's talk it through first: what do you need to know?")
+    return _talk(text, conv["title"][:60], conv.get("project_id"), None)
+
+
+@router.post("/api/code/tasks/{tid}/build")
+async def code_build(tid: str) -> dict[str, Any]:
+    """"Start building": the talk turns into work, carrying on from the conversation and its plan."""
+    t = load_task(tid)
+    if t["state"] in ("running", "waiting_ok") and tid in _live:
+        raise HTTPException(409, "It's still answering. Wait for it, or press Stop first.")
+    t["mode"] = "build"
+    save_task(t)
+    start(t, "Good, let's build it. Follow the plan, one step at a time.")
+    return {"ok": True}
 
 
 @router.get("/api/code/tasks/{tid}")
@@ -1197,11 +1339,11 @@ async def code_stop(tid: str) -> dict[str, Any]:
 def code_trust(tid: str, body: dict[str, bool]) -> dict[str, Any]:
     """The "allow all changes / commands for this task" switches."""
     t = load_task(tid)
-    for k in ("allow_edits", "allow_runs"):
+    for k in ("allow_edits", "allow_runs", "allow_web"):
         if k in body:
             t[k] = bool(body[k])
     save_task(t)
-    return {k: t[k] for k in ("allow_edits", "allow_runs")}
+    return {k: t.get(k, False) for k in ("allow_edits", "allow_runs", "allow_web")}
 
 
 @router.delete("/api/code/tasks/{tid}")
@@ -1215,7 +1357,8 @@ async def code_delete_task(tid: str) -> dict[str, bool]:
 # ---------- the helper's own settings (Code page → Helper settings) ----------
 
 SETTINGS = {"code_model": "auto", "code_ctx": 32768, "code_mem_mb": 0, "code_timeout_min": 20,
-            "code_fail_limit": FAIL_LIMIT, "code_think": True, "code_instructions": ""}
+            "code_fail_limit": FAIL_LIMIT, "code_think": True, "code_instructions": "",
+            "code_web_default": False}
 
 
 class CodeSettings(BaseModel):
@@ -1225,6 +1368,7 @@ class CodeSettings(BaseModel):
     code_timeout_min: int | None = Field(None, ge=1, le=120)
     code_fail_limit: int | None = Field(None, ge=1, le=20)
     code_think: bool | None = None
+    code_web_default: bool | None = None
     code_instructions: str | None = Field(None, max_length=4000)
 
 

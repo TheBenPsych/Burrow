@@ -256,17 +256,18 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
 
 // ---------- coding helper (Stage 8) ----------
 export type CodeSettings = { code_model: string; code_ctx: number; code_mem_mb: number; code_timeout_min: number;
-  code_fail_limit: number; code_think: boolean; code_instructions: string; models: { id: string; name: string }[]; auto_name: string };
-export type CodeProject = { id: string; name: string; starter: string; created_at: number; updated_at: number };
+  code_fail_limit: number; code_think: boolean; code_instructions: string; code_web_default: boolean; models: { id: string; name: string }[]; auto_name: string };
+export type CodeProject = { id: string; name: string; starter: string; created_at: number; updated_at: number; burrow_project?: string | null };
 export type CodeFile = { path: string; dir: boolean; depth: number; size?: number; heavy?: boolean };
 export type CodeTaskInfo = { id: string; title: string; state: string; created_at: number; updated_at: number };
 export type CodeProjectFull = CodeProject & { tasks: CodeTaskInfo[]; files: CodeFile[];
   jars: { path: string; name: string; size: number; at: number }[] };
 export type CodeEvent = { n: number; t: number; kind: string; text?: string; state?: string; steps?: { text: string; done: boolean }[];
   path?: string; action?: string; diff?: string; note?: string; command?: string; why?: string; internet?: boolean;
-  output?: string; exit?: number | null; seconds?: number; chars?: number };
+  output?: string; exit?: number | null; seconds?: number; chars?: number; what?: string; target?: string;
+  results?: { title: string; url: string; snippet: string }[] };
 export type CodeTask = { id: string; project_id: string; title: string; state: string; rev: number; events: CodeEvent[];
-  plan: { text: string; done: boolean }[]; allow_edits: boolean; allow_runs: boolean; model: string };
+  plan: { text: string; done: boolean }[]; allow_edits: boolean; allow_runs: boolean; allow_web?: boolean; mode?: "talk" | "build"; model: string };
 export type CodeStatus = { sandbox: { ready: boolean; docker: boolean; api_ok: boolean; image: boolean; note: string;
   setup: { running: boolean; log: string; error: string; elapsed_s: number } };
   model: { id: string; name: string } | null; busy: string | null;
@@ -277,20 +278,23 @@ export const api = {
   saveCodeSettings: (s: Partial<CodeSettings>) => req<CodeSettings>("PUT", "/api/code/settings", s),
   codeStatus: () => req<CodeStatus>("GET", "/api/code/status"),
   codeSetup: () => req<unknown>("POST", "/api/code/sandbox/setup"),
-  codeProjects: () => req<CodeProject[]>("GET", "/api/code/projects"),
+  codeProjects: (burrowProject = "") => req<CodeProject[]>("GET", `/api/code/projects${burrowProject ? `?burrow_project=${burrowProject}` : ""}`),
+  codeStart: (text: string, web: boolean, burrow_project?: string) => req<{ project: CodeProject; task: string }>("POST", "/api/code/start", { text, web, burrow_project }),
+  codeFromChat: (conversation_id: string, message_id?: string) => req<{ project: CodeProject; task: string }>("POST", "/api/code/from-chat", { conversation_id, message_id }),
+  codeBuild: (tid: string) => req<unknown>("POST", `/api/code/tasks/${tid}/build`),
   codeNewProject: (name: string, starter: string) => req<{ project: CodeProject; task: string | null }>("POST", "/api/code/projects", { name, starter }),
   codeProject: (id: string) => req<CodeProjectFull>("GET", `/api/code/projects/${id}`),
   codeRename: (id: string, name: string) => req<CodeProject>("PATCH", `/api/code/projects/${id}`, { name }),
   codeDelete: (id: string) => req<unknown>("DELETE", `/api/code/projects/${id}?confirm=delete`),
   codeFile: (id: string, path: string) => req<{ text?: string; binary?: boolean; size: number }>("GET", `/api/code/projects/${id}/file?path=${encodeURIComponent(path)}`),
   codePreview: (id: string, path: string) => req<{ html: string; kind: "html" | "svg" }>("GET", `/api/code/projects/${id}/preview?path=${encodeURIComponent(path)}`),
-  codeNewTask: (id: string, text: string) => req<{ id: string }>("POST", `/api/code/projects/${id}/tasks`, { text }),
+  codeNewTask: (id: string, text: string, mode: "talk" | "build" = "build") => req<{ id: string }>("POST", `/api/code/projects/${id}/tasks`, { text, mode }),
   codeTask: (tid: string, rev = -1) => req<({ changed: false; rev: number }) | ({ changed: true } & CodeTask)>("GET", `/api/code/tasks/${tid}?rev=${rev}`),
   codeSay: (tid: string, text: string) => req<unknown>("POST", `/api/code/tasks/${tid}/say`, { text }),
-  codeAnswer: (tid: string, body: { event: number; allow: boolean; note?: string; internet?: boolean; all_edits?: boolean; all_runs?: boolean }) =>
+  codeAnswer: (tid: string, body: { event: number; allow: boolean; note?: string; internet?: boolean; all_edits?: boolean; all_runs?: boolean; all_web?: boolean }) =>
     req<unknown>("POST", `/api/code/tasks/${tid}/answer`, body),
   codeStop: (tid: string) => req<unknown>("POST", `/api/code/tasks/${tid}/stop`),
-  codeTrust: (tid: string, body: { allow_edits?: boolean; allow_runs?: boolean }) => req<unknown>("POST", `/api/code/tasks/${tid}/trust`, body),
+  codeTrust: (tid: string, body: { allow_edits?: boolean; allow_runs?: boolean; allow_web?: boolean }) => req<unknown>("POST", `/api/code/tasks/${tid}/trust`, body),
   codeDeleteTask: (tid: string) => req<unknown>("DELETE", `/api/code/tasks/${tid}`),
   system: () => req<SystemInfo>("GET", "/api/system"),
   settings: () => req<Settings>("GET", "/api/settings"),

@@ -14,6 +14,18 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Web search and talk-first coding (v0.10.1)
+`backend/burrow/websearch.py`: SearXNG container `burrow-search` (image searxng/searxng, started on first use on
+Burrow's own Docker network, settings.yml in /data/searxng with limiter off, JSON on, logging driver none, stopped on
+shutdown). `read()` fetches public pages only (every redirect hop's address must be global), text via an HTML parser.
+Chats: conversation setting `web` (Web pill); before the reply `research()` asks the model for 0-2 queries (think off),
+searches, reads the top 2 pages and adds a WEB RESULTS block with numbered sources to the system prompt.
+Coding helper: tools web_search / read_page with an approval card unless the task's `allow_web` is on (Helper settings
+can make it the default). Tasks have `mode` talk/build: talk mode only offers the look-up tools and a TALK prompt;
+`/build` switches to build in the same conversation. `/api/code/start` (new project by talking), `/api/code/from-chat`
+(the </> button under a reply; links the code project to the chat's Burrow project via meta.burrow_project).
+Later: web results cached per chat, a "Sources" chip row under replies, choose the search engines in Settings.
+
 ## Coding helper (v0.10.0)
 Stage 8, first version. Code: `backend/burrow/coder.py` (projects, tasks, the agent loop, its API), `sandbox.py`
 (the throwaway command containers), UI `frontend/src/pages/Code.tsx`.

@@ -3,6 +3,24 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.10.1] – 2026-12-01 · Web search, and talk before building
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Web in chats**: a **Web** button in the message box (off unless you turn it on for that chat). When it's on, the
+  AI decides whether a search would help, searches, reads the best pages, and lists its sources. Every search
+  shows as a step above the reply.
+- **Burrow's own private search box**: searches go through a private SearXNG that runs next to Burrow (downloaded
+  the first time you use the web, about 200 MB). No account, no cookies, nothing logged. Pages on your PC or home
+  network are never opened.
+- **Coding helper can use the web**: it can search and read pages (docs, newest versions, examples), so it can set
+  up a project by itself without a template. It asks before each lookup unless you tick **Let it use the web**.
+- **Talk first, then build**: the Code page starts with "What do you want to make?". Ask questions and agree on a
+  plan; nothing is changed until you press **Start building**, and it carries on from that same conversation.
+- **Build this in Code**: a new button under any reply in a chat. It opens the coding helper with that reply, ready
+  to talk it through. Code projects made from a Project's chats are listed on that Project's page.
+
 ## [0.10.0] – 2026-12-01 · Stage 8: a coding helper on your own PC
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

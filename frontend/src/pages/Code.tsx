@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CodeEvent, CodeFile, CodeProject, CodeProjectFull, CodeSettings, CodeStatus, CodeTask, api, uploadCodeZip,
 } from "../api";
-import { IconCheck, IconCode, IconDownload, IconSend, IconStop, IconTrash, IconUpload, IconX } from "../components/icons";
+import { IconCheck, IconCode, IconDownload, IconGlobe, IconPlay, IconSend, IconStop, IconTrash, IconUpload, IconX } from "../components/icons";
 import { ErrorNote } from "../components/CopyForClaude";
 import { Markdown } from "../components/Markdown";
 import { SandboxFrame, frameDoc } from "../components/ArtifactPanel";
@@ -39,6 +39,7 @@ export function CodePage({ id, go }: { id: string | null; go: Go }) {
           <p className="muted" style={{ marginTop: 0 }}>A coding helper that runs on your own PC. Tell it what to build; it plans,
             edits files and runs builds in a locked sandbox, and you approve every change and command.</p>
           {err && <ErrorNote>{err}</ErrorNote>}
+          <TalkStart go={go} />
           {st && <SandboxCard st={st} onSetup={() => api.codeSetup().then(loadStatus).catch((e) => setErr(e.message))} />}
           <NewProject st={st} go={go} />
           <ProjectList go={go} />
@@ -46,6 +47,46 @@ export function CodePage({ id, go }: { id: string | null; go: Go }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** The big box at the top: start a new project by talking it through (nothing is changed until you say so). */
+function TalkStart({ go }: { go: Go }) {
+  const [text, setText] = useState("");
+  const [web, setWeb] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.codeSettings().then((s) => setWeb(s.code_web_default)).catch(() => {}); }, []);
+  const go2 = async () => {
+    const t = text.trim();
+    if (!t) return;
+    setBusy(true); setErr("");
+    try { const r = await api.codeStart(t, web); go("code", r.project.id); }
+    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card code-gap code-talk-start">
+      <strong>What do you want to make?</strong>
+      <p className="muted small" style={{ margin: "4px 0 10px" }}>Talk it through first: ask questions, agree on a plan, then press
+        Start building. Nothing is changed until you do.</p>
+      <textarea rows={3} value={text} placeholder="For example: A Minecraft mod with ruby ore, ruby tools and a ruby block. Which version should I use?"
+        onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go2(); } }} />
+      <div className="row" style={{ marginTop: 8 }}>
+        <WebPill on={web} onToggle={() => setWeb(!web)} />
+        <span className="grow" />
+        <button className="btn primary" disabled={busy || !text.trim()} onClick={go2}>{busy ? <span className="spinner" /> : <IconSend />} Start talking</button>
+      </div>
+      {err && <ErrorNote style={{ marginTop: 10 }}>{err}</ErrorNote>}
+    </div>
+  );
+}
+
+export function WebPill({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button className={"pill" + (on ? " on" : "")} aria-pressed={on} onClick={onToggle}
+      title={on ? "Web: ON. It can search the web (Burrow's private search box) and read pages. Every search shows up. Click to turn off."
+        : "Web: OFF. Nothing goes online. Click to let it search the web and read pages."}>
+      <IconGlobe className="ico" /> Web</button>
   );
 }
 
@@ -93,7 +134,7 @@ function NewProject({ st, go }: { st: CodeStatus | null; go: Go }) {
   };
   return (
     <div className="card code-gap">
-      <strong>New project</strong>
+      <strong>Or start from a template</strong>
       <div className="code-starters">
         {(st?.starters || []).map((s) => (
           <button key={s.id} className={"code-starter" + (starter === s.id ? " on" : "")} onClick={() => setStarter(s.id)}>
@@ -167,6 +208,8 @@ function HelperSettings() {
           <select value={s.code_fail_limit} onChange={(e) => save({ code_fail_limit: +e.target.value })}>
             {[2, 3, 4, 6, 8].map((n) => <option key={n} value={n}>{n}</option>)}
           </select></label>
+        <label className="row" style={{ marginBottom: 8 }}><input type="checkbox" checked={s.code_web_default}
+          onChange={(e) => save({ code_web_default: e.target.checked })} /> Let new tasks use the web from the start (you can switch it per task)</label>
         <label className="row" style={{ marginBottom: 14 }}><input type="checkbox" checked={s.code_think}
           onChange={(e) => save({ code_think: e.target.checked })} /> Think before each step (slower, usually better)</label>
         <label className="field"><span className="lbl">Standing instructions (it reads these every step)</span>
@@ -314,6 +357,7 @@ function TaskView({ pid, tid, st, onCreated, onChanged, onOpenFile }: {
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
   const [sending, setSending] = useState(false);
+  const [talkFirst, setTalkFirst] = useState(true);
   const rev = useRef(-1);
   const end = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -346,13 +390,16 @@ function TaskView({ pid, tid, st, onCreated, onChanged, onOpenFile }: {
     if (!msg) return;
     setSending(true); setErr("");
     try {
-      if (!tid) { const r = await api.codeNewTask(pid, msg); setText(""); onCreated(r.id); }
+      if (!tid) { const r = await api.codeNewTask(pid, msg, talkFirst ? "talk" : "build"); setText(""); onCreated(r.id); }
       else { await api.codeSay(tid, msg); setText(""); poll(); }
     } catch (e: any) { setErr(e.message); } finally { setSending(false); }
   };
   const answer = (body: Parameters<typeof api.codeAnswer>[1]) => tid && api.codeAnswer(tid, body).then(poll).catch((e) => setErr(e.message));
 
-  const placeholder = !tid ? "What should it build or fix? For example: Add a ruby item with its own texture, then build the mod."
+  const build = () => tid && api.codeBuild(tid).then(poll).catch((e) => setErr(e.message));
+  const talking = t?.mode === "talk";
+  const placeholder = !tid ? (talkFirst ? "What would you like to make or change? Ask anything; it won't change files until you press Start building."
+      : "What should it build or fix? For example: Add a ruby item with its own texture, then build the mod.")
     : busy ? "It's working… you can type your next message" : "Reply, give a hint, or type “carry on”";
   return (
     <div className="code-task">
@@ -369,7 +416,17 @@ function TaskView({ pid, tid, st, onCreated, onChanged, onOpenFile }: {
       {st && !st.sandbox.ready && <div className="notice warn small">The sandbox isn't set up, so it can read and change files but can't run
         builds yet. Set it up on the Code page.</div>}
       <div className="code-composer">
+        {talking && <div className="code-talk-bar">
+          <span><b>Talking it through.</b> Nothing is changed yet.{t.plan.length ? " The plan is at the top." : ""}</span>
+          <span className="grow" />
+          <button className="btn primary" disabled={busy} onClick={build}><IconPlay /> Start building</button>
+        </div>}
+        {!tid && <div className="row small code-trust">
+          <label><input type="checkbox" checked={talkFirst} onChange={(e) => setTalkFirst(e.target.checked)} /> Talk it through first</label>
+        </div>}
         {t && <div className="row small code-trust">
+          <label><input type="checkbox" checked={!!t.allow_web} onChange={(e) => api.codeTrust(t.id, { allow_web: e.target.checked }).then(poll)} />
+            Let it use the web</label>
           <label><input type="checkbox" checked={t.allow_edits} onChange={(e) => api.codeTrust(t.id, { allow_edits: e.target.checked }).then(poll)} />
             Allow file changes without asking</label>
           <label><input type="checkbox" checked={t.allow_runs} onChange={(e) => api.codeTrust(t.id, { allow_runs: e.target.checked }).then(poll)} />
@@ -424,6 +481,29 @@ function Step({ e, onAnswer, onOpenFile }: { e: CodeEvent; onAnswer: (b: Paramet
     case "look": return <div className="code-line faint">· {e.text}</div>;
     case "plan": return null; // shown as the plan card at the top
     case "status": return <div className="code-line">{e.state === "running" ? <span className="spinner" /> : <IconCheck className="ico" />} {e.text}</div>;
+    case "web": {
+      const label = e.what === "read_page" ? "Read a web page" : "Search the web";
+      return (
+        <div className={"code-card" + (pendingNow ? " ask" : "")}>
+          <div className="row"><b>{label}</b><span className="muted code-target">{e.target}</span><span className="grow" />
+            {e.state === "pending" ? <span className="badge accent">Waiting for you</span>
+              : e.state === "running" ? <span className="badge"><span className="spinner" /> Looking</span>
+              : e.state === "skipped" ? <span className="badge">Skipped</span>
+              : e.state === "error" ? <span className="badge too_big">Didn't work</span>
+              : <span className="badge fits">Done</span>}</div>
+          {e.state === "error" && e.note && <div className="hint">{e.note}</div>}
+          {pendingNow && <div className="code-actions">
+            <button className="btn primary" onClick={() => onAnswer({ event: e.n, allow: true })}><IconCheck /> Allow once</button>
+            <button className="btn" onClick={() => onAnswer({ event: e.n, allow: true, all_web: true })}>Allow the web for this task</button>
+            <button className="btn" onClick={() => onAnswer({ event: e.n, allow: false })}>No</button>
+          </div>}
+          {!!e.results?.length && <details className="code-out"><summary>{e.results.length} results</summary>
+            <ul className="code-results">{e.results.map((r) => <li key={r.url}>
+              <a href={r.url} target="_blank" rel="noreferrer noopener">{r.title}</a><span className="faint small"> {r.snippet}</span></li>)}</ul></details>}
+          {e.what === "read_page" && e.state === "done" && e.text && <div className="hint">{e.text}</div>}
+        </div>
+      );
+    }
     case "ask": return <div className="notice code-ask"><b>Question for you:</b> {e.text}</div>;
     case "stuck": return <div className="notice warn">{e.text}</div>;
     case "error": return <div className="notice bad">{e.text}</div>;
