@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Character, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, exportUrl, streamChat } from "../api";
+import { Attachment, Character, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer } from "../components/Composer";
@@ -13,7 +13,7 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconCode, IconCopy, IconDownload, IconEdit, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Lettering } from "../components/Lettering";
 import { Glyph, GlyphSvg } from "../components/glyphs";
@@ -142,6 +142,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [project, setProject] = useState<Project | null>(null);
   const [ctxInfo, setCtxInfo] = useState<ContextInfo | null>(null);
   const [text, setText] = useState("");
+  const [atts, setAtts] = useState<(Attachment & { uploading?: boolean })[]>([]);
+  const attPick = useRef<HTMLInputElement>(null);
   const [lettering, setLettering] = useState<ChatPicture | null>(null);  // "Add words" open for this picture
   const [live, setLive] = useState<Live>(null);
   const [error, setError] = useState("");
@@ -228,7 +230,27 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const streaming = live !== null;
   const think = typeof conv?.settings.think === "boolean" ? (conv.settings.think as boolean) : (ctxInfo?.think ?? true);
 
-  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean }, continuing?: string, c = conv) => {
+  const addFiles = async (files: File[]) => {
+    if (!conv) return;
+    setError("");
+    for (const f of files.slice(0, 10)) {
+      if (f.size > 25 * 1024 * 1024) { setError(`${f.name} is ${fmtBytes(f.size)}. Files up to 25 MB can be attached.`); continue; }
+      const tmp = "up-" + Math.random().toString(36).slice(2);
+      setAtts((a) => [...a, { id: tmp, kind: f.type.startsWith("image/") ? "image" : "file", name: f.name, bytes: f.size, uploading: true }]);
+      try {
+        const data = await new Promise<string>((ok, bad) => {
+          const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("Couldn't read that file")); r.readAsDataURL(f);
+        });
+        const att = await api.attach(conv.id, f.name, data, f.type);
+        setAtts((a) => a.map((x) => (x.id === tmp ? att : x)));
+      } catch (e) {
+        setAtts((a) => a.filter((x) => x.id !== tmp));
+        setError((e as Error).message);
+      }
+    }
+  };
+
+  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[] }, continuing?: string, c = conv) => {
     if (!c) return;
     setContId(continuing ?? null);
     setError("");
@@ -276,10 +298,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 
   const send = () => {
     const t = text.trim();
-    if (!t || streaming || !conv || conv.busy) return;
+    const ready_atts = atts.filter((a) => !a.uploading);
+    if ((!t && !ready_atts.length) || streaming || !conv || conv.busy) return;
+    if (atts.some((a) => a.uploading)) { setError("Wait a moment: a file is still being added."); return; }
     if (!ready) { setError("Load a chat model first (top right)."); return; }
     setText("");
-    run({ content: t, speaker: nextSpeaker || null });
+    setAtts([]);
+    run({ content: t, speaker: nextSpeaker || null, attachments: ready_atts.map((a) => a.id) });
   };
 
   const sendText = useCallback((t: string) => {
@@ -605,7 +630,24 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             <div className="think-note"><IconBulb className="ico" /><span>{THINK_NOTE}</span>
               <button className="icon-btn" onClick={() => setThinkNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
           )}
+          <input ref={attPick} type="file" multiple hidden
+            accept="image/*,.pdf,.docx,.odt,.epub,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml,.log,.srt,.rtf,.py,.js,.ts,.java,.c,.cpp,.cs,.go,.rs,.lua,.sql,.css"
+            onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) addFiles(f); }} />
           <Composer value={text} onChange={setText} onSend={send} onStop={stopReply} streaming={streaming || orphan}
+            onFiles={addFiles} canSend={atts.length > 0 && !atts.some((a) => a.uploading)}
+            above={atts.length > 0 && (
+              <div className="att-row">
+                {atts.map((a) => (
+                  <span key={a.id} className={"att-chip" + (a.uploading ? " busy" : "")} title={a.name}>
+                    {a.kind === "image" && !a.uploading ? <img src={attachmentUrl(conv.id, a.id)} alt="" />
+                      : a.uploading ? <span className="spinner" /> : <IconFile className="ico" />}
+                    <span className="att-name">{a.name}</span>
+                    {a.pages ? <span className="hint">{a.pages} pages</span> : null}
+                    <button className="icon-btn" aria-label={`Remove ${a.name}`} onClick={() => setAtts((x) => x.filter((y) => y.id !== a.id))}><IconX className="ico" /></button>
+                  </span>
+                ))}
+              </div>
+            )}
             placeholder={!ready ? "Load a chat model to start (top right)"
               : members.length >= 2 ? (nextSpeaker ? `Message ${members.find((c) => c.id === nextSpeaker)?.name ?? "the group"}…`
                 : `Message the group (${members.map((c) => c.name).join(", ")})…`)
@@ -625,6 +667,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <DirectorPill conv={conv} open={directorOpen} onToggle={() => setDirectorOpen(!directorOpen)} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
               <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
+              <button className="pill" onClick={() => attPick.current?.click()}
+                title={sys?.llm.can_see ? "Attach pictures or files (PDF, Word, text). You can also paste or drop them here."
+                  : "Attach files (PDF, Word, text) or pictures. To let the AI see pictures, use a model that can see (Models → Add picture reading)."}>
+                <IconClip className="ico" /> Attach</button>
             </>} />
           <div className="meta">
             <span>{sys?.llm.model_name ?? (sys?.chat_swapped_out ? "Chat model resting while pictures are made (comes back when you send)" : "No model loaded")}</span>
@@ -674,7 +720,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
               <button className="btn small ghost" onClick={onCancelEdit}>Cancel</button>
             </div>
           </div>
-        ) : isUser ? m.content : (
+        ) : isUser ? <><MessageAttachments m={m} />{m.content}</> : (
           <>
             {m.reasoning && <details className="think"><summary>Thought process</summary><div>{m.reasoning}</div></details>}
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
@@ -878,5 +924,26 @@ function FactsDialog({ conv, ready, onClose, onSaved }: {
         </>
       ))}
     </Modal>
+  );
+}
+
+function MessageAttachments({ m }: { m: Message }) {
+  const list = attachmentsOf(m);
+  const [big, setBig] = useState<string | null>(null);
+  if (!list.length) return null;
+  const cid = (m as Message & { conversation_id?: string }).conversation_id || "";
+  return (
+    <div className="msg-atts">
+      {list.map((a) => a.kind === "image" ? (
+        <img key={a.id} className="msg-att-img" src={attachmentUrl(cid, a.id)} alt={a.name} title={a.name}
+          onClick={() => setBig(attachmentUrl(cid, a.id))} />
+      ) : (
+        <a key={a.id} className="att-chip" href={attachmentUrl(cid, a.id)} target="_blank" rel="noreferrer"
+          title="See the text Burrow read from this file">
+          <IconFile className="ico" /><span className="att-name">{a.name}</span>
+          <span className="hint">{a.pages ? `${a.pages} pages` : fmtBytes(a.bytes)}</span></a>
+      ))}
+      {big && <div className="att-big" onClick={() => setBig(null)}><img src={big} alt="" /></div>}
+    </div>
   );
 }

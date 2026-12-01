@@ -26,7 +26,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from . import busy, config, db, families
+from . import attachments, busy, config, db, families
 
 router = APIRouter()
 
@@ -92,7 +92,7 @@ def estimate(pictures: bool = True, trained: bool = False) -> dict[str, Any]:
     pics = _files(config.GALLERY_DIR) if pictures else []
     looks = trained_looks() if trained else []
     size = (config.DB_PATH.stat().st_size if config.DB_PATH.exists() else 0) + sum(p.stat().st_size for p in pics) \
-        + sum(x["path"].stat().st_size for x in looks)
+        + sum(x["path"].stat().st_size for x in looks) + sum(p.stat().st_size for p in _files(attachments.UPLOADS_DIR))
     return {"pictures": len(pics), "size_bytes": size}
 
 
@@ -117,6 +117,8 @@ def build(pictures: bool = True, trained: bool = True) -> Path:
         for p in (_files(config.GALLERY_DIR) if pictures else []):
             # pictures are already compressed: store them as they are (much faster)
             z.write(p, "images/" + p.relative_to(config.GALLERY_DIR).as_posix(), compress_type=zipfile.ZIP_STORED)
+        for p in _files(attachments.UPLOADS_DIR):  # pictures and files sent in chats (part of the chats)
+            z.write(p, "uploads/" + p.relative_to(attachments.UPLOADS_DIR).as_posix())
         for x in looks:
             z.write(x["path"], "trained/loras/" + x["path"].name, compress_type=zipfile.ZIP_STORED)
         for p in (_training_notes() if trained else []):
@@ -208,6 +210,10 @@ def restore(zpath: Path) -> dict[str, Any]:
                     continue
             elif p.parts[0] in ("images", "recipes"):
                 root, rest = (config.GALLERY_DIR if p.parts[0] == "images" else families.USER_RECIPES_DIR), p.parts[1:]
+            elif p.parts[0] == "uploads":  # uploads/<chat id>/<file>
+                if len(p.parts) != 3:
+                    continue
+                root, rest = attachments.UPLOADS_DIR, p.parts[1:]
             else:
                 continue
             dest = root.joinpath(*rest)

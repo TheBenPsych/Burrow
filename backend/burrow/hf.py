@@ -132,6 +132,22 @@ def group_gguf_files(tree: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def vision_choice(tree: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The repo's picture reader (mmproj file) to offer with the model, if it has one: the full-precision one
+    (F16 / BF16) when there's a choice, it reads pictures best and is small either way."""
+    found = []
+    for item in tree:
+        path = item.get("path", "")
+        if item.get("type") != "file" or not path.lower().endswith(".gguf") or "mmproj" not in path.lower():
+            continue
+        size = (item.get("lfs") or {}).get("size") or item.get("size") or 0
+        found.append({"path": path, "size_bytes": size, "oid": (item.get("lfs") or {}).get("oid") or ""})
+    if not found:
+        return None
+    found.sort(key=lambda f: (not re.search(r"(?<![a-z])b?f16", f["path"], re.I), f["size_bytes"]))
+    return found[0]
+
+
 def grp_is_tiny(g: dict[str, Any]) -> bool:
     """Quants below ~3 bits get noticeably dumber; don't recommend them just to save room."""
     return bool(re.match(r"(UD-)?(IQ[12]|Q2|IQ3_XXS|TQ)", g["quant"], re.I))
@@ -166,6 +182,7 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     tags = info.get("tags") or []
     return {
         "repo": repo,
+        "vision": vision_choice(tree),
         "gated": bool(info.get("gated")),
         "license": next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), ""),
         "tags": [t for t in tags if ":" not in t][:16],

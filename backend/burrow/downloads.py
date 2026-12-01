@@ -80,19 +80,23 @@ class DownloadManager:
         return sorted(self.jobs.values(), key=lambda j: j["created_at"], reverse=True)
 
     def start(self, repo: str, key: str, files: list[str], size_bytes: int, oids: dict[str, str],
-              quant: str = "") -> dict[str, Any]:
-        mid = model_id_for(repo, key)
+              quant: str = "", extras: list[str] | None = None) -> dict[str, Any]:
+        """Download a chat model. `extras` are helper files that go in the same folder but aren't the model (its
+        picture reader). With no `files`, only the extras are fetched for a model that's already installed."""
+        extras = [e for e in (extras or []) if e not in files]
+        mid = model_id_for(repo, key) + ("" if files else ":extras")
         for j in self.jobs.values():
             if j["model_id"] == mid and j["state"] in ("queued", "downloading"):
                 return j
             if j["model_id"] == mid and j["state"] == "paused":
                 return self._add(j)  # asking again carries on a paused download
         self._check_space(size_bytes)
-        items = [{"url": hf_url(repo, f), "dest": f"{repo_dir(repo)}/{f}"} for f in files]
+        items = [{"url": hf_url(repo, f), "dest": f"{repo_dir(repo)}/{f}"} for f in files + extras]
+        name = f"{repo.split('/')[-1]} · {quant or key.rsplit('/', 1)[-1]}"
         return self._add({
             "id": mid, "model_id": mid, "repo": repo, "key": key, "quant": quant, "kind": "llm", "source": "hf",
-            "name": f"{repo.split('/')[-1]} · {quant or key.rsplit('/', 1)[-1]}",
-            "files": files, "items": items, "oids": oids, "total": size_bytes,
+            "name": name if files else f"{repo.split('/')[-1]} · picture reading",
+            "files": files, "extras": extras, "items": items, "oids": oids, "total": size_bytes,
         })
 
     def start_image(self, *, model_id: str, source: str, repo: str, name: str, items: list[dict[str, str]],
@@ -213,8 +217,10 @@ class DownloadManager:
                         raise ValueError("The downloaded file didn't match the one on the website (it was damaged or "
                                          "changed on the way), so Burrow deleted it. Press Try again.")
                 job.pop("status", None)
-                if job["kind"] == "llm":
-                    rel = [i["dest"] for i in job["items"]]
+                if job["kind"] == "llm" and not job["files"]:  # only a helper file for an installed model
+                    size = sum((config.LLM_DIR / i["dest"]).stat().st_size for i in job["items"])
+                elif job["kind"] == "llm":
+                    rel = [i["dest"] for i in job["items"]][:len(job["files"])]  # the model, not its helpers
                     size = sum((config.LLM_DIR / p).stat().st_size for p in rel)
                     db.upsert_model({
                         "id": job["model_id"], "kind": "llm", "repo": job["repo"], "name": job["name"],
@@ -423,7 +429,7 @@ def expected_hashes(job: dict[str, Any]) -> list[str]:
     """The SHA-256 the website lists for each file of a download ("" when it doesn't list one)."""
     oids = {k: str(v or "").lower() for k, v in (job.get("oids") or {}).items()}
     if job["kind"] == "llm":
-        want = [oids.get(f, "") for f in job["files"]]
+        want = [oids.get(f, "") for f in job["files"] + (job.get("extras") or [])]
     else:
         want = [next(iter(oids.values()), "") or str((job.get("meta") or {}).get("sha256") or "").lower()]
         want += [""] * (len(job["items"]) - 1)

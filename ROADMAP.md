@@ -20,8 +20,8 @@ On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan a
 | # | Idea | Status |
 | --- | --- | --- |
 | 0 | Each model's recommended settings, stop repeating phrases (DRY), faster replies (MTP / n-gram speculative decoding) | ✅ v0.11.0 |
-| 1 | Show the AI a picture (vision models with their mmproj file) | Planned |
-| 2 | Attach files to a chat (PDF, Word, text) | Planned |
+| 1 | Show the AI a picture (vision models with their mmproj file) | ✅ v0.12.0 |
+| 2 | Attach files to a chat (PDF, Word, text) | ✅ v0.12.0 |
 | 3 | "About you" persona and memory across chats (local, viewable, deletable) | Planned |
 | 4 | Writing page: a manuscript with AI help inline | Planned |
 | 5 | "Write my line" and one-click reply buttons | Planned |
@@ -37,6 +37,14 @@ with the slider moved keep "mine"); per chat `generation.custom`. DRY (`no_repea
 draft-mtp` when the GGUF has `nextn_predict_layers`, else `ngram-mod`; a load that fails with it is retried without and
 the model is remembered in `spec_off_models`. Later: an optional small "helper" draft model (needs a matching vocabulary
 and its VRAM in the fit check).
+
+v0.12.0 notes: `attachments.py` keeps uploads in /data/uploads/<chat>/ (<id>.png shrunk to 1536 px, <id>.txt text,
+<id>.json description); messages.attachments holds the JSON list. Pictures in the last 3 picture messages go to the
+model as OpenAI image_url parts; the model is reloaded with `--mmproj` the first time (`llm.vision_file` finds an
+mmproj GGUF in the model's repo folder; speculative decoding is off while it's loaded). Files go into a FILES block in
+the system prompt (40% of context), whole or BM25-picked chunks for the latest question. Downloads take `vision_file`
+(extras: in the folder, not the model's files); `/api/models/{id}/vision` fetches it later. Later: "show this gallery
+picture to the AI", a check that compares drawn pictures with the character's look, scanned PDFs (OCR).
 
 ## Web search and talk-first coding (v0.10.1)
 `backend/burrow/websearch.py`: SearXNG container `burrow-search` (image searxng/searxng, started on first use on

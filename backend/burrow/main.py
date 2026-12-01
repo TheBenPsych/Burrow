@@ -14,13 +14,13 @@ from pathlib import Path
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import autoupdate, coder, sampling, video, websearch
+from . import attachments, autoupdate, coder, sampling, video, websearch
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -178,6 +178,12 @@ async def storage_speed_test(key: str) -> dict[str, Any]:
 
 
 # ---------------- settings ----------------
+
+class AttachIn(BaseModel):
+    name: str = Field(..., max_length=300)
+    data: str = Field(..., max_length=36 * 1024 * 1024)  # base64 (25 MB of file)
+    mime: str = Field("", max_length=200)
+
 
 class SettingsIn(BaseModel):
     hf_token: str | None = None
@@ -561,7 +567,36 @@ def patch_conversation(cid: str, p: ConversationPatch) -> dict[str, Any]:
 def delete_conversation(cid: str) -> dict[str, bool]:
     db.delete_conversation(cid)
     pictures.tidy(cid)
+    attachments.delete_chat(cid)
     return {"ok": True}
+
+
+@app.post("/api/conversations/{cid}/attachments")
+def add_attachment(cid: str, body: AttachIn) -> dict[str, Any]:
+    """Upload a picture or file for the message you're writing (sent with it when you press Send)."""
+    if not db.get_conversation(cid):
+        raise _404("Conversation not found")
+    try:
+        return attachments.save(cid, body.name, body.data, body.mime)
+    except attachments.AttachmentError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.get("/api/conversations/{cid}/attachments/{aid}")
+def get_attachment(cid: str, aid: str) -> Response:
+    """A picture (PNG) or the text Burrow read from a file."""
+    if not db.get_conversation(cid):
+        raise _404("Conversation not found")
+    try:
+        p = attachments.image_path(cid, aid)
+        if p:
+            return FileResponse(p, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+        text = attachments.text_of(cid, aid)
+    except attachments.AttachmentError:
+        text = ""
+    if not text:
+        raise _404("Attachment not found")
+    return PlainTextResponse(text)
 
 
 def _check_summary(cid: str, edited_id: str | None = None) -> None:
@@ -624,6 +659,8 @@ class ChatIn(BaseModel):
     cont: bool = False  # True: keep writing the last reply where it stopped
     speaker: str | None = None  # group scenes: which character answers (None = Burrow picks)
     nudge: bool = False  # group scenes: the next character talks without a new message from you
+    attachments: list[str] = Field(default_factory=list, max_length=20)  # uploaded pictures / files to send with it
+
 
 
 def _approx_tokens(text: str) -> int:
@@ -631,33 +668,98 @@ def _approx_tokens(text: str) -> int:
 
 
 def build_prompt(conv: dict[str, Any], history: list[dict[str, Any]], ctx: int, reserve: int,
-                 system: str | None = None) -> list[dict[str, str]]:
-    """System prompt + as much recent history as fits in the model's context window."""
+                 system: str | None = None, see: bool = False) -> list[dict[str, Any]]:
+    """System prompt + as much recent history as fits in the model's context window.
+
+    Pictures attached to the last few messages go along as real pictures when `see` is on (the model's picture
+    reader is loaded); otherwise, and for older ones, the AI reads "[picture: name]"."""
     system = (conv.get("system_prompt") or "" if system is None else system).strip()
     budget = max(ctx - reserve - _approx_tokens(system), 256)
-    picked: list[dict[str, str]] = []
+    picked: list[dict[str, Any]] = []
     used = 0
+    shown_msgs = 0
     for m in reversed(history):
         if m["role"] not in ("user", "assistant"):
             continue
-        t = _approx_tokens(m["content"])
+        content = m["content"]
+        images: list[dict[str, Any]] = []
+        notes = []
+        for a in attachments.of(m):
+            if a.get("kind") == "image":
+                if see and shown_msgs < attachments.RECENT_PICTURE_MESSAGES:
+                    images.append(a)
+                else:
+                    notes.append(f"[picture: {a.get('name', 'picture')}]")
+            elif a.get("kind") == "file":
+                notes.append(f"[attached file: {a.get('name', 'file')} (its text is under FILES above)]")
+        if images:
+            shown_msgs += 1
+        if notes:
+            content = (content + "\n\n" if content else "") + " ".join(notes)
+        t = _approx_tokens(content) + attachments.PICTURE_TOKENS * len(images)
         if picked and used + t > budget:
             break
-        picked.append({"role": m["role"], "content": m["content"]})
+        picked.append({"role": m["role"], "content": content, "_images": images})
         used += t
     picked.reverse()
     # Some chat templates refuse two turns in a row from the same side (group scenes make that common): join them.
-    merged: list[dict[str, str]] = []
+    merged: list[dict[str, Any]] = []
     for m in picked:
         if merged and merged[-1]["role"] == m["role"]:
-            merged[-1] = {"role": m["role"], "content": merged[-1]["content"] + "\n\n" + m["content"]}
+            merged[-1] = {"role": m["role"], "content": merged[-1]["content"] + "\n\n" + m["content"],
+                          "_images": merged[-1]["_images"] + m["_images"]}
         else:
             merged.append(m)
     picked = merged
     # Most chat templates expect the first turn after the system prompt to be the user's.
     while picked and picked[0]["role"] == "assistant" and len(picked) > 1 and not system:
         picked.pop(0)
-    return ([{"role": "system", "content": system}] if system else []) + picked
+    out: list[dict[str, Any]] = []
+    for m in picked:
+        imgs = m.pop("_images")
+        urls = [u for u in (attachments.data_url(conv.get("id", ""), a["id"]) for a in imgs) if u] if imgs else []
+        if urls and m["role"] == "user":
+            m["content"] = [*({"type": "image_url", "image_url": {"url": u}} for u in urls),
+                            {"type": "text", "text": m["content"] or "(see the picture)"}]
+        out.append(m)
+    return ([{"role": "system", "content": system}] if system else []) + out
+
+
+# Part of the AI's memory that attached files may use (the rest is for the chat itself and the reply).
+FILES_SHARE = 0.4
+
+
+async def _picture_reader() -> AsyncIterator[Any]:
+    """Make sure the loaded chat model can see pictures: reload it with its picture reader if it has one.
+    Yields progress steps (SSE strings) and finally True (it can see) or False (it reads "[picture: name]")."""
+    st = llm.manager.status()
+    if st.get("vision"):
+        yield True
+        return
+    model = db.get_model(st.get("model_id") or "")
+    if not model or not llm.vision_file(model):
+        yield _sse({"type": "step", "id": "see", "state": "error",
+                    "text": "This chat model can't see pictures, so it only reads their names. Get its picture "
+                            "reader in Models (Add picture reading), or use a model that can see."})
+        yield False
+        return
+    yield _sse({"type": "step", "id": "see", "text": "Turning on picture reading (reloading the chat model)"})
+    last = db.get_setting("last_model", {}) or {}
+    ctx = int(last.get("ctx") or st.get("ctx") or 8192) if last.get("model_id") == model["id"] else int(st["ctx"] or 8192)
+    try:
+        await llm.manager.load(model["id"], ctx, last.get("gpu_layers") if last.get("model_id") == model["id"] else None,
+                               vision=True)
+    except llm.LoadError as e:
+        yield _sse({"type": "step", "id": "see", "state": "error",
+                    "text": f"Couldn't turn on picture reading ({str(e).splitlines()[0]}). Loading the model again."})
+        try:
+            await llm.manager.load(model["id"], ctx)
+        except llm.LoadError:
+            pass
+        yield False
+        return
+    yield _sse({"type": "step", "id": "see", "text": "Picture reading is on", "state": "done"})
+    yield True
 
 
 def _sse(obj: dict[str, Any]) -> str:
@@ -1083,13 +1185,18 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         if not members:
             raise HTTPException(400, "Only group scenes can carry on without a message from you.")
     else:
-        if not body.content.strip():
+        try:
+            atts = attachments.pending(cid, body.attachments)
+        except attachments.AttachmentError as e:
+            raise HTTPException(400, str(e)) from e
+        if not body.content.strip() and not atts:
             raise HTTPException(400, "Message is empty")
-        user_msg = db.add_message(cid, "user", body.content)
+        user_msg = db.add_message(cid, "user", body.content, attachments=atts)
         history.append(user_msg)
         is_default_title = conv["title"] == "New chat" or conv["title"].startswith("Chat with ")
         if is_default_title and sum(1 for m in history if m["role"] == "user") == 1:
-            db.update_conversation(cid, {"title": body.content.strip().splitlines()[0][:48]})
+            first = body.content.strip().splitlines()[0][:48] if body.content.strip() else atts[0]["name"][:48]
+            db.update_conversation(cid, {"title": first})
     if conv.get("project_id"):
         db.touch_project(conv["project_id"])
 
@@ -1176,7 +1283,20 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         found = text_
                 if found:
                     system = (system + "\n\n" if system else "") + found
-            messages = build_prompt(conv, ctxm.label_turns(conv, recent), ctx, ctxm.reply_reserve(max_tokens, ctx), system)
+            see = False
+            if any(a.get("kind") == "image" for m in recent[-12:] for a in attachments.of(m)):
+                async for ev in _picture_reader():
+                    if isinstance(ev, bool):
+                        see = ev
+                    else:
+                        yield ev
+                status.update(llm.manager.status())
+            question = ask_text or next((m["content"] for m in reversed(recent) if m["role"] == "user"), "")
+            files = attachments.files_block(cid, history, question, int(ctx * FILES_SHARE))
+            if files:
+                system = (system + "\n\n" if system else "") + files
+            messages = build_prompt(conv, ctxm.label_turns(conv, recent), ctx, ctxm.reply_reserve(max_tokens, ctx),
+                                    system, see=see)
             if cont_msg:
                 messages.append({"role": "user", "content": CONTINUE_PROMPT})
             elif body.nudge and speaker:
@@ -1213,7 +1333,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 again = [dict(m) for m in messages]
                 tail = ("\n\n[Your own planning notes so far, which the user can't see:\n" + notes +
                         "\nStop planning now and write the reply itself.]")
-                if again and again[-1]["role"] == "user":
+                if again and again[-1]["role"] == "user" and isinstance(again[-1]["content"], list):
+                    again[-1]["content"] = [*again[-1]["content"], {"type": "text", "text": tail}]
+                elif again and again[-1]["role"] == "user":
                     again[-1]["content"] = str(again[-1]["content"]) + tail
                 else:
                     again.append({"role": "user", "content": tail.strip()})
@@ -1329,6 +1451,7 @@ def _model_out(m: dict[str, Any], ctx: int) -> dict[str, Any]:
     return {
         **m, "info": info, "need_mb": need, "fit": level, "fit_text": text,
         "loaded": st["model_id"] == m["id"] and st["state"] in ("ready", "loading"),
+        "can_see": llm.vision_file(m) is not None,
     }
 
 
@@ -2143,6 +2266,7 @@ class DownloadIn(BaseModel):
     size_bytes: int = 0
     oids: dict[str, str] = {}
     quant: str = ""
+    vision_file: str = ""  # the repo's picture reader (mmproj), downloaded next to the model
 
 
 @app.get("/api/downloads")
@@ -2154,7 +2278,37 @@ def list_downloads() -> list[dict[str, Any]]:
 async def start_download(d: DownloadIn) -> dict[str, Any]:
     if not REPO_RE.match(d.repo) or not d.files or not all(_safe_repo_path(f, (".gguf",)) for f in d.files):
         raise HTTPException(400, "Bad file list")  # chat models are .gguf files only (no runnable code inside)
-    return downloads.manager.start(d.repo, d.key, d.files, d.size_bytes, d.oids, d.quant)
+    if d.vision_file and (not _safe_repo_path(d.vision_file, (".gguf",)) or "mmproj" not in d.vision_file.lower()):
+        raise HTTPException(400, "Bad picture reader file")
+    return downloads.manager.start(d.repo, d.key, d.files, d.size_bytes, d.oids, d.quant,
+                                   extras=[d.vision_file] if d.vision_file else None)
+
+
+@app.post("/api/models/{mid}/vision")
+async def add_vision(mid: str) -> dict[str, Any]:
+    """Download the picture reader for a chat model that's already installed (from the same Hugging Face repo)."""
+    m = db.get_model(mid)
+    if not m or m["kind"] != "llm":
+        raise _404("Model not found")
+    if llm.vision_file(m):
+        return {"ok": True, "already": True}
+    if m["repo"] == "local":
+        raise HTTPException(400, "This model was copied in by hand, so Burrow doesn't know where it came from. Put "
+                                 "its mmproj file in the same folder and it will be used.")
+    try:
+        pick = hf.vision_choice(await hf.repo_tree(m["repo"]))
+    except hf.HubError as e:
+        raise HTTPException(502, str(e)) from e
+    if not pick:
+        raise HTTPException(404, "This model's page has no picture reader, so this model can't see pictures. "
+                                 "Models whose page has an mmproj file can.")
+    key = m["files"][0].split("/", 1)[1][:-5] if "/" in m["files"][0] else m["files"][0][:-5]
+    try:
+        job = downloads.manager.start(m["repo"], key, [], pick["size_bytes"], {pick["path"]: pick["oid"]},
+                                      extras=[pick["path"]])
+    except hf.HubError as e:
+        raise HTTPException(507, str(e)) from e
+    return {"ok": True, "job": job}
 
 
 @app.post("/api/downloads/{jid}/cancel")
