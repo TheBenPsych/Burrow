@@ -4,7 +4,7 @@ import { InstalledModel, NoRepeat, Settings, SystemInfo, UpdateInfo, api, fmtByt
 import { StorageCard } from "../components/StorageCard";
 import { CleanupCard } from "../components/CleanupCard";
 import { VoiceCard } from "../components/VoiceCard";
-import { BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
+import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
 import { ChangeList } from "../components/WhatsNew";
 import { IconChat, IconChip, IconDrive, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconX } from "../components/icons";
 import { TutorialModal } from "../tutorials";
@@ -372,6 +372,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item k="privacy"><PrivacyCard /></Item>
           <Item k="privacy"><OnlineCard /></Item>
           <Item k="privacy"><PhoneCard /></Item>
+          <Item k="privacy"><AppsCard /></Item>
           <Item k="privacy">
           <div className="card">
             <h2>Hugging Face token (optional)</h2>

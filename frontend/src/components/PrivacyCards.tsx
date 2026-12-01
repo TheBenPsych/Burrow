@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FolderBackup, allowed, backupName, backupToFolder, chooseFolder, folderSupported, forgetFolder, listBackups, savedFolder } from "../backupFolder";
-import { BackupEstimate, PcBackup, PcFolder, LockStatus, OnlineChecks, PhoneStatus, RestoreResult, api, fmtBytes, restoreBackup } from "../api";
+import { AppsState, BackupEstimate, PcBackup, PcFolder, LockStatus, OnlineChecks, PhoneStatus, RestoreResult, api, fmtBytes, restoreBackup } from "../api";
 import { CopyForClaude, ErrorNote } from "./CopyForClaude";
 import { IconCheck, IconLock } from "./icons";
 
@@ -382,6 +382,42 @@ export function ProblemCard() {
         your graphics card, what was loaded, and the latest errors. It never includes your chats, pictures, tokens or PIN.
         Every red error box in Burrow has the same button.</p>
       <CopyForClaude label="Copy a problem report for Claude" className="btn" />
+    </div>
+  );
+}
+
+/** Settings → Privacy: let other apps on this PC use Burrow's chat model (OpenAI-compatible). Off by default. */
+export function AppsCard() {
+  const [st, setSt] = useState<AppsState | null>(null);
+  const [show, setShow] = useState(false);
+  const [copied, setCopied] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => { api.apps().then(setSt).catch(() => {}); }, []);
+  if (!st) return null;
+  const set = async (body: { on?: boolean; new_key?: boolean }) => { setErr(""); try { setSt(await api.setApps(body)); } catch (e) { setErr((e as Error).message); } };
+  const url = `${window.location.protocol}//localhost:${window.location.port || "7700"}/v1`;
+  const copy = (text: string, what: string) => { navigator.clipboard?.writeText(text).then(() => { setCopied(what); setTimeout(() => setCopied(""), 1500); }).catch(() => {}); };
+  return (
+    <div className="card">
+      <h2>Let other apps use Burrow</h2>
+      <p className="hint" style={{ marginTop: 0 }}>Other programs on this PC (like SillyTavern, writing apps or editor plugins) can use the chat model
+        Burrow has loaded. They pick "OpenAI-compatible" and use the address and key below. Burrow stays in charge of the graphics card,
+        so an app can't load a model that doesn't fit. Websites can't use it, and nothing goes to the internet.</p>
+      <label className="toggle"><input type="checkbox" checked={st.on} onChange={(e) => set({ on: e.target.checked })} /> Let apps on this PC use Burrow's chat model</label>
+      {st.on && (
+        <div className="stack" style={{ gap: 8, marginTop: 10 }}>
+          <div className="row wrap" style={{ gap: 8 }}><span style={{ width: 70 }}>Address</span><code className="grow">{url}</code>
+            <button className="btn small" onClick={() => copy(url, "url")}>{copied === "url" ? <><IconCheck /> Copied</> : "Copy"}</button></div>
+          <div className="row wrap" style={{ gap: 8 }}><span style={{ width: 70 }}>Key</span>
+            <code className="grow">{show ? st.key : "burrow-" + "•".repeat(16)}</code>
+            <button className="btn small ghost" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button>
+            <button className="btn small" onClick={() => copy(st.key, "key")}>{copied === "key" ? <><IconCheck /> Copied</> : "Copy"}</button></div>
+          <div className="hint">Model name: anything (Burrow always answers with the loaded model). Keep the key private. If it got out,
+            <button className="linkish" onClick={() => set({ new_key: true })}>make a new key</button> and the old one stops working.
+            Phone access (above) also opens this to your home Wi-Fi, still only with the key.</div>
+        </div>
+      )}
+      {err && <ErrorNote>{err}</ErrorNote>}
     </div>
   );
 }

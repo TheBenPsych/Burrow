@@ -32,10 +32,10 @@ router = APIRouter()
 
 BACKUP_DIR = config.DATA_DIR / "backups"
 KEEP_LOCAL = ("pin_hash", "pin_salt", "pin_sessions", "phone_access", "phone_last_apply", "backup_folder",
-              "hf_token", "civitai_token")
+              "hf_token", "civitai_token", "api_on", "api_key")
 # Never written into a backup: a backup may end up on a USB stick or a synced folder, and these unlock your accounts
 # (Hugging Face, Civitai) or Burrow itself. After restoring on a new PC you type the keys in Settings again.
-SECRETS = ("hf_token", "civitai_token", "pin_hash", "pin_salt", "pin_sessions")
+SECRETS = ("hf_token", "civitai_token", "pin_hash", "pin_salt", "pin_sessions", "api_key")
 MAX_UPLOAD = 64 * 1024 ** 3
 FORMAT = 1
 

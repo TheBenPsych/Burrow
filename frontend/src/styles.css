@@ -910,3 +910,11 @@ textarea.manuscript { flex: 1; min-height: 300px; resize: none; font-family: Geo
   .write-side { width: auto; }
   textarea.manuscript { min-height: 55vh; font-size: 17px; padding: 16px; }
 }
+
+/* v0.15.0 compare + apps */
+.linkish { background: none; border: 0; padding: 0 3px; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.compare-col { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.compare-col.won { border-color: var(--accent); }
+.compare-text { flex: 1; }
+@media (max-width: 760px) { .compare-grid { grid-template-columns: 1fr; } }

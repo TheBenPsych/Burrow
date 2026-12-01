@@ -162,6 +162,14 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "compare", icon: "chart", title: "Compare two models", about: "Find out which model you like best, and let other apps use Burrow.", page: "models", steps: [
+      { icon: "chart", title: "Side by side", text: "Models → Compare two models. Pick two models, type a message and press Compare. Burrow loads them one at a time, so each gets the whole graphics card, then puts your chat model back." },
+      { icon: "star", title: "Blind test", text: "With Blind test on, the replies are called A and B until you vote, so you judge the writing, not the name. Your votes add up in the Scoreboard." },
+      { icon: "users", title: "Try a character", text: "Pick a character under Talk to, to see which model plays them best." },
+      { icon: "wrench", title: "Other apps", text: "Settings → Privacy → Let other apps use Burrow lets programs on this PC (like SillyTavern) use the loaded chat model. They need the address and key shown there. It's off until you turn it on." },
+    ],
+  },
+  {
     id: "model-settings", icon: "sparkles", title: "Each model at its best", about: "Recommended settings per model, and no more repeated phrases.", page: "settings", steps: [
       { icon: "sparkles", title: "Recommended settings", text: "Every model is made to work best with its own settings. Burrow uses them by itself: Settings → Chat → Creativity shows which ones the loaded model is using." },
       { icon: "book", title: "Stories stay lively", text: "Story fine-tunes get Burrow's standard story settings, and story chats are never set colder than 0.7, so scenes don't go flat." },

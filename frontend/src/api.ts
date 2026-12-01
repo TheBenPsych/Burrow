@@ -436,6 +436,11 @@ export const api = {
   forgetAll: () => req<AboutYou>("DELETE", "/api/you/memories"),
   suggestMemories: (cid: string) => req<{ suggestions: string[] }>("POST", `/api/conversations/${cid}/memories/suggest`),
   writeMyLine: (cid: string, hint = "") => req<{ text: string }>("POST", `/api/conversations/${cid}/write-my-line`, { hint }),
+  compareScores: () => req<{ scores: CompareScore[] }>("GET", "/api/compare/scores"),
+  vote: (winner: string, models: string[]) => req<{ scores: CompareScore[] }>("POST", "/api/compare/vote", { winner, models }),
+  clearScores: () => req<{ scores: CompareScore[] }>("DELETE", "/api/compare/scores"),
+  apps: () => req<AppsState>("GET", "/api/apps"),
+  setApps: (body: { on?: boolean; new_key?: boolean }) => req<AppsState>("PUT", "/api/apps", body),
   manuscripts: () => req<Manuscript[]>("GET", "/api/writing"),
   manuscript: (id: string) => req<Manuscript>("GET", `/api/writing/${id}`),
   newManuscript: (body: { title?: string; text?: string; project_id?: string | null; from_chat?: string }) =>
@@ -616,6 +621,18 @@ export function streamPost<E extends { type: string }>(path: string, body: unkno
     if (e?.name !== "AbortError") onEvent({ type: "error", detail: "Lost connection to Burrow." });
   });
   return { done, abort: () => ctrl.abort() };
+}
+
+export type CompareScore = { id: string; name: string; wins: number; losses: number; ties: number; games: number; rate: number };
+export type AppsState = { on: boolean; key: string; path: string };
+export type CompareEvent = { type: "step"; slot: number; text: string } | { type: "content"; slot: number; text: string }
+  | { type: "speed"; slot: number; tps: number } | { type: "slot_done"; slot: number }
+  | { type: "done"; models: { id: string; name: string }[] } | { type: "error"; detail: string };
+
+/** Send one message to two models, one after the other (streams both replies). */
+export function streamCompare(body: { models: string[]; message: string; character_id?: string; system?: string; blind: boolean; ctx: number },
+  onEvent: (e: CompareEvent) => void) {
+  return streamPost<CompareEvent>("/api/compare", body, onEvent);
 }
 
 export type Manuscript = { id: string; title: string; text?: string; preview?: string; project_id: string | null;

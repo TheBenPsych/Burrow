@@ -25,8 +25,8 @@ On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan a
 | 3 | "About you" persona and memory across chats (local, viewable, deletable) | ✅ v0.13.0 |
 | 4 | Writing page: a manuscript with AI help inline | ✅ v0.14.0 |
 | 5 | "Write my line" and one-click reply buttons | ✅ v0.13.0 |
-| 6 | Compare two models side by side, blind test | Planned |
-| 7 | Let other apps use Burrow's models (local API, off by default) | Planned |
+| 6 | Compare two models side by side, blind test | ✅ v0.15.0 |
+| 7 | Let other apps use Burrow's models (local API, off by default) | ✅ v0.15.0 |
 | 8 | Secure (https) phone connection | Planned |
 
 v0.11.0 notes: `sampling.py` picks sampling per reply: the GGUF's `general.sampling.*`, else a family table
@@ -60,6 +60,16 @@ it (15%), the project's notes (`context.project_text`), and the task. Story samp
 Expand / Keep writing, 0.3 for Fix mistakes, thinking off. Accepting only replaces the passage if it is unchanged.
 `from_chat` builds the text from the chat's story (picture, page and choice tags removed). Later: chapters, a
 side-by-side diff, version history, and drawing a picture for a scene.
+
+v0.15.0 notes: `compare.py` (router) streams SSE: both models answer the same messages one after the other via
+`swapper.load_chat` (fit checks as always; the already-loaded one goes first), thinking off, sampling per model via
+`sampling.resolve`; then the previous model is loaded again (in `finally`, also when the page goes away). Blind slots
+are shuffled server-side and names only come in the `done` event. Votes: setting `compare_scores` {model: wins,
+losses, ties}. `openai_api.py`: `/v1/models` and `/v1/chat/completions` relayed to llama-server with an allow-list of
+fields, always the loaded model (a resting one is brought back like a chat). Settings `api_on` (off) and `api_key`
+(Bearer or x-api-key; compared in constant time); requests with an Origin header are refused; `api_key` is in
+backup SECRETS. Reach: only this PC unless phone access is on. Later: let an app ask for a model by name (with
+fit checks), embeddings.
 
 ## Web search and talk-first coding (v0.10.1)
 `backend/burrow/websearch.py`: SearXNG container `burrow-search` (image searxng/searxng, started on first use on

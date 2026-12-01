@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.15.0] – 2026-12-01 · Compare models, connect other apps
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Compare two models** (Models → Compare two models): send one message to two chat models and see both replies
+  side by side. Burrow loads them one at a time, so each still gets the whole graphics card, and puts your chat model
+  back afterwards. **Blind test** hides which is which until you vote, and a scoreboard keeps count.
+- **Let other apps use Burrow** (Settings → Privacy, off by default): programs on this PC that speak the common
+  "OpenAI-compatible" language, such as SillyTavern, can use the chat model Burrow has loaded, with a private key.
+  Burrow stays in charge of the graphics card, websites can't use it, and the key is never put in backups.
+
+### Changes
+- A new Help guide, "Compare two models".
+
 ## [0.14.0] – 2026-12-01 · The Write page
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
