@@ -22,9 +22,9 @@ On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan a
 | 0 | Each model's recommended settings, stop repeating phrases (DRY), faster replies (MTP / n-gram speculative decoding) | ✅ v0.11.0 |
 | 1 | Show the AI a picture (vision models with their mmproj file) | ✅ v0.12.0 |
 | 2 | Attach files to a chat (PDF, Word, text) | ✅ v0.12.0 |
-| 3 | "About you" persona and memory across chats (local, viewable, deletable) | Planned |
+| 3 | "About you" persona and memory across chats (local, viewable, deletable) | ✅ v0.13.0 |
 | 4 | Writing page: a manuscript with AI help inline | Planned |
-| 5 | "Write my line" and one-click reply buttons | Planned |
+| 5 | "Write my line" and one-click reply buttons | ✅ v0.13.0 |
 | 6 | Compare two models side by side, blind test | Planned |
 | 7 | Let other apps use Burrow's models (local API, off by default) | Planned |
 | 8 | Secure (https) phone connection | Planned |
@@ -45,6 +45,13 @@ mmproj GGUF in the model's repo folder; speculative decoding is off while it's l
 the system prompt (40% of context), whole or BM25-picked chunks for the latest question. Downloads take `vision_file`
 (extras: in the folder, not the model's files); `/api/models/{id}/vision` fetches it later. Later: "show this gallery
 picture to the AI", a check that compares drawn pictures with the character's look, scanned PDFs (OCR).
+
+v0.13.0 notes: `you.py` (router): settings `personas` [{id,name,about}], `persona_default`, `memories`
+[{id,text,created_at,from_chat}] (max 200), `memory_on`, `quick_replies`, `quick_on` (stories/all/off); per chat
+`settings.persona` (id / "none") and `settings.memory`. `you.text_for` goes into `context.compose_system` right after
+the chat's own prompt (newest memories first, about 900 tokens). Memories are only added by the user (suggestions from
+`/memories/suggest` are picked in a dialog). Write my line asks the model out of character for the user's next
+message. Later: memories the AI proposes by itself mid-chat (still confirmed by you), per-project personas.
 
 ## Web search and talk-first coding (v0.10.1)
 `backend/burrow/websearch.py`: SearXNG container `burrow-search` (image searxng/searxng, started on first use on

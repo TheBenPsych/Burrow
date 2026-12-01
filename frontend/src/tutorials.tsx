@@ -144,6 +144,15 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "about-you", icon: "smile", title: "About you", about: "Who you are in chats, what Burrow remembers about you, and quick buttons.", page: "settings", steps: [
+      { icon: "smile", title: "Personas", text: "Settings → Chat → About you: give your name, or your character's name and looks. In stories the AI then knows which character is yours and won't write your lines for you." },
+      { icon: "users", title: "One per chat", text: "Play different characters? Make a persona for each, and pick one in a chat's Settings (You are)." },
+      { icon: "star", title: "Remember", text: "Press Remember at the top of a chat. Burrow suggests things about you from that chat, and you tick what to keep. Nothing is saved by itself, and Settings lets you change or forget anything." },
+      { icon: "pen", title: "Write my line", text: "Stuck on what to say? Press Write my line under the message box. The AI writes your next message in your voice, and you can change it before sending. Type a hint first to steer it." },
+      { icon: "bolt", title: "One-click replies", text: "Buttons like Keep going and Skip ahead sit above the message box in story chats. Change them in Settings → Chat → One-click replies." },
+    ],
+  },
+  {
     id: "model-settings", icon: "sparkles", title: "Each model at its best", about: "Recommended settings per model, and no more repeated phrases.", page: "settings", steps: [
       { icon: "sparkles", title: "Recommended settings", text: "Every model is made to work best with its own settings. Burrow uses them by itself: Settings → Chat → Creativity shows which ones the loaded model is using." },
       { icon: "book", title: "Stories stay lively", text: "Story fine-tunes get Burrow's standard story settings, and story chats are never set colder than 0.7, so scenes don't go flat." },

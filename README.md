@@ -18,6 +18,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   or Burrow's list), story chats gently avoid repeating phrases, and replies come faster by guessing a few words ahead.
 - 📎 **Pictures and files in chat**: attach PDFs, Word files and text and ask about them, or show a picture to a
   model that can see. Long files are searched on your PC for the parts that match your question.
+- 🙋 **About you**: personas (who you are, or which character you play), memory across chats that you choose
+  yourself, **Write my line** for when you're stuck, and one-click reply buttons.
 - 📁 **Projects**: keep a story world's chats together, with shared instructions, a cast of characters and notes that
   every chat in it knows about.
 - 🧠 **Long-chat memory**: when a chat gets long, Burrow summarizes the oldest messages so the AI never loses the

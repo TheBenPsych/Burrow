@@ -1,4 +1,5 @@
 import { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AboutYouCards } from "../components/AboutYou";
 import { InstalledModel, NoRepeat, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 import { StorageCard } from "../components/StorageCard";
 import { CleanupCard } from "../components/CleanupCard";
@@ -180,6 +181,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <p className="hint" style={{ margin: 0 }}>Each chat can override these in its own Settings panel.</p>
           </div>
           </Item>
+          <Item k="chat"><AboutYouCards /></Item>
           <Item k="chat">
           <div className="card">
             <h2>Creativity</h2>
