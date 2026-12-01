@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.8.2] – 2026-12-01 · Video memory fix
+
+This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.
+
+### Performance fixes
+- On PCs with 32 GB of RAM or less, the picture and video engine now reads models from disk in a way that hands
+  memory back, instead of keeping full extra copies in RAM. Video uses much less RAM while loading.
+
+### Bug fixes
+- Video clips no longer stop with "Free RAM got too low" while the video model loads. The safety check now waits
+  for RAM to stay low for a few seconds before stopping a clip, so a short dip doesn't end it.
+
 ## [0.8.1] – 2026-11-30 · Privacy and security check-up
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters and trained looks are kept.

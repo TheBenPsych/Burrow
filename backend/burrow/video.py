@@ -700,6 +700,9 @@ class VideoJobs:
                 f"{RAM_NEEDED_MB / 1024:.0f} GB. Close other programs (browser tabs, games) and try again. "
                 "Burrow stopped to protect your PC.", "low_ram")
         hold.take("video", "Burrow is making a video", "the Video page")
+        if comfy.manager.running() and comfy.fast_disk() and not comfy.manager.started_fast_disk:
+            # an engine started the old way keeps pinned copies of models in RAM: start it again the light way
+            await comfy.manager.stop()
         if comfy.manager.status()["state"] != "ready":
             msg = "Starting the engine (the first time takes about a minute)…"
             job["status"] = msg
@@ -752,7 +755,7 @@ class VideoJobs:
                 await asyncio.sleep(3)
                 r = warm.ram()
                 low = low + 1 if r.get("available_mb") and r["available_mb"] < config.RAM_FLOOR_MB else 0
-                if low >= 2:  # twice in a row: a short dip while a model half loads is normal
+                if low >= 3:  # three times in a row (9 s): a short dip while a model half loads is normal
                     job["ram_stop"] = True
                     self._cancel.add(job["id"])
                     return
@@ -765,7 +768,7 @@ class VideoJobs:
             guard.cancel()
         if job.get("ram_stop"):
             raise VideoError("Free RAM got too low while making the clip, so Burrow stopped it to protect your PC. "
-                             "Try Fast, a shorter clip, or close other programs.", "low_ram")
+                             "Close other programs (browser tabs, games) and try again.", "low_ram")
         if self._cancelled(job) or not outputs:
             if not outputs and not self._cancelled(job):
                 raise VideoError("The engine finished but no clip came out.", "no_output")

@@ -27,6 +27,9 @@ lightx2v LoRAs, UMT5 fp8, Wan 2.1 / 2.2 VAE). Code: `backend/burrow/video.py`, U
 - Video LoRAs: Civitai versions with high + low files go on the matching half (named high/low/HN/LN); one file goes on both.
 - Safety: chat model put away, parked picture model let go, 6 GB free RAM wanted before start, clip stopped if free
   RAM stays under the floor; `hold` keeps chat and pictures off the card meanwhile.
+- v0.8.2 (first real test on Ben's PC): ComfyUI's pinned-RAM staging filled the 24 GB WSL machine. ComfyUI now starts
+  with `--fast-disk` when total RAM is under 48 GB (setting `comfy_fast_disk`: auto/on/off), and is restarted that way
+  before a clip if needed; the clip guard needs 3 low reads in a row.
 Later: longer clips by chaining the last frame, first + last frame clips, a "make a clip" tag the chat model can
 write in stories, MP4 export, frame smoothing (interpolation), clips in backups and in Space used, and a GGUF option if RAM turns out to be tight.
 

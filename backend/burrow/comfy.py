@@ -48,6 +48,7 @@ class ComfyManager:
         self.state = "off"  # off | starting | ready | error
         self.error = ""
         self.busy = False
+        self.started_fast_disk = False  # started with disk-backed model loading (see fast_disk())
         self.parked = False  # model moved out of VRAM, engine still running (fast to bring back)
         self.emptied = False  # parked with nothing kept in RAM either: only the engine start is saved next time
         # ComfyUI's own numbers only count what PyTorch holds. Its "dynamic VRAM" loader keeps models outside
@@ -109,6 +110,12 @@ class ComfyManager:
                 "--user-directory", str(self.work / "user"),
                 "--reserve-vram", f"{safety_gb:.1f}",  # keep room for Windows so the PC never locks up
             ]
+            self.started_fast_disk = fast_disk()
+            if self.started_fast_disk:
+                # Without this ComfyUI keeps a "pinned" copy of each model in RAM that Linux can't hand back. With
+                # 24 GB for Docker and a 14 GB video model that left 3 GB free (v0.8.1, Ben's PC). Disk-backed, the
+                # copy sits in the file cache instead, which is given back the moment anything else needs it.
+                args.append("--fast-disk")
             self.state, self.error = "starting", ""
             g = await asyncio.to_thread(gpu.status, 0)
             self.idle_mb = max(g["used_mb"] - self.chat_mb(), 0) if g.get("available") else None
@@ -317,6 +324,19 @@ class ComfyManager:
 
     async def shutdown(self) -> None:
         await self._stop()
+
+
+FAST_DISK_BELOW_MB = 48 * 1024  # PCs (or WSL setups) with less RAM than this load models disk-backed
+
+
+def fast_disk() -> bool:
+    """Disk-backed model loading: setting comfy_fast_disk "on" / "off", or "auto" (on when RAM is under 48 GB)."""
+    from . import db, warm  # late import: warm imports this module
+    mode = db.get_setting("comfy_fast_disk", "auto")
+    if mode in ("on", "off"):
+        return mode == "on"
+    total = warm.ram().get("total_mb") or 0
+    return 0 < total < FAST_DISK_BELOW_MB
 
 
 def _explain_rejection(r: httpx.Response) -> str:
