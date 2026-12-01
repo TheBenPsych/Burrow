@@ -436,6 +436,7 @@ export const api = {
   forgetAll: () => req<AboutYou>("DELETE", "/api/you/memories"),
   suggestMemories: (cid: string) => req<{ suggestions: string[] }>("POST", `/api/conversations/${cid}/memories/suggest`),
   writeMyLine: (cid: string, hint = "") => req<{ text: string }>("POST", `/api/conversations/${cid}/write-my-line`, { hint }),
+  tls: () => req<TlsStatus>("GET", "/api/tls"),
   compareScores: () => req<{ scores: CompareScore[] }>("GET", "/api/compare/scores"),
   vote: (winner: string, models: string[]) => req<{ scores: CompareScore[] }>("POST", "/api/compare/vote", { winner, models }),
   clearScores: () => req<{ scores: CompareScore[] }>("DELETE", "/api/compare/scores"),
@@ -623,6 +624,7 @@ export function streamPost<E extends { type: string }>(path: string, body: unkno
   return { done, abort: () => ctrl.abort() };
 }
 
+export type TlsStatus = { running: boolean; port: number; hosts: string[]; fingerprint: string; error: string };
 export type CompareScore = { id: string; name: string; wins: number; losses: number; ties: number; games: number; rate: number };
 export type AppsState = { on: boolean; key: string; path: string };
 export type CompareEvent = { type: "step"; slot: number; text: string } | { type: "content"; slot: number; text: string }

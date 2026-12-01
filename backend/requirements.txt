@@ -6,3 +6,4 @@ faster-whisper==1.2.1
 opencv-python-headless==4.14.0.94
 pillow==13.0.0
 pypdf==7.1.1
+cryptography==50.0.2

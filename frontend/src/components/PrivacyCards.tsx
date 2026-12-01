@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FolderBackup, allowed, backupName, backupToFolder, chooseFolder, folderSupported, forgetFolder, listBackups, savedFolder } from "../backupFolder";
-import { AppsState, BackupEstimate, PcBackup, PcFolder, LockStatus, OnlineChecks, PhoneStatus, RestoreResult, api, fmtBytes, restoreBackup } from "../api";
+import { AppsState, TlsStatus, BackupEstimate, PcBackup, PcFolder, LockStatus, OnlineChecks, PhoneStatus, RestoreResult, api, fmtBytes, restoreBackup } from "../api";
 import { CopyForClaude, ErrorNote } from "./CopyForClaude";
 import { IconCheck, IconLock } from "./icons";
 
@@ -178,6 +178,7 @@ export function PhoneCard() {
             in Windows settings.</div>
         </div>
       )}
+      {st.on && <SecureSteps />}
     </div>
   );
 }
@@ -418,6 +419,38 @@ export function AppsCard() {
         </div>
       )}
       {err && <ErrorNote>{err}</ErrorNote>}
+    </div>
+  );
+}
+
+/** Inside "Use from your phone": the secure (https) address, and how to make the phone trust it (once). */
+function SecureSteps() {
+  const [t, setT] = useState<TlsStatus | null>(null);
+  useEffect(() => { api.tls().then(setT).catch(() => {}); }, []);
+  if (!t) return null;
+  const host = window.location.hostname;
+  const onPhone = host !== "localhost" && host !== "127.0.0.1";
+  const secure = window.location.protocol === "https:";
+  const httpsUrl = `https://${onPhone ? host : "THAT-NUMBER"}:${t.port}`;
+  return (
+    <div className="notice" style={{ marginTop: 12 }}>
+      <b>Secure connection (recommended).</b> Phones call plain http "not secure", and then voice typing and "Add to Home Screen"
+      don't fully work. Burrow also has a secure address. Set it up once per phone:
+      {!t.running && <div className="hint" style={{ marginTop: 6 }}>The secure address isn't running yet{t.error ? ` (${t.error})` : ""}. Double-click
+        <b> Stop Burrow</b> and then <b>Start Burrow</b>, then look here again.</div>}
+      {secure ? <p style={{ margin: "8px 0 0" }}><IconCheck /> You're on the secure address now. Nothing else to do.</p> : (
+        <ol style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+          <li>Do these steps <b>on your phone</b>: open Burrow there with the http address from above and sign in with your PIN.</li>
+          <li>Come back to this card on the phone and tap <a href="/api/tls/burrow-home.crt" download="burrow-home.crt"><b>Get Burrow's certificate</b></a>.</li>
+          <li><b>iPhone:</b> tap Allow. Open the <b>Settings</b> app and tap <b>Profile Downloaded</b> near the top, then <b>Install</b>.
+            Then go to <b>Settings → General → About → Certificate Trust Settings</b> and switch on <b>Burrow home certificate</b>.</li>
+          <li><b>Android:</b> open <b>Settings</b>, search for <b>CA certificate</b> (or go to Security → More security settings → Encryption &amp;
+            credentials → Install a certificate → CA certificate), tap <b>Install anyway</b> and pick <b>burrow-home.crt</b> from Downloads.</li>
+          <li>Open <code>{httpsUrl}</code>{onPhone && <> (<a href={httpsUrl}>open it now</a>)</>}. From now on, use this address and save it to your home screen.</li>
+        </ol>
+      )}
+      <div className="hint" style={{ marginTop: 8 }}>This certificate is made on your PC and only works for home-network addresses, so it can't be
+        misused for real websites. It isn't put in backups. Firewall: allow <b>Docker Desktop Backend</b> on Private networks, as above.</div>
     </div>
   );
 }

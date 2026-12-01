@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, compare, openai_api, sampling, video, websearch, writing, you
+from . import attachments, autoupdate, coder, compare, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -37,6 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     swapper.start_watchdog()
     backup.cleanup_tmp()
     reapply = asyncio.create_task(phone.on_start())
+    secure = asyncio.create_task(tls.on_start())  # the https address for phones (only while phone access is on)
     night = asyncio.create_task(autoupdate.night_watch())  # does nothing unless automatic installs are on
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
@@ -51,6 +52,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     threading.Thread(target=known.warm, name="known-tags", daemon=True).start()  # the character tag list (~1 s)
     yield
     reapply.cancel()
+    secure.cancel()
+    await tls.front.stop()
     night.cancel()
     warm.preloader.cancel(wait=0)
     await websearch.box.stop()
@@ -73,6 +76,7 @@ app.include_router(you.router)
 app.include_router(writing.router)
 app.include_router(compare.router)
 app.include_router(openai_api.router)
+app.include_router(tls.router)
 app.include_router(story.router)
 app.include_router(image_tools.router)
 app.include_router(upkeep.router)

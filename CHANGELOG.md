@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.16.0] – 2026-12-01 · Secure phone connection
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Secure phone connection**: with phone access on, Burrow also has a secure (https) address for your phone. Set it
+  up once per phone from Settings → Privacy → Use from your phone: download Burrow's certificate on the phone,
+  install it, and open the https address. Voice typing and "Add to Home Screen" then work fully, and nobody else on
+  the Wi-Fi can read what goes between your phone and your PC.
+- The certificate is made on your PC, only works for home-network addresses (so it can't be misused for real
+  websites), and is never put in backups.
+
+### Changes
+- A new Help guide, "Secure phone connection".
+
 ## [0.15.0] – 2026-12-01 · Compare models, connect other apps
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
