@@ -229,3 +229,15 @@ def test_hold_message_names_the_video_page():
         assert "LoRA training" in hold.message("pictures")
     finally:
         hold.release()
+
+
+def test_engine_loads_disk_backed_on_smaller_pcs(monkeypatch):
+    from burrow import comfy, db, warm
+    monkeypatch.setattr(warm, "ram", lambda: {"total_mb": 24033, "available_mb": 9000})
+    db.set_setting("comfy_fast_disk", "auto")
+    assert comfy.fast_disk()
+    monkeypatch.setattr(warm, "ram", lambda: {"total_mb": 64 * 1024, "available_mb": 40000})
+    assert not comfy.fast_disk()
+    db.set_setting("comfy_fast_disk", "on")
+    assert comfy.fast_disk()
+    db.set_setting("comfy_fast_disk", "auto")

@@ -76,6 +76,7 @@ ap.add_argument("--reserve-vram")
 ap.add_argument("--preview-method")
 ap.add_argument("--disable-auto-launch", action="store_true")
 ap.add_argument("--disable-partner-nodes", action="store_true")
+ap.add_argument("--fast-disk", action="store_true")
 for _flag in ("--offline", "--disable-metadata", "--disable-all-custom-nodes", "--disable-product-tips"):
     ap.add_argument(_flag, action="store_true")
 args = ap.parse_args()
