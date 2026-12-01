@@ -3,6 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.14.0] – 2026-12-01 · The Write page
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Write page** (new in the sidebar): write your own story in a big, calm editor, with the AI as your editor.
+  Select a passage, or just click in a paragraph, and press **Rewrite**, **Expand**, **Shorten**, **Fix mistakes** or
+  **More dialogue**, or type what to change in your own words. The AI's version shows up beside your text, and
+  nothing changes until you press **Use it**. **Keep writing** adds the next few paragraphs.
+- Pick a project for a story and the AI knows that world's characters and notes.
+- **Open in Write**: in any chat, the download button at the top turns the chat's story into a manuscript you can edit.
+- Open a .txt or .md file as a new story, and download your story as Markdown or text.
+
+### Changes
+- A new Help guide, "The Write page".
+
 ## [0.13.0] – 2026-12-01 · About you
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

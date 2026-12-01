@@ -153,6 +153,15 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "write", icon: "pen", title: "The Write page", about: "Write your own story with the AI as your editor.", page: "write", steps: [
+      { icon: "book", title: "Your manuscript", text: "Open Write in the sidebar and press New story, or open a .txt or .md file. It saves by itself as you type." },
+      { icon: "pen", title: "Ask for help", text: "Select a passage (or just click in a paragraph) and press Rewrite, Expand, Shorten, Fix mistakes or More dialogue. Or type what to change, like \"make her angrier\", and press Change it." },
+      { icon: "star", title: "You decide", text: "The AI's version shows up beside your text. Press Use it to swap it in, Try again for another version, or Discard. Undo takes back the last change." },
+      { icon: "sparkles", title: "Keep writing", text: "Press Keep writing and the AI writes the next few paragraphs from your cursor (or the end)." },
+      { icon: "users", title: "Knows your world", text: "Pick a project at the top so the AI knows its characters and notes. In any chat, the download button has Open in Write, which turns that chat's story into a manuscript." },
+    ],
+  },
+  {
     id: "model-settings", icon: "sparkles", title: "Each model at its best", about: "Recommended settings per model, and no more repeated phrases.", page: "settings", steps: [
       { icon: "sparkles", title: "Recommended settings", text: "Every model is made to work best with its own settings. Burrow uses them by itself: Settings → Chat → Creativity shows which ones the loaded model is using." },
       { icon: "book", title: "Stories stay lively", text: "Story fine-tunes get Burrow's standard story settings, and story chats are never set colder than 0.7, so scenes don't go flat." },
