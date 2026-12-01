@@ -3,6 +3,13 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.8.4] – 2026-12-01 · Fewer talking faces in clips
+
+This update takes about 2 to 4 minutes. Everything you made is kept.
+
+### Changes
+- Characters in clips no longer keep moving their mouths as if talking, unless your words ask for talking.
+
 ## [0.8.3] – 2026-12-01 · Livelier video motion
 
 This update takes about 2 to 4 minutes. Your chats, pictures, characters, trained looks and clips are kept.
