@@ -1,0 +1,1248 @@
+"""The coding helper (Stage 8): a local model that works on a project folder in small, checked steps.
+
+How a task goes:
+  1. You type what you want. Burrow makes sure a coding model is loaded (through the normal VRAM swapper and fit
+     checks, with a bigger memory for long tasks).
+  2. The model works with a few tools: update_plan, list_files, read_file, search, edit_file, write_file, run, ask,
+     finish. Reading is free. Every file change shows a before/after and waits for Allow (unless you allowed all
+     changes for this task). Every command waits for Allow and then runs in the sandbox (sandbox.py), offline unless
+     you allowed internet for it.
+  3. It reads the output, fixes what failed and tries again. Caps stop it from looping forever: after FAIL_LIMIT
+     failed commands in a row, or the same call REPEAT_LIMIT times, or MAX_STEPS steps, it stops and asks you.
+
+Files on disk:
+  /data/code/<project id>/          the project's files (the ONLY folder a command can see)
+  /data/code-meta/<project id>.json the project's name and starter
+  /data/code-meta/tasks/<id>.json   a task: what you said, every step, the model's working memory
+Task files live outside the project folder so commands can't change what you were shown.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import difflib
+import fnmatch
+import io
+import json
+import mimetypes
+import re
+import shutil
+import tempfile
+import time
+import uuid
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
+
+from . import config, db, hold, images, jobswitch, llm, sandbox
+from .vram import swapper
+
+router = APIRouter()
+
+CODE_DIR = sandbox.CODE_DIR
+META_DIR = config.DATA_DIR / "code-meta"
+TASK_DIR = META_DIR / "tasks"
+TASK_DIR.mkdir(parents=True, exist_ok=True)
+
+MAX_STEPS = 60          # model calls in one go before it stops and asks "carry on?"
+FAIL_LIMIT = 4          # failed commands in a row before it stops and asks you
+REPEAT_LIMIT = 3        # the exact same call this many times in a row = stuck
+READ_LINES = 400        # most lines one read_file returns
+MAX_FILE = 2 * 1024 * 1024
+OUTPUT_KEEP = 60_000    # characters of a command's output kept for the page
+HEAVY_DIRS = {".git", ".gradle", "build", "node_modules", "run", ".idea", "__pycache__", "out", "dist", ".venv"}
+ZIP_SKIP = HEAVY_DIRS  # the ZIP is the source: no build output, caches or git history
+MAX_UPLOAD = 300 * 1024 * 1024
+
+STARTERS: dict[str, dict[str, str]] = {
+    "empty": {"label": "Empty folder", "about": "Start from nothing."},
+    "fabric": {"label": "Minecraft mod (Fabric)", "repo": "https://github.com/FabricMC/fabric-example-mod",
+               "about": "Fabric's official example mod for the newest Minecraft (downloads from GitHub)."},
+    "neoforge": {"label": "Minecraft mod (NeoForge)", "org": "NeoForgeMDKs",
+                 "about": "NeoForge's official starter kit for the newest Minecraft (downloads from GitHub)."},
+    "web": {"label": "Web page", "about": "An index.html to build a page or a small game in."},
+}
+
+
+# ---------- small helpers ----------
+
+def _now() -> float:
+    return time.time()
+
+
+def _write_json(path: Path, data: Any) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False))
+    tmp.replace(path)
+
+
+def _slug_ok(x: str) -> bool:
+    return bool(re.fullmatch(r"[a-f0-9]{12}", x or ""))
+
+
+def project_root(pid: str) -> Path:
+    if not _slug_ok(pid):
+        raise HTTPException(404, "No such project.")
+    return CODE_DIR / pid
+
+
+class PathError(ValueError):
+    pass
+
+
+def safe_path(root: Path, rel: str) -> Path:
+    """A path inside the project, or PathError. Follows links, so a link pointing outside is refused too."""
+    rel = (rel or ".").strip().replace("\\", "/")
+    if rel.startswith("/work/"):
+        rel = rel[6:]
+    elif rel == "/work":
+        rel = "."
+    if rel.startswith("/") or re.match(r"^[a-zA-Z]:", rel):
+        raise PathError(f"'{rel}' is outside the project. Use paths relative to the project folder.")
+    p = (root / rel).resolve()
+    base = root.resolve()
+    if p != base and base not in p.parents:
+        raise PathError(f"'{rel}' is outside the project.")
+    return p
+
+
+def _rel(root: Path, p: Path) -> str:
+    r = p.resolve().relative_to(root.resolve()).as_posix()
+    return r or "."
+
+
+def _is_text(data: bytes) -> bool:
+    return b"\0" not in data[:8192]
+
+
+# ---------- projects ----------
+
+def _meta_path(pid: str) -> Path:
+    return META_DIR / f"{pid}.json"
+
+
+def get_project(pid: str) -> dict[str, Any]:
+    p = _meta_path(pid)
+    if not _slug_ok(pid) or not p.exists():
+        raise HTTPException(404, "No such project.")
+    return json.loads(p.read_text())
+
+
+def list_projects() -> list[dict[str, Any]]:
+    out = []
+    for p in META_DIR.glob("*.json"):
+        try:
+            out.append(json.loads(p.read_text()))
+        except (OSError, ValueError):
+            continue
+    return sorted(out, key=lambda x: -x.get("updated_at", 0))
+
+
+def touch_project(pid: str) -> None:
+    try:
+        meta = get_project(pid)
+        meta["updated_at"] = _now()
+        _write_json(_meta_path(pid), meta)
+    except HTTPException:
+        pass
+
+
+def new_project(name: str, starter: str = "empty") -> dict[str, Any]:
+    pid = uuid.uuid4().hex[:12]
+    root = CODE_DIR / pid
+    root.mkdir(parents=True)
+    meta = {"id": pid, "name": (name or "New project").strip()[:80], "starter": starter,
+            "created_at": _now(), "updated_at": _now()}
+    if starter == "web":
+        (root / "index.html").write_text("<!doctype html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n"
+                                         f"  <title>{meta['name']}</title>\n</head>\n<body>\n"
+                                         f"  <h1>{meta['name']}</h1>\n</body>\n</html>\n")
+    _write_json(_meta_path(pid), meta)
+    return meta
+
+
+def tree(root: Path, limit: int = 1500) -> list[dict[str, Any]]:
+    """Files and folders for the page's file list. Heavy folders (build output, caches) are listed but not opened."""
+    out: list[dict[str, Any]] = []
+
+    def walk(d: Path, depth: int) -> None:
+        try:
+            items = sorted(d.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
+        except OSError:
+            return
+        for p in items:
+            if len(out) >= limit:
+                return
+            if p.is_symlink():
+                continue
+            rel = _rel(root, p)
+            if p.is_dir():
+                heavy = p.name in HEAVY_DIRS
+                out.append({"path": rel, "dir": True, "depth": depth, "heavy": heavy})
+                if not heavy:
+                    walk(p, depth + 1)
+            else:
+                try:
+                    size = p.stat().st_size
+                except OSError:
+                    size = 0
+                out.append({"path": rel, "dir": False, "depth": depth, "size": size})
+
+    if root.is_dir():
+        walk(root, 0)
+    return out
+
+
+def jars(root: Path) -> list[dict[str, Any]]:
+    """Built mod files (build/libs/*.jar, not the -sources / -dev ones)."""
+    libs = root / "build" / "libs"
+    if not libs.is_dir():
+        return []
+    out = []
+    for p in sorted(libs.glob("*.jar"), key=lambda x: -x.stat().st_mtime):
+        if re.search(r"-(sources|dev|javadoc)\.jar$", p.name):
+            continue
+        out.append({"path": _rel(root, p), "name": p.name, "size": p.stat().st_size, "at": p.stat().st_mtime})
+    return out
+
+
+def zip_project(root: Path, name: str) -> Path:
+    tmp = Path(tempfile.mkdtemp(dir=config.DATA_DIR / ".tmp" if (config.DATA_DIR / ".tmp").is_dir() else None))
+    zpath = tmp / "project.zip"
+    prefix = re.sub(r"[^\w .-]+", "", name).strip() or "project"
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        for base, dirs, files in _walk(root):
+            for f in files:
+                p = Path(base) / f
+                if p.is_symlink():
+                    continue
+                z.write(p, f"{prefix}/{_rel(root, p)}")
+    return zpath
+
+
+def _walk(root: Path):
+    import os
+    for base, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in ZIP_SKIP and not (Path(base) / d).is_symlink()]
+        yield base, dirs, files
+
+
+def unzip_into(data: bytes, root: Path) -> int:
+    """Safe unpacking of an uploaded ZIP: no paths outside the folder, no links, a size cap. One top folder is
+    dropped (most ZIPs wrap everything in one)."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile as e:
+        raise HTTPException(400, "That file isn't a ZIP.") from e
+    names = [i for i in z.infolist() if not i.is_dir()]
+    if sum(i.file_size for i in names) > MAX_UPLOAD * 3:
+        raise HTTPException(413, "That ZIP unpacks to more than 900 MB.")
+    tops = {PurePosixPath(i.filename).parts[0] for i in names if PurePosixPath(i.filename).parts}
+    strip = len(tops) == 1 and all(len(PurePosixPath(i.filename).parts) > 1 for i in names)
+    n = 0
+    for i in names:
+        if (i.external_attr >> 16) & 0o170000 == 0o120000:
+            continue  # a link
+        parts = PurePosixPath(i.filename.replace("\\", "/")).parts[1 if strip else 0:]
+        if not parts or any(p in ("..", "") for p in parts) or parts[0].startswith("/"):
+            continue
+        if parts[0] == "__MACOSX":
+            continue
+        dest = safe_path(root, "/".join(parts))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with z.open(i) as src, open(dest, "wb") as out:
+            shutil.copyfileobj(src, out)
+        n += 1
+    return n
+
+
+def _inline(root: Path, html_path: Path, html: str) -> str:
+    """A project's HTML page made self-contained for the preview panel (which has no network): its own pictures
+    become data: links, its own .css / .js files are pasted in. Anything outside the project stays a dead link."""
+    def resolve(ref: str) -> Path | None:
+        if re.match(r"^(?:[a-z]+:|//|#)", ref, re.I):
+            return None
+        try:
+            p = safe_path(root, _rel(root, html_path.parent) + "/" + ref.split("?")[0].split("#")[0])
+        except (PathError, ValueError):
+            return None
+        return p if p.is_file() and p.stat().st_size < 8 * 1024 * 1024 else None
+
+    def data_url(p: Path) -> str:
+        mime = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+        return f"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode()}"
+
+    def link(m: re.Match[str]) -> str:
+        p = resolve(m.group(2))
+        if p and p.suffix.lower() == ".css":
+            return f"<style>{p.read_text(errors='replace')}</style>"
+        return m.group(0)
+
+    def script(m: re.Match[str]) -> str:
+        p = resolve(m.group(2))
+        if p and p.suffix.lower() in (".js", ".mjs"):
+            return f"<script>{p.read_text(errors='replace')}</script>"
+        return m.group(0)
+
+    def attr(m: re.Match[str]) -> str:
+        p = resolve(m.group(3))
+        return f"{m.group(1)}={m.group(2)}{data_url(p)}{m.group(2)}" if p else m.group(0)
+
+    def css_url(m: re.Match[str]) -> str:
+        p = resolve(m.group(2))
+        return f"url({m.group(1)}{data_url(p)}{m.group(1)})" if p else m.group(0)
+
+    html = re.sub(r"<link\b[^>]*?href=([\"'])([^\"']+)\1[^>]*>", link, html, flags=re.I)
+    html = re.sub(r"<script\b[^>]*?src=([\"'])([^\"']+)\1[^>]*>\s*</script>", script, html, flags=re.I)
+    html = re.sub(r"\b(src|href)=([\"'])([^\"']+)\2", attr, html, flags=re.I)
+    html = re.sub(r"url\(([\"']?)([^)\"']+)\1\)", css_url, html, flags=re.I)
+    return html
+
+
+# ---------- tasks ----------
+
+def _task_path(tid: str) -> Path:
+    if not _slug_ok(tid):
+        raise HTTPException(404, "No such task.")
+    return TASK_DIR / f"{tid}.json"
+
+
+def load_task(tid: str) -> dict[str, Any]:
+    if tid in _live:
+        return _live[tid]
+    p = _task_path(tid)
+    if not p.exists():
+        raise HTTPException(404, "No such task.")
+    t = json.loads(p.read_text())
+    if t.get("state") in ("running", "waiting_ok"):  # Burrow restarted in the middle of it
+        t["state"] = "stopped"
+        for e in t["events"]:
+            if e.get("state") in ("pending", "running"):
+                e["state"] = "stopped"
+        t["events"].append({"n": len(t["events"]), "t": _now(), "kind": "error",
+                            "text": "Burrow was restarted, so this task stopped. Type below to carry on."})
+        _write_json(p, t)
+    return t
+
+
+def save_task(t: dict[str, Any]) -> None:
+    t["rev"] = t.get("rev", 0) + 1
+    t["updated_at"] = _now()
+    _write_json(TASK_DIR / f"{t['id']}.json", t)
+
+
+def list_tasks(pid: str) -> list[dict[str, Any]]:
+    out = []
+    for p in TASK_DIR.glob("*.json"):
+        try:
+            t = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if t.get("project_id") == pid:
+            live = _live.get(t["id"])
+            t = live or t
+            out.append({k: t.get(k) for k in ("id", "title", "state", "created_at", "updated_at")})
+    return sorted(out, key=lambda x: -(x["updated_at"] or 0))
+
+
+def new_task(pid: str, title: str) -> dict[str, Any]:
+    t = {"id": uuid.uuid4().hex[:12], "project_id": pid, "title": title.strip()[:80] or "Task", "state": "idle",
+         "created_at": _now(), "updated_at": _now(), "events": [], "messages": [], "plan": [],
+         "allow_edits": False, "allow_runs": False, "rev": 0, "model": ""}
+    save_task(t)
+    return t
+
+
+def event(t: dict[str, Any], kind: str, **fields: Any) -> dict[str, Any]:
+    e = {"n": len(t["events"]), "t": _now(), "kind": kind, **fields}
+    t["events"].append(e)
+    save_task(t)
+    return e
+
+
+# ---------- the model's tools ----------
+
+def _fn(name: str, about: str, props: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {"type": "function", "function": {"name": name, "description": about,
+                                             "parameters": {"type": "object", "properties": props, "required": required}}}
+
+
+S = {"type": "string"}
+TOOLS = [
+    _fn("update_plan", "Write or update your step-by-step plan. Call it first, and again whenever a step is done.",
+        {"steps": {"type": "array", "items": {"type": "object", "properties": {"text": S, "done": {"type": "boolean"}},
+                                               "required": ["text"]}}}, ["steps"]),
+    _fn("list_files", "List files and folders (build output and caches are skipped).",
+        {"path": {**S, "description": "Folder, relative to the project. Default: the whole project."}}, []),
+    _fn("read_file", f"Read a text file with line numbers (at most {READ_LINES} lines at a time).",
+        {"path": S, "from_line": {"type": "integer"}, "to_line": {"type": "integer"}}, ["path"]),
+    _fn("search", "Find text in the project's files (case-insensitive). Returns file:line: text.",
+        {"text": S, "path": {**S, "description": "Optional folder or file pattern such as src or *.java"}}, ["text"]),
+    _fn("edit_file", "Replace one exact piece of a file with new text. old_text must appear exactly once; copy it "
+                     "from read_file without the line numbers. Use small pieces.",
+        {"path": S, "old_text": S, "new_text": S}, ["path", "old_text", "new_text"]),
+    _fn("write_file", "Create a new file, or replace a whole file. Folders are made as needed.",
+        {"path": S, "content": S}, ["path", "content"]),
+    _fn("run", "Run a bash command in the project folder inside the sandbox (Ben approves it first). Returns the "
+               "exit code and output.",
+        {"command": S, "internet": {"type": "boolean", "description": "true only if it must download something"},
+         "why": {**S, "description": "One short line for Ben: what this command does"}}, ["command", "why"]),
+    _fn("ask", "Ask Ben a question and stop until he answers. For real choices or when you are stuck.",
+        {"question": S}, ["question"]),
+    _fn("finish", "The task is done (or can't be done). Tell Ben in 1-3 plain sentences what you did and how to try it.",
+        {"summary": S}, ["summary"]),
+]
+
+SYSTEM = """You are Burrow's coding helper. You work inside ONE project folder for Ben, who is not a programmer:
+keep anything you say to him short and plain.
+
+How to work (small, checked steps):
+1. Call update_plan first with 2-8 short steps. Mark steps done as you go.
+2. Look before you change: list_files, read_file, search. Never guess what a file says.
+3. Change files with edit_file (small exact pieces) or write_file (new files). Ben sees and approves each change.
+4. After changes, check them: run the build or tests with run. If it fails, read the error, fix the cause, run again.
+5. When it works, call finish with a short summary and how Ben can try it. If you are stuck or need a choice, call ask.
+
+Rules:
+- Paths are relative to the project folder. You cannot see or change anything outside it.
+- Commands run with bash in a Linux sandbox, in the project folder. It is OFFLINE unless you set internet=true. Only
+  ask for internet when the command must download something (the first Gradle build, git clone, npm install).
+- In the sandbox: Java 25 (default) and Java 21 (/opt/jdk21: run with JAVA_HOME=/opt/jdk21 if Gradle says the Java
+  version is unsupported), git, python3 with Pillow and numpy, node and npm, zip, rg.
+- Gradle: ./gradlew build --console=plain . The first build needs internet=true and can take 10+ minutes. Later
+  builds can add --offline.
+- Never start servers, game clients or anything that keeps running: every command has a time limit.
+- Never pretend a command worked. Use the real output.
+
+Minecraft mods: the built mod is build/libs/<name>.jar. Item and block textures are 16x16 PNGs in
+src/main/resources/assets/<modid>/textures/item/ and .../block/. Make them with a small python3 Pillow script (pixel
+art, a few colours, an outline). Names and models go in assets/<modid>/lang/en_us.json and the models / items folders,
+following the files that are already there.
+Design previews: write an HTML page in designs/ that shows the items and blocks with their textures (relative paths,
+image-rendering: pixelated, big scale). It opens in Burrow's preview panel, which has NO internet: no CDN libraries.
+For 3D, draw cubes with CSS 3D transforms using the block textures."""
+
+
+def _project_snapshot(root: Path) -> str:
+    items = [x for x in tree(root, 120) if x["depth"] <= 2]
+    lines = [("  " * x["depth"]) + PurePosixPath(x["path"]).name + ("/" if x["dir"] else "") for x in items]
+    if not lines:
+        return "(empty folder)"
+    return "\n".join(lines[:80]) + ("\n…" if len(lines) > 80 else "")
+
+
+def _system(t: dict[str, Any], root: Path) -> str:
+    plan = "\n".join(f"[{'x' if s.get('done') else ' '}] {s.get('text', '')}" for s in t.get("plan") or []) or "(none yet)"
+    extra = (db.get_setting("code_instructions", "") or "").strip()
+    return (SYSTEM + ("\n\nBen's standing instructions:\n" + extra if extra else "")
+            + f"\n\nYour plan right now:\n{plan}\n\nProject folder (top levels):\n{_project_snapshot(root)}")
+
+
+def _short_output(text: str) -> str:
+    """What the model sees of a command's output: the start and the end (where errors usually are)."""
+    lines = text.rstrip().split("\n")
+    lines = [ln for ln in lines if ln.strip()]
+    if len(lines) > 190:
+        lines = lines[:50] + [f"… ({len(lines) - 190} lines left out) …"] + lines[-140:]
+    out = "\n".join(lines)
+    if len(out) > 9000:
+        out = out[:2500] + "\n…\n" + out[-6000:]
+    return out or "(no output)"
+
+
+def _diff(path: str, old: str, new: str) -> str:
+    d = list(difflib.unified_diff(old.splitlines(), new.splitlines(), f"a/{path}", f"b/{path}", lineterm="", n=3))
+    if len(d) > 600:
+        d = d[:600] + [f"… ({len(d) - 600} more lines)"]
+    return "\n".join(d)
+
+
+# ---------- the runner ----------
+
+_live: dict[str, dict[str, Any]] = {}        # tasks being worked on, by id
+_waits: dict[str, asyncio.Future] = {}       # "task:event" -> Future for an Allow / Skip
+_runs: dict[str, sandbox.Run] = {}           # task id -> the command running now
+_jobs: dict[str, asyncio.Task] = {}          # task id -> its asyncio task
+
+
+def busy() -> str | None:
+    """The task that is running now, if any (only one at a time: one graphics card)."""
+    for tid, job in _jobs.items():
+        if not job.done():
+            return tid
+    return None
+
+
+def gen_params() -> dict[str, Any]:
+    return {"temperature": float(db.get_setting("code_temperature", 0.3)), "top_p": 0.95, "min_p": 0.0,
+            "max_tokens": int(db.get_setting("code_max_tokens", 6144)),
+            "think": bool(db.get_setting("code_think", True))}
+
+
+def pick_model() -> dict[str, Any] | None:
+    pick = db.get_setting("code_model", "auto") or "auto"
+    if pick != "auto":
+        m = db.get_model(pick)
+        if m and m["kind"] == "llm":
+            return m
+    return jobswitch.builder()
+
+
+async def ensure_model(t: dict[str, Any]) -> None:
+    """A model that can do the task, with room for a long task. Same swapper and fit checks as chat."""
+    if hold.busy():
+        raise llm.LoadError(hold.message("the coding helper"), code="held")
+    want_ctx = int(db.get_setting("code_ctx", 32768))
+    st = llm.manager.status()
+    m = pick_model()
+    target = m["id"] if m else st.get("model_id") or (swapper.swapped_out or {}).get("model_id")
+    if not target:
+        raise llm.LoadError("No chat model is installed or loaded. Install the recommended Coding setup first "
+                            "(Recommended setups → Coding & tech help).", code="no_model")
+    if st["state"] == "ready" and st["model_id"] == target and st["ctx"] >= min(want_ctx, 16384):
+        return
+    model = db.get_model(target)
+    name = model["name"] if model else target
+    e = event(t, "status", text=f"Loading {name} for coding (longer memory for long tasks)…", state="running")
+    waited = 0.0
+    while images.manager.busy() and waited < 600:
+        await asyncio.sleep(0.5)
+        waited += 0.5
+    if images.manager.busy():
+        raise llm.LoadError("Pictures are still being made. Wait for them to finish and try again.", code="images_busy")
+    swapper.say(f"Loading {name} for the coding helper…")
+    try:
+        last: Exception | None = None
+        for ctx in dict.fromkeys((want_ctx, 24576, 16384)):
+            try:
+                await swapper.load_chat(target, ctx, None, False)
+                last = None
+                break
+            except llm.LoadError as err:
+                last = err
+                if err.code != "too_big":
+                    break
+        if last:
+            raise last
+    finally:
+        swapper.done()
+    e["state"] = "done"
+    e["text"] = f"Using {name} ({llm.manager.status()['ctx'] // 1024}K memory)."
+    save_task(t)
+
+
+def _trim(messages: list[dict[str, Any]], ctx_tokens: int) -> list[dict[str, Any]]:
+    """Keep the conversation inside the model's memory: old tool results are shortened first (newest kept whole)."""
+    budget = int(ctx_tokens * 0.7 * 3.2)  # about 3.2 characters per token, 30% left for the reply and thinking
+    size = lambda ms: sum(len(m.get("content") or "") + len(json.dumps(m.get("tool_calls") or "")) for m in ms)
+    out = [dict(m) for m in messages]
+    i = 0
+    while size(out) > budget and i < len(out) - 6:
+        m = out[i]
+        if m["role"] == "tool" and len(m.get("content") or "") > 300:
+            first = (m["content"] or "").split("\n", 1)[0][:160]
+            m["content"] = f"[older result shortened to save memory] {first}"
+        i += 1
+    while size(out) > budget and len(out) > 8:
+        out.pop(1)  # the very oldest after the first request; keep tool results paired with their calls
+        while len(out) > 1 and out[1]["role"] == "tool":
+            out.pop(1)
+    return out
+
+
+async def _wait_ok(t: dict[str, Any], e: dict[str, Any]) -> dict[str, Any]:
+    """Wait for Ben's Allow / Skip on event e. Returns the answer dict."""
+    fut: asyncio.Future = asyncio.get_running_loop().create_future()
+    _waits[f"{t['id']}:{e['n']}"] = fut
+    t["state"] = "waiting_ok"
+    save_task(t)
+    try:
+        return await fut
+    finally:
+        _waits.pop(f"{t['id']}:{e['n']}", None)
+        t["state"] = "running"
+
+
+async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) -> tuple[str, str]:
+    """Do one tool call. Returns (result for the model, outcome: ok / fail / stop / end)."""
+    if name == "update_plan":
+        steps = [{"text": str(s.get("text", ""))[:200], "done": bool(s.get("done"))}
+                 for s in (args.get("steps") or []) if isinstance(s, dict)][:15]
+        t["plan"] = steps
+        event(t, "plan", steps=steps)
+        return "Plan saved.", "ok"
+
+    if name == "list_files":
+        p = safe_path(root, args.get("path") or ".")
+        if not p.is_dir():
+            return f"Error: '{args.get('path')}' is not a folder.", "fail"
+        items = [x for x in tree(root, 2000) if x["path"] == _rel(root, p) or x["path"].startswith(
+            ("" if p == root.resolve() else _rel(root, p) + "/"))]
+        lines = [("  " * x["depth"]) + x["path"] + ("/" + (" (build output, not listed)" if x.get("heavy") else "")
+                                                     if x["dir"] else f"  ({x['size']} bytes)") for x in items[:300]]
+        event(t, "look", text=f"Looked at the files in {_rel(root, p) if p != root.resolve() else 'the project'}")
+        return ("\n".join(lines) + ("\n… (more files)" if len(items) > 300 else "")) or "(empty)", "ok"
+
+    if name == "read_file":
+        p = safe_path(root, args.get("path", ""))
+        if not p.is_file():
+            return f"Error: there is no file '{args.get('path')}'. Use list_files to see what exists.", "fail"
+        data = p.read_bytes()[:MAX_FILE]
+        if not _is_text(data):
+            return f"'{args.get('path')}' is a binary file ({p.stat().st_size} bytes); it can't be read as text.", "ok"
+        lines = data.decode(errors="replace").split("\n")
+        a = max(1, int(args.get("from_line") or 1))
+        b = min(len(lines), int(args.get("to_line") or (a + READ_LINES - 1)), a + READ_LINES - 1)
+        body = "\n".join(f"{i}: {lines[i - 1]}" for i in range(a, b + 1))
+        more = f"\n… file has {len(lines)} lines; read more with from_line={b + 1}" if b < len(lines) else ""
+        event(t, "look", text=f"Read {_rel(root, p)}" + (f" (lines {a}-{b})" if a > 1 or more else ""))
+        return body + more, "ok"
+
+    if name == "search":
+        needle = str(args.get("text") or "")
+        if not needle:
+            return "Error: give some text to search for.", "fail"
+        where = str(args.get("path") or "")
+        hits: list[str] = []
+        low = needle.lower()
+        base = root
+        pattern = ""
+        if where:
+            try:
+                cand = safe_path(root, where)
+                if cand.exists():
+                    base = cand
+                else:
+                    pattern = where
+            except PathError:
+                pattern = where
+        files = [base] if base.is_file() else [Path(b_) / f for b_, _, fs in _walk(base) for f in fs]
+        for f in files:
+            rel = _rel(root, f)
+            if pattern and not fnmatch.fnmatch(rel, pattern) and not fnmatch.fnmatch(f.name, pattern):
+                continue
+            try:
+                if f.stat().st_size > MAX_FILE:
+                    continue
+                data = f.read_bytes()
+            except OSError:
+                continue
+            if not _is_text(data):
+                continue
+            for i, line in enumerate(data.decode(errors="replace").split("\n"), 1):
+                if low in line.lower():
+                    hits.append(f"{rel}:{i}: {line.strip()[:200]}")
+                    if len(hits) >= 80:
+                        break
+            if len(hits) >= 80:
+                break
+        event(t, "look", text=f"Searched for “{needle[:60]}” ({len(hits)} found)")
+        return "\n".join(hits) or "No matches.", "ok"
+
+    if name in ("edit_file", "write_file"):
+        rel = str(args.get("path") or "")
+        p = safe_path(root, rel)
+        rel = _rel(root, p)
+        if p.is_dir():
+            return f"Error: '{rel}' is a folder.", "fail"
+        old = p.read_text(errors="replace") if p.is_file() else None
+        if name == "edit_file":
+            if old is None:
+                return f"Error: there is no file '{rel}'. Use write_file to make a new file.", "fail"
+            find = str(args.get("old_text") or "")
+            if not find:
+                return "Error: old_text is empty. Copy the exact lines to replace from read_file.", "fail"
+            count = old.count(find)
+            if count == 0:
+                # a common small-model slip: line numbers from read_file copied along
+                stripped = re.sub(r"(?m)^\s*\d+: ", "", find)
+                if stripped != find and old.count(stripped) == 1:
+                    find, count = stripped, 1
+            if count == 0:
+                return (f"Error: old_text was not found in {rel}. Read the file again and copy the lines exactly "
+                        "(same spaces, no line numbers)."), "fail"
+            if count > 1:
+                return f"Error: old_text appears {count} times in {rel}. Include more lines so it is unique.", "fail"
+            new = old.replace(find, str(args.get("new_text") or ""), 1)
+            action = "edit"
+        else:
+            new = str(args.get("content") or "")
+            action = "create" if old is None else "replace"
+        if old == new:
+            return "No change: the file already says that.", "ok"
+        e = event(t, "change", path=rel, action=action, diff=_diff(rel, old or "", new),
+                  state="auto" if t.get("allow_edits") else "pending", note="")
+        if e["state"] == "pending":
+            ans = await _wait_ok(t, e)
+            if not ans.get("allow"):
+                e["state"], e["note"] = "skipped", (ans.get("note") or "")[:500]
+                save_task(t)
+                return ("Ben skipped this change, so the file was NOT changed."
+                        + (f" He said: {e['note']}" if e["note"] else " Ask him what he wants if unsure.")), "fail"
+            e["state"] = "allowed"
+            if ans.get("all_edits"):
+                t["allow_edits"] = True
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(new)
+        save_task(t)
+        return f"Saved {rel}.", "ok"
+
+    if name == "run":
+        command = str(args.get("command") or "").strip()
+        if not command:
+            return "Error: the command is empty.", "fail"
+        internet = bool(args.get("internet"))
+        auto = t.get("allow_runs") and not internet
+        e = event(t, "run", command=command[:4000], why=str(args.get("why") or "")[:300], internet=internet,
+                  state="running" if auto else "pending", output="", exit=None, seconds=0)
+        if not auto:
+            ans = await _wait_ok(t, e)
+            if not ans.get("allow"):
+                e["state"], e["note"] = "skipped", (ans.get("note") or "")[:500]
+                save_task(t)
+                return ("Ben skipped this command, so it did NOT run."
+                        + (f" He said: {e['note']}" if e["note"] else "")), "fail"
+            if "internet" in ans:
+                e["internet"] = internet = bool(ans["internet"])
+            if ans.get("all_runs"):
+                t["allow_runs"] = True
+            e["state"] = "running"
+            save_task(t)
+        return await _run_command(t, e, command, internet)
+
+    if name == "ask":
+        q = str(args.get("question") or "").strip() or "What should I do next?"
+        event(t, "ask", text=q)
+        return "Your question is shown to Ben. Wait for his answer.", "stop"
+
+    if name == "finish":
+        event(t, "done", text=str(args.get("summary") or "Done.").strip()[:3000])
+        return "Finished.", "end"
+
+    return f"Error: there is no tool called '{name}'. Use one of: " + ", ".join(x["function"]["name"] for x in TOOLS), "fail"
+
+
+async def _run_command(t: dict[str, Any], e: dict[str, Any], command: str, internet: bool) -> tuple[str, str]:
+    handle = sandbox.Run()
+    _runs[t["id"]] = handle
+    buf: list[str] = []
+    last_save = [0.0]
+
+    def on_output(chunk: str) -> None:
+        buf.append(chunk)
+        if _now() - last_save[0] > 1.0:
+            e["output"] = sandbox.clean("".join(buf))[-OUTPUT_KEEP:]
+            last_save[0] = _now()
+            save_task(t)
+
+    try:
+        res = await sandbox.run(t["project_id"], command, internet=internet, on_output=on_output, handle=handle)
+    except sandbox.SandboxError as err:
+        e["state"], e["output"] = "error", str(err)
+        save_task(t)
+        return f"The sandbox couldn't run it: {err}", "stop" if err.code != "low_ram" else "stop"
+    finally:
+        _runs.pop(t["id"], None)
+    text = sandbox.clean("".join(buf))
+    e.update(output=text[-OUTPUT_KEEP:], exit=res["exit"], seconds=res["seconds"],
+             state="stopped" if res.get("stopped") else "done")
+    save_task(t)
+    if res.get("stopped"):
+        return "Ben stopped this command.", "stop"
+    note = ""
+    if res["timed_out"]:
+        note = f"\nThe command hit the {sandbox.limits()['timeout_min']}-minute time limit and was stopped."
+    elif res["oom"]:
+        note = "\nThe command ran out of memory (the sandbox's memory cap) and was stopped."
+    ok = res["exit"] == 0 and not res["timed_out"]
+    return f"Exit code: {res['exit']}{note}\nOutput:\n{_short_output(text)}", "ok" if ok else "fail"
+
+
+def _parse_args(raw: str) -> dict[str, Any] | None:
+    raw = (raw or "").strip() or "{}"
+    try:
+        v = json.loads(raw)
+        return v if isinstance(v, dict) else None
+    except ValueError:
+        # some models wrap the JSON in ``` fences or add text after it
+        m = re.search(r"\{.*\}", raw, re.S)
+        if m:
+            try:
+                v = json.loads(m.group(0))
+                return v if isinstance(v, dict) else None
+            except ValueError:
+                return None
+    return None
+
+
+async def work(t: dict[str, Any]) -> None:
+    """The agent loop for one turn: runs until the model finishes, asks, gets stuck or is stopped."""
+    root = project_root(t["project_id"])
+    t["state"] = "running"
+    save_task(t)
+    fails = 0
+    repeats: list[str] = []
+    try:
+        await ensure_model(t)
+        t["model"] = llm.manager.status().get("model_name") or ""
+        for step in range(MAX_STEPS):
+            ctx = llm.manager.status().get("ctx") or 16384
+            msgs = [{"role": "system", "content": _system(t, root)}] + _trim(t["messages"], ctx)
+            thinking = event(t, "thinking", text="Thinking…", chars=0)
+            counter = [0, 0.0]
+
+            def on_text(kind: str, text: str) -> None:
+                counter[0] += len(text)
+                if _now() - counter[1] > 1.0:
+                    counter[1] = _now()
+                    thinking["chars"] = counter[0]
+                    save_task(t)
+
+            if llm.manager.status()["state"] != "ready":
+                await ensure_model(t)
+            reply = await llm.manager.complete_tools(msgs, TOOLS, gen_params(), on_text=on_text)
+            t["events"].remove(thinking)
+            for i, ev in enumerate(t["events"]):
+                ev["n"] = i
+            if reply["reasoning"].strip():
+                event(t, "thought", text=reply["reasoning"].strip()[-6000:])
+            text = re.sub(r"<think>.*?</think>", "", reply["content"], flags=re.S).strip()
+            calls = reply["tool_calls"][:1]  # one step at a time suits small models best
+            t["messages"].append({"role": "assistant", "content": text,
+                                  **({"tool_calls": [{"id": c["id"], "type": "function",
+                                                      "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
+                                                     for c in calls]} if calls else {})})
+            if text:
+                event(t, "say", text=text[:6000])
+            if not calls:
+                if reply["finish"] == "length":
+                    event(t, "error", text="The model's answer got too long and was cut off. Type “carry on” to "
+                                           "continue, or give it a smaller step.")
+                t["state"] = "idle"
+                save_task(t)
+                return
+            c = calls[0]
+            args = _parse_args(c["arguments"])
+            if args is None:
+                result, outcome = (f"Error: the arguments for {c['name']} were not valid JSON. Send them again as "
+                                   "a JSON object."), "fail"
+            else:
+                try:
+                    result, outcome = await _tool(t, root, c["name"], args)
+                except PathError as err:
+                    result, outcome = f"Error: {err}", "fail"
+                except OSError as err:
+                    result, outcome = f"Error: {err}", "fail"
+            t["messages"].append({"role": "tool", "tool_call_id": c["id"], "content": result})
+            save_task(t)
+            if outcome == "end":
+                t["state"] = "done"
+                save_task(t)
+                return
+            if outcome == "stop":
+                t["state"] = "idle"
+                save_task(t)
+                return
+            key = c["name"] + (c["arguments"] or "")
+            repeats = (repeats + [key])[-REPEAT_LIMIT:]
+            fails = fails + 1 if outcome == "fail" and c["name"] in ("run", "edit_file", "write_file") else \
+                (0 if outcome == "ok" and c["name"] == "run" else fails)
+            if len(repeats) == REPEAT_LIMIT and len(set(repeats)) == 1:
+                event(t, "stuck", text=f"It did the same thing {REPEAT_LIMIT} times in a row, so I stopped it. "
+                                       "Tell it what to try instead, or type “carry on”.")
+                t["state"] = "idle"
+                save_task(t)
+                return
+            if fails >= int(db.get_setting("code_fail_limit", FAIL_LIMIT)):
+                event(t, "stuck", text=f"{fails} tries in a row didn't work, so I stopped it before it loops. Tell it "
+                                       "what to try, paste a hint, or type “carry on” to let it keep trying.")
+                t["state"] = "idle"
+                save_task(t)
+                return
+        event(t, "stuck", text=f"It has taken {MAX_STEPS} steps without finishing. Type “carry on” to let it continue.")
+        t["state"] = "idle"
+        save_task(t)
+    except asyncio.CancelledError:
+        for ev in t["events"]:
+            if ev.get("state") in ("pending", "running"):
+                ev["state"] = "stopped"
+        t["events"] = [ev for ev in t["events"] if ev["kind"] != "thinking"]
+        for i, ev in enumerate(t["events"]):
+            ev["n"] = i
+        _close_open_calls(t, "Ben pressed Stop.")
+        event(t, "error", text="Stopped.")
+        t["state"] = "stopped"
+        save_task(t)
+    except llm.LoadError as err:
+        t["events"] = [ev for ev in t["events"] if ev["kind"] != "thinking"]
+        for i, ev in enumerate(t["events"]):
+            ev["n"] = i
+        msg = str(err)
+        if err.code in ("no_tools",):
+            msg = ("This model can't use tools, which the coding helper needs. Pick another model in Settings → "
+                   "Coding helper (the recommended Coding model can). " + msg[:200])
+        _close_open_calls(t, "The model stopped.")
+        event(t, "error", text=msg)
+        t["state"] = "error"
+        save_task(t)
+    except Exception as err:  # noqa: BLE001 - never leave a task looking busy forever
+        t["events"] = [ev for ev in t["events"] if ev["kind"] != "thinking"]
+        for i, ev in enumerate(t["events"]):
+            ev["n"] = i
+        _close_open_calls(t, "Something went wrong.")
+        event(t, "error", text=f"Something went wrong: {err.__class__.__name__}: {str(err)[:300]}")
+        t["state"] = "error"
+        save_task(t)
+    finally:
+        _live.pop(t["id"], None)
+
+
+def _close_open_calls(t: dict[str, Any], why: str) -> None:
+    """Every tool call in the model's memory needs a result, or the next turn's prompt is malformed."""
+    msgs = t["messages"]
+    if msgs and msgs[-1]["role"] == "assistant" and msgs[-1].get("tool_calls"):
+        for c in msgs[-1]["tool_calls"]:
+            msgs.append({"role": "tool", "tool_call_id": c["id"], "content": why})
+
+
+def start(t: dict[str, Any], text: str) -> None:
+    running = busy()
+    if running:
+        raise HTTPException(409, "The coding helper is already working on a task. Stop it or wait for it to finish.")
+    text = text.strip()
+    if not text:
+        raise HTTPException(400, "Type what you want first.")
+    _close_open_calls(t, "No result.")
+    t["messages"].append({"role": "user", "content": text[:20000]})
+    event(t, "you", text=text[:20000])
+    _live[t["id"]] = t
+    _jobs[t["id"]] = asyncio.create_task(work(t))
+
+
+async def stop(tid: str) -> None:
+    h = _runs.get(tid)
+    if h:
+        await h.stop()
+    job = _jobs.get(tid)
+    if job and not job.done():
+        job.cancel()
+        try:
+            await asyncio.wait_for(asyncio.shield(job), timeout=10)
+        except (asyncio.CancelledError, asyncio.TimeoutError, Exception):  # noqa: BLE001
+            pass
+
+
+# ---------- starters (Ben pressed the button, so these may go online once) ----------
+
+async def _newest_neoforge() -> str:
+    """The newest NeoForge starter kit repo (NeoForgeMDKs/MDK-<version>-ModDevGradle)."""
+    best: tuple[tuple[int, ...], str] | None = None
+    async with httpx.AsyncClient(timeout=20, headers={"Accept": "application/vnd.github+json"}) as c:
+        for page in (1, 2, 3):
+            r = await c.get(f"https://api.github.com/orgs/{STARTERS['neoforge']['org']}/repos",
+                            params={"per_page": 100, "page": page})
+            if r.status_code != 200:
+                break
+            data = r.json()
+            for repo in data:
+                m = re.fullmatch(r"MDK-([\d.]+)-ModDevGradle", repo.get("name", ""))
+                if m and not repo.get("archived"):
+                    v = tuple(int(x) for x in m.group(1).split(".") if x.isdigit())
+                    if best is None or v > best[0]:
+                        best = (v, repo["clone_url"])
+            if len(data) < 100:
+                break
+    if not best:
+        raise sandbox.SandboxError("Couldn't find NeoForge's newest starter kit on GitHub. Are you online?")
+    return best[1]
+
+
+async def setup_starter(t: dict[str, Any], starter: str) -> None:
+    """Copy a Minecraft starter into the new project (a command in the sandbox, online for this one command)."""
+    try:
+        t["state"] = "running"
+        save_task(t)
+        url = STARTERS[starter].get("repo") or await _newest_neoforge()
+        cmd = (f"git clone --depth 1 {url} /tmp/starter && cp -a /tmp/starter/. . && rm -rf .git && "
+               "git init -q && git add -A && git commit -qm 'Starter' && echo 'Starter copied.' && ls")
+        e = event(t, "run", command=cmd, why=f"Copy the {STARTERS[starter]['label']} starter from GitHub",
+                  internet=True, state="running", output="", exit=None, seconds=0)
+        result, outcome = await _run_command(t, e, cmd, True)
+        if outcome == "ok":
+            event(t, "done", text="The starter is ready. Tell me what to build, for example: “Add a ruby item with "
+                                  "its own texture, then build the mod.” The first build downloads Minecraft's "
+                                  "files, so it asks for internet and takes a while.")
+            t["state"] = "done"
+        else:
+            event(t, "error", text="Copying the starter didn't work. Check your internet and press Try again, or "
+                                   "start from an empty folder.")
+            t["state"] = "error"
+        t["messages"] = [{"role": "user", "content": f"(Burrow set up this project from the {STARTERS[starter]['label']} "
+                                                     f"starter.)"},
+                         {"role": "assistant", "content": "The starter files are in place."}]
+    except (sandbox.SandboxError, httpx.HTTPError) as err:
+        event(t, "error", text=str(err))
+        t["state"] = "error"
+    except asyncio.CancelledError:
+        t["state"] = "stopped"
+    finally:
+        save_task(t)
+        _live.pop(t["id"], None)
+
+
+# ---------- API ----------
+
+class NewProject(BaseModel):
+    name: str = Field("", max_length=80)
+    starter: str = "empty"
+
+
+class Rename(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+
+
+class Say(BaseModel):
+    text: str = Field(..., min_length=1, max_length=20000)
+
+
+class Answer(BaseModel):
+    event: int
+    allow: bool
+    note: str = Field("", max_length=2000)
+    internet: bool | None = None
+    all_edits: bool = False
+    all_runs: bool = False
+
+
+@router.get("/api/code/status")
+async def code_status() -> dict[str, Any]:
+    m = pick_model()
+    return {"sandbox": await sandbox.status(), "model": {"id": m["id"], "name": m["name"]} if m else None,
+            "busy": busy(), "starters": [{"id": k, "label": v["label"], "about": v["about"]} for k, v in STARTERS.items()],
+            "limits": sandbox.limits()}
+
+
+@router.post("/api/code/sandbox/setup")
+async def code_setup() -> dict[str, Any]:
+    if not sandbox.docker_ok():
+        raise HTTPException(409, "Burrow can't reach Docker, so it can't set up the sandbox.")
+    if not sandbox.setup.running:
+        asyncio.create_task(sandbox.setup.build())
+    return sandbox.setup.status()
+
+
+@router.get("/api/code/projects")
+def code_projects() -> list[dict[str, Any]]:
+    return list_projects()
+
+
+@router.post("/api/code/projects")
+async def code_new_project(body: NewProject) -> dict[str, Any]:
+    if body.starter not in STARTERS:
+        raise HTTPException(400, "Unknown starter.")
+    meta = new_project(body.name or STARTERS[body.starter]["label"], body.starter)
+    out: dict[str, Any] = {"project": meta, "task": None}
+    if body.starter in ("fabric", "neoforge"):
+        st = await sandbox.status()
+        if not st["ready"]:
+            raise HTTPException(409, st["note"] or "The sandbox isn't ready yet.")
+        if busy():
+            raise HTTPException(409, "The coding helper is busy with another task. Wait for it or stop it first.")
+        t = new_task(meta["id"], f"Set up {STARTERS[body.starter]['label']}")
+        _live[t["id"]] = t
+        _jobs[t["id"]] = asyncio.create_task(setup_starter(t, body.starter))
+        out["task"] = t["id"]
+    return out
+
+
+@router.post("/api/code/projects/upload")
+async def code_upload(request: Request, name: str = "Uploaded project") -> dict[str, Any]:
+    data = await request.body()
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "That ZIP is bigger than 300 MB.")
+    meta = new_project(name, "zip")
+    try:
+        n = await asyncio.to_thread(unzip_into, data, project_root(meta["id"]))
+    except Exception:
+        shutil.rmtree(project_root(meta["id"]), ignore_errors=True)
+        _meta_path(meta["id"]).unlink(missing_ok=True)
+        raise
+    return {"project": meta, "files": n}
+
+
+@router.get("/api/code/projects/{pid}")
+def code_project(pid: str) -> dict[str, Any]:
+    meta = get_project(pid)
+    root = project_root(pid)
+    return {**meta, "tasks": list_tasks(pid), "files": tree(root), "jars": jars(root)}
+
+
+@router.patch("/api/code/projects/{pid}")
+def code_rename(pid: str, body: Rename) -> dict[str, Any]:
+    meta = get_project(pid)
+    meta["name"] = body.name.strip()
+    _write_json(_meta_path(pid), meta)
+    return meta
+
+
+@router.delete("/api/code/projects/{pid}")
+async def code_delete(pid: str, confirm: str = "") -> dict[str, bool]:
+    get_project(pid)
+    if confirm != "delete":
+        raise HTTPException(400, "Deleting a project needs confirm=delete.")
+    for t in list_tasks(pid):
+        await stop(t["id"])
+        _task_path(t["id"]).unlink(missing_ok=True)
+    await asyncio.to_thread(shutil.rmtree, project_root(pid), True)
+    _meta_path(pid).unlink(missing_ok=True)
+    return {"ok": True}
+
+
+@router.get("/api/code/projects/{pid}/file")
+def code_file(pid: str, path: str, download: bool = False) -> Response:
+    get_project(pid)
+    root = project_root(pid)
+    try:
+        p = safe_path(root, path)
+    except PathError as e:
+        raise HTTPException(400, str(e)) from e
+    if not p.is_file():
+        raise HTTPException(404, "No such file.")
+    if download:
+        return FileResponse(p, filename=p.name, media_type="application/octet-stream")
+    data = p.read_bytes()[:MAX_FILE]
+    if not _is_text(data):
+        mime = mimetypes.guess_type(p.name)[0] or ""
+        if mime.startswith("image/") and mime != "image/svg+xml":
+            return Response(data, media_type=mime)
+        return Response(json.dumps({"binary": True, "size": p.stat().st_size}), media_type="application/json")
+    return Response(json.dumps({"text": data.decode(errors="replace"), "size": p.stat().st_size}),
+                    media_type="application/json")
+
+
+@router.get("/api/code/projects/{pid}/preview")
+def code_preview(pid: str, path: str) -> dict[str, str]:
+    get_project(pid)
+    root = project_root(pid)
+    try:
+        p = safe_path(root, path)
+    except PathError as e:
+        raise HTTPException(400, str(e)) from e
+    if not p.is_file() or p.suffix.lower() not in (".html", ".htm", ".svg"):
+        raise HTTPException(400, "Only .html and .svg files can be previewed.")
+    return {"html": _inline(root, p, p.read_text(errors="replace")), "kind": "svg" if p.suffix.lower() == ".svg" else "html"}
+
+
+@router.get("/api/code/projects/{pid}/zip")
+async def code_zip(pid: str) -> FileResponse:
+    meta = get_project(pid)
+    path = await asyncio.to_thread(zip_project, project_root(pid), meta["name"])
+    return FileResponse(path, media_type="application/zip", filename=f"{meta['name']}.zip",
+                        background=BackgroundTask(shutil.rmtree, path.parent, True))
+
+
+@router.post("/api/code/projects/{pid}/tasks")
+async def code_new_task(pid: str, body: Say) -> dict[str, Any]:
+    get_project(pid)
+    if busy():
+        raise HTTPException(409, "The coding helper is already working on a task. Stop it or wait for it to finish.")
+    t = new_task(pid, body.text.split("\n")[0])
+    start(t, body.text)
+    touch_project(pid)
+    return {"id": t["id"]}
+
+
+@router.get("/api/code/tasks/{tid}")
+def code_task(tid: str, rev: int = -1) -> dict[str, Any]:
+    t = load_task(tid)
+    if rev == t.get("rev"):
+        return {"changed": False, "rev": rev}
+    return {"changed": True, **{k: v for k, v in t.items() if k != "messages"}}
+
+
+@router.post("/api/code/tasks/{tid}/say")
+async def code_say(tid: str, body: Say) -> dict[str, Any]:
+    t = load_task(tid)
+    if t["state"] in ("running", "waiting_ok") and tid in _live:
+        raise HTTPException(409, "It's still working. Wait for it, or press Stop first.")
+    start(t, body.text)
+    touch_project(t["project_id"])
+    return {"ok": True}
+
+
+@router.post("/api/code/tasks/{tid}/answer")
+async def code_answer(tid: str, body: Answer) -> dict[str, Any]:
+    fut = _waits.get(f"{tid}:{body.event}")
+    if not fut or fut.done():
+        raise HTTPException(409, "That step isn't waiting for an answer any more.")
+    fut.set_result(body.model_dump())
+    return {"ok": True}
+
+
+@router.post("/api/code/tasks/{tid}/stop")
+async def code_stop(tid: str) -> dict[str, Any]:
+    load_task(tid)
+    await stop(tid)
+    return {"ok": True}
+
+
+@router.post("/api/code/tasks/{tid}/trust")
+def code_trust(tid: str, body: dict[str, bool]) -> dict[str, Any]:
+    """The "allow all changes / commands for this task" switches."""
+    t = load_task(tid)
+    for k in ("allow_edits", "allow_runs"):
+        if k in body:
+            t[k] = bool(body[k])
+    save_task(t)
+    return {k: t[k] for k in ("allow_edits", "allow_runs")}
+
+
+@router.delete("/api/code/tasks/{tid}")
+async def code_delete_task(tid: str) -> dict[str, bool]:
+    load_task(tid)
+    await stop(tid)
+    _task_path(tid).unlink(missing_ok=True)
+    return {"ok": True}
+
+
+# ---------- the helper's own settings (Code page → Helper settings) ----------
+
+SETTINGS = {"code_model": "auto", "code_ctx": 32768, "code_mem_mb": 0, "code_timeout_min": 20,
+            "code_fail_limit": FAIL_LIMIT, "code_think": True, "code_instructions": ""}
+
+
+class CodeSettings(BaseModel):
+    code_model: str | None = Field(None, max_length=200)
+    code_ctx: int | None = Field(None, ge=8192, le=131072)
+    code_mem_mb: int | None = Field(None, ge=0, le=65536)
+    code_timeout_min: int | None = Field(None, ge=1, le=120)
+    code_fail_limit: int | None = Field(None, ge=1, le=20)
+    code_think: bool | None = None
+    code_instructions: str | None = Field(None, max_length=4000)
+
+
+@router.get("/api/code/settings")
+def code_settings() -> dict[str, Any]:
+    out = {k: db.get_setting(k, v) for k, v in SETTINGS.items()}
+    out["models"] = [{"id": m["id"], "name": m["name"]} for m in db.list_models() if m["kind"] == "llm"]
+    b = jobswitch.builder()
+    out["auto_name"] = b["name"] if b else ""
+    return out
+
+
+@router.put("/api/code/settings")
+def put_code_settings(s: CodeSettings) -> dict[str, Any]:
+    for k, v in s.model_dump(exclude_none=True).items():
+        if k == "code_model" and v != "auto":
+            m = db.get_model(v)
+            if not m or m["kind"] != "llm":
+                raise HTTPException(400, "That model isn't installed.")
+        db.set_setting(k, v)
+    return code_settings()

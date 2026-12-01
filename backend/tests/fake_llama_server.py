@@ -72,6 +72,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if body.get("tools"):
+            return self.agent(body)
         last = body["messages"][-1]["content"]
         system = next((m["content"] for m in body["messages"] if m["role"] == "system"), "")
         reply = f"You said: {last}. " + ("(I follow my character.) " if system else "") + "This is a **fake** reply."
@@ -117,6 +119,35 @@ class H(BaseHTTPRequestHandler):
             time.sleep(0.03)
         end = {"choices": [{"delta": {}, "finish_reason": finish}]}
         self.wfile.write(f"data: {json.dumps(end)}\n\n".encode())
+        self.wfile.write(b"data: [DONE]\n\n")
+
+    def agent(self, body):
+        """A pretend coding model (Stage 8): a fixed little task, sent as streamed tool calls like llama-server does."""
+        done = sum(1 for m in body["messages"] if m["role"] == "tool")
+        script = [
+            ("update_plan", {"steps": [{"text": "Look at the page"}, {"text": "Change the heading"}, {"text": "Check the files"}]}),
+            ("read_file", {"path": "index.html"}),
+            ("edit_file", {"path": "index.html", "old_text": "</h1>", "new_text": " (made by the helper)</h1>"}),
+            ("run", {"command": "ls -la && echo all good", "why": "List the project's files"}),
+            ("finish", {"summary": "I changed the heading. Open index.html to see it."}),
+        ]
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        def send(d, finish=None):
+            c = {"choices": [{"delta": d, **({"finish_reason": finish} if finish else {})}]}
+            self.wfile.write(f"data: {json.dumps(c)}\n\n".encode())
+            self.wfile.flush()
+        if done >= len(script):
+            send({"content": "All done."}, "stop")
+        else:
+            name, args_ = script[done]
+            raw = json.dumps(args_)
+            send({"reasoning_content": "Next I will " + name.replace("_", " ") + "."})
+            send({"tool_calls": [{"index": 0, "id": f"call{done}", "type": "function",
+                                  "function": {"name": name, "arguments": raw[:len(raw) // 2]}}]})
+            time.sleep(0.05)
+            send({"tool_calls": [{"index": 0, "function": {"arguments": raw[len(raw) // 2:]}}]}, "tool_calls")
         self.wfile.write(b"data: [DONE]\n\n")
 
 

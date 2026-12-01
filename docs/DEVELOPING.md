@@ -52,6 +52,11 @@ backend/burrow/      FastAPI app (Python 3.12)
   video.py           Stage 5 video clips: Wan 2.2 files (Comfy-Org/Wan-2.2) and engines, downloads, fit estimate,
                      video LoRAs (high/low halves), the workflow (WanImageToVideo + two KSamplerAdvanced, or the 5B),
                      the job queue (optionally draws the first picture via images.manager), the videos table, its API
+  coder.py           Stage 8 coding helper: code projects (/data/code/<id>, metadata in /data/code-meta), tasks
+                     (event list + the model's messages), the tool-calling agent loop with approvals and caps, starters,
+                     ZIP in/out, HTML preview inlining, /api/code/*. llm.complete_tools streams tool calls
+  sandbox.py         the sandbox: builds burrow-sandbox:1 on request, runs each command in a fresh locked-down
+                     container (container_spec) that only mounts the project's sub-folder of the data volume
   autoupdate.py      Stage 7: bundled change list (/api/changelog), the browser's time zone, opt-in night-time installs
   hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back

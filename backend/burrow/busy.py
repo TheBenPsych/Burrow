@@ -23,7 +23,10 @@ def reasons(*, with_downloads: bool = True) -> list[str]:
     from . import video  # late import: video imports this module's neighbours
     if video.manager.busy() and not hold.busy():
         out.append("A video clip is being made.")
-    if llm.manager.active > 0:
+    from . import coder
+    if coder.busy():
+        out.append("The coding helper is working on a task.")
+    elif llm.manager.active > 0:
         out.append("A reply is being written.")
     if with_downloads and any(j["state"] in ("queued", "downloading") for j in downloads.manager.list()):
         out.append("A model is downloading (it picks up where it stopped next time).")

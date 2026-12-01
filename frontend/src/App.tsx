@@ -5,7 +5,7 @@ import { SwapBanner } from "./components/SwapBanner";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
 import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
 import { SearchDialog } from "./components/SearchDialog";
-import { IconBox, IconCog, IconFolder, IconHelp, IconImage, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
+import { IconBox, IconCode, IconCog, IconFolder, IconHelp, IconImage, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconUsers, IconVideo, IconWand, IconX, Logo } from "./components/icons";
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
@@ -15,6 +15,7 @@ import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
 import { SetupsPage } from "./pages/Setups";
 import { TrainingPage } from "./pages/Training";
+import { CodePage } from "./pages/Code";
 import { recApi } from "./recommend";
 import { Glyph } from "./components/glyphs";
 import { HelpPage, TutorialModal, seen } from "./tutorials";
@@ -156,6 +157,7 @@ export function App() {
     { key: "image", label: "Images", icon: <IconImage /> },
     { key: "video", label: "Video", icon: <IconVideo /> },
     { key: "training", label: "LoRA training", icon: <IconSpark /> },
+    { key: "code", label: "Code", icon: <IconCode /> },
   ];
   const projOf = (c: Conversation) => projects.find((p) => p.id === c.project_id);
 
@@ -173,6 +175,7 @@ export function App() {
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
     case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
+    case "code": body = <CodePage key={route.id || "all"} id={route.id} go={go} />; break;
     default:
       body = route.id
         ? <ChatPage key={route.id} convId={route.id} sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} go={go} />
