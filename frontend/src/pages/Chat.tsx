@@ -1,5 +1,5 @@
 import { StylesDialog, useStyles } from "../components/Styles";
-import { deleteChatsWithUndo, toast } from "../components/Toast";
+import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
@@ -338,6 +338,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orphan, convId]);
+  // v0.29.0: leaving while it's still writing: the reply carries on, and a note says when it's ready.
+  const leaving = useRef({ live: false, title: "", incog: false });
+  leaving.current = { live: live !== null, title: conv?.title || "", incog: !!conv?.settings?.incognito };
+  useEffect(() => () => {
+    if (leaving.current.live && !leaving.current.incog) { abortRef.current?.(); watchReply(convId, leaving.current.title); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convId]);
   const stopReply = () => { api.stopChat(convId).catch(() => {}).finally(() => abortRef.current?.()); };
 
   // While thinking, update the "Thinking… 12s" counter.
@@ -894,7 +901,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         <ArtifactPanel versions={artList} index={art.index ?? artList.length - 1} streaming={streaming}
           onIndex={(i) => setArt({ id: art.id, index: i >= artList.length - 1 ? null : i })}
           onClose={() => { setArt(null); if (streaming) artClosed.current = true; }}
-          onSend={sendText} onHelp={() => setTut(true)} />
+          onSend={sendText} onHelp={() => setTut(true)} appId={convId} />
       )}
       </div>
     </>

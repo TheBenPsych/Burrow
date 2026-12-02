@@ -32,7 +32,7 @@ few buttons on screen at once. One release per step:
 | v0.26.0 | Quick-open hotkey: a key press anywhere in Windows pops up a small Burrow chat box | Done |
 | v0.27.0 | Model teamwork: a tiny helper model on the processor (chat titles, search wording, research plans) and a model menu with Smart / Fast / Writer roles that can swap by themselves | Done |
 | v0.28.0 | Search by meaning (a tiny model on the processor) for past chats, big project knowledge and memories; the AI looks through past chats when you ask about them; runs code in the locked sandbox to work out answers; makes real Word / Excel / PowerPoint / PDF files | Done |
-| v0.29.0 | Smart mini-apps (pages that use the AI and remember things), replies that never cut off, replies that keep going in the background with a "done" note, Burrow in its own app window | Planned |
+| v0.29.0 | Smart mini-apps (artifacts that use the AI and remember things), answers that never cut off, replies that finish in the background with a "ready" note, Burrow installed as an app in its own window | Done |
 | v0.30.0 | Import your ChatGPT or Claude history, prompt library | Planned |
 
 Search (Ctrl+K) looks inside every message and, since v0.22.0, opens the chat at the message that matched. The Images

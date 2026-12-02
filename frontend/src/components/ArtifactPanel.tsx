@@ -1,3 +1,5 @@
+import { req } from "../api";
+
 import { toast } from "./Toast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TYPE_LABEL, Version, fileName } from "../artifacts";
@@ -13,9 +15,18 @@ import { Markdown } from "./Markdown";
 const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; " +
   "img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
 const SANDBOX = "allow-scripts allow-modals allow-forms";
-const BRIDGE = "<script>(function(){var last=0;window.burrow={send:function(t){var now=Date.now();if(now-last<800)return;last=now;" +
+// v0.29.0: burrow.ask and burrow.store (smart apps) go through the chat page too, which answers by message id.
+const BRIDGE = "<script>(function(){var last=0,n=0,wait={};" +
+  "window.addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.burrow!=='reply')return;" +
+  "var w=wait[d.id];if(!w)return;delete wait[d.id];if(d.error)w[1](new Error(d.error));else w[0](d.value);});" +
+  "function call(k,a){return new Promise(function(ok,bad){var id=++n;wait[id]=[ok,bad];parent.postMessage({burrow:k,id:id,args:a},'*');" +
+  "setTimeout(function(){if(wait[id]){delete wait[id];bad(new Error('Burrow did not answer in time'));}},180000);});}" +
+  "window.burrow={send:function(t){var now=Date.now();if(now-last<800)return;last=now;" +
   "var ua=navigator.userActivation;parent.postMessage({burrow:'send',text:String(t).slice(0,4000)," +
-  "active:ua?ua.isActive:true},'*');}};})();</script>";
+  "active:ua?ua.isActive:true},'*');}," +
+  "ask:function(p,o){return call('ask',{prompt:String(p).slice(0,8000),system:o&&o.system?String(o.system).slice(0,2000):''});}," +
+  "store:{get:function(k){return call('get',{key:String(k)});},set:function(k,v){return call('set',{key:String(k),value:v===undefined?null:v});}," +
+  "remove:function(k){return call('set',{key:String(k),value:null});},all:function(){return call('all',{});}}};})();</script>";
 
 export function frameDoc(content: string, kind: "html" | "svg"): string {
   const head = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">` +
@@ -63,22 +74,54 @@ async function renderMermaid(code: string): Promise<string> {
   return svg;
 }
 
-export function SandboxFrame({ doc, title, onSend }: { doc: string; title: string; onSend?: (t: string) => void }) {
+type AppStore = Record<string, unknown>;
+const stores = new Map<string, Promise<AppStore>>();
+const storeOf = (app: string) => {
+  if (!stores.has(app)) stores.set(app, req<AppStore>("GET", `/api/miniapp/store/${encodeURIComponent(app)}`).catch(() => ({})));
+  return stores.get(app)!;
+};
+
+/** What a smart app asked for (v0.29.0). `app` names its memory; without one (previews elsewhere) it can't ask. */
+async function answer(app: string | undefined, kind: string, args: Record<string, unknown>): Promise<unknown> {
+  if (!app) throw new Error("This only works when the app is open next to its chat.");
+  if (kind === "ask") {
+    const r = await req<{ text: string }>("POST", "/api/miniapp/ask", { app, prompt: String(args.prompt || ""), system: String(args.system || "") });
+    return r.text;
+  }
+  const s = await storeOf(app);
+  if (kind === "get") return s[String(args.key)] ?? null;
+  if (kind === "all") return { ...s };
+  if (kind === "set") {
+    const key = String(args.key);
+    await req("PUT", `/api/miniapp/store/${encodeURIComponent(app)}`, { key, value: args.value ?? null });
+    if (args.value === null || args.value === undefined) delete s[key]; else s[key] = args.value;
+    return true;
+  }
+  throw new Error("Unknown request");
+}
+
+export function SandboxFrame({ doc, title, onSend, app }: { doc: string; title: string; onSend?: (t: string) => void; app?: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (!ref.current || e.source !== ref.current.contentWindow) return;
-      const d = e.data as { burrow?: string; text?: string; active?: boolean };
+      const d = e.data as { burrow?: string; text?: string; active?: boolean; id?: number; args?: Record<string, unknown> };
       if (d?.burrow === "send" && typeof d.text === "string" && d.text.trim() && d.active !== false) onSend?.(d.text.trim());
+      else if (d && typeof d.id === "number" && (d.burrow === "ask" || d.burrow === "get" || d.burrow === "set" || d.burrow === "all")) {
+        const win = ref.current.contentWindow;
+        answer(app, d.burrow, d.args || {})
+          .then((value) => win?.postMessage({ burrow: "reply", id: d.id, value }, "*"))
+          .catch((err) => win?.postMessage({ burrow: "reply", id: d.id, error: String((err as Error).message || err) }, "*"));
+      }
     };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
-  }, [onSend]);
+  }, [onSend, app]);
   return <iframe ref={ref} className="art-frame" title={title} sandbox={SANDBOX} srcDoc={doc} />;
 }
 
-export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHelp, streaming }: {
-  versions: Version[]; index: number; onIndex: (i: number) => void; onClose: () => void;
+export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHelp, streaming, appId }: {
+  versions: Version[]; index: number; onIndex: (i: number) => void; onClose: () => void; appId?: string;
   onSend?: (t: string) => void; onHelp: () => void; streaming: boolean;
 }) {
   const v = versions[Math.min(index, versions.length - 1)];
@@ -160,7 +203,7 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
           <div className="art-doc"><div className="notice warn">This diagram has a mistake, so it can't be drawn. Ask the AI to fix
             it, or look at the Code tab.<br /><span className="faint small">{svg.err}</span></div></div>
         ) : doc ? (
-          <SandboxFrame key={v.msgId + v.n} doc={doc} title={v.title} onSend={streaming ? undefined : onSend} />
+          <SandboxFrame key={v.msgId + v.n} doc={doc} title={v.title} onSend={streaming ? undefined : onSend} app={appId ? `${appId}:${v.id}`.slice(0, 140) : undefined} />
         ) : (
           <div className="empty"><span className="spinner" /></div>
         )}

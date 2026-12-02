@@ -217,8 +217,10 @@ def test_cut_off_reply_can_continue(client):
     model = next(m for m in client.get("/api/models").json() if m["repo"] == "someone/Test-GGUF")
     client.post(f"/api/models/{model['id']}/load", json={"ctx": 4096})
     conv = client.post("/api/conversations", json={}).json()
+    client.put("/api/settings", json={"auto_continue": False})
     client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"generation": {"max_tokens": 3}}})
     events = sse(client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "tell me a story"}))
+    client.put("/api/settings", json={"auto_continue": True})
     assert events[-1]["type"] == "done" and events[-1]["truncated"] is True
     msg = events[-1]["message"]
     assert msg["truncated"] == 1 and msg["content"].startswith("You said:")
@@ -232,6 +234,15 @@ def test_cut_off_reply_can_continue(client):
     assert done["message"]["truncated"] == 0
     msgs = client.get(f"/api/conversations/{conv['id']}").json()["messages"]
     assert [m["role"] for m in msgs] == ["user", "assistant"]
+
+    # v0.29.0: with "never cut off" on (the default), a long answer keeps going by itself
+    conv = client.post("/api/conversations", json={}).json()
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"generation": {"max_tokens": 8}}})
+    events = sse(client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "explain it"}))
+    done = events[-1]
+    assert any(e["type"] == "step" and e["id"] == "more" for e in events)
+    assert done["truncated"] is False and done["message"]["content"].startswith("You said:")
+    assert done["message"]["content"].rstrip().endswith("how the story ends.")
     client.post("/api/models/unload")
 
 

@@ -2,7 +2,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { ShortcutsDialog } from "./components/Shortcuts";
-import { Toasts, isHidden, onHiddenChange } from "./components/Toast";
+import { Toasts, isHidden, onHiddenChange, setOpenChat } from "./components/Toast";
 import { ChatsPage } from "./pages/Chats";
 import { ArtifactsPage } from "./pages/Artifacts";
 import { SwapBanner } from "./components/SwapBanner";
@@ -154,6 +154,7 @@ export function App() {
     if (narrow()) setCollapsed(true);
   };
   const openConv = (id: string) => go("chat", id);
+  setOpenChat(openConv);
   const newChatWith = async (characterId?: string) => {
     const c = await api.createConversation(characterId);
     refreshConvs();
