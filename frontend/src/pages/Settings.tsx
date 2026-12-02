@@ -1,3 +1,4 @@
+import { ProfileCard } from "../components/Styles";
 import { toast } from "../components/Toast";
 import { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AboutYouCards } from "../components/AboutYou";
@@ -182,6 +183,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           </div>
           </Item>
           <Item k="chat"><AboutYouCards /></Item>
+          <Item k="chat"><ProfileCard /></Item>
           <Item k="chat">
           <div className="card">
             <h2>Creativity</h2>
