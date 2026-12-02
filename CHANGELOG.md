@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.22.0] – 2026-12-02 · Incognito, styles and your profile
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Incognito chats**: click the little ghost at the top right of the home screen. The chat isn't in your chat list,
+  search or the Artifacts page, uses no memories, and is deleted when you leave it (or when Burrow restarts).
+- **Reply styles**: in the **+** menu, pick **Normal**, **Concise**, **Explanatory** or **Formal**, or make your own by
+  describing it or pasting a piece of writing whose voice you like. Pick a default for new chats.
+- **Your profile** (Settings → Chat): what you do and how you like answers, shared with every chat.
+- **Search jumps to the message**: opening a search result scrolls to the message that matched and lights it up.
+
+### Changes
+- None in this version.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- None in this version.
+
 ## [0.21.0] – 2026-12-02 · Small comforts
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

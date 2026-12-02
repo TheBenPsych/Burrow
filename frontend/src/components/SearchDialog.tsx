@@ -7,6 +7,11 @@ import { Glyph } from "./glyphs";
 export function SearchDialog({ projects, onClose, onOpen }: {
   projects: Project[]; onClose: () => void; onOpen: (conversationId: string) => void;
 }) {
+  // v0.22.0: open the chat at the message that matched.
+  const pick = (h: SearchHit) => {
+    if (h.message_id) { try { sessionStorage.setItem("burrow.jumpTo", JSON.stringify({ cid: h.conversation_id, mid: h.message_id })); } catch { /* private */ } }
+    onOpen(h.conversation_id);
+  };
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [sel, setSel] = useState(0);
@@ -21,7 +26,7 @@ export function SearchDialog({ projects, onClose, onOpen }: {
     if (e.key === "Escape") onClose();
     else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, (hits?.length || 1) - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
-    else if (e.key === "Enter" && hits?.[sel]) onOpen(hits[sel].conversation_id);
+    else if (e.key === "Enter" && hits?.[sel]) pick(hits[sel]);
   };
   const mark = (text: string) => {
     const w = q.trim().split(/\s+/)[0];
@@ -39,7 +44,7 @@ export function SearchDialog({ projects, onClose, onOpen }: {
           {hits?.map((h, i) => {
             const p = projects.find((x) => x.id === h.project_id);
             return (
-              <button key={h.conversation_id} className={"hit" + (i === sel ? " on" : "")} onMouseEnter={() => setSel(i)} onClick={() => onOpen(h.conversation_id)}>
+              <button key={h.conversation_id} className={"hit" + (i === sel ? " on" : "")} onMouseEnter={() => setSel(i)} onClick={() => pick(h)}>
                 <div className="row" style={{ justifyContent: "space-between" }}>
                   <strong className="hit-title">{p && <Glyph v={p.icon} fallback="folder" />}{mark(h.title)}</strong><span className="faint small">{fmtAgo(h.updated_at)}</span></div>
                 {h.snippet && <div className="snip">{mark(h.snippet)}</div>}

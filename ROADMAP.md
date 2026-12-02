@@ -25,7 +25,7 @@ few buttons on screen at once. One release per step:
 | v0.19.0 | Book-style serif replies by default, code blocks with a label and Copy, clean tables, Copy/Retry always under the last reply, Thought process pill, version arrows, web sources as chips, Ask about selected text, Retry with another model, breathing logo while writing, jump to newest | ✅ Done (still to come: a "Searched the web" row kept under the reply, word-by-word fade-in) |
 | v0.20.0 | Artifacts panel header (Code/Preview, versions, copy, download, full screen), Artifacts gallery page, projects as a card grid, project page with chats left and knowledge right, knowledge fill bar, starred projects | Done |
 | v0.21.0 | Calmer Settings, Ctrl+/ shortcut list, "Copied" / "Deleted (Undo)" pop-ups, loading shapes on Artifacts and Projects, "this chat is getting long" note, phone layout pass | Done |
-| v0.22.0 | Incognito chats (never saved), reply styles (Normal, Short, Explain, Formal, your own), Claude-style profile in About you | Planned |
+| v0.22.0 | Incognito chats (never saved), reply styles (Normal, Concise, Explanatory, Formal, your own), Claude-style profile, search jumps to the matching message | Done |
 | v0.23.0 | Research mode: the AI searches the web many times and writes a full report with numbered sources | Planned |
 | v0.24.0 | Skills: saved instructions (like "how I like stories written") the AI picks up by itself when they fit | Planned |
 | v0.25.0 | Connectors: let Burrow's AI use tools such as your files or calendar through the same MCP system Claude uses (each one off until you turn it on) | Planned |
@@ -36,7 +36,8 @@ few buttons on screen at once. One release per step:
 | v0.29.0 | Smart mini-apps (pages that use the AI and remember things), replies that never cut off, replies that keep going in the background with a "done" note, Burrow in its own app window | Planned |
 | v0.30.0 | Import your ChatGPT or Claude history, prompt library | Planned |
 
-Search across all chats already exists (Ctrl+K). v0.22.0 makes it search inside every message and jump to the spot, and calms the Images and Models pages.
+Search (Ctrl+K) looks inside every message and, since v0.22.0, opens the chat at the message that matched. The Images
+and Models pages were checked in v0.22.0 and already follow the calm look, so they were left as they are.
 Voice mode was left out on purpose (Ben, 2026-12-02).
 
 ## Ideas from other local AI apps (from v0.11.0)

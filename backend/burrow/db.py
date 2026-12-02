@@ -301,13 +301,18 @@ def _conv(r: sqlite3.Row | None) -> dict[str, Any] | None:
     return d
 
 
-def list_conversations(project_id: str | None = None) -> list[dict[str, Any]]:
+_NOT_INCOGNITO = "COALESCE(json_extract(settings, '$.incognito'), 0) = 0"
+
+
+def list_conversations(project_id: str | None = None, include_incognito: bool = False) -> list[dict[str, Any]]:
+    """Newest first. Incognito chats (v0.22.0) are left out unless asked for."""
+    hide = "" if include_incognito else f" AND {_NOT_INCOGNITO}"
     with tx() as conn:
         if project_id:
-            rows = conn.execute("SELECT * FROM conversations WHERE project_id = ? ORDER BY updated_at DESC",
+            rows = conn.execute(f"SELECT * FROM conversations WHERE project_id = ?{hide} ORDER BY updated_at DESC",
                                 (project_id,)).fetchall()
         else:
-            rows = conn.execute("SELECT * FROM conversations ORDER BY updated_at DESC").fetchall()
+            rows = conn.execute(f"SELECT * FROM conversations WHERE 1=1{hide} ORDER BY updated_at DESC").fetchall()
         return [_conv(r) for r in rows]  # type: ignore[misc]
 
 
@@ -644,13 +649,15 @@ def search(q: str, limit: int = 40) -> list[dict[str, Any]]:
         conds = " AND ".join("LOWER(m.content) LIKE ? ESCAPE '\\'" for _ in words)
         args = [f"%{_esc(w)}%" for w in words]
         for r in conn.execute(
-            f"SELECT m.conversation_id, m.content, m.created_at FROM messages m WHERE {conds}"
+            f"SELECT m.id, m.conversation_id, m.content, m.created_at FROM messages m JOIN conversations c ON c.id = m.conversation_id"
+            f" WHERE {conds} AND COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0"
             " ORDER BY m.created_at DESC LIMIT 400", args):
             cid = r["conversation_id"]
             if cid not in out:
-                out[cid] = {"conversation_id": cid, "snippet": _snippet(r["content"], words[0]), "at": r["created_at"]}
+                out[cid] = {"conversation_id": cid, "snippet": _snippet(r["content"], words[0]), "at": r["created_at"],
+                            "message_id": r["id"]}
         tconds = " AND ".join("LOWER(title) LIKE ? ESCAPE '\\'" for _ in words)
-        for r in conn.execute(f"SELECT id, updated_at FROM conversations WHERE {tconds}", args):
+        for r in conn.execute(f"SELECT id, updated_at FROM conversations WHERE {tconds} AND {_NOT_INCOGNITO}", args):
             out.setdefault(r["id"], {"conversation_id": r["id"], "snippet": "", "at": r["updated_at"]})
         res = []
         for hit in sorted(out.values(), key=lambda h: -h["at"])[:limit]:
@@ -814,5 +821,6 @@ def artifact_messages(limit: int = 2000) -> list[dict[str, Any]]:
         "SELECT m.id, m.conversation_id, m.content, m.created_at, c.title AS chat_title, c.project_id FROM messages m "
         "JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'assistant' AND (m.content LIKE '%<artifact%' "
         "OR m.content LIKE '%```html%' OR m.content LIKE '%```svg%' OR m.content LIKE '%```mermaid%' OR m.content LIKE '%<svg%') "
+        "AND COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0 "
         "ORDER BY m.created_at DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]

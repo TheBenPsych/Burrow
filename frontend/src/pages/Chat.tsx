@@ -1,3 +1,4 @@
+import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast } from "../components/Toast";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
@@ -15,7 +16,7 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost } from "../components/icons";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
 import { RenameInput } from "../components/Sidebar";
@@ -34,6 +35,8 @@ type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: nu
 export const pendingFirst = new Map<string, string>();
 /** The Artifacts page asks the chat to open one artifact: { cid, id } in sessionStorage. */
 export const OPEN_ART_KEY = "burrow.openArtifact";
+/** v0.22.0: opened from search: scroll to the message that matched and light it up for a moment. */
+export const JUMP_KEY = "burrow.jumpTo";
 
 const PICTURES_NOTE = "Pictures is on: the AI can draw scenes right in the chat, by itself at big moments or whenever you " +
   "ask (\"show me…\", \"draw…\"). Pictures are made after the reply is written. Characters with a saved look keep their look.";
@@ -82,6 +85,10 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [webMode, setWebMode] = useState<Tri>("auto");
   const [thinkMode, setThinkMode] = useState<Tri>("auto");
   const [idea, setIdea] = useState<string | null>(null);
+  const [incog, setIncog] = useState(false);
+  const [styleId, setStyleId] = useState<string | null>(null);  // null = the default style
+  const [stylesOpen, setStylesOpen] = useState(false);
+  const styles = useStyles();
   const [name, setName] = useState("");
   const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
@@ -100,17 +107,18 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
     try {
       const crew = group && group.length >= 2 ? group : null;
       if (group && !crew) { setError("Pick at least two characters for a group scene."); return; }
-      let c = await api.createConversation(crew ? crew[0] : pick);
+      let c = await api.createConversation(crew ? crew[0] : pick, null, incog);
       if (crew) c = await api.setGroup(c.id, crew);
       let settings: Record<string, unknown> = { ...c.settings };
       settings = withMode(settings, "web", webMode);
       settings = withMode(settings, "think", thinkMode);
+      if (styleId) settings.style = styleId;
       if (picInfo?.model && (picsMode !== "auto" || !picInfo.on)) {
         settings.pictures = picsMode !== "off"; settings.pictures_auto = picsMode !== "on";
       }
       if (JSON.stringify(settings) !== JSON.stringify(c.settings)) c = { ...c, ...(await api.patchConversation(c.id, { settings })) };
       pendingFirst.set(c.id, t);
-      onConvsChanged();
+      if (!incog) onConvsChanged();
       onOpen(c.id);
     } catch (e) { setError((e as Error).message); }
   };
@@ -118,10 +126,16 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const who = group ? (group.length ? `Group: ${groupNames}` : "Group: pick two or more") : chosen ? chosen.name : "Blank chat";
   return (
     <>
-      <div className="topbar"><h1 /></div>
-      <div className="home">
+      <div className="topbar"><h1 />
+        <button className={"icon-btn incog-btn" + (incog ? " on" : "")} aria-pressed={incog} onClick={() => setIncog(!incog)}
+          title={incog ? "Leave incognito" : "Incognito chat: not saved, not in search, no memories"}><IconGhost /></button></div>
+      {stylesOpen && <StylesDialog onClose={() => setStylesOpen(false)} />}
+      <div className={"home" + (incog ? " incog" : "")}>
         <div className="home-inner">
-          <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting()}{name ? `, ${name}` : ""}</div>
+          {incog
+            ? <div className="home-hello incog-hello"><IconGhost className="ico" />You're incognito
+              <small>This chat won't be saved, won't show up in search, and uses no memories. It's deleted when you leave it.</small></div>
+            : <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting()}{name ? `, ${name}` : ""}</div>}
           <Composer big value={text} onChange={setText} onSend={start} autoFocus
             right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
             left={<>
@@ -135,7 +149,8 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                     names: { auto: "Auto", on: "When asked", off: "Off" }, chip: { on: "Pictures when asked", off: "No pictures" },
                     hint: "Auto: drawn at big moments or when you ask.",
                     disabled: picInfo && !picInfo.model ? "No picture model yet. Get one in More → Models." : undefined },
-                ]} after={[]} />
+                ]} after={[]}
+                style={styles ? { value: styleId || styles.default, styles: styles.styles, onChange: setStyleId, onManage: () => setStylesOpen(true) } : undefined} />
               {chars.length > 0 && <Dropdown up className="who-dd" btnClass={"who-btn" + (pick || group ? " on" : "")} title="Who you're talking to"
                 trigger={<>{chosen && !group ? <Glyph v={chosen.avatar} label={chosen.name} /> : group ? <IconUsers className="ico" /> : <GlyphSvg name="sparkles" />}
                   <span className="who-name">{who}</span><IconChevronDown className="ico" /></>}>
@@ -183,6 +198,19 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   onConvsChanged: () => void; go: (page: string, id?: string) => void;
 }) {
   const [conv, setConv] = useState<Conversation | null>(null);
+  const styles = useStyles();
+  const [stylesOpen, setStylesOpen] = useState(false);
+  const incog = !!conv?.settings?.incognito;
+  // v0.22.0: an incognito chat is deleted when you leave it (and when Burrow restarts).
+  const incogRef = useRef(false);
+  incogRef.current = incog;
+  useEffect(() => () => { if (incogRef.current) api.deleteConversation(convId).catch(() => {}); }, [convId]);
+  useEffect(() => {
+    if (!incog) return;
+    const bye = () => navigator.sendBeacon?.(`/api/conversations/${convId}/delete`);
+    window.addEventListener("pagehide", bye);
+    return () => window.removeEventListener("pagehide", bye);
+  }, [incog, convId]);
   const [chars, setChars] = useState<Character[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [ctxInfo, setCtxInfo] = useState<ContextInfo | null>(null);
@@ -253,7 +281,21 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       const want = JSON.parse(sessionStorage.getItem(OPEN_ART_KEY) || "null");
       if (want?.cid === convId) { sessionStorage.removeItem(OPEN_ART_KEY); setArt({ id: want.id, index: null }); }
     } catch { /* nothing to open */ }
-    api.conversation(convId).then(setConv).catch((e) => setError(e.message));
+    let jump: string | null = null;
+    try {
+      const want = JSON.parse(sessionStorage.getItem(JUMP_KEY) || "null");
+      if (want?.cid === convId && want.mid) { sessionStorage.removeItem(JUMP_KEY); jump = want.mid; }
+    } catch { /* nothing to find */ }
+    api.conversation(convId).then((c) => {
+      setConv(c);
+      if (jump) setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(jump!)}"]`);
+        if (!el) return;
+        el.scrollIntoView({ block: "center" });
+        el.classList.add("found");
+        setTimeout(() => el.classList.remove("found"), 2600);
+      }, 350);
+    }).catch((e) => setError(e.message));
     refreshCtx();
     setPics(null); setPicNote(false);
     api.chatPictures(convId).then(setPics).catch(() => {});
@@ -507,6 +549,12 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (key === "think") setThinkNote(t === "on");
     refreshCtx();
   };
+  const setStyle = async (id: string) => {
+    if (!conv) return;
+    const settings = { ...conv.settings, style: id };
+    const c = await api.patchConversation(conv.id, { settings });
+    setConv({ ...conv, ...c, messages: conv.messages });
+  };
   const setPicturesMode = async (t: Tri) => {
     if (!conv || !pics) return;
     const settings = { ...conv.settings, pictures: t !== "off", pictures_auto: t !== "on" };
@@ -589,7 +637,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     <>
       {lettering && <Lettering imageId={lettering.image_ids[0]} chatPicture={lettering.id} onClose={() => setLettering(null)}
         onSaved={() => { setLettering(null); refreshPics(); }} />}
-      <div className="topbar chat-top">
+      {stylesOpen && <StylesDialog onClose={() => setStylesOpen(false)} />}
+      <div className={"topbar chat-top" + (incog ? " incog" : "")}>
+        {incog && <span className="incog-tag" title="This chat isn't saved: it's not in your chat list or search, uses no memories, and is deleted when you leave it."><IconGhost className="ico" />Incognito</span>}
         <h1 title={conv.title}>
           {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button><span className="crumb-sep">/</span></>}
           {renaming
@@ -808,7 +858,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                     on: directorOpen || !!directorNote(conv).trim(), onClick: () => setDirectorOpen(!directorOpen) },
                   { key: "line", icon: lineBusy ? <span className="spinner" /> : <IconWand />, label: "Write my line",
                     hint: "The AI writes your next message in your voice", disabled: lineBusy || streaming, onClick: writeMyLine }] : []),
-                ]} />
+                ]}
+                style={styles ? { value: String(conv.settings.style || styles.default), styles: styles.styles, onChange: setStyle,
+                  onManage: () => setStylesOpen(true) } : undefined} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
               <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
             </>} />
@@ -851,7 +903,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
   const [copied, setCopied] = useState(false);
   const copy = () => navigator.clipboard?.writeText(m.content).then(() => { setCopied(true); toast("Copied"); setTimeout(() => setCopied(false), 1600); }).catch(() => {});
   return (
-    <div className={"msg " + m.role + (last ? " last" : "")}>
+    <div className={"msg " + m.role + (last ? " last" : "")} data-mid={m.id}>
       {!isUser && avatar && <div className="av"><Glyph v={avatar} label={name} /></div>}
       <div className="bubble" style={editing ? { flex: 1, maxWidth: "100%" } : undefined}>
         {!isUser && name && <div className="who">{name}</div>}

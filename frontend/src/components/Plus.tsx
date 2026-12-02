@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Dropdown, MenuLine } from "./Menu";
-import { IconPlus, IconX } from "./icons";
+import { ReplyStyle } from "../api";
+import { IconEdit as IconPen, IconPlus, IconX } from "./icons";
 
 // v0.18.0: one "+" menu in the message box, like Claude. Modes are automatic by default (the AI decides per
 // message); each can be forced on or off here. Only modes you forced show as small chips next to the "+".
@@ -23,7 +24,11 @@ export function withMode(settings: Record<string, unknown>, key: string, t: Tri)
   return s;
 }
 
-export function PlusMenu({ actions, modes, after }: { actions: ActionRow[]; modes: ModeRow[]; after?: ActionRow[] }) {
+/** v0.22.0: reply styles (Normal, Concise, Explanatory, Formal and your own). */
+export type StylePick = { value: string; styles: ReplyStyle[]; onChange: (id: string) => void; onManage: () => void };
+
+export function PlusMenu({ actions, modes, after, style }: { actions: ActionRow[]; modes: ModeRow[]; after?: ActionRow[]; style?: StylePick }) {
+  const styleNow = style?.styles.find((s) => s.id === style.value);
   const forced = modes.filter((m) => m.value !== "auto" && !m.disabled);
   const active = (after || []).filter((a) => a.on);
   return (
@@ -46,6 +51,14 @@ export function PlusMenu({ actions, modes, after }: { actions: ActionRow[]; mode
               </span>}
             </div>
           ))}
+          {style && style.styles.length > 0 && <><MenuLine />
+            <div className="plus-head">Style <small>How replies are written</small></div>
+            <div className="style-list" role="radiogroup" aria-label="Reply style">
+              {style.styles.map((s) => <button key={s.id} role="radio" aria-checked={style.value === s.id}
+                className={"style-opt" + (style.value === s.id ? " on" : "")} title={s.blurb || s.text}
+                onClick={() => style.onChange(s.id)}>{s.name}</button>)}
+              <button className="style-opt add" onClick={() => { close(); style.onManage(); }}>Your styles…</button>
+            </div></>}
           {after && after.length > 0 && <><MenuLine />
             {after.map((a) => <button key={a.key} className={"mi" + (a.on ? " picked" : "")} disabled={a.disabled} onClick={() => { close(); a.onClick(); }}>
               <span className="mi-ico">{a.icon}</span><span className="mi-txt">{a.label}{a.hint && <small>{a.hint}</small>}</span></button>)}</>}
@@ -56,6 +69,8 @@ export function PlusMenu({ actions, modes, after }: { actions: ActionRow[]; mode
           title={`${m.label}: ${m.names?.[m.value] ?? (m.value === "on" ? "always" : "off")} in this chat. Click to go back to Auto.`}>
           {m.icon}{m.chip?.[m.value] ?? (m.value === "on" ? m.label : `No ${m.label.toLowerCase()}`)}<IconX className="ico x" /></button>
       ))}
+      {style && styleNow && styleNow.id !== "normal" && <button className="mode-chip on" onClick={() => style.onChange("normal")}
+        title={`Style: ${styleNow.name}. Click to go back to Normal.`}><IconPen />{styleNow.name}<IconX className="ico x" /></button>}
       {active.map((a) => <button key={a.key} className="mode-chip on" onClick={a.onClick} title={a.hint}>{a.icon}{a.label}</button>)}
     </div>
   );

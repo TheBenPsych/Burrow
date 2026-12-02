@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, compare, modes, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, coder, compare, modes, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -36,6 +36,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     scan_image_models()
     swapper.start_watchdog()
     backup.cleanup_tmp()
+    styles.clear_incognito()  # v0.22.0: incognito chats never outlive a restart
     reapply = asyncio.create_task(phone.on_start())
     secure = asyncio.create_task(tls.on_start())  # the https address for phones (only while phone access is on)
     night = asyncio.create_task(autoupdate.night_watch())  # does nothing unless automatic installs are on
@@ -70,6 +71,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(cards.router)
+app.include_router(styles.router)
 app.include_router(coder.router)
 app.include_router(autoupdate.router)
 app.include_router(you.router)
@@ -517,6 +519,7 @@ def delete_note(pid: str, nid: str) -> dict[str, bool]:
 
 class ConversationIn(BaseModel):
     title: str | None = None
+    incognito: bool = False
     character_id: str | None = None
     system_prompt: str | None = None
     project_id: str | None = None
@@ -571,6 +574,8 @@ def create_conversation(c: ConversationIn) -> dict[str, Any]:
                                   (character or {}).get("greeting", ""), project["id"] if project else None)
     if project:
         db.touch_project(project["id"])
+    if c.incognito:  # v0.22.0: not listed, not searched, no memories, deleted when you leave it
+        conv = db.update_conversation(conv["id"], {"settings": {**(conv.get("settings") or {}), "incognito": True}}) or conv
     return {**conv, "messages": db.list_messages(conv["id"])}
 
 

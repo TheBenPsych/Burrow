@@ -58,6 +58,8 @@ def persona_for(conv: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def memory_on(conv: dict[str, Any]) -> bool:
+    if (conv.get("settings") or {}).get("incognito"):
+        return False  # incognito chats never use or add memories
     v = (conv.get("settings") or {}).get("memory")
     if isinstance(v, bool):
         return v

@@ -437,3 +437,30 @@ details.think { border: 0 !important; padding: 0 !important; background: none !i
   .settings-page .settings-nav .search { display: none; }
   .settings-page .settings-nav button { white-space: nowrap; flex: none; }
 }
+
+/* ---------- v0.22.0: styles, incognito ---------- */
+.style-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 10px 8px; }
+.style-opt { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 4px 11px;
+  font: inherit; font-size: 13px; cursor: pointer; }
+.style-opt:hover { color: var(--text); border-color: var(--line-strong); }
+.style-opt.on { background: var(--accent-soft); border-color: var(--accent-line, var(--accent)); color: var(--text); }
+.style-opt.add { border-style: dashed; }
+.style-rows { display: flex; flex-direction: column; }
+.style-row { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.style-row:last-child { border-bottom: 0; }
+.style-row .grow { display: flex; flex-direction: column; min-width: 0; }
+.style-row small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home .topbar, .topbar:has(.incog-btn) { justify-content: space-between; }
+.incog-btn { margin-left: auto; color: var(--muted); }
+.incog-btn.on { color: var(--text); background: var(--panel-2); }
+.incog-btn svg { width: 20px; height: 20px; }
+.incog-hello { flex-direction: column; gap: 10px; text-align: center; }
+.incog-hello .ico { width: 40px; height: 40px; color: var(--muted); }
+.incog-hello small { font-family: var(--font, inherit); font-size: 15px; color: var(--muted); max-width: 520px; line-height: 1.5; }
+.home.incog .composer-box { border-style: dashed; }
+.incog-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); border: 1px dashed var(--line-strong);
+  border-radius: 999px; padding: 3px 10px 3px 8px; flex: none; }
+.incog-tag .ico { width: 15px; height: 15px; }
+.msg.found { animation: found 2.6s ease-out; border-radius: 14px; }
+@keyframes found { 0%, 40% { background: var(--accent-soft); box-shadow: 0 0 0 8px var(--accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }
+@media (prefers-reduced-motion: reduce) { .msg.found { animation: none; outline: 2px solid var(--accent); } }
