@@ -50,6 +50,7 @@ def _env(tmp_path_factory):
     os.environ["BURROW_COMFY_PYTHON"] = sys.executable
     os.environ["BURROW_COMFY_PORT"] = "18188"
     os.environ["BURROW_WEB_AUTO"] = "0"  # automatic web search off by default in tests (no network)
+    os.environ["BURROW_NICE_TITLES"] = "0"  # no extra title request after replies (tests read the last request)
     os.environ["BURROW_FACE_FINDER"] = "off"  # no downloads in tests
     os.environ["BURROW_POSE_FINDER"] = "off"
     os.environ["BURROW_TAGGER_AUTO"] = "off"

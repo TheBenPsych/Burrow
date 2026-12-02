@@ -6,6 +6,7 @@ import asyncio
 import base64
 import binascii
 import json
+import os
 import re
 import shutil
 import threading
@@ -20,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, compare, connectors, modes, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, coder, compare, connectors, helper, modes, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -62,6 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await video.manager.shutdown()
     await images.manager.shutdown()
     await comfy.manager.shutdown()
+    await helper.helper.stop()
     await llm.manager.shutdown()
     await downloads.manager.shutdown()
     db.close()
@@ -75,6 +77,7 @@ app.include_router(styles.router)
 app.include_router(skills.router)
 app.include_router(connectors.router)
 app.include_router(quickopen.router)
+app.include_router(helper.router)
 app.include_router(coder.router)
 app.include_router(autoupdate.router)
 app.include_router(you.router)
@@ -1160,6 +1163,42 @@ async def _job_switch(conv: dict[str, Any], text: str, history: list[dict[str, A
     status.update(llm.manager.status())
 
 
+async def _better_title(cid: str, stand_in: str, first: str) -> None:
+    """v0.27.0: a short, Claude-like chat title written by the helper model (or the main one), after the first reply."""
+    try:
+        t = await helper.nice_title(first, llm.manager.chat_stream)
+    except Exception:  # noqa: BLE001 - the stand-in title stays
+        return
+    c = db.get_conversation(cid)
+    if t and c and c["title"] == stand_in:
+        db.update_conversation(cid, {"title": t})
+
+
+async def _role_switch(conv: dict[str, Any], status: dict[str, Any]) -> AsyncIterator[str]:
+    """v0.27.0 roles: with "switch by itself" on, stories use the Writer and other chats use Smart."""
+    want = helper.wanted_model(_is_story(conv))
+    if not want or jobswitch.switch.active or status.get("model_id") == want or status.get("state") not in ("ready", "idle"):
+        return
+    m = db.get_model(want)
+    if not m:
+        return
+    role = "Writer" if _is_story(conv) else "Smart"
+    yield _sse({"type": "step", "id": "role", "text": f"Switching to {m['name']} (your {role} model)", "state": "active"})
+    swapper.say(f"Switching to {m['name']}, your {role} model…")
+    back = db.get_setting("last_model") or {}
+    ctx = int(status.get("ctx") or back.get("ctx") or db.get_setting("default_ctx", 8192))
+    try:
+        await _load_for_job(m["id"], ctx, None)
+        yield _sse({"type": "step", "id": "role", "text": f"Using {m['name']} (your {role} model)", "state": "done"})
+    except llm.LoadError as e:
+        yield _sse({"type": "step", "id": "role", "text": f"Couldn't switch to {m['name']}: {e}", "state": "error"})
+        if llm.manager.status()["state"] != "ready" and back.get("model_id"):
+            await swapper.load_chat(back["model_id"], int(back.get("ctx") or ctx), back.get("gpu_layers"), False)
+    finally:
+        swapper.done()
+    status.update(llm.manager.status())
+
+
 @app.post("/api/jobswitch/back")
 async def job_switch_back() -> dict[str, Any]:
     """The "Switch back now" button."""
@@ -1218,6 +1257,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     history = db.list_messages(cid)
     user_msg = None
     cont_msg = None
+    auto_title: tuple[str, str] | None = None  # (stand-in title, first message): a better title is written after the reply
     members = ctxm.group_members(conv)
     wanted = body.speaker
     if body.cont:
@@ -1246,6 +1286,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         if is_default_title and sum(1 for m in history if m["role"] == "user") == 1:
             first = body.content.strip().splitlines()[0][:48] if body.content.strip() else atts[0]["name"][:48]
             db.update_conversation(cid, {"title": first})
+            if body.content.strip():
+                auto_title = (first, body.content.strip())
     if conv.get("project_id"):
         db.touch_project(conv["project_id"])
 
@@ -1295,6 +1337,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield _sse({"type": "speaker", "id": speaker["id"], "name": speaker["name"], "avatar": speaker["avatar"]})
             async for ev in _job_switch(conv, user_msg["content"] if user_msg else "", history, status):
                 yield ev
+            if not needs_swap:
+                async for ev in _role_switch(conv, status):
+                    yield ev
             if needs_swap and llm.manager.status()["state"] != "ready":
                 name = (db.get_model((swapper.swapped_out or {}).get("model_id") or "") or {}).get("name", "")
                 yield step("swap", f"Swapping back to your chat model {name}".strip())
@@ -1333,7 +1378,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 else:
                     found = ""
                     room = max(6000, int((ctx - ctxm.reply_reserve(max_tokens, ctx)) * 0.55) * 3)
-                    async for kind, sid, text_, state in websearch.deep_research(ask_text, llm.manager.chat_stream, room):
+                    async for kind, sid, text_, state in websearch.deep_research(ask_text, helper.quick(llm.manager.chat_stream), room):
                         if kind == "step":
                             yield step(sid, text_, state)
                         else:
@@ -1343,7 +1388,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 web = "off"
             if web != "off":
                 found = ""
-                async for kind, sid, text_, state in websearch.research(ask_text, recent, llm.manager.chat_stream,
+                async for kind, sid, text_, state in websearch.research(ask_text, recent, helper.quick(llm.manager.chat_stream),
                                                                         auto=web == "maybe"):
                     if kind == "step":
                         yield step(sid, text_, state)
@@ -1445,6 +1490,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 if pics:
                     yield _sse({"type": "pictures", "items": pics})
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
+            if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
+                    and not (conv.get("settings") or {}).get("incognito"):
+                asyncio.create_task(_better_title(cid, *auto_title))
         except llm.LoadError as e:
             save()
             yield _sse({"type": "error", "detail": str(e)})
