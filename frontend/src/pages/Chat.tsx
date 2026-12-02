@@ -14,8 +14,10 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPin, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo } from "../components/icons";
-import { Modal } from "../components/Modal";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight } from "../components/icons";
+import { ConfirmDialog, Modal } from "../components/Modal";
+import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
+import { RenameInput } from "../components/Sidebar";
 import { Lettering } from "../components/Lettering";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { Markdown } from "../components/Markdown";
@@ -149,6 +151,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [live, setLive] = useState<Live>(null);
   const [error, setError] = useState("");
   const [drawer, setDrawer] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [contId, setContId] = useState<string | null>(null);
   const [thinkNote, setThinkNote] = useState(false);
@@ -521,26 +526,46 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     <>
       {lettering && <Lettering imageId={lettering.image_ids[0]} chatPicture={lettering.id} onClose={() => setLettering(null)}
         onSaved={() => { setLettering(null); refreshPics(); }} />}
-      <div className="topbar">
+      <div className="topbar chat-top">
         <h1 title={conv.title}>
           {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button><span className="crumb-sep">/</span></>}
-          {character && <span className="title-glyph"><Glyph v={character.avatar} label={character.name} /></span>}{conv.title}
+          {renaming
+            ? <RenameInput className="rename title-rename" value={conv.title} onDone={async (t) => {
+                setRenaming(false);
+                if (t && t !== conv.title) { const c = await api.patchConversation(conv.id, { title: t }); setConv({ ...conv, title: c.title }); onConvsChanged(); }
+              }} />
+            : <Dropdown className="title-dd" btnClass="title-btn" title="Chat options" onOpenChange={(o) => { if (!o) setExporting(false); }} trigger={<>
+                {character && <span className="title-glyph"><Glyph v={character.avatar} label={character.name} /></span>}
+                <span className="title-t">{conv.title}</span>{conv.pinned && <IconStar className="ico star" />}<IconChevronDown className="ico chev" /></>}>
+              {(close) => exporting
+                ? <ExportOptions kind="conversations" id={conv.id} onPick={() => { setExporting(false); close(); }}
+                    onWrite={async () => { close(); setExporting(false); const m = await api.newManuscript({ from_chat: conv.id }); go("write", m.id); }} />
+                : <>
+                  <MenuItem icon={<IconStar />} onClick={() => { close(); togglePin(); }}>{conv.pinned ? "Unstar" : "Star"}</MenuItem>
+                  <MenuItem icon={<IconEdit />} onClick={() => { close(); setRenaming(true); }}>Rename</MenuItem>
+                  <MenuItem icon={<IconSliders />} onClick={() => { close(); setDrawer(!drawer); }}>{drawer ? "Hide chat settings" : "Chat settings"}</MenuItem>
+                  <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
+                  {conv.project_id && <>
+                    <MenuLine />
+                    <MenuItem icon={<IconBook />} disabled={chapterBusy || streaming} onClick={() => { close(); nextChapter(); }}
+                      hint="Write a recap into the project's notes and start the next chapter">Next chapter</MenuItem>
+                    <MenuItem icon={<IconNote />} onClick={() => { close(); setFactsOpen(true); }} hint="Add new facts from this chat to the project's notes">Story notes</MenuItem>
+                  </>}
+                  <MenuLine />
+                  <MenuItem icon={<IconDownload />} onClick={() => setExporting(true)} right={<IconChevronRight className="ico" />}>Export or open in Write</MenuItem>
+                  {words > 0 && <div className="mi-note">{words.toLocaleString()} words written by the AI</div>}
+                  <MenuLine />
+                  <MenuItem icon={<IconTrash />} danger onClick={() => { close(); setDeleting(true); }}>Delete</MenuItem>
+                </>}
+            </Dropdown>}
         </h1>
-        {words > 0 && <span className="faint small words" title="Words written by the AI in this chat">{words.toLocaleString()} words</span>}
-        <button className={"icon-btn pin" + (conv.pinned ? " on" : "")} onClick={togglePin} title={conv.pinned ? "Unpin" : "Pin to the top of the sidebar"}
-          aria-pressed={!!conv.pinned}><IconPin /></button>
-        <ExportMenu cid={conv.id} go={go} />
-        {conv.project_id && <button className="btn ghost" onClick={nextChapter} disabled={chapterBusy || streaming}
-          title="Write a recap of this chapter into the project's notes and start the next chapter">
-          {chapterBusy ? <><span className="spinner" /> Writing recap…</> : <><IconBook /> Next chapter</>}</button>}
-        {conv.project_id && <button className="btn ghost" onClick={() => setFactsOpen(true)} title="Find new facts in this chat and add them to the project's notes">
-          <IconNote /> Story notes</button>}
-        <button className="btn ghost" onClick={() => setRememberOpen(true)} title="Pick things from this chat for the AI to remember about you in every chat">
-          <IconHeart /> Remember</button>
-        <button className={"icon-btn" + (drawer ? " on" : "")} onClick={() => setDrawer(!drawer)} title="Chat settings" aria-label="Chat settings">
-          <IconSliders /></button>
+        {chapterBusy && <span className="faint small"><span className="spinner" /> Writing recap…</span>}
+        {drawer && <button className="btn small ghost" onClick={() => setDrawer(false)}>Close settings</button>}
         {picker}
       </div>
+      {deleting && <ConfirmDialog title="Delete chat?" yes="Delete" danger onNo={() => setDeleting(false)} onYes={async () => {
+        setDeleting(false); await api.deleteConversation(conv.id); onConvsChanged(); go("chat");
+      }}>"{conv.title}" and all its messages will be deleted. This can't be undone.</ConfirmDialog>}
       {rememberOpen && <RememberDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => { setRememberOpen(false); refreshCtx(); }} />}
       {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
         onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
@@ -886,24 +911,6 @@ function VersionNav({ list, onSwitch }: { list: VersionInfo[]; onSwitch: (vid: s
       <span>{pos + 1} / {list.length}</span>
       <button className="icon-btn" disabled={pos >= list.length - 1} onClick={() => onSwitch(list[pos + 1].id)} aria-label="Next version">›</button>
     </span>
-  );
-}
-
-function ExportMenu({ cid, go }: { cid: string; go: (page: string, id?: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener("mousedown", off);
-    return () => window.removeEventListener("mousedown", off);
-  }, [open]);
-  return (
-    <div className="menu-wrap" ref={ref}>
-      <button className="icon-btn" title="Export / download this chat" aria-label="Export" onClick={() => setOpen(!open)}><IconDownload /></button>
-      {open && <ExportOptions kind="conversations" id={cid} onPick={() => setOpen(false)}
-        onWrite={async () => { setOpen(false); const m = await api.newManuscript({ from_chat: cid }); go("write", m.id); }} />}
-    </div>
   );
 }
 

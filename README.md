@@ -50,7 +50,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
 - 📚 **Lore book, chapters and group scenes**: notes that only reach the AI when their keywords come up, numbered
   chapters with automatic recaps, and chats with several characters taking turns.
-- ❓ **Built-in guides**: a welcome tour, first-time tips, and a Help page (the **?** at the bottom left).
+- ❓ **Built-in guides**: a welcome tour, first-time tips, and a Help page (click your name at the bottom left → **Help and guides**).
 - 🪄 **Recommended setups**: tell Burrow what you want to do (all-rounder, stories, anime, realistic pictures, coding)
   and it installs the best models for your graphics card in one click, standard or uncensored. The list is kept up to
   date on GitHub as new models come out.
@@ -64,7 +64,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.
   Write in plain words and Burrow turns it into a prompt your image model understands. Pictures in the queue show
   the time left.
-- 📊 **Memory bar**: VRAM and RAM always on screen, with a **Free memory now** button for when you want to game.
+- 📊 **Memory line**: what is loaded and how full memory is, always at the bottom of the sidebar. Click it for VRAM and RAM details and a **Free memory now** button for when you want to game.
   Downloads can be paused and resumed, and a speed test shows how fast each chat model writes on your PC.
 - 🧹 **Space used and clean up**: see how much room Burrow takes in total and on what, clear safe leftovers (old
   copies of Burrow, Docker's build files, unfinished downloads) in one click, and pick your own things to delete one
@@ -127,7 +127,7 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 4. Your browser opens **http://localhost:7700**. That's Burrow. Bookmark it.
 
 ### Step 4: Get your first models (the easy way)
-1. In Burrow, click **Recommended setups** in the left sidebar.
+1. In Burrow, click **More** → **Recommended setups** in the left sidebar.
 2. Choose **Standard** or **Uncensored** at the top.
 3. Find **All-rounder** (or **Story writing & roleplay** for stories with pictures) and click **Install this setup**.
 4. Wait for the downloads on the **Models** page to say **✓ Installed**, then go to **Chat**, click **Load**, and start typing.
@@ -157,9 +157,9 @@ Burrow's **Settings → Civitai API key**.
 | To… | Do this |
 | --- | --- |
 | Start Burrow | Double-click **Start Burrow.bat** |
-| Stop Burrow and free your GPU | Click **Shut down** at the bottom left (or double-click **Stop Burrow.bat**). Your chats and models are kept. |
+| Stop Burrow and free your GPU | Click your name at the bottom left → **Shut down** (or double-click **Stop Burrow.bat**). Your chats and models are kept. |
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
-| Give a game your whole PC | Press **Free memory now** under the memory bar at the bottom of the sidebar |
+| Give a game your whole PC | Click the memory line at the bottom of the sidebar → **Free memory now** |
 | Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
 | Find any setting | Settings → type in the **Search settings** box (top left) |
 | See what changed in each update | Settings → Updates and help → **See every change** |

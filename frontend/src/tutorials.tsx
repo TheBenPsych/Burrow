@@ -15,12 +15,12 @@ export const TUTORIALS: Tutorial[] = [
   {
     id: "welcome", icon: "logo", title: "Welcome to Burrow", about: "A two-minute tour of everything.", steps: [
       { icon: "logo", title: "Everything stays on your PC", text: "Burrow runs AI models on your own graphics card. Nothing you write or make is sent anywhere." },
-      { icon: "box", title: "1. Get a chat model", text: "Open \"Recommended setups\" in the sidebar and press Install on the All-rounder. It picks models that fit your graphics card." },
+      { icon: "box", title: "1. Get a chat model", text: "Open \"More\" → \"Recommended setups\" in the sidebar and press Install on the All-rounder. It picks models that fit your graphics card." },
       { icon: "chat", title: "2. Start chatting", text: "Press \"New chat\", pick the model from the menu at the top right, and type. Pick a character under the box to chat with them." },
       { icon: "palette", title: "3. Make characters", text: "Open Characters and press \"New character\". Type one sentence like \"a grumpy elf blacksmith\" and press \"Write it for me\"." },
       { icon: "image", title: "4. Make pictures", text: "Open Images, pick an image model, describe the picture and press Make. Burrow swaps the chat model out by itself so your PC never freezes." },
       { icon: "folder", title: "5. Keep stories together", text: "A project is a story world: shared instructions, a cast of characters, and notes every chat in it can see." },
-      { icon: "help", title: "Help is always here", text: "Press the ? button at the bottom of the sidebar to replay this tour or any other guide." },
+      { icon: "help", title: "Help is always here", text: "Click your name at the bottom of the sidebar → Help and guides to replay this tour or any other guide." },
     ],
   },
   {
@@ -83,7 +83,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "folder", title: "Make a project", text: "Open Projects and press \"New project\". Give it a name and instructions like \"Dark fantasy, slow burn\"." },
       { icon: "users", title: "Add the cast", text: "Add characters to the project. Every chat inside it knows who they are and how they look." },
       { icon: "note", title: "Notes", text: "Notes hold places, rules and facts. Switch one off to hide it from the AI without deleting it." },
-      { icon: "books", title: "Chats are chapters", text: "Each chat in a project is a chapter. In a chat, press \"Next chapter\": Burrow writes a recap into the notes and opens the next chapter." },
+      { icon: "books", title: "Chats are chapters", text: "Each chat in a project is a chapter. In a chat, click the chat's name at the top → \"Next chapter\": Burrow writes a recap into the notes and opens the next chapter." },
       { icon: "key", title: "Lore book", text: "Give a note keywords (like \"Vell, harbor\") and it's only sent to the AI when one of them comes up. Great for big worlds." },
     ],
   },
@@ -114,7 +114,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "refresh", title: "Change it, flip between versions", text: "Say what to change, like \"make the header blue\". The AI writes a new version and keeps the old ones. The ‹ › arrows at the top of the panel flip between them. Copy, Download and Open in tab are next to them." },
       { icon: "pointer", title: "Pick with one click", text: "Sometimes the AI offers choices as buttons under its reply. Click one and it's sent for you. Idea pages in the panel can have their own Pick this buttons that work the same way. \"Something else…\" lets you type your own." },
       { icon: "refresh", title: "The right model for the job", text: "If the recommended Coding model is installed, Burrow can switch to it for building jobs and put your usual model back afterwards, with a banner while it swaps. Turn it on or off in Settings → Artifacts and building." },
-      { icon: "lock", title: "Safe by design", text: "Pages run in a sealed box: no internet, and no way to touch your chats, files or the rest of Burrow. If you don't want any of this in a chat, turn it off in that chat's settings (the sliders button)." },
+      { icon: "lock", title: "Safe by design", text: "Pages run in a sealed box: no internet, and no way to touch your chats, files or the rest of Burrow. If you don't want any of this in a chat, turn it off in that chat's settings (click the chat's name at the top → Chat settings)." },
     ],
   },
   {
@@ -128,8 +128,8 @@ export const TUTORIALS: Tutorial[] = [
   },
   {
     id: "memory", icon: "chart", title: "Memory and speed", about: "The memory bar, Free memory now, speed tests and favourites.", page: "models", steps: [
-      { icon: "chart", title: "The memory bar", text: "The box at the bottom of the sidebar shows your graphics card memory (VRAM) and normal memory (RAM). The coloured part is Burrow, grey is other apps." },
-      { icon: "broom", title: "Free memory now", text: "Want to play a game? Press \"Free memory now\". Burrow unloads the chat model and the image engine so the game gets your whole PC. Load the model again when you're back." },
+      { icon: "chart", title: "The memory bar", text: "The small line above your name at the bottom of the sidebar shows what is loaded and how full memory is. Click it to see your graphics card memory (VRAM) and normal memory (RAM). The coloured part is Burrow, grey is other apps." },
+      { icon: "broom", title: "Free memory now", text: "Want to play a game? Click the memory line at the bottom of the sidebar, then \"Free memory now\". Burrow unloads the chat model and the image engine so the game gets your whole PC. Load the model again when you're back." },
       { icon: "timer", title: "Speed test", text: "In Models → My chat models, load a model and press \"Speed test\". It shows how many tokens (about ¾ of a word each) it writes per second. 8 or more is comfortable to read along." },
       { icon: "star", title: "Favourites", text: "Press the star next to a model to put it at the top of every model menu." },
       { icon: "bolt", title: "Faster replies", text: "Settings → Chat → Faster replies lets the AI guess a few words ahead and check them in one go. The reply is exactly the same, only quicker. It's on unless you turn it off." },
@@ -195,7 +195,7 @@ export const TUTORIALS: Tutorial[] = [
     id: "privacy", icon: "key", title: "Backup, PIN and phone", about: "Keep your stories safe and private, and use Burrow from your phone.", page: "settings", steps: [
       { icon: "save", title: "Back up", text: "Settings → Backup and restore → Download backup. You get one .zip file with your chats, characters, projects, settings and pictures. Copy it to a USB stick or another drive now and then." },
       { icon: "restore", title: "Restore", text: "Same place: Choose a backup file, then Yes, restore it. Your installed models, PIN and phone setting stay as they are." },
-      { icon: "lock", title: "PIN lock", text: "Settings → Privacy → Set a PIN. Anyone who opens Burrow needs it. The lock button at the bottom of the sidebar locks it straight away." },
+      { icon: "lock", title: "PIN lock", text: "Settings → Privacy → Set a PIN. Anyone who opens Burrow needs it. Click your name at the bottom of the sidebar → Lock Burrow to lock it straight away." },
       { icon: "hidden", title: "Blur pictures", text: "Settings → Privacy → Blur pictures. Pictures stay blurry until you point at them or open them." },
       { icon: "phone", title: "Use from your phone", text: "Set a PIN, then Settings → Use from your phone. Burrow restarts once, then shows the address to type into your phone's browser." },
       { icon: "lifebuoy", title: "Forgot your PIN?", text: "Click Start, type PowerShell, press Enter, then type: docker exec burrow python -m burrow.lock --reset and press Enter. Then double-click Stop Burrow and Start Burrow. The PIN is gone and phone access is off." },

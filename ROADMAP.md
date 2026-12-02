@@ -14,6 +14,26 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Feel like the Claude app (from v0.17.0)
+On 2026-12-02 Ben asked for Burrow's look and feel to come as close as possible to the Claude app: calm, spacious,
+few buttons on screen at once. One release per step:
+
+| Release | What changes | Status |
+| --- | --- | --- |
+| v0.17.0 | Calm sidebar (main links + More), Starred, "..." menu on chats, Chats page, your name + menu at the bottom, memory as one line, chat name is a menu | ✅ Done |
+| v0.18.0 | One "+" menu in the message box, model picker next to Send, bigger greeting with your name, idea buttons, long pastes become a chip, drop files anywhere, model menu with plain descriptions | Next |
+| v0.19.0 | Book-style serif replies by default, code blocks with a label and Copy, clean tables, Copy/Retry under the last reply, Edit your message, "Thought for 12s", version arrows, web sources as chips, Ask about selected text, Retry with another model, animated logo while writing | Planned |
+| v0.20.0 | Artifacts panel header (Code/Preview, versions, copy, download, full screen), Artifacts gallery page, projects as a card grid, project page with chats left and knowledge right, knowledge fill bar, starred projects | Planned |
+| v0.21.0 | Calmer Settings, Ctrl+/ shortcut list, "Copied" / "Deleted (Undo)" pop-ups, loading shapes instead of spinners, "this chat is getting long" note, phone layout pass, calmer Images and Models pages | Planned |
+| v0.22.0 | Incognito chats (never saved), reply styles (Normal, Short, Explain, Formal, your own), Claude-style profile in About you | Planned |
+| v0.23.0 | Research mode: the AI searches the web many times and writes a full report with numbered sources | Planned |
+| v0.24.0 | Skills: saved instructions (like "how I like stories written") the AI picks up by itself when they fit | Planned |
+| v0.25.0 | Connectors: let Burrow's AI use tools such as your files or calendar through the same MCP system Claude uses (each one off until you turn it on) | Planned |
+| v0.26.0 | Quick-open hotkey: a key press anywhere in Windows pops up a small Burrow chat box | Planned |
+
+Search across all chats already exists (Ctrl+K). v0.21.0 makes it search inside every message and jump to the spot.
+Voice mode was left out on purpose (Ben, 2026-12-02).
+
 ## Ideas from other local AI apps (from v0.11.0)
 On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan and SillyTavern. Ben asked for all of it:
 

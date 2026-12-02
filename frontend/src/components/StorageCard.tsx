@@ -50,7 +50,7 @@ export function StorageCard() {
           least {info ? fmtBytes(info.locations.reduce((a, l) => a + l.used_bytes, 0) + 30 * 1024 ** 3) : "50 GB"} free (your Burrow
           files plus about 30 GB for Burrow itself).</li>
         <li>On that drive, make a new empty folder, for example <code>D:\Docker</code> (right-click in the drive → <b>New</b> → <b>Folder</b>).</li>
-        <li>In Burrow, click the <b>Shut down</b> button (bottom left) and wait for the goodbye screen.</li>
+        <li>In Burrow, click your name at the bottom left, then <b>Shut down</b>, and wait for the goodbye screen.</li>
         <li>Open <b>Docker Desktop</b> (whale icon near the clock), click the <b>gear icon</b> (Settings) at the top right.</li>
         <li>Click <b>Resources</b>, then <b>Advanced</b>.</li>
         <li>Under <b>Disk image location</b>, click <b>Browse</b>, pick the folder from step 2, then click <b>Apply &amp; restart</b>{" "}
