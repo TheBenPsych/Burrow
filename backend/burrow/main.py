@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, compare, modes, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, coder, compare, connectors, modes, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -73,6 +73,7 @@ app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan,
 app.include_router(cards.router)
 app.include_router(styles.router)
 app.include_router(skills.router)
+app.include_router(connectors.router)
 app.include_router(coder.router)
 app.include_router(autoupdate.router)
 app.include_router(you.router)
@@ -1354,6 +1355,13 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 names = ", ".join(s["name"] for s in used_skills)
                 yield step("skills", f"Using {'skills' if len(used_skills) > 1 else 'skill'}: {names}", "done")
                 system = (system + "\n\n" if system else "") + skills.block(used_skills)
+            conns = connectors.enabled_for(conv) if ask_text and not cont_msg and not _is_story(conv) else []
+            if conns:  # v0.25.0: the AI may use tools from your connectors (MCP servers) first
+                async for kind, sid, text_, state in connectors.gather(ask_text, recent, conns, llm.manager.complete_tools):
+                    if kind == "step":
+                        yield step(sid, text_, state)
+                    else:
+                        system = (system + "\n\n" if system else "") + text_
             see = False
             if any(a.get("kind") == "image" for m in recent[-12:] for a in attachments.of(m)):
                 async for ev in _picture_reader():
