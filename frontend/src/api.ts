@@ -594,7 +594,7 @@ export type ChatEvent =
   | { type: "error"; detail: string };
 
 /** Stream a chat reply. Call the returned abort() to stop early. */
-export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[] },
+export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean },
   onEvent: (e: ChatEvent) => void): { done: Promise<void>; abort: () => void } {
   return streamPost(`/api/conversations/${cid}/chat`, body, onEvent as (e: { type: string; detail?: string }) => void);
 }

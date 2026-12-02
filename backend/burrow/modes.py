@@ -70,6 +70,11 @@ def might_need_web(text: str, story: bool) -> bool:
     return bool(_WEB_WORDS.search(t)) or (bool(_FACT_QUESTION.search(t)) and t.endswith("?") and len(t) < 400)
 
 
+def online_allowed() -> bool:
+    """Research mode and Web "Always" still respect Settings → Privacy → Going online: Off."""
+    return db.get_setting("online_checks", "updates") != "off"
+
+
 def web_auto_allowed() -> bool:
     """Settings → Privacy: "Let the AI search the web by itself when a question needs it" (on by default).
     Turning off "Going online" (online_checks = off) also stops it."""

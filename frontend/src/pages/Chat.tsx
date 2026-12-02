@@ -16,7 +16,7 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch } from "../components/icons";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
 import { RenameInput } from "../components/Sidebar";
@@ -33,6 +33,8 @@ type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: nu
 
 /** A first message typed on the home screen or a project page, sent as soon as the new chat opens. */
 export const pendingFirst = new Map<string, string>();
+/** v0.23.0: chats started from home with Research on. */
+export const pendingResearch = new Set<string>();
 /** The Artifacts page asks the chat to open one artifact: { cid, id } in sessionStorage. */
 export const OPEN_ART_KEY = "burrow.openArtifact";
 /** v0.22.0: opened from search: scroll to the message that matched and light it up for a moment. */
@@ -43,6 +45,9 @@ const PICTURES_NOTE = "Pictures is on: the AI can draw scenes right in the chat,
 
 const THINK_NOTE = "Think first is on: the AI plans before it writes. Replies start slower (often 20 to 60 seconds) and the " +
   "thinking counts toward the reply length, so long stories may need Continue. Plots and logic stay more careful.";
+
+const RESEARCH_ROW = (on: boolean, onClick: () => void) => ({ key: "research", icon: <IconSearch />, label: "Research", on, onClick,
+  hint: on ? "On: each message gets a full report with sources (a few minutes)" : "Many searches and pages, then a report with sources" });
 
 function greeting() {
   const h = new Date().getHours();
@@ -86,6 +91,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [thinkMode, setThinkMode] = useState<Tri>("auto");
   const [idea, setIdea] = useState<string | null>(null);
   const [incog, setIncog] = useState(false);
+  const [researchOn, setResearchOn] = useState(false);
   const [styleId, setStyleId] = useState<string | null>(null);  // null = the default style
   const [stylesOpen, setStylesOpen] = useState(false);
   const styles = useStyles();
@@ -118,6 +124,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
       }
       if (JSON.stringify(settings) !== JSON.stringify(c.settings)) c = { ...c, ...(await api.patchConversation(c.id, { settings })) };
       pendingFirst.set(c.id, t);
+      if (researchOn) pendingResearch.add(c.id);
       if (!incog) onConvsChanged();
       onOpen(c.id);
     } catch (e) { setError((e as Error).message); }
@@ -149,7 +156,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                     names: { auto: "Auto", on: "When asked", off: "Off" }, chip: { on: "Pictures when asked", off: "No pictures" },
                     hint: "Auto: drawn at big moments or when you ask.",
                     disabled: picInfo && !picInfo.model ? "No picture model yet. Get one in More → Models." : undefined },
-                ]} after={[]}
+                ]} after={[RESEARCH_ROW(researchOn, () => setResearchOn(!researchOn))]}
                 style={styles ? { value: styleId || styles.default, styles: styles.styles, onChange: setStyleId, onManage: () => setStylesOpen(true) } : undefined} />
               {chars.length > 0 && <Dropdown up className="who-dd" btnClass={"who-btn" + (pick || group ? " on" : "")} title="Who you're talking to"
                 trigger={<>{chosen && !group ? <Glyph v={chosen.avatar} label={chosen.name} /> : group ? <IconUsers className="ico" /> : <GlyphSvg name="sparkles" />}
@@ -200,6 +207,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [conv, setConv] = useState<Conversation | null>(null);
   const styles = useStyles();
   const [stylesOpen, setStylesOpen] = useState(false);
+  const [research, setResearch] = useState(() => pendingResearch.has(convId));
   const incog = !!conv?.settings?.incognito;
   // v0.22.0: an incognito chat is deleted when you leave it (and when Burrow restarts).
   const incogRef = useRef(false);
@@ -365,7 +373,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     }
   };
 
-  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[] }, continuing?: string, c = conv) => {
+  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean }, continuing?: string, c = conv) => {
     if (!c) return;
     setContId(continuing ?? null);
     setError("");
@@ -407,7 +415,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   useEffect(() => {
     if (!conv || conv.id !== convId) return;
     const first = pendingFirst.get(conv.id);
-    if (first) { pendingFirst.delete(conv.id); run({ content: first }, undefined, conv); }
+    if (first) { pendingFirst.delete(conv.id); run({ content: first, research: pendingResearch.delete(conv.id) || undefined }, undefined, conv); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv?.id, convId]);
 
@@ -429,7 +437,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     setText("");
     setAtts([]);
-    run({ content: t, speaker: nextSpeaker || null, attachments: ready_atts.map((a) => a.id) });
+    run({ content: t, speaker: nextSpeaker || null, attachments: ready_atts.map((a) => a.id), research: research || undefined });
   };
 
   const sendText = useCallback((t: string) => {
@@ -852,6 +860,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                     onChange: setPicturesMode },
                 ]}
                 after={[
+                  RESEARCH_ROW(research, () => setResearch(!research)),
                   { key: "group", icon: <IconUsers />, label: groupIds(conv).length ? `Group scene (${groupIds(conv).length})` : "Group scene",
                     hint: "More characters taking turns", on: groupOpen || groupIds(conv).length > 0, onClick: () => setGroupOpen(!groupOpen) },
                   ...(storyChat ? [{ key: "director", icon: <IconClapper />, label: "Director's note", hint: "Tell the AI where the story goes next",

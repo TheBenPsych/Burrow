@@ -700,6 +700,7 @@ class ChatIn(BaseModel):
     cont: bool = False  # True: keep writing the last reply where it stopped
     speaker: str | None = None  # group scenes: which character answers (None = Burrow picks)
     nudge: bool = False  # group scenes: the next character talks without a new message from you
+    research: bool = False  # v0.23.0 Research mode: many searches and pages, then a report with sources
     attachments: list[str] = Field(default_factory=list, max_length=20)  # uploaded pictures / files to send with it
 
 
@@ -1299,6 +1300,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield step("swap", "Chat model is back", "done")
             ctx = status["ctx"] or swap_ctx or 4096
             max_tokens = int(gen.get("max_tokens") or 1024)
+            if body.research:  # a report needs room: up to a quarter of the memory, at least the usual length
+                max_tokens = max(max_tokens, min(3000, ctx // 4))
             done, recent, valid = ctxm.split_history(conv, history)
             if not valid:  # the summary's last message is gone: start the summary again
                 db.set_summary(cid, "", "")
@@ -1321,6 +1324,20 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             ask_text = user_msg["content"] if user_msg else (
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
             web = modes.web_now(conv, ask_text, _is_story(conv)) if ask_text and not cont_msg else "off"
+            if body.research and ask_text and not cont_msg:
+                if not modes.online_allowed():
+                    yield step("research", "Research needs the web, and going online is off in Settings → Privacy.", "error")
+                else:
+                    found = ""
+                    room = max(6000, int((ctx - ctxm.reply_reserve(max_tokens, ctx)) * 0.55) * 3)
+                    async for kind, sid, text_, state in websearch.deep_research(ask_text, llm.manager.chat_stream, room):
+                        if kind == "step":
+                            yield step(sid, text_, state)
+                        else:
+                            found = text_
+                    if found:
+                        system = (system + "\n\n" if system else "") + found
+                web = "off"
             if web != "off":
                 found = ""
                 async for kind, sid, text_, state in websearch.research(ask_text, recent, llm.manager.chat_stream,

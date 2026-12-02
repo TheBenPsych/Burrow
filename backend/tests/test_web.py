@@ -214,3 +214,53 @@ def test_research_skips_video_pages_and_says_results_win(monkeypatch):
     assert any("“Latest Minecraft version”" in x[2] for x in out if x[0] == "step")
     block = out[-1][2]
     assert "results win" in block and "Today's date is" in block and "youtube" in block  # snippet kept, page not opened
+
+
+def test_deep_research_plans_fills_gaps_and_reads_many(monkeypatch):
+    """v0.23.0 Research mode: several planned searches, a gap check, more pages, a report block with numbers."""
+    from burrow import websearch
+    searched, opened = [], []
+
+    async def search(q, n=6):
+        searched.append(q)
+        return [{"title": f"{q} {i}", "url": f"https://site{len(searched)}-{i}.org/", "snippet": "s"} for i in range(3)]
+
+    async def read(url, limit=12000):
+        opened.append(url)
+        return {"url": url, "title": "", "text": "page " * 10}
+
+    calls = []
+
+    async def stream(msgs, params):
+        calls.append(msgs[0]["content"])
+        text = "a\nb\nc\nd" if "planning" in msgs[0]["content"] else "e"
+        yield {"type": "content", "text": text}
+
+    monkeypatch.setattr(websearch, "search", search)
+    monkeypatch.setattr(websearch, "read", read)
+
+    async def go():
+        return [x async for x in websearch.deep_research("How do solar panels work?", stream, room_chars=30000)]
+    out = asyncio.run(go())
+    assert searched == ["a", "b", "c", "d", "e"] and len(calls) == 2
+    assert 3 <= len(opened) <= 8
+    kind, _, block, _ = out[-1]
+    assert kind == "found" and "RESEARCH RESULTS" in block and "[1]" in block and "5 searches" in block
+
+
+def test_research_flag_on_chat(client, fake_web, monkeypatch):
+    from burrow import config, db, main
+    from conftest import write_gguf
+    write_gguf(config.LLM_DIR / "someone__Web-GGUF" / "web-Q4_K_M.gguf")
+    main.scan_local_models()
+    m = next(x for x in db.list_models() if x["repo"] == "someone/Web-GGUF")
+    assert client.post(f"/api/models/{m['id']}/load", json={"ctx": 8192}).json()["state"] == "ready"
+    conv = client.post("/api/conversations", json={}).json()
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "compare heat pumps", "research": True})
+    assert "Planning the research" in r.text and fake_web["search"] and fake_web["read"]
+    client.put("/api/settings", json={"online_checks": "off"})
+    fake_web["search"].clear()
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "compare heat pumps", "research": True})
+    assert "going online is off" in r.text and not fake_web["search"]
+    client.put("/api/settings", json={"online_checks": "updates"})
+    client.post("/api/models/unload")

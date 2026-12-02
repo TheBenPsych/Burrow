@@ -409,3 +409,119 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
              "keeping its SAME number from below (never renumber them 1, 2, 3), like: [3] Title - link\n\n"
              + "\n\n".join(lines))
     yield ("found", "", block, "")
+
+
+# ---------- Research mode (v0.23.0) ----------
+# Like Claude's Research: plan several searches from different angles, read many pages, look for gaps and search
+# once more, then write a structured report with numbered citations. Slower (a few minutes) but much more thorough.
+
+PLAN_PROMPT = """Today's date is {today}. You are planning web research to answer the user's question thoroughly.
+Write 4 short, different web search queries that together cover the question from different angles (facts, recent
+news, expert explanations, comparisons, official sources). One per line, nothing else. Don't put a year in a query
+unless the user named it."""
+
+GAP_PROMPT = """Today's date is {today}. You are doing web research for the question below. Here is what was found so
+far (titles and snippets). What important part of the question is still not covered? Reply with up to 2 new, short
+web search queries, one per line, and nothing else. If everything important is covered, reply with exactly: NONE"""
+
+REPORT_RULES = ("RESEARCH RESULTS. Today's date is {today}. You researched the user's question on the web just now "
+                "({n_q} searches, {n_p} pages read). Write a clear research report from these sources:\n"
+                "- Start with a short summary (2 to 4 sentences) that answers the question directly.\n"
+                "- Then sections with ## headings for the main points, in plain words.\n"
+                "- Where sources disagree or are unsure, say so.\n"
+                "- Your own training knowledge is out of date: for anything current, the sources win.\n"
+                "- Cite sources like [3] right after the facts they support, using the numbers below.\n"
+                "- End with a Sources list of only the sources you cited, each keeping its SAME number "
+                "(never renumber them), like: [3] Title - link\n\n")
+
+
+async def _ask(stream: Any, system: str, user: str, max_tokens: int = 120) -> str:
+    got: list[str] = []
+    async for ev in stream([{"role": "system", "content": system}, {"role": "user", "content": user}],
+                           {"think": False, "max_tokens": max_tokens, "temperature": 0.3}):
+        if ev["type"] == "content":
+            got.append(ev["text"])
+    return "".join(got)
+
+
+def _lines(text: str, most: int) -> list[str]:
+    out = []
+    for line in text.strip().splitlines():
+        q = re.sub(r"^\s*(?:[-*\d.)]+\s*)?(?:query\s*\d*\s*:\s*)?", "", line, flags=re.I).strip().strip('"').strip()
+        if q and not q.upper().startswith("NONE"):
+            out.append(q[:200])
+    return out[:most]
+
+
+async def deep_research(question: str, stream: Any, room_chars: int = 24000):
+    """Yields ("step", id, text, state) and finally ("found", "", block, "") like research(). room_chars: how much
+    page text fits in the model's memory next to the chat and the report."""
+    yield ("step", "plan", "Planning the research", "active")
+    try:
+        queries = _lines(await _ask(stream, PLAN_PROMPT.format(today=today()), f"Question: {question[:3000]}"), 4)
+    except Exception as e:  # noqa: BLE001
+        yield ("step", "plan", f"Couldn't plan the research ({e}). Answering without the web.", "error")
+        return
+    queries = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in queries) if q] or [question[:200]]
+    yield ("step", "plan", f"Planned {len(queries)} searches", "done")
+
+    hits: list[dict[str, str]] = []
+    done_q: list[str] = []
+
+    async def run(qs: list[str]):
+        for q in qs:
+            sid = f"rs{len(done_q)}"
+            done_q.append(q)
+            yield ("step", sid, f"Searching “{q}”", "active")
+            try:
+                res = await search(q, 6)
+            except WebError as e:
+                yield ("step", sid, f"Search failed: {e}", "error")
+                continue
+            new = [h for h in res if all(h["url"] != x["url"] for x in hits)]
+            hits.extend(new)
+            yield ("step", sid, f"Searched “{q}” ({len(new)} new results)", "done")
+
+    async for ev in run(queries):
+        yield ev
+    if hits:
+        yield ("step", "gaps", "Looking for gaps", "active")
+        seen = "\n".join(f"- {h['title']}: {h['snippet'][:160]}" for h in hits[:16])
+        try:
+            more = _lines(await _ask(stream, GAP_PROMPT.format(today=today()),
+                                     f"Question: {question[:2000]}\n\nFound so far:\n{seen}"), 2)
+        except Exception:  # noqa: BLE001 - the first round is enough
+            more = []
+        more = [q for q in (_drop_old_years(q, question) for q in more) if q and q not in done_q]
+        yield ("step", "gaps", f"Searching {len(more)} more angles" if more else "The searches cover the question", "done")
+        async for ev in run(more):
+            yield ev
+    if not hits:
+        yield ("step", "plan", "Nothing found on the web. Answering from what the AI knows.", "error")
+        return
+
+    readable = [h for h in hits if not any((urlparse(h["url"]).hostname or "").endswith(d) for d in NO_READ)]
+    want = max(3, min(8, room_chars // 3000))
+    per_page = max(1500, min(5000, room_chars // want))
+    pages: dict[str, str] = {}
+    tried = 0
+    for h in readable:
+        if len(pages) >= want or tried >= want + 4:
+            break
+        tried += 1
+        host = urlparse(h["url"]).hostname or h["url"]
+        sid = f"rr{tried}"
+        yield ("step", sid, f"Reading {host}", "active")
+        try:
+            page = await read(h["url"], limit=per_page)
+            pages[h["url"]] = page["text"]
+            yield ("step", sid, f"Read {host}", "done")
+        except WebError as e:
+            yield ("step", sid, f"Couldn't read {host}: {e}", "error")
+    lines = []
+    for n, h in enumerate(hits[:16], 1):
+        lines.append(f"[{n}] {h['title']} ({h['url']})\n{h['snippet']}")
+        if h["url"] in pages:
+            lines.append(f"Page text:\n{pages[h['url']]}")
+    yield ("step", "write", f"Writing the report from {len(pages)} pages", "done")
+    yield ("found", "", REPORT_RULES.format(today=today(), n_q=len(done_q), n_p=len(pages)) + "\n\n".join(lines), "")

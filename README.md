@@ -186,6 +186,7 @@ Burrow's **Settings → Civitai API key**.
 | See every keyboard shortcut | Press **Ctrl+/** (or click your name at the bottom left → **Keyboard shortcuts**) |
 | Chat without saving anything | On the home screen, click the ghost at the top right (**Incognito**) |
 | Make replies shorter, simpler or more formal | Click **+** in the message box and pick a **Style** |
+| Get a researched report with sources | Click **+** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy) |
 | Bring back a chat you just deleted | Click **Undo** in the note at the bottom of the screen (it shows for a few seconds) |
 | Get the story out of Burrow | Click the download icon at the top of a chat (or project) → **Book page** → Print → Save as PDF |
 | Keep your world's notes up to date | In a project chat, click **Story notes**, tick the facts to keep, then **Add** |
