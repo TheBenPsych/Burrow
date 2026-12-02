@@ -45,8 +45,8 @@ export function shownScheme(): SchemeId {
   const t = getTheme();
   return t === "auto" ? (prefersDark() ? "ember" : "paper") : t;
 }
-// Off unless picked: since v0.6.6 everything is Lexend by default (easier to read); the serif is opt-in.
-export function getBookText(): boolean { return read(PROSE_KEY) === "1"; }
+// On unless switched off (Ben, v0.19.0): replies use the book-style serif like Claude; buttons and menus stay Lexend.
+export function getBookText(): boolean { return read(PROSE_KEY) !== "0"; }
 export function getTextSize(): TextSize {
   const v = read(SIZE_KEY);
   return TEXT_SIZES.some((x) => x.id === v) ? (v as TextSize) : "normal";

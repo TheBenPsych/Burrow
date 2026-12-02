@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.19.0] – 2026-12-02 · Replies that read like Claude's
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Code blocks** show the language and a **Copy** button, with gentle colors for the code.
+- **Web sources as chips**: when the AI cites a search result like [3], it becomes a small numbered chip. Hover it to
+  see the page's title, or click it to open the page.
+- **Ask about this**: select any words in a reply and a button appears that quotes them into the message box.
+- **Retry with another model**: the small arrow next to "Write a new reply" lists your other models. Burrow swaps to
+  the one you pick and writes the reply again.
+- **Jump to the newest message**: a round arrow button appears when you scroll up.
+- While a reply is being written, the Burrow logo gently "breathes" instead of a blinking block.
+
+### Changes
+- **AI replies use the book-style font by default**, like Claude (Settings → Look and feel to switch back to
+  Lexend). Buttons and menus stay in Lexend.
+- Calmer text layout: more space between lines and paragraphs, clearer headings, softer lists and quotes.
+- Tables have rounded edges and lines only between rows, and wide tables scroll on their own.
+- The buttons under the newest reply (Copy, Edit, Retry and so on) are always visible. On older replies they show
+  when you hover. Copy shows a tick when it's done.
+- "Thought process" is a small pill you can click to open.
+- Your own messages sit in a soft rounded bubble.
+
 ## [0.18.0] – 2026-12-02 · Automatic modes and a simpler message box
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
