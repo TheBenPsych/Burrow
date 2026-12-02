@@ -84,7 +84,7 @@ export type ProjectIn = Partial<Pick<Project, "name" | "icon" | "description" | 
 export type ContextInfo = { ctx: number; ctx_source: "loaded" | "resting" | "default"; reserve: number;
   parts: { instructions: number; project: number; summary: number; messages: number }; used: number; percent: number;
   messages_total: number; messages_summarized: number; messages_left_out: number; room_for_messages: number;
-  summary: string; auto_compact: boolean; think: boolean };
+  summary: string; auto_compact: boolean; think: boolean; think_mode?: boolean | "auto"; web_mode?: boolean | "auto"; web_auto?: boolean };
 export type FitLevel = "fits" | "tight" | "too_big" | "unknown";
 export type InstalledModel = { id: string; repo: string; name: string; files: string[]; size_bytes: number;
   need_mb: number; fit: FitLevel; fit_text: string; loaded: boolean; meta?: ModelMeta; can_see?: boolean;
@@ -120,7 +120,7 @@ export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb:
 export type OnlineChecks = "updates" | "off" | "all";
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number; online_checks: OnlineChecks;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-  artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
+  artifacts: boolean; pictures: boolean; web_auto?: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number };
   sampling_mode: "model" | "mine"; no_repeat: NoRepeat; fast_replies: boolean;
   sampling_now: { model: string; label: string; temperature: number; top_p: number | null; top_k: number | null;
@@ -318,7 +318,7 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean;
+    artifacts: boolean; pictures: boolean; web_auto: boolean; face_fix: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean;
     sampling_mode: "model" | "mine"; no_repeat: NoRepeat; fast_replies: boolean }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),

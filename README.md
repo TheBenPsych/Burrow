@@ -88,8 +88,11 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   small Claude Code on your own PC. It plans, edits files and runs builds in a locked sandbox (offline unless you
   allow internet), and you approve every change and command. Starters for Minecraft mods (Fabric, NeoForge) and web
   pages; download the result as a ZIP or the built mod file.
-- 🌐 **Private web search**: switch **Web** on in a chat (or for a coding task) and the AI can search and read pages,
-  through Burrow's own private search box. Off until you turn it on, and every search is shown.
+- 🌐 **Private web search**: when a question needs fresh facts (news, prices, newest versions), the AI searches and
+  reads pages by itself, through Burrow's own private search box. Every search is shown. Turn it off for all chats in
+  Settings → Privacy, or per chat in the **+** menu.
+- ✨ **Automatic modes**: like Claude, the AI decides per message whether to think first, search the web or draw a
+  picture. The **+** menu in the message box can set each one to Always or Off.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.
 
@@ -175,7 +178,7 @@ Burrow's **Settings → Civitai API key**.
 | Talk instead of typing | Settings → Voice → **Install** next to Talk to type, then press the microphone in the message box |
 | Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
 | See how fast a chat model is | Models → My chat models → load it → **Speed test** |
-| Have the AI draw pictures in a chat | Make sure **Pictures** in the message box is lit, then ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
+| Have the AI draw pictures in a chat | Pictures are on by themselves when you have a picture model (**+** → Pictures to change it). Ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |
@@ -208,7 +211,7 @@ Burrow's **Settings → Civitai API key**.
 | Get the coding helper ready (once) | Sidebar → **Code** → **Set up the sandbox** (about 1 GB, a few minutes) |
 | Make a Minecraft mod with the helper | Code → click **Minecraft mod (Fabric)** or **(NeoForge)** → type a name → **Make project** → wait for "The starter is ready" → type what you want (for example "Add a ruby item with its own texture, then build the mod") → **Send**. Press **Allow** on each change and command (the first build asks for internet and takes 10+ minutes) |
 | Get the mod file out | On the project, press the orange button with the mod's name at the top (it appears after a build worked). Put the file in your Minecraft `mods` folder |
-| Let a chat look things up online | Press **Web** in the message box so it lights up (only for that chat). The first time, Burrow downloads its private search box (about 200 MB) |
+| Let a chat look things up online | Just ask: it searches by itself when a question needs it. To force it, click **+** in the message box → Web search → **Always**. The first time, Burrow downloads its private search box (about 200 MB) |
 | Plan a coding project by talking first | Code → type your idea in **What do you want to make?** → **Start talking**. Ask questions; when the plan looks right, press **Start building** |
 | Turn a chat idea into code | Press the **</>** button under the reply → talk it through → **Start building** |
 | Stop the coding helper | Press **Stop** next to the message box |
@@ -263,7 +266,8 @@ Burrow is built so that what you write and make stays yours:
   in **Copy for Claude** reports. Hugging Face searches are sent without your token.
 - **Pictures carry no hidden text.** New pictures don't have the prompt stored inside the file, and older ones have it
   removed when you download them.
-- **Web search** is off until you switch on **Web** in a chat or for a coding task. Searches go through Burrow's own
+- **Web search** only happens when a chat question needs it (turn that off in Settings → Privacy), when you set Web
+  search to Always in a chat, or when you allow it for a coding task. Stories and role-play only search when you ask. Searches go through Burrow's own
   private search box (no account, no cookies, no log), and Burrow never opens pages on your PC or home network.
 - **The coding helper's commands** run in a locked box that only sees that project's files, offline unless you allow
   internet for that one command. Code projects aren't in backups: use the project's **ZIP** button to keep a copy.

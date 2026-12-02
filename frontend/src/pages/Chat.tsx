@@ -9,21 +9,21 @@ import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
 import { ChatPicture, ChatPictures, PENDING } from "../pictures";
 import { TutorialModal, seen } from "../tutorials";
 import { ContextMeter } from "../components/ContextMeter";
-import { DirectorBox, DirectorPill } from "../components/DirectorNote";
+import { DirectorBox, directorNote } from "../components/DirectorNote";
 import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
-import { GroupPicker, GroupPill, NextSpeaker, groupIds } from "../components/GroupScene";
+import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe } from "../components/icons";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
 import { RenameInput } from "../components/Sidebar";
 import { Lettering } from "../components/Lettering";
-import { Glyph, GlyphSvg } from "../components/glyphs";
+import { Glyph, GlyphName, GlyphSvg } from "../components/glyphs";
 import { Markdown } from "../components/Markdown";
-import { ModelPicker } from "../components/ModelPicker";
+import { ModelMenu } from "../components/ModelMenu";
+import { PlusMenu, Tri, triOf, withMode } from "../components/Plus";
 import { ErrorNote } from "../components/CopyForClaude";
-import { WebPill } from "./Code";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
 type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
@@ -43,7 +43,28 @@ function greeting() {
   return h < 5 ? "Burning the midnight oil" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-/** Home screen: Claude-style blank chat, ready to type. Characters are optional chips under the box. */
+const IDEAS: { key: string; label: string; glyph: GlyphName; prompts: string[] }[] = [
+  { key: "write", label: "Write", glyph: "pen", prompts: [
+    "Help me write a friendly message to ", "Rewrite this so it sounds clearer and warmer: ",
+    "Give me 10 name ideas for ", "Write a short poem about "] },
+  { key: "story", label: "Story", glyph: "book", prompts: [
+    "Start a fantasy adventure where I play a young thief in a city of floating towers.",
+    "Let's build a story world together. Ask me questions one at a time.",
+    "Write the opening scene of a cozy mystery set in a small mountain village.",
+    "Continue my story from here: "] },
+  { key: "picture", label: "Picture", glyph: "image", prompts: [
+    "Draw a cozy cabin in a snowy forest at night, warm light in the windows.",
+    "Design a character: a cheerful knight with silver armor and a red scarf. Show me.",
+    "Help me write a good picture prompt for ", "Draw a dragon sleeping on a pile of books."] },
+  { key: "learn", label: "Learn", glyph: "bulb", prompts: [
+    "Explain like I'm new to it: how does ", "Teach me the basics of ", "Quiz me on ",
+    "What's the difference between "] },
+  { key: "code", label: "Code", glyph: "code", prompts: [
+    "Write a Python script that ", "Explain this error and how to fix it: ",
+    "Help me plan a Minecraft mod that adds ", "Make a small web page that "] },
+];
+
+/** Home screen: Claude-style blank chat, ready to type, with your name, idea buttons, and an optional character. */
 export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   sys: SystemInfo | null; refreshSys: () => void; onConvsChanged: () => void; onOpen: (id: string) => void;
   go: (page: string, id?: string) => void;
@@ -54,80 +75,98 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [picInfo, setPicInfo] = useState<{ on: boolean; model: { id: string; name: string } | null } | null>(null);
-  const [picsOn, setPicsOn] = useState<boolean | null>(null);
-  const [webOn, setWebOn] = useState(false);  // null = not touched: the chat starts with the default
-  const [picNote, setPicNote] = useState(false);
+  const [picsMode, setPicsMode] = useState<Tri>("auto");
+  const [webMode, setWebMode] = useState<Tri>("auto");
+  const [thinkMode, setThinkMode] = useState<Tri>("auto");
+  const [idea, setIdea] = useState<string | null>(null);
+  const [name, setName] = useState("");
   const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
-  useEffect(() => { api.picturesStatus().then(setPicInfo).catch(() => {}); }, []);
+  useEffect(() => { api.picturesStatus().then((p) => { setPicInfo(p); if (!p.on) setPicsMode("off"); }).catch(() => {}); }, []);
+  useEffect(() => {
+    api.you().then((y) => setName((y.personas.find((x) => x.id === y.persona_default) || y.personas[0])?.name || "")).catch(() => {});
+  }, []);
   const chosen = chars.find((c) => c.id === pick);
   const groupNames = (group || []).map((id) => chars.find((c) => c.id === id)?.name).filter(Boolean).join(", ");
-  const picturesOn = !!picInfo?.model && (picsOn ?? picInfo.on);
+  const ideaNow = IDEAS.find((i) => i.key === idea);
 
   const start = async () => {
     const t = text.trim();
     if (!t) return;
-    if (!ready) { setError("Load a chat model first (top right)."); return; }
+    if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     try {
       const crew = group && group.length >= 2 ? group : null;
-      if (group && !crew) { setError("Pick at least two characters for a group scene (or press Group again for one)."); return; }
+      if (group && !crew) { setError("Pick at least two characters for a group scene."); return; }
       let c = await api.createConversation(crew ? crew[0] : pick);
       if (crew) c = await api.setGroup(c.id, crew);
-      if ((picsOn !== null && picInfo && picsOn !== picInfo.on) || webOn) {
-        const extra: Record<string, unknown> = webOn ? { web: true } : {};
-        if (picsOn !== null && picInfo && picsOn !== picInfo.on) extra.pictures = picsOn;
-        c = { ...c, ...(await api.patchConversation(c.id, { settings: { ...c.settings, ...extra } })) };
+      let settings: Record<string, unknown> = { ...c.settings };
+      settings = withMode(settings, "web", webMode);
+      settings = withMode(settings, "think", thinkMode);
+      if (picInfo?.model && (picsMode !== "auto" || !picInfo.on)) {
+        settings.pictures = picsMode !== "off"; settings.pictures_auto = picsMode !== "on";
       }
+      if (JSON.stringify(settings) !== JSON.stringify(c.settings)) c = { ...c, ...(await api.patchConversation(c.id, { settings })) };
       pendingFirst.set(c.id, t);
       onConvsChanged();
       onOpen(c.id);
     } catch (e) { setError((e as Error).message); }
   };
 
+  const who = group ? (group.length ? `Group: ${groupNames}` : "Group: pick two or more") : chosen ? chosen.name : "Blank chat";
   return (
     <>
-      <div className="topbar"><h1 /><ModelPicker sys={sys} refresh={refreshSys} onGoModels={() => go("models")} /></div>
+      <div className="topbar"><h1 /></div>
       <div className="home">
         <div className="home-inner">
-          <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting()}</div>
+          <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting()}{name ? `, ${name}` : ""}</div>
           <Composer big value={text} onChange={setText} onSend={start} autoFocus
+            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
             left={<>
-              <button className={"pill" + (picturesOn ? " on" : "")} aria-pressed={picturesOn}
-                onClick={() => { if (!picInfo?.model) { setPicNote(true); return; } setPicsOn(!picturesOn); setPicNote(!picturesOn); }}
-                title={!picInfo?.model ? "Pictures: no image model yet. Click to see how to get one."
-                  : picturesOn ? `Pictures: ON. The AI can draw scenes in this chat (with ${picInfo.model.name}). Click to turn off.`
-                  : "Pictures: OFF. The AI only writes text. Click to let it draw scenes."}>
-                <IconImage className="ico" /> Pictures</button>
-              {chars.length >= 2 && <button className={"pill" + (group ? " on" : "")} aria-pressed={!!group}
-                title="Group scene: pick two or more characters below. They take turns answering, each in their own voice."
-                onClick={() => setGroup(group ? null : (pick ? [pick] : []))}>
-                <IconUsers className="ico" /> {group?.length ? `Group (${group.length})` : "Group"}</button>}
-              <WebPill on={webOn} onToggle={() => setWebOn(!webOn)} />
+              <PlusMenu actions={[]}
+                modes={[
+                  { key: "think", icon: <IconBulb />, label: "Think first", value: thinkMode, onChange: setThinkMode,
+                    hint: "Plans before writing. Auto: only for harder questions.", chip: { on: "Think", off: "No thinking" } },
+                  { key: "web", icon: <IconGlobe />, label: "Web search", value: webMode, onChange: setWebMode,
+                    hint: "Every search shows up in the reply.", chip: { on: "Web", off: "No web" } },
+                  { key: "pictures", icon: <IconImage />, label: "Pictures", value: picsMode, onChange: setPicsMode,
+                    names: { auto: "Auto", on: "When asked", off: "Off" }, chip: { on: "Pictures when asked", off: "No pictures" },
+                    hint: "Auto: drawn at big moments or when you ask.",
+                    disabled: picInfo && !picInfo.model ? "No picture model yet. Get one in More → Models." : undefined },
+                ]} after={[]} />
+              {chars.length > 0 && <Dropdown up className="who-dd" btnClass={"who-btn" + (pick || group ? " on" : "")} title="Who you're talking to"
+                trigger={<>{chosen && !group ? <Glyph v={chosen.avatar} label={chosen.name} /> : group ? <IconUsers className="ico" /> : <GlyphSvg name="sparkles" />}
+                  <span className="who-name">{who}</span><IconChevronDown className="ico" /></>}>
+                {(close) => <div className="who-menu">
+                  {!group && <button className={"mi" + (pick === null ? " picked" : "")} onClick={() => { setPick(null); close(); }}>
+                    <span className="mi-ico"><GlyphSvg name="sparkles" /></span><span className="mi-txt">Blank chat<small>A helpful assistant</small></span></button>}
+                  {chars.map((c) => {
+                    const on = group ? group.includes(c.id) : pick === c.id;
+                    return <button key={c.id} className={"mi" + (on ? " picked" : "")} title={c.description}
+                      onClick={() => { if (group) setGroup(on ? group.filter((x) => x !== c.id) : [...group, c.id]); else { setPick(c.id); close(); } }}>
+                      <span className="mi-ico">{group ? (on ? <IconCheck /> : <span className="box" />) : <Glyph v={c.avatar} label={c.name} />}</span>
+                      <span className="mi-txt">{c.name}{c.description && <small className="one-line">{c.description}</small>}</span></button>;
+                  })}
+                  {chars.length >= 2 && <><MenuLine />
+                    <button className={"mi" + (group ? " picked" : "")} onClick={() => setGroup(group ? null : (pick ? [pick] : []))}>
+                      <span className="mi-ico"><IconUsers /></span><span className="mi-txt">{group ? "Back to one character" : "Group scene"}
+                        <small>{group ? "" : "Several characters take turns, each in their own voice"}</small></span></button></>}
+                </div>}
+              </Dropdown>}
               <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
             </>}
-            placeholder={!ready ? "Load a chat model to start (top right)"
-              : group ? (group.length >= 2 ? `Set the scene for ${groupNames}…` : "Pick two or more characters below, then set the scene…")
-              : chosen ? `Message ${chosen.name}…` : "How can I help, or what shall we write?"} />
-          <div className="chips">
-            {group
-              ? <span className="hint" style={{ alignSelf: "center" }}>Who's in the scene:</span>
-              : <button className={"chip" + (pick === null ? " on" : "")} onClick={() => setPick(null)}><GlyphSvg name="sparkles" /> Blank chat</button>}
-            {chars.map((c) => {
-              const on = group ? group.includes(c.id) : pick === c.id;
-              return <button key={c.id} className={"chip" + (on ? " on" : "")} title={c.description} aria-pressed={on}
-                onClick={() => group ? setGroup(on ? group.filter((x) => x !== c.id) : [...group, c.id]) : setPick(pick === c.id ? null : c.id)}>
-                {group && on && <IconCheck className="ico" />}<Glyph v={c.avatar} label={c.name} /> {c.name}</button>;
-            })}
+            placeholder={!ready ? "Pick a chat model to start (next to Send)"
+              : group ? (group.length >= 2 ? `Set the scene for ${groupNames}…` : "Pick two or more characters, then set the scene…")
+              : chosen ? `Message ${chosen.name}…` : "How can I help today?"} />
+          <div className="ideas">
+            {IDEAS.map((i) => <button key={i.key} className={"idea" + (idea === i.key ? " on" : "")} aria-expanded={idea === i.key}
+              onClick={() => setIdea(idea === i.key ? null : i.key)}><GlyphSvg name={i.glyph} /> {i.label}</button>)}
           </div>
-          {picNote && (
-            <div className="think-note" style={{ marginTop: 12 }}><IconImage className="ico" />
-              {picInfo?.model
-                ? <span>Pictures is on: the AI can draw right in the chat with {picInfo.model.name}. Ask "show me…" or "draw…", or let it add a picture at a big moment.</span>
-                : <span>To draw pictures in chat you need an image model first.{" "}
-                  <button className="linkish" onClick={() => go("models", "get-image")}>Get one in Image models</button></span>}
-              <button className="icon-btn" onClick={() => setPicNote(false)} aria-label="Dismiss"><IconX className="ico" /></button></div>
-          )}
-          {picInfo?.model && !picNote && <FirstTime id="pictures" />}
+          {ideaNow && <div className="idea-list">
+            {ideaNow.prompts.map((p) => <button key={p} onClick={() => { setText(p); setIdea(null);
+              setTimeout(() => { const el = document.querySelector<HTMLTextAreaElement>(".composer-box textarea"); el?.focus(); el?.setSelectionRange(p.length, p.length); }, 0); }}>
+              {p.endsWith(" ") ? p + "…" : p}</button>)}
+          </div>}
+          {picInfo?.model && <FirstTime id="pictures" />}
           {!group && chosen?.greeting && <div className="hint center">{chosen.name} will open with: "{chosen.greeting}"</div>}
           {error && <ErrorNote style={{ marginTop: 16 }}>{error}</ErrorNote>}
         </div>
@@ -238,7 +277,6 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const speakerOf = (m: Message) => (m.speaker ? chars.find((c) => c.id === m.speaker) : undefined) ?? character;
   const liveWho = live?.speaker ?? character;
   const streaming = live !== null;
-  const think = typeof conv?.settings.think === "boolean" ? (conv.settings.think as boolean) : (ctxInfo?.think ?? true);
 
   const addFiles = async (files: File[]) => {
     if (!conv) return;
@@ -308,7 +346,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 
   const writeMyLine = async () => {
     if (!conv || lineBusy || streaming) return;
-    if (!ready) { setError("Load a chat model first (top right)."); return; }
+    if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     setLineBusy(true); setError("");
     try { const r = await api.writeMyLine(conv.id, text.trim()); setText(r.text); }
     catch (e) { setError((e as Error).message); } finally { setLineBusy(false); }
@@ -321,7 +359,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     const ready_atts = atts.filter((a) => !a.uploading);
     if ((!t && !ready_atts.length) || streaming || !conv || conv.busy) return;
     if (atts.some((a) => a.uploading)) { setError("Wait a moment: a file is still being added."); return; }
-    if (!ready) { setError("Load a chat model first (top right)."); return; }
+    if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     setText("");
     setAtts([]);
     run({ content: t, speaker: nextSpeaker || null, attachments: ready_atts.map((a) => a.id) });
@@ -329,7 +367,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 
   const sendText = useCallback((t: string) => {
     if (streaming || !conv) return;
-    if (!ready) { setError("Load a chat model first (top right)."); return; }
+    if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     run({ content: t, speaker: nextSpeaker || null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streaming, conv, ready, nextSpeaker]);
@@ -382,7 +420,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   };
   const keepGoing = (m: Message) => {
     if (streaming) return;
-    if (!ready) { setError("Load a chat model first (top right)."); return; }
+    if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     run({ cont: true }, m.id);
   };
 
@@ -391,7 +429,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setEditing(null);
     const r = await api.branchFrom(conv.id, m.id);  // the old version stays, flip back with the arrows
     setConv({ ...conv, ...r });
-    if (ready) run({ content }); else setError("Load a chat model first (top right).");
+    if (ready) run({ content }); else setError("Pick a chat model first (the button next to Send).");
   };
 
   const saveAssistantEdit = async (m: Message, content: string) => {
@@ -421,28 +459,29 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setConv({ ...conv, pinned: c.pinned }); onConvsChanged();
   };
 
-  const webOn = conv?.settings?.web === true;
-  const toggleWeb = async () => {
-    if (!conv) return;
-    const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, web: !webOn } });
-    setConv({ ...conv, ...c, messages: conv.messages });
-  };
   const buildInCode = async (m: Message) => {
     if (!conv) return;
     try { const r = await api.codeFromChat(conv.id, m.id); go("code", r.project.id); }
     catch (e) { setError((e as Error).message); }
   };
 
-  const toggleThink = async () => {
-    if (!conv) return;
-    const on = !think;
-    const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, think: on } });
-    setConv({ ...conv, ...c, messages: conv.messages });
-    setThinkNote(on);
-    refreshCtx();
-  };
 
   const picturesOn = !!pics?.on && !!pics.model;
+  const setMode = async (key: "think" | "web", t: Tri) => {
+    if (!conv) return;
+    const c = await api.patchConversation(conv.id, { settings: withMode(conv.settings, key, t) });
+    setConv({ ...conv, ...c, messages: conv.messages });
+    if (key === "think") setThinkNote(t === "on");
+    refreshCtx();
+  };
+  const setPicturesMode = async (t: Tri) => {
+    if (!conv || !pics) return;
+    const settings = { ...conv.settings, pictures: t !== "off", pictures_auto: t !== "on" };
+    const c = await api.patchConversation(conv.id, { settings });
+    setConv({ ...conv, ...c, messages: conv.messages });
+    setPics({ ...pics, on: t !== "off", own: t !== "on" });
+    refreshPics(); refreshCtx();
+  };
   // Pictures are on in this chat: start the image engine quietly now, so the first picture doesn't wait for it.
   // The server only does it when there's room next to the chat model, and never swaps anything.
   useEffect(() => {
@@ -450,14 +489,6 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     const t = setTimeout(() => { api.prepareImages().catch(() => {}); }, 1500);
     return () => clearTimeout(t);
   }, [picturesOn, convId]);
-  const togglePictures = async () => {
-    if (!conv) return;
-    if (!pics?.model) { setPicNote(true); return; }
-    // Already on: the button opens its panel (people in this story, picture model). Turning off is a button in there,
-    // so nobody has to switch pictures off and on again just to see the panel.
-    if (pics.on) { setPicNote(!picNote); return; }
-    await setPicturesOn(true);
-  };
   const setPicturesOn = async (on: boolean) => {
     if (!conv || !pics) return;
     const c = await api.patchConversation(conv.id, { settings: { ...conv.settings, pictures: on } });
@@ -505,10 +536,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     onGoImages: () => go("models", "get-image"),
   };
 
-  const picker = <ModelPicker sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />;
 
   if (!conv) {
-    return (<><div className="topbar"><h1 />{picker}</div>
+    return (<><div className="topbar"><h1 /></div>
       <div className="page narrow">{error ? <ErrorNote>{error}</ErrorNote> : <div className="empty"><span className="spinner" /></div>}</div></>);
   }
 
@@ -561,7 +591,6 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         </h1>
         {chapterBusy && <span className="faint small"><span className="spinner" /> Writing recap…</span>}
         {drawer && <button className="btn small ghost" onClick={() => setDrawer(false)}>Close settings</button>}
-        {picker}
       </div>
       {deleting && <ConfirmDialog title="Delete chat?" yes="Delete" danger onNo={() => setDeleting(false)} onYes={async () => {
         setDeleting(false); await api.deleteConversation(conv.id); onConvsChanged(); go("chat");
@@ -699,35 +728,43 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 ))}
               </div>
             )}
-            placeholder={!ready ? "Load a chat model to start (top right)"
+            placeholder={!ready ? "Pick a chat model to start (next to Send)"
               : members.length >= 2 ? (nextSpeaker ? `Message ${members.find((c) => c.id === nextSpeaker)?.name ?? "the group"}…`
                 : `Message the group (${members.map((c) => c.name).join(", ")})…`)
               : character ? `Message ${character.name}…` : "Reply…"}
+            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
             left={<>
-              <button className={"pill" + (think ? " on" : "")} onClick={toggleThink} aria-pressed={think}
-                title={think ? "Think first: ON. The AI plans before it writes (slower, more careful). Click to turn off."
-                  : "Think first: OFF. Faster replies. Click to turn on (slower, more careful)."}>
-                <IconBulb className="ico" /> Think</button>
-              <button className={"pill" + (picturesOn ? " on" : "")} onClick={togglePictures} aria-pressed={picturesOn}
-                title={!pics?.model ? "Pictures: no image model yet. Click to see how to get one."
-                  : picturesOn ? `Pictures: ON. The AI can draw scenes in this chat (with ${pics.model.name}). Click to turn off.`
-                  : "Pictures: OFF. The AI only writes text. Click to let it draw scenes."}>
-                <IconImage className="ico" /> Pictures</button>
-              <WebPill on={webOn} onToggle={toggleWeb} />
-              <GroupPill conv={conv} open={groupOpen} onToggle={() => setGroupOpen(!groupOpen)} />
-              <DirectorPill conv={conv} open={directorOpen} onToggle={() => setDirectorOpen(!directorOpen)} />
+              <PlusMenu
+                actions={[{ key: "attach", icon: <IconClip />, label: "Add files or pictures",
+                  hint: sys?.llm.can_see ? "PDF, Word, text or pictures. You can also paste or drop them." : "PDF, Word or text. Pictures need a model that can see.",
+                  onClick: () => attPick.current?.click() }]}
+                modes={[
+                  { key: "think", icon: <IconBulb />, label: "Think first", value: triOf(conv.settings.think),
+                    hint: "Plans before writing. Auto: only for harder questions.", chip: { on: "Think", off: "No thinking" },
+                    onChange: (t) => setMode("think", t) },
+                  { key: "web", icon: <IconGlobe />, label: "Web search", value: triOf(conv.settings.web),
+                    hint: ctxInfo?.web_auto === false ? "Auto is off in Settings → Privacy, so Auto means no web." : "Every search shows up in the reply.",
+                    chip: { on: "Web", off: "No web" }, onChange: (t) => setMode("web", t) },
+                  { key: "pictures", icon: <IconImage />, label: "Pictures", names: { auto: "Auto", on: "When asked", off: "Off" },
+                    value: !pics?.on ? "off" : pics.own ? "auto" : "on", chip: { on: "Pictures when asked", off: "No pictures" },
+                    disabled: pics && !pics.model ? "No picture model yet. Get one in More → Models." : undefined,
+                    hint: "Auto: drawn at big moments or when you ask.",
+                    extra: pics?.on && pics.model ? <button className="linkish" onClick={() => setPicNote(true)}>Picture model and looks…</button> : undefined,
+                    onChange: setPicturesMode },
+                ]}
+                after={[
+                  { key: "group", icon: <IconUsers />, label: groupIds(conv).length ? `Group scene (${groupIds(conv).length})` : "Group scene",
+                    hint: "More characters taking turns", on: groupOpen || groupIds(conv).length > 0, onClick: () => setGroupOpen(!groupOpen) },
+                  ...(storyChat ? [{ key: "director", icon: <IconClapper />, label: "Director's note", hint: "Tell the AI where the story goes next",
+                    on: directorOpen || !!directorNote(conv).trim(), onClick: () => setDirectorOpen(!directorOpen) },
+                  { key: "line", icon: lineBusy ? <span className="spinner" /> : <IconWand />, label: "Write my line",
+                    hint: "The AI writes your next message in your voice", disabled: lineBusy || streaming, onClick: writeMyLine }] : []),
+                ]} />
               <ContextMeter cid={conv.id} info={ctxInfo} inProject={!!conv.project_id} onChanged={setCtxInfo} />
               <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
-              {storyChat && <button className="pill" onClick={writeMyLine} disabled={lineBusy || streaming}
-                title="Write my line: the AI writes your next message in your voice (put a hint in the box first if you like). You can change it before sending.">
-                {lineBusy ? <span className="spinner" /> : <IconWand className="ico" />} Write my line</button>}
-              <button className="pill" onClick={() => attPick.current?.click()}
-                title={sys?.llm.can_see ? "Attach pictures or files (PDF, Word, text). You can also paste or drop them here."
-                  : "Attach files (PDF, Word, text) or pictures. To let the AI see pictures, use a model that can see (Models → Add picture reading)."}>
-                <IconClip className="ico" /> Attach</button>
             </>} />
           <div className="meta">
-            <span>{sys?.llm.model_name ?? (sys?.chat_swapped_out ? "Chat model resting while pictures are made (comes back when you send)" : "No model loaded")}</span>
+            {sys?.chat_swapped_out && sys.llm.state !== "ready" && <span>Chat model resting while pictures are made (comes back when you send)</span>}
             {sys?.job_switch && sys.llm.state === "ready" && (
               <span className="job-note" title="Burrow switched to a better model for building things. It switches back by itself when the chat moves on.">
                 Picked for building{sys.job_switch.back_name ? ` (your usual: ${sys.job_switch.back_name})` : ""}.
@@ -943,7 +980,7 @@ function FactsDialog({ conv, ready, onClose, onSaved }: {
   const [upto, setUpto] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => {
-    if (!ready) { setState("error"); setErr("Load a chat model first (top right): it reads the chat for you."); return; }
+    if (!ready) { setState("error"); setErr("Pick a chat model first (the button next to Send): it reads the chat for you."); return; }
     api.suggestFacts(conv.id).then((r) => {
       setFacts(r.facts.map((t) => ({ text: t, on: true }))); setUpto(r.upto); setState("pick");
     }).catch((e) => { setErr((e as Error).message); setState("error"); });

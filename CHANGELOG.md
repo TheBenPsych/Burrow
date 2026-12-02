@@ -3,6 +3,34 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.18.0] – 2026-12-02 · Automatic modes and a simpler message box
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Automatic modes, like Claude**: you don't have to switch things on anymore. For each message the AI decides by
+  itself whether to **think first** (harder questions, plans, code, maths) or answer fast, and whether to **search the
+  web** (news, prices, newest versions). Every search still shows up in the reply. Stories and role-play only search
+  when you ask.
+- **One "+" button** in the message box holds everything: add files or pictures, the modes (each can be Auto, Always
+  or Off for that chat), Group scene, Director's note and Write my line. Only modes you changed show as small chips;
+  click a chip to go back to Auto.
+- **The model button sits next to Send**, like Claude. It lists your models with a plain description ("Best for
+  stories", "Smartest, for hard questions", "answers anything"), and has the memory size and Unload.
+- **Idea buttons** on the home screen (Write, Story, Picture, Learn, Code) with ready-made starters.
+- The home screen greets you by name (from About you), in a book-style font.
+- **Long pastes become a file chip** ("Pasted text, 1,000 words") instead of filling the box. The AI still reads all
+  of it.
+- **Drop files anywhere** on a chat, not only on the box.
+- Settings → Privacy: "Let the AI search the web by itself when a question needs it" (on; it is also off whenever
+  "Going online" is set to Nothing).
+
+### Changes
+- On the home screen, pick a character from the **Blank chat** button in the box (it also starts group scenes),
+  instead of the row of chips.
+- The model picker at the top right is gone (it's the button next to Send now), also on project pages.
+- Chats you never changed now use automatic Think (before: always on, except for the Storyteller).
+
 ## [0.17.0] – 2026-12-02 · A calmer sidebar
 
 This update takes about 3 to 6 minutes. Everything you made is kept. First of several updates that make Burrow look
