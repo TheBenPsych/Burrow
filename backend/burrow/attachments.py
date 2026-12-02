@@ -33,7 +33,7 @@ IMAGE_TYPES = {"png", "jpg", "jpeg", "webp", "gif", "bmp"}
 TEXT_TYPES = {"txt", "md", "markdown", "csv", "tsv", "json", "jsonl", "xml", "html", "htm", "yaml", "yml", "toml",
               "ini", "log", "py", "js", "ts", "tsx", "jsx", "java", "kt", "c", "h", "cpp", "hpp", "cs", "go", "rs",
               "rb", "php", "lua", "sh", "bat", "ps1", "sql", "css", "srt", "vtt", "rtf", "tex", "gradle", "properties"}
-DOC_TYPES = {"pdf", "docx", "epub", "odt"}
+DOC_TYPES = {"pdf", "docx", "epub", "odt", "xlsx", "pptx"}
 
 # The AI sees pictures from the last few messages that have them; older ones become "[picture: name]" so they don't
 # fill its memory. A picture costs roughly this many tokens (it depends on the model and the picture's size).
@@ -61,7 +61,7 @@ def kind_for(name: str, mime: str = "") -> str:
         return "image"
     if ext in DOC_TYPES or ext in TEXT_TYPES or mime.startswith("text/"):
         return "file"
-    raise AttachmentError(f"Burrow can't read .{ext or '?'} files yet. Pictures, PDF, Word, EPUB and text files work.")
+    raise AttachmentError(f"Burrow can't read .{ext or '?'} files yet. Pictures, PDF, Word, Excel, PowerPoint, EPUB and text files work.")
 
 
 # ---------- saving ----------
@@ -143,12 +143,56 @@ def extract_text(name: str, raw: bytes) -> tuple[str, int]:
         return _odt(raw), 0
     if ext == "epub":
         return _epub(raw), 0
+    if ext == "xlsx":
+        return _xlsx(raw), 0
+    if ext == "pptx":
+        return _pptx(raw)
     text = _decode(raw)
     if ext in ("html", "htm"):
         text = _html_text(text)
     if ext == "rtf":
         text = _rtf(text)
     return text, 0
+
+
+def _xlsx(raw: bytes) -> str:
+    """Each sheet as CSV under a "## Sheet: name" line (v0.28.0)."""
+    import csv
+    import io
+
+    from openpyxl import load_workbook
+    try:
+        wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    except Exception as e:  # noqa: BLE001
+        raise AttachmentError("That spreadsheet couldn't be opened.") from e
+    parts = []
+    for ws in wb.worksheets:
+        buf = io.StringIO()
+        w = csv.writer(buf, lineterminator="\n")
+        n = 0
+        for row in ws.iter_rows(values_only=True):
+            if any(v is not None and str(v).strip() for v in row):
+                w.writerow(["" if v is None else v for v in row])
+                n += 1
+                if n >= 20000:
+                    break
+        parts.append(f"## Sheet: {ws.title}\n{buf.getvalue()}")
+    return "\n".join(parts)
+
+
+def _pptx(raw: bytes) -> tuple[str, int]:
+    import io
+
+    from pptx import Presentation
+    try:
+        deck = Presentation(io.BytesIO(raw))
+    except Exception as e:  # noqa: BLE001
+        raise AttachmentError("That presentation couldn't be opened.") from e
+    parts = []
+    for i, slide in enumerate(deck.slides, 1):
+        lines = [sh.text_frame.text.strip() for sh in slide.shapes if sh.has_text_frame and sh.text_frame.text.strip()]
+        parts.append(f"## Slide {i}\n" + "\n".join(lines))
+    return "\n\n".join(parts), len(deck.slides)
 
 
 def _decode(raw: bytes) -> str:

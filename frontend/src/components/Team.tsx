@@ -72,3 +72,46 @@ export function TeamCard({ go }: { go?: (page: string, id?: string) => void }) {
     </div>
   );
 }
+
+// v0.28.0: meaning search (a tiny model on the processor) and searching past chats.
+type Meaning = { installed: boolean; on: boolean; size_mb: number; recall: boolean; error: string;
+  job: { state: string; done_mb: number; error: string } };
+
+export function MeaningCard() {
+  const [m, setM] = useState<Meaning | null>(null);
+  const [err, setErr] = useState("");
+  const load = () => req<Meaning>("GET", "/api/meaning").then(setM).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (m?.job.state !== "downloading") return;
+    const t = setTimeout(load, 1000);
+    return () => clearTimeout(t);
+  }, [m]);
+  if (!m) return err ? <ErrorNote>{err}</ErrorNote> : null;
+  const put = async (b: Partial<{ on: boolean; recall: boolean }>) => {
+    try { setM(await req<Meaning>("PUT", "/api/meaning", b)); toast("Saved"); } catch (e) { setErr((e as Error).message); }
+  };
+  const downloading = m.job.state === "downloading";
+  return (
+    <div className="card">
+      <h2>Search by meaning</h2>
+      <p className="hint" style={{ marginTop: 0 }}>Burrow can look through your <b>past chats</b> when you say things like "remember what we
+        talked about…". It also picks the parts of a big project's knowledge, and the memories, that fit each message.
+        A tiny <b>meaning search</b> model (about {m.size_mb} MB, runs on the processor) makes this find things by what
+        they mean, not only by matching words.</p>
+      <label className="toggle"><input type="checkbox" checked={m.recall} onChange={(e) => put({ recall: e.target.checked })} />
+        Search past chats when I ask about them (never incognito chats; inside a project, only that project's chats)</label>
+      <div className="row" style={{ gap: 10, alignItems: "center", marginTop: 10 }}>
+        {!m.installed && <button className="btn small" disabled={downloading} onClick={async () => {
+          setErr("");
+          try { setM(await req<Meaning>("POST", "/api/meaning/download")); } catch (e) { setErr((e as Error).message); }
+        }}>{downloading ? <><span className="spinner" /> Downloading… {m.job.done_mb} MB</> : "Turn on meaning search"}</button>}
+        {m.installed && <label className="toggle" style={{ margin: 0 }}><input type="checkbox" checked={m.on} onChange={(e) => put({ on: e.target.checked })} />
+          Meaning search is {m.on ? "on" : "off"}</label>}
+        {m.installed && <button className="btn small ghost" onClick={async () => { setM(await req<Meaning>("DELETE", "/api/meaning")); toast("Removed"); }}>Remove the model</button>}
+        {!m.installed && !downloading && <span className="faint small">Without it, Burrow matches words instead</span>}
+      </div>
+      {(m.job.error || err) && <ErrorNote style={{ marginTop: 10 }}>{m.job.error || err}</ErrorNote>}
+    </div>
+  );
+}

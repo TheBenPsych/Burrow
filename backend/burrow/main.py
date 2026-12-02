@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, compare, connectors, helper, modes, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, meaning, modes, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -52,6 +52,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if db.get_setting("people_two_pass", True):
             tagger.fetch_auto()  # tells who is who in group pictures by their colors (once, ~470 MB, CPU)
     threading.Thread(target=known.warm, name="known-tags", daemon=True).start()  # the character tag list (~1 s)
+    if meaning.embedder.on():  # v0.28.0: catch up on chats written since the last start (processor only)
+        threading.Thread(target=meaning.index_all, name="meaning-index", daemon=True).start()
     yield
     reapply.cancel()
     secure.cancel()
@@ -76,6 +78,8 @@ app.include_router(cards.router)
 app.include_router(styles.router)
 app.include_router(skills.router)
 app.include_router(connectors.router)
+app.include_router(meaning.router)
+app.include_router(docmake.router)
 app.include_router(quickopen.router)
 app.include_router(helper.router)
 app.include_router(coder.router)
@@ -775,6 +779,7 @@ def build_prompt(conv: dict[str, Any], history: list[dict[str, Any]], ctx: int, 
 
 # Part of the AI's memory that attached files may use (the rest is for the chat itself and the reply).
 FILES_SHARE = 0.4
+PROJECT_SHARE = 0.3  # v0.28.0: most of the memory a project's always-on knowledge may fill
 
 
 async def _picture_reader() -> AsyncIterator[Any]:
@@ -887,7 +892,11 @@ def conversation_context(cid: str) -> dict[str, Any]:
     project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
     ctx, source = _ctx_now()
     gen = _gen(conv)
-    out = ctxm.usage(conv, project, db.list_messages(cid), ctx, int(gen.get("max_tokens") or 1024))
+    msgs = db.list_messages(cid)
+    if project:  # v0.28.0: big project knowledge only sends the parts that match the latest message
+        last = next((m["content"] for m in reversed(msgs) if m["role"] == "user"), "")
+        project, _ = meaning.fit_project(project, last, int(ctx * PROJECT_SHARE))
+    out = ctxm.usage(conv, project, msgs, ctx, int(gen.get("max_tokens") or 1024))
     return {**out, "ctx_source": source, "auto_compact": bool(db.get_setting("auto_compact", True)),
             "think": gen["think"], "think_mode": modes.mode_of(conv, "think"), "web_mode": modes.mode_of(conv, "web"),
             "web_auto": modes.web_auto_allowed()}
@@ -1301,6 +1310,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         speaker = ctxm.pick_speaker(members, history, wanted)
 
     async def stream() -> AsyncIterator[str]:
+        nonlocal project
         content: list[str] = []
         reasoning: list[str] = []
         finish = {"reason": ""}
@@ -1348,6 +1358,14 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield step("swap", "Chat model is back", "done")
             ctx = status["ctx"] or swap_ctx or 4096
             max_tokens = int(gen.get("max_tokens") or 1024)
+            if project:  # v0.28.0: knowledge too big for the AI's memory → the parts that match this message
+                project, cut = await asyncio.to_thread(meaning.fit_project, project, said, int(ctx * PROJECT_SHARE))
+                if cut:
+                    yield step("knowledge", "Picked the parts of the project's knowledge that match your message", "done")
+            mems = you.memories() if said and you.memory_on(conv) else []
+            if mems and sum(len(m["text"]) // 3 + 3 for m in mems) > you.MEMORY_TOKENS:
+                await asyncio.to_thread(meaning.warm_memories, mems)
+                conv["_query"] = said
             if body.research:  # a report needs room: up to a quarter of the memory, at least the usual length
                 max_tokens = max(max_tokens, min(3000, ctx // 4))
             done, recent, valid = ctxm.split_history(conv, history)
@@ -1408,6 +1426,29 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         yield step(sid, text_, state)
                     else:
                         system = (system + "\n\n" if system else "") + text_
+            if ask_text and not cont_msg and meaning.recall_on(conv) and meaning.wants_recall(ask_text):
+                yield step("recall", "Looking through your past chats")  # v0.28.0
+                try:
+                    hits = await asyncio.to_thread(meaning.search_chats, ask_text, conv)
+                except Exception as e:  # noqa: BLE001
+                    hits = []
+                    yield step("recall", f"Couldn't search past chats ({str(e)[:100]})", "error")
+                else:
+                    names = list(dict.fromkeys(h["title"] for h in hits))
+                    yield step("recall", ("Found it in: " + ", ".join(names[:3])) if hits
+                               else "Nothing about that in your past chats", "done")
+                if hits:
+                    system = (system + "\n\n" if system else "") + meaning.recall_block(hits)
+            if ask_text and not cont_msg and not _is_story(conv):
+                data = calc.data_files(cid, history)
+                if calc.wanted(ask_text, data) and await calc.sandbox_ready():  # v0.28.0: work it out with code
+                    async for kind, sid, text_, state in calc.work_out(cid, ask_text, recent, data, llm.manager.complete_tools):
+                        if kind == "step":
+                            yield step(sid, text_, state)
+                        else:
+                            system = (system + "\n\n" if system else "") + text_
+                if docmake.wants_file(ask_text):  # v0.28.0: Word, Excel, PowerPoint and PDF files
+                    system = (system + "\n\n" if system else "") + docmake.RULES
             see = False
             if any(a.get("kind") == "image" for m in recent[-12:] for a in attachments.of(m)):
                 async for ev in _picture_reader():

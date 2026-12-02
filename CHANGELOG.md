@@ -3,6 +3,34 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.28.0] – 2026-12-02 · Past chats, code for answers and real files
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **The AI remembers past chats when you ask**: say "remember what we talked about…" or "what did we decide last
+  time?" and it looks through your earlier chats and says which one it found it in. It never looks at incognito chats,
+  and inside a project it only looks at that project's chats. You can turn it off in Settings → Chat → Search by
+  meaning.
+- **Search by meaning** (same card): a tiny model (about 35 MB) that runs on the processor, never the graphics card.
+  It finds things by what they mean, not only by matching words. Without it, Burrow matches words instead.
+- **Real files**: ask for a Word document, Excel spreadsheet, PowerPoint slides or a PDF and the reply shows a file
+  card with **Preview** and **Download**. Excel sheets keep their formulas.
+- **Runs code to work out answers**: for sums, percentages, dates and attached spreadsheets, the AI can run a short
+  program in the locked sandbox and answer from the real result. This needs the sandbox set up on the Code page.
+- **Attach Excel and PowerPoint files** to a chat.
+
+### Changes
+- Projects with more knowledge than fits in the AI's memory now send the parts that match each message, instead of
+  leaving things out.
+- When you have more memories than fit, the ones that matter for your message go in first.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- None in this version.
+
 ## [0.27.0] – 2026-12-02 · Model teamwork
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

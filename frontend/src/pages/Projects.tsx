@@ -247,10 +247,10 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
                     <input type="file" multiple accept={TEXT_FILES} hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} /></label>
                   <button className="btn small" onClick={() => setEditNote({ title: "", content: "" })}><IconPlus className="ico" /> Add</button>
                 </div></div>
-              <div className={"know-fill" + (sharePct > 40 ? " bad" : sharePct > 25 ? " warn" : "")}
+              <div className={"know-fill" + (sharePct > 60 ? " warn" : "")}
                 title={`About ${shared.toLocaleString()} tokens of the AI's ${(ctx / 1024).toFixed(0)}k memory, in every chat`}>
                 <div className="know-bar"><div style={{ width: `${Math.max(2, Math.min(sharePct, 100))}%` }} /></div>
-                <span>{sharePct < 1 ? "Under 1%" : `${sharePct}%`} of the AI's memory used by this project{sharePct > 25 ? ". Switch off notes you don't need right now, or load the model with more memory." : ""}</span>
+                <span>{sharePct < 1 ? "Under 1%" : `${sharePct}%`} of the AI's memory{sharePct > 30 ? ". That's more than fits at once, so each message gets the parts that match it." : " used by this project"}</span>
               </div>
               <p className="hint">World facts, places, history, a story-so-far. Switch a note off to keep it but stop sharing it.
                 Drop text files here to add them. In a chat, <strong>Story notes</strong> finds new facts for you.</p>
