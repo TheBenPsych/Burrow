@@ -166,8 +166,10 @@ def test_chat_with_web_on_searches_and_cites(client, fake_web):
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "what is the newest minecraft?"})
     assert "Searching the web" not in r.text and not fake_web["search"]  # Web switched off: never searches
     client.patch(f"/api/conversations/{conv['id']}", json={"settings": {}})
+    client.put("/api/settings", json={"web_auto": True})
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "hi there, how are you"})
     assert not fake_web["search"] and "Deciding whether" not in r.text  # automatic: small talk never goes online
+    client.put("/api/settings", json={"web_auto": False})
     client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"web": True}})
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "what is the newest minecraft?"})
     assert "Searching the web" in r.text and 1 <= len(fake_web["search"]) <= 2

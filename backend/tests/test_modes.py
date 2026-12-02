@@ -42,7 +42,7 @@ def test_story_only_searches_when_asked():
 
 
 def test_overrides_and_privacy(monkeypatch):
-    store = {}
+    store = {"web_auto": True}
     monkeypatch.setattr(_m().db, "get_setting", lambda k, d=None: store.get(k, d))
     q = "What is the newest Minecraft version?"
     assert _m().web_now({"settings": {}}, q, False) == "maybe"

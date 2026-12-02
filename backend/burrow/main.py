@@ -259,7 +259,7 @@ def _settings() -> dict[str, Any]:
         "split_people": bool(db.get_setting("split_people", True)),
         "people_two_pass": bool(db.get_setting("people_two_pass", True)),
         "chat_pick4": bool(db.get_setting("chat_pick4", True)),
-        "web_auto": bool(db.get_setting("web_auto", True)),
+        "web_auto": modes.web_auto_pref(),
         "quick_test": bool(db.get_setting("quick_test", False)),
         "fix_people": bool(db.get_setting("fix_people", False)),
         "chat_pose": bool(db.get_setting("chat_pose", False)),

@@ -6,6 +6,7 @@ These are quick word checks (no model call), so they cost nothing. For the web, 
 chat model's own short "does this need a search?" step in websearch.research, so only real questions go online."""
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 
@@ -74,7 +75,12 @@ def web_auto_allowed() -> bool:
     Turning off "Going online" (online_checks = off) also stops it."""
     if db.get_setting("online_checks", "updates") == "off":
         return False
-    return bool(db.get_setting("web_auto", True))
+    return web_auto_pref()
+
+
+def web_auto_pref() -> bool:
+    """The saved tick box itself. BURROW_WEB_AUTO=0 changes the default (the tests use it so nothing goes online)."""
+    return bool(db.get_setting("web_auto", os.environ.get("BURROW_WEB_AUTO", "1") != "0"))
 
 
 def web_now(conv: dict[str, Any] | None, text: str, story: bool) -> str:
