@@ -3,6 +3,25 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.23.0] – 2026-12-02 · Research mode
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Research mode**: click **+** in the message box and pick **Research**. For each message, the AI plans several
+  searches from different angles, looks for gaps and searches again, reads up to 8 pages, then writes a report with a
+  short summary, sections and numbered sources. It takes a few minutes. Every search and page shows as a step while it
+  works. Click the **Research** chip to switch it off.
+
+### Changes
+- Research replies get more room to write (up to a quarter of the AI's memory).
+
+### Performance fixes
+- How many pages are read, and how much of each, depends on the AI's memory size, so research never overfills it.
+
+### Bug fixes
+- None in this version.
+
 ## [0.22.0] – 2026-12-02 · Incognito, styles and your profile
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
