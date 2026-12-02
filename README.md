@@ -184,6 +184,7 @@ Burrow's **Settings → Civitai API key**.
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |
 | Find an old chat | Press **Ctrl+K** (or **Search** in the sidebar) and type a word from it |
 | See every keyboard shortcut | Press **Ctrl+/** (or click your name at the bottom left → **Keyboard shortcuts**) |
+| Open Burrow with a key press from anywhere in Windows | **Settings → Look and feel → Quick open from anywhere**: download the helper, double-click it once, then press **Ctrl + Alt + Space** |
 | Chat without saving anything | On the home screen, click the ghost at the top right (**Incognito**) |
 | Make replies shorter, simpler or more formal | Click **+** in the message box and pick a **Style** |
 | Get a researched report with sources | Click **+** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy) |

@@ -146,6 +146,21 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           </Item>
           <Item k="look">
           <div className="card">
+            <h2>Quick open from anywhere</h2>
+            <p className="hint" style={{ marginTop: 0 }}>Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd> anywhere in Windows to bring Burrow to
+              the front, or open it in its own window on a new chat (like Claude's quick open). It needs a tiny helper on your PC.</p>
+            <ol className="plain-steps">
+              <li>Click the button below. Your browser saves <b>Burrow Quick Open.bat</b>.</li>
+              <li>Open your <b>Downloads</b> folder and double-click that file. If Windows shows "Windows protected your PC", click
+                {" "}<b>More info</b>, then <b>Run anyway</b>.</li>
+              <li>When it says <b>Done!</b>, press any key to close it. Then try <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd>.</li>
+            </ol>
+            <a className="btn small" href="/api/quick-open.bat" download="Burrow Quick Open.bat">Download the quick open helper</a>
+            <p className="hint" style={{ marginBottom: 0 }}>It starts with Windows and uses no graphics card memory. To remove it, run the same file again and press <b>Y</b>.</p>
+          </div>
+          </Item>
+          <Item k="look">
+          <div className="card">
             <h2>Reading</h2>
             <div className="field"><span>Text size in chats</span></div>
             <div className="seg" role="radiogroup" aria-label="Text size in chats">

@@ -3,6 +3,25 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.26.0] – 2026-12-02 · Quick open from anywhere
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Ctrl + Alt + Space opens Burrow from anywhere in Windows** (Settings → Look and feel → Quick open from
+  anywhere). Download the small helper and double-click it once. After that, the shortcut brings Burrow to the front,
+  or opens it in its own window (no tabs or address bar) on a new chat. It starts with Windows and uses no graphics
+  card memory. Run the same file again to remove it.
+
+### Changes
+- The keyboard shortcut list (Ctrl + /) includes the new shortcut.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- None in this version.
+
 ## [0.25.0] – 2026-12-02 · Connectors
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

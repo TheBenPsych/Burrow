@@ -6,6 +6,7 @@ const ROWS: [string[], string][] = [
   [["Ctrl", "K"], "Search your chats"],
   [["Ctrl", "Shift", "S"], "Open or close the sidebar"],
   [["Ctrl", "/"], "Show this list"],
+  [["Ctrl", "Alt", "Space"], "Open Burrow from anywhere in Windows (after Settings → Look and feel → Quick open)"],
   [["Enter"], "Send your message"],
   [["Shift", "Enter"], "New line in your message"],
   [["Esc"], "Close a menu, dialog or full-screen artifact"],

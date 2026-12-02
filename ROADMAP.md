@@ -29,7 +29,7 @@ few buttons on screen at once. One release per step:
 | v0.23.0 | Research mode: the AI searches the web many times and writes a full report with numbered sources | Done |
 | v0.24.0 | Skills: saved instructions (like "how I like stories written") the AI picks up by itself when they fit | Done |
 | v0.25.0 | Connectors: let Burrow's AI use tools such as your files or calendar through the same MCP system Claude uses (each one off until you turn it on) | Done |
-| v0.26.0 | Quick-open hotkey: a key press anywhere in Windows pops up a small Burrow chat box | Planned |
+| v0.26.0 | Quick-open hotkey: a key press anywhere in Windows pops up a small Burrow chat box | Done |
 
 | v0.27.0 | Model teamwork: a tiny helper model on the processor (titles, summaries, picking modes, search wording), a "meaning search" model on the processor for project files, memories and past chats, and a model menu with Smart / Fast / Writer roles that swap automatically | Planned |
 | v0.28.0 | Search past chats (the AI looks up "what we talked about"), run code for answers in the locked sandbox, make real Word / Excel / PowerPoint / PDF files | Planned |
