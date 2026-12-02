@@ -1,3 +1,4 @@
+import { setupAppWindow } from "./appwindow";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/lexend";
@@ -11,4 +12,5 @@ import { applyAppearance, watchSystemTheme } from "./theme";
 
 applyAppearance();
 watchSystemTheme();
+setupAppWindow();
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.29.0] – 2026-12-02 · Smart apps and Burrow in its own window
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Smart apps**: apps the AI builds in the side panel can now ask the AI questions and remember things between
+  visits (for example a flashcard app that keeps your score and makes new cards). They still run locked away with no
+  internet.
+- **Burrow in its own window** (Settings → Look and feel): install Burrow as an app from Edge or Chrome. It gets its
+  own window, taskbar icon and Start menu entry.
+- **Reply ready notes**: leave a chat while the AI is still writing and a note tells you when the reply is ready, with
+  an Open button. You can also allow Windows notifications for when you're in another program.
+
+### Changes
+- **Long answers never cut off**: when an answer reaches the reply length, it keeps going by itself (up to three more
+  times, while there's room). Stories and role-play keep the length you set. Turn it off in Settings → Chat → Long
+  chats.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- None in this version.
+
 ## [0.28.0] – 2026-12-02 · Past chats, code for answers and real files
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

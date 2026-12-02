@@ -1,3 +1,5 @@
+import { AppWindowCard } from "../components/AppWindow";
+
 import { MeaningCard, TeamCard } from "../components/Team";
 import { ConnectorsCard } from "../components/Connectors";
 import { SkillsCard } from "../components/Skills";
@@ -145,6 +147,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             </div>
           </div>
           </Item>
+          <Item k="look"><AppWindowCard /></Item>
           <Item k="look">
           <div className="card">
             <h2>Quick open from anywhere</h2>
@@ -265,6 +268,11 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               that limit, Burrow asks the loaded model to write a short summary of the oldest messages, and the AI reads that summary instead.
               Your messages all stay on screen. The ring next to the Think button shows how full the memory is; click it to see or edit the summary.
               If you turn this off, the oldest messages are simply left out once the memory is full.</p>
+            <label className="toggle" style={{ marginTop: 12 }}>
+              <input type="checkbox" checked={s.auto_continue !== false} onChange={(e) => save({ auto_continue: e.target.checked })} />
+              Never cut off long answers (they keep going by themselves)</label>
+            <p className="hint" style={{ marginBottom: 0 }}>When an answer reaches the reply length, Burrow lets it carry on, up to three
+              more times. Stories and role-play keep the length you set, so scenes stay short; use <b>Continue</b> there.</p>
           </div>
           </Item>
           <Item k="chat">

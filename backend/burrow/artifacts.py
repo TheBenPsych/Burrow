@@ -49,6 +49,7 @@ no CDN links, web fonts, fetch calls or online images. Make it look polished.
 - An HTML artifact can send a reply for the user: call burrow.send("text") from a button click. Use this for \
 decision pages, comparisons and idea boards where the user picks something, for example \
 <button onclick="burrow.send('I pick the blue layout')">Pick this</button>.
+__MINIAPP__
 
 2. Pick lists: when the user should choose what happens next (a direction, a style, an idea), you can end your reply \
 with a short list of options. The user clicks one and it is sent as their reply:
@@ -58,6 +59,9 @@ with a short list of options. The user clicks one and it is sent as their reply:
 - Third option
 </choices>
 Use 2 to 5 options, each a short phrase the user could have typed themselves."""
+
+from .miniapp import PROMPT as _MINIAPP  # noqa: E402
+PROMPT = PROMPT.replace("__MINIAPP__", _MINIAPP)
 
 TYPES = {"html", "svg", "mermaid", "markdown", "code"}
 _TYPE_ALIASES = {

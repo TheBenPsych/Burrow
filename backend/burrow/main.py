@@ -6,6 +6,7 @@ import asyncio
 import base64
 import binascii
 import json
+import mimetypes
 import os
 import re
 import shutil
@@ -21,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, meaning, modes, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, meaning, miniapp, modes, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -80,6 +81,7 @@ app.include_router(skills.router)
 app.include_router(connectors.router)
 app.include_router(meaning.router)
 app.include_router(docmake.router)
+app.include_router(miniapp.router)
 app.include_router(quickopen.router)
 app.include_router(helper.router)
 app.include_router(coder.router)
@@ -211,6 +213,7 @@ class SettingsIn(BaseModel):
     civitai_nsfw: bool | None = None
     auto_swap: bool | None = None
     auto_compact: bool | None = None
+    auto_continue: bool | None = None
     keep_warm: bool | None = None
     artifacts: bool | None = None
     pictures: bool | None = None
@@ -264,6 +267,7 @@ def _settings() -> dict[str, Any]:
         "civitai_nsfw": bool(db.get_setting("civitai_nsfw", True)),
         "auto_swap": bool(db.get_setting("auto_swap", True)),
         "auto_compact": bool(db.get_setting("auto_compact", True)),
+        "auto_continue": bool(db.get_setting("auto_continue", True)),
         "keep_warm": bool(db.get_setting("keep_warm", True)),
         "artifacts": bool(db.get_setting("artifacts", True)),
         "pictures": bool(db.get_setting("pictures", True)),
@@ -334,6 +338,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("auto_swap", s.auto_swap)
     if s.auto_compact is not None:
         db.set_setting("auto_compact", s.auto_compact)
+    if s.auto_continue is not None:
+        db.set_setting("auto_continue", s.auto_continue)
     if s.keep_warm is not None:
         db.set_setting("keep_warm", s.keep_warm)
         if not s.keep_warm:
@@ -779,6 +785,7 @@ def build_prompt(conv: dict[str, Any], history: list[dict[str, Any]], ctx: int, 
 
 # Part of the AI's memory that attached files may use (the rest is for the chat itself and the reply).
 FILES_SHARE = 0.4
+AUTO_CONTINUE = 3  # v0.29.0: times a long answer may keep going by itself
 PROJECT_SHARE = 0.3  # v0.28.0: most of the memory a project's always-on knowledge may fill
 
 
@@ -1519,6 +1526,38 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 finally:
                     await agen.aclose()
                 yield step("thinklong", "Moved on from thinking to writing", "done")
+            # v0.29.0: replies never cut off. A long answer that hit the length limit keeps going by itself (a few
+            # times, while the chat's memory has room). Stories keep their set length: "Continue" is there for them.
+            more = 0
+            while (finish["reason"] == "length" and more < AUTO_CONTINUE and not _is_story(conv)
+                   and db.get_setting("auto_continue", True) and "".join(content).strip()):
+                so_far = "".join(content)
+                used = sum(ctxm.approx_tokens(m["content"] if isinstance(m["content"], str) else json.dumps(m["content"]))
+                           for m in messages) + ctxm.approx_tokens(so_far)
+                if used + max_tokens + 200 > ctx:
+                    break  # no room left: the Continue button stays for this one
+                more += 1
+                yield step("more", "Long answer: Burrow is letting it keep going")
+                finish["reason"] = ""
+                again = [*messages, {"role": "assistant", "content": so_far}, {"role": "user", "content": CONTINUE_PROMPT}]
+                first_bit = True
+                agen = llm.manager.chat_stream(again, {**gen, "think": False})
+                try:
+                    async for ev in agen:
+                        if ev["type"] == "content":
+                            text_ = ev["text"]
+                            if first_bit:
+                                first_bit = False
+                                if so_far and not so_far[-1].isspace() and text_ and not text_[0].isspace() \
+                                        and text_[0] not in ".,;:!?'\")" and so_far[-1].isalnum() and text_[0].isupper():
+                                    text_ = " " + text_
+                            content.append(text_)
+                            yield _sse({"type": "content", "text": text_})
+                        elif ev["type"] == "finish":
+                            finish["reason"] = ev["reason"]
+                finally:
+                    await agen.aclose()
+                yield step("more", "Kept going so the answer isn't cut off", "done")
             if not "".join(content).strip() and not cont_msg:
                 save()
                 yield _sse({"type": "error", "detail": "The chat model answered with nothing. Press \"Get a reply\" "
@@ -2567,6 +2606,8 @@ async def shutdown(force: bool = False) -> dict[str, bool]:
 
 
 # ---------------- the web UI ----------------
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")  # v0.29.0: Burrow as an app
 
 if (config.STATIC_DIR / "index.html").exists():
     app.mount("/assets", StaticFiles(directory=config.STATIC_DIR / "assets"), name="assets")

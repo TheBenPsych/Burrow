@@ -188,6 +188,8 @@ Burrow's **Settings → Civitai API key**.
 | Let a small helper model do quick jobs (titles, search words) on the processor, and set Smart / Fast / Writer models | **Settings → Chat → Model teamwork**. The role buttons then show at the top of the model menu |
 | Make a Word, Excel, PowerPoint or PDF file | Just ask in a chat ("make me an Excel sheet for…"). Press **Download** on the file card |
 | Have the AI look through past chats | Ask "remember what we talked about…". Settings → Chat → **Search by meaning** makes it smarter |
+| Use Burrow in its own window, like a desktop app | **Settings → Look and feel → Burrow in its own window** |
+| Make a small app that uses the AI and remembers things | Ask for one in a chat ("make me a flashcard app that keeps my score"). It opens in the side panel |
 | Chat without saving anything | On the home screen, click the ghost at the top right (**Incognito**) |
 | Make replies shorter, simpler or more formal | Click **+** in the message box and pick a **Style** |
 | Get a researched report with sources | Click **+** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy) |
