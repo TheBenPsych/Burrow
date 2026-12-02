@@ -3,6 +3,28 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.25.0] – 2026-12-02 · Connectors
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Connectors** (Settings → Skills and connectors): add an **MCP server** by its address (the same kind of tool
+  server Claude uses). Burrow lists its tools, and in normal chats the AI calls a tool when your message needs it.
+  Each call shows as a step, and the reply says which connector the facts came from.
+- Each connector can be switched off, checked again, or removed. A key or token can be added for servers that need one.
+
+### Changes
+- The Settings section "Skills" is now **Skills and connectors**.
+- Tools whose names sound like they change or delete things (create, delete, send, update…) are left out unless you
+  allow them for that connector.
+- Connectors on the internet must use https:// and are blocked when "Going online" is Off. Keys are never put in backups.
+
+### Performance fixes
+- Connectors are only asked when some are switched on, and never in stories, role-play or incognito chats.
+
+### Bug fixes
+- None in this version.
+
 ## [0.24.0] – 2026-12-02 · Skills
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
