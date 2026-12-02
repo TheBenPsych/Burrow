@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { MouseEvent, useEffect, useMemo, useState } from "react";
 import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
 import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
-import { IconChat, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPin, IconPlus, IconTrash, IconUpload } from "../components/icons";
+import { IconChat, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPlus, IconSearch, IconStar, IconTrash, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphPicker, GlyphSvg, PROJECT_ICONS, glyphFor } from "../components/glyphs";
 import { ModelMenu } from "../components/ModelMenu";
@@ -22,42 +22,66 @@ async function readNoteFile(f: File): Promise<string> {
 }
 
 
-/** All projects, as cards. */
+/** All projects, as a calm card grid (v0.20.0, like Claude): search, sort, starred first. */
 export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string) => void; onChanged: () => void }) {
   const [list, setList] = useState<Project[] | null>(null);
   const [making, setMaking] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { api.projects().then(setList).catch((e) => setErr(e.message)); }, []);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<"recent" | "name">("recent");
+  const load = () => api.projects().then(setList).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const star = async (e: MouseEvent, p: Project) => {
+    e.stopPropagation();
+    try { await api.patchProject(p.id, { pinned: !p.pinned }); load(); onChanged(); } catch (x) { setErr((x as Error).message); }
+  };
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const l = (list || []).filter((p) => !t || `${p.name} ${p.description}`.toLowerCase().includes(t));
+    return [...l].sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : (b.updated_at ?? 0) - (a.updated_at ?? 0));
+  }, [list, q, sort]);
+  const starred = shown.filter((p) => p.pinned);
+  const rest = shown.filter((p) => !p.pinned);
+  const card = (p: Project) => (
+    <div key={p.id} role="button" tabIndex={0} className="proj-card" onClick={() => go("project", p.id)}
+      onKeyDown={(e) => { if (e.key === "Enter") go("project", p.id); }}>
+      <div className="proj-card-top">
+        <div className="proj-icon"><Glyph v={p.icon} fallback="folder" /></div>
+        <button className={"icon-btn proj-star" + (p.pinned ? " on" : "")} title={p.pinned ? "Unstar" : "Star (keeps it at the top)"}
+          aria-pressed={!!p.pinned} aria-label="Star" onClick={(e) => star(e, p)}><IconStar /></button>
+      </div>
+      <strong>{p.name}</strong>
+      <div className="desc">{p.description || <span className="faint">No description</span>}</div>
+      <div className="faint small">{p.chat_count} {p.chat_count === 1 ? "chat" : "chats"} · updated {fmtAgo(p.updated_at)}</div>
+    </div>
+  );
   return (
-    <>
-      <div className="topbar"><h1>Projects</h1>
-        <button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> New project</button></div>
-      <div className="page narrow">
-        <div>
-          <p className="muted" style={{ marginTop: 0 }}>
-            A project keeps related chats together, like one story world. Everything in a project's instructions, cast and
-            notes is shared by every chat in it, so each new chat (a "thread") already knows the world without carrying the
-            whole history of the others.
-          </p>
-          {err && <ErrorNote>{err}</ErrorNote>}
-          {list && list.length === 0 && (
-            <div className="empty"><div className="big"><GlyphSvg name="folder" /></div>No projects yet.
-              <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> Make your first project</button></div></div>
-          )}
-          <div className="proj-grid">
-            {(list || []).map((p) => (
-              <button key={p.id} className="proj-card" onClick={() => go("project", p.id)}>
-                <div className="proj-icon"><Glyph v={p.icon} fallback="folder" /></div>
-                <strong>{p.name}</strong>
-                <div className="desc">{p.description || <span className="faint">No description</span>}</div>
-                <div className="faint small">{p.chat_count} {p.chat_count === 1 ? "chat" : "chats"} · updated {fmtAgo(p.updated_at)}</div>
-              </button>
-            ))}
+    <div className="page calm-page">
+      <div className="calm-inner wide">
+        <div className="calm-head"><h1>Projects</h1>
+          <button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> New project</button></div>
+        <p className="calm-lead">A project keeps related chats together, like one story world. Its instructions, cast and knowledge are
+          shared by every chat in it.</p>
+        {err && <ErrorNote>{err}</ErrorNote>}
+        {list && list.length === 0 ? (
+          <div className="empty"><div className="big"><GlyphSvg name="folder" /></div>No projects yet.
+            <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> Make your first project</button></div></div>
+        ) : <>
+          <div className="proj-tools">
+            <label className="calm-search"><IconSearch className="ico" />
+              <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects…" aria-label="Search projects" /></label>
+            <label className="proj-sort"><span className="faint small">Sort by</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as "recent" | "name")} aria-label="Sort projects">
+                <option value="recent">Recent activity</option><option value="name">Name</option></select></label>
           </div>
-        </div>
+          {list === null && <div className="proj-grid">{[0, 1, 2].map((i) => <div key={i} className="proj-card skel" />)}</div>}
+          {list && shown.length === 0 && <div className="empty">Nothing matches that.</div>}
+          {starred.length > 0 && <><div className="calm-sub"><span>Starred</span></div><div className="proj-grid">{starred.map(card)}</div></>}
+          {rest.length > 0 && <>{starred.length > 0 && <div className="calm-sub"><span>All projects</span></div>}<div className="proj-grid">{rest.map(card)}</div></>}
+        </>}
       </div>
       {making && <NewProjectDialog onClose={() => setMaking(false)} onMade={(p) => { onChanged(); go("project", p.id); }} />}
-    </>
+    </div>
   );
 }
 
@@ -187,8 +211,8 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
                 <div className="page-title">{p.name}</div>
                 {p.description && <div className="muted">{p.description}</div>}
               </div>
-              <button className={"icon-btn pin" + (p.pinned ? " on" : "")} title={p.pinned ? "Unpin" : "Pin to the top of the sidebar"}
-                aria-pressed={!!p.pinned} onClick={() => patch({ pinned: !p.pinned })}><IconPin /></button>
+              <button className={"icon-btn proj-star" + (p.pinned ? " on" : "")} title={p.pinned ? "Unstar" : "Star (keeps it at the top)"}
+                aria-pressed={!!p.pinned} aria-label="Star" onClick={() => patch({ pinned: !p.pinned })}><IconStar /></button>
               <div className="menu-wrap">
                 <button className="icon-btn" title="Export the whole project as one story (each chat is a chapter)" aria-label="Export"
                   onClick={() => setExporting(!exporting)}><IconDownload /></button>
@@ -201,7 +225,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               placeholder={ready ? `Start a new chat in ${p.name}…` : "Pick a chat model to start (next to Send)"} />
             {err && <ErrorNote style={{ marginTop: 12 }}>{err}</ErrorNote>}
             <div style={{ marginTop: 14 }}><FirstTime id="projects" /></div>
-            <div className="side-section" style={{ padding: "22px 4px 8px" }}><span>Chapters (chats in this project)</span></div>
+            <div className="calm-sub" style={{ marginTop: 26 }}><span>Chats in this project</span><span className="faint">Each chat is a chapter</span></div>
             {(p.conversations || []).length === 0 && <div className="hint">No chats yet. Type above to start the first one.</div>}
             <div className="proj-chats">
               {(p.conversations || []).map((c) => (
@@ -213,10 +237,37 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
           </div>
 
           <aside className="proj-side">
-            <div className="card">
-              <h2>Best models for this</h2>
-              <RecommendedSetup defaultProject="story" />
+            <div className={"card" + (dragging ? " drop" : "")}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files); }}>
+              <div className="row" style={{ justifyContent: "space-between" }}><h2 style={{ margin: 0 }}>Knowledge</h2>
+                <div className="row" style={{ gap: 6 }}>
+                  <label className="btn small" title="Add text files (.txt, .md, .html) as notes. You can also drag files here.">
+                    <IconUpload className="ico" /> Upload
+                    <input type="file" multiple accept={TEXT_FILES} hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} /></label>
+                  <button className="btn small" onClick={() => setEditNote({ title: "", content: "" })}><IconPlus className="ico" /> Add</button>
+                </div></div>
+              <div className={"know-fill" + (sharePct > 40 ? " bad" : sharePct > 25 ? " warn" : "")}
+                title={`About ${shared.toLocaleString()} tokens of the AI's ${(ctx / 1024).toFixed(0)}k memory, in every chat`}>
+                <div className="know-bar"><div style={{ width: `${Math.max(2, Math.min(sharePct, 100))}%` }} /></div>
+                <span>{sharePct < 1 ? "Under 1%" : `${sharePct}%`} of the AI's memory used by this project{sharePct > 25 ? ". Switch off notes you don't need right now, or load the model with more memory." : ""}</span>
+              </div>
+              <p className="hint">World facts, places, history, a story-so-far. Switch a note off to keep it but stop sharing it.
+                Drop text files here to add them. In a chat, <strong>Story notes</strong> finds new facts for you.</p>
+              {notice && <div className="notice" style={{ fontSize: 13, marginBottom: 8 }}>{notice}</div>}
+              {p.notes.length === 0 && <div className="hint">No notes yet.</div>}
+              {p.notes.map((n) => (
+                <div key={n.id} className={"note" + (n.enabled ? "" : " off")}>
+                  {n.keys?.trim() ? <span title={`Lore entry: only sent when the chat mentions ${n.keys}`}><IconKey className="ico" /></span> : <IconNote className="ico" />}
+                  <button className="t" onClick={() => setEditNote(n)} title="Edit">{n.title || n.content.slice(0, 40) || "Untitled"}</button>
+                  <span className="faint small">{approxTokens(n.title + n.content)}</span>
+                  <input type="checkbox" title={n.enabled ? "Shared with chats (click to switch off)" : "Not shared (click to switch on)"}
+                    checked={n.enabled} onChange={async () => { await api.patchNote(p.id, n.id, { enabled: !n.enabled }); load(); }} />
+                  <button className="icon-btn" title="Delete note" onClick={async () => { await api.deleteNote(p.id, n.id); load(); }}><IconTrash className="ico" /></button>
+                </div>
+              ))}
             </div>
+
             <div className="card">
               <h2>Instructions</h2>
               <p className="hint" style={{ marginTop: 0 }}>Rules every chat here follows: genre, tone, point of view, things to always or never do.</p>
@@ -248,40 +299,11 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <button className="btn small ghost" style={{ marginTop: 6 }} onClick={() => go("characters")}><IconPlus className="ico" /> Make a character</button>
             </div>
 
-            <div className={"card" + (dragging ? " drop" : "")}
-              onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
-              onDrop={(e) => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files); }}>
-              <div className="row" style={{ justifyContent: "space-between" }}><h2 style={{ margin: 0 }}>Notes</h2>
-                <div className="row" style={{ gap: 6 }}>
-                  <label className="btn small" title="Add text files (.txt, .md, .html) as notes. You can also drag files here.">
-                    <IconUpload className="ico" /> Upload
-                    <input type="file" multiple accept={TEXT_FILES} hidden onChange={(e) => { upload(e.target.files); e.target.value = ""; }} /></label>
-                  <button className="btn small" onClick={() => setEditNote({ title: "", content: "" })}><IconPlus className="ico" /> Add</button>
-                </div></div>
-              <p className="hint">World facts, places, history, a story-so-far. Switch a note off to keep it but stop sharing it.
-                Drop text files here to add them. In a chat, <strong>Story notes</strong> finds new facts for you.</p>
-              {notice && <div className="notice" style={{ fontSize: 13, marginBottom: 8 }}>{notice}</div>}
-              {p.notes.length === 0 && <div className="hint">No notes yet.</div>}
-              {p.notes.map((n) => (
-                <div key={n.id} className={"note" + (n.enabled ? "" : " off")}>
-                  {n.keys?.trim() ? <span title={`Lore entry: only sent when the chat mentions ${n.keys}`}><IconKey className="ico" /></span> : <IconNote className="ico" />}
-                  <button className="t" onClick={() => setEditNote(n)} title="Edit">{n.title || n.content.slice(0, 40) || "Untitled"}</button>
-                  <span className="faint small">{approxTokens(n.title + n.content)}</span>
-                  <input type="checkbox" title={n.enabled ? "Shared with chats (click to switch off)" : "Not shared (click to switch on)"}
-                    checked={n.enabled} onChange={async () => { await api.patchNote(p.id, n.id, { enabled: !n.enabled }); load(); }} />
-                  <button className="icon-btn" title="Delete note" onClick={async () => { await api.deleteNote(p.id, n.id); load(); }}><IconTrash className="ico" /></button>
-                </div>
-              ))}
+            <div className="card">
+              <h2>Best models for this</h2>
+              <RecommendedSetup defaultProject="story" />
             </div>
-
             <ProjectCode projectId={p.id} go={go} />
-
-            <div className={"card mem " + (sharePct > 40 ? "bad" : sharePct > 25 ? "warn" : "")}>
-              <h2>Memory use</h2>
-              <div className="meter"><div className="ours" style={{ width: `${Math.min(sharePct, 100)}%` }} /></div>
-              <div className="hint">The shared parts above take about {shared.toLocaleString()} tokens, {sharePct}% of the AI's
-                {" "}{(ctx / 1024).toFixed(0)}k memory, in every chat.{sharePct > 25 ? " That leaves less room for the story itself. Switch off notes you don't need right now, or load the model with more memory." : " Plenty of room left for the story."}</div>
-            </div>
 
             <button className="btn small ghost danger" onClick={() => setDel(true)}><IconTrash className="ico" /> Delete project</button>
           </aside>

@@ -31,6 +31,8 @@ type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: nu
 
 /** A first message typed on the home screen or a project page, sent as soon as the new chat opens. */
 export const pendingFirst = new Map<string, string>();
+/** The Artifacts page asks the chat to open one artifact: { cid, id } in sessionStorage. */
+export const OPEN_ART_KEY = "burrow.openArtifact";
 
 const PICTURES_NOTE = "Pictures is on: the AI can draw scenes right in the chat, by itself at big moments or whenever you " +
   "ask (\"show me…\", \"draw…\"). Pictures are made after the reply is written. Characters with a saved look keep their look.";
@@ -246,6 +248,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   useEffect(() => {
     setError(""); setLive(null); setDrawer(false); setEditing(null); setThinkNote(false); setCtxInfo(null);
     setFactsOpen(false); setFactsLater(false); setWords(0); setArt(null);
+    // Opened from the Artifacts page: show that artifact in the side panel.
+    try {
+      const want = JSON.parse(sessionStorage.getItem(OPEN_ART_KEY) || "null");
+      if (want?.cid === convId) { sessionStorage.removeItem(OPEN_ART_KEY); setArt({ id: want.id, index: null }); }
+    } catch { /* nothing to open */ }
     api.conversation(convId).then(setConv).catch((e) => setError(e.message));
     refreshCtx();
     setPics(null); setPicNote(false);

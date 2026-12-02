@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.20.0] – 2026-12-02 · Artifacts and Projects, the calm way
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Artifacts page** (in the sidebar): every web page, picture, diagram, document and code file the AI has made, across
+  all your chats, as a grid with small previews. Search it, filter by kind, and click one to open it next to its chat.
+- **Full screen** for an open artifact (press Esc to come back).
+- **Search and sort on Projects**, and **starred projects** that stay at the top.
+- **Knowledge fill bar** on a project page: shows how much of the AI's memory the project's shared notes use.
+
+### Changes
+- The artifact panel has one tidy header: name, Preview/Code switch, version arrows, and small icon buttons for Copy,
+  Download, Open in a new tab, Full screen and Close.
+- Projects are calm cards with a star. A project page has its chats on the left and its knowledge first on the right.
+- "Notes" on a project page is now called **Knowledge**, and the separate "Memory use" box became the fill bar.
+
+### Performance fixes
+- Artifact previews on the Artifacts page load only when you scroll to them.
+
+### Bug fixes
+- None in this version.
+
 ## [0.19.0] – 2026-12-02 · Replies that read like Claude's
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

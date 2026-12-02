@@ -535,6 +535,29 @@ def list_conversations(project_id: str | None = None) -> list[dict[str, Any]]:
     return db.list_conversations(project_id)
 
 
+PREVIEW_MAX = 150_000  # characters: bigger pages show an icon instead of a little preview
+
+
+@app.get("/api/artifacts")
+def list_artifacts() -> list[dict[str, Any]]:
+    """Every page, picture, diagram, document and code file the AI has made, across all chats (newest version of
+    each, like Claude's Artifacts page)."""
+    seen: dict[tuple[str, str], dict[str, Any]] = {}
+    for m in db.artifact_messages():
+        for a in artifacts.parse(m["content"])["artifacts"]:
+            if not a["complete"] or not a["content"].strip():
+                continue
+            key = (m["conversation_id"], a["id"])
+            if key in seen:  # an older copy of one we already have: count it as a version
+                seen[key]["versions"] += 1
+                continue
+            seen[key] = {"id": a["id"], "title": a["title"], "type": a["type"], "language": a["language"],
+                         "conversation_id": m["conversation_id"], "chat_title": m["chat_title"], "project_id": m["project_id"],
+                         "message_id": m["id"], "updated_at": m["created_at"], "versions": 1,
+                         "preview": a["content"] if a["type"] in ("html", "svg") and len(a["content"]) <= PREVIEW_MAX else ""}
+    return sorted(seen.values(), key=lambda x: -x["updated_at"])
+
+
 @app.post("/api/conversations")
 def create_conversation(c: ConversationIn) -> dict[str, Any]:
     project = db.get_project(c.project_id) if c.project_id else None

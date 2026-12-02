@@ -179,7 +179,7 @@ Burrow's **Settings → Civitai API key**.
 | Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
 | See how fast a chat model is | Models → My chat models → load it → **Speed test** |
 | Have the AI draw pictures in a chat | Pictures are on by themselves when you have a picture model (**+** → Pictures to change it). Ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
-| Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes, then type in the box to start a chat |
+| Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes under **Knowledge**, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |
 | Find an old chat | Press **Ctrl+K** (or **Search** in the sidebar) and type a word from it |
@@ -226,7 +226,7 @@ Burrow's **Settings → Civitai API key**.
 - **Q4_K_M, Q6_K, Q8_0…**: the same model squeezed to different sizes. Q4_K_M is the usual sweet spot.
 - **Memory (context)**: how much of the conversation the model remembers at once. 8k is a good default; more uses more VRAM.
 - **Summary**: when a chat gets long, the AI reads a short summary of the oldest messages instead of all of them.
-- **Artifact**: something the AI made for you to look at or use as a whole (a web page, app, diagram or document). It shows in the panel on the right.
+- **Artifact**: something the AI made for you to look at or use as a whole (a web page, app, diagram or document). It shows in the panel on the right, and every one you have made is listed on the **Artifacts** page in the sidebar.
 - **Project**: a folder of chats that share instructions, characters and notes (great for one story world).
 - **Thinking**: some models "think" before answering. It makes replies better but slower. The **Think** button switches it.
 - **Checkpoint / image model**: the picture "brain" file (SDXL ones are about 6.5 GB).

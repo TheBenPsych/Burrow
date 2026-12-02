@@ -7,7 +7,7 @@ import { Glyph } from "./glyphs";
 import {
   IconBook, IconBox, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
   IconImage, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
-  IconUsers, IconVideo, IconWand, Logo,
+  IconUsers, IconVideo, IconWand, IconShapes, Logo,
 } from "./icons";
 
 // v0.17.0: a calm, Claude-like sidebar. A few main links, everything else folded under "More", starred chats,
@@ -45,6 +45,7 @@ export function Sidebar(p: SidebarProps) {
   const main: Nav[] = [
     { key: "chats", label: "Chats", icon: <IconChat /> },
     { key: "projects", label: "Projects", icon: <IconFolder /> },
+    { key: "artifacts", label: "Artifacts", icon: <IconShapes /> },
     { key: "characters", label: "Characters", icon: <IconUsers /> },
     { key: "write", label: "Write", icon: <IconBook /> },
     { key: "image", label: "Images", icon: <IconImage /> },

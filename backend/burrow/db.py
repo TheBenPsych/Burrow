@@ -806,3 +806,13 @@ def tag_image(iid: str, character_id: str, on: bool) -> bool:
         params["tagged"] = tagged
         conn.execute("UPDATE images SET params = ? WHERE id = ?", (json.dumps(params), iid))
         return True
+
+
+def artifact_messages(limit: int = 2000) -> list[dict[str, Any]]:
+    """Replies that may hold an artifact (v0.20.0 Artifacts page), newest first, with their chat's title."""
+    rows = connect().execute(
+        "SELECT m.id, m.conversation_id, m.content, m.created_at, c.title AS chat_title, c.project_id FROM messages m "
+        "JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'assistant' AND (m.content LIKE '%<artifact%' "
+        "OR m.content LIKE '%```html%' OR m.content LIKE '%```svg%' OR m.content LIKE '%```mermaid%' OR m.content LIKE '%<svg%') "
+        "ORDER BY m.created_at DESC LIMIT ?", (limit,)).fetchall()
+    return [dict(r) for r in rows]
