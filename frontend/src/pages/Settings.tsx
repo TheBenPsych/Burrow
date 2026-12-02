@@ -159,7 +159,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <p className="hint">Wide uses more of a big screen for long stories and pictures.</p>
             <div><label className="toggle">
               <input type="checkbox" checked={book} onChange={(e) => { setBookText(e.target.checked); setBook(e.target.checked); }} />
-              Book-style text for the AI's replies (an old-style book font instead of Lexend)</label></div>
+              Book-style text for the AI's replies, like Claude (untick to use Lexend everywhere)</label></div>
             <div style={{ marginTop: 10 }}><label className="toggle">
               <input type="checkbox" checked={motion} onChange={(e) => { setLessMotion(e.target.checked); setMotion(e.target.checked); }} />
               Less motion</label></div>

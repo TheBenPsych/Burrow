@@ -66,3 +66,4 @@ export const IconChevronRight = P("M9 6l6 6-6 6");
 export const IconDots = P("M5 12h.01M12 12h.01M19 12h.01");
 export const IconLayers = P("M12 3 2 8l10 5 10-5-10-5ZM2 13l10 5 10-5M2 17.5l10 5 10-5");
 export const IconUpdate = P("M12 3v12M7 10l5 5 5-5M4 21h16");
+export const IconChevronLeft = P("M15 6l-6 6 6 6");

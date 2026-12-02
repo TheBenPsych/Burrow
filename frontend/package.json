@@ -12,6 +12,7 @@
     "@fontsource-variable/lexend": "5.3.0",
     "@fontsource-variable/newsreader": "5.3.0",
     "dompurify": "3.5.0",
+    "highlight.js": "11.11.1",
     "marked": "18.3.0",
     "mermaid": "12.4.0",
     "react": "19.3.1",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AboutYou, Attachment, Character, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
+import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer } from "../components/Composer";
@@ -14,14 +14,14 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat } from "../components/icons";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
 import { RenameInput } from "../components/Sidebar";
 import { Lettering } from "../components/Lettering";
 import { Glyph, GlyphName, GlyphSvg } from "../components/glyphs";
 import { Markdown } from "../components/Markdown";
-import { ModelMenu } from "../components/ModelMenu";
+import { ModelMenu, describe } from "../components/ModelMenu";
 import { PlusMenu, Tri, triOf, withMode } from "../components/Plus";
 import { ErrorNote } from "../components/CopyForClaude";
 
@@ -191,6 +191,24 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [error, setError] = useState("");
   const [drawer, setDrawer] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
+  // Select text in a reply → "Ask about this" quotes it into the message box (like Claude).
+  const [sel, setSel] = useState<{ text: string; x: number; y: number } | null>(null);
+  const onSelectEnd = () => setTimeout(() => {
+    const s = window.getSelection();
+    const t = s?.toString().trim() || "";
+    const node = s?.anchorNode instanceof Element ? s.anchorNode : s?.anchorNode?.parentElement;
+    if (!t || t.length < 2 || !s?.rangeCount || !node?.closest(".msg.assistant .md")) { setSel(null); return; }
+    const r = s.getRangeAt(0).getBoundingClientRect();
+    setSel({ text: t.slice(0, 2000), x: r.left + r.width / 2, y: r.top });
+  }, 0);
+  const askAbout = () => {
+    if (!sel) return;
+    const quote = sel.text.split("\n").map((l) => "> " + l).join("\n");
+    setText((x) => `${quote}\n\n${x}`);
+    setSel(null); window.getSelection()?.removeAllRanges();
+    setTimeout(() => document.querySelector<HTMLTextAreaElement>(".composer-box textarea")?.focus(), 0);
+  };
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -407,6 +425,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const artList = art ? versions.get(art.id) : undefined;
 
   const regenerate = () => { if (ready && !streaming) run({ regenerate: true, speaker: nextSpeaker || null }); };
+  // Retry with another model: load it (Burrow swaps models safely), then write the reply again.
+  const retryWith = async (modelId: string) => {
+    if (streaming) return;
+    setError("");
+    try { await api.load(modelId, sys?.llm.ctx || 8192); refreshSys(); run({ regenerate: true, speaker: nextSpeaker || null }); }
+    catch (e) { setError((e as Error).message); refreshSys(); }
+  };
   // Group scenes: let a character speak without you writing anything.
   const letSpeak = () => { if (ready && !streaming && conv) run({ nudge: true, speaker: nextSpeaker || null }); };
   const nextChapter = async () => {
@@ -602,8 +627,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       {tut && <TutorialModal id="artifacts" onClose={() => setTut(false)} />}
       <div className={"chat-split" + (artList?.length ? " with-art" : "")}>
       <div className="chat">
-        <div className="msgs" ref={scroller}
-          onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
+        <div className="msgs" ref={scroller} onMouseUp={onSelectEnd} onKeyUp={onSelectEnd}
+          onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAtBottom(stick.current); if (sel) setSel(null); }}>
           <div className="msgs-inner">
             {msgs.length === 0 && !live && (
               <div className="empty"><div className="big">{character ? <Glyph v={character.avatar} label={character.name} /> : <GlyphSvg name="chat" />}</div>Say hello to start.</div>
@@ -620,6 +645,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   onSaveEdit={(t) => (m.role === "user" ? resendEdited(m, t) : saveAssistantEdit(m, t))}
                   onRegenerate={m.id === lastAssistant?.id && msgs[msgs.length - 1]?.id === m.id && !streaming ? regenerate : undefined}
                   onDelete={streaming ? undefined : () => deleteFrom(m)}
+                  last={i === msgs.length - 1 && m.role === "assistant" && !streaming}
+                  onRetryWith={retryWith}
                   pictures={pics?.items.filter((p) => p.message_id === m.id)}
                   picHandlers={{ ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) }}
                   onDraw={m.role === "assistant" && !streaming ? () => drawThis(m) : undefined}
@@ -645,9 +672,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 {liveWho && <div className="av"><Glyph v={liveWho.avatar} label={liveWho.name} /></div>}
                 <div className="bubble">
                   {liveWho && <div className="who">{liveWho.name}</div>}
-                  {live.reasoning && <details className="think"><summary>{live.thinkEnd ? `Thought for ${thinkSecs}s` : `Thinking… ${thinkSecs}s`}</summary><div>{live.reasoning}</div></details>}
+                  {live.reasoning && <details className="think"><summary><IconBulb className="ico" />{live.thinkEnd ? `Thought for ${thinkSecs}s` : `Thinking… ${thinkSecs}s`}</summary><div>{live.reasoning}</div></details>}
                   {live.content && <ReplyBody text={live.content} streaming versionOf={versionOf("live")} onOpen={openArt("live")}
                     pickable={false} openId={art?.id} />}
+                  <div className="writing" aria-label="Writing"><span className="logo-slot"><Logo small /></span></div>
                 </div>
               </div>
             )}
@@ -665,7 +693,12 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             {sys?.llm.state === "error" && sys.llm.error && <ErrorNote>{sys.llm.error}</ErrorNote>}
           </div>
         </div>
+        {sel && <button className="ask-about" style={{ left: sel.x, top: sel.y }} onMouseDown={(e) => e.preventDefault()} onClick={askAbout}>
+          <IconChat className="ico" /> Ask about this</button>}
         <div className="composer">
+          {!atBottom && msgs.length > 0 && <button className="to-bottom" aria-label="Jump to the newest message" title="Jump to the newest message"
+            onClick={() => { const el = scroller.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }}><IconChevronDown /></button>}
+
           {conv.project_id && !factsLater && !streaming && newSinceFacts(conv) >= FACTS_EVERY && (
             <div className="think-note"><IconNote className="ico" />
               <span>{newSinceFacts(conv)} new messages since the project's notes were last updated. Want Burrow to pick out new story facts?</span>
@@ -786,7 +819,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 }
 
 function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
-  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode }: {
+  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, last, onRetryWith }: {
+  last?: boolean; onRetryWith?: (modelId: string) => void;
   pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void; onCode?: () => void;
   m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
   versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
@@ -798,8 +832,10 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
   const [draft, setDraft] = useState(m.content);
   useEffect(() => { if (editing) setDraft(m.content); }, [editing, m.content]);
   const isUser = m.role === "user";
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(m.content).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }).catch(() => {});
   return (
-    <div className={"msg " + m.role}>
+    <div className={"msg " + m.role + (last ? " last" : "")}>
       {!isUser && avatar && <div className="av"><Glyph v={avatar} label={name} /></div>}
       <div className="bubble" style={editing ? { flex: 1, maxWidth: "100%" } : undefined}>
         {!isUser && name && <div className="who">{name}</div>}
@@ -813,7 +849,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
           </div>
         ) : isUser ? <><MessageAttachments m={m} />{m.content}</> : (
           <>
-            {m.reasoning && <details className="think"><summary>Thought process</summary><div>{m.reasoning}</div></details>}
+            {m.reasoning && <details className="think"><summary><IconBulb className="ico" />Thought process</summary><div>{m.reasoning}</div></details>}
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
               versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId}
               pictures={pictures} picHandlers={picHandlers} />
@@ -829,11 +865,12 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
           <div className="tools" style={isUser ? { justifyContent: "flex-end" } : undefined}>
             {versions && onSwitch && <VersionNav list={versions} onSwitch={onSwitch} />}
             {!isUser && <SpeakButton id={m.id} text={m.content} characterId={voiceChar} />}
-            <button className="icon-btn" title="Copy" onClick={() => navigator.clipboard?.writeText(m.content)}><IconCopy /></button>
+            <button className={"icon-btn" + (copied ? " done" : "")} title={copied ? "Copied" : "Copy"} onClick={copy}>{copied ? <IconCheck /> : <IconCopy />}</button>
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
             {onDraw && <button className="icon-btn" title="Draw this: make a picture of this part of the story" onClick={onDraw}><IconImage /></button>}
             {onCode && <button className="icon-btn" title="Build this in Code: talk it through with the coding helper, then build it" onClick={onCode}><IconCode /></button>}
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}
+            {onRegenerate && onRetryWith && <RetryWith onPick={onRetryWith} />}
             {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}
             {onDelete && <button className="icon-btn" title="Delete this and everything after it" onClick={onDelete}><IconTrash /></button>}
           </div>
@@ -940,13 +977,28 @@ function versionList(saved: VersionInfo[] | undefined, m: Message): VersionInfo[
   return [...saved, { id: "", first_at: m.created_at, preview: "" }].sort((a, b) => a.first_at - b.first_at);
 }
 
+function RetryWith({ onPick }: { onPick: (id: string) => void }) {
+  const [models, setModels] = useState<InstalledModel[] | null>(null);
+  return (
+    <Dropdown up align="left" className="retry-dd" title="Retry with another model" label="Retry with another model"
+      trigger={<IconChevronDown />} onOpenChange={(o) => { if (o && !models) api.models().then(setModels).catch(() => setModels([])); }}>
+      {(close) => <div className="model-menu">
+        <div className="plus-head">Retry with…</div>
+        {models === null && <div className="mi-note"><span className="spinner" /> Loading the list…</div>}
+        {(models || []).map((mm) => <button key={mm.id} className={"mi" + (mm.loaded ? " picked" : "")} onClick={() => { close(); onPick(mm.id); }}>
+          <span className="mi-txt">{mm.name}<small>{describe(mm)}{mm.loaded ? " · loaded now" : ""}</small></span></button>)}
+      </div>}
+    </Dropdown>
+  );
+}
+
 function VersionNav({ list, onSwitch }: { list: VersionInfo[]; onSwitch: (vid: string) => void }) {
   const pos = list.findIndex((v) => v.id === "");
   return (
     <span className="ver-nav" title="Other versions of this message. Flip between them; nothing is lost.">
-      <button className="icon-btn" disabled={pos <= 0} onClick={() => onSwitch(list[pos - 1].id)} aria-label="Previous version">‹</button>
+      <button className="icon-btn" disabled={pos <= 0} onClick={() => onSwitch(list[pos - 1].id)} aria-label="Previous version"><IconChevronLeft /></button>
       <span>{pos + 1} / {list.length}</span>
-      <button className="icon-btn" disabled={pos >= list.length - 1} onClick={() => onSwitch(list[pos + 1].id)} aria-label="Next version">›</button>
+      <button className="icon-btn" disabled={pos >= list.length - 1} onClick={() => onSwitch(list[pos + 1].id)} aria-label="Next version"><IconChevronRight /></button>
     </span>
   );
 }
