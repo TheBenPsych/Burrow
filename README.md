@@ -190,6 +190,8 @@ Burrow's **Settings → Civitai API key**.
 | Have the AI look through past chats | Ask "remember what we talked about…". Settings → Chat → **Search by meaning** makes it smarter |
 | Use Burrow in its own window, like a desktop app | **Settings → Look and feel → Burrow in its own window** |
 | Make a small app that uses the AI and remembers things | Ask for one in a chat ("make me a flashcard app that keeps my score"). It opens in the side panel |
+| Bring your old ChatGPT or Claude chats | **Settings → Storage and backups → Bring your chats from ChatGPT or Claude** |
+| Save messages you use often | The **+** in the message box → **Prompt library** |
 | Chat without saving anything | On the home screen, click the ghost at the top right (**Incognito**) |
 | Make replies shorter, simpler or more formal | Click **+** in the message box and pick a **Style** |
 | Get a researched report with sources | Click **+** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy) |

@@ -3,6 +3,28 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.30.0] – 2026-12-02 · Bring your chats, prompt library
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Bring your chats from ChatGPT or Claude** (Settings → Storage and backups): drop the export .zip those apps email
+  you, and every chat comes in as a normal Burrow chat with its title and dates. You can search them, and the AI can
+  look back at them. Importing the same file again skips chats you already have.
+- **Prompt library** (the **+** menu → Prompt library): save messages you use often and drop them into the message
+  box. Words in {curly brackets} are blanks that get selected so you can type over them. Five starter prompts are
+  included.
+
+### Changes
+- The attach hint mentions Excel files.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- The **+** menu on the home screen could open under the top bar on smaller windows, hiding its first items. Menus
+  that open upward now fit the space and scroll.
+
 ## [0.29.0] – 2026-12-02 · Smart apps and Burrow in its own window
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

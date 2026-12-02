@@ -1,3 +1,5 @@
+import { ImportHistoryCard } from "../components/ImportHistory";
+
 import { AppWindowCard } from "../components/AppWindow";
 
 import { MeaningCard, TeamCard } from "../components/Team";
@@ -402,6 +404,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item k="storage"><StorageCard /></Item>
           <Item k="storage"><CleanupCard /></Item>
           <Item k="storage"><BackupCard /></Item>
+          <Item k="storage"><ImportHistoryCard /></Item>
           <Item k="privacy"><PrivacyCard /></Item>
           <Item k="privacy"><OnlineCard /></Item>
           <Item k="privacy"><PhoneCard /></Item>

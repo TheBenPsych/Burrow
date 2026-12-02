@@ -1,3 +1,4 @@
+import { PromptsDialog, fillComposer } from "../components/Prompts";
 import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -45,6 +46,9 @@ const PICTURES_NOTE = "Pictures is on: the AI can draw scenes right in the chat,
 
 const THINK_NOTE = "Think first is on: the AI plans before it writes. Replies start slower (often 20 to 60 seconds) and the " +
   "thinking counts toward the reply length, so long stories may need Continue. Plots and logic stay more careful.";
+
+const PROMPTS_ROW = (onClick: () => void) => ({ key: "prompts", icon: <IconBook />, label: "Prompt library",
+  hint: "Messages you use often, ready to drop in", onClick });
 
 const RESEARCH_ROW = (on: boolean, onClick: () => void) => ({ key: "research", icon: <IconSearch />, label: "Research", on, onClick,
   hint: on ? "On: each message gets a full report with sources (a few minutes)" : "Many searches and pages, then a report with sources" });
@@ -94,6 +98,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [researchOn, setResearchOn] = useState(false);
   const [styleId, setStyleId] = useState<string | null>(null);  // null = the default style
   const [stylesOpen, setStylesOpen] = useState(false);
+  const [promptsOpen, setPromptsOpen] = useState(false);
   const styles = useStyles();
   const [name, setName] = useState("");
   const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
@@ -137,6 +142,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
         <button className={"icon-btn incog-btn" + (incog ? " on" : "")} aria-pressed={incog} onClick={() => setIncog(!incog)}
           title={incog ? "Leave incognito" : "Incognito chat: not saved, not in search, no memories"}><IconGhost /></button></div>
       {stylesOpen && <StylesDialog onClose={() => setStylesOpen(false)} />}
+      {promptsOpen && <PromptsDialog onClose={() => setPromptsOpen(false)} onPick={(t) => fillComposer(t, setText)} />}
       <div className={"home" + (incog ? " incog" : "")}>
         <div className="home-inner">
           {incog
@@ -146,7 +152,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
           <Composer big value={text} onChange={setText} onSend={start} autoFocus
             right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
             left={<>
-              <PlusMenu actions={[]}
+              <PlusMenu actions={[PROMPTS_ROW(() => setPromptsOpen(true))]}
                 modes={[
                   { key: "think", icon: <IconBulb />, label: "Think first", value: thinkMode, onChange: setThinkMode,
                     hint: "Plans before writing. Auto: only for harder questions.", chip: { on: "Think", off: "No thinking" } },
@@ -207,6 +213,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [conv, setConv] = useState<Conversation | null>(null);
   const styles = useStyles();
   const [stylesOpen, setStylesOpen] = useState(false);
+  const [promptsOpen, setPromptsOpen] = useState(false);
   const [research, setResearch] = useState(() => pendingResearch.has(convId));
   const incog = !!conv?.settings?.incognito;
   // v0.22.0: an incognito chat is deleted when you leave it (and when Burrow restarts).
@@ -659,6 +666,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       {lettering && <Lettering imageId={lettering.image_ids[0]} chatPicture={lettering.id} onClose={() => setLettering(null)}
         onSaved={() => { setLettering(null); refreshPics(); }} />}
       {stylesOpen && <StylesDialog onClose={() => setStylesOpen(false)} />}
+      {promptsOpen && <PromptsDialog onClose={() => setPromptsOpen(false)} onPick={(t) => fillComposer(t, setText)} />}
       <div className={"topbar chat-top" + (incog ? " incog" : "")}>
         {incog && <span className="incog-tag" title="This chat isn't saved: it's not in your chat list or search, uses no memories, and is deleted when you leave it."><IconGhost className="ico" />Incognito</span>}
         <h1 title={conv.title}>
@@ -856,8 +864,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             left={<>
               <PlusMenu
                 actions={[{ key: "attach", icon: <IconClip />, label: "Add files or pictures",
-                  hint: sys?.llm.can_see ? "PDF, Word, text or pictures. You can also paste or drop them." : "PDF, Word or text. Pictures need a model that can see.",
-                  onClick: () => attPick.current?.click() }]}
+                  hint: sys?.llm.can_see ? "PDF, Word, Excel, text or pictures. You can also paste or drop them." : "PDF, Word, Excel or text. Pictures need a model that can see.",
+                  onClick: () => attPick.current?.click() }, PROMPTS_ROW(() => setPromptsOpen(true))]}
                 modes={[
                   { key: "think", icon: <IconBulb />, label: "Think first", value: triOf(conv.settings.think),
                     hint: "Plans before writing. Auto: only for harder questions.", chip: { on: "Think", off: "No thinking" },

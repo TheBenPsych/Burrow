@@ -148,6 +148,10 @@ export function App() {
     api.projects().then(setProjects).catch(() => {});
   }, []);
   useEffect(() => { refreshConvs(); return onHiddenChange(refreshConvs); }, [refreshConvs]);
+  useEffect(() => {  // v0.30.0: chats added from elsewhere (an import)
+    window.addEventListener("burrow-chats-changed", refreshConvs);
+    return () => window.removeEventListener("burrow-chats-changed", refreshConvs);
+  }, [refreshConvs]);
 
   const go = (page: string, id?: string) => {
     window.location.hash = `/${page}${id ? "/" + id : ""}`;
