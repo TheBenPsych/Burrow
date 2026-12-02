@@ -70,3 +70,4 @@ export const IconChevronLeft = P("M15 6l-6 6 6 6");
 export const IconShapes = P("M4 4h7v7H4zM17.5 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7ZM13 20l4.5-7 4.5 7zM4 14h7v6H4z");
 export const IconExpand = P("M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7");
 export const IconShrink = P("M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7");
+export const IconKeyboard = P("M3 6.5h18v11H3ZM7 10h.01M11 10h.01M15 10h.01M19 10h.01M7 14h10");

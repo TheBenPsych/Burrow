@@ -1,3 +1,4 @@
+import { deleteChatsWithUndo } from "../components/Toast";
 import { useMemo, useState } from "react";
 import { Conversation, Project, api, fmtAgo } from "../api";
 import { Glyph } from "../components/glyphs";
@@ -19,8 +20,9 @@ export function ChatsPage({ convs, projects, go, refreshConvs }: {
   const flip = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const removePicked = async () => {
     setAsking(false);
-    for (const id of picked) await api.deleteConversation(id).catch(() => {});
-    setPicked(new Set()); refreshConvs();
+    const ids = [...picked];
+    deleteChatsWithUndo(ids, ids.length === 1 ? "Chat deleted" : `${ids.length} chats deleted`, refreshConvs);
+    setPicked(new Set());
   };
   return (
     <div className="page calm-page">

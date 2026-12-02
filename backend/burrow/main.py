@@ -599,6 +599,7 @@ def patch_conversation(cid: str, p: ConversationPatch) -> dict[str, Any]:
 
 
 @app.delete("/api/conversations/{cid}")
+@app.post("/api/conversations/{cid}/delete")  # v0.21.0: sent when the tab closes during the Undo wait
 def delete_conversation(cid: str) -> dict[str, bool]:
     db.delete_conversation(cid)
     pictures.tidy(cid)

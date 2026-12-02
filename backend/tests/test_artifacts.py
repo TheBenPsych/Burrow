@@ -154,3 +154,11 @@ def test_artifacts_page_lists_newest_version_of_each(client):
     assert set(by) == {"timer", by.get("timer") and next(k for k in by if k != "timer")}
     assert by["timer"]["versions"] == 2 and "v2" in by["timer"]["preview"] and by["timer"]["chat_title"] == "Timer chat"
     assert any(a["type"] == "mermaid" and a["preview"] == "" for a in got)
+
+
+def test_delete_chat_by_post_for_tab_close(client):
+    """v0.21.0: closing the tab during the Undo wait sends a POST (sendBeacon can't send DELETE)."""
+    from burrow import db
+    conv = db.create_conversation("Gone soon", None, "")
+    assert client.post(f"/api/conversations/{conv['id']}/delete").json() == {"ok": True}
+    assert db.get_conversation(conv["id"]) is None
