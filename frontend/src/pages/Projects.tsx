@@ -5,7 +5,7 @@ import { FirstTime } from "../tutorials";
 import { IconChat, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPin, IconPlus, IconTrash, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphPicker, GlyphSvg, PROJECT_ICONS, glyphFor } from "../components/glyphs";
-import { ModelPicker } from "../components/ModelPicker";
+import { ModelMenu } from "../components/ModelMenu";
 import { RecommendedSetup } from "../components/RecommendedSetup";
 import { ExportOptions, pendingFirst } from "./Chat";
 import { ErrorNote } from "../components/CopyForClaude";
@@ -122,7 +122,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const start = async () => {
     const t = text.trim();
     if (!t) return;
-    if (!ready) { setErr("Load a chat model first (top right)."); return; }
+    if (!ready) { setErr("Pick a chat model first (the button next to Send)."); return; }
     try {
       const c = await api.createConversation(null, p.id);
       pendingFirst.set(c.id, t);
@@ -177,7 +177,6 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
     <>
       <div className="topbar">
         <h1><button className="crumb" onClick={() => go("projects")}><IconFolder className="ico" />Projects</button><span className="crumb-sep">/</span>{p.name}</h1>
-        <ModelPicker sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />
       </div>
       <div className="page">
         <div className="proj-layout">
@@ -198,7 +197,8 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <button className="icon-btn" title="Rename / change icon" onClick={() => setEditHead(true)}><IconEdit /></button>
             </div>
             <Composer value={text} onChange={setText} onSend={start}
-              placeholder={ready ? `Start a new chat in ${p.name}…` : "Load a chat model to start (top right)"} />
+              right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
+              placeholder={ready ? `Start a new chat in ${p.name}…` : "Pick a chat model to start (next to Send)"} />
             {err && <ErrorNote style={{ marginTop: 12 }}>{err}</ErrorNote>}
             <div style={{ marginTop: 14 }}><FirstTime id="projects" /></div>
             <div className="side-section" style={{ padding: "22px 4px 8px" }}><span>Chapters (chats in this project)</span></div>

@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, compare, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, coder, compare, modes, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -221,6 +221,7 @@ class SettingsIn(BaseModel):
     no_repeat: str | None = Field(None, pattern="^(stories|all|off)$")
     fast_replies: bool | None = None
     online_checks: str | None = Field(None, pattern="^(updates|off|all)$")
+    web_auto: bool | None = None
     auto_update: bool | None = None
 
 
@@ -258,6 +259,7 @@ def _settings() -> dict[str, Any]:
         "split_people": bool(db.get_setting("split_people", True)),
         "people_two_pass": bool(db.get_setting("people_two_pass", True)),
         "chat_pick4": bool(db.get_setting("chat_pick4", True)),
+        "web_auto": bool(db.get_setting("web_auto", True)),
         "quick_test": bool(db.get_setting("quick_test", False)),
         "fix_people": bool(db.get_setting("fix_people", False)),
         "chat_pose": bool(db.get_setting("chat_pose", False)),
@@ -328,6 +330,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("artifacts", s.artifacts)
     if s.pictures is not None:
         db.set_setting("pictures", s.pictures)
+    if s.web_auto is not None:
+        db.set_setting("web_auto", s.web_auto)
     if s.face_fix is not None:
         db.set_setting("face_fix", s.face_fix)
         if s.face_fix:
@@ -774,12 +778,12 @@ def _sse(obj: dict[str, Any]) -> str:
     return f"data: {json.dumps(obj)}\n\n"
 
 
-def _gen(conv: dict[str, Any]) -> dict[str, Any]:
+def _gen(conv: dict[str, Any], text: str | None = None) -> dict[str, Any]:
     global_gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})}
     chat_gen = sampling.old_chat_custom(conv["settings"].get("generation") or {})
     gen = {**global_gen, **{k: v for k, v in chat_gen.items() if k in ("max_tokens",)}}
-    gen["think"] = _think(conv)
     story = _is_story(conv)
+    gen["think"] = _think(conv, text, story)
     model = db.get_model(llm.manager.model_id) if llm.manager.model_id else None
     picked = sampling.resolve(
         model_name=(model or {}).get("name", ""), info=llm.model_info(model) if model else {},
@@ -813,12 +817,15 @@ def _no_repeat(conv: dict[str, Any], story: bool) -> bool:
     return pick == "all" or (pick == "stories" and story)
 
 
-def _think(conv: dict[str, Any]) -> bool:
-    """'Think first' switch per chat. Default: off for Storyteller chats (faster scenes), on for everything else."""
+def _think(conv: dict[str, Any], text: str | None = None, story: bool | None = None) -> bool:
+    """'Think first' per chat: True / False, or automatic (the default since v0.18.0): decided per message by
+    modes.needs_thinking. Without a message (estimates), guess as before: off for Storyteller, on otherwise."""
     v = conv["settings"].get("think")
     if isinstance(v, bool):
         return v
-    return _ai_name(conv) != "Storyteller"
+    if text is None:
+        return _ai_name(conv) != "Storyteller"
+    return modes.needs_thinking(text, _is_story(conv) if story is None else story)
 
 
 def _ctx_now() -> tuple[int, str]:
@@ -846,7 +853,8 @@ def conversation_context(cid: str) -> dict[str, Any]:
     gen = _gen(conv)
     out = ctxm.usage(conv, project, db.list_messages(cid), ctx, int(gen.get("max_tokens") or 1024))
     return {**out, "ctx_source": source, "auto_compact": bool(db.get_setting("auto_compact", True)),
-            "think": gen["think"]}
+            "think": gen["think"], "think_mode": modes.mode_of(conv, "think"), "web_mode": modes.mode_of(conv, "web"),
+            "web_auto": modes.web_auto_allowed()}
 
 
 async def _compact(conv: dict[str, Any], project: dict[str, Any] | None, history: list[dict[str, Any]],
@@ -1209,7 +1217,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         db.touch_project(conv["project_id"])
 
     project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
-    gen = _gen(conv)
+    said = user_msg["content"] if user_msg else next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+    gen = _gen(conv, "" if cont_msg else said)
     speaker = None
     if members:
         if cont_msg:
@@ -1282,9 +1291,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker)
             ask_text = user_msg["content"] if user_msg else (
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
-            if ask_text and not cont_msg and websearch.chat_on(conv):
+            web = modes.web_now(conv, ask_text, _is_story(conv)) if ask_text and not cont_msg else "off"
+            if web != "off":
                 found = ""
-                async for kind, sid, text_, state in websearch.research(ask_text, recent, llm.manager.chat_stream):
+                async for kind, sid, text_, state in websearch.research(ask_text, recent, llm.manager.chat_stream,
+                                                                        auto=web == "maybe"):
                     if kind == "step":
                         yield step(sid, text_, state)
                     else:

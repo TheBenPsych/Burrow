@@ -21,7 +21,7 @@ few buttons on screen at once. One release per step:
 | Release | What changes | Status |
 | --- | --- | --- |
 | v0.17.0 | Calm sidebar (main links + More), Starred, "..." menu on chats, Chats page, your name + menu at the bottom, memory as one line, chat name is a menu | ✅ Done |
-| v0.18.0 | One "+" menu in the message box, model picker next to Send, bigger greeting with your name, idea buttons, long pastes become a chip, drop files anywhere, model menu with plain descriptions | Next |
+| v0.18.0 | Automatic modes (the AI decides Think and Web per message; Auto / Always / Off per chat), one "+" menu in the message box, model button next to Send with plain descriptions, greeting with your name, idea buttons, long pastes become a chip, drop files anywhere | ✅ Done |
 | v0.19.0 | Book-style serif replies by default, code blocks with a label and Copy, clean tables, Copy/Retry under the last reply, Edit your message, "Thought for 12s", version arrows, web sources as chips, Ask about selected text, Retry with another model, animated logo while writing | Planned |
 | v0.20.0 | Artifacts panel header (Code/Preview, versions, copy, download, full screen), Artifacts gallery page, projects as a card grid, project page with chats left and knowledge right, knowledge fill bar, starred projects | Planned |
 | v0.21.0 | Calmer Settings, Ctrl+/ shortcut list, "Copied" / "Deleted (Undo)" pop-ups, loading shapes instead of spinners, "this chat is getting long" note, phone layout pass, calmer Images and Models pages | Planned |
@@ -30,6 +30,11 @@ few buttons on screen at once. One release per step:
 | v0.24.0 | Skills: saved instructions (like "how I like stories written") the AI picks up by itself when they fit | Planned |
 | v0.25.0 | Connectors: let Burrow's AI use tools such as your files or calendar through the same MCP system Claude uses (each one off until you turn it on) | Planned |
 | v0.26.0 | Quick-open hotkey: a key press anywhere in Windows pops up a small Burrow chat box | Planned |
+
+| v0.27.0 | Model teamwork: a tiny helper model on the processor (titles, summaries, picking modes, search wording), a "meaning search" model on the processor for project files, memories and past chats, and a model menu with Smart / Fast / Writer roles that swap automatically | Planned |
+| v0.28.0 | Search past chats (the AI looks up "what we talked about"), run code for answers in the locked sandbox, make real Word / Excel / PowerPoint / PDF files | Planned |
+| v0.29.0 | Smart mini-apps (pages that use the AI and remember things), replies that never cut off, replies that keep going in the background with a "done" note, Burrow in its own app window | Planned |
+| v0.30.0 | Import your ChatGPT or Claude history, prompt library | Planned |
 
 Search across all chats already exists (Ctrl+K). v0.21.0 makes it search inside every message and jump to the spot.
 Voice mode was left out on purpose (Ben, 2026-12-02).

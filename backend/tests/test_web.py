@@ -162,8 +162,12 @@ def test_chat_with_web_on_searches_and_cites(client, fake_web):
     m = next(x for x in db.list_models() if x["repo"] == "someone/Web-GGUF")
     assert client.post(f"/api/models/{m['id']}/load", json={"ctx": 4096}).json()["state"] == "ready"
     conv = client.post("/api/conversations", json={}).json()
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"web": False}})
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "what is the newest minecraft?"})
-    assert "Searching the web" not in r.text and not fake_web["search"]  # Web is off unless turned on
+    assert "Searching the web" not in r.text and not fake_web["search"]  # Web switched off: never searches
+    client.patch(f"/api/conversations/{conv['id']}", json={"settings": {}})
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "hi there, how are you"})
+    assert not fake_web["search"] and "Deciding whether" not in r.text  # automatic: small talk never goes online
     client.patch(f"/api/conversations/{conv['id']}", json={"settings": {"web": True}})
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "what is the newest minecraft?"})
     assert "Searching the web" in r.text and 1 <= len(fake_web["search"]) <= 2

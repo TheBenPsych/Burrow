@@ -74,8 +74,13 @@ const ONLINE: { key: OnlineChecks; label: string; about: string }[] = [
 /** Settings → Going online: what Burrow may look up by itself, and a plain list of everything that ever goes online. */
 export function OnlineCard() {
   const [mode, setMode] = useState<OnlineChecks | null>(null);
+  const [webAuto, setWebAuto] = useState(true);
   const [err, setErr] = useState("");
-  useEffect(() => { api.settings().then((s) => setMode(s.online_checks ?? "updates")).catch(() => {}); }, []);
+  useEffect(() => { api.settings().then((s) => { setMode(s.online_checks ?? "updates"); setWebAuto(s.web_auto !== false); }).catch(() => {}); }, []);
+  const pickWeb = async (v: boolean) => {
+    setErr(""); setWebAuto(v);
+    try { setWebAuto((await api.saveSettings({ web_auto: v })).web_auto !== false); } catch (e) { setErr((e as Error).message); }
+  };
   const pick = async (m: OnlineChecks) => {
     setErr(""); setMode(m);
     try { setMode((await api.saveSettings({ online_checks: m })).online_checks); } catch (e) { setErr((e as Error).message); }
@@ -92,6 +97,10 @@ export function OnlineCard() {
           onClick={() => pick(o.key)}>{o.label}</button>)}
       </div>
       <p className="hint">{ONLINE.find((o) => o.key === mode)?.about}</p>
+      <label className="toggle" style={{ marginTop: 10 }}>
+        <input type="checkbox" checked={webAuto && mode !== "off"} disabled={mode === "off"} onChange={(e) => pickWeb(e.target.checked)} />
+        Let the AI search the web by itself when a question needs it (news, prices, newest versions). Every search shows up in the
+        reply. Stories and role-play only search when you ask. {mode === "off" && <b>Off while "Nothing" is picked above.</b>}</label>
       {err && <div className="notice bad" style={{ marginTop: 8 }}>{err}</div>}
       <details style={{ marginTop: 8 }}>
         <summary className="hint" style={{ cursor: "pointer" }}>Everything that can ever go online</summary>
@@ -103,7 +112,8 @@ export function OnlineCard() {
             when you first use that feature).</li>
           <li><b>Updates</b> (GitHub): the version check you allow above, and the Update button when you press it.</li>
           <li><b>Model preview pictures</b> while you browse Civitai on the Models pages.</li>
-          <li><b>Web search</b>, only in chats or coding tasks where you switched <b>Web</b> on, through Burrow's own private
+          <li><b>Web search</b>, when a chat question needs it (if the box above is ticked), in chats or coding tasks where you
+            set <b>Web search</b> to Always, through Burrow's own private
             search box (downloaded the first time). Pages on your PC or home network are never opened.</li>
           <li><b>The coding helper</b> (Code page): setting up its sandbox when you press Set up, a Minecraft starter when you
             make one, and a command only when you allow internet for that command. Every other command runs offline.</li>

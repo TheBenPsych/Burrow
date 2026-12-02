@@ -303,11 +303,6 @@ async def read(url: str, limit: int = 12000) -> dict[str, str]:
 
 # ---------- web in normal chats ----------
 
-def chat_on(conv: dict[str, Any] | None) -> bool:
-    """The Web switch in a chat's message box. Off unless you turn it on for that chat."""
-    return ((conv or {}).get("settings") or {}).get("web") is True
-
-
 QUERY_PROMPT = """Today's date is {today}. Your own knowledge stops well before that, so anything about "newest",
 "latest", "current" or recent events must be searched.
 You decide whether a web search would help answer the user's latest message.
@@ -350,10 +345,12 @@ def _queries(text: str) -> list[str]:
     return out[:2]
 
 
-async def research(question: str, recent: list[dict[str, Any]], stream: Any):
+async def research(question: str, recent: list[dict[str, Any]], stream: Any, auto: bool = False):
     """Before a chat reply with Web on: pick searches, run them, read the best pages. Yields
     ("step", id, text, state) as it goes and finally ("found", "", block for the system prompt, "")."""
-    yield ("step", "web", "Deciding whether to search the web", "active")
+    # auto: Web wasn't switched on, the AI decides by itself. Then the "deciding" step stays hidden unless it searches.
+    if not auto:
+        yield ("step", "web", "Deciding whether to search the web", "active")
     last_ai = next((m["content"] for m in reversed(recent) if m["role"] == "assistant"), "")[:1200]
     msgs = [{"role": "system", "content": QUERY_PROMPT.format(today=today())},
             {"role": "user", "content": (f"(The assistant's previous reply, for context: {last_ai})\n\n" if last_ai else "")
@@ -364,11 +361,13 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any):
             if ev["type"] == "content":
                 got.append(ev["text"])
     except Exception as e:  # noqa: BLE001 - the reply can still be written without the web
-        yield ("step", "web", f"Couldn't decide on a search ({e}). Answering without the web.", "error")
+        if not auto:
+            yield ("step", "web", f"Couldn't decide on a search ({e}). Answering without the web.", "error")
         return
     queries = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in _queries("".join(got))) if q]
     if not queries:
-        yield ("step", "web", "No web search needed for this one", "done")
+        if not auto:
+            yield ("step", "web", "No web search needed for this one", "done")
         return
     hits: list[dict[str, str]] = []
     for i, q in enumerate(queries):
@@ -402,7 +401,7 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any):
         if h["url"] in pages:
             lines.append(f"Page text:\n{pages[h['url']]}")
     block = (f"WEB RESULTS. Today's date is {today()}. These were found on the web just now for the user's latest "
-             "message (the user turned Web on for this chat).\n"
+             "message (searched because the question needed current facts).\n"
              "Your own training knowledge is out of date. For anything current (newest versions, recent releases, "
              "news, prices) answer ONLY from these results, even if they disagree with what you remember; the "
              "results win. If they don't clearly answer it, say so instead of guessing. Cite the results you use "
