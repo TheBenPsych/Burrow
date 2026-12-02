@@ -478,3 +478,16 @@ details.think { border: 0 !important; padding: 0 !important; background: none !i
 .bad-txt { color: var(--bad) !important; white-space: normal !important; }
 .conn-item.off b { color: var(--muted); font-weight: 500; }
 .plain-steps { margin: 8px 0 12px; padding-left: 20px; font-size: 14px; } .plain-steps li { margin: 4px 0; } .card kbd { font-size: 12px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-strong); background: var(--panel-2); }
+
+/* ---------- v0.27.0: model teamwork ---------- */
+.sub-h { font-size: 14.5px; font-weight: 500; margin: 22px 0 6px; }
+.role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.role-grid .field span small { font-weight: 400; margin-left: 4px; }
+.role-grid select { width: 100%; }
+@media (max-width: 760px) { .role-grid { grid-template-columns: minmax(0, 1fr); } }
+.mm-roles { display: flex; gap: 6px; padding: 6px 8px 8px; }
+.mm-role { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 10px; border-radius: 10px; min-width: 0;
+  border: 1px solid var(--line); background: none; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.mm-role small { color: var(--muted); font-size: 11.5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-role:hover { border-color: var(--line-strong); }
+.mm-role.on { border-color: var(--accent); background: var(--accent-soft); }

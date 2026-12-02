@@ -395,9 +395,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     abortRef.current = s.abort;
     s.done.finally(async () => {
       abortRef.current = undefined;
+      let firstTitle = "";
       try {
         const fresh = await api.conversation(c.id);
         setConv(fresh);
+        if ((fresh.messages || []).filter((x) => x.role === "user").length === 1) firstTitle = fresh.title;
         const vs = await voiceStatus();
         const last = [...(fresh.messages || [])].reverse().find((x) => x.role === "assistant");
         if (vs?.auto_read && vs.tts.installed && last && last.content) speak(last.id, last.content, last.speaker || fresh.character_id || "");
@@ -408,6 +410,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       refreshPics();
       onConvsChanged();
       refreshSys();
+      // v0.27.0: a better title is written just after the first reply; pick it up when it's ready.
+      if (firstTitle) setTimeout(() => {
+        api.conversation(c.id).then((x) => { if (x.title !== firstTitle) { setConv((p) => p && p.id === x.id ? { ...p, title: x.title } : p); onConvsChanged(); } }).catch(() => {});
+      }, 6000);
     });
   };
 

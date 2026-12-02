@@ -185,6 +185,7 @@ Burrow's **Settings → Civitai API key**.
 | Find an old chat | Press **Ctrl+K** (or **Search** in the sidebar) and type a word from it |
 | See every keyboard shortcut | Press **Ctrl+/** (or click your name at the bottom left → **Keyboard shortcuts**) |
 | Open Burrow with a key press from anywhere in Windows | **Settings → Look and feel → Quick open from anywhere**: download the helper, double-click it once, then press **Ctrl + Alt + Space** |
+| Let a small helper model do quick jobs (titles, search words) on the processor, and set Smart / Fast / Writer models | **Settings → Chat → Model teamwork**. The role buttons then show at the top of the model menu |
 | Chat without saving anything | On the home screen, click the ghost at the top right (**Incognito**) |
 | Make replies shorter, simpler or more formal | Click **+** in the message box and pick a **Style** |
 | Get a researched report with sources | Click **+** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy) |

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB } from "../api";
+import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB, req } from "../api";
 import { sortModels } from "../pages/Models";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { IconBox, IconCheck, IconChevronDown, IconPower } from "./icons";
@@ -30,7 +30,11 @@ export function ModelMenu({ sys, refresh, onGoModels }: { sys: SystemInfo | null
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState<{ id: string; msg: string; plan?: LoadPlan } | null>(null);
   const llm = sys?.llm;
-  const reload = () => api.models().then((m) => setModels(sortModels(m))).catch(() => setModels([]));
+  const [roles, setRoles] = useState<Record<string, string>>({});
+  const reload = () => {
+    api.models().then((m) => setModels(sortModels(m))).catch(() => setModels([]));
+    req<{ roles: Record<string, string> }>("GET", "/api/team").then((t) => setRoles(t.roles)).catch(() => {});
+  };
   useEffect(() => {
     reload();
     api.settings().then((s) => setCtx((c) => llm?.ctx || s.default_ctx || c)).catch(() => {});
@@ -59,6 +63,15 @@ export function ModelMenu({ sys, refresh, onGoModels }: { sys: SystemInfo | null
         title="Choose the chat model" onOpenChange={(o) => { if (o) reload(); }}
         trigger={<>{loading && <span className="spinner" />}<span className="mb-name">{label}</span><IconChevronDown className="ico" /></>}>
         {(close) => <div className="model-menu">
+          {Object.values(roles).some(Boolean) && <><div className="mm-roles" role="group" aria-label="Roles">
+            {([["smart", "Smart"], ["fast", "Fast"], ["writer", "Writer"]] as const).filter(([k]) => roles[k]).map(([k, name]) => {
+              const id = roles[k];
+              const on = id === llm?.model_id && llm?.state === "ready";
+              const nm = models?.find((x) => x.id === id)?.name || "";
+              return <button key={k} className={"mm-role" + (on ? " on" : "")} disabled={loading} title={nm}
+                onClick={() => { if (!on) load(id); close(); }}><b>{name}</b><small>{short(nm)}</small></button>;
+            })}
+          </div><MenuLine /></>}
           {(models || []).map((m) => {
             const on = m.id === llm?.model_id && llm?.state === "ready";
             return (

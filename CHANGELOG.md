@@ -3,6 +3,28 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.27.0] – 2026-12-02 · Model teamwork
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **A helper model** (Settings → Chat → Model teamwork): pick a small model (under 4 GB) and it runs on the processor
+  and normal memory, never on the graphics card. It writes chat titles, picks web search words and plans research, so
+  the big model doesn't have to stop for those small jobs. It only starts when enough memory is free, and it shuts
+  down after 20 quiet minutes. With no helper picked, the big model does these jobs as before.
+- **Smart, Fast and Writer roles**: name a model for each. They show as quick buttons at the top of the model menu.
+  With **Switch by itself** on, story chats load the Writer and other chats load Smart, through the usual fit checks.
+- **Better chat titles**: a few seconds after the first reply, the chat gets a short, proper title.
+
+### Changes
+- The "meaning search" model planned for this version moves to v0.28.0, where past-chat search will use it.
+
+### Performance fixes
+- Web search wording and research plans no longer pause the big model when a helper is picked.
+
+### Bug fixes
+- None in this version.
+
 ## [0.26.0] – 2026-12-02 · Quick open from anywhere
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
