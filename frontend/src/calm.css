@@ -464,3 +464,11 @@ details.think { border: 0 !important; padding: 0 !important; background: none !i
 .msg.found { animation: found 2.6s ease-out; border-radius: 14px; }
 @keyframes found { 0%, 40% { background: var(--accent-soft); box-shadow: 0 0 0 8px var(--accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }
 @media (prefers-reduced-motion: reduce) { .msg.found { animation: none; outline: 2px solid var(--accent); } }
+
+/* ---------- v0.24.0: skills ---------- */
+.skill-rows { display: flex; flex-direction: column; margin-top: 6px; }
+.skill-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.skill-row:last-child { border-bottom: 0; }
+.skill-row .grow { display: flex; flex-direction: column; min-width: 0; }
+.skill-row small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill-row.off b { color: var(--muted); font-weight: 500; }

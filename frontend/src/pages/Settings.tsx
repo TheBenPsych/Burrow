@@ -1,3 +1,4 @@
+import { SkillsCard } from "../components/Skills";
 import { ProfileCard } from "../components/Styles";
 import { toast } from "../components/Toast";
 import { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -8,7 +9,7 @@ import { CleanupCard } from "../components/CleanupCard";
 import { VoiceCard } from "../components/VoiceCard";
 import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
 import { ChangeList } from "../components/WhatsNew";
-import { IconChat, IconChip, IconDrive, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconX } from "../components/icons";
+import { IconChat, IconChip, IconDrive, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconWand, IconX } from "../components/icons";
 import { TutorialModal } from "../tutorials";
 import { ChatWidth, TEXT_SIZES, THEMES, ThemeId, getBookText, getChatWidth, getLessMotion, getTextSize, getTheme,
   setBookText, setChatWidth, setLessMotion, setTextSize, setTheme } from "../theme";
@@ -18,6 +19,7 @@ import { ChatWidth, TEXT_SIZES, THEMES, ThemeId, getBookText, getChatWidth, getL
 const SECTIONS = [
   { id: "look", name: "Look and feel", icon: IconPalette, blurb: "Colors, text size and how the chat looks. Saved in this browser." },
   { id: "chat", name: "Chat", icon: IconChat, blurb: "How the AI writes, remembers long chats, builds pages and reads aloud." },
+  { id: "skills", name: "Skills", icon: IconWand, blurb: "Instructions the AI picks up by itself when a message needs them." },
   { id: "pictures", name: "Pictures", icon: IconImage, blurb: "How pictures in chats and stories are drawn." },
   { id: "memory", name: "Graphics card and memory", icon: IconChip, blurb: "How Burrow shares your graphics card and RAM so the PC never freezes." },
   { id: "storage", name: "Storage and backups", icon: IconDrive, blurb: "Where things are kept, what takes space, and backups." },
@@ -184,6 +186,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           </Item>
           <Item k="chat"><AboutYouCards /></Item>
           <Item k="chat"><ProfileCard /></Item>
+          <Item k="skills"><SkillsCard /></Item>
           <Item k="chat">
           <div className="card">
             <h2>Creativity</h2>

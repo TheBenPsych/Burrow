@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import attachments, autoupdate, coder, compare, modes, styles, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, coder, compare, modes, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -72,6 +72,7 @@ app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(cards.router)
 app.include_router(styles.router)
+app.include_router(skills.router)
 app.include_router(coder.router)
 app.include_router(autoupdate.router)
 app.include_router(you.router)
@@ -1348,6 +1349,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         found = text_
                 if found:
                     system = (system + "\n\n" if system else "") + found
+            used_skills = skills.pick(ask_text, conv) if ask_text and not cont_msg else []
+            if used_skills:  # v0.24.0: instruction packs picked by the message's words
+                names = ", ".join(s["name"] for s in used_skills)
+                yield step("skills", f"Using {'skills' if len(used_skills) > 1 else 'skill'}: {names}", "done")
+                system = (system + "\n\n" if system else "") + skills.block(used_skills)
             see = False
             if any(a.get("kind") == "image" for m in recent[-12:] for a in attachments.of(m)):
                 async for ev in _picture_reader():

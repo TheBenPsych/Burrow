@@ -232,7 +232,7 @@ export function noteError(msg: string, where = "") {
   if (recentErrors.length > 15) recentErrors.shift();
 }
 
-async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   let r: Response;
   try {
     r = await fetch(path, {
