@@ -30,7 +30,7 @@ export function PrivacyCard() {
     <div className="card">
       <h2>Privacy</h2>
       <p className="hint" style={{ marginTop: 0 }}>A PIN stops anyone else who uses this PC (or your Wi-Fi, with phone access on) from opening Burrow.
-        This browser stays signed in for 30 days; press the lock button at the bottom of the sidebar to lock it right away.</p>
+        This browser stays signed in for 30 days; click your name at the bottom of the sidebar, then Lock Burrow, to lock it right away.</p>
       <div className="row wrap" style={{ gap: 8 }}>
         <span className={"badge " + (st.pin_set ? "fits" : "")}>{st.pin_set ? <><IconLock className="ico" /> PIN is on</> : "No PIN"}</span>
         {!mode && <button className="btn small" onClick={() => setMode("set")}>{st.pin_set ? "Change PIN" : "Set a PIN"}</button>}

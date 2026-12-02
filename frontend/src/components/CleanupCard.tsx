@@ -260,7 +260,7 @@ function VhdxSteps() {
   const [copied, setCopied] = useState(false);
   return <ol className="steps" style={{ marginTop: 10, paddingLeft: 20 }}>
     <li>Clear things above first, so there's something to give back.</li>
-    <li>Click <b>Shut down</b> in Burrow (bottom left) and wait for the goodbye screen.</li>
+    <li>Click your name at the bottom left of Burrow, then <b>Shut down</b>, and wait for the goodbye screen.</li>
     <li>Find the whale icon near the clock (click the small ^ arrow if you don't see it). Right-click it and choose
       <b> Quit Docker Desktop</b>. Wait until the whale is gone.</li>
     <li>Click this button: <button className="btn small" onClick={() => { navigator.clipboard?.writeText(COMPACT); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>

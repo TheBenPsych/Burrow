@@ -15,3 +15,20 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     </div>
   );
 }
+
+/** A small "are you sure?" box (Claude-style). Clicks inside never reach whatever row it was opened from. */
+export function ConfirmDialog({ title, children, yes, no = "Cancel", danger, onYes, onNo }: {
+  title: string; children: ReactNode; yes: string; no?: string; danger?: boolean; onYes: () => void; onNo: () => void;
+}) {
+  return (
+    <div onClick={(e) => e.stopPropagation()}>
+      <Modal title={title} onClose={onNo}>
+        <p className="confirm-text">{children}</p>
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 18 }}>
+          <button className="btn ghost" onClick={onNo}>{no}</button>
+          <button className={"btn " + (danger ? "danger-solid" : "primary")} onClick={onYes} autoFocus>{yes}</button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

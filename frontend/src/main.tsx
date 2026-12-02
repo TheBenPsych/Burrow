@@ -6,6 +6,7 @@ import { App } from "./App";
 import "./theme.css";
 import "./styles.css";
 import "./artifacts.css";
+import "./calm.css";
 import { applyAppearance, watchSystemTheme } from "./theme";
 
 applyAppearance();

@@ -3,6 +3,28 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.17.0] – 2026-12-02 · A calmer sidebar
+
+This update takes about 3 to 6 minutes. Everything you made is kept. First of several updates that make Burrow look
+and feel more like the Claude app.
+
+### Additions
+- **Chats page** (sidebar → Chats): every chat with a search box, when you last wrote, and a way to tick several
+  and delete them together.
+- Each chat in the sidebar has a **"..." menu**: Star, Rename and Delete. Starred chats sit at the top.
+- **Your name and menu** at the bottom of the sidebar: Settings, Help and guides, Lock, Updates and Shut down.
+- **Ctrl+Shift+O** starts a new chat.
+
+### Changes
+- The sidebar is much quieter: Chats, Projects, Characters, Write and Images are always shown, and the rest (Video,
+  Code, Models, Recommended setups, LoRA training) fold under **More**.
+- The big memory box is now one small line above your name (what is loaded and how full memory is). Click it for the
+  full graphics card and RAM view and **Free memory now**.
+- **The chat's name at the top is now a menu**: Star, Rename, Chat settings, Remember, Next chapter and Story notes
+  (in projects), Export or open in Write, and Delete. The row of little buttons is gone.
+- Deleting a chat now asks first.
+- Menus and boxes open with a soft animation (off when "Less motion" is on in your system).
+
 ## [0.16.0] – 2026-12-01 · Secure phone connection
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

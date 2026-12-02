@@ -429,7 +429,7 @@ export const api = {
       oids: vision ? { ...f.oids, [vision.path]: vision.oid } : f.oids, quant: f.quant, vision_file: vision?.path || "" }),
   you: () => req<AboutYou>("GET", "/api/you"),
   saveYou: (p: Partial<{ personas: Persona[]; persona_default: string; memory_on: boolean; quick_replies: QuickReply[];
-    quick_on: AboutYou["quick_on"] }>) => req<AboutYou>("PUT", "/api/you", p),
+    quick_on: AboutYou["quick_on"] }>) => req<AboutYou>("PUT", "/api/you", p).then((r) => { window.dispatchEvent(new Event("burrow-you-changed")); return r; }),
   addMemories: (texts: string[], from_chat = "") => req<AboutYou>("POST", "/api/you/memories", { texts, from_chat }),
   editMemory: (id: string, text: string) => req<AboutYou>("PUT", `/api/you/memories/${id}`, { text }),
   deleteMemory: (id: string) => req<AboutYou>("DELETE", `/api/you/memories/${id}`),
