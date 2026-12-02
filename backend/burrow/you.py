@@ -87,12 +87,16 @@ def text_for(conv: dict[str, Any]) -> str:
     if memory_on(conv):
         mems = memories()
         picked, used = [], 0
-        for m in reversed(mems):  # newest first when they don't all fit
-            t = ctxm.approx_tokens(m["text"]) + 2
-            if used + t > MEMORY_TOKENS:
-                break
-            picked.append(m["text"])
-            used += t
+        if conv.get("_query"):  # v0.28.0: more than fit → the ones that match this message, then the newest
+            from . import meaning
+            picked = [m["text"] for m in reversed(meaning.pick_memories(mems, conv["_query"], MEMORY_TOKENS))]
+        else:
+            for m in reversed(mems):  # newest first when they don't all fit
+                t = ctxm.approx_tokens(m["text"]) + 2
+                if used + t > MEMORY_TOKENS:
+                    break
+                picked.append(m["text"])
+                used += t
         if picked:
             out.append("THINGS YOU REMEMBER ABOUT THE USER from earlier chats (use them naturally when they matter; "
                        "don't list them back):\n" + "\n".join(f"- {t}" for t in reversed(picked)))

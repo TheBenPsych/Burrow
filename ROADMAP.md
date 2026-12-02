@@ -31,7 +31,7 @@ few buttons on screen at once. One release per step:
 | v0.25.0 | Connectors: let Burrow's AI use tools such as your files or calendar through the same MCP system Claude uses (each one off until you turn it on) | Done |
 | v0.26.0 | Quick-open hotkey: a key press anywhere in Windows pops up a small Burrow chat box | Done |
 | v0.27.0 | Model teamwork: a tiny helper model on the processor (chat titles, search wording, research plans) and a model menu with Smart / Fast / Writer roles that can swap by themselves | Done |
-| v0.28.0 | A "meaning search" model on the processor for project files, memories and past chats (moved from v0.27.0), search past chats (the AI looks up "what we talked about"), run code for answers in the locked sandbox, make real Word / Excel / PowerPoint / PDF files | Planned |
+| v0.28.0 | Search by meaning (a tiny model on the processor) for past chats, big project knowledge and memories; the AI looks through past chats when you ask about them; runs code in the locked sandbox to work out answers; makes real Word / Excel / PowerPoint / PDF files | Done |
 | v0.29.0 | Smart mini-apps (pages that use the AI and remember things), replies that never cut off, replies that keep going in the background with a "done" note, Burrow in its own app window | Planned |
 | v0.30.0 | Import your ChatGPT or Claude history, prompt library | Planned |
 

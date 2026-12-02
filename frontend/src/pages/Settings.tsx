@@ -1,4 +1,4 @@
-import { TeamCard } from "../components/Team";
+import { MeaningCard, TeamCard } from "../components/Team";
 import { ConnectorsCard } from "../components/Connectors";
 import { SkillsCard } from "../components/Skills";
 import { ProfileCard } from "../components/Styles";
@@ -204,6 +204,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item k="chat"><AboutYouCards /></Item>
           <Item k="chat"><ProfileCard /></Item>
           <Item k="chat"><TeamCard /></Item>
+          <Item k="chat"><MeaningCard /></Item>
           <Item k="skills"><SkillsCard /></Item>
           <Item k="skills"><ConnectorsCard /></Item>
           <Item k="chat">

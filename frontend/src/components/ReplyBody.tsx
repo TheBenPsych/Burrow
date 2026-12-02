@@ -1,6 +1,8 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
+import { FILE_LABEL, FilePart, extOf, splitFiles } from "../files";
+import { toast } from "./Toast";
 import { Artifact, TYPE_LABEL, parse } from "../artifacts";
-import { ChatPicture, splitPictures } from "../pictures";
+import { ChatPicture, PicPart, splitPictures } from "../pictures";
 import { PictureCard, RedoOpts } from "./ChatPicture";
 import { Markdown } from "./Markdown";
 import { GlyphName, GlyphSvg } from "./glyphs";
@@ -13,6 +15,44 @@ export type PictureHandlers = {
   onLetter?: (p: ChatPicture) => void;
 };
 
+const FILE_ICON: Record<string, GlyphName> = { docx: "page", pdf: "page", xlsx: "chart", csv: "chart", pptx: "image", md: "note", txt: "note" };
+
+/** A file the AI made (v0.28.0): Download makes the real file from the text, Preview shows the text. */
+function FileCard({ name, content, writing }: { name: string; content: string; writing: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ext = extOf(name);
+  const download = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/files/make", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, content }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Couldn't make the file");
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast(`Downloaded ${name}`);
+    } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="file-card">
+      <div className="file-row">
+        <span className="art-ico">{writing ? <span className="spinner" /> : <GlyphSvg name={FILE_ICON[ext] ?? "page"} />}</span>
+        <span className="art-meta">
+          <strong>{name}</strong>
+          <span>{FILE_LABEL[ext] ?? "File"}{writing ? ` · writing… ${(content.length / 1024).toFixed(1)} KB` : ""}</span>
+        </span>
+        {!writing && <>
+          <button className="btn small ghost" onClick={() => setOpen(!open)}>{open ? "Hide" : "Preview"}</button>
+          <button className="btn small" disabled={busy} onClick={download}>{busy ? <span className="spinner" /> : <GlyphSvg name="download" />} Download</button>
+        </>}
+      </div>
+      {open && <div className="file-preview">{ext === "csv" || ext === "txt" || ext === "json" ? <pre>{content}</pre> : <Markdown text={content} />}</div>}
+    </div>
+  );
+}
+
 /** An AI reply: ordinary text, plus cards for artifacts (they open in the side panel), pictures the model asked for
  * (drawn where the <picture> tag was) and pick-list buttons. */
 export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable, openId, pictures, picHandlers }: {
@@ -22,7 +62,7 @@ export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable
   onPick?: (option: string) => void; pickable: boolean; openId?: string | null;
   pictures?: ChatPicture[]; picHandlers?: PictureHandlers;
 }) {
-  const parts = splitPictures(text);
+  const parts: (PicPart | FilePart)[] = splitPictures(text).flatMap((p): (PicPart | FilePart)[] => p.kind === "text" ? splitFiles(p.text) : [p]);
   const seen = new Map<string, number>();
   const lastTextPart = [...parts].reverse().find((x) => x.kind === "text");
   const out: ReactNode[] = [];
@@ -34,6 +74,10 @@ export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable
         writing={streaming} onRedo={picHandlers?.onRedo} onCancel={picHandlers?.onCancel}
         onGoImages={picHandlers?.onGoImages} onChoose={picHandlers?.onChoose} onLetter={picHandlers?.onLetter}
         onDrawTag={picHandlers?.onDrawTag && part.complete ? () => picHandlers.onDrawTag?.(part.index) : undefined} />);
+      return;
+    }
+    if (part.kind === "file") {
+      out.push(<FileCard key={`file${pi}`} name={part.name} content={part.content} writing={!!streaming && !part.complete} />);
       return;
     }
     const isLast = part === lastTextPart;

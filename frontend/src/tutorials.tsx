@@ -137,7 +137,7 @@ export const TUTORIALS: Tutorial[] = [
   },
   {
     id: "attach", icon: "upload", title: "Pictures and files in chat", about: "Show the AI a picture, or ask about a PDF or Word file.", page: "chat", steps: [
-      { icon: "upload", title: "Attach", text: "Press Attach under the message box, or paste or drop a picture or file onto it. PDF, Word, EPUB and text files work, up to 25 MB." },
+      { icon: "upload", title: "Attach", text: "Press Attach under the message box, or paste or drop a picture or file onto it. PDF, Word, Excel, PowerPoint, EPUB and text files work, up to 25 MB." },
       { icon: "image", title: "Pictures", text: "Models that can see look at your pictures. The first time, Burrow reloads the model with its picture reader, which takes a few seconds." },
       { icon: "download", title: "Picture reading", text: "In Models → My chat models, press Add picture reading on a model. It works when the model's Hugging Face page has a picture reader (an mmproj file)." },
       { icon: "book", title: "Long files", text: "Short files are read whole. For long ones, Burrow finds the parts that match your question, so ask specific questions for the best answers." },

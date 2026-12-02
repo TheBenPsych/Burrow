@@ -824,7 +824,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             </div>
           )}
           <input ref={attPick} type="file" multiple hidden
-            accept="image/*,.pdf,.docx,.odt,.epub,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml,.log,.srt,.rtf,.py,.js,.ts,.java,.c,.cpp,.cs,.go,.rs,.lua,.sql,.css"
+            accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.epub,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml,.log,.srt,.rtf,.py,.js,.ts,.java,.c,.cpp,.cs,.go,.rs,.lua,.sql,.css"
             onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) addFiles(f); }} />
           <Composer value={text} onChange={setText} onSend={send} onStop={stopReply} streaming={streaming || orphan}
             onFiles={addFiles} canSend={atts.length > 0 && !atts.some((a) => a.uploading)}
