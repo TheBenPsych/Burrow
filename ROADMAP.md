@@ -27,7 +27,7 @@ few buttons on screen at once. One release per step:
 | v0.21.0 | Calmer Settings, Ctrl+/ shortcut list, "Copied" / "Deleted (Undo)" pop-ups, loading shapes on Artifacts and Projects, "this chat is getting long" note, phone layout pass | Done |
 | v0.22.0 | Incognito chats (never saved), reply styles (Normal, Concise, Explanatory, Formal, your own), Claude-style profile, search jumps to the matching message | Done |
 | v0.23.0 | Research mode: the AI searches the web many times and writes a full report with numbered sources | Done |
-| v0.24.0 | Skills: saved instructions (like "how I like stories written") the AI picks up by itself when they fit | Planned |
+| v0.24.0 | Skills: saved instructions (like "how I like stories written") the AI picks up by itself when they fit | Done |
 | v0.25.0 | Connectors: let Burrow's AI use tools such as your files or calendar through the same MCP system Claude uses (each one off until you turn it on) | Planned |
 | v0.26.0 | Quick-open hotkey: a key press anywhere in Windows pops up a small Burrow chat box | Planned |
 

@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.24.0] – 2026-12-02 · Skills
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Skills** (Settings → Skills): short instruction packs the AI uses by itself when a message needs them. The reply
+  shows a step like "Using skill: Minecraft mod helper". Four come with Burrow: Minecraft mod helper, Story outline,
+  Character sheet and Explain simply. Make your own, switch any off, or call one on purpose by typing **/** and its
+  name (for example /story-outline).
+- **SKILL.md files**: download a skill to share it, or add a SKILL.md file (the same layout Claude uses).
+
+### Changes
+- In stories and role-play, skills are only used when you call them by name, so a scene never turns into a worksheet.
+
+### Performance fixes
+- Picking skills is a quick word check, so it adds no waiting before replies.
+
+### Bug fixes
+- None in this version.
+
 ## [0.23.0] – 2026-12-02 · Research mode
 
 This update takes about 3 to 6 minutes. Everything you made is kept.
