@@ -9,6 +9,14 @@ export function Dropdown({ trigger, title, label, className = "", btnClass = "ic
   const [open, setOpenRaw] = useState(false);
   const setOpen = (v: boolean) => { setOpenRaw(v); onOpenChange?.(v); };
   const ref = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | undefined>(undefined);
+  useEffect(() => {  // v0.30.0: a menu that opens upward never goes under the top bar; it scrolls instead
+    if (!open || !up || !ref.current) { setRoom(undefined); return; }
+    const fit = () => { if (ref.current) setRoom(Math.max(180, ref.current.getBoundingClientRect().top - 64)); };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open, up]);
   useEffect(() => {
     if (!open) return;
     const off = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -23,7 +31,7 @@ export function Dropdown({ trigger, title, label, className = "", btnClass = "ic
       <button className={btnClass} title={open ? undefined : title} aria-label={label || title} aria-haspopup="menu" aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{trigger}</button>
       {open && <div className={"dd-menu" + (align === "right" ? " right" : "") + (up ? " up" : "")} role="menu"
-        onClick={(e) => e.stopPropagation()}>{children(() => setOpen(false))}</div>}
+        style={room ? { maxHeight: room, overflowY: "auto" } : undefined} onClick={(e) => e.stopPropagation()}>{children(() => setOpen(false))}</div>}
     </div>
   );
 }
