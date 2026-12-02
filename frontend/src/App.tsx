@@ -1,6 +1,8 @@
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { Sidebar } from "./components/Sidebar";
+import { ShortcutsDialog } from "./components/Shortcuts";
+import { Toasts, isHidden, onHiddenChange } from "./components/Toast";
 import { ChatsPage } from "./pages/Chats";
 import { ArtifactsPage } from "./pages/Artifacts";
 import { SwapBanner } from "./components/SwapBanner";
@@ -41,19 +43,26 @@ export function App() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [projects, setProjects] = useState<Project[]>([]);
   const [searching, setSearching] = useState(false);
+  const [keys, setKeys] = useState(false);
+  const toggleSideRef = useRef(() => {});
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearching(true); }
       // Ctrl+Shift+O: new chat (same as Claude's shortcut)
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "o") { e.preventDefault(); window.location.hash = "/chat"; }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); toggleSideRef.current(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === "/") { e.preventDefault(); setKeys((k) => !k); }
     };
+    const showKeys = () => setKeys(true);
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    window.addEventListener("burrow-shortcuts", showKeys);
+    return () => { window.removeEventListener("keydown", k); window.removeEventListener("burrow-shortcuts", showKeys); };
   }, []);
   const toggleSide = () => setCollapsed((c) => {
     if (!narrow()) { try { localStorage.setItem(SIDE_KEY, c ? "open" : "closed"); } catch { /* private window */ } }
     return !c;
   });
+  toggleSideRef.current = toggleSide;
   const [sys, setSys] = useState<SystemInfo | null>(null);
   const [convs, setConvs] = useState<Conversation[]>([]);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
@@ -135,10 +144,10 @@ export function App() {
   }, []);
 
   const refreshConvs = useCallback(() => {
-    api.conversations().then(setConvs).catch(() => {});
+    api.conversations().then((l) => setConvs(l.filter((c) => !isHidden(c.id)))).catch(() => {});
     api.projects().then(setProjects).catch(() => {});
   }, []);
-  useEffect(() => { refreshConvs(); }, [refreshConvs]);
+  useEffect(() => { refreshConvs(); return onHiddenChange(refreshConvs); }, [refreshConvs]);
 
   const go = (page: string, id?: string) => {
     window.location.hash = `/${page}${id ? "/" + id : ""}`;
@@ -199,6 +208,8 @@ export function App() {
         onDone={() => { setPhase("running"); checkUpdate().catch(() => {}); }}
         onFailed={(log) => { setUpdateFail(log); setPhase("running"); window.location.hash = "/settings"; }} />}
       {phase === "off" && <Goodbye />}
+      <Toasts />
+      {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
       {tour && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}
     </div>
   );

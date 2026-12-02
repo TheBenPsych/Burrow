@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.21.0] – 2026-12-02 · Small comforts
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Undo for deleting chats**: deleting a chat shows a small "Chat deleted · Undo" note at the bottom for a few seconds,
+  instead of asking "Are you sure?" first.
+- **Small "Copied" and "Saved" notes** when you copy a reply or an artifact, or change a setting.
+- **Keyboard shortcuts list**: press **Ctrl + /** (or open your name menu → Keyboard shortcuts).
+- **Ctrl + Shift + S** opens or closes the sidebar.
+- **"This chat is getting long" note** above the message box when older parts are being summed up, with a one-click
+  New chat (or Next chapter in a project). You can hide it.
+
+### Changes
+- **Settings** look calmer: a big quiet title and simple sections with thin lines instead of boxes.
+- **Phones**: page titles no longer sit under the sidebar button; Projects, Artifacts and Settings fit narrow screens.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- If you close the tab while the Undo note is showing, the chat is still deleted as promised.
+
 ## [0.20.0] – 2026-12-02 · Artifacts and Projects, the calm way
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

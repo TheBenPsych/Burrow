@@ -1,3 +1,4 @@
+import { toast } from "./Toast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TYPE_LABEL, Version, fileName } from "../artifacts";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconDownload, IconExpand, IconHelp, IconShrink, IconX } from "./icons";
@@ -114,7 +115,7 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
     return "";
   }, [v.type, v.content, svg]);
 
-  const copy = () => { navigator.clipboard?.writeText(v.content); setCopied(true); setTimeout(() => setCopied(false), 1200); };
+  const copy = () => { navigator.clipboard?.writeText(v.content); setCopied(true); toast("Copied"); setTimeout(() => setCopied(false), 1200); };
   const mime = v.type === "html" ? "text/html" : v.type === "svg" ? "image/svg+xml" : v.type === "markdown" ? "text/markdown" : "text/plain";
 
   return (

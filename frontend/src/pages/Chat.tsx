@@ -1,3 +1,4 @@
+import { deleteChatsWithUndo, toast } from "../components/Toast";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
@@ -212,7 +213,6 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setTimeout(() => document.querySelector<HTMLTextAreaElement>(".composer-box textarea")?.focus(), 0);
   };
   const [exporting, setExporting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [contId, setContId] = useState<string | null>(null);
   const [thinkNote, setThinkNote] = useState(false);
@@ -441,6 +441,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   };
   // Group scenes: let a character speak without you writing anything.
   const letSpeak = () => { if (ready && !streaming && conv) run({ nudge: true, speaker: nextSpeaker || null }); };
+  const [longHidden, setLongHidden] = useState(() => { try { return sessionStorage.getItem("burrow.longNote." + convId) === "1"; } catch { return false; } });
   const nextChapter = async () => {
     if (!conv || chapterBusy) return;
     setChapterBusy(true); setError("");
@@ -617,16 +618,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <MenuItem icon={<IconDownload />} onClick={() => setExporting(true)} right={<IconChevronRight className="ico" />}>Export or open in Write</MenuItem>
                   {words > 0 && <div className="mi-note">{words.toLocaleString()} words written by the AI</div>}
                   <MenuLine />
-                  <MenuItem icon={<IconTrash />} danger onClick={() => { close(); setDeleting(true); }}>Delete</MenuItem>
+                  <MenuItem icon={<IconTrash />} danger onClick={() => { close(); deleteChatsWithUndo([conv.id], "Chat deleted", onConvsChanged); onConvsChanged(); go("chat"); }}>Delete</MenuItem>
                 </>}
             </Dropdown>}
         </h1>
         {chapterBusy && <span className="faint small"><span className="spinner" /> Writing recap…</span>}
         {drawer && <button className="btn small ghost" onClick={() => setDrawer(false)}>Close settings</button>}
       </div>
-      {deleting && <ConfirmDialog title="Delete chat?" yes="Delete" danger onNo={() => setDeleting(false)} onYes={async () => {
-        setDeleting(false); await api.deleteConversation(conv.id); onConvsChanged(); go("chat");
-      }}>"{conv.title}" and all its messages will be deleted. This can't be undone.</ConfirmDialog>}
       {rememberOpen && <RememberDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => { setRememberOpen(false); refreshCtx(); }} />}
       {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
         onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
@@ -750,6 +748,17 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               ))}
             </div>
           )}
+          {ctxInfo && !longHidden && (ctxInfo.messages_summarized > 0 || ctxInfo.percent >= 85) && (
+            <div className="long-note" role="note">
+              <span>This chat is getting long. Burrow sums up the older parts so the AI keeps up, but a fresh chat is faster
+                {conv.project_id ? " (Next chapter writes a recap first)." : "."}</span>
+              {conv.project_id
+                ? <button className="btn small" disabled={chapterBusy || streaming} onClick={nextChapter}>Next chapter</button>
+                : <button className="btn small" onClick={() => go("chat")}>New chat</button>}
+              <button className="icon-btn" aria-label="Hide this note" title="Hide" onClick={() => {
+                setLongHidden(true); try { sessionStorage.setItem("burrow.longNote." + conv.id, "1"); } catch { /* private */ } }}><IconX /></button>
+            </div>
+          )}
           <input ref={attPick} type="file" multiple hidden
             accept="image/*,.pdf,.docx,.odt,.epub,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml,.log,.srt,.rtf,.py,.js,.ts,.java,.c,.cpp,.cs,.go,.rs,.lua,.sql,.css"
             onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) addFiles(f); }} />
@@ -840,7 +849,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
   useEffect(() => { if (editing) setDraft(m.content); }, [editing, m.content]);
   const isUser = m.role === "user";
   const [copied, setCopied] = useState(false);
-  const copy = () => navigator.clipboard?.writeText(m.content).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }).catch(() => {});
+  const copy = () => navigator.clipboard?.writeText(m.content).then(() => { setCopied(true); toast("Copied"); setTimeout(() => setCopied(false), 1600); }).catch(() => {});
   return (
     <div className={"msg " + m.role + (last ? " last" : "")}>
       {!isUser && avatar && <div className="av"><Glyph v={avatar} label={name} /></div>}

@@ -2,11 +2,11 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api, fmtGB } from "../api";
 import { GpuMeter } from "./GpuMeter";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
-import { ConfirmDialog } from "./Modal";
+import { deleteChatsWithUndo } from "./Toast";
 import { Glyph } from "./glyphs";
 import {
   IconBook, IconBox, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
-  IconImage, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
+  IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
   IconUsers, IconVideo, IconWand, IconShapes, Logo,
 } from "./icons";
 
@@ -115,6 +115,7 @@ export function Sidebar(p: SidebarProps) {
           {(close) => <>
             <MenuItem icon={<IconCog />} onClick={() => { close(); go("settings"); }}>Settings</MenuItem>
             <MenuItem icon={<IconHelp />} onClick={() => { close(); go("help"); }}>Help and guides</MenuItem>
+            <MenuItem icon={<IconKeyboard />} onClick={() => { close(); window.dispatchEvent(new Event("burrow-shortcuts")); }} right={<kbd className="mi-kbd">Ctrl /</kbd>}>Keyboard shortcuts</MenuItem>
             {p.pinSet && <MenuItem icon={<IconLock />} onClick={() => { close(); p.onLock(); }} hint="The PIN is needed to open it again">Lock Burrow</MenuItem>}
             <MenuLine />
             {p.update?.available
@@ -143,11 +144,10 @@ function GpuMini({ sys }: { sys: SystemInfo | null }) {
 
 function ConvRow({ c, route, go, refreshConvs, project }: SidebarProps & { c: Conversation; project?: Project }) {
   const [editing, setEditing] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const on = route.page === "chat" && route.id === c.id;
   const star = async () => { await api.patchConversation(c.id, { pinned: !c.pinned }); refreshConvs(); };
-  const remove = async () => { await api.deleteConversation(c.id); refreshConvs(); if (on) go("chat"); };
+  const remove = () => { deleteChatsWithUndo([c.id], "Chat deleted", refreshConvs); refreshConvs(); if (on) go("chat"); };
   return (
     <div className={"conv" + (on ? " on" : "") + (menuOpen ? " menu-open" : "")} onClick={() => !editing && go("chat", c.id)}>
       {editing
@@ -160,11 +160,9 @@ function ConvRow({ c, route, go, refreshConvs, project }: SidebarProps & { c: Co
           <MenuItem icon={<IconEdit />} onClick={() => { close(); setEditing(true); }}>Rename</MenuItem>
           {project && <MenuItem icon={<IconFolder />} onClick={() => { close(); go("project", project.id); }}>Open project</MenuItem>}
           <MenuLine />
-          <MenuItem icon={<IconTrash />} danger onClick={() => { close(); setAsking(true); }}>Delete</MenuItem>
+          <MenuItem icon={<IconTrash />} danger onClick={() => { close(); remove(); }}>Delete</MenuItem>
         </>}
       </Dropdown>}
-      {asking && <ConfirmDialog title="Delete chat?" yes="Delete" danger onNo={() => setAsking(false)} onYes={() => { setAsking(false); remove(); }}>
-        "{c.title}" and all its messages will be deleted. This can't be undone.</ConfirmDialog>}
     </div>
   );
 }

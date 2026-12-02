@@ -1,3 +1,4 @@
+import { toast } from "../components/Toast";
 import { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AboutYouCards } from "../components/AboutYou";
 import { InstalledModel, NoRepeat, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
@@ -51,7 +52,6 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
   const [s, setS] = useState<Settings | null>(null);
   const [token, setToken] = useState("");
   const [ckey, setCkey] = useState("");
-  const [msg, setMsg] = useState("");
   const [theme, setThemeState] = useState(getTheme);
   const [book, setBook] = useState(getBookText);
   const [size, setSize] = useState(getTextSize);
@@ -88,7 +88,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
   });
   if (!s) return null;
   const save = async (patch: Parameters<typeof api.saveSettings>[0]) => {
-    setS(await api.saveSettings(patch)); setMsg("Saved"); setTimeout(() => setMsg(""), 1500);
+    setS(await api.saveSettings(patch)); toast("Saved");
   };
   const g = s.generation;
   const searching = q.trim().length > 0;
@@ -97,8 +97,8 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
   const cur = SECTIONS.find((x) => x.id === sec)!;
   return (
     <>
-      <div className="topbar"><h1>Settings</h1><span className="muted">{msg}</span></div>
-      <div className="page">
+      <div className="page settings-page">
+        <div className="calm-head settings-title"><h1>Settings</h1></div>
         <div className="settings-wrap">
           <nav className="settings-nav" aria-label="Settings sections">
             <label className="set-search search">
@@ -358,7 +358,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               <ol style={{ margin: "8px 0 0", paddingLeft: 20 }}>
                 <li>Find the whale icon near the clock (bottom right of your screen; click the small ^ arrow if you don't see it).
                   Right-click it and choose <b>Quit Docker Desktop</b>.</li>
-                <li>Click this button: <button className="btn small" onClick={() => { navigator.clipboard?.writeText(ramCommand(sys.ram.total_mb)); setMsg("Copied"); setTimeout(() => setMsg(""), 1500); }}>Copy the command</button></li>
+                <li>Click this button: <button className="btn small" onClick={() => { navigator.clipboard?.writeText(ramCommand(sys.ram.total_mb)); toast("Copied"); }}>Copy the command</button></li>
                 <li>Click the Windows Start button, type <b>PowerShell</b>, and press Enter. A blue or black window opens.</li>
                 <li>Right-click inside that window to paste, then press Enter. It says <i>Done</i> when it's finished.
                   (It keeps a backup of your old setting, called .wslconfig.burrow-backup.)</li>
