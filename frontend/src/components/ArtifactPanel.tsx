@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TYPE_LABEL, Version, fileName } from "../artifacts";
-import { IconCheck, IconCopy, IconDownload, IconX } from "./icons";
+import { IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconDownload, IconExpand, IconHelp, IconShrink, IconX } from "./icons";
 import { GlyphSvg } from "./glyphs";
 import { Markdown } from "./Markdown";
 
@@ -84,6 +84,13 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
   const writing = !v.complete && streaming;
   const [tab, setTab] = useState<"preview" | "code">("preview");
   const [copied, setCopied] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [full]);
   const [svg, setSvg] = useState<{ src: string; out: string; err: string } | null>(null);
   const viewable = v.type !== "code";
   const show = writing || !viewable ? "code" : tab;
@@ -111,38 +118,37 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
   const mime = v.type === "html" ? "text/html" : v.type === "svg" ? "image/svg+xml" : v.type === "markdown" ? "text/markdown" : "text/plain";
 
   return (
-    <aside className="art-panel" aria-label="Artifact">
+    <aside className={"art-panel" + (full ? " full" : "")} aria-label="Artifact">
       <div className="art-head">
         <div className="art-title">
           <strong title={v.title}>{v.title}</strong>
           <span className="faint small">{TYPE_LABEL[v.type]}{v.type === "code" && v.language ? ` · ${v.language}` : ""}
             {writing ? " · writing…" : ""}</span>
         </div>
-        {versions.length > 1 && (
-          <span className="ver-nav" title="Each time the AI changes this, it's saved as a new version">
-            <button className="icon-btn" disabled={index <= 0} onClick={() => onIndex(index - 1)} aria-label="Older version">‹</button>
-            <span>v{v.n} of {versions.length}</span>
-            <button className="icon-btn" disabled={index >= versions.length - 1} onClick={() => onIndex(index + 1)} aria-label="Newer version">›</button>
-          </span>
-        )}
-        <button className="icon-btn" onClick={onHelp} title="How artifacts work" aria-label="How artifacts work">?</button>
-        <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><IconX /></button>
-      </div>
-      <div className="art-bar">
         {viewable && (
-          <div className="seg">
+          <div className="seg art-seg">
             <button className={show === "preview" ? "on" : ""} disabled={writing} onClick={() => setTab("preview")}>Preview</button>
             <button className={show === "code" ? "on" : ""} onClick={() => setTab("code")}>Code</button>
           </div>
         )}
-        <span className="grow" />
-        <button className="btn small ghost" onClick={copy} title="Copy to clipboard">{copied ? <IconCheck /> : <IconCopy />} Copy</button>
-        <button className="btn small ghost" disabled={writing} onClick={() => download(fileName(v), v.content, mime)} title={`Save as ${fileName(v)}`}>
-          <IconDownload /> Download</button>
-        {(v.type === "html" || v.type === "svg" || v.type === "mermaid") && (
-          <button className="btn small ghost" disabled={writing || !doc} onClick={() => openInTab(doc, v.title)} title="Open in a new browser tab">
-            <GlyphSvg name="external" /> Open in tab</button>
+        {versions.length > 1 && (
+          <span className="ver-nav" title="Each time the AI changes this, it's saved as a new version">
+            <button className="icon-btn" disabled={index <= 0} onClick={() => onIndex(index - 1)} aria-label="Older version"><IconChevronLeft /></button>
+            <span>v{v.n} of {versions.length}</span>
+            <button className="icon-btn" disabled={index >= versions.length - 1} onClick={() => onIndex(index + 1)} aria-label="Newer version"><IconChevronRight /></button>
+          </span>
         )}
+        <span className="art-tools">
+          <button className={"icon-btn" + (copied ? " done" : "")} onClick={copy} title={copied ? "Copied" : "Copy"} aria-label="Copy">{copied ? <IconCheck /> : <IconCopy />}</button>
+          <button className="icon-btn" disabled={writing} onClick={() => download(fileName(v), v.content, mime)} title={`Download ${fileName(v)}`} aria-label="Download"><IconDownload /></button>
+          {(v.type === "html" || v.type === "svg" || v.type === "mermaid") && (
+            <button className="icon-btn" disabled={writing || !doc} onClick={() => openInTab(doc, v.title)} title="Open in a new browser tab" aria-label="Open in a new tab">
+              <GlyphSvg name="external" /></button>)}
+          <button className="icon-btn" onClick={() => setFull(!full)} title={full ? "Exit full screen (Esc)" : "Full screen"} aria-label="Full screen">
+            {full ? <IconShrink /> : <IconExpand />}</button>
+          <button className="icon-btn" onClick={onHelp} title="How artifacts work" aria-label="How artifacts work"><IconHelp /></button>
+          <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><IconX /></button>
+        </span>
       </div>
       <div className="art-body">
         {show === "code" ? (

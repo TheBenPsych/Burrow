@@ -140,3 +140,17 @@ def test_auto_builder_needs_recommended_coding_model(client):
     client.put("/api/settings", json={"builder_model": "auto"})
     assert jobswitch.builder() is None  # the test models aren't the recommended ones
     assert client.get("/api/settings").json()["builder_auto"] is None
+
+
+def test_artifacts_page_lists_newest_version_of_each(client):
+    from burrow import db
+    conv = db.create_conversation("Timer chat", None, "")
+    db.add_message(conv["id"], "assistant", '<artifact id="timer" type="html" title="Timer">\n<html><body>v1</body></html>\n</artifact>')
+    db.add_message(conv["id"], "assistant", '<artifact id="timer" type="html" title="Timer">\n<html><body>v2</body></html>\n</artifact>')
+    db.add_message(conv["id"], "assistant", "Here's a diagram:\n```mermaid\ngraph TD; A-->B\n```")
+    db.add_message(conv["id"], "assistant", '<artifact id="half" type="html" title="Half">\n<html>')  # cut off: not listed
+    got = [a for a in client.get("/api/artifacts").json() if a["conversation_id"] == conv["id"]]
+    by = {a["id"]: a for a in got}
+    assert set(by) == {"timer", by.get("timer") and next(k for k in by if k != "timer")}
+    assert by["timer"]["versions"] == 2 and "v2" in by["timer"]["preview"] and by["timer"]["chat_title"] == "Timer chat"
+    assert any(a["type"] == "mermaid" and a["preview"] == "" for a in got)

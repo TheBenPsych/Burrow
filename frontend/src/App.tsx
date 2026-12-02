@@ -2,6 +2,7 @@ import { ReactNode, useCallback, useEffect, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { ChatsPage } from "./pages/Chats";
+import { ArtifactsPage } from "./pages/Artifacts";
 import { SwapBanner } from "./components/SwapBanner";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
 import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
@@ -161,6 +162,7 @@ export function App() {
       : <ProjectsPage go={go} onChanged={refreshConvs} />; break;
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
       onUpdate={() => setDialog("update")} updateFail={updateFail} section={route.id} />; break;
+    case "artifacts": body = <ArtifactsPage go={go} />; break;
     case "chats": body = <ChatsPage convs={convs} projects={projects} go={go} refreshConvs={refreshConvs} />; break;
     case "help": body = <HelpPage />; break;
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;

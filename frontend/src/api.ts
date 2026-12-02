@@ -74,6 +74,8 @@ export type Conversation = { id: string; title: string; character_id: string | n
   busy?: boolean };
 export type VersionInfo = { id: string; first_at: number; preview: string };
 export type Versions = Record<string, VersionInfo[]>;
+export type ArtifactItem = { id: string; title: string; type: "html" | "svg" | "mermaid" | "markdown" | "code"; language: string;
+  conversation_id: string; chat_title: string; project_id: string | null; message_id: string; updated_at: number; versions: number; preview: string };
 export type SearchHit = { conversation_id: string; title: string; snippet: string; project_id: string | null; updated_at: number };
 export type ProjectNote = { id: string; project_id: string; title: string; content: string; enabled: boolean; created_at: number;
   keys?: string };
@@ -368,6 +370,7 @@ export const api = {
   setPortrait: (id: string, image_id: string) => req<Character>("PUT", `/api/characters/${id}/portrait`, { image_id }),
 
   conversations: () => req<Conversation[]>("GET", "/api/conversations"),
+  artifacts: () => req<ArtifactItem[]>("GET", "/api/artifacts"),
   conversation: (id: string) => req<Conversation>("GET", `/api/conversations/${id}`),
   createConversation: (character_id?: string | null, project_id?: string | null) =>
     req<Conversation>("POST", "/api/conversations", { character_id: character_id ?? null, project_id: project_id ?? null }),
