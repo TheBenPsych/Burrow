@@ -53,3 +53,20 @@ def test_roles_pick_writer_for_stories(client):
     client.put("/api/team", json={"roles_auto": True})
     assert helper.wanted_model(True) == w["id"] and helper.wanted_model(False) == s["id"]
     client.put("/api/team", json={"roles_auto": False, "roles": {"writer": "", "smart": ""}})
+
+
+def test_hand_picked_model_wins_over_switch_by_itself(client):
+    from burrow import db, main
+    s = _model(client, "s/Smart3-GGUF", "smart3-Q4_K_M.gguf")
+    small = _model(client, "m/Mini3-GGUF", "mini3-Q4_K_M.gguf")
+    client.put("/api/team", json={"roles": {"smart": s["id"]}, "roles_auto": True})
+    db.set_setting("hand_pick", small["id"])  # what loading from the menu next to Send records
+
+    async def go():
+        status = {"model_id": small["id"], "state": "ready"}
+        return [e async for e in main._role_switch({"id": "x", "settings": {}}, status)]
+    try:
+        assert asyncio.run(go()) == []  # your pick stays
+    finally:
+        db.set_setting("hand_pick", "")
+        client.put("/api/team", json={"roles_auto": False, "roles": {"smart": ""}})
