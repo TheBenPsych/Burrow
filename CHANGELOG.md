@@ -3,6 +3,19 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.34.0] – 2026-12-03 · Story keeper and e-books
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- Story keeper: story chats keep a sheet of what each person is wearing, how they are and how they feel about the
+  others, plus a list of what has happened. It updates by itself every couple of replies (on the small helper model
+  when you have one, otherwise on the chat model only while nothing else is waiting), and the AI reads it before
+  every reply. Click the chat's name → **Story keeper** to see it, fix it by hand, update it now or switch it off.
+- E-book export: click the chat's name → Export → **E-book (.epub)** (or the download button on a project for the
+  whole project, one chapter per chat). The book keeps its pictures, uses the first one as the cover and opens on
+  phones, Kindle and other e-readers.
+
 ## [0.33.8] – 2026-12-03 · Check-up: fixes and tidying
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

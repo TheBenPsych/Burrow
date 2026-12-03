@@ -511,6 +511,16 @@ div.field { margin-bottom: 14px; }
 .facts { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
 .fact { display: flex; align-items: center; gap: 8px; }
 .fact input[type=text] { padding: 6px 10px; }
+.keeper-person { border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.keeper-name { font-weight: 600; padding: 4px 8px; max-width: 60%; }
+.keeper-field { display: grid; grid-template-columns: 8.5em 1fr; align-items: center; gap: 8px; margin-top: 6px; }
+.keeper-field span { font-size: .9em; opacity: .8; }
+.keeper-field input { padding: 5px 9px; }
+.keeper-h { font-size: 1em; margin: 16px 0 6px; }
+.keeper-events { margin: 0; padding-left: 1.4em; max-height: 30vh; overflow-y: auto; }
+.keeper-events li { margin: 2px 0; }
+.keeper-events li > span { margin-right: 6px; }
+@media (max-width: 560px) { .keeper-field { grid-template-columns: 1fr; gap: 2px; } }
 .fact.off input[type=text] { color: var(--faint); text-decoration: line-through; }
 
 /* search (Ctrl+K) */

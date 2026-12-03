@@ -30,7 +30,11 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🧠 **Long-chat memory**: when a chat gets long, Burrow summarizes the oldest messages so the AI never loses the
   thread. A small ring in the message box shows how full the AI's memory is.
 - ✍️ **Story tools**: flip between versions of a reply, search all chats (Ctrl+K), pin favorites, let the AI add new
-  facts to your project's notes, upload text files as notes, and export a story as a book page, Markdown or text.
+  facts to your project's notes, upload text files as notes, and export a story as a book page, an **e-book (EPUB,
+  with its pictures)**, Markdown or text.
+- 🗂️ **Story keeper**: in story chats Burrow keeps a sheet of what everyone is wearing, how they are and how they
+  feel, plus what has happened, and updates it by itself every couple of replies so long stories don't forget details.
+  Click the chat's name → **Story keeper** to see or fix it.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
   Write one from a single sentence ("a grumpy elf blacksmith"), make one from a picture (Burrow reads their look
   from it), or import character cards from SillyTavern and Chub.

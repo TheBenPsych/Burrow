@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, keeper, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -114,6 +114,7 @@ app.include_router(training.router)
 app.include_router(busy.router)
 app.include_router(known.router)
 app.include_router(lettering.router)
+app.include_router(keeper.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -1059,12 +1060,11 @@ def _export_pictures(m: dict[str, Any], cid: str, fmt: str) -> str:
 
     def put(_: Any) -> str:
         ids = done.get(next(n)) or []
-        return "".join(f"\n\n@@PIC:{i}@@\n\n" for i in ids) if fmt == "html" else ""
+        return "".join(f"\n\n@@PIC:{i}@@\n\n" for i in ids) if fmt in ("html", "epub") else ""
     return re.sub(r"\n{3,}", "\n\n", pictures.TAG_RE.sub(put, m["content"])).strip()
 
 
-def _export_body(convs: list[dict[str, Any]], mode: str, fmt: str, title: str, chapters_on: bool) -> str:
-    import html as _html
+def _export_chapters(convs: list[dict[str, Any]], mode: str, fmt: str) -> list[tuple[str, list[str]]]:
     chapters = []
     for conv in convs:
         msgs = [m for m in db.list_messages(conv["id"]) if m["role"] in ("user", "assistant") and m["content"].strip()]
@@ -1076,6 +1076,23 @@ def _export_body(convs: list[dict[str, Any]], mode: str, fmt: str, title: str, c
             parts = [f"**{'You' if m['role'] == 'user' else ai}:** {m['content'].strip()}" if fmt != "txt"
                      else f"{'You' if m['role'] == 'user' else ai}: {m['content'].strip()}" for m in msgs]
         chapters.append((conv["title"], parts))
+    return chapters
+
+
+def _export_epub(convs: list[dict[str, Any]], mode: str, title: str) -> bytes:
+    from . import ebook
+    from .markdown_lite import to_html
+
+    def picture(iid: str) -> bytes | None:
+        im = db.get_image(iid)
+        return ebook.picture_jpeg(config.GALLERY_DIR / im["file"]) if im else None
+    chapters = [(name, "\n".join(to_html(p) for p in parts)) for name, parts in _export_chapters(convs, mode, "epub")]
+    return ebook.build(title, chapters, picture)
+
+
+def _export_body(convs: list[dict[str, Any]], mode: str, fmt: str, title: str, chapters_on: bool) -> str:
+    import html as _html
+    chapters = _export_chapters(convs, mode, fmt)
     single = not chapters_on
     if fmt == "html":
         from .markdown_lite import to_html
@@ -1108,10 +1125,13 @@ p{margin:0 0 1em;text-align:justify}p.pic{text-align:center}p.pic img{max-width:
 
 
 def _export_response(convs: list[dict[str, Any]], mode: str, fmt: str, title: str, chapters_on: bool = False) -> Response:
-    fmt = fmt if fmt in ("md", "txt", "html") else "md"
+    fmt = fmt if fmt in ("md", "txt", "html", "epub") else "md"
     mode = mode if mode in ("story", "chat") else "story"
-    text = _export_body(convs, mode, fmt, title, chapters_on)
     safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in title).strip() or "story"
+    if fmt == "epub":
+        return Response(_export_epub(convs, mode, title), media_type="application/epub+zip",
+                        headers={"Content-Disposition": f'attachment; filename="{safe[:80]}.epub"'})
+    text = _export_body(convs, mode, fmt, title, chapters_on)
     media = {"md": "text/markdown", "txt": "text/plain", "html": "text/html"}[fmt]
     disp = "inline" if fmt == "html" else "attachment"
     return Response(text, media_type=media + "; charset=utf-8",
@@ -1602,6 +1622,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 if pics:
                     yield _sse({"type": "pictures", "items": pics})
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
+            if keeper.enabled(conv):  # v0.34: the story keeper catches up quietly every few replies
+                config.background(keeper.after_reply(cid, llm.manager.chat_stream))
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
                 config.background(_better_title(cid, *auto_title))
