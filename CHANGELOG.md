@@ -3,6 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.8] – 2026-12-03 · Check-up: fixes and tidying
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Bug fixes
+- The small helper model that should come with a recommended chat setup (added in 0.33.6) was never downloaded,
+  because of a mistake in the code that failed silently. It now downloads and switches on as intended.
+- When LoRA training stopped because the trainer was missing a part, Burrow showed a confusing error instead of the
+  plain "update Burrow and try again" message. Fixed.
+- Jobs Burrow starts in the background (better chat titles, voice and search-by-meaning downloads, the coding
+  sandbox setup, shutting down) could in rare cases be dropped halfway. They now always run to the end.
+
+### Changes
+- README and roadmap brought up to date: all eight stages are done, and web search, the secure phone address and
+  download checks are no longer listed as missing.
+
 ## [0.33.7] – 2026-12-03 · More free RAM in the desktop app
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

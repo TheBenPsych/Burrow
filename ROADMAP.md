@@ -316,8 +316,8 @@ picture styles once Stage 4 lands.
 ## Reliability (v0.3.5)
 A bug hunt between stages: download retries and resume, cut-off file protection, disk-full messages, expired Civitai
 links, update rollback, stuck-update detection, chat/picture engine crash messages. Still open: Docker Desktop's
-disk can look emptier than your real C: drive (Burrow can't see the real free space from inside Docker), and
-checking downloaded files against their published checksums.
+disk can look emptier than your real C: drive (Burrow can't see the real free space from inside Docker). Downloaded
+files are checked against their published checksums since v0.8.1.
 
 ## Stage 3 plan (next)
 - ✅ Swap back faster: park the picture engine in RAM instead of restarting it, and preload the chat model while
@@ -357,9 +357,7 @@ agent lives inside Burrow:
 - Trainers dislike spaces in model file names: copy or link the base model to a name without spaces.
 
 ## Ideas parked for later
-- **Private web search for chat models** (not built yet): an on/off switch per chat, using self-hosted search (for
-  example SearXNG running inside Burrow) so searches don't go to a big search company, with no logging of what you
-  search. Privacy matters most here because of uncensored use.
+- (Private web search for chat models was built in v0.10.1, see "Web search and talk-first coding" above.)
 - (Voice, phone access and the lorebook moved to the ideas list above.)
 
 ## Things to get right in later stages (from the v0.7.5 check-up)
@@ -380,8 +378,7 @@ agent lives inside Burrow:
 ## Privacy and security (v0.8.1 check-up), still open
 - **Burrow can control Docker** (needed for Update, Shut down, phone access and the backup folder). That is a lot of
   power for one app; the Stage 7 Windows app should replace it with a small, limited helper.
-- **Phone access uses plain http** on your home Wi-Fi, so someone on the same Wi-Fi could in theory read traffic. Fine
-  at home; an https option (a certificate made on first start) would fix it.
+- ~~Phone access uses plain http~~: a secure (https) phone address came in v0.16.0.
 - **Locked backups**: an optional password that encrypts backup files.
 - **Civitai searches** still send your Civitai key (it is needed to see some models). Update checks no longer do.
 
