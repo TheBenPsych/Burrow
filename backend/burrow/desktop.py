@@ -1,0 +1,427 @@
+"""The desktop app (v0.33.0): first-start setup and bringing your things over from the Docker version.
+
+On the first start the app asks where your things should live (models, chats and settings, pictures, files the AI
+makes), then downloads the two engines Burrow runs:
+
+- the chat engine (llama.cpp's own Windows build for NVIDIA cards, the same version the Docker version uses);
+- the picture engine (ComfyUI's own Windows "portable" package, with its Python and graphics card libraries inside).
+
+Both come straight from their makers' release pages on GitHub. A download picks up where it stopped if the
+internet drops, and is checked against GitHub's fingerprint (SHA-256) when GitHub gives one.
+
+"Bring my stuff from Docker" copies the Docker version's chats, characters, settings, pictures, trained looks and
+models into the desktop app's folders, using Docker's own copy command. The Docker version is left as it was (only
+stopped while it copies, so nothing changes halfway)."""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import httpx
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from . import config, host
+
+router = APIRouter()
+
+GITHUB_API = os.environ.get("BURROW_GITHUB_API", "https://api.github.com").rstrip("/")
+LLAMA_BUILD = "b12843"  # keep in step with docker/Dockerfile (LLAMA_IMAGE)
+COMFY_VERSION = "0.46.0"  # keep in step with docker/Dockerfile (COMFY_VERSION)
+
+ENGINES: dict[str, dict[str, Any]] = {
+    "chat": {
+        "label": "Chat engine", "repo": "ggml-org/llama.cpp", "tag": LLAMA_BUILD, "about_gb": 0.6,
+        # the engine itself, and the NVIDIA runtime files it needs (the second is optional in some releases)
+        "assets": [(r"^llama-.*-bin-win-cuda-12[\d.]*-x64\.zip$", True), (r"^cudart-llama-bin-win-cuda-12[\d.]*-x64\.zip$", False)],
+    },
+    "pictures": {
+        "label": "Picture engine", "repo": "comfyanonymous/ComfyUI", "tag": "v" + COMFY_VERSION, "about_gb": 2.0,
+        "assets": [(r"^ComfyUI_windows_portable_nvidia(_cu12\d*)?\.7z$", True)],
+    },
+}
+
+
+def llama_dir() -> Path:
+    return Path(config.LLAMA_SERVER_BIN).parent
+
+
+def comfy_root() -> Path:
+    """The folder that holds python_embeded and ComfyUI (the portable package)."""
+    return config.ENGINES_DIR / "comfy-portable"
+
+
+def installed(name: str) -> bool:
+    if name == "chat":
+        return Path(config.LLAMA_SERVER_BIN).exists()
+    return Path(config.COMFY_PYTHON).exists() and Path(config.COMFY_MAIN).exists()
+
+
+# ---------- state shown on the setup screen ----------
+
+_jobs: dict[str, dict[str, Any]] = {}
+_tasks: dict[str, asyncio.Task[Any]] = {}
+
+
+def _job(name: str) -> dict[str, Any]:
+    return _jobs.setdefault(name, {"state": "idle", "step": "", "done_mb": 0, "total_mb": 0, "error": ""})
+
+
+def setup_done() -> bool:
+    return (host.home() / "setup-done").exists()
+
+
+def status() -> dict[str, Any]:
+    folders = {"data": str(config.DATA_DIR), "models": str(config.MODELS_DIR), "pictures": str(config.GALLERY_DIR),
+               "files": config.FILES_DIR or str(Path.home() / "Documents" / "Burrow")}
+    engines = {}
+    for name, e in ENGINES.items():
+        j = dict(_job(name))
+        if installed(name) and j["state"] in ("idle", "done"):
+            j["state"] = "done"
+        engines[name] = {**j, "label": e["label"], "about_gb": e["about_gb"]}
+    return {"desktop": host.DESKTOP, "windows": host.WINDOWS, "setup_done": setup_done(), "folders": folders,
+            "chosen": host.chosen_folders(), "engines": engines, "docker": docker_status(),
+            "import": dict(_job("import")), "restart_needed": (host.home() / "restart-needed").exists()}
+
+
+# ---------- engine downloads ----------
+
+async def release_assets(client: httpx.AsyncClient, repo: str, tag: str) -> list[dict[str, Any]]:
+    headers = {"Accept": "application/vnd.github+json"}
+    if os.environ.get("GITHUB_TOKEN"):  # only on GitHub's own build machines (shared, rate-limited addresses)
+        headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
+    r = await client.get(f"{GITHUB_API}/repos/{repo}/releases/tags/{tag}", headers=headers)
+    if r.status_code == 404:
+        raise RuntimeError(f"GitHub has no release {tag} of {repo}.")
+    r.raise_for_status()
+    return list(r.json().get("assets") or [])
+
+
+def pick_assets(engine: dict[str, Any], assets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for pattern, needed in engine["assets"]:
+        hits = sorted((a for a in assets if re.match(pattern, a.get("name", ""), re.I)), key=lambda a: a["name"])
+        if hits:
+            out.append(hits[-1])  # the newest CUDA 12 build when there are several
+        elif needed:
+            raise RuntimeError(f"Couldn't find the {engine['label'].lower()} download for Windows in "
+                               f"{engine['repo']} {engine['tag']}.")
+    return out
+
+
+async def resolve(name: str) -> list[dict[str, Any]]:
+    """The files to download for an engine: [{name, url, size, sha256}]."""
+    e = ENGINES[name]
+    async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
+        assets = await release_assets(client, e["repo"], e["tag"])
+    picked = pick_assets(e, assets)
+    return [{"name": a["name"], "url": a["browser_download_url"], "size": int(a.get("size") or 0),
+             "sha256": str(a.get("digest") or "").removeprefix("sha256:")} for a in picked]
+
+
+async def download(item: dict[str, Any], dest: Path, job: dict[str, Any]) -> None:
+    """Download with resume; check the SHA-256 when GitHub gave one."""
+    part = dest.with_suffix(dest.suffix + ".part")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists() and (not item["size"] or dest.stat().st_size == item["size"]):
+        return
+    for attempt in range(6):
+        have = part.stat().st_size if part.exists() else 0
+        headers = {"Range": f"bytes={have}-"} if have else {}
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(30, read=120), follow_redirects=True) as client:
+                async with client.stream("GET", item["url"], headers=headers) as r:
+                    if r.status_code == 416:  # already complete
+                        break
+                    r.raise_for_status()
+                    if have and r.status_code != 206:  # the server ignored the resume: start again
+                        have = 0
+                        part.unlink(missing_ok=True)
+                    with open(part, "ab") as f:
+                        async for chunk in r.aiter_bytes(1 << 20):
+                            f.write(chunk)
+                            job["done_mb"] += len(chunk) // 2 ** 20 or 0
+            break
+        except (httpx.HTTPError, OSError) as err:
+            if attempt == 5:
+                raise RuntimeError(f"The download of {item['name']} kept stopping ({err}). Check your internet "
+                                   "and press Try again: it picks up where it stopped.") from err
+            job["step"] = f"The internet dropped. Trying again ({attempt + 2} of 6)…"
+            await asyncio.sleep(min(5 * (attempt + 1), 30))
+    if item["sha256"]:
+        h = hashlib.sha256()
+        with open(part, "rb") as f:
+            for block in iter(lambda: f.read(1 << 22), b""):
+                h.update(block)
+        if h.hexdigest().lower() != item["sha256"].lower():
+            part.unlink(missing_ok=True)
+            raise RuntimeError(f"{item['name']} didn't match GitHub's fingerprint, so Burrow threw it away. Press "
+                               "Try again to download it fresh.")
+    os.replace(part, dest)
+
+
+def _flatten(root: Path, marker: str) -> None:
+    """Some zips put everything in one folder: move it up so `marker` sits directly in `root`."""
+    if (root / marker).exists():
+        return
+    for found in root.rglob(marker):
+        inner = found.parent
+        for child in inner.iterdir():
+            target = root / child.name
+            if not target.exists():
+                shutil.move(str(child), str(target))
+        return
+
+
+def unpack(archive: Path, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    if archive.suffix.lower() == ".zip":
+        with zipfile.ZipFile(archive) as z:
+            for info in z.infolist():
+                target = (dest / info.filename).resolve()
+                if not target.is_relative_to(dest.resolve()):
+                    raise RuntimeError("That download had a file pointing outside its folder, so Burrow stopped.")
+            z.extractall(dest)
+        return
+    import py7zr  # only in the desktop app
+    with py7zr.SevenZipFile(archive, "r") as z:
+        for name in z.getnames():
+            target = (dest / name).resolve()
+            if not target.is_relative_to(dest.resolve()):
+                raise RuntimeError("That download had a file pointing outside its folder, so Burrow stopped.")
+        z.extractall(dest)
+
+
+async def install_engine(name: str) -> None:
+    job = _job(name)
+    job.update(state="working", step="Finding the download…", done_mb=0, total_mb=0, error="")
+    try:
+        items = await resolve(name)
+        job["total_mb"] = sum(i["size"] for i in items) // 2 ** 20
+        cache = config.ENGINES_DIR / ".downloads"
+        for i, item in enumerate(items, 1):
+            job["step"] = f"Downloading {item['name']} ({i} of {len(items)})"
+            await download(item, cache / item["name"], job)
+        job["step"] = "Unpacking…"
+        if name == "chat":
+            dest = llama_dir()
+            for item in items:
+                await asyncio.to_thread(unpack, cache / item["name"], dest)
+            await asyncio.to_thread(_flatten, dest, host.exe("llama-server"))
+        else:
+            tmp = config.ENGINES_DIR / ".unpack-pictures"
+            shutil.rmtree(tmp, ignore_errors=True)
+            await asyncio.to_thread(unpack, cache / items[0]["name"], tmp)
+            inner = next((p.parent for p in tmp.rglob("python_embeded")), None)
+            if inner is None:
+                raise RuntimeError("The picture engine download didn't look as expected (no python_embeded folder).")
+            shutil.rmtree(comfy_root(), ignore_errors=True)
+            shutil.move(str(inner), str(comfy_root()))
+            shutil.rmtree(tmp, ignore_errors=True)
+        if not installed(name):
+            raise RuntimeError(f"The {ENGINES[name]['label'].lower()} was unpacked but its program wasn't found.")
+        for item in items:
+            (cache / item["name"]).unlink(missing_ok=True)
+        job.update(state="done", step="Ready")
+    except Exception as e:  # noqa: BLE001 - shown on the setup screen with a Try again button
+        job.update(state="error", step="", error=str(e))
+
+
+# ---------- the Docker version ----------
+
+def docker_cli() -> str | None:
+    return shutil.which("docker")
+
+
+def _docker(*args: str, timeout: float = 30) -> subprocess.CompletedProcess[str]:
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if host.WINDOWS else 0
+    return subprocess.run([docker_cli() or "docker", *args], capture_output=True, text=True, timeout=timeout,
+                          creationflags=flags, check=False)
+
+
+def docker_status() -> dict[str, Any]:
+    """Is the Docker version on this PC? (Only asked in the desktop app.)"""
+    if not host.DESKTOP or not docker_cli():
+        return {"found": False, "running": False}
+    try:
+        r = _docker("inspect", "-f", "{{.State.Running}}", "burrow", timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return {"found": False, "running": False, "note": "Docker Desktop isn't running."}
+    if r.returncode != 0:
+        return {"found": False, "running": False,
+                "note": "Docker Desktop isn't running." if "daemon" in (r.stderr or "").lower() else ""}
+    return {"found": True, "running": r.stdout.strip() == "true"}
+
+
+def _folder_mb(p: Path) -> int:
+    total = 0
+    for base, _dirs, files in os.walk(p):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(base, f))
+            except OSError:
+                pass
+    return total // 2 ** 20
+
+
+async def bring_from_docker() -> None:
+    """Copy the Docker version's /data and /models into the desktop folders. /data is staged and swapped in on the
+    next start (the chats database is open while the app runs)."""
+    job = _job("import")
+    job.update(state="working", step="Checking Docker…", done_mb=0, total_mb=0, error="")
+    try:
+        st = docker_status()
+        if not st["found"]:
+            raise RuntimeError("Burrow's Docker version wasn't found. Open Docker Desktop, wait for it to start, and "
+                               "try again.")
+        was_running = st["running"]
+        if was_running:
+            job["step"] = "Pausing the Docker version so nothing changes while it copies…"
+            await asyncio.to_thread(_docker, "stop", "-t", "20", "burrow", timeout=90)
+        stage = host.home() / "import-data"
+        shutil.rmtree(stage, ignore_errors=True)
+        stage.mkdir(parents=True)
+        job["step"] = "Copying chats, characters, settings and pictures…"
+        r = await asyncio.to_thread(_docker, "cp", "burrow:/data/.", str(stage), timeout=6 * 3600)
+        if r.returncode != 0:
+            raise RuntimeError("Copying your chats failed: " + (r.stderr or r.stdout).strip()[:300])
+        job["step"] = "Copying models (this is the big part)…"
+        before = _folder_mb(config.MODELS_DIR)
+
+        async def watch() -> None:
+            while True:
+                job["done_mb"] = max(_folder_mb(config.MODELS_DIR) - before, 0)
+                await asyncio.sleep(3)
+        w = asyncio.create_task(watch())
+        try:
+            r = await asyncio.to_thread(_docker, "cp", "burrow:/models/.", str(config.MODELS_DIR), timeout=24 * 3600)
+        finally:
+            w.cancel()
+        if r.returncode != 0:
+            raise RuntimeError("Copying your models failed: " + (r.stderr or r.stdout).strip()[:300])
+        (host.home() / "pending-import.json").write_text(json.dumps({"from": str(stage), "at": time.time()}))
+        (host.home() / "restart-needed").write_text("import")
+        job.update(state="done", step="Copied. Burrow restarts to finish.")
+    except Exception as e:  # noqa: BLE001
+        job.update(state="error", step="", error=str(e))
+
+
+def finish_pending_import() -> bool:
+    """Run by the app before Burrow starts: put the copied chats in place, keeping the old folder just in case."""
+    note = host.home() / "pending-import.json"
+    if not note.exists():
+        return False
+    try:
+        stage = Path(json.loads(note.read_text())["from"])
+        data = Path(host.default_dir("BURROW_DATA_DIR", "data", "/data", "data"))
+        if stage.exists():
+            if data.exists() and any(data.iterdir()):
+                data.rename(data.with_name(data.name + time.strftime("-before-import-%Y%m%d-%H%M%S")))
+            data.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(stage), str(data))
+    finally:
+        note.unlink(missing_ok=True)
+        (host.home() / "restart-needed").unlink(missing_ok=True)
+    return True
+
+
+# ---------- API ----------
+
+class FoldersIn(BaseModel):
+    data: str | None = None
+    models: str | None = None
+    pictures: str | None = None
+    files: str | None = None
+
+
+def _check_folder(p: str) -> str:
+    path = Path(p).expanduser()
+    if not path.is_absolute():
+        raise HTTPException(400, f"{p} isn't a full folder path (like D:\\Burrow\\models).")
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".burrow-write-test"
+        probe.write_text("ok")
+        probe.unlink()
+    except OSError as e:
+        raise HTTPException(400, f"Burrow can't save into {path}. Pick a folder you can save into yourself.") from e
+    return str(path)
+
+
+def _needs_desktop() -> None:
+    if not host.DESKTOP:
+        raise HTTPException(400, "This is only for the Burrow desktop app.")
+
+
+@router.get("/api/desktop")
+def desktop_status() -> dict[str, Any]:
+    return status()
+
+
+@router.put("/api/desktop/folders")
+def set_folders(body: FoldersIn) -> dict[str, Any]:
+    _needs_desktop()
+    picked = {k: _check_folder(v) for k, v in body.model_dump().items() if v}
+    before = host.chosen_folders()
+    host.save_folders(picked)
+    moved = [k for k in ("data", "models", "pictures") if k in picked and picked[k] != before.get(k)
+             and picked[k] != status()["folders"].get(k)]
+    if moved:
+        (host.home() / "restart-needed").write_text("folders")
+    return status()
+
+
+@router.post("/api/desktop/engines/{name}")
+async def start_engine(name: str) -> dict[str, Any]:
+    _needs_desktop()
+    if name not in ENGINES:
+        raise HTTPException(404, "Unknown engine")
+    t = _tasks.get(name)
+    if not (t and not t.done()):
+        _tasks[name] = asyncio.create_task(install_engine(name))
+    return status()
+
+
+@router.post("/api/desktop/import")
+async def start_import() -> dict[str, Any]:
+    _needs_desktop()
+    t = _tasks.get("import")
+    if not (t and not t.done()):
+        _tasks["import"] = asyncio.create_task(bring_from_docker())
+    return status()
+
+
+@router.post("/api/desktop/finish")
+def finish_setup() -> dict[str, Any]:
+    _needs_desktop()
+    host.home().mkdir(parents=True, exist_ok=True)
+    (host.home() / "setup-done").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
+    return status()
+
+
+# The window asks for a restart (after moving folders or bringing things from Docker): the app watches for this file.
+
+
+@router.post("/api/desktop/setup-again")
+def setup_again() -> dict[str, Any]:
+    """Settings → Desktop app → Change folders or engines: show the first-start screen again."""
+    _needs_desktop()
+    (host.home() / "setup-done").unlink(missing_ok=True)
+    return status()
+
+
+@router.post("/api/desktop/restart")
+def restart() -> dict[str, Any]:
+    _needs_desktop()
+    (host.home() / "restart-now").write_text("1")
+    return {"ok": True}

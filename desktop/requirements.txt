@@ -1,0 +1,4 @@
+# The desktop app's own extras (on top of backend/requirements.txt). Installed by the build on GitHub.
+pywebview==6.2.1
+py7zr==1.1.4
+pyinstaller==6.22.3

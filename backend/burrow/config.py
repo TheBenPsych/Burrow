@@ -4,6 +4,7 @@ same settings come from the folders picked on first start, and the engines live 
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from . import host
@@ -59,7 +60,8 @@ LOG_DIR = DATA_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = DATA_DIR / "burrow.db"
-CHANGELOG_PATH = Path(os.environ.get("BURROW_CHANGELOG", str(Path(__file__).resolve().parents[2] / "CHANGELOG.md")
+CHANGELOG_PATH = Path(os.environ.get("BURROW_CHANGELOG", str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+                                                              / "CHANGELOG.md")
                                      if _NATIVE else "/opt/burrow/CHANGELOG.md"))  # bundled change list
 STATIC_DIR = Path(os.environ.get("BURROW_STATIC_DIR", Path(__file__).parent / "static"))
 
@@ -68,9 +70,11 @@ LLAMA_SERVER_BIN = os.environ.get("LLAMA_SERVER_BIN", str(ENGINES_DIR / "llama" 
 LLAMA_PORT = int(os.environ.get("BURROW_LLAMA_PORT", "8081"))
 
 # The image engine (ComfyUI) is started by Burrow only when you make a picture.
-COMFY_DIR = Path(os.environ.get("BURROW_COMFY_DIR", str(ENGINES_DIR / "comfyui") if _NATIVE else "/opt/comfyui"))
-COMFY_PYTHON = os.environ.get("BURROW_COMFY_PYTHON", host.venv_python(ENGINES_DIR / "comfy-venv") if _NATIVE
-                              else "/opt/comfy-venv/bin/python")
+# Desktop app: ComfyUI's own Windows "portable" package (its Python is in python_embeded), see desktop.py.
+COMFY_DIR = Path(os.environ.get("BURROW_COMFY_DIR", str(ENGINES_DIR / "comfy-portable" / "ComfyUI") if _NATIVE
+                                else "/opt/comfyui"))
+COMFY_PYTHON = os.environ.get("BURROW_COMFY_PYTHON", str(ENGINES_DIR / "comfy-portable" / "python_embeded" / host.exe("python"))
+                              if _NATIVE else "/opt/comfy-venv/bin/python")
 COMFY_PORT = int(os.environ.get("BURROW_COMFY_PORT", "8188"))
 # Tests point this at a fake ComfyUI script; normally it is ComfyUI's main.py.
 COMFY_MAIN = os.environ.get("BURROW_COMFY_MAIN", str(COMFY_DIR / "main.py"))

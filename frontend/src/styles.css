@@ -924,3 +924,18 @@ textarea.manuscript { flex: 1; min-height: 300px; resize: none; font-family: Geo
 .ready-note.center { justify-content: center; text-align: center; }
 .ready-note .spinner, .composer .meta .spinner { width: 12px; height: 12px; flex: none; }
 .composer .meta .spinner { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+
+/* v0.33.0: the desktop app's first start */
+.setup-screen { min-height: 100vh; display: grid; place-items: center; background: var(--bg); padding: 24px 16px; }
+.setup-box { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; }
+.setup-box h1 { margin: 4px 0 0; font-size: 24px; text-align: center; }
+.setup-box > p { margin: 0; text-align: center; }
+.setup-folder { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px; }
+.setup-folder code { display: block; margin-top: 4px; font-size: 12px; word-break: break-all; }
+.setup-engine { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.setup-engine .bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.setup-engine .bar i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+table.plain { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.plain td { padding: 5px 8px 5px 0; vertical-align: top; }
+table.plain code { word-break: break-all; font-size: 12px; }

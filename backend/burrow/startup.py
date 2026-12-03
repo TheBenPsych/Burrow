@@ -56,6 +56,9 @@ async def auto_load(delay: float = 1.0) -> None:
             _set("off")
             return
         model, ctx, layers = pick()
+        if not Path(config.LLAMA_SERVER_BIN).exists():  # desktop app before its first-start setup
+            _set("none")
+            return
         if not model:
             _set("none")
             return

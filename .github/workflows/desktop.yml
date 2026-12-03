@@ -1,0 +1,69 @@
+# Builds the Burrow desktop app (v0.33.0) on a Windows machine, checks it really starts, and makes the installer.
+# On main, the installer is published as a GitHub release, so Burrow-Setup.exe is always at
+# https://github.com/TheBenPsych/Burrow/releases/latest/download/Burrow-Setup.exe
+name: Desktop app
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the page
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Put the page inside the app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force backend/burrow/static | Out-Null
+          Copy-Item -Recurse -Force frontend/dist/* backend/burrow/static/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r backend/requirements.txt -r desktop/requirements.txt
+      - name: Build Burrow.exe
+        run: pyinstaller desktop/burrow.spec --noconfirm --distpath dist --workpath build
+      - name: Check that Burrow.exe starts and finds its engines
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $env:BURROW_SELFTEST_OUT = "$PWD\selftest.json"
+          $p = Start-Process dist\Burrow\Burrow.exe -ArgumentList "--self-test" -Wait -PassThru
+          if (Test-Path selftest.json) { Get-Content selftest.json } else { Write-Output "no self-test output" }
+          exit $p.ExitCode
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path backend/burrow/config.py -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
+          "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" "/DAppVersion=$v" desktop\installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Burrow-Setup
+          path: dist/Burrow-Setup.exe
+          retention-days: 14
+      - name: Publish the installer
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "desktop-v$env:VERSION"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/Burrow-Setup.exe --clobber
+          } else {
+            gh release create $tag dist/Burrow-Setup.exe --title "Burrow $env:VERSION (desktop app)" --latest `
+              --notes "Download Burrow-Setup.exe below and double-click it. See the README for step-by-step help."
+          }

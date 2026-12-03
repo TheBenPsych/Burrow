@@ -1,0 +1,39 @@
+; Burrow desktop app installer (v0.33.0). Built by .github/workflows/desktop.yml with Inno Setup.
+; Installs for you only (no administrator needed) into %LOCALAPPDATA%\Programs\Burrow.
+; Your chats, models and engines live in %LOCALAPPDATA%\Burrow (or the folders you pick) and are kept on uninstall.
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+
+[Setup]
+AppId={{6B7E1A52-3C0B-4E7C-9C3E-8F1D2B5A9B11}
+AppName=Burrow
+AppVersion={#AppVersion}
+AppPublisher=Burrow
+DefaultDirName={localappdata}\Programs\Burrow
+DefaultGroupName=Burrow
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+OutputDir=..\dist
+OutputBaseFilename=Burrow-Setup
+SetupIconFile=burrow.ico
+UninstallDisplayIcon={app}\Burrow.exe
+Compression=lzma2/fast
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=yes
+
+[Tasks]
+Name: "desktopicon"; Description: "Put a Burrow icon on the desktop"; GroupDescription: "Shortcuts:"
+
+[Files]
+Source: "..\dist\Burrow\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\Burrow"; Filename: "{app}\Burrow.exe"
+Name: "{autodesktop}\Burrow"; Filename: "{app}\Burrow.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\Burrow.exe"; Description: "Open Burrow now"; Flags: nowait postinstall skipifsilent

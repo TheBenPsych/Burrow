@@ -1,0 +1,240 @@
+"""Burrow desktop app (v0.33.0): the window you open from the Start menu.
+
+It starts Burrow inside this program (no Docker), shows it in its own window (Windows' built-in Edge view), and when
+you close the window it stops everything: the chat model, the picture engine and any training, so the graphics card
+and RAM are free again straight away.
+
+    Burrow.exe               open Burrow
+    Burrow.exe --self-test   start Burrow without a window, check it answers, and quit (used by the build)
+"""
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+os.environ.setdefault("BURROW_DESKTOP", "1")
+HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+if not getattr(sys, "frozen", False):  # running from the source folder
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+
+LOCK_PORT = 47700  # only one Burrow window at a time
+FIRST_PORT = 7700  # the same address as the Docker version; the next free one if Docker is using it
+
+
+def free_port(start: int) -> int:
+    for port in range(start, start + 50):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    raise SystemExit("No free port for Burrow.")
+
+
+def single_instance() -> socket.socket | None:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("127.0.0.1", LOCK_PORT))
+        s.listen(1)
+        return s
+    except OSError:
+        s.close()
+        return None
+
+
+def message(text: str) -> None:
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, text, "Burrow", 0x40)
+    else:
+        print(text)
+
+
+class Server:
+    """Burrow's backend running in a thread of this program."""
+
+    def __init__(self, port: int) -> None:
+        import uvicorn
+
+        from burrow import main
+        self.port = port
+        # loop="none": Python's own Windows event loop (it can start the engines as child programs)
+        self.config = uvicorn.Config(main.app, host="127.0.0.1", port=port, loop="none", log_level="warning",
+                                     lifespan="on")
+        self.server = uvicorn.Server(self.config)
+        self.thread = threading.Thread(target=self._run, name="burrow-server", daemon=True)
+
+    def _run(self) -> None:
+        import asyncio
+        asyncio.run(self.server.serve())
+
+    def start(self, wait: float = 60) -> bool:
+        self.thread.start()
+        end = time.time() + wait
+        while time.time() < end:
+            if self.server.started:
+                return True
+            if not self.thread.is_alive():
+                return False
+            time.sleep(0.1)
+        return False
+
+    def stop(self, wait: float = 40) -> None:
+        """Stops Burrow, which stops every engine (the app's shutdown step)."""
+        self.server.should_exit = True
+        self.thread.join(wait)
+
+
+# ---------- the window ----------
+
+def window_file() -> Path:
+    from burrow import host
+    return host.home() / "window.json"
+
+
+def load_window() -> dict[str, int | bool]:
+    try:
+        w = json.loads(window_file().read_text())
+        return {k: w[k] for k in ("width", "height", "x", "y", "maximized") if k in w}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def save_window(state: dict[str, int | bool]) -> None:
+    try:
+        window_file().parent.mkdir(parents=True, exist_ok=True)
+        window_file().write_text(json.dumps(state))
+    except OSError:
+        pass
+
+
+class Api:
+    """What the page can ask the window for (window.pywebview.api)."""
+
+    def __init__(self) -> None:
+        self.window = None
+
+    def pick_folder(self, start: str = "") -> str:
+        import webview
+        kind = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
+        got = self.window.create_file_dialog(kind, directory=start or "") if self.window else None
+        return got[0] if got else ""
+
+    def is_desktop(self) -> bool:
+        return True
+
+
+def run_window(port: int, server: Server) -> str:
+    """Show Burrow until the window closes. Returns "restart" when Burrow asked to restart."""
+    import webview
+
+    from burrow import host
+    w = load_window()
+    api = Api()
+    window = webview.create_window(
+        "Burrow", f"http://127.0.0.1:{port}/", js_api=api, width=int(w.get("width", 1280)),
+        height=int(w.get("height", 820)), x=w.get("x"), y=w.get("y"), min_size=(420, 560),
+        maximized=bool(w.get("maximized")), background_color="#1E1C1A", text_select=True, zoomable=True)
+    api.window = window
+    state = dict(w)
+    outcome = {"why": "closed"}
+
+    def remember_size(width: int, height: int) -> None:
+        if not state.get("maximized"):
+            state.update(width=width, height=height)
+
+    def remember_place(x: int, y: int) -> None:
+        if not state.get("maximized") and x > -10000:
+            state.update(x=x, y=y)
+
+    window.events.resized += remember_size
+    window.events.moved += remember_place
+    window.events.maximized += lambda: state.update(maximized=True)
+    window.events.restored += lambda: state.update(maximized=False)
+
+    def watch() -> None:
+        """Burrow asks for a restart (new folders, things from Docker) or to quit (Shut down) through a file."""
+        home = host.home()
+        while True:
+            time.sleep(0.5)
+            for name, why in (("restart-now", "restart"), ("quit-now", "quit")):
+                f = home / name
+                if f.exists():
+                    f.unlink(missing_ok=True)
+                    outcome["why"] = why
+                    window.destroy()
+                    return
+
+    def on_start() -> None:
+        threading.Thread(target=watch, daemon=True).start()
+
+    icon = HERE / "burrow.ico"
+    webview.start(on_start, private_mode=False, storage_path=str(host.home() / "webview"),
+                  icon=str(icon) if icon.exists() else None)
+    save_window(state)
+    return outcome["why"]
+
+
+def self_test() -> int:
+    """For the build: start Burrow without a window, check the main pages answer, find the engine downloads."""
+    import asyncio
+    import tempfile
+    os.environ["BURROW_HOME"] = tempfile.mkdtemp(prefix="burrow-selftest-")
+    port = free_port(FIRST_PORT + 100)
+    server = Server(port)
+    ok = server.start(120)
+    out: dict[str, object] = {"started": ok}
+    try:
+        if ok:
+            for path in ("/api/health", "/api/desktop", "/api/system", "/"):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=30) as r:
+                    out[path] = r.status
+            from burrow import desktop
+            if "--offline" not in sys.argv:
+                for name in desktop.ENGINES:
+                    items = asyncio.run(desktop.resolve(name))
+                    out["engine:" + name] = [i["name"] for i in items]
+    except Exception as e:  # noqa: BLE001
+        out["error"] = repr(e)
+    finally:
+        server.stop()
+    print(json.dumps(out, indent=2))
+    if os.environ.get("BURROW_SELFTEST_OUT"):  # the windowed app has nowhere to print: the build reads this file
+        Path(os.environ["BURROW_SELFTEST_OUT"]).write_text(json.dumps(out, indent=2))
+    good = ok and "error" not in out and all(v == 200 for k, v in out.items() if k.startswith("/"))
+    return 0 if good else 1
+
+
+def main() -> int:
+    if "--self-test" in sys.argv:
+        return self_test()
+    lock = single_instance()
+    if lock is None:
+        message("Burrow is already open. Look for it in your taskbar.")
+        return 0
+    from burrow import desktop
+    desktop.finish_pending_import()  # things brought from Docker go in place before Burrow starts
+    port = free_port(FIRST_PORT)
+    server = Server(port)
+    if not server.start():
+        message("Burrow couldn't start. Its log is in %LOCALAPPDATA%\\Burrow\\data\\logs.")
+        return 1
+    why = run_window(port, server)
+    server.stop()
+    lock.close()
+    if why == "restart":
+        exe = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, __file__]
+        subprocess.Popen(exe, close_fds=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

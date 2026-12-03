@@ -692,3 +692,26 @@ export async function uploadCodeZip(file: File): Promise<{ project: CodeProject;
   if (!r.ok) throw new ApiError(typeof data.detail === "string" ? data.detail : `Error ${r.status}`);
   return data;
 }
+
+// ---------- v0.33.0: the desktop app ----------
+export type EngineJob = { state: "idle" | "working" | "done" | "error"; step: string; done_mb: number; total_mb: number;
+  error: string; label: string; about_gb: number };
+export type DesktopStatus = { desktop: boolean; windows: boolean; setup_done: boolean;
+  folders: { data: string; models: string; pictures: string; files: string }; chosen: Record<string, string>;
+  engines: { chat: EngineJob; pictures: EngineJob }; docker: { found: boolean; running: boolean; note?: string };
+  import: EngineJob; restart_needed: boolean };
+export const desktopApi = {
+  status: () => req<DesktopStatus>("GET", "/api/desktop"),
+  folders: (f: Partial<DesktopStatus["folders"]>) => req<DesktopStatus>("PUT", "/api/desktop/folders", f),
+  engine: (name: "chat" | "pictures") => req<DesktopStatus>("POST", `/api/desktop/engines/${name}`),
+  bringFromDocker: () => req<DesktopStatus>("POST", "/api/desktop/import"),
+  finish: () => req<DesktopStatus>("POST", "/api/desktop/finish"),
+  restart: () => req<{ ok: boolean }>("POST", "/api/desktop/restart"),
+  setupAgain: () => req<DesktopStatus>("POST", "/api/desktop/setup-again"),
+};
+/** The folder picker of the desktop app's window ("" when cancelled, null outside the desktop app). */
+export async function pickFolder(start = ""): Promise<string | null> {
+  const w = window as unknown as { pywebview?: { api?: { pick_folder?: (s: string) => Promise<string> } } };
+  const fn = w.pywebview?.api?.pick_folder;
+  return fn ? await fn(start) : null;
+}
