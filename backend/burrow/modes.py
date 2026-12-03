@@ -57,17 +57,55 @@ _FACT_QUESTION = re.compile(r"^(who|what|when|where|which|how (much|many|old|lon
 _URL = re.compile(r"https?://\S+", re.I)
 
 
+_ASKED_FOR_WEB = re.compile(
+    r"\b(search|look (it |this |that |them )?up|google|check (it |this |that )?online|online|on the web|internet|"
+    r"browse|find (me )?(the )?(latest|newest|sources?|docs|documentation))\b", re.I)
+# Jobs on text you give it, and chit-chat: the web can't help.
+_NO_WEB_TASK = re.compile(
+    r"^(hi|hello|hey|thanks|thank you|ok|okay|cool|nice|great|lol|yes|no|sure)\b"
+    r"|^(please |can you |could you )?(write|rewrite|reword|rephrase|proofread|translate|summari[sz]e|shorten|"
+    r"continue|draw|paint|make (it|this) (shorter|longer|funnier|better))\b", re.I)
+
+
+def asked_for_web(text: str) -> bool:
+    """You asked for it outright: "check online", "look it up", "google", a link."""
+    t = text or ""
+    return bool(_ASKED_FOR_WEB.search(t) or _URL.search(t))
+
+
 def might_need_web(text: str, story: bool) -> bool:
     """A cheap first look: could this message need the web? Stories and role-play almost never do (only when
-    you ask for it outright); questions about facts, news, prices and versions might."""
+    you ask for it outright). In other chats the AI decides for almost every real question or request (v0.35.1:
+    like Claude, searching is usually worth it); only chit-chat and jobs on your own text are skipped."""
     t = (text or "").strip()
     if not t:
         return False
-    if re.search(r"\b(search|look (it |this )?up|google|on the web|online)\b", t, re.I) or _URL.search(t):
+    if asked_for_web(t):
         return True
     if story:
         return False
-    return bool(_WEB_WORDS.search(t)) or (bool(_FACT_QUESTION.search(t)) and t.endswith("?") and len(t) < 400)
+    if _WEB_WORDS.search(t):
+        return True
+    return not _NO_WEB_TASK.search(t) and len(t.split()) >= 4
+
+
+def web_note(conv: dict[str, Any] | None, web: str) -> str:
+    """A line for the AI's instructions about web search, so it never says "I don't have a browsing tool" when Burrow
+    can search, and explains how to turn searching on when it can't."""
+    if web != "off" or (mode_of(conv, "web") is not False and web_auto_allowed()):
+        return ("WEB SEARCH: Burrow searches the web for you before you reply whenever it helps, and puts what it found "
+                "in a WEB RESULTS section of these instructions. Never say you can't browse or have no web access. If "
+                "the user asked you to look something up and there are no WEB RESULTS here, say the search didn't find "
+                "anything useful and ask them to try other words or switch Web to Always for this chat.")
+    if not online_allowed():
+        return ("WEB SEARCH: off, because going online is switched off in Settings → Privacy. If the user asks you to "
+                "look something up, tell them to turn it on there.")
+    if mode_of(conv, "web") is False:
+        return ("WEB SEARCH: switched off for this chat. If the user asks you to look something up, tell them to "
+                "switch the Web pill under the message box to Auto or Always.")
+    return ("WEB SEARCH: only when the user asks for it (searching by itself is off in Settings → Privacy). If the "
+            "user asks you to look something up, Burrow searches and puts WEB RESULTS here; never say you can't "
+            "browse.")
 
 
 def online_allowed() -> bool:
@@ -89,8 +127,11 @@ def web_auto_pref() -> bool:
 
 
 def web_now(conv: dict[str, Any] | None, text: str, story: bool) -> str:
-    """"on" = search (the model still decides the words), "maybe" = ask the model whether to search, "off" = don't."""
+    """"must" = you asked for a search outright, "on" = search (the model still decides the words), "maybe" = the
+    model decides whether to search, "off" = don't."""
     m = mode_of(conv, "web")
+    if m is not False and online_allowed() and asked_for_web(text):
+        return "must"
     if m is True:
         return "on"
     if m is False or not web_auto_allowed():
