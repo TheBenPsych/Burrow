@@ -263,9 +263,11 @@ def self_test() -> int:
         if report:
             Path(report).write_text(json.dumps(out, indent=2))
 
+    limit = 1320 if "--install-engines" in sys.argv else 300
+
     def give_up() -> None:  # never hang the build
-        time.sleep(300)
-        note(error="self-test took longer than 5 minutes")
+        time.sleep(limit)
+        note(error=f"self-test took longer than {limit // 60} minutes")
         os._exit(3)
     threading.Thread(target=give_up, daemon=True).start()
     if report:  # if anything hangs, write where every thread is, once a minute (works even when Python is stuck)
@@ -312,10 +314,18 @@ def self_test() -> int:
                     note(**{path: r.status})
             from burrow import desktop
             if "--offline" not in sys.argv:
-                for name in desktop.ENGINES:
+                for name in [*desktop.ENGINES, *desktop.TOOLS]:
                     note(stage="finding " + name)
                     items = asyncio.run(desktop.resolve(name))
                     note(**{"engine:" + name: [i["name"] for i in items]})
+            if "--install-engines" in sys.argv:  # the whole first-start download and unpack, for real
+                for name in desktop.ENGINES:
+                    note(stage="installing " + name)
+                    asyncio.run(desktop.install_engine(name))
+                    job = desktop._job(name)  # noqa: SLF001
+                    note(**{"install:" + name: job["state"] + (" " + job["error"] if job["error"] else "")})
+                    if job["state"] != "done":
+                        note(error=f"installing {name} failed: {job['error']}")
     except Exception as e:  # noqa: BLE001
         note(error=repr(e))
     finally:
