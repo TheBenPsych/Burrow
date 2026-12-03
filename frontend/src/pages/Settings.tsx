@@ -338,6 +338,17 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
                 Until then it uses a simpler built-in one that misses some faces.</>}
               {s.face_fix && s.face_finder.error && <> <strong>{s.face_finder.error}</strong></>}</p>
             <label className="toggle">
+              <input type="checkbox" checked={s.look_check} onChange={(e) => save({ look_check: e.target.checked })} />
+              Check that people look right (recommended)</label>
+            <p className="hint">After a picture of one person with a saved look is drawn, Burrow checks their hair and eye
+              colors. The drawing that matches best comes first, and if none match, it draws once more by itself. It runs
+              on the processor and adds a few seconds.</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.story_keeper} onChange={(e) => save({ story_keeper: e.target.checked })} />
+              Story keeper in story chats (recommended)</label>
+            <p className="hint">Keeps track of what everyone is wearing, how they are and what has happened, so long stories
+              don't forget. See it in a story chat: click the chat's name → <strong>Story keeper</strong>.</p>
+            <label className="toggle">
               <input type="checkbox" checked={s.chat_pick4} onChange={(e) => save({ chat_pick4: e.target.checked })} />
               Draw 4 of every chat picture, and I pick one (recommended)</label>
             <p className="hint">Each picture in a chat or story is drawn 4 times. The best guess shows big and the other 3

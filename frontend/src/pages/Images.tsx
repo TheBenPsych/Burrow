@@ -11,6 +11,7 @@ import { PaintMask } from "../components/PaintMask";
 import { canLetter, Lettering } from "../components/Lettering";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
+import { EditWithWords } from "../components/EditWithWords";
 
 const STORE = "burrow.images.form.v1";
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -47,6 +48,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const [helperBusy, setHelperBusy] = useState(false);
   const [beforeHelper, setBeforeHelper] = useState<string | null>(null);
   const [open, setOpen] = useState<GalleryImage | null>(null);
+  const [scene, setScene] = useState(false);
   // Select mode: pick many pictures, then delete / favorite / save / tag them together
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -302,6 +304,8 @@ export function ImagesPage({ sys, refreshSys, go }: {
     <>
       <div className="topbar">
         <h1>Images</h1>
+        <button className="btn small" onClick={() => setScene(true)} title="Draw your characters somewhere new, keeping their faces from their portraits">
+          <GlyphSvg name="users" /> Characters in a new scene</button>
         {sys?.image.state === "ready" && !sys.image.busy &&
           <button className="btn small ghost" onClick={() => api.stopImageEngine().then(refreshSys)} title="Free your GPU">
             Unload image model</button>}
@@ -539,6 +543,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
           </Modal>
         );
       })()}
+      {scene && <EditWithWords onClose={() => setScene(false)} onDone={(g) => { setScene(false); reloadGallery(); setOpen(g); }} />}
       {open && <Lightbox img={open} lockedFor={lockedFor.get(open.id) || ""} onClose={() => setOpen(null)}
         onJob={(j) => { setJobs((js) => [j, ...js]); refreshSys(); setOpen(null); }}
         onLettered={(g) => { setOpen(g); reloadGallery(); }}
@@ -799,6 +804,7 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
   const [sure, setSure] = useState(false);
   const [paint, setPaint] = useState(false);
   const [words, setWords] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [mask, setMask] = useState<string | null>(null);
   const [fix, setFix] = useState<"face" | "hands" | "custom">("face");
   const [extra, setExtra] = useState("");
@@ -809,6 +815,9 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
     try { onJob(await api.redo(img.id, mode === "repaint" ? { mode, mask: mask!, fix, extra } : { mode })); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
+  if (editing) {
+    return <EditWithWords image={img} onClose={() => setEditing(false)} onDone={(g) => { setEditing(false); onLettered(g); }} />;
+  }
   if (words) {
     return <Lettering imageId={img.id} onClose={() => setWords(false)} onSaved={(g) => { setWords(false); onLettered(g); }} />;
   }
@@ -857,6 +866,7 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
           <button className="btn small" disabled={!!busy} onClick={() => tool("more")} title="Same settings, 4 new pictures"><GlyphSvg name="dice" /> More like this</button>
           <button className="btn small" disabled={!!busy} onClick={() => tool("close")} title="4 pictures with small changes to this exact one"><GlyphSvg name="wand" /> Small changes</button>
           <button className="btn small" disabled={!!busy} onClick={() => tool("upscale")} title="Twice the size, with sharper detail"><GlyphSvg name="search" /> Upscale 2×</button>
+          <button className="btn small" disabled={!!busy} onClick={() => setEditing(true)} title="Type what should change, like &quot;make her jacket red&quot;"><GlyphSvg name="pencil" /> Change with words</button>
           <button className="btn small" disabled={!!busy} onClick={() => setPaint(true)} title="Paint over a face, hands or anything else and have just that part redrawn"><GlyphSvg name="brush" /> Fix an area</button>
           {canLetter(img.prompt, q) && (
             <button className="btn small" onClick={() => setWords(true)} title="Click a speech bubble and type what they say">

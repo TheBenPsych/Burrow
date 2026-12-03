@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import backup, backupfolder, keeper, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, editor, keeper, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -46,6 +46,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ready = asyncio.create_task(startup.auto_load())  # v0.31.0: the chat model loads by itself, so it's ready on open
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
+    if db.get_setting("look_check", True) and pictures.image_models():
+        tagger.fetch_auto()  # v0.35.0: the look check reads pictures with the tagger (CPU, once, about 450 MB)
     if not db.get_setting("people_extras_reset", False):  # v0.7.22: these group-picture extras are now off for everyone
         for key in ("fix_people", "retry_people", "chat_pose"):
             db.set_setting(key, False)
@@ -67,6 +69,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await websearch.box.stop()
     await training.trainer.shutdown()
     await video.manager.shutdown()
+    await editor.manager.shutdown()
     await images.manager.shutdown()
     await comfy.manager.shutdown()
     await helper.helper.stop()
@@ -115,6 +118,7 @@ app.include_router(busy.router)
 app.include_router(known.router)
 app.include_router(lettering.router)
 app.include_router(keeper.router)
+app.include_router(editor.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -228,6 +232,8 @@ class SettingsIn(BaseModel):
     artifacts: bool | None = None
     pictures: bool | None = None
     face_fix: bool | None = None
+    look_check: bool | None = None
+    story_keeper: bool | None = None
     split_people: bool | None = None
     people_two_pass: bool | None = None
     chat_pick4: bool | None = None
@@ -283,6 +289,8 @@ def _settings() -> dict[str, Any]:
         "artifacts": bool(db.get_setting("artifacts", True)),
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
+        "look_check": bool(db.get_setting("look_check", True)),
+        "story_keeper": bool(db.get_setting("story_keeper", True)),
         "split_people": bool(db.get_setting("split_people", True)),
         "people_two_pass": bool(db.get_setting("people_two_pass", True)),
         "chat_pick4": bool(db.get_setting("chat_pick4", True)),
@@ -367,6 +375,12 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("face_fix", s.face_fix)
         if s.face_fix:
             faces.fetch_in_background()
+    if s.look_check is not None:
+        db.set_setting("look_check", s.look_check)
+        if s.look_check:
+            tagger.fetch_in_background()
+    if s.story_keeper is not None:
+        db.set_setting("story_keeper", s.story_keeper)
     if s.split_people is not None:
         db.set_setting("split_people", s.split_people)
     if s.fix_people is not None:
@@ -1874,7 +1888,7 @@ def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
 def list_image_models() -> list[dict[str, Any]]:
     # video models and video LoRAs live on the Video page (they can't draw pictures)
     return [_image_model_out(m) for kind in config.IMAGE_KINDS for m in db.list_models(kind)
-            if not video.is_video_model(m)]
+            if not video.is_video_model(m) and not editor.is_edit_model(m)]
 
 
 @app.post("/api/image-models/scan")

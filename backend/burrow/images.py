@@ -13,6 +13,7 @@ import time
 import uuid
 from itertools import permutations
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 
 from . import comfy, config, db, faces, families, hold, known, lettering, pose
@@ -477,6 +478,8 @@ class ImageJobs:
             # one person, several asked for: the ones that match "nude" in the description come first
             undressed = await asyncio.to_thread(_undressed_scores, outputs, p)
             outputs = [outputs[i] for i in sorted(range(len(outputs)), key=lambda i: (-undressed[i], i))]
+        if not people and outputs and not init_image and not self._cancelled(job):
+            outputs = await self._look_check(job, p, model, settings, outputs, progress)
         if people and outputs:
             # several scenes were drawn at once: keep the one with the right number of people in it
             if not plan.get("tries") and len(outputs) > 1 and pose.have_model():
@@ -560,10 +563,58 @@ class ImageJobs:
                                                    {**record, "batch_index": k + 1, "superseded": True})["id"]
                                         for k, o in enumerate(others) if src_of(o).exists()]
                 others = []
+            if job.get("look_scores") and i < len(job["look_scores"]):
+                extra["look_match"] = job["look_scores"][i]
             saved.append(self._keep(src, plan, settings["prompt"],
                                     {**record, "batch_index": job.get("scene_picked", i), **extra}))
         job.update(state="done", status="Done", images=saved, seed=seed)
         self.previews.pop(job["id"], None)
+
+    async def _look_check(self, job: dict[str, Any], p: dict[str, Any], model: dict[str, Any], settings: dict[str, Any],
+                          outputs: list[dict[str, Any]], progress: Callable[[dict[str, Any]], None]) -> list[dict[str, Any]]:
+        """v0.35.0 automatic look check (one person with a saved look): the picture tagger (CPU) checks each drawing
+        for the person's hair and eye colours. The best match goes first; when none match, the picture is drawn
+        once more with a new seed and the best of all of them are kept."""
+        if not db.get_setting("look_check", True) or quick_test(p):
+            return outputs
+        from . import tagger
+        q = dict(p)
+        if not q.get("regions") and len(q.get("character_ids") or []) == 1:
+            q["regions"] = [{"character_id": q["character_ids"][0]}]
+        who = self._people(q, model["id"]) if q.get("regions") else []
+        if not who and isinstance(p.get("check_look"), dict):  # someone the AI made up in this chat
+            who = [{"name": str(p["check_look"].get("name") or ""), "look": str(p["check_look"].get("look") or "")}]
+        if len(who) != 1:
+            return outputs
+        wanted = sorted(look_keys(who[0]["look"]))
+        if not wanted or not tagger.have_model():
+            return outputs
+
+        def src_of(o: dict[str, Any]) -> Path:
+            return config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
+
+        async def scores(outs: list[dict[str, Any]]) -> list[float]:
+            return [await asyncio.to_thread(look_match, src_of(o), wanted) for o in outs]
+        job["status"] = f"Checking that {who[0]['name'] or 'they'} look right…"
+        got = await scores(outputs)
+        pool = list(zip(outputs, got))
+        redrawn = False
+        if max(got) < LOOK_OK and not self._cancelled(job):
+            job["status"] = f"{who[0]['name'] or 'They'} didn't look right: drawing again…"
+            try:
+                more = await comfy.manager.run(families.build_workflow({**settings, "seed": int(settings["seed"]) + 7919}),
+                                               progress, lambda: job["id"] in self._cancel)
+                pool += list(zip(more, await scores(more)))
+                redrawn = True
+            except comfy.ComfyError:
+                pass  # keep what we have
+        pool.sort(key=lambda x: -x[1])  # stable: the earlier order breaks ties
+        keep = pool[:len(outputs)]
+        for o, _ in pool[len(outputs):]:
+            src_of(o).unlink(missing_ok=True)
+        job["look_check"] = {"name": who[0]["name"], "wanted": wanted, "redrawn": redrawn, "best": round(keep[0][1], 2)}
+        job["look_scores"] = [round(sc, 2) for _, sc in keep]
+        return [o for o, _ in keep]
 
     @staticmethod
     def two_pass(p: dict[str, Any], family: str) -> bool:
@@ -1127,6 +1178,34 @@ def quick_test(p: dict[str, Any]) -> bool:
 def _whole(found: list[Any]) -> list[Any]:
     """Bodies with enough of them in the picture to count as a person, head included."""
     return [f for f in found if sum(1 for pt in f if pt) >= 5 and any(f[i] for i in (0, 14, 15, 16, 17))]
+
+
+COLORS = ("black", "blonde", "brown", "red", "blue", "green", "pink", "purple", "white", "grey", "silver", "orange",
+          "aqua", "yellow", "light brown", "light blue", "light purple", "light green", "light pink", "dark blue")
+_KEY_RE = re.compile(r"\b(" + "|".join(sorted(COLORS, key=len, reverse=True)) + r")\b[\w\s-]*?\b(hair|eyes)\b")
+LOOK_SEEN = 0.3   # the tagger's score that counts as "seen"
+LOOK_OK = 0.99    # all of a person's colours must be seen for a drawing to pass
+
+
+def look_keys(look: str) -> set[str]:
+    """The colours that make a person recognisable, in the tagger's words: "long black hair" -> "black hair"."""
+    out = set()
+    for t in _look_tags(look):
+        m = _KEY_RE.search(t.replace("gray", "grey").replace("blond ", "blonde "))
+        if m:
+            out.add(f"{m.group(1)} {m.group(2)}")
+    return out
+
+
+def look_match(src: Path, wanted: list[str]) -> float:
+    """Share of the wanted colours the tagger sees in the picture (1.0 = all). 1.0 when it can't check."""
+    from . import tagger
+    try:
+        general, _ = tagger.raw_tags(src.read_bytes())
+    except Exception:  # noqa: BLE001 - no memory right now / unreadable: don't throw a picture away for that
+        return 1.0
+    seen = {n.replace("_", " "): sc for n, sc in general}
+    return sum(1 for w in wanted if seen.get(w, 0.0) >= LOOK_SEEN) / len(wanted) if wanted else 1.0
 
 
 def _look_tags(look: str) -> set[str]:

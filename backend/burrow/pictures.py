@@ -137,8 +137,9 @@ def _existing(mid: str) -> set[int]:
 # ---------------- settings ----------------
 
 def image_models() -> list[dict[str, Any]]:
+    from .editor import is_edit_model  # the picture editor's model only works through its own workflow
     return [m for m in db.list_models() if m["kind"] in ("checkpoint", "diffusion_model")
-            and ((m.get("meta") or {}).get("family") in families.FAMILIES)]
+            and ((m.get("meta") or {}).get("family") in families.FAMILIES) and not is_edit_model(m)]
 
 
 def _last_image() -> dict[str, Any] | None:
@@ -464,6 +465,8 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "",
     p: dict[str, Any] = {"model_id": model["id"], "prompt": prompt, "negative": "", "batch": 1, "seed": -1,
                          "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": "",
                          **({"outfit_was": outfit_was} if outfit_was else {})}
+    if remembered and not char_ids and len(_names(who)) == 1:  # for the automatic look check (images._look_check)
+        p["check_look"] = {"name": _names(who)[0], "look": remembered}
     if len(char_ids) == 1:  # one saved character: reuse their locked look's size and sampler when it's this model
         r = (db.get_character(char_ids[0]) or {}).get("look_recipe") or {}
         if r.get("model_id") == model["id"]:
