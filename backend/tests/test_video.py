@@ -126,7 +126,9 @@ def test_animate_a_picture_fast_then_hd(client):
     p = last_prompt()
     cs = classes(p)
     assert cs.count("UNETLoader") == 2 and cs.count("KSamplerAdvanced") == 3 and "WanImageToVideo" in cs
-    assert cs.count("LoraLoaderModelOnly") == 2 and "SaveWEBM" in cs
+    assert cs.count("LoraLoaderModelOnly") == 2 and "SaveVideo" in cs and "CreateVideo" in cs  # MP4 (v0.37.0)
+    sv = next(n for n in p.values() if n["class_type"] == "SaveVideo")["inputs"]
+    assert sv["format"] == "mp4" and sv["codec"] == "h264"
     i2v = next(n for n in p.values() if n["class_type"] == "WanImageToVideo")["inputs"]
     assert i2v["height"] > i2v["width"] and i2v["length"] == 81 and "start_image" in i2v
     ks = [n["inputs"] for n in p.values() if n["class_type"] == "KSamplerAdvanced"]
@@ -142,7 +144,7 @@ def test_animate_a_picture_fast_then_hd(client):
     v = j["video"]
     assert v["image_id"] == im["id"] and v["frames"] == 81 and v["fps"] == 16
     r = client.get(f"/api/videos/{v['id']}/file")
-    assert r.status_code == 200 and r.headers["content-type"] == "video/webm"
+    assert r.status_code == 200 and r.headers["content-type"] == "video/mp4"
     assert [x["id"] for x in client.get("/api/videos", params={"image_id": im["id"]}).json()] == [v["id"]]
     assert set((config.COMFY_WORK_DIR / "input").glob("burrow_*")) == inputs_before  # the start picture is tidied
 
@@ -287,3 +289,42 @@ def test_adult_tuned_remix_engine(client, monkeypatch):
     assert "LoraLoaderModelOnly" not in classes(p)
     assert {n["inputs"]["unet_name"] for n in p.values() if n["class_type"] == "UNETLoader"} == \
         {video.FILES["remix_high"]["file"], video.FILES["remix_low"]["file"]}
+
+
+def test_longer_clip_joins_parts_and_keep_going(client):
+    """v0.37.0: a 10 second clip is two 5 second clips, the second starting from the first one's last frame."""
+    im = gallery_picture(style="")
+    job = client.post("/api/video/jobs", json={"engine": "wan22_i2v", "image_id": im["id"], "seconds": 10,
+                                               "prompt": "she walks to the door", "then": ["she opens it"]}).json()
+    j = wait(client, job["id"])
+    assert j["state"] == "done", j
+    p = last_prompt()
+    cs = classes(p)
+    assert cs.count("WanImageToVideo") == 2 and cs.count("VAEDecode") == 2 and cs.count("ImageBatch") == 1
+    assert cs.count("KSamplerAdvanced") == 6 and cs.count("UNETLoader") == 2  # the models load once
+    text = [n["inputs"]["text"] for n in p.values() if n["class_type"] == "CLIPTextEncode"]
+    assert "she walks to the door" in text[0] and "she opens it" in text[1]
+    i2v = [n["inputs"] for n in p.values() if n["class_type"] == "WanImageToVideo"]
+    second = p[i2v[1]["start_image"][0]]
+    assert second["class_type"] == "ImageFromBatch" and second["inputs"]["batch_index"] == 80
+    v = j["video"]
+    assert v["frames"] == 161 and v["params"]["clips"] == 2 and v["image_id"] == im["id"]
+    assert j["total_steps"] == 12
+
+    # Keep going: continue the clip from its last frame, same size, joined onto it
+    job = client.post("/api/video/jobs", json={"engine": "wan22_i2v", "extend_of": v["id"],
+                                               "prompt": "she steps outside"}).json()
+    j2 = wait(client, job["id"])
+    assert j2["state"] == "done", j2
+    p = last_prompt()
+    cs = classes(p)
+    assert "LoadVideo" in cs and "GetVideoComponents" in cs and cs.count("ImageBatch") == 1
+    start = next(n for n in p.values() if n["class_type"] == "WanImageToVideo")["inputs"]["start_image"]
+    assert p[start[0]]["inputs"]["batch_index"] == 160
+    v2 = j2["video"]
+    assert v2["frames"] == 241 and (v2["width"], v2["height"]) == (v["width"], v["height"])
+    assert v2["params"]["extend_of"] == v["id"] and v2["image_id"] == im["id"]
+    assert client.post(f"/api/videos/{v2['id']}/hd").status_code == 409
+    from burrow import config
+    assert not list((config.COMFY_WORK_DIR / "input").glob("burrow_*.mp4"))  # the copy is tidied
+    assert client.post("/api/video/jobs", json={"engine": "wan22_i2v", "extend_of": "nope"}).status_code >= 400

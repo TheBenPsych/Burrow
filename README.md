@@ -50,7 +50,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   person with their own look and trained look.
 - 🎞️ **Video clips**: press **Animate** under any picture and it becomes a short moving clip (2 to 5 seconds) that
   starts from that exact picture, so your characters and anime style stay the same. Fast clips take about 1 to 3
-  minutes; press **Make HD** on the ones you like. Uses Wan 2.2 (free licence, no built-in filter), one-time download.
+  minutes; press **Make HD** on the ones you like. Pick **10 s** or **15 s** for longer clips (each part starts where
+  the one before ended, and you can say what happens next), or press **Keep going** under a clip to add 5 seconds.
+  Clips save as MP4, which plays on any phone or PC. Uses Wan 2.2 (free licence, no built-in filter), one-time download.
 - 🎬 **Director's note**: tell the AI where the story should go next, and every reply quietly follows it.
 - 📚 **Lore book, chapters and group scenes**: notes that only reach the AI when their keywords come up, numbered
   chapters with automatic recaps, and chats with several characters taking turns.
@@ -71,6 +73,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🔀 **Picture suite**: install an anime model and a real-looking model together (Recommended setups → Picture
   suite) and chat pictures pick the right one from your words: "manga panel" uses the anime one, "photo of a lake"
   the other.
+- 🎭 **Voices with feeling and audiobooks**: an optional voice that whispers, laughs and shouts with the story, voices
+  copied from a short clip, and Export → **Audiobook (.mp3)** to listen to a whole story anywhere.
+- 📖 **Comic pages**: Export → **Comic pages (.pdf)** turns a story's pictures into comic pages with narration boxes.
 - 🔍 **Automatic look check**: after a picture of one person with a saved look, Burrow checks their hair and eye
   colours; the drawing that matches best comes first, and if none match it draws once more by itself.
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.
@@ -238,6 +243,7 @@ Burrow's **Settings → Civitai API key**.
 | Make a character's face the same every time (best) | Lock their look first, then sidebar → **LoRA training** → pick them → **Make 24 practice pictures** → click the bad ones to leave them out → **Start training** (about 45 minutes; chat and pictures wait meanwhile) |
 | Picture a character from an anime, manga or game | Just name them with the series in a chat ("show Albedo from Overlord"). For a lasting character: Characters → **New character** → type their name under **From an anime, manga or game?** → click them. A green dot means anime models know them well; a red one means get a LoRA from Civitai |
 | Turn a picture into a moving clip | Press **Animate** under the picture (in a chat or in Images). The first time, the Video page asks you to press **Get it** on **Wan 2.2 Animate** (about 37 GB, once). Then type what should move (optional) and press **Make clip** |
+| Make a longer clip | Pick **10 s** or **15 s** under Length and (optional) type what happens next in each part. Or press **Keep going** under a finished clip to add 5 more seconds |
 | Make a clip better | On the Video page, press **Make HD** under the clip (same picture, words and seed, sharper; several times slower) |
 | Add a move or effect to clips | Video page → **Find video LoRAs** → **Get** → tick it under **Video LoRAs** |
 | Put words in speech bubbles | Ask for a manga page, comic panels or speech bubbles (the bubbles come out empty). Open the picture → **Add words** → click a bubble → type what they say → **Save as a new picture** |

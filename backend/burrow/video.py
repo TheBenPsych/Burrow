@@ -132,8 +132,10 @@ QUALITY: dict[str, dict[str, Any]] = {
     "fast": {"label": "Fast", "long": 832, "short": 480, "steps": 4, "steps_5b": 20},
     "hd": {"label": "HD", "long": 1280, "short": 720, "steps": 6, "steps_5b": 30},
 }
-LENGTHS = {2: 33, 3: 49, 5: 81}  # seconds -> frames at 16 fps (Wan was trained on up to 81 frames)
-LENGTHS_5B = {2: 49, 3: 73, 5: 121}  # the 5B runs at 24 fps
+LENGTHS = {2: 33, 3: 49, 5: 81, 10: 81, 15: 81}  # seconds -> frames at 16 fps (Wan was trained on up to 81 frames)
+CLIPS = {10: 2, 15: 3}  # longer clips: 5-second clips joined, each starting from the last frame of the one before
+MAX_FRAMES = 16 * 62  # "Keep going" stops at about a minute (the joined frames are held in RAM)
+LENGTHS_5B = {2: 49, 3: 73, 5: 121, 10: 121, 15: 121}  # the 5B runs at 24 fps
 SHIFT = 5.0
 LIVELY_STEPS = 2  # "Livelier motion": first steps without the speed-up LoRA, at this guidance
 LIVELY_CFG = 3.5
@@ -470,15 +472,20 @@ class Graph:
 def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
     """settings -> ComfyUI API workflow. Keys: engine, files {key: file}, prompt, negative, width, height, frames,
     fps, steps, cfg, shift, seed, speedup (bool), loras_high / loras_low [{file, strength}], start_image (input
-    file or ""), prefix, crf."""
+    file or ""), prefix, crf.
+
+    Longer clips (v0.37.0): ``parts`` is a list of motion prompts, one per clip. Each next clip starts from the last
+    frame of the one before, and all the frames are joined into one video. ``extend_video`` (an input file) with
+    ``extend_frames`` continues an existing clip the same way. ``save`` picks the file: {"mp4": True, "format",
+    "codec"} uses the engine's SaveVideo (plays everywhere), otherwise WebM. ``batch`` names ImageBatch's two inputs."""
     e = ENGINES[s["engine"]]
     f = s["files"]
     g = Graph()
     clip = g.add("CLIPLoader", clip_name=f["umt5"], type="wan")
     vae = g.add("VAELoader", vae_name=f[e["vae"]])
-    pos = g.add("CLIPTextEncode", text=s["prompt"], clip=clip)
+    parts = [t for t in (s.get("parts") or []) if t] or [s["prompt"]]
+    texts = [g.add("CLIPTextEncode", text=t, clip=clip) for t in parts]
     neg = g.add("CLIPTextEncode", text=s["negative"], clip=clip)
-    start = g.add("LoadImage", image=s["start_image"]) if s.get("start_image") else None
 
     def model_for(key: str, extra: list[str], loras: list[dict[str, Any]], base: Any = None) -> list[Any]:
         m = base or g.add("UNETLoader", unet_name=f[key], weight_dtype="default")
@@ -489,48 +496,115 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
         return g.add("ModelSamplingSD3", model=m, shift=float(s["shift"]))
 
     w, h, n = int(s["width"]), int(s["height"]), int(s["frames"])
-    seed = int(s["seed"])
-    if e.get("single"):  # the 5B: one model, one sampler
+    steps = int(s["steps"])
+    single = bool(e.get("single"))
+    if single:  # the 5B: one model, one sampler
         model = model_for(e["single"], [], s.get("loras_high") or [])
-        lat_in = {"vae": vae, "width": w, "height": h, "length": n, "batch_size": 1}
-        if start:
-            lat_in["start_image"] = start
-        latent = g.add("Wan22ImageToVideoLatent", **lat_in)
-        samples = g.add("KSampler", model=model, seed=seed, steps=int(s["steps"]), cfg=float(s["cfg"]),
-                        sampler_name="uni_pc", scheduler="simple", positive=pos, negative=neg, latent_image=latent,
-                        denoise=1.0)
     else:  # the 14B: the motion half does the first half of the steps, the detail half the rest
         fast = e["fast"] if s.get("speedup", True) else []
         hi_unet = g.add("UNETLoader", unet_name=f[e["high"]], weight_dtype="default")  # one copy, shared below
         hi = model_for(e["high"], fast[:1], s.get("loras_high") or [], hi_unet)
         lo = model_for(e["low"], fast[1:], s.get("loras_low") or [])
+        lively = int(s.get("lively_steps") or 0) if fast else 0
+        # The speed-up LoRAs make motion small and slow. The first steps (where the movement is decided) run on the
+        # plain motion half with real guidance, so the clip moves properly and follows every action.
+        plain = model_for(e["high"], [], s.get("loras_high") or [], hi_unet) if lively else None
+        split = lively + max(1, (steps - lively) // 2)
+
+    def one_clip(pos: Any, start: Any, seed: int) -> list[Any]:
+        if single:
+            lat_in = {"vae": vae, "width": w, "height": h, "length": n, "batch_size": 1}
+            if start:
+                lat_in["start_image"] = start
+            latent = g.add("Wan22ImageToVideoLatent", **lat_in)
+            return g.add("KSampler", model=model, seed=seed, steps=steps, cfg=float(s["cfg"]), sampler_name="uni_pc",
+                         scheduler="simple", positive=pos, negative=neg, latent_image=latent, denoise=1.0)
+        p_, n_ = pos, neg
         if start:
             i2v = g.add("WanImageToVideo", positive=pos, negative=neg, vae=vae, width=w, height=h, length=n,
                         batch_size=1, start_image=start)
-            pos, neg, latent = [i2v[0], 0], [i2v[0], 1], [i2v[0], 2]
+            p_, n_, latent = [i2v[0], 0], [i2v[0], 1], [i2v[0], 2]
         else:
             latent = g.add("EmptyHunyuanLatentVideo", width=w, height=h, length=n, batch_size=1)
-        steps = int(s["steps"])
-        lively = int(s.get("lively_steps") or 0) if fast else 0
-        split = lively + max(1, (steps - lively) // 2)
-        common = {"cfg": float(s["cfg"]), "sampler_name": "euler", "scheduler": "simple", "positive": pos,
-                  "negative": neg, "steps": steps}
+        common = {"cfg": float(s["cfg"]), "sampler_name": "euler", "scheduler": "simple", "positive": p_,
+                  "negative": n_, "steps": steps}
         if lively:
-            # The speed-up LoRAs make motion small and slow. The first steps (where the movement is decided) run
-            # on the plain motion half with real guidance, so the clip moves properly and follows every action.
-            plain = model_for(e["high"], [], s.get("loras_high") or [], hi_unet)
             latent = g.add("KSamplerAdvanced", model=plain, add_noise="enable", noise_seed=seed, latent_image=latent,
                            start_at_step=0, end_at_step=lively, return_with_leftover_noise="enable",
                            **{**common, "cfg": LIVELY_CFG})
         part = g.add("KSamplerAdvanced", model=hi, add_noise="disable" if lively else "enable", noise_seed=seed,
                      latent_image=latent, start_at_step=lively, end_at_step=split, return_with_leftover_noise="enable",
                      **common)
-        samples = g.add("KSamplerAdvanced", model=lo, add_noise="disable", noise_seed=seed, latent_image=part,
-                        start_at_step=split, end_at_step=10000, return_with_leftover_noise="disable", **common)
-    frames = g.add("VAEDecode", samples=samples, vae=vae)
-    g.add("SaveWEBM", images=frames, filename_prefix=s["prefix"], codec="vp9", fps=float(s["fps"]),
-          crf=float(s.get("crf", 24)))
+        return g.add("KSamplerAdvanced", model=lo, add_noise="disable", noise_seed=seed, latent_image=part,
+                     start_at_step=split, end_at_step=10000, return_with_leftover_noise="disable", **common)
+
+    one, two = s.get("batch") or ("image1", "image2")
+
+    def join(a: Any, b: Any) -> list[Any]:
+        return g.add("ImageBatch", **{one: a, two: b})
+
+    seed = int(s["seed"])
+    frames: Any = None
+    if s.get("extend_video"):
+        got = g.add("GetVideoComponents", video=g.add("LoadVideo", file=s["extend_video"]))
+        frames = [got[0], 0]
+        start = g.add("ImageFromBatch", image=frames, batch_index=max(0, int(s["extend_frames"]) - 1), length=1)
+    else:
+        start = g.add("LoadImage", image=s["start_image"]) if s.get("start_image") else None
+    for i, pos in enumerate(texts):
+        dec = g.add("VAEDecode", samples=one_clip(pos, start, seed + i), vae=vae)
+        if frames is None:
+            frames = dec
+        else:  # the first frame of the next clip is the last one of the clip before: keep it once
+            frames = join(frames, g.add("ImageFromBatch", image=dec, batch_index=1, length=n - 1))
+        start = g.add("ImageFromBatch", image=dec, batch_index=n - 1, length=1) if i < len(texts) - 1 else None
+    save = s.get("save") or {}
+    if save.get("mp4"):
+        vid = g.add("CreateVideo", images=frames, fps=float(s["fps"]))
+        g.add("SaveVideo", video=vid, filename_prefix=s["prefix"], format=save.get("format", "mp4"),
+              codec=save.get("codec", "h264"))
+    else:
+        g.add("SaveWEBM", images=frames, filename_prefix=s["prefix"], codec="vp9", fps=float(s["fps"]),
+              crf=float(s.get("crf", 24)))
     return g.nodes
+
+
+def frames_mb(width: int, height: int, frames: int) -> int:
+    """RAM for the finished frames while clips are joined (float32 RGB in the engine), plus room to copy them."""
+    return int(width * height * 3 * 4 * frames * 2 / MB)
+
+
+def total_frames(per_clip: int, clips: int, extend_frames: int = 0) -> int:
+    """Frames in a joined video: every clip after the first (or after the clip being continued) adds n - 1."""
+    if extend_frames:
+        return extend_frames + clips * (per_clip - 1)
+    return per_clip + (clips - 1) * (per_clip - 1)
+
+
+async def engine_shape() -> dict[str, Any]:
+    """Ask the engine which video nodes it has, so new clips are MP4 when it can and the join uses the right
+    input names. Anything unknown falls back to WebM and image1 / image2."""
+    out: dict[str, Any] = {"save": {}, "batch": ("image1", "image2"), "can_join": False}
+    try:
+        sv = await comfy.manager.object_info("SaveVideo")
+        ib = await comfy.manager.object_info("ImageBatch")
+        fb = await comfy.manager.object_info("ImageFromBatch")
+        lv = await comfy.manager.object_info("GetVideoComponents")
+    except Exception:  # noqa: BLE001 - an old engine: keep the WebM way
+        return out
+    req = (sv.get("input") or {}).get("required") or {}
+    if "video" in req and "format" in req:
+        def pick(name: str, want: str) -> str:
+            opts = req.get(name) or [[]]
+            opts = opts[0] if opts and isinstance(opts[0], list) else []
+            return want if want in opts else ("auto" if "auto" in opts or not opts else str(opts[0]))
+        out["save"] = {"mp4": True, "format": pick("format", "mp4"), "codec": pick("codec", "h264")}
+    breq = list(((ib.get("input") or {}).get("required") or {}).keys())
+    if len(breq) >= 2:
+        out["batch"] = (breq[0], breq[1])
+    out["can_join"] = bool(ib and fb)
+    out["can_extend"] = bool(out["can_join"] and lv)
+    return out
 
 
 # ---------------- jobs ----------------
@@ -580,7 +654,13 @@ class VideoJobs:
         if missing:
             raise VideoError(f"{e['label']} still needs: {', '.join(missing)}. Press Get it on the Video page.",
                              "missing_files", {"engine": engine})
-        has_start = bool(p.get("image_id") or p.get("start_image") or p.get("picture"))
+        if p.get("extend_of"):
+            src = get_video(p["extend_of"])
+            if not src or not (VIDEO_DIR / src["file"]).exists():
+                raise VideoError("That clip isn't there any more.", "missing_video")
+            if src["frames"] + (CLIPS.get(int(p.get("seconds") or 5), 1)) * 81 > MAX_FRAMES:
+                raise VideoError("That clip is already as long as Burrow makes them (about a minute).", "too_long")
+        has_start = bool(p.get("image_id") or p.get("start_image") or p.get("picture") or p.get("extend_of"))
         if has_start and "image" not in e["modes"]:
             raise VideoError(f"{e['label']} makes clips from words only. Pick Wan 2.2 Animate to start from a picture.",
                              "wrong_engine")
@@ -691,6 +771,15 @@ class VideoJobs:
             if not picture:
                 raise VideoError("That picture isn't in the gallery any more.", "missing_image")
             start_image, src_w, src_h = images.from_gallery(picture), picture["width"], picture["height"]
+        elif p.get("extend_of"):
+            v = get_video(p["extend_of"])
+            if not v or not (VIDEO_DIR / v["file"]).exists():
+                raise VideoError("That clip isn't there any more.", "missing_video")
+            start_image = f"burrow_{uuid.uuid4().hex[:16]}{Path(v['file']).suffix}"
+            shutil.copy(VIDEO_DIR / v["file"], config.COMFY_WORK_DIR / "input" / start_image)
+            src_w, src_h = v["width"], v["height"]
+            if not image_id:
+                job["image_id"] = v["image_id"]
         elif p.get("start_image"):
             src = config.COMFY_WORK_DIR / "input" / p["start_image"]
             start_image = f"burrow_{uuid.uuid4().hex[:16]}{src.suffix}"
@@ -710,9 +799,16 @@ class VideoJobs:
                        start_image: str, src_w: int, src_h: int, picture: dict[str, Any] | None) -> None:
         single = bool(e.get("single"))
         q = QUALITY[quality]
-        width, height = clip_size(src_w, src_h, quality, 32 if single else 16, int(p.get("long_side") or 0))
+        extend = get_video(p["extend_of"]) if p.get("extend_of") else None
+        if extend:  # continue a clip: same size, so the frames join up
+            width, height = extend["width"], extend["height"]
+        else:
+            width, height = clip_size(src_w, src_h, quality, 32 if single else 16, int(p.get("long_side") or 0))
         seconds = int(p.get("seconds") or 5)
-        frames = (LENGTHS_5B if single else LENGTHS).get(seconds) or (LENGTHS_5B if single else LENGTHS)[5]
+        clips = CLIPS.get(seconds, 1)
+        table = LENGTHS_5B if single else LENGTHS
+        frames = table.get(seconds) or table[5]
+
         baked = bool(e.get("baked"))  # the speed-up is built into the model: always 4-step, no LoRA, no lively
         speedup = (bool(p.get("speedup", True)) or baked) and not single
         lively = LIVELY_STEPS if speedup and not baked and p.get("lively", True) else 0
@@ -722,16 +818,26 @@ class VideoJobs:
         loras_high, loras_low, lora_mb, words = _lora_files(p.get("loras") or [], engine)
         files = {k: _file_name(k) for k in e["files"]}
         est = need_mb(engine, quality, width, height, frames, lora_mb)
-        job.update(frames=frames, width=width, height=height, need_mb=est["need_mb"])
+        all_frames = total_frames(frames, clips, extend["frames"] if extend else 0)
+        job.update(frames=all_frames, width=width, height=height, need_mb=est["need_mb"], clips=clips)
 
         anime = p.get("anime")
         if anime is None:  # the picture was drawn in the anime style: keep it that way
             anime = bool(picture and (picture.get("params") or {}).get("style") == "anime")
+        if anime is None and extend:
+            anime = bool((extend.get("params") or {}).get("anime"))
         motion = (p.get("prompt") or "").strip() or DEFAULT_MOTION
-        prompt = (ANIME if anime else "") + ", ".join(w for w in words if w.lower() not in motion.lower()) \
-            + (", " if [w for w in words if w.lower() not in motion.lower()] else "") + motion
+        then = [(t or "").strip() for t in (p.get("then") or [])]
+        motions = [motion] + [(then[i] if i < len(then) and then[i] else motion) for i in range(clips - 1)]
+
+        def full(m: str) -> str:
+            extra = [w for w in words if w.lower() not in m.lower()]
+            return (ANIME if anime else "") + ", ".join(extra) + (", " if extra else "") + m
+
+        prompt = full(motion)
+        parts = [full(m) for m in motions]
         negative = (p.get("negative") or "").strip() or NEGATIVE
-        if not (p.get("negative") or "").strip() and not any(w in motion.lower() for w in TALK_WORDS):
+        if not (p.get("negative") or "").strip() and not any(w in " ".join(motions).lower() for w in TALK_WORDS):
             negative = NO_TALKING + negative
 
         label = e["label"]
@@ -741,15 +847,16 @@ class VideoJobs:
         job["vram_level"] = room["level"]
         if self._cancelled(job):
             return
+        ram_needed = RAM_NEEDED_MB + (frames_mb(width, height, all_frames) if clips > 1 or extend else 0)
         r = warm.ram()
-        if r.get("available_mb") and r["available_mb"] < RAM_NEEDED_MB and comfy.manager.running():
+        if r.get("available_mb") and r["available_mb"] < ram_needed and comfy.manager.running():
             await comfy.manager.park(empty=True)  # let go of a picture model kept warm in RAM
             r = warm.ram()
-        if r.get("available_mb") and r["available_mb"] < RAM_NEEDED_MB:
+        if r.get("available_mb") and r["available_mb"] < ram_needed:
             raise VideoError(
-                f"Only {r['available_mb'] / 1024:.1f} GB of RAM is free and a clip needs about "
-                f"{RAM_NEEDED_MB / 1024:.0f} GB. Close other programs (browser tabs, games) and try again. "
-                "Burrow stopped to protect your PC.", "low_ram")
+                f"Only {r['available_mb'] / 1024:.1f} GB of RAM is free and this clip needs about "
+                f"{ram_needed / 1024:.0f} GB. Close other programs (browser tabs, games) and try again"
+                + (", or pick a shorter clip" if clips > 1 else "") + ". Burrow stopped to protect your PC.", "low_ram")
         hold.take("video", "Burrow is making a video", "the Video page")
         if comfy.manager.running() and comfy.fast_disk() and not comfy.manager.started_fast_disk:
             # an engine started the old way keeps pinned copies of models in RAM: start it again the light way
@@ -762,19 +869,28 @@ class VideoJobs:
         if self._cancelled(job):
             return
         msg = f"Loading {label} (the first clip reads about {FILES[e.get('single') or e['high']]['size_mb'] / 1024:.0f} GB)…"
-        job.update(state="running", status=msg, started_at=time.time(), total_steps=steps)
+        job.update(state="running", status=msg, started_at=time.time(), total_steps=steps * clips)
         swapper.say(msg, "image")
 
+        shape = await engine_shape()
+        if (clips > 1 or extend) and not shape.get("can_join"):
+            raise VideoError("The picture engine is too old to join clips. Update Burrow and try again.", "old_engine")
+        if extend and not shape.get("can_extend"):
+            raise VideoError("The picture engine is too old to continue a clip. Update Burrow and try again.", "old_engine")
         seed = int(p.get("seed", -1))
         if seed < 0:
             seed = random.randint(0, 2**48)
         settings = {"engine": engine, "files": files, "prompt": prompt, "negative": negative, "width": width,
                     "height": height, "frames": frames, "fps": e["fps"], "steps": steps, "cfg": cfg,
                     "shift": float(p.get("shift") or SHIFT), "seed": seed, "speedup": speedup, "lively_steps": lively,
-                    "loras_high": loras_high, "loras_low": loras_low, "start_image": start_image,
-                    "prefix": f"burrow-video/{job['id']}", "crf": 18 if quality == "hd" else 24}
+                    "loras_high": loras_high, "loras_low": loras_low, "start_image": "" if extend else start_image,
+                    "prefix": f"burrow-video/{job['id']}", "crf": 18 if quality == "hd" else 24,
+                    "parts": parts if clips > 1 else [], "save": shape.get("save") or {}, "batch": shape.get("batch")}
+        if extend:
+            settings.update(extend_video=start_image, extend_frames=extend["frames"])
         workflow = build_workflow(settings)
         sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
+        per_clip = max(1, len(sampler_ids) // clips)
         state = {"phase": 0}
 
         def progress(ev: dict[str, Any]) -> None:
@@ -786,7 +902,7 @@ class VideoJobs:
                 state["phase"] = sampler_ids.index(ev["node"])
             if ev.get("node") and workflow.get(ev["node"], {}).get("class_type") == "VAEDecode":
                 job["status"] = "Turning it into frames…"
-            if ev.get("node") and workflow.get(ev["node"], {}).get("class_type") == "SaveWEBM":
+            if ev.get("node") and workflow.get(ev["node"], {}).get("class_type") in ("SaveWEBM", "SaveVideo"):
                 job["status"] = "Saving the clip…"
             if ev.get("steps"):
                 if swapper.activity and swapper.activity.get("kind") == "image":
@@ -794,10 +910,13 @@ class VideoJobs:
                 if not job.get("first_step_at"):
                     job["first_step_at"] = time.time()
                 bounds = [workflow[i]["inputs"].get("start_at_step", 0) for i in sampler_ids]
-                done_before = 0 if single else int(bounds[state["phase"]])
-                step = min(done_before + int(ev["step"]), steps)
-                what = "" if single else (" (details)" if state["phase"] == len(sampler_ids) - 1 else " (motion)")
-                job.update(step=step, status=f"Animating{what}… step {step} of {steps}")
+                ph = state["phase"]
+                clip_no, inner = ph // per_clip, ph % per_clip
+                done_before = clip_no * steps + (0 if single else int(bounds[ph]))
+                step = min(done_before + int(ev["step"]), steps * clips)
+                what = "" if single else (" (details)" if inner == per_clip - 1 else " (motion)")
+                which = f" part {clip_no + 1} of {clips}" if clips > 1 else ""
+                job.update(step=step, status=f"Animating{which}{what}… step {step} of {steps * clips}")
 
         stop = asyncio.Event()
 
@@ -814,7 +933,8 @@ class VideoJobs:
 
         guard = asyncio.create_task(ram_guard())
         try:
-            outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
+            outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel,
+                                              timeout=comfy.JOB_TIMEOUT * clips)
         finally:
             stop.set()
             guard.cancel()
@@ -835,14 +955,15 @@ class VideoJobs:
         took = time.time() - (job.get("started_at") or time.time())
         speeds = db.get_setting("video_speed", {}) or {}
         key = _speed_key(engine, quality)
-        per81 = took * 81 / max(frames, 1)
+        per81 = took * 81 / max(frames * clips, 1)
         speeds[key] = round(per81 if key not in speeds else 0.6 * speeds[key] + 0.4 * per81, 1)
         db.set_setting("video_speed", speeds)
         record = {k: v for k, v in settings.items() if k not in ("files", "prefix", "start_image")}
         record.update(quality=quality, seconds=seconds, user_prompt=p.get("prompt") or "", anime=anime,
                       loras=p.get("loras") or [], took_s=round(took), source="picture" if image_id_of(p) else "text",
-                      start_upload=bool(p.get("start_image")), shape=p.get("shape") or "", hd_of=p.get("hd_of") or "")
-        video = add_video(name, image_id_of(p), prompt, record, width, height, frames, e["fps"])
+                      start_upload=bool(p.get("start_image")), shape=p.get("shape") or "", hd_of=p.get("hd_of") or "",
+                      clips=clips, then=then[:clips - 1], extend_of=p.get("extend_of") or "")
+        video = add_video(name, job.get("image_id") or image_id_of(p), prompt, record, width, height, all_frames, e["fps"])
         job.update(state="done", status="Done", video=video, seed=seed)
         self.previews.pop(job["id"], None)
 
@@ -898,7 +1019,9 @@ class VideoJobIn(BaseModel):
     start_image: str = ""  # an uploaded picture (from /api/images/upload)
     picture: PictureIn | None = None
     shape: str = ""  # straight from words: wide | tall | square
-    seconds: int = Field(5, ge=1, le=10)
+    seconds: int = Field(5, ge=1, le=15)
+    then: list[str] = Field([], max_length=2)  # what happens in the next parts of a 10 or 15 second clip
+    extend_of: str = ""  # "Keep going": continue this clip
     seed: int = -1
     loras: list[LoraPick] = Field([], max_length=6)
     anime: bool | None = None
@@ -1030,7 +1153,7 @@ def api_video_file(vid: str, download: bool = False) -> FileResponse:
     v = get_video(vid)
     if not v or not (VIDEO_DIR / v["file"]).exists():
         raise HTTPException(404, "Clip not found")
-    return FileResponse(VIDEO_DIR / v["file"], media_type="video/webm",
+    return FileResponse(VIDEO_DIR / v["file"], media_type="video/mp4" if v["file"].endswith(".mp4") else "video/webm",
                         filename=f"burrow-clip-{v['file']}" if download else None,
                         headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
@@ -1067,7 +1190,11 @@ async def api_make_hd(vid: str) -> dict[str, Any]:
          "negative": pr.get("negative") if pr.get("negative") not in (NEGATIVE, NO_TALKING + NEGATIVE) else "", "image_id": v["image_id"],
          "seconds": pr.get("seconds", 5), "seed": pr.get("seed", -1), "loras": pr.get("loras") or [],
          "anime": pr.get("anime"), "speedup": pr.get("speedup", True),
-         "lively": bool(pr.get("lively_steps", LIVELY_STEPS)), "shape": pr.get("shape", ""), "hd_of": vid}
+         "lively": bool(pr.get("lively_steps", LIVELY_STEPS)), "shape": pr.get("shape", ""), "hd_of": vid,
+         "then": pr.get("then") or []}
+    if pr.get("extend_of"):
+        raise HTTPException(409, "A continued clip can't be redone in HD. Make the first clip in HD, then press "
+                                 "Keep going on it.")
     if pr.get("start_upload") or (v["image_id"] and not db.get_image(v["image_id"])):
         raise HTTPException(409, "The starting picture isn't in the gallery, so this clip can't be redone in HD. "
                                  "Animate the picture again with HD picked.")

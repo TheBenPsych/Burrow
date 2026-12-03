@@ -9,6 +9,8 @@ import { Composer } from "../components/Composer";
 import { RememberDialog } from "../components/AboutYou";
 import { ChatLooks } from "../components/ChatLooks";
 import { StoryKeeperDialog } from "../components/StoryKeeper";
+import { AudiobookDialog } from "../components/Audiobook";
+import { ComicDialog } from "../components/ComicPages";
 import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
 import { ChatPicture, ChatPictures, PENDING } from "../pictures";
 import { TutorialModal, seen } from "../tutorials";
@@ -268,6 +270,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [chapterBusy, setChapterBusy] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
   const [keeperOpen, setKeeperOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [comicOpen, setComicOpen] = useState(false);
   const [rememberOpen, setRememberOpen] = useState(false);
   const [you, setYou] = useState<AboutYou | null>(null);
   const [lineBusy, setLineBusy] = useState(false);
@@ -685,7 +689,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 <span className="title-t">{conv.title}</span>{conv.pinned && <IconStar className="ico star" />}<IconChevronDown className="ico chev" /></>}>
               {(close) => exporting
                 ? <ExportOptions kind="conversations" id={conv.id} onPick={() => { setExporting(false); close(); }}
-                    onWrite={async () => { close(); setExporting(false); const m = await api.newManuscript({ from_chat: conv.id }); go("write", m.id); }} />
+                    onWrite={async () => { close(); setExporting(false); const m = await api.newManuscript({ from_chat: conv.id }); go("write", m.id); }}
+                    onAudio={() => { close(); setExporting(false); setAudioOpen(true); }}
+                    onComic={() => { close(); setExporting(false); setComicOpen(true); }} />
                 : <>
                   <MenuItem icon={<IconStar />} onClick={() => { close(); togglePin(); }}>{conv.pinned ? "Unstar" : "Star"}</MenuItem>
                   <MenuItem icon={<IconEdit />} onClick={() => { close(); setRenaming(true); }}>Rename</MenuItem>
@@ -711,6 +717,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         {drawer && <button className="btn small ghost" onClick={() => setDrawer(false)}>Close settings</button>}
       </div>
       {rememberOpen && <RememberDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => { setRememberOpen(false); refreshCtx(); }} />}
+      {audioOpen && <AudiobookDialog kind="conversations" id={conv.id} onClose={() => setAudioOpen(false)} />}
+      {comicOpen && <ComicDialog kind="conversations" id={conv.id} onClose={() => setComicOpen(false)} />}
       {keeperOpen && <StoryKeeperDialog convId={conv.id} onClose={() => { setKeeperOpen(false); refreshCtx(); }} />}
       {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
         onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
@@ -1109,7 +1117,7 @@ function VersionNav({ list, onSwitch }: { list: VersionInfo[]; onSwitch: (vid: s
   );
 }
 
-export function ExportOptions({ kind, id, onPick, onWrite }: { kind: "conversations" | "projects"; id: string; onPick: () => void; onWrite?: () => void }) {
+export function ExportOptions({ kind, id, onPick, onWrite, onAudio, onComic }: { kind: "conversations" | "projects"; id: string; onPick: () => void; onWrite?: () => void; onAudio?: () => void; onComic?: () => void }) {
   const [mode, setMode] = useState<"story" | "chat">("story");
   const item = (format: "md" | "txt" | "html" | "epub", label: string, hint: string) => (
     <a className="menu-item" href={exportUrl(kind, id, format, mode)} target={format === "html" ? "_blank" : undefined}
@@ -1126,6 +1134,8 @@ export function ExportOptions({ kind, id, onPick, onWrite }: { kind: "conversati
       {item("epub", "E-book (.epub)", "With the pictures. Opens on phones, Kindle and other e-readers.")}
       {item("md", "Markdown (.md)", "Keeps bold and italics. Opens in most writing apps.")}
       {item("txt", "Plain text (.txt)", "Just the words.")}
+      {onComic && <button className="menu-item" onClick={onComic}><strong>Comic pages (.pdf)</strong><span>The story's pictures as comic pages, with narration boxes.</span></button>}
+      {onAudio && <button className="menu-item" onClick={onAudio}><strong>Audiobook (.mp3)</strong><span>The story read out loud, as one file to listen to anywhere.</span></button>}
       {onWrite && <button className="menu-item" onClick={onWrite}><strong>Open in Write</strong><span>Turns the story into a manuscript you can edit, with the AI's help.</span></button>}
     </div>
   );

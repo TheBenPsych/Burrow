@@ -212,6 +212,7 @@ class SpeakIn(BaseModel):
     voice: str = Field("", max_length=40)
     speed: float = Field(0, ge=0, le=2)
     character_id: str = ""
+    feeling: dict[str, Any] | None = None  # v0.36.0: try a voice with feeling before it's saved
 
 
 @router.post("/api/voice/speak")
@@ -224,8 +225,13 @@ async def speak(body: SpeakIn) -> Response:
     speed = body.speed or speed
     if not re.fullmatch(r"[a-z]{2}_[a-z]+", voice):
         raise HTTPException(400, "Unknown voice")
+    if (body.character_id and not body.voice) or body.feeling:  # v0.36.0: with feeling, when it fits beside the chat
+        from . import voice_plus
+        felt = await voice_plus.speak(body.character_id or None, text, body.feeling)
+        if felt:
+            return Response(felt, media_type="audio/wav", headers={"Cache-Control": "no-store", "X-Voice": "feeling"})
     audio = await asyncio.to_thread(synth, text, voice, max(0.5, min(speed, 2.0)))
-    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store", "X-Voice": "plain"})
 
 
 # ---------------- speech to text ----------------

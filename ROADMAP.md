@@ -22,9 +22,9 @@ Ben picked all seven on 2026-12-03 from a look at what's new in local AI (Decemb
 | 1 | Edit pictures with words, and reference pictures that keep a face the same | Done (v0.35.0) |
 | 2 | Automatic look check: redraw pictures that don't match a character's look | Done (v0.35.0) |
 | 3 | Story keeper: outfits, condition, feelings and events, kept up to date by itself | Done (v0.34.0) |
-| 4 | Voices with feeling (emotion, copy a voice from a clip) and audiobooks | Planned |
-| 5 | Longer story video clips (joined clips, MP4, smoother motion) | Planned |
-| 6 | Comic page maker | Planned |
+| 4 | Voices with feeling (emotion, copy a voice from a clip) and audiobooks | Done (v0.36.0) |
+| 5 | Longer story video clips (joined clips, MP4, Keep going) | Done (v0.36.0) |
+| 6 | Comic page maker | Done (v0.36.0) |
 | 7 | E-book export (EPUB with pictures) | Done (v0.34.0) |
 | 8 | Picture suite: anime + real-looking model, picked by the words (Ben's addition) | Done (v0.35.0) |
 
@@ -42,6 +42,18 @@ uses EmptyLatentImage. Characters' portraits become references. Files are kept o
 character without a trained look drawn from their portrait. Look check: `images._look_check` (one person,
 `look_keys` = hair and eye colours, WD tagger on the whole picture, `LOOK_OK` all seen, one extra drawing with a new
 seed when none pass; setting `look_check`). Chat pictures pass AI-made people's looks as `check_look`.
+v0.36.0 notes: `voice_plus.py`: Qwen3-TTS 1.7B CustomVoice (9 speakers, `instruct` style) and Base (voice clone) run in
+a worker process started with the picture engine's Python; extra libraries go in their own folder with torch pinned,
+so the engine is never changed. Read aloud uses it only when free VRAM ≥ 7 GB (never swaps); audiobooks with feeling
+use `make_room_for_image`. `make_room_for_image` stops the worker first for every other job. Audiobooks: `/api/audiobooks`,
+Kokoro or Qwen3-TTS, MP3 through soundfile. Untested on a real GPU. Longer clips: `video.build_workflow` with `parts`
+(one motion prompt per 5-second clip; the next clip's start is `ImageFromBatch` of the last frame, frames joined with
+`ImageBatch` minus the repeated frame) and `extend_video` (`LoadVideo` → `GetVideoComponents`). MP4 through
+`CreateVideo` + `SaveVideo` when `engine_shape()` finds them in `/object_info`, else WebM. RAM check adds the joined
+frames (`frames_mb`). Still to come: clips placed inside stories, frame smoothing. Comic pages: `comic.py`
+(`/api/comic/{kind}/{id}` panels from the chat's finished pictures with a caption from the words after each one;
+`/api/comic/render` lays rows of one or two panels, stretched up to 1.3x with cover-crop, PDF or a PNG page preview,
+Pillow only). Still to come: the AI planning panels and drawing missing ones.
 Picture suite: `pictures.auto_pick` (setting `auto_picture_model`) after the chat's own pick and locked looks;
 `model_kind` sorts models by family / name; `ANIME_WORDS` / `REAL_WORDS` on the picture's words; both or neither = no
 change. recommendations.json revision 2 adds the `pictures` project (anime + realistic pick per tier).

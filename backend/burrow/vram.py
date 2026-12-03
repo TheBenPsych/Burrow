@@ -175,6 +175,9 @@ class Swapper:
 
     async def make_room_for_image(self, need_mb: int, min_mb: int, label: str) -> dict[str, Any]:
         """Call before every picture. Unloads the chat model if the picture needs its space."""
+        from . import voice_plus  # late import: voice_plus uses this module
+        if label != voice_plus.LABEL and voice_plus.engine.running():
+            await voice_plus.engine.stop()  # the voice with feeling gives its VRAM back first
         g = await asyncio.to_thread(gpu.status, 0)
         if not g.get("available"):
             return {"level": "unknown", "swapped": False}

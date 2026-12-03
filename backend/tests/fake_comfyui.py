@@ -2,6 +2,7 @@
 """A pretend ComfyUI for tests: same API shape, checks every workflow strictly, "draws" a tiny PNG."""
 import argparse
 import json
+import os
 import struct
 import threading
 import time
@@ -55,12 +56,19 @@ NODES = {
     "KSamplerAdvanced": {"model", "add_noise", "noise_seed", "steps", "cfg", "sampler_name", "scheduler", "positive",
                          "negative", "latent_image", "start_at_step", "end_at_step", "return_with_leftover_noise"},
     "SaveWEBM": {"images", "filename_prefix", "codec", "fps", "crf"},
+    # longer clips and MP4 (v0.37.0), as in ComfyUI's comfy_extras/nodes_video.py and nodes_images.py
+    "ImageFromBatch": {"image", "batch_index", "length"},
+    "ImageBatch": {"image1", "image2"},
+    "CreateVideo": {"images", "fps"},
+    "SaveVideo": {"video", "filename_prefix", "format", "codec"},
+    "LoadVideo": {"file"},
+    "GetVideoComponents": {"video"},
     # picture editor (v0.35.0), as the ComfyUI Qwen-Image-2.1 templates use it; reference pictures are a growing list
     "TextEncodeQwenImage21": {"clip", "prompt"},
     "ConditioningZeroOut": {"conditioning"},
 }
 # optional inputs (may be given or left out)
-OPTIONAL = {"WanImageToVideo": {"start_image", "clip_vision_output", "ref_pad_image"},
+OPTIONAL = {"CreateVideo": {"audio"}, "WanImageToVideo": {"start_image", "clip_vision_output", "ref_pad_image"},
             "Wan22ImageToVideoLatent": {"start_image"}, "CLIPLoader": {"device"},
             "TextEncodeQwenImage21": {"vae", "negative_prompt", "resolution", *(f"images.image_{i}" for i in range(1, 11))}}
 FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "clip_name": "text_encoders",
@@ -99,6 +107,9 @@ interrupted: set = set()
 vram = {"held": 0}  # bytes PyTorch "holds": a model after a picture, nothing after /free
 
 
+OLD_ENGINE = bool(os.environ.get("FAKE_OLD_ENGINE"))
+
+
 def png(w, h):
     raw = b"".join(b"\0" + b"\x80\x40\x20" * w for _ in range(h))
     def chunk(t, d):
@@ -122,7 +133,7 @@ def validate(prompt):
                     errors.append(f"{nid}: bad link {k}={v}")
             if k in FOLDERS and not (base / FOLDERS[k] / v).exists():
                 errors.append(f"{nid}: {FOLDERS[k]}/{v} not found")
-            if k == "image" and cls in ("LoadImage", "LoadImageMask") and not (INP / v).exists():
+            if k in ("image", "file") and cls in ("LoadImage", "LoadImageMask", "LoadVideo") and not (INP / v).exists():
                 errors.append(f"{nid}: input {v} not found")
         if cls in CLIP_TYPES and inputs.get("type") not in CLIP_TYPES[cls]:
             errors.append(f"{nid}: bad clip type {inputs.get('type')}")
@@ -131,12 +142,13 @@ def validate(prompt):
 
 def run(pid, prompt):
     time.sleep(0.2)
-    save = next(n for n in prompt.values() if n["class_type"] in ("SaveImage", "SaveWEBM"))
+    save = next(n for n in prompt.values() if n["class_type"] in ("SaveImage", "SaveWEBM", "SaveVideo"))
     edit = next((n for n in prompt.values() if n["class_type"] == "TextEncodeQwenImage21"), None)
     if edit and not edit["inputs"].get("prompt", "").strip():
         history[pid] = {"outputs": {}, "status": {"status_str": "error", "completed": False, "messages": []}}
         return
-    video = save["class_type"] == "SaveWEBM"
+    video = save["class_type"] in ("SaveWEBM", "SaveVideo")
+    ext = ".mp4" if save["class_type"] == "SaveVideo" else ".webm"
     lat = next((n for n in prompt.values() if n["class_type"].startswith("Empty")
                 and "length" not in n["inputs"]), None)
     w, h, b = ((lat["inputs"]["width"], lat["inputs"]["height"], lat["inputs"]["batch_size"]) if lat else (64, 64, 1))
@@ -156,7 +168,7 @@ def run(pid, prompt):
     (OUT / sub).mkdir(parents=True, exist_ok=True)
     imgs = []
     for i in range(1 if video else b):
-        name = f"{stem}_{i:05d}_.webm" if video else f"{stem}_{i:05d}_.png"
+        name = f"{stem}_{i:05d}_{ext}" if video else f"{stem}_{i:05d}_.png"
         (OUT / sub / name).write_bytes(b"\x1aE\xdf\xa3fake-webm" if video else png(min(w, 64), min(h, 64)))
         imgs.append({"filename": name, "subfolder": sub, "type": "output"})
     (OUT.parent / "last_prompt.json").write_text(json.dumps(prompt))
@@ -190,6 +202,17 @@ class H(BaseHTTPRequestHandler):
         if p == "/object_info/KSampler":
             return self._json({"KSampler": {"input": {"required": {"sampler_name": [["euler", "dpmpp_2m"]],
                                                                     "scheduler": [["normal", "karras"]]}}}})
+        if p == "/object_info/SaveVideo" and not OLD_ENGINE:
+            return self._json({"SaveVideo": {"input": {"required": {
+                "video": ["VIDEO"], "filename_prefix": ["STRING", {}], "format": [["auto", "mp4"], {}],
+                "codec": [["auto", "h264"], {}]}}}})
+        if p == "/object_info/ImageBatch" and not OLD_ENGINE:
+            return self._json({"ImageBatch": {"input": {"required": {"image1": ["IMAGE"], "image2": ["IMAGE"]}}}})
+        if p == "/object_info/ImageFromBatch" and not OLD_ENGINE:
+            return self._json({"ImageFromBatch": {"input": {"required": {
+                "image": ["IMAGE"], "batch_index": ["INT", {}], "length": ["INT", {}]}}}})
+        if p == "/object_info/GetVideoComponents" and not OLD_ENGINE:
+            return self._json({"GetVideoComponents": {"input": {"required": {"video": ["VIDEO"]}}}})
         if p == "/object_info/TextEncodeQwenImage21":
             return self._json({"TextEncodeQwenImage21": {
                 "input": {"required": {"clip": ["CLIP"], "prompt": ["STRING", {"multiline": True}]},

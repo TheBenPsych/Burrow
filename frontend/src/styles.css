@@ -950,3 +950,15 @@ table.plain { border-collapse: collapse; width: 100%; font-size: 14px; }
 table.plain td { padding: 5px 8px 5px 0; vertical-align: top; }
 table.plain code { word-break: break-all; font-size: 12px; }
 .chip-face { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; vertical-align: -4px; margin-right: 2px; }
+
+/* comic page maker (v0.36.0) */
+.comic-wrap { display: flex; gap: 16px; flex-wrap: wrap; }
+.comic-side { flex: 1 1 320px; min-width: 0; }
+.comic-preview { flex: 1 1 280px; text-align: center; }
+.comic-preview img { max-width: 100%; max-height: 62vh; border-radius: 6px; box-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
+.comic-panels { display: flex; flex-direction: column; gap: 8px; max-height: 36vh; overflow-y: auto; padding-right: 4px; }
+.comic-panel { display: flex; gap: 8px; align-items: flex-start; }
+.comic-panel.off img { opacity: .35; }
+.comic-panel label { display: flex; gap: 6px; align-items: center; flex: none; cursor: pointer; }
+.comic-panel img { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; }
+.comic-panel textarea { flex: 1; min-width: 0; font-size: 13px; }

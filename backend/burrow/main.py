@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import backup, backupfolder, editor, keeper, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, comic, editor, keeper, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -70,6 +70,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await training.trainer.shutdown()
     await video.manager.shutdown()
     await editor.manager.shutdown()
+    await voice_plus.engine.stop()
     await images.manager.shutdown()
     await comfy.manager.shutdown()
     await helper.helper.stop()
@@ -119,6 +120,8 @@ app.include_router(known.router)
 app.include_router(lettering.router)
 app.include_router(keeper.router)
 app.include_router(editor.router)
+app.include_router(voice_plus.router)
+app.include_router(comic.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything

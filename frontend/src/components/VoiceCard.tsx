@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { IconCheck, IconMic, IconPlay, IconSpeaker } from "./icons";
 import { fmtBytes } from "../api";
-import { VoiceStatus, speak, stopSpeaking, voiceApi, voiceStatus } from "../voice";
+import { FeelingStatus, VoiceStatus, speak, stopSpeaking, voiceApi, voiceStatus } from "../voice";
 import { ErrorNote } from "./CopyForClaude";
 
 const SAMPLE = "The lantern flickered as the door creaked open. Somewhere below, something was waiting.";
@@ -62,6 +62,58 @@ export function VoiceCard() {
           <input type="checkbox" checked={st.auto_read} onChange={(e) => save({ auto_read: e.target.checked })} />
           Read every new reply out loud automatically</label>
       </>}
+      <FeelingPart />
     </div>
+  );
+}
+
+/** v0.36.0: voices with feeling (Qwen3-TTS on the graphics card) and the audiobook narrator. */
+function FeelingPart() {
+  const [f, setF] = useState<FeelingStatus | null>(null);
+  const load = () => voiceApi.feeling().then(setF).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const working = f?.install.state === "working";
+  useEffect(() => {
+    if (!working) return;
+    const t = setInterval(load, 2000);
+    return () => clearInterval(t);
+  }, [working]);
+  if (!f) return null;
+  const n = f.narrator || {};
+  const save = (x: Parameters<typeof voiceApi.saveFeeling>[0]) => voiceApi.saveFeeling(x).then(setF);
+  return (
+    <>
+      <div className="list" style={{ marginTop: 14 }}>
+        <div className="item">
+          <div className="grow">
+            <div className="title"><IconSpeaker className="ico" /> Voices with feeling</div>
+            <div className="sub">Voices that whisper, laugh, shout or cry with the story, and voices copied from a short clip
+              (Characters → Edit). They run on the graphics card (about 6 GB) only when there's room beside the chat model;
+              otherwise the normal voice reads. They also make audiobooks. Free to use (Apache 2.0).</div>
+            {working && <><div className="progress" style={{ marginTop: 8 }}><div style={{ width: `${f.install.total ? (f.install.done / f.install.total) * 100 : 2}%` }} /></div>
+              <div className="hint" style={{ marginTop: 4 }}>{f.install.step} {f.install.total ? `${fmtBytes(f.install.done)} of ${fmtBytes(f.install.total)}` : ""}</div></>}
+            {f.install.error && <ErrorNote style={{ marginTop: 8 }}>{f.install.error}</ErrorNote>}
+            {!f.picture_engine && !f.installed && <div className="hint">Set up the picture engine first (it brings what these voices run on).</div>}
+          </div>
+          {f.installed ? <span className="badge fits"><IconCheck className="ico" /> Installed</span>
+            : <button className="btn small primary" disabled={working || !f.picture_engine} onClick={() => voiceApi.installFeeling().then(setF)}>
+              {working ? "Getting it…" : `Install (about ${Math.round(f.size_mb / 1024)} GB)`}</button>}
+        </div>
+      </div>
+      {f.installed && <>
+        <label className="toggle" style={{ marginTop: 12 }}>
+          <input type="checkbox" checked={f.on} onChange={(e) => save({ on: e.target.checked })} />
+          Read aloud with feeling when there's room on the graphics card</label>
+        <div className="row wrap" style={{ gap: 10, marginTop: 10, alignItems: "flex-end" }}>
+          <label className="field" style={{ flex: "1 1 200px" }}><span>Audiobook narrator (with feeling)</span>
+            <select value={n.speaker || "Ryan"} onChange={(e) => save({ narrator: { ...n, speaker: e.target.value } })}>
+              {f.speakers.map((s) => <option key={s.id} value={s.id}>{s.id.replace("_", " ")} · {s.about}</option>)}
+            </select></label>
+          <label className="field" style={{ flex: "1 1 220px" }}><span>Narrator's style</span>
+            <input defaultValue={n.style || ""} maxLength={200} placeholder="A calm, warm storyteller."
+              onBlur={(e) => save({ narrator: { ...n, style: e.target.value } })} /></label>
+        </div>
+      </>}
+    </>
   );
 }

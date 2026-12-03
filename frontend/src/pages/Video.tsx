@@ -164,6 +164,7 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
   const [picking, setPicking] = useState(false);
   const [motion, setMotion] = useState("");
   const [seconds, setSeconds] = useState(5);
+  const [then, setThen] = useState<string[]>(["", ""]);
   const [quality, setQuality] = useState<"fast" | "hd">("fast");
   const [picks, setPicks] = useState<VideoLoraPick[]>([]);
   const [findLoras, setFindLoras] = useState(false);
@@ -220,7 +221,7 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
     if (!engine) return;
     setBusy(true); setErr("");
     const p: VideoParams = {
-      engine: engine.key, quality, prompt: motion, seconds, loras: picks.filter((x) => usable.some((u) => u.key === x.key)),
+      engine: engine.key, quality, prompt: motion, seconds, then: seconds > 5 ? then.slice(0, seconds === 15 ? 2 : 1) : [], loras: picks.filter((x) => usable.some((u) => u.key === x.key)),
       speedup, lively, steps: steps ? Number(steps) : null, seed: seed ? Number(seed) : -1, negative,
       anime: anime === "auto" ? null : anime === "on",
     };
@@ -316,10 +317,17 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
         <textarea rows={2} value={motion} onChange={(e) => setMotion(e.target.value)}
           placeholder={`Plain words work best, e.g. "she turns her head and smiles, wind in her hair, the camera slowly moves closer". Empty: ${eng.default_motion}.`} /></label>
 
+      {seconds > 5 && [0, 1].slice(0, seconds === 15 ? 2 : 1).map((i) => (
+        <label key={i} className="field"><span>Then, seconds {5 * (i + 1)} to {5 * (i + 2)} (optional)</span>
+          <input value={then[i]} maxLength={4000} onChange={(e) => setThen(then.map((t, k) => (k === i ? e.target.value : t)))}
+            placeholder="What happens next, e.g. &quot;she turns and walks away&quot;. Empty: the same as above." /></label>
+      ))}
+
       <div className="row wrap" style={{ gap: 16 }}>
         <div className="field"><span className="lbl">Length</span>
           <div className="row" style={{ gap: 6 }}>
-            {[2, 3, 5].map((s) => <button key={s} className={"btn small" + (seconds === s ? " primary" : "")} onClick={() => setSeconds(s)}>{s} s</button>)}
+            {[2, 3, 5, 10, 15].map((s) => <button key={s} className={"btn small" + (seconds === s ? " primary" : "")} onClick={() => setSeconds(s)}
+              title={s > 5 ? `${s / 5} clips of 5 seconds, each starting where the one before ended. Takes about ${s / 5} times as long.` : undefined}>{s} s</button>)}
           </div></div>
         <div className="field"><span className="lbl">Quality</span>
           <div className="row" style={{ gap: 6 }}>
@@ -482,7 +490,11 @@ function ClipCard({ c, onChange, onStarted, go }: { c: Clip; onChange: () => voi
   go: (page: string, id?: string) => void }) {
   const [sure, setSure] = useState(false);
   const [err, setErr] = useState("");
+  const [more, setMore] = useState<string | null>(null);
   const hd = c.params.quality === "hd";
+  const keepGoing = () => api.startVideo({ engine: c.params.engine, quality: hd ? "hd" : "fast", prompt: more || "", seconds: 5,
+    extend_of: c.id, loras: c.params.loras || [], anime: c.params.anime ?? null })
+    .then((j) => { setMore(null); onStarted(j); }).catch((e) => setErr(e.message));
   const poster = useMemo(() => (c.image_id ? imageUrl(c.image_id) : undefined), [c.image_id]);
   return (
     <div className="clip-card">
@@ -504,7 +516,14 @@ function ClipCard({ c, onChange, onStarted, go }: { c: Clip; onChange: () => voi
           onClick={() => api.clipHd(c.id).then(onStarted).catch((e) => setErr(e.message))}>Make HD</button>}
         {c.image_id && <button className="btn small" title="Animate the same picture again with other words"
           onClick={() => go("video", c.image_id)}>Again</button>}
+        {c.seconds < 60 && <button className="btn small" title="Add 5 more seconds, starting from this clip's last frame"
+          onClick={() => setMore(more === null ? "" : null)}>Keep going</button>}
       </div>
+      {more !== null && <div className="row" style={{ gap: 4, marginTop: 4 }}>
+        <input className="grow" autoFocus value={more} maxLength={4000} onChange={(e) => setMore(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && keepGoing()} placeholder="What happens next? (optional)" />
+        <button className="btn small primary" onClick={keepGoing}>Go</button>
+      </div>}
       {c.params.user_prompt && <div className="hint" style={{ marginTop: 4 }}>{c.params.user_prompt}</div>}
       {err && <ErrorNote>{err}</ErrorNote>}
     </div>
