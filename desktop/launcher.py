@@ -120,15 +120,18 @@ def save_window(state: dict[str, int | bool]) -> None:
 
 
 class Api:
-    """What the page can ask the window for (window.pywebview.api)."""
+    """What the page can ask the window for (window.pywebview.api).
+
+    Only public methods here: pywebview hands every public attribute to the page and walks into objects, so the
+    window is kept as `_window` (walking Windows' own window objects froze the app on first open in v0.33.0)."""
 
     def __init__(self) -> None:
-        self.window = None
+        self._window = None
 
     def pick_folder(self, start: str = "") -> str:
         import webview
         kind = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
-        got = self.window.create_file_dialog(kind, directory=start or "") if self.window else None
+        got = self._window.create_file_dialog(kind, directory=start or "") if self._window else None
         return got[0] if got else ""
 
     def is_desktop(self) -> bool:
@@ -146,7 +149,7 @@ def run_window(port: int, server: Server) -> str:
         "Burrow", f"http://127.0.0.1:{port}/", js_api=api, width=int(w.get("width", 1280)),
         height=int(w.get("height", 820)), x=w.get("x"), y=w.get("y"), min_size=(420, 560),
         maximized=bool(w.get("maximized")), background_color="#1E1C1A", text_select=True, zoomable=True)
-    api.window = window
+    api._window = window  # noqa: SLF001
     state = dict(w)
     outcome = {"why": "closed"}
 
@@ -231,6 +234,10 @@ def self_test() -> int:
             continue
         note(stage="importing burrow." + m.name)
         importlib.import_module("burrow." + m.name)
+    note(stage="checking the window bridge")
+    public = [n for n in dir(Api()) if not n.startswith("_")]
+    if any(not callable(getattr(Api(), n)) for n in public):  # an object here would be walked by pywebview and freeze it
+        note(error="Api has public non-method attributes: " + ", ".join(public))
     note(stage="importing Burrow")
     port = free_port(FIRST_PORT + 100)
     server = Server(port)

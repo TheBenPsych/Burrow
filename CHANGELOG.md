@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.1] – 2026-12-03 · Desktop app first-start fix
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Bug fixes
+- The desktop app no longer freezes ("Not Responding") the first time it opens.
+- The desktop app now shows its first-start setup (folders and engines) instead of the welcome tour while Burrow is
+  still starting.
+
 ## [0.33.0] – 2026-12-03 · Desktop app preview
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept. New: a preview of the
