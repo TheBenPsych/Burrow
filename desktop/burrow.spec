@@ -7,9 +7,16 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_sub
 ROOT = Path(SPECPATH).parent
 datas = [(str(ROOT / "CHANGELOG.md"), "."), (str(ROOT / "desktop" / "burrow.ico"), ".")]
 binaries = []
+import sys
+sys.path.insert(0, str(ROOT / "backend"))
 hiddenimports = collect_submodules("burrow") + collect_submodules("uvicorn") + ["webview.platforms.winforms",
                                                                                "webview.platforms.edgechromium"]
-datas += collect_data_files("burrow", include_py_files=False)  # the web page, fonts, recipes, word lists
+# Burrow's own files that aren't code: the web page, fonts, recipes, word lists (listed by hand: the burrow package
+# isn't importable while this recipe runs, so PyInstaller's own collector would miss them).
+PKG = ROOT / "backend" / "burrow"
+for f in PKG.rglob("*"):
+    if f.is_file() and f.suffix not in (".py", ".pyc") and "__pycache__" not in f.parts:
+        datas.append((str(f), str(Path("burrow") / f.parent.relative_to(PKG))))
 for pkg in ("kokoro_onnx", "faster_whisper", "onnxruntime", "webview", "py7zr", "docx", "pptx", "openpyxl", "fpdf",
             "certifi", "tokenizers", "espeakng_loader", "language_tags", "phonemizer"):
     try:
