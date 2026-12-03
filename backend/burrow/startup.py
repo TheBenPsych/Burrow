@@ -101,6 +101,7 @@ async def auto_load(delay: float = 1.0) -> None:
         _set("loading", model["name"])
         swapper.say(f"Getting {model['name']} ready…")
         try:
+            db.set_setting("hand_pick", "")  # Burrow picked this one: "switch by itself" may change it
             await swapper.load_chat(model["id"], ctx, layers, False)  # same fit checks as loading by hand
         except llm.LoadError as e:
             _set("skipped", model["name"], str(e).splitlines()[0])

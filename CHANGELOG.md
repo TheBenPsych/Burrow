@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.34.2] – 2026-12-03 · Your model pick stays
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Bug fixes
+- A model you pick yourself from the menu next to Send is no longer swapped for your Smart or Writer model when
+  "Switch by itself" is on. Switching by itself now only replaces models Burrow picked, and when it does switch,
+  the step note says how to keep a different one.
+
 ## [0.34.1] – 2026-12-03 · Desktop app updates itself
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
