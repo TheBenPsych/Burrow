@@ -3,9 +3,19 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.33.6] – 2026-12-03 · Pages stay quick while models download
+## [0.33.6] – 2026-12-03 · Ready to chat out of the box
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- The recommended chat setup now comes with its small helper model, downloaded alongside and switched on in Model
+  teamwork by itself.
+- Web search works in the desktop app without Docker.
+
+### Changes
+- Burrow loads your chat model by itself: at start-up even before you've ever picked one, right after your first
+  chat model finishes downloading, and when you press Send with nothing loaded.
+- Plain chats know today's date.
 
 ### Performance fixes
 - Pages open straight away while a model downloads. Saving the download no longer holds up the rest of Burrow,

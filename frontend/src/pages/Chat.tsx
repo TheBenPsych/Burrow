@@ -102,7 +102,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [promptsOpen, setPromptsOpen] = useState(false);
   const styles = useStyles();
   const [name, setName] = useState("");
-  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out;
+  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
   useEffect(() => { api.picturesStatus().then((p) => { setPicInfo(p); if (!p.on) setPicsMode("off"); }).catch(() => {}); }, []);
   useEffect(() => {
@@ -283,7 +283,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const stick = useRef(true);
   const [, tick] = useState(0);
   // A chat model that was put away to make room for pictures counts as ready: Burrow swaps it back in.
-  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out;
+  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
 
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
   const refreshCtx = useCallback(() => {

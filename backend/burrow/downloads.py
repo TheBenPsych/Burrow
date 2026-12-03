@@ -235,6 +235,11 @@ class DownloadManager:
                         "id": job["model_id"], "kind": "llm", "repo": job["repo"], "name": job["name"],
                         "files": rel, "size_bytes": size, "file_oids": job["oids"],
                     })
+                    from . import startup  # a first model loads by itself; the recommended helper is switched on
+                    try:
+                        startup.after_download(job["model_id"], bool(job.get("team_helper")))
+                    except Exception:  # noqa: BLE001 - only a convenience
+                        pass
                 else:
                     size = settle_image(job)
                 job["downloaded"] = job["total"] = size

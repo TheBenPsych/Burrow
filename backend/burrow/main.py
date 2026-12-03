@@ -172,6 +172,7 @@ async def system() -> dict[str, Any]:
                   "ram_mb": warm.rss_mb(comfy.manager.pid()),
                   "jobs_busy": images.manager.busy()},
         **swapper.status(),
+        "chat_autoload": startup.can_auto_load(),  # Send loads your chat model by itself
         "job_switch": jobswitch.switch.status(),
         "training": training.trainer.status(),
         "safety_mb": config.VRAM_SAFETY_MB,
@@ -1277,6 +1278,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     status = llm.manager.status()
     needs_swap = status["state"] != "ready" and swapper.swapped_out is not None
     loading = status["state"] == "loading"  # v0.31.0: sent while the model is still loading: it waits, then goes
+    auto: asyncio.Task[None] | None = None
+    if status["state"] != "ready" and not needs_swap and not loading and startup.can_auto_load():
+        # v0.33.6: nothing loaded yet, but you have a chat model: load it now (same fit checks), then send
+        auto = asyncio.create_task(startup.auto_load(delay=0))
+        loading = True
+        status = {**status, "model_name": (startup.pick()[0] or {}).get("name", "")}
     if status["state"] != "ready" and not needs_swap and not loading:
         raise llm.LoadError("No chat model is loaded yet. Pick one from the model menu at the top of the chat.",
                             code="not_loaded")
@@ -1366,6 +1373,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield _sse({"type": "speaker", "id": speaker["id"], "name": speaker["name"], "avatar": speaker["avatar"]})
             if loading:
                 yield step("load", f"Waiting for {status['model_name'] or 'your chat model'} to finish loading")
+                if auto is not None:
+                    await auto
                 status.update(await startup.wait_loaded())
                 if status["state"] != "ready":
                     raise llm.LoadError(status.get("error") or "The chat model didn't finish loading. Pick one from "
