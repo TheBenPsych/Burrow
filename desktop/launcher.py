@@ -267,6 +267,8 @@ def self_test() -> int:
 
 
 def main() -> int:
+    from burrow import host
+    host.hide_console_windows()  # no black windows flashing up for nvidia-smi and friends
     import multiprocessing
     multiprocessing.freeze_support()  # a library starting a helper process must not open a second Burrow
     if "--self-test" in sys.argv:

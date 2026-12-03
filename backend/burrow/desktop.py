@@ -244,9 +244,8 @@ def docker_cli() -> str | None:
 
 
 def _docker(*args: str, timeout: float = 30) -> subprocess.CompletedProcess[str]:
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if host.WINDOWS else 0
     return subprocess.run([docker_cli() or "docker", *args], capture_output=True, text=True, timeout=timeout,
-                          creationflags=flags, check=False)
+                          check=False, **host.no_window())
 
 
 def docker_status() -> dict[str, Any]:

@@ -8,6 +8,8 @@ import threading
 import time
 from typing import Any
 
+from . import host
+
 _cache: tuple[float, dict[str, Any]] | None = None
 _lock = threading.Lock()  # one nvidia-smi at a time
 
@@ -20,7 +22,7 @@ def _query() -> dict[str, Any]:
         out = subprocess.run(
             [exe, "--query-gpu=name,memory.total,memory.used,memory.free,utilization.gpu,temperature.gpu",
              "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=5, check=True,
+            capture_output=True, text=True, timeout=5, check=True, **host.no_window(),
         ).stdout.strip().splitlines()
     except Exception as e:  # noqa: BLE001
         return {"available": False, "reason": f"nvidia-smi failed: {e}"}

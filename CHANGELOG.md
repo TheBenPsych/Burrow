@@ -3,6 +3,14 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.2] – 2026-12-03 · Desktop app: no more flashing windows
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Bug fixes
+- The desktop app no longer flashes an empty window over and over (it appeared each time Burrow checked the
+  graphics card).
+
 ## [0.33.1] – 2026-12-03 · Desktop app first-start fix
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
