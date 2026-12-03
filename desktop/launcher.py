@@ -263,7 +263,13 @@ def main() -> int:
     import multiprocessing
     multiprocessing.freeze_support()  # a library starting a helper process must not open a second Burrow
     if "--self-test" in sys.argv:
-        return self_test()
+        try:
+            return self_test()
+        except BaseException:  # noqa: BLE001 - report it, the build reads the file
+            import traceback
+            if os.environ.get("BURROW_SELFTEST_OUT"):
+                Path(os.environ["BURROW_SELFTEST_OUT"] + ".crash.txt").write_text(traceback.format_exc())
+            return 2
     lock = single_instance()
     if lock is None:
         message("Burrow is already open. Look for it in your taskbar.")
@@ -285,4 +291,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    # Leave straight away: some graphics and AI libraries can hang while Python tidies up at exit, which would leave
+    # an invisible Burrow behind (and block the next start). Everything that matters was stopped and saved already.
+    sys.stdout.flush()
+    os._exit(code)
