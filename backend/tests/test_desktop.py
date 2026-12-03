@@ -154,3 +154,17 @@ def test_pending_import_is_swapped_in(home, tmp_path, monkeypatch):
     assert (data / "burrow.db").read_text() == "from docker"
     assert any(p.name.startswith("data-before-import-") for p in tmp_path.iterdir())
     assert not (home / "pending-import.json").exists() and not desktop.finish_pending_import()
+
+
+def test_unpack_7z_shows_progress(tmp_path):
+    py7zr = pytest.importorskip("py7zr")
+    from burrow import desktop
+    src = tmp_path / "src" / "ComfyUI_windows_portable" / "python_embeded"
+    src.mkdir(parents=True)
+    (src / "python.exe").write_bytes(b"z" * 100_000)
+    arc = tmp_path / "engine.7z"
+    with py7zr.SevenZipFile(arc, "w") as z:
+        z.writeall(tmp_path / "src" / "ComfyUI_windows_portable", "ComfyUI_windows_portable")
+    job = {"step": ""}
+    desktop.unpack(arc, tmp_path / "out", job)
+    assert (tmp_path / "out" / "ComfyUI_windows_portable" / "python_embeded" / "python.exe").stat().st_size == 100_000

@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -183,7 +184,27 @@ def _flatten(root: Path, marker: str) -> None:
         return
 
 
-def unpack(archive: Path, dest: Path) -> None:
+def _folder_mb(folder: Path) -> int:
+    total = 0
+    for root, _dirs, files in os.walk(folder):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total // 2 ** 20
+
+
+def _windows_tar() -> str | None:
+    """Windows' own tar (built in since Windows 10): unpacks .7z far faster than Python can."""
+    if not host.WINDOWS:
+        return None
+    tar = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
+    return str(tar) if tar.exists() else None
+
+
+def unpack(archive: Path, dest: Path, job: dict[str, Any] | None = None) -> None:
+    """Unpack a .zip or .7z into dest, refusing any file that points outside it. With `job`, shows how far it got."""
     dest.mkdir(parents=True, exist_ok=True)
     if archive.suffix.lower() == ".zip":
         with zipfile.ZipFile(archive) as z:
@@ -199,7 +220,29 @@ def unpack(archive: Path, dest: Path) -> None:
             target = (dest / name).resolve()
             if not target.is_relative_to(dest.resolve()):
                 raise RuntimeError("That download had a file pointing outside its folder, so Burrow stopped.")
-        z.extractall(dest)
+        total_mb = max(1, int(z.archiveinfo().uncompressed // 2 ** 20))
+    stop = threading.Event()
+
+    def progress() -> None:  # the unpacked size so far, every 2 seconds
+        while not stop.wait(2):
+            if job is not None:
+                done = min(_folder_mb(dest), total_mb)
+                job["step"] = f"Unpacking… {done / 1024:.1f} of {total_mb / 1024:.1f} GB"
+    watcher = threading.Thread(target=progress, daemon=True)
+    watcher.start()
+    try:
+        tar = _windows_tar()
+        if tar:
+            got = subprocess.run([tar, "-xf", str(archive), "-C", str(dest)], capture_output=True, check=False,
+                                 **host.no_window())
+            if got.returncode == 0:
+                return
+            shutil.rmtree(dest, ignore_errors=True)  # Windows' tar couldn't: do it the slow way instead
+            dest.mkdir(parents=True, exist_ok=True)
+        with py7zr.SevenZipFile(archive, "r") as z:
+            z.extractall(dest)
+    finally:
+        stop.set()
 
 
 async def install_engine(name: str) -> None:
@@ -221,7 +264,7 @@ async def install_engine(name: str) -> None:
         else:
             tmp = config.ENGINES_DIR / ".unpack-pictures"
             shutil.rmtree(tmp, ignore_errors=True)
-            await asyncio.to_thread(unpack, cache / items[0]["name"], tmp)
+            await asyncio.to_thread(unpack, cache / items[0]["name"], tmp, job)
             inner = next((p.parent for p in tmp.rglob("python_embeded")), None)
             if inner is None:
                 raise RuntimeError("The picture engine download didn't look as expected (no python_embeded folder).")

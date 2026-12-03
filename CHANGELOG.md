@@ -3,6 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.3] – 2026-12-03 · Desktop app: faster engine setup
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Changes
+- First-start setup shows how far "Unpacking" has got (for example "2.1 of 6.0 GB"), so it never looks stuck.
+
+### Performance fixes
+- The picture engine unpacks several times faster in the desktop app, using Windows' own unpacker.
+
 ## [0.33.2] – 2026-12-03 · Desktop app: no more flashing windows
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
