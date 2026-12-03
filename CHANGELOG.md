@@ -14,6 +14,10 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 ### Changes
 - The desktop app's update window uses its own wording, and only offers a version once its installer is ready.
 
+### Bug fixes
+- The desktop app's chat model loads again after 0.33.7 (the RAM-saving switch had a new name in the bundled
+  engine). Burrow now asks the engine which name it uses, and leaves the switch out if it knows neither.
+
 ## [0.33.7] – 2026-12-03 · More free RAM in the desktop app
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

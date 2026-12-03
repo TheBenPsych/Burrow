@@ -77,7 +77,7 @@ def installer_script(pid: int, setup: Path, app: Path) -> str:
 
 async def apply() -> dict[str, Any]:
     if not (host.WINDOWS and getattr(sys, "frozen", False)):
-        raise RuntimeError("Only the installed desktop app can update itself this way.")
+        raise RuntimeError("Only the installed desktop app can update itself this way. Get the newest installer from GitHub instead.")
     rel = await latest_release()
     if not rel:
         raise RuntimeError("Couldn't find the newest Burrow installer on GitHub. Try again in a few minutes.")
