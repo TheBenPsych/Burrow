@@ -20,6 +20,38 @@ import httpx
 from . import config, db, fit, gguf, gpu, hold, host
 
 
+_help_cache: dict[str, str] = {}
+
+
+def _engine_help() -> str:
+    """The chat engine's --help text, read once per engine file (newer builds renamed some switches)."""
+    import subprocess
+    exe = str(config.LLAMA_SERVER_BIN)
+    try:
+        key = f"{exe}|{os.path.getmtime(exe)}"
+    except OSError:
+        return ""
+    if key not in _help_cache:
+        try:
+            out = subprocess.run([exe, "--help"], capture_output=True, text=True, timeout=30,
+                                 errors="replace", **host.no_window())
+            _help_cache[key] = (out.stdout or "") + (out.stderr or "")
+        except Exception:  # noqa: BLE001 - no help text means "add nothing extra"
+            _help_cache[key] = ""
+    return _help_cache[key]
+
+
+def no_mmap_args(help_text: str | None = None) -> list[str]:
+    """Switches that read the model into memory once instead of mapping the file. Older engines call it
+    --no-mmap, newer ones --load-mode none. If the engine knows neither, add nothing: loading must still work."""
+    text = _engine_help() if help_text is None else help_text
+    if "--load-mode" in text:
+        return ["--load-mode", "none"]
+    if "--no-mmap" in text:
+        return ["--no-mmap"]
+    return []
+
+
 class LoadError(RuntimeError):
     def __init__(self, message: str, *, code: str = "load_failed", details: dict[str, Any] | None = None):
         super().__init__(message)
@@ -232,7 +264,7 @@ class LlamaManager:
             if host.WINDOWS:
                 # Windows counts a mapped model file as used RAM for as long as the engine runs (Linux doesn't), so the
                 # 19 GB model on the graphics card left ~2 GB free. Read it in once instead: RAM is freed after loading.
-                args += ["--no-mmap"]
+                args += await asyncio.to_thread(no_mmap_args)
             if kv_cache != "f16":  # a quantized V cache needs flash attention
                 args += ["-ctk", kv_cache, "-ctv", kv_cache, "-fa", "on"]
             # Pictures and the speed-up don't mix in every engine build, so a model that reads pictures runs without it.

@@ -94,23 +94,34 @@ export function UpdateDialog({ info, onClose, onStarted }: { info: UpdateInfo; o
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const running = useRunning();
+  const [closing, setClosing] = useState(false);
   const go = async () => {
     setBusy(true); setErr("");
-    try { await api.applyUpdate(running.length > 0); onStarted(); } catch (e) { setErr((e as Error).message); setBusy(false); }
+    try {
+      await api.applyUpdate(running.length > 0);
+      if (info.desktop) setClosing(true); else onStarted();  // the desktop app closes, installs and opens again
+    } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (
     <Modal title={`Update to Burrow ${info.latest}`} onClose={onClose}>
       <div className="stack">
         <div className="muted">You have version {info.current}. Here's what's new:</div>
-        {info.minutes && <div className="hint">The update takes about {info.minutes[0]} to {info.minutes[1]} minutes.
+        {info.desktop ? <div className="hint">Burrow downloads the new version, closes, installs it and opens again by
+          itself. It takes about a minute. Your chats, pictures and models are kept.</div>
+          : info.minutes && <div className="hint">The update takes about {info.minutes[0]} to {info.minutes[1]} minutes.
           You'll see each step and a live log while it runs.</div>}
         <div className="card" style={{ maxHeight: 300, overflowY: "auto" }}>
           {info.notes.length ? info.notes.map((n) => (
             <div key={n.version} style={{ marginBottom: 12 }}><strong>{n.version}</strong><Markdown text={n.notes} /></div>
           )) : <span className="faint">Small fixes and improvements.</span>}
         </div>
-        {!info.can_update && <div className="notice warn">This copy of Burrow can't update itself yet. Download the newest
-          version from GitHub and double-click <b>Start Burrow</b> once. After that, this button does everything.</div>}
+        {!info.can_update && (info.desktop
+          ? <div className="notice warn">This copy can't update itself. Download the newest Burrow-Setup.exe from
+            github.com/TheBenPsych/Burrow/releases and run it.</div>
+          : <div className="notice warn">This copy of Burrow can't update itself yet. Download the newest
+          version from GitHub and double-click <b>Start Burrow</b> once. After that, this button does everything.</div>)}
+        {closing && <div className="notice">Got the new version. Burrow is closing to install it and opens again by itself in
+          about a minute.</div>}
         <StillRunning reasons={running} doing="Updating restarts Burrow" />
         {err && <ErrorNote>{err}</ErrorNote>}
         <div className="row" style={{ justifyContent: "flex-end" }}>
