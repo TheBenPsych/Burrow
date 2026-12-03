@@ -13,6 +13,7 @@ export type Activity = { text: string; kind: "swap" | "image"; since: number } |
 export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatus; safety_mb: number;
   disk: { free: number; total: number }; image: ImageEngine; activity: Activity;
   chat_swapped_out: { model_id: string; ctx: number } | null; last_swap: LastSwap | null;
+  chat_autoload?: boolean;  // v0.33.6: nothing loaded, but Send loads your chat model by itself
   ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
   warm: { enabled: boolean; image_parked: boolean; image_engine_kept?: boolean; note: string;
     preload: { busy: boolean; file: string; last: { reason: string; state: string; size_mb: number; read_mb?: number; seconds?: number } | null } };

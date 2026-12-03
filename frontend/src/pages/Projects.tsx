@@ -134,7 +134,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const [notice, setNotice] = useState("");
   const [exporting, setExporting] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out;
+  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
 
   const load = () => api.project(id).then((x) => { setP(x); setInstr(x.instructions); setInstrSaved(true); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); api.characters().then(setChars).catch(() => {}); api.settings().then((s) => setDefaultCtx(s.default_ctx)).catch(() => {}); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps

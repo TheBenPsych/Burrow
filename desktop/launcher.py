@@ -270,9 +270,10 @@ def self_test() -> int:
         note(error=f"self-test took longer than {limit // 60} minutes")
         os._exit(3)
     threading.Thread(target=give_up, daemon=True).start()
-    if report:  # if anything hangs, write where every thread is, once a minute (works even when Python is stuck)
+    if report:  # if it hangs, write where every thread is shortly before giving up (works even when Python is stuck).
+        # Only then: dumping while threads are busy (unpacking) can itself bring the program down.
         import faulthandler
-        faulthandler.dump_traceback_later(60, repeat=True, file=open(report + ".stacks.txt", "w"))  # noqa: SIM115
+        faulthandler.dump_traceback_later(limit - 30, repeat=False, file=open(report + ".stacks.txt", "w"))  # noqa: SIM115
     if os.name == "nt":  # a missing library becomes an error message here instead of a hidden Windows dialog
         import ctypes
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002 | 0x8000)

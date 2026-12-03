@@ -20,7 +20,7 @@ import secrets
 import socket
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
 
@@ -163,6 +163,8 @@ async def search(query: str, n: int = 6) -> list[dict[str, str]]:
     query = (query or "").strip()[:300]
     if not query:
         raise WebError("Empty search.")
+    if not search_url and not sandbox.docker_ok():  # the desktop app (no Docker): ask DuckDuckGo directly
+        return await _duckduckgo(query, n)
     url = await box.ensure()
     try:
         async with httpx.AsyncClient(timeout=20) as c:
@@ -180,6 +182,50 @@ async def search(query: str, n: int = 6) -> list[dict[str, str]]:
         if len(out) >= n:
             break
     return out
+
+
+DDG_URL = "https://html.duckduckgo.com/html/"
+_DDG_LINK = re.compile(r'<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.S)
+_DDG_SNIP = re.compile(r'<a[^>]*class="result__snippet"[^>]*>(.*?)</a>', re.S)
+
+
+def _plain(fragment: str) -> str:
+    return " ".join(htmllib.unescape(re.sub(r"<[^>]+>", "", fragment)).split())
+
+
+def parse_duckduckgo(page: str, n: int) -> list[dict[str, str]]:
+    links = _DDG_LINK.findall(page)
+    snips = _DDG_SNIP.findall(page)
+    out: list[dict[str, str]] = []
+    for i, (href, title) in enumerate(links):
+        href = htmllib.unescape(href)
+        if "uddg=" in href:  # DuckDuckGo's own redirect: the real address is inside
+            href = (parse_qs(urlparse(href).query).get("uddg") or [""])[0]
+        if href.startswith("//"):
+            href = "https:" + href
+        if not href.startswith(("http://", "https://")) or "duckduckgo.com/y.js" in href or \
+                any(o["url"] == href for o in out):
+            continue  # ads and repeats
+        out.append({"title": _plain(title)[:200] or href, "url": href,
+                    "snippet": _plain(snips[i])[:400] if i < len(snips) else ""})
+        if len(out) >= n:
+            break
+    return out
+
+
+async def _duckduckgo(query: str, n: int) -> list[dict[str, str]]:
+    """v0.33.6: web search without Docker. Only the search words go to DuckDuckGo (no cookies, no account), the same
+    as the private search box sends on to its search sites. The full private search box comes to the desktop app
+    in v0.34."""
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                                     headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}) as c:
+            r = await c.post(DDG_URL, data={"q": query, "kl": "us-en"})
+    except (httpx.HTTPError, OSError) as e:
+        raise WebError(f"Web search didn't answer ({e.__class__.__name__}). Check your internet connection.") from e
+    if r.status_code != 200:
+        raise WebError(f"Web search said {r.status_code}. Try again in a minute.")
+    return parse_duckduckgo(r.text, n)
 
 
 # ---------- reading a page ----------

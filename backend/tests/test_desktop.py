@@ -183,3 +183,15 @@ def test_unpack_reports_every_way_it_tried(tmp_path):
     bad.write_bytes(b"not an archive")
     with pytest.raises(RuntimeError, match="Couldn't unpack broken.7z"):
         desktop.unpack(bad, tmp_path / "out", {"step": ""})
+
+
+def test_remove_tree_handles_read_only_files(tmp_path):
+    import os
+    import stat
+    from burrow import desktop
+    f = tmp_path / "eng" / ".git" / "objects" / "pack.idx"
+    f.parent.mkdir(parents=True)
+    f.write_text("x")
+    os.chmod(f, stat.S_IREAD)
+    desktop.remove_tree(tmp_path / "eng")
+    assert not (tmp_path / "eng").exists()

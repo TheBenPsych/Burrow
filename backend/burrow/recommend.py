@@ -361,6 +361,33 @@ def _helpers_for(m: dict[str, Any]) -> list[str]:
     return [h for h in fam["helpers"] if not images.find_helper(h)]
 
 
+# The small helper that comes with every recommended chat setup (Model teamwork): runs on the processor, never the
+# graphics card, and does chat titles, web search wording and research planning.
+HELPER = {"repo": "unsloth/Qwen3-1.7B-GGUF", "quants": ["Q4_K_M", "Q4_K_S", "Q5_K_M"], "name": "Qwen3 1.7B"}
+
+
+async def start_helper() -> dict[str, Any] | None:
+    """Download the small helper too, unless you already have one picked or downloading."""
+    if helper.picked_id():
+        return None
+    if any(j.get("team_helper") and j["state"] in ("queued", "downloading", "paused")
+           for j in downloads.manager.jobs.values()):
+        return None
+    have = next((m for m in db.list_models("llm") if m.get("repo") == HELPER["repo"]), None)
+    if have:
+        db.set_setting("helper_model", have["id"])
+        return {"slot": "helper", "name": HELPER["name"], "state": "installed", "model": have["id"]}
+    info = await hf.repo_files(HELPER["repo"], 4096)
+    for q in HELPER["quants"]:
+        grp = next((g for g in info["files"] if g["quant"].upper() == q), None)
+        if grp:
+            job = downloads.manager.start(HELPER["repo"], grp["key"], grp["files"], grp["size_bytes"], grp["oids"],
+                                          grp["quant"])
+            job["team_helper"] = True
+            return {"slot": "helper", "name": HELPER["name"], "state": "started", "job_id": job["id"]}
+    return None
+
+
 async def install(sid: str, apply_settings: bool = True) -> dict[str, Any]:
     s = find_setup(sid)
     if not s:
@@ -392,6 +419,13 @@ async def install(sid: str, apply_settings: bool = True) -> dict[str, Any]:
         except RecError as e:
             results.append({"slot": p["slot"], "name": name, "state": "error", "error": str(e)})
     ok = any(r["state"] in ("started", "installed") for r in results)
+    if ok and any(data["models"].get(p["model"], {}).get("role") == "chat" for p in s.get("picks", [])):
+        try:  # a chat setup comes with its small helper, as one package
+            got = await start_helper()
+            if got:
+                results.append(got)
+        except Exception:  # noqa: BLE001 - the chat model still works without it
+            pass
     if ok:
         applied = dict(db.get_setting("applied_setups", {}) or {})
         applied[s["project"]] = {"id": sid, "picks": _pick_keys(s), "revision": data["revision"],

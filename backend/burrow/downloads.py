@@ -8,6 +8,7 @@ import errno
 import json
 import re
 import shutil
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,14 @@ import httpx
 from . import civitai, config, db, hf, safetensors_info
 
 CHUNK = 1024 * 1024
+_write_lock = threading.Lock()
+
+
+def _write_at(f: Any, pos: int, data: bytes) -> None:
+    """One piece of a split download, at its place in the file (pieces arrive from several connections at once)."""
+    with _write_lock:
+        f.seek(pos)
+        f.write(data)
 CONNECTIONS = 8                  # pieces downloaded at the same time
 SEGMENT = 64 * 1024 * 1024       # size of each piece
 PARALLEL_MIN = 32 * 1024 * 1024  # small files just download in one go
@@ -226,6 +235,11 @@ class DownloadManager:
                         "id": job["model_id"], "kind": "llm", "repo": job["repo"], "name": job["name"],
                         "files": rel, "size_bytes": size, "file_oids": job["oids"],
                     })
+                    from . import startup  # a first model loads by itself; the recommended helper is switched on
+                    try:
+                        startup.after_download(job["model_id"], bool(job.get("team_helper")))
+                    except Exception:  # noqa: BLE001 - only a convenience
+                        pass
                 else:
                     size = settle_image(job)
                 job["downloaded"] = job["total"] = size
@@ -342,9 +356,10 @@ class DownloadManager:
                                 if r.status_code != 206:
                                     raise _status_error(r.status_code) if r.status_code != 200 else hf.HubError(
                                         "The server stopped allowing downloads in pieces. Press Try again.")
-                                f.seek(s)
                                 async for chunk in r.aiter_bytes(CHUNK):
-                                    f.write(chunk)
+                                    # written from a helper thread, so a fast download never holds up the rest of
+                                    # Burrow (pages stayed slow to open while a model downloaded in the desktop app)
+                                    await asyncio.to_thread(_write_at, f, s + progress[i], chunk)
                                     progress[i] += len(chunk)
                                     got = sum(progress.values())
                                     job["downloaded"] = base + got
@@ -398,7 +413,7 @@ class DownloadManager:
                     t0, b0 = time.monotonic(), have
                     with open(part, mode) as f:
                         async for chunk in r.aiter_bytes(CHUNK):
-                            f.write(chunk)
+                            await asyncio.to_thread(f.write, chunk)  # off the main loop (see _write_at)
                             have += len(chunk)
                             job["downloaded"] = base + have
                             dt = time.monotonic() - t0

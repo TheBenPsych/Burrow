@@ -38,10 +38,43 @@ def pick() -> tuple[dict[str, Any] | None, int, int | None]:
     want = helper.wanted_model(False) or last.get("model_id") or ""
     model = db.get_model(want) if want else None
     if not model or model.get("kind") != "llm" or not (config.LLM_DIR / model["files"][0]).exists():
-        return None, 0, None
+        model = first_chat_model()  # never loaded one yet (a new install): the biggest chat model you have
+        if not model:
+            return None, 0, None
     same = last.get("model_id") == model["id"]
     ctx = int((last.get("ctx") if same else None) or db.get_setting("default_ctx", 8192) or 8192)
     return model, ctx, last.get("gpu_layers") if same else None
+
+
+def first_chat_model() -> dict[str, Any] | None:
+    """The chat model to use when none was picked yet: the biggest one installed, never the small helper."""
+    skip = helper.picked_id()
+    got = [m for m in db.list_models("llm") if m["id"] != skip and m.get("files")
+           and (config.LLM_DIR / m["files"][0]).exists()]
+    return max(got, key=lambda m: int(m.get("size_bytes") or 0), default=None)
+
+
+def can_auto_load() -> bool:
+    """Nothing is loaded, but there's a chat model Burrow can load by itself (at start-up, or when you press Send)."""
+    try:
+        return (enabled() and llm.manager.status()["state"] not in ("loading", "ready")
+                and Path(config.LLAMA_SERVER_BIN).exists() and pick()[0] is not None)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def after_download(model_id: str, team_helper: bool = False) -> None:
+    """A chat model just finished downloading. The recommended small helper is switched on in Model teamwork; a
+    first chat model is loaded straight away (through the usual fit checks), like it would be at start-up."""
+    if team_helper:
+        if not helper.picked_id():
+            db.set_setting("helper_model", model_id)
+        return
+    if not enabled() or (db.get_setting("last_model", {}) or {}).get("model_id"):
+        return  # you've loaded a model before: leave your choice alone
+    if llm.manager.status()["state"] in ("loading", "ready"):
+        return
+    asyncio.get_running_loop().create_task(auto_load(delay=0.5))
 
 
 def _set(st: str, name: str = "", note: str = "") -> None:

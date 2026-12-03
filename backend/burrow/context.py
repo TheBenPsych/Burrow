@@ -167,6 +167,18 @@ def strip_name(text: str, name: str) -> str:
     return re.sub(r"^\s*\**\s*" + re.escape(name) + r"\s*(?::\**|\**\s*:)\s*", "", text, count=1)
 
 
+def today_text(conv: dict[str, Any], members: list[Any]) -> str:
+    """Plain chats get today's date (models only know the date their training ended). Character chats and
+    stories don't: their world keeps its own time."""
+    if members or conv.get("character_id") or conv.get("kind") in ("story", "roleplay"):
+        return ""
+    from . import websearch
+    try:
+        return f"Today's date is {websearch.today()}."
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary: str | None = None,
                    recent: list[dict[str, Any]] | None = None, speaker: dict[str, Any] | None = None) -> str:
     members = group_members(conv)
@@ -178,7 +190,7 @@ def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary
         head = (conv.get("system_prompt") or "").strip()
     from . import styles, you  # (here: you.py uses this module)
 
-    parts = [head, you.text_for(conv), project_text(project, scan_text(recent)),
+    parts = [head, today_text(conv, members), you.text_for(conv), project_text(project, scan_text(recent)),
              summary_text(conv.get("summary", "") if summary is None else summary), artifacts.prompt_for(conv),
              pictures.prompt_for(conv, recent), styles.text_for(conv), director_text(conv)]  # the director's note stays last: it weighs most
     return "\n\n".join(p for p in parts if p)
