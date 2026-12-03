@@ -310,3 +310,11 @@ def test_fast_mode_that_crawls_restarts_with_the_memory_saver(client, monkeypatc
     s = wait_state(client, ch["id"], ["done", "error"])
     assert s["state"] == "done" and s["settings"]["fast"] is False
     db.set_setting("train_no_fast", False)
+
+
+def test_missing_trainer_part_is_explained():
+    # v0.33.8: this message used to crash (it read a variable that didn't exist), hiding the real error
+    from burrow import training
+    msg = training._explain(["Traceback", "ModuleNotFoundError: No module named 'xformers'"], 1)
+    assert "missing a part" in msg
+    assert "code 2" in training._explain(["some other problem"], 2)

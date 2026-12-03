@@ -379,17 +379,6 @@ def docker_status() -> dict[str, Any]:
     return {"found": True, "running": r.stdout.strip() == "true"}
 
 
-def _folder_mb(p: Path) -> int:
-    total = 0
-    for base, _dirs, files in os.walk(p):
-        for f in files:
-            try:
-                total += os.path.getsize(os.path.join(base, f))
-            except OSError:
-                pass
-    return total // 2 ** 20
-
-
 async def bring_from_docker() -> None:
     """Copy the Docker version's /data and /models into the desktop folders. /data is staged and swapped in on the
     next start (the chats database is open while the app runs)."""

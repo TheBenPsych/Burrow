@@ -91,3 +91,17 @@ VRAM_SAFETY_MB = int(os.environ.get("BURROW_VRAM_SAFETY_MB", "1536"))
 RAM_FLOOR_MB = int(os.environ.get("BURROW_RAM_FLOOR_MB", "3072"))
 # Preload the model you'll probably want next into spare RAM so swaps come from memory instead of disk.
 PRELOAD = os.environ.get("BURROW_PRELOAD", "1") != "0"
+
+
+# v0.33.8: Python only keeps a weak reference to a task made with asyncio.create_task, so a fire-and-forget job
+# (a better chat title, a voice install, shut down...) could be garbage-collected halfway. background() holds on to
+# each one until it finishes.
+_background: set = set()
+
+
+def background(coro):  # noqa: ANN001 - any coroutine; returns its Task
+    import asyncio
+    task = asyncio.get_running_loop().create_task(coro)
+    _background.add(task)
+    task.add_done_callback(_background.discard)
+    return task

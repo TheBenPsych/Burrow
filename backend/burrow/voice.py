@@ -283,7 +283,7 @@ class InstallIn(BaseModel):
 @router.post("/api/voice/install")
 async def install(body: InstallIn) -> dict[str, Any]:
     if _state[body.part]["state"] != "downloading" and not installed(body.part):
-        asyncio.create_task(_install(body.part))
+        config.background(_install(body.part))
         _state[body.part].update(state="downloading", done=0, error="")
     return status()
 

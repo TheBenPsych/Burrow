@@ -1623,10 +1623,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     yield _sse({"type": "pictures", "items": pics})
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
             if keeper.enabled(conv):  # v0.34: the story keeper catches up quietly every few replies
-                asyncio.create_task(keeper.after_reply(cid, llm.manager.chat_stream))
+                config.background(keeper.after_reply(cid, llm.manager.chat_stream))
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
-                asyncio.create_task(_better_title(cid, *auto_title))
+                config.background(_better_title(cid, *auto_title))
         except llm.LoadError as e:
             save()
             yield _sse({"type": "error", "detail": str(e)})
@@ -2288,7 +2288,7 @@ async def prepare_images(body: PrepareIn) -> dict[str, Any]:
                 await comfy.manager.ensure_started()
             except comfy.ComfyError:
                 pass  # shown on the Images page if it happens again when you make a picture
-        asyncio.create_task(start())
+        config.background(start())
         out["engine"] = "starting"
     return out
 
@@ -2663,7 +2663,7 @@ async def shutdown(force: bool = False) -> dict[str, bool]:
         host.home().mkdir(parents=True, exist_ok=True)
         (host.home() / "quit-now").write_text("1")
         return {"ok": True}
-    asyncio.create_task(updater.shutdown())
+    config.background(updater.shutdown())
     return {"ok": True}
 
 

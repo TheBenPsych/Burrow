@@ -882,7 +882,7 @@ def _explain(tail: list[str], code: int | None) -> str:
     if _oom(tail):
         return ("The graphics card ran out of memory while training. Open Advanced and set Pictures at a time to 1 "
                 "(or Picture size to 768), then try again.")
-    if re.search(r"No module named|ImportError|ModuleNotFoundError", text):
+    if re.search(r"No module named|ImportError|ModuleNotFoundError", "\n".join(tail[-30:])):
         return "The trainer is missing a part. Update Burrow (Settings → Update) and try again."
     last = next((t for t in reversed(tail) if t.strip() and not STEP_RE.search(t)), "")
     return (f"The trainer stopped (code {code}). Last message: {last[-300:]}" if last else

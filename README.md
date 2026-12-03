@@ -5,9 +5,9 @@
 **Your own private AI studio that lives on your PC.** Chat with AI characters, write stories, and make pictures
 and short video clips, all in one simple app. No node graphs, no command lines, no cloud.
 
-> **Status:** Stages 1, 2, 5, 6 and 7 are done (easier Settings and smoother updates in v0.9.0; chat, characters, pictures with LoRAs, the model manager, automatic model
-> swapping, one-click updates, video clips, LoRA training for characters) and Stage 4 has begun: the AI can draw pictures right in the chat. After Stage 7, Stage 8 adds a local coding agent. See
-> [ROADMAP.md](ROADMAP.md).
+> **Status:** All eight stages are done: chat, characters, the model manager, pictures with LoRAs, automatic model
+> swapping, pictures in stories, video clips, LoRA training, settings and updates, and a local coding helper. Burrow now
+> also comes as a Windows desktop app (preview, no Docker needed). What's next is in [ROADMAP.md](ROADMAP.md).
 
 ---
 

@@ -123,7 +123,7 @@ def group_text(speaker: dict[str, Any], members: list[dict[str, Any]]) -> str:
         if (m.get("description") or "").strip():
             line += f": {m['description'].strip()}"
         lines.append(line)
-    return (f"# Group scene\nThis is a scene with several characters. Also present:\n" + "\n".join(lines) +
+    return ("# Group scene\nThis is a scene with several characters. Also present:\n" + "\n".join(lines) +
             f"\n\nWrite ONLY {speaker['name']}'s next reply: their words, actions and thoughts. Never write lines for "
             f"the user or for the other characters, and don't start with your name.")
 
