@@ -75,3 +75,8 @@ def write_safetensors(path: Path, keys: dict, pad: int = 0, metadata: dict | Non
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "wb") as f:
         f.write(struct.pack("<Q", len(raw)) + raw + b"\0" * pad)
+
+
+# v0.32.0: a few tests check the Docker version's own Linux helpers (the updater script, the backup-folder probe, file
+# modes, container caches). The Windows test machine skips just those.
+docker_only = pytest.mark.skipif(os.name == "nt", reason="tests the Docker version's Linux-only helper")

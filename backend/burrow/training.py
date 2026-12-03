@@ -722,7 +722,7 @@ class Trainer:
         self.proc = await asyncio.create_subprocess_exec(
             *cmd, cwd=str(TRAINER_DIR if TRAINER_DIR.exists() else run), stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(),
-            env={**os.environ, "PYTHONUNBUFFERED": "1", "TQDM_MININTERVAL": "1"})
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "TQDM_MININTERVAL": "1", "PYTHONIOENCODING": "utf-8"})
         watch = asyncio.create_task(self._watch(s))
         tail: list[str] = []
         try:

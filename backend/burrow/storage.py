@@ -17,7 +17,7 @@ TEST_MB = 256
 
 
 def _mounts() -> list[tuple[str, str]]:
-    if host.WINDOWS:  # drives like C:\ (NTFS) instead of Linux mount points
+    if host.WINDOWS and "BURROW_MOUNTS" not in os.environ:  # drives like C:\ (NTFS) instead of Linux mount points
         return [(mnt, typ.lower()) for _dev, mnt, typ in host.disks()]
     out = []
     try:
@@ -36,7 +36,7 @@ def fs_type(path: Path) -> str:
     p = str(path.resolve())
     best, kind = "", ""
     for mnt, typ in _mounts():
-        if host.WINDOWS:
+        if host.WINDOWS and "BURROW_MOUNTS" not in os.environ:
             hit = p.lower().startswith(mnt.lower())
         else:
             hit = p == mnt or p.startswith(mnt.rstrip("/") + "/") or mnt == "/"

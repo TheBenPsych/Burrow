@@ -1636,7 +1636,7 @@ def scan_local_models() -> int:
     files = sorted(p for p in config.LLM_DIR.rglob("*.gguf") if "mmproj" not in p.name.lower())
     groups: dict[str, list[Path]] = {}
     for p in files:
-        rel = str(p.relative_to(config.LLM_DIR))
+        rel = p.relative_to(config.LLM_DIR).as_posix()
         if rel in known:
             continue
         m = hf.SPLIT_RE.match(rel)
@@ -1645,7 +1645,7 @@ def scan_local_models() -> int:
         m = hf.SPLIT_RE.match(paths[0].name)
         if m and len(paths) != int(m.group("total")):
             continue  # a split model whose other parts are still downloading (or missing): not usable yet
-        rels = [str(p.relative_to(config.LLM_DIR)) for p in sorted(paths)]
+        rels = [p.relative_to(config.LLM_DIR).as_posix() for p in sorted(paths)]
         first = rels[0]
         parts = first.split("/")
         in_repo_dir = len(parts) > 1 and "__" in parts[0]

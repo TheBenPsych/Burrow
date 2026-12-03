@@ -84,7 +84,8 @@ def spawn_kwargs() -> dict[str, Any]:
 def signal_tree(pid: int, hard: bool = False) -> None:
     """Ask a process and everything it started to stop (hard = right now)."""
     if WINDOWS:
-        args = ["taskkill", "/PID", str(pid), "/T"] + (["/F"] if hard else [])
+        # Engines run without a window, so Windows has no polite "please close" for them: end the whole tree.
+        args = ["taskkill", "/PID", str(pid), "/T", "/F"]
         subprocess.run(args, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x8000000),
                        check=False)
         return

@@ -28,7 +28,7 @@ PARTIAL_MIN_MB = 2048
 
 def ram() -> dict[str, int]:
     """RAM of the Docker/WSL machine Burrow runs in (MB). Zeros if it can't be read."""
-    if host.WINDOWS:  # the desktop app: Windows itself, all of the PC's RAM
+    if host.WINDOWS and "BURROW_MEMINFO" not in os.environ:  # the desktop app: Windows itself, all of the PC's RAM
         got = host.meminfo_mb()
         return {"total_mb": got[0], "available_mb": got[1]} if got else {"total_mb": 0, "available_mb": 0}
     vals: dict[str, int] = {}

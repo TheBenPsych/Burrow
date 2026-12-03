@@ -5,6 +5,8 @@ import ssl
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import docker_only
+
 
 @pytest.fixture(scope="module")
 def client(_env):
@@ -22,6 +24,7 @@ def test_home_addresses_only():
         assert tls.home_address(bad) is None
 
 
+@docker_only
 def test_certificate_is_limited_to_home_addresses(client):
     from cryptography import x509
     from burrow import tls
