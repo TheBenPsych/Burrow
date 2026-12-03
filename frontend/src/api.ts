@@ -233,6 +233,9 @@ export function noteError(msg: string, where = "") {
   if (recentErrors.length > 15) recentErrors.shift();
 }
 
+export type KeeperPerson = { name: string; wearing?: string; condition?: string; feelings?: string };
+export type KeeperSheet = { on: boolean | null; enabled: boolean; story: boolean; people: KeeperPerson[]; events: string[]; upto: string; updated_at: number };
+
 export async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   let r: Response;
   try {
@@ -395,6 +398,9 @@ export const api = {
   suggestFacts: (cid: string) => req<{ facts: string[]; upto: string; new_messages: number }>("POST", `/api/conversations/${cid}/facts`),
   saveFacts: (cid: string, facts: string[], upto: string) => req<{ note: ProjectNote | null }>("POST", `/api/conversations/${cid}/facts/save`, { facts, upto }),
   stats: (cid: string) => req<{ words_story: number; words_total: number }>("GET", `/api/conversations/${cid}/stats`),
+  keeper: (cid: string) => req<KeeperSheet>("GET", `/api/conversations/${cid}/keeper`),
+  saveKeeper: (cid: string, body: Partial<Pick<KeeperSheet, "on" | "people" | "events">>) => req<KeeperSheet>("PUT", `/api/conversations/${cid}/keeper`, body),
+  updateKeeper: (cid: string) => req<KeeperSheet>("POST", `/api/conversations/${cid}/keeper/update`),
   editMessage: (cid: string, mid: string, content: string) =>
     req<{ messages: Message[] }>("PATCH", `/api/conversations/${cid}/messages/${mid}`, { content }),
 
@@ -680,7 +686,7 @@ export const fmtAgo = (t: number) => {
   if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
   return new Date(t * 1000).toLocaleDateString();
 };
-export const exportUrl = (kind: "conversations" | "projects", id: string, format: "md" | "txt" | "html", mode: "story" | "chat") =>
+export const exportUrl = (kind: "conversations" | "projects", id: string, format: "md" | "txt" | "html" | "epub", mode: "story" | "chat") =>
   `/api/${kind}/${id}/export?format=${format}&mode=${mode}`;
 
 /** A project from a .zip (sent as the raw request body). */

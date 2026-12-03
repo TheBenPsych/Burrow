@@ -188,11 +188,11 @@ def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary
         head = "\n\n".join(x for x in [(speaker.get("system_prompt") or "").strip(), group_text(speaker, members)] if x)
     else:
         head = (conv.get("system_prompt") or "").strip()
-    from . import styles, you  # (here: you.py uses this module)
+    from . import keeper, styles, you  # (here: you.py uses this module)
 
     parts = [head, today_text(conv, members), you.text_for(conv), project_text(project, scan_text(recent)),
              summary_text(conv.get("summary", "") if summary is None else summary), artifacts.prompt_for(conv),
-             pictures.prompt_for(conv, recent), styles.text_for(conv), director_text(conv)]  # the director's note stays last: it weighs most
+             pictures.prompt_for(conv, recent), keeper.text_for(conv), styles.text_for(conv), director_text(conv)]  # the director's note stays last: it weighs most
     return "\n\n".join(p for p in parts if p)
 
 
