@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.37.0] – 2026-12-03 · Story map and world map
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- **Story map**: click a chat's name → **Story map**. It has four tabs:
+  - **Paths** shows every way the story went. Each Retry or changed message keeps the old way, and you can open any
+    of them again, even one that split off inside another.
+  - **Timeline** lists what happened, in order. Click a line to jump to that part of the story.
+  - **People** draws who likes, loves, dislikes or hates whom.
+  - **World map**: Burrow finds the story's places, plans where each one sits and draws a map of the world with your
+    picture model. The places are pinned on top with readable names. Click a pin to see what happened there, or drag
+    it to move it.
+- Reading the story uses the small helper model when you have one, and only reads what's new since last time.
+
 ## [0.36.1] – 2026-12-03 · Check-up: safer swaps, steadier story pictures
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

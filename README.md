@@ -35,6 +35,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🗂️ **Story keeper**: in story chats Burrow keeps a sheet of what everyone is wearing, how they are and how they
   feel, plus what has happened, and updates it by itself every couple of replies so long stories don't forget details.
   Click the chat's name → **Story keeper** to see or fix it.
+- 🗺️ **Story map**: click the chat's name → **Story map** to see every way your story went (each Retry keeps the old
+  way, and you can go back to any of them), a timeline of what happened, a web of who likes or dislikes whom, and a
+  drawn **map of the story's world** with its places pinned on it.
 - 🎭 **Characters**: save a personality once (who they are, how they talk, how they say hello) and start chats with them.
   Write one from a single sentence ("a grumpy elf blacksmith"), make one from a picture (Burrow reads their look
   from it), or import character cards from SillyTavern and Chub.

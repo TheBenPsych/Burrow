@@ -11,6 +11,7 @@ import { ChatLooks } from "../components/ChatLooks";
 import { StoryKeeperDialog } from "../components/StoryKeeper";
 import { AudiobookDialog } from "../components/Audiobook";
 import { ComicDialog } from "../components/ComicPages";
+import { StoryMapDialog } from "../components/StoryMap";
 import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
 import { ChatPicture, ChatPictures, PENDING } from "../pictures";
 import { TutorialModal, seen } from "../tutorials";
@@ -270,6 +271,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [chapterBusy, setChapterBusy] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
   const [keeperOpen, setKeeperOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [comicOpen, setComicOpen] = useState(false);
   const [rememberOpen, setRememberOpen] = useState(false);
@@ -699,6 +701,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
                     <MenuItem icon={<IconUsers />} onClick={() => { close(); setKeeperOpen(true); }} hint="What everyone is wearing, how they are, and what has happened">Story keeper</MenuItem>}
+                  <MenuItem icon={<IconGlobe />} onClick={() => { close(); setMapOpen(true); }} hint="Paths, timeline, who feels what, and a map of the world">Story map</MenuItem>
                   {conv.project_id && <>
                     <MenuLine />
                     <MenuItem icon={<IconBook />} disabled={chapterBusy || streaming} onClick={() => { close(); nextChapter(); }}
@@ -719,6 +722,17 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       {rememberOpen && <RememberDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => { setRememberOpen(false); refreshCtx(); }} />}
       {audioOpen && <AudiobookDialog kind="conversations" id={conv.id} onClose={() => setAudioOpen(false)} />}
       {comicOpen && <ComicDialog kind="conversations" id={conv.id} onClose={() => setComicOpen(false)} />}
+      {mapOpen && <StoryMapDialog convId={conv.id} onClose={() => setMapOpen(false)}
+        onChanged={() => { api.conversation(conv.id).then(setConv).catch(() => {}); refreshCtx(); refreshPics(); onConvsChanged(); }}
+        onOpenMessage={(mid) => {
+          setMapOpen(false);
+          setTimeout(() => {
+            const el = document.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(mid)}"]`);
+            if (!el) return;
+            el.scrollIntoView({ block: "center" }); el.classList.add("found");
+            setTimeout(() => el.classList.remove("found"), 2600);
+          }, 60);
+        }} />}
       {keeperOpen && <StoryKeeperDialog convId={conv.id} onClose={() => { setKeeperOpen(false); refreshCtx(); }} />}
       {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
         onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
