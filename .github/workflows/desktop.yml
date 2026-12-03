@@ -35,12 +35,16 @@ jobs:
         run: pyinstaller desktop/burrow.spec --noconfirm --distpath dist --workpath build
       - name: Check that Burrow.exe starts and finds its engines
         shell: pwsh
+        timeout-minutes: 8
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           $env:BURROW_SELFTEST_OUT = "$PWD\selftest.json"
-          $p = Start-Process dist\Burrow\Burrow.exe -ArgumentList "--self-test" -Wait -PassThru
+          $env:BURROW_HOME = "$PWD\selftest-home"
+          $p = Start-Process dist\Burrow\Burrow.exe -ArgumentList "--self-test" -PassThru
+          if (-not $p.WaitForExit(360000)) { Stop-Process -Id $p.Id -Force; Write-Output "self-test hung" }
           if (Test-Path selftest.json) { Get-Content selftest.json } else { Write-Output "no self-test output" }
+          Get-ChildItem -Recurse selftest-home\data\logs -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
           exit $p.ExitCode
       - name: Make the installer
         shell: pwsh

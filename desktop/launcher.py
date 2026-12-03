@@ -20,6 +20,9 @@ import urllib.request
 from pathlib import Path
 
 os.environ.setdefault("BURROW_DESKTOP", "1")
+if sys.stdout is None or sys.stderr is None:  # the windowed app has no console: give the libraries somewhere to write
+    sys.stdout = sys.stdout or open(os.devnull, "w")  # noqa: SIM115
+    sys.stderr = sys.stderr or open(os.devnull, "w")  # noqa: SIM115
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 if not getattr(sys, "frozen", False):  # running from the source folder
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
@@ -187,33 +190,51 @@ def self_test() -> int:
     """For the build: start Burrow without a window, check the main pages answer, find the engine downloads."""
     import asyncio
     import tempfile
-    os.environ["BURROW_HOME"] = tempfile.mkdtemp(prefix="burrow-selftest-")
+    os.environ.setdefault("BURROW_HOME", tempfile.mkdtemp(prefix="burrow-selftest-"))
+    report = os.environ.get("BURROW_SELFTEST_OUT")
+    out: dict[str, object] = {"stage": "starting"}
+
+    def note(**kw: object) -> None:
+        out.update(kw)
+        if report:
+            Path(report).write_text(json.dumps(out, indent=2))
+
+    def give_up() -> None:  # never hang the build
+        time.sleep(300)
+        note(error="self-test took longer than 5 minutes")
+        os._exit(3)
+    threading.Thread(target=give_up, daemon=True).start()
+    note(stage="importing Burrow")
     port = free_port(FIRST_PORT + 100)
     server = Server(port)
+    note(stage="starting the server")
     ok = server.start(120)
-    out: dict[str, object] = {"started": ok}
+    note(started=ok, stage="checking pages")
     try:
         if ok:
             for path in ("/api/health", "/api/desktop", "/api/system", "/"):
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=30) as r:
-                    out[path] = r.status
+                    note(**{path: r.status})
             from burrow import desktop
             if "--offline" not in sys.argv:
                 for name in desktop.ENGINES:
+                    note(stage="finding " + name)
                     items = asyncio.run(desktop.resolve(name))
-                    out["engine:" + name] = [i["name"] for i in items]
+                    note(**{"engine:" + name: [i["name"] for i in items]})
     except Exception as e:  # noqa: BLE001
-        out["error"] = repr(e)
+        note(error=repr(e))
     finally:
+        note(stage="stopping")
         server.stop()
+        note(stage="stopped")
     print(json.dumps(out, indent=2))
-    if os.environ.get("BURROW_SELFTEST_OUT"):  # the windowed app has nowhere to print: the build reads this file
-        Path(os.environ["BURROW_SELFTEST_OUT"]).write_text(json.dumps(out, indent=2))
     good = ok and "error" not in out and all(v == 200 for k, v in out.items() if k.startswith("/"))
     return 0 if good else 1
 
 
 def main() -> int:
+    import multiprocessing
+    multiprocessing.freeze_support()  # a library starting a helper process must not open a second Burrow
     if "--self-test" in sys.argv:
         return self_test()
     lock = single_instance()
