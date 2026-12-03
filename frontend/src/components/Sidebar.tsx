@@ -137,7 +137,9 @@ function GpuMini({ sys }: { sys: SystemInfo | null }) {
   const pct = Math.min(100, (used / total) * 100);
   return <>
     <span className="gm-ring" style={{ ["--p" as string]: `${pct}%` }} aria-hidden />
-    <span className="gm-txt lbl">{loaded ? <><i className="dot on" />{loaded}</> : <span className="faint-ok">Nothing loaded</span>}</span>
+    <span className="gm-txt lbl">{loaded ? <><i className="dot on" />{loaded}</>
+      : sys.llm.state === "loading" ? <span className="faint-ok">Loading {sys.llm.model_name}…</span>
+      : <span className="faint-ok">Nothing loaded</span>}</span>
     <span className="gm-num lbl">{what} {fmtGB(used).replace(" GB", "")}/{fmtGB(total)}</span>
   </>;
 }

@@ -1,4 +1,5 @@
 import { MouseEvent, useEffect, useMemo, useState } from "react";
+import { ReadyNote } from "../components/ReadyNote";
 import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
 import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
@@ -133,7 +134,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const [notice, setNotice] = useState("");
   const [exporting, setExporting] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
+  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out;
 
   const load = () => api.project(id).then((x) => { setP(x); setInstr(x.instructions); setInstrSaved(true); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); api.characters().then(setChars).catch(() => {}); api.settings().then((s) => setDefaultCtx(s.default_ctx)).catch(() => {}); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -223,6 +224,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
             <Composer value={text} onChange={setText} onSend={start}
               right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
               placeholder={ready ? `Start a new chat in ${p.name}…` : "Pick a chat model to start (next to Send)"} />
+            <ReadyNote sys={sys} />
             {err && <ErrorNote style={{ marginTop: 12 }}>{err}</ErrorNote>}
             <div style={{ marginTop: 14 }}><FirstTime id="projects" /></div>
             <div className="calm-sub" style={{ marginTop: 26 }}><span>Chats in this project</span><span className="faint">Each chat is a chapter</span></div>

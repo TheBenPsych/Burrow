@@ -7,9 +7,26 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#1E1C1A" />
     <title>Burrow</title>
+    <style>
+      /* v0.31.0: shown for the moment before the app has started, in your color scheme, so opening never flashes white */
+      html { background: #1e1c1a; } body { margin: 0; }
+      .boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      .boot img { width: 56px; height: 56px; opacity: .85; animation: boot 1.6s ease-in-out infinite; }
+      @keyframes boot { 50% { opacity: .4; } }
+      @media (prefers-reduced-motion: reduce) { .boot img { animation: none; } }
+    </style>
+    <script>
+      (function () {
+        var bg = { ember: "#1e1c1a", paper: "#f8f4ec", moss: "#171b19", dusk: "#1c1720", harbor: "#151920", sand: "#e9e3d6" };
+        var t = "ember";
+        try { t = localStorage.getItem("burrow.theme") || "ember"; } catch (e) {}
+        if (t === "auto") t = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "paper" : "ember";
+        document.documentElement.style.background = bg[t] || bg.ember;
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><img src="/favicon.svg" alt="" /></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
