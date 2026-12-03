@@ -137,7 +137,8 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
   }, [full]);
   const [svg, setSvg] = useState<{ src: string; out: string; err: string } | null>(null);
   const viewable = v.type !== "code";
-  const show = writing || !viewable ? "code" : tab;
+  const show = !viewable ? "code" : tab;  // v0.33.7: a picture or page shows a calm "making it" card while written,
+  const building = writing && show === "preview" && v.type !== "markdown";  // not its code (Code tab still shows it)
   const codeRef = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
@@ -171,7 +172,7 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
         </div>
         {viewable && (
           <div className="seg art-seg">
-            <button className={show === "preview" ? "on" : ""} disabled={writing} onClick={() => setTab("preview")}>Preview</button>
+            <button className={show === "preview" ? "on" : ""} onClick={() => setTab("preview")}>Preview</button>
             <button className={show === "code" ? "on" : ""} onClick={() => setTab("code")}>Code</button>
           </div>
         )}
@@ -195,7 +196,12 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
         </span>
       </div>
       <div className="art-body">
-        {show === "code" ? (
+        {building ? (
+          <div className="empty art-building"><span className="spinner" />
+            <div>{v.type === "svg" ? "Drawing it" : v.type === "mermaid" ? "Making the diagram" : "Building it"}… {(v.content.length / 1024).toFixed(1)} KB so far</div>
+            <div className="faint small">It appears here when it's done. Click Code to watch it being written.</div>
+          </div>
+        ) : show === "code" ? (
           <pre className="art-code" ref={codeRef}><code>{v.content}</code></pre>
         ) : v.type === "markdown" ? (
           <div className="art-doc"><Markdown text={v.content} /></div>

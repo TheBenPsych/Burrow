@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.7] – 2026-12-03 · More free RAM in the desktop app
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Changes
+- While a picture, page or diagram is being made, its panel shows a calm "Drawing it…" card instead of the code
+  scrolling past. The Code tab still shows it being written.
+
+### Performance fixes
+- The desktop app frees your RAM once the chat model has loaded onto the graphics card (Windows kept a copy of the
+  whole model counted as used, leaving only about 2 GB free), so the small helper model has room to run.
+
 ## [0.33.6] – 2026-12-03 · Ready to chat out of the box
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

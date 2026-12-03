@@ -74,3 +74,4 @@
 .look-edit label { display: block; font-size: 13px; color: var(--muted); margin-top: 6px; }
 .look-edit textarea { width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: 13px; }
 .look-err { color: var(--danger, #e5484d); font-size: 13px; margin-top: 6px; }
+.art-panel .art-building { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
