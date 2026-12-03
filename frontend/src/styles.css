@@ -918,3 +918,9 @@ textarea.manuscript { flex: 1; min-height: 300px; resize: none; font-family: Geo
 .compare-col.won { border-color: var(--accent); }
 .compare-text { flex: 1; }
 @media (max-width: 760px) { .compare-grid { grid-template-columns: 1fr; } }
+
+/* v0.31.0: the chat model is getting ready (it loads by itself when Burrow starts) */
+.ready-note { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.ready-note.center { justify-content: center; text-align: center; }
+.ready-note .spinner, .composer .meta .spinner { width: 12px; height: 12px; flex: none; }
+.composer .meta .spinner { display: inline-block; vertical-align: -2px; margin-right: 4px; }

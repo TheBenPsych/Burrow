@@ -363,6 +363,7 @@ class ImageJobs:
             [config.kind_dir("vae") / plan["vae_file"]] if plan["vae_file"] else [])
         if plan.get("control_file"):
             swapper.last_image_files.append(config.kind_dir("controlnet") / plan["control_file"])
+        db.set_setting("last_image_files", [str(f) for f in swapper.last_image_files])  # v0.31.0: preloaded at start
         swapper.begin("image")
         from_ram = comfy.manager.parked and not comfy.manager.emptied
         if from_ram:

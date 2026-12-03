@@ -1,0 +1,118 @@
+"""Ready on open (v0.31.0).
+
+When Burrow starts, it loads your chat model by itself in the background, so it's ready by the time you've typed
+your first message (the model you last used, or your Smart model when "switch by itself" is on). It goes through
+the same fit checks as loading by hand, so it never squeezes the graphics card. Once it's loaded, Burrow sends
+it one tiny warm-up message so your first real reply starts straight away, and then reads the image model you last
+used into spare RAM (only if there's room) so the first picture starts quicker too.
+
+You can type and send while it loads: your message waits for the model and then goes. Turn it off in
+Settings → Models ("Load my chat model when Burrow starts")."""
+from __future__ import annotations
+
+import asyncio
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter
+
+from . import config, db, helper, hold, llm
+from .vram import swapper
+
+router = APIRouter()
+WARMUP_SECONDS = 30
+state: dict[str, Any] = {"state": "idle", "model_name": "", "note": "", "at": 0.0}
+
+
+def enabled() -> bool:
+    if os.environ.get("BURROW_AUTO_LOAD", "1") == "0":  # tests switch it off unless they ask for it
+        return False
+    return bool(db.get_setting("auto_load_on_start", True))
+
+
+def pick() -> tuple[dict[str, Any] | None, int, int | None]:
+    """(model, ctx, gpu_layers) to load, or (None, …) when there's nothing to load."""
+    last = db.get_setting("last_model", {}) or {}
+    want = helper.wanted_model(False) or last.get("model_id") or ""
+    model = db.get_model(want) if want else None
+    if not model or model.get("kind") != "llm" or not (config.LLM_DIR / model["files"][0]).exists():
+        return None, 0, None
+    same = last.get("model_id") == model["id"]
+    ctx = int((last.get("ctx") if same else None) or db.get_setting("default_ctx", 8192) or 8192)
+    return model, ctx, last.get("gpu_layers") if same else None
+
+
+def _set(st: str, name: str = "", note: str = "") -> None:
+    state.update({"state": st, "model_name": name, "note": note, "at": time.time()})
+
+
+async def auto_load(delay: float = 1.0) -> None:
+    """Started by the app at launch. Never raises."""
+    try:
+        await asyncio.sleep(delay)  # let the page and the other start-up jobs go first
+        if not enabled():
+            _set("off")
+            return
+        model, ctx, layers = pick()
+        if not model:
+            _set("none")
+            return
+        if llm.manager.status()["state"] in ("loading", "ready") or hold.busy() or swapper.lock.locked():
+            _set("skipped", model["name"], "Something else is using the graphics card.")
+            return
+        _set("loading", model["name"])
+        swapper.say(f"Getting {model['name']} ready…")
+        try:
+            await swapper.load_chat(model["id"], ctx, layers, False)  # same fit checks as loading by hand
+        except llm.LoadError as e:
+            _set("skipped", model["name"], str(e).splitlines()[0])
+            return
+        finally:
+            swapper.done()
+        _set("ready", model["name"])
+        await warm_up()
+        restore_image_files()
+        swapper.preload_images()  # only reads into RAM that's really spare; stops the moment anything needs it
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # noqa: BLE001 - starting up must never fail because of this
+        _set("skipped", state.get("model_name", ""), f"Couldn't load the chat model by itself ({e}).")
+
+
+async def warm_up() -> None:
+    """One tiny reply, so the engine has done its first-run setup before your real message."""
+    async def go() -> None:
+        async for _ in llm.manager.chat_stream([{"role": "user", "content": "Hi"}],
+                                               {"max_tokens": 1, "temperature": 0.0, "think": False}):
+            pass
+    try:
+        await asyncio.wait_for(go(), WARMUP_SECONDS)
+    except Exception:  # noqa: BLE001 - only a speed-up
+        pass
+
+
+def remember_image_files(files: list[Any]) -> None:
+    db.set_setting("last_image_files", [str(f) for f in files])
+
+
+def restore_image_files() -> None:
+    if swapper.last_image_files:
+        return
+    files = [Path(p) for p in db.get_setting("last_image_files", []) or []]
+    if files and all(f.exists() for f in files):
+        swapper.last_image_files = files
+
+
+async def wait_loaded(timeout: float = 900) -> dict[str, Any]:
+    """While a chat model is loading: wait for it to finish (a message sent during start-up waits here)."""
+    end = time.monotonic() + timeout
+    while llm.manager.status()["state"] == "loading" and time.monotonic() < end:
+        await asyncio.sleep(0.25)
+    return llm.manager.status()
+
+
+@router.get("/api/startup")
+def startup_status() -> dict[str, Any]:
+    return {**state, "auto_load": bool(db.get_setting("auto_load_on_start", True))}

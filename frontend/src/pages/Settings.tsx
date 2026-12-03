@@ -206,6 +206,18 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <p className="hint" style={{ margin: 0 }}>Each chat can override these in its own Settings panel.</p>
           </div>
           </Item>
+          <Item k="chat">
+          <div className="card">
+            <h2>Ready when you open Burrow</h2>
+            <label className="toggle">
+              <input type="checkbox" checked={s.auto_load_on_start !== false} onChange={(e) => save({ auto_load_on_start: e.target.checked })} />
+              Load my chat model when Burrow starts (recommended)</label>
+            <p className="hint" style={{ marginBottom: 0 }}>When Burrow starts, it loads the chat model you used last (or your Smart model when
+              "switch by itself" is on) in the background, so it's ready by the time you've typed. You can send a message while it
+              loads: it waits and then goes. It uses the same graphics card checks as loading by hand, so it never squeezes your PC.
+              Turn this off if you often start your PC for games and want the graphics card left free.</p>
+          </div>
+          </Item>
           <Item k="chat"><AboutYouCards /></Item>
           <Item k="chat"><ProfileCard /></Item>
           <Item k="chat"><TeamCard /></Item>

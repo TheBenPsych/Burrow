@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
+from . import startup
 from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
@@ -42,6 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     reapply = asyncio.create_task(phone.on_start())
     secure = asyncio.create_task(tls.on_start())  # the https address for phones (only while phone access is on)
     night = asyncio.create_task(autoupdate.night_watch())  # does nothing unless automatic installs are on
+    ready = asyncio.create_task(startup.auto_load())  # v0.31.0: the chat model loads by itself, so it's ready on open
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if not db.get_setting("people_extras_reset", False):  # v0.7.22: these group-picture extras are now off for everyone
@@ -57,6 +59,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         threading.Thread(target=meaning.index_all, name="meaning-index", daemon=True).start()
     yield
     reapply.cancel()
+    ready.cancel()
     secure.cancel()
     await tls.front.stop()
     night.cancel()
@@ -83,6 +86,7 @@ app.include_router(meaning.router)
 app.include_router(docmake.router)
 app.include_router(miniapp.router)
 app.include_router(importer.router)
+app.include_router(startup.router)
 app.include_router(prompts.router)
 app.include_router(quickopen.router)
 app.include_router(helper.router)
@@ -216,6 +220,7 @@ class SettingsIn(BaseModel):
     auto_swap: bool | None = None
     auto_compact: bool | None = None
     auto_continue: bool | None = None
+    auto_load_on_start: bool | None = None
     keep_warm: bool | None = None
     artifacts: bool | None = None
     pictures: bool | None = None
@@ -270,6 +275,7 @@ def _settings() -> dict[str, Any]:
         "auto_swap": bool(db.get_setting("auto_swap", True)),
         "auto_compact": bool(db.get_setting("auto_compact", True)),
         "auto_continue": bool(db.get_setting("auto_continue", True)),
+        "auto_load_on_start": bool(db.get_setting("auto_load_on_start", True)),
         "keep_warm": bool(db.get_setting("keep_warm", True)),
         "artifacts": bool(db.get_setting("artifacts", True)),
         "pictures": bool(db.get_setting("pictures", True)),
@@ -342,6 +348,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("auto_compact", s.auto_compact)
     if s.auto_continue is not None:
         db.set_setting("auto_continue", s.auto_continue)
+    if s.auto_load_on_start is not None:
+        db.set_setting("auto_load_on_start", s.auto_load_on_start)
     if s.keep_warm is not None:
         db.set_setting("keep_warm", s.keep_warm)
         if not s.keep_warm:
@@ -1267,7 +1275,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         raise HTTPException(409, "Burrow is still writing the last reply in this chat. Wait for it, or press Stop.")
     status = llm.manager.status()
     needs_swap = status["state"] != "ready" and swapper.swapped_out is not None
-    if status["state"] != "ready" and not needs_swap:
+    loading = status["state"] == "loading"  # v0.31.0: sent while the model is still loading: it waits, then goes
+    if status["state"] != "ready" and not needs_swap and not loading:
         raise llm.LoadError("No chat model is loaded yet. Pick one from the model menu at the top of the chat.",
                             code="not_loaded")
     swap_ctx = (swapper.swapped_out or {}).get("ctx") or 0
@@ -1354,6 +1363,13 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield _sse({"type": "user", "message": user_msg})
             if speaker:
                 yield _sse({"type": "speaker", "id": speaker["id"], "name": speaker["name"], "avatar": speaker["avatar"]})
+            if loading:
+                yield step("load", f"Waiting for {status['model_name'] or 'your chat model'} to finish loading")
+                status.update(await startup.wait_loaded())
+                if status["state"] != "ready":
+                    raise llm.LoadError(status.get("error") or "The chat model didn't finish loading. Pick one from "
+                                        "the model menu next to Send.", code="not_loaded")
+                yield step("load", f"{status['model_name']} is ready", "done")
             async for ev in _job_switch(conv, user_msg["content"] if user_msg else "", history, status):
                 yield ev
             if not needs_swap:

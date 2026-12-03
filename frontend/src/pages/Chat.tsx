@@ -17,6 +17,7 @@ import { MicButton, SpeakButton } from "../components/VoiceButtons";
 import { speak, voiceStatus } from "../voice";
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
+import { ReadyNote } from "../components/ReadyNote";
 import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch } from "../components/icons";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
@@ -101,7 +102,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [promptsOpen, setPromptsOpen] = useState(false);
   const styles = useStyles();
   const [name, setName] = useState("");
-  const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
+  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out;
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
   useEffect(() => { api.picturesStatus().then((p) => { setPicInfo(p); if (!p.on) setPicsMode("off"); }).catch(() => {}); }, []);
   useEffect(() => {
@@ -188,6 +189,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
             placeholder={!ready ? "Pick a chat model to start (next to Send)"
               : group ? (group.length >= 2 ? `Set the scene for ${groupNames}…` : "Pick two or more characters, then set the scene…")
               : chosen ? `Message ${chosen.name}…` : "How can I help today?"} />
+          <ReadyNote sys={sys} center />
           <div className="ideas">
             {IDEAS.map((i) => <button key={i.key} className={"idea" + (idea === i.key ? " on" : "")} aria-expanded={idea === i.key}
               onClick={() => setIdea(idea === i.key ? null : i.key)}><GlyphSvg name={i.glyph} /> {i.label}</button>)}
@@ -281,7 +283,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const stick = useRef(true);
   const [, tick] = useState(0);
   // A chat model that was put away to make room for pictures counts as ready: Burrow swaps it back in.
-  const ready = sys?.llm.state === "ready" || !!sys?.chat_swapped_out;
+  const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out;
 
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
   const refreshCtx = useCallback(() => {
@@ -895,6 +897,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <MicButton onText={(t) => setText((x) => (x ? x + " " : "") + t)} />
             </>} />
           <div className="meta">
+            {sys?.llm.state === "loading" && <span><span className="spinner" /> Getting {sys.llm.model_name || "your chat model"} ready. You can send now: your message waits for it.</span>}
             {sys?.chat_swapped_out && sys.llm.state !== "ready" && <span>Chat model resting while pictures are made (comes back when you send)</span>}
             {sys?.job_switch && sys.llm.state === "ready" && (
               <span className="job-note" title="Burrow switched to a better model for building things. It switches back by itself when the chat moves on.">

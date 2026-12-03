@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.31.0] – 2026-12-03 · Ready when you open it
+
+This update takes about 3 to 6 minutes. Everything you made is kept.
+
+### Additions
+- **Your chat model loads by itself when Burrow starts**, so it's ready by the time you've typed. It's the model you
+  used last (or your Smart model when "switch by itself" is on), and it goes through the same graphics card checks as
+  loading by hand. Turn it off in Settings → Chat ("Ready when you open Burrow").
+- **Send while it loads**: the message box works straight away. A message sent while the model is still loading
+  waits for it and then goes, with a "Getting it ready" note under the box.
+
+### Changes
+- Opening Burrow shows the Burrow logo on your color scheme instead of a blank white page for the first moment.
+
+### Performance fixes
+- After the chat model loads at start, Burrow gives it one tiny warm-up message, so your first real reply starts
+  sooner.
+- Burrow remembers the image model you used last and reads it into spare RAM after start-up (only if there's room),
+  so the first picture of the day starts quicker.
+
+### Bug fixes
+- None in this version.
+
 ## [0.30.0] – 2026-12-02 · Bring your chats, prompt library
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

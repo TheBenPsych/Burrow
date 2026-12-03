@@ -34,6 +34,7 @@ few buttons on screen at once. One release per step:
 | v0.28.0 | Search by meaning (a tiny model on the processor) for past chats, big project knowledge and memories; the AI looks through past chats when you ask about them; runs code in the locked sandbox to work out answers; makes real Word / Excel / PowerPoint / PDF files | Done |
 | v0.29.0 | Smart mini-apps (artifacts that use the AI and remember things), answers that never cut off, replies that finish in the background with a "ready" note, Burrow installed as an app in its own window | Done |
 | v0.30.0 | Bring your chats from ChatGPT or Claude (their export .zip), prompt library in the + menu | Done |
+| v0.31.0 | Ready on open: the chat model loads by itself at start (with fit checks), you can send while it loads, a warm-up for a quick first reply, and the last image model read into spare RAM | Done |
 
 Search (Ctrl+K) looks inside every message and, since v0.22.0, opens the chat at the message that matched. The Images
 and Models pages were checked in v0.22.0 and already follow the calm look, so they were left as they are.
