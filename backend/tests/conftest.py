@@ -42,9 +42,13 @@ def _env(tmp_path_factory):
     os.environ["BURROW_DATA_DIR"] = str(root / "data")
     os.environ["BURROW_MODELS_DIR"] = str(root / "models")
     os.environ["BURROW_LLAMA_PORT"] = "18081"
-    wrapper = root / "llama-server"
-    wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {HERE / 'fake_llama_server.py'} \"$@\"\n")
-    wrapper.chmod(0o755)
+    if os.name == "nt":  # the Windows test machine (v0.32.0): a .cmd file stands in for llama-server.exe
+        wrapper = root / "llama-server.cmd"
+        wrapper.write_text(f'@"{sys.executable}" "{HERE / 'fake_llama_server.py'}" %*\r\n')
+    else:
+        wrapper = root / "llama-server"
+        wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {HERE / 'fake_llama_server.py'} \"$@\"\n")
+        wrapper.chmod(0o755)
     os.environ["LLAMA_SERVER_BIN"] = str(wrapper)
     os.environ["BURROW_COMFY_MAIN"] = str(HERE / "fake_comfyui.py")
     os.environ["BURROW_COMFY_PYTHON"] = sys.executable
@@ -71,3 +75,8 @@ def write_safetensors(path: Path, keys: dict, pad: int = 0, metadata: dict | Non
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "wb") as f:
         f.write(struct.pack("<Q", len(raw)) + raw + b"\0" * pad)
+
+
+# v0.32.0: a few tests check the Docker version's own Linux helpers (the updater script, the backup-folder probe, file
+# modes, container caches). The Windows test machine skips just those.
+docker_only = pytest.mark.skipif(os.name == "nt", reason="tests the Docker version's Linux-only helper")

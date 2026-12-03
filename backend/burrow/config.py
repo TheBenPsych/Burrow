@@ -1,9 +1,12 @@
-"""Settings that come from environment variables (set in docker-compose.yml)."""
+"""Settings that come from environment variables (set in docker-compose.yml). In the desktop app (v0.32.0+) the
+same settings come from the folders picked on first start, and the engines live in Burrow's own folder."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
+
+from . import host
 
 # No telemetry, usage statistics or "phone home" from any library Burrow or its engines use (Hugging Face libraries,
 # the trainer's helpers, Gradio, Weights & Biases...). Set here so every engine Burrow starts inherits them.
@@ -17,7 +20,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.31.0"
+VERSION = "0.32.0"
 
 
 def _path(name: str, default: str) -> Path:
@@ -26,8 +29,11 @@ def _path(name: str, default: str) -> Path:
     return p
 
 
-DATA_DIR = _path("BURROW_DATA_DIR", "/data")
-MODELS_DIR = _path("BURROW_MODELS_DIR", "/models")
+DATA_DIR = _path("BURROW_DATA_DIR", host.default_dir("BURROW_DATA_DIR", "data", "/data", "data"))
+MODELS_DIR = _path("BURROW_MODELS_DIR", host.default_dir("BURROW_MODELS_DIR", "models", "/models", "models"))
+# Where the desktop app keeps its engines (chat engine, picture engine, trainer). The Docker version uses /app and /opt.
+ENGINES_DIR = host.home() / "engines"
+_NATIVE = host.DESKTOP or host.WINDOWS
 LLM_DIR = MODELS_DIR / "llm"
 LLM_DIR.mkdir(parents=True, exist_ok=True)
 # Image models live in one folder per kind (the names ComfyUI expects).
@@ -44,21 +50,27 @@ def kind_dir(kind: str) -> Path:
     return LLM_DIR if kind == "llm" else IMAGE_DIR / KIND_DIRS[kind]
 
 
-GALLERY_DIR = _path("BURROW_GALLERY_DIR", str(DATA_DIR / "images"))
+GALLERY_DIR = _path("BURROW_GALLERY_DIR", host.chosen_folders().get("pictures") if _NATIVE and host.chosen_folders().get("pictures")
+                    else str(DATA_DIR / "images"))
+# Files the AI makes (Word, Excel, PowerPoint, PDF) are also saved here in the desktop app ("" = only downloaded).
+FILES_DIR = host.chosen_folders().get("files", "") if _NATIVE else ""
 COMFY_WORK_DIR = DATA_DIR / "comfy"   # ComfyUI's input/output/temp/user folders
 LOG_DIR = DATA_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = DATA_DIR / "burrow.db"
-CHANGELOG_PATH = Path(os.environ.get("BURROW_CHANGELOG", "/opt/burrow/CHANGELOG.md"))  # bundled change list
+CHANGELOG_PATH = Path(os.environ.get("BURROW_CHANGELOG", str(Path(__file__).resolve().parents[2] / "CHANGELOG.md")
+                                     if _NATIVE else "/opt/burrow/CHANGELOG.md"))  # bundled change list
 STATIC_DIR = Path(os.environ.get("BURROW_STATIC_DIR", Path(__file__).parent / "static"))
 
-LLAMA_SERVER_BIN = os.environ.get("LLAMA_SERVER_BIN", "/app/llama-server")
+LLAMA_SERVER_BIN = os.environ.get("LLAMA_SERVER_BIN", str(ENGINES_DIR / "llama" / host.exe("llama-server"))
+                                  if _NATIVE else "/app/llama-server")
 LLAMA_PORT = int(os.environ.get("BURROW_LLAMA_PORT", "8081"))
 
 # The image engine (ComfyUI) is started by Burrow only when you make a picture.
-COMFY_DIR = Path(os.environ.get("BURROW_COMFY_DIR", "/opt/comfyui"))
-COMFY_PYTHON = os.environ.get("BURROW_COMFY_PYTHON", "/opt/comfy-venv/bin/python")
+COMFY_DIR = Path(os.environ.get("BURROW_COMFY_DIR", str(ENGINES_DIR / "comfyui") if _NATIVE else "/opt/comfyui"))
+COMFY_PYTHON = os.environ.get("BURROW_COMFY_PYTHON", host.venv_python(ENGINES_DIR / "comfy-venv") if _NATIVE
+                              else "/opt/comfy-venv/bin/python")
 COMFY_PORT = int(os.environ.get("BURROW_COMFY_PORT", "8188"))
 # Tests point this at a fake ComfyUI script; normally it is ComfyUI's main.py.
 COMFY_MAIN = os.environ.get("BURROW_COMFY_MAIN", str(COMFY_DIR / "main.py"))

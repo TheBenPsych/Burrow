@@ -25,7 +25,6 @@ import json
 import os
 import re
 import shutil
-import signal
 import time
 import uuid
 from pathlib import Path
@@ -34,13 +33,15 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import cards, comfy, config, db, downloads, gpu, hold, images, llm, warm
+from . import cards, comfy, config, db, downloads, gpu, hold, host, images, llm, warm
 from .vram import swapper
 
 router = APIRouter()
 
-TRAINER_DIR = Path(os.environ.get("BURROW_TRAINER_DIR", "/opt/sd-scripts"))
-TRAINER_PYTHON = os.environ.get("BURROW_TRAINER_PYTHON", "/opt/train-venv/bin/python")
+TRAINER_DIR = Path(os.environ.get("BURROW_TRAINER_DIR", str(config.ENGINES_DIR / "sd-scripts") if config._NATIVE
+                                  else "/opt/sd-scripts"))
+TRAINER_PYTHON = os.environ.get("BURROW_TRAINER_PYTHON", host.venv_python(config.ENGINES_DIR / "train-venv")
+                                if config._NATIVE else "/opt/train-venv/bin/python")
 TRAINER_SCRIPT = os.environ.get("BURROW_TRAINER_SCRIPT", str(TRAINER_DIR / "sdxl_train_network.py"))
 TRAIN_DIR = config.DATA_DIR / "training"
 LOG_FILE = config.LOG_DIR / "training.log"
@@ -509,7 +510,7 @@ class Trainer:
             self._cancel = True
             s["progress"] = {**s.get("progress", {}), "phase": "Stopping…"}
             if self.proc and self.proc.returncode is None:
-                _kill(self.proc, signal.SIGTERM)
+                _kill(self.proc)
         return self.view(s)
 
     def _say(self, s: dict[str, Any], phase: str) -> None:
@@ -691,7 +692,7 @@ class Trainer:
             s.update(state="error", error=f"Training failed: {e}")
         finally:
             if self.proc and self.proc.returncode is None:
-                _kill(self.proc, signal.SIGKILL)
+                _kill(self.proc, True)
                 try:
                     await asyncio.wait_for(self.proc.wait(), 10)
                 except asyncio.TimeoutError:
@@ -720,8 +721,8 @@ class Trainer:
     async def _launch(self, s: dict[str, Any], cmd: list[str], run: Path, log: Any) -> tuple[int, list[str]]:
         self.proc = await asyncio.create_subprocess_exec(
             *cmd, cwd=str(TRAINER_DIR if TRAINER_DIR.exists() else run), stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT, start_new_session=True,
-            env={**os.environ, "PYTHONUNBUFFERED": "1", "TQDM_MININTERVAL": "1"})
+            stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(),
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "TQDM_MININTERVAL": "1", "PYTHONIOENCODING": "utf-8"})
         watch = asyncio.create_task(self._watch(s))
         tail: list[str] = []
         try:
@@ -786,7 +787,7 @@ class Trainer:
             return False
         s["_spill"] = True
         if self.proc and self.proc.returncode is None:
-            _kill(self.proc, signal.SIGTERM)
+            _kill(self.proc)
         return True
 
     async def _watch(self, s: dict[str, Any]) -> None:
@@ -796,7 +797,7 @@ class Trainer:
             await asyncio.sleep(WATCH_EVERY)
             if not warm.ram_ok() and self.proc and self.proc.returncode is None:
                 s["_ram_stop"] = True
-                _kill(self.proc, signal.SIGTERM)
+                _kill(self.proc)
                 return
             last = s.get("_last_step_at")
             if last and self._spilling(s, time.monotonic() - last, 2):
@@ -850,7 +851,7 @@ class Trainer:
 
     async def shutdown(self) -> None:
         if self.proc and self.proc.returncode is None:
-            _kill(self.proc, signal.SIGKILL)
+            _kill(self.proc, True)
 
 
 class TrainError(RuntimeError):
@@ -863,12 +864,12 @@ class TrainCancelled(Exception):
     pass
 
 
-def _kill(proc: asyncio.subprocess.Process, sig: int) -> None:
+def _kill(proc: asyncio.subprocess.Process, hard: bool = False) -> None:
     try:
-        os.killpg(proc.pid, sig)
-    except (ProcessLookupError, PermissionError):
+        host.signal_tree(proc.pid, hard=hard)
+    except (ProcessLookupError, PermissionError, OSError):
         try:
-            proc.send_signal(sig)
+            proc.kill() if hard else proc.terminate()
         except ProcessLookupError:
             pass
 

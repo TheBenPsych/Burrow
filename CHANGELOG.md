@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.32.0] – 2026-12-03 · Getting ready for the desktop app
+
+This update takes about 3 to 6 minutes. Everything you made is kept. Nothing looks different yet: this is step 1 of
+the Burrow desktop app (no Docker needed).
+
+### Additions
+- Burrow can now run directly on Windows, outside Docker. Every automatic check now also runs on a Windows PC, so
+  the desktop app starts from something that's already tested.
+- The desktop app will let you pick where your models, chats, pictures and made files live.
+
+### Changes
+- Burrow reads your PC's RAM and drives the Windows way when it runs on Windows (all of your RAM, not Docker's half).
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- Model folders are saved the same way on every computer, so chats and models move between the Docker version and
+  the desktop app without breaking.
+
 ## [0.31.0] – 2026-12-03 · Ready when you open it
 
 This update takes about 3 to 6 minutes. Everything you made is kept.

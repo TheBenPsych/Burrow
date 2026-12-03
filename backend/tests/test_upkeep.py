@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import write_gguf
+from conftest import write_gguf, docker_only
 
 
 @pytest.fixture(scope="module")
@@ -91,6 +91,7 @@ def test_pause_all_and_queue_positions(client):
         m.jobs.pop("a"), m.jobs.pop("b")
 
 
+@docker_only
 def test_cleanup_lists_only_abandoned_pieces(client):
     from burrow import config, downloads
     junk = config.LLM_DIR / "old__Gone-GGUF" / "gone.gguf.part"

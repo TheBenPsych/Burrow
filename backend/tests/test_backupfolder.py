@@ -9,6 +9,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import docker_only
+
 
 @pytest.fixture(scope="module")
 def client():
@@ -77,6 +79,7 @@ def test_paths_are_checked_before_docker_sees_them():
             bf.clean_path(bad)
 
 
+@docker_only
 def test_choose_save_list_and_restore(client, pc):
     fake, folder = pc
     assert client.get("/api/backup/folder").json() == {"available": True, "path": "", "cloud": False}
@@ -114,6 +117,7 @@ def test_choose_save_list_and_restore(client, pc):
     assert client.put("/api/backup/folder", json={"path": ""}).json()["path"] == ""
 
 
+@docker_only
 def test_a_folder_inside_docker_is_not_mistaken_for_the_pc(client, pc):
     fake, _folder = pc
     fake.fs = "ext4"

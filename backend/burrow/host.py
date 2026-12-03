@@ -1,0 +1,139 @@
+"""The computer Burrow runs on (v0.32.0): the few things that differ between Linux (the Docker version) and
+Windows (the desktop app). Everything else in Burrow is the same on both.
+
+- starting engines (llama-server, ComfyUI, the trainer) in their own process group, and stopping them with
+  everything they started;
+- reading RAM and a process's memory (Linux reads /proc; Windows asks psutil);
+- the default folders (Linux: /data and /models inside the container; Windows: your chosen folders, or
+  %LOCALAPPDATA%\\Burrow)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import signal
+import subprocess
+from pathlib import Path
+from typing import Any
+
+WINDOWS = os.name == "nt"
+# The desktop app sets this. The Docker version never does, so nothing changes there.
+DESKTOP = os.environ.get("BURROW_DESKTOP", "") == "1"
+
+
+# ---------- folders ----------
+
+def home() -> Path:
+    """Where the desktop app keeps its own things (engines, the folder choices). Unused by the Docker version."""
+    if os.environ.get("BURROW_HOME"):
+        return Path(os.environ["BURROW_HOME"])
+    if WINDOWS:
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Burrow"
+    return Path.home() / ".burrow"
+
+
+FOLDERS_FILE = "folders.json"
+FOLDER_KEYS = ("data", "models", "pictures", "files")
+
+
+def chosen_folders() -> dict[str, str]:
+    """The folders picked on the desktop app's first start (and later in Settings): data, models, pictures, files."""
+    try:
+        got = json.loads((home() / FOLDERS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: str(v) for k, v in got.items() if k in FOLDER_KEYS and isinstance(v, str) and v.strip()}
+
+
+def save_folders(folders: dict[str, str]) -> dict[str, str]:
+    now = chosen_folders()
+    now.update({k: v for k, v in folders.items() if k in FOLDER_KEYS and v})
+    home().mkdir(parents=True, exist_ok=True)
+    (home() / FOLDERS_FILE).write_text(json.dumps(now, indent=2), encoding="utf-8")
+    return now
+
+
+def default_dir(env: str, key: str, linux: str, windows_sub: str) -> str:
+    """The folder for `key`: the env variable if set (Docker and tests), else the desktop choice, else a default."""
+    if os.environ.get(env):
+        return os.environ[env]
+    if DESKTOP or WINDOWS:
+        return chosen_folders().get(key) or str(home() / windows_sub)
+    return linux
+
+
+def exe(name: str) -> str:
+    return name + ".exe" if WINDOWS else name
+
+
+def venv_python(venv: Path) -> str:
+    return str(venv / "Scripts" / "python.exe") if WINDOWS else str(venv / "bin" / "python")
+
+
+# ---------- processes ----------
+
+def spawn_kwargs() -> dict[str, Any]:
+    """Keyword arguments for asyncio.create_subprocess_exec so the engine and its children can be stopped together,
+    and (on Windows) no black console window pops up."""
+    if WINDOWS:
+        flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200) | getattr(subprocess, "CREATE_NO_WINDOW", 0x8000000)
+        return {"creationflags": flags}
+    return {"start_new_session": True}
+
+
+def signal_tree(pid: int, hard: bool = False) -> None:
+    """Ask a process and everything it started to stop (hard = right now)."""
+    if WINDOWS:
+        # Engines run without a window, so Windows has no polite "please close" for them: end the whole tree.
+        args = ["taskkill", "/PID", str(pid), "/T", "/F"]
+        subprocess.run(args, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x8000000),
+                       check=False)
+        return
+    os.killpg(pid, signal.SIGKILL if hard else signal.SIGTERM)
+
+
+async def stop_tree(proc: asyncio.subprocess.Process | None, grace: float = 10) -> None:
+    """Stop an engine politely, then for sure after `grace` seconds."""
+    if proc is None or proc.returncode is not None:
+        return
+    try:
+        signal_tree(proc.pid)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+    try:
+        await asyncio.wait_for(proc.wait(), grace)
+    except asyncio.TimeoutError:
+        try:
+            signal_tree(proc.pid, hard=True)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+        await proc.wait()
+
+
+# ---------- memory ----------
+
+def meminfo_mb() -> tuple[int, int] | None:
+    """(total, available) RAM in MB from psutil, for Windows (Linux reads /proc/meminfo in warm.py)."""
+    try:
+        import psutil
+    except ImportError:
+        return None
+    vm = psutil.virtual_memory()
+    return int(vm.total // 2 ** 20), int(vm.available // 2 ** 20)
+
+
+def rss_mb(pid: int) -> int:
+    try:
+        import psutil
+        return int(psutil.Process(pid).memory_info().rss // 2 ** 20)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def disks() -> list[tuple[str, str, str]]:
+    """(device, mount point, file system) for each drive, like the lines of /proc/mounts."""
+    try:
+        import psutil
+    except ImportError:
+        return []
+    return [(p.device, p.mountpoint, p.fstype) for p in psutil.disk_partitions(all=False)]

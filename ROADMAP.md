@@ -14,6 +14,20 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Desktop app, no Docker (from v0.32.0)
+Ben asked on 2026-12-03 for Burrow to become a normal Windows app with no Docker. The plan (with his picks from the
+ideas list) is in the "Burrow desktop app plan" doc. It only runs while its window is open; "start with Windows" is
+an option, off by default.
+
+| Version | What | Status |
+|---|---|---|
+| v0.32.0 | Ready for Windows: one place for Linux/Windows differences (host.py), Windows tests on every change, folder choices | Done |
+| v0.33.0 | Desktop app preview: installer, first-start setup (folders, engines), bring your stuff from Docker | Next |
+| v0.34.0 | Fully Docker-free: Windows locked sandbox, private web search, updates and training on Windows | Planned |
+| v0.35.0 | Ben's picked extras: game mode, whole-PC graphics check, quick chat key, notifications, taskbar progress, screenshot to chat, model folders on any drive (also other apps' models), pictures and files saved to your folders, Minecraft mods on the real PC, start with Windows (off by default), instant first reply in long chats | Planned |
+
+Not wanted (Ben, 2026-12-03): tray icon, Explorer right-click "Ask Burrow", scheduled backups.
+
 ## Feel like the Claude app (from v0.17.0)
 On 2026-12-02 Ben asked for Burrow's look and feel to come as close as possible to the Claude app: calm, spacious,
 few buttons on screen at once. One release per step:

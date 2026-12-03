@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import write_gguf
+from conftest import write_gguf, docker_only
 
 
 @pytest.fixture(scope="module")
@@ -282,6 +282,7 @@ def run_helper(tmp_path, **env):
     return log.read_text(), calls.read_text() if calls.exists() else ""
 
 
+@docker_only
 def test_helper_happy_path_tidies_old_copies(tmp_path):
     log, calls = run_helper(tmp_path, WGET_FAILS="2")
     assert log.strip().endswith("UPDATE OK"), log
@@ -290,12 +291,14 @@ def test_helper_happy_path_tidies_old_copies(tmp_path):
     assert "image prune -f --filter label=burrow.app=1" in calls
 
 
+@docker_only
 def test_helper_build_failure_changes_nothing(tmp_path):
     log, calls = run_helper(tmp_path, BUILD_FAIL="1")
     assert log.strip().endswith("UPDATE FAILED") and "nothing was changed" in log
     assert " up " not in calls
 
 
+@docker_only
 def test_helper_rolls_back_when_new_version_wont_start(tmp_path):
     log, calls = run_helper(tmp_path, NEW_HEALTH="unhealthy")
     assert "ROLLED BACK" in log and log.strip().endswith("UPDATE FAILED"), log
@@ -305,6 +308,7 @@ def test_helper_rolls_back_when_new_version_wont_start(tmp_path):
     assert "image prune" not in calls
 
 
+@docker_only
 def test_helper_gives_up_when_github_unreachable(tmp_path):
     log, calls = run_helper(tmp_path, WGET_FAILS="99")
     assert "Couldn't download the update" in log and log.strip().endswith("UPDATE FAILED")

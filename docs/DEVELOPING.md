@@ -21,6 +21,7 @@ backend/burrow/      FastAPI app (Python 3.12)
   vram.py            automatic swapping between the chat model and the picture engine (+ the "activity" banner)
   warm.py            keeps models warm in RAM (parked image engine, preloading into the page cache, RAM floor checks)
   storage.py         Settings → Storage: locations, drive type, sizes, speed test
+  host.py            Linux vs Windows (v0.32): starting/stopping engines, RAM and drives, desktop folder choices
   cleanup.py         Settings → Space used and clean up: total breakdown, "safe to clear" (Docker build cache and old
                      burrow.app=1 images via the Docker socket, download leftovers, ComfyUI temp, in-container caches)
                      and "your things" (models, pictures, backup copies, voice files: only with confirm="delete")
@@ -95,7 +96,7 @@ docker-compose.yml   one service, GPU reservation, volumes burrow-data and burro
 ## Run without a GPU (dev)
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
-.venv/bin/python -m pytest -q backend/tests
+.venv/bin/python -m pytest -q backend/tests   # CI also runs this on windows-latest; Docker-only tests use @docker_only
 (cd frontend && npm ci && npm run build)
 # fake engine + fake Hub:
 python3 backend/tests/fake_hub.py 9999 &

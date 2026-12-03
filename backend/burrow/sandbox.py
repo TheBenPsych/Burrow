@@ -184,6 +184,8 @@ async def _data_volume(d: httpx.AsyncClient) -> str:
 
 def _own(root: Path) -> None:
     """Hand the project's files to the sandbox user (Burrow itself runs as root; the sandbox doesn't)."""
+    if not hasattr(os, "chown"):  # Windows: there are no Linux owners to hand over
+        return
     for base, dirs, files in os.walk(root):
         for name in [*dirs, *files]:
             p = os.path.join(base, name)
