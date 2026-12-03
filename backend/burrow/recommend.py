@@ -15,7 +15,7 @@ from typing import Any
 
 import httpx
 
-from . import config, db, downloads, families, fit, gpu, hf, images
+from . import config, db, downloads, families, fit, gpu, helper, hf, images
 
 SCHEMA = 1
 BUNDLED_FILE = Path(__file__).with_name("recommendations.json")

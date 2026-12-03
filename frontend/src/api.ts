@@ -141,7 +141,7 @@ export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; me
 
 export type UpdateInfo = { current: string; latest: string | null; available: boolean; can_update: boolean;
   error: string; notes: { version: string; notes: string }[]; minutes?: [number, number]; skipped?: boolean;
-  desktop?: boolean };  // v0.33.8: the desktop app (updates with its installer)
+  desktop?: boolean };  // v0.33.9: the desktop app (updates with its installer)
 export type UpdateStatus = { state: "idle" | "running" | "ok" | "failed"; log: string; step: number; steps: number;
   label: string; percent: number; quiet_s: number };
 

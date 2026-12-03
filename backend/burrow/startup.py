@@ -74,7 +74,7 @@ def after_download(model_id: str, team_helper: bool = False) -> None:
         return  # you've loaded a model before: leave your choice alone
     if llm.manager.status()["state"] in ("loading", "ready"):
         return
-    asyncio.get_running_loop().create_task(auto_load(delay=0.5))
+    config.background(auto_load(delay=0.5))
 
 
 def _set(st: str, name: str = "", note: str = "") -> None:
