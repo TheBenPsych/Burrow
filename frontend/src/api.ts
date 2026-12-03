@@ -140,7 +140,8 @@ export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; me
   max_context: number; suggested_ctx: number | null; partial_layers: number | null };
 
 export type UpdateInfo = { current: string; latest: string | null; available: boolean; can_update: boolean;
-  error: string; notes: { version: string; notes: string }[]; minutes?: [number, number]; skipped?: boolean };
+  error: string; notes: { version: string; notes: string }[]; minutes?: [number, number]; skipped?: boolean;
+  desktop?: boolean };  // v0.34.1: the desktop app (updates with its installer)
 export type UpdateStatus = { state: "idle" | "running" | "ok" | "failed"; log: string; step: number; steps: number;
   label: string; percent: number; quiet_s: number };
 
