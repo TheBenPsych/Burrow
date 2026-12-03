@@ -219,8 +219,16 @@ def self_test() -> int:
             importlib.import_module(mod)
         except Exception as e:  # noqa: BLE001
             note(**{"import:" + mod: repr(e)})
+    class _Watch:  # notes every module as it starts loading, so a hang names the exact one
+        def find_spec(self, name, path=None, target=None):  # noqa: ANN001, ANN201
+            if report:
+                Path(report + ".last-import.txt").write_text(name)
+            return None
+    sys.meta_path.insert(0, _Watch())
     import burrow
     for m in pkgutil.iter_modules(burrow.__path__):
+        if m.name == "__main__":
+            continue
         note(stage="importing burrow." + m.name)
         importlib.import_module("burrow." + m.name)
     note(stage="importing Burrow")
