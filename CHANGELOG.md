@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.0] – 2026-12-03 · Desktop app preview
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept. New: a preview of the
+Burrow desktop app, which you can install next to the Docker version and try (see the README).
+
+### Additions
+- Burrow desktop app preview: a normal Windows installer and its own window, no Docker needed for chat and pictures.
+- First-start setup in the desktop app: pick your folders, then Burrow downloads its chat and picture engines for
+  you (downloads resume if they stop and are checked before use).
+- "Bring my stuff from Docker": copies your chats, characters, pictures and models from the Docker version into the
+  desktop app in one click.
+- Settings → Storage shows the desktop app's folders and engines, with a button to run the setup again.
+
+### Changes
+- The desktop app only runs while its window is open. Closing it stops the chat model and picture engine and frees
+  the graphics card straight away. It never starts with Windows.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- None in this version.
+
 ## [0.32.0] – 2026-12-03 · Getting ready for the desktop app
 
 This update takes about 3 to 6 minutes. Everything you made is kept. Nothing looks different yet: this is step 1 of
