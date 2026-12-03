@@ -244,6 +244,11 @@ def parse_card_reply(text: str) -> dict[str, Any]:
     return out
 
 
+def _gpu_jobs() -> bool:
+    from . import busy  # late import
+    return busy.gpu_jobs()
+
+
 async def _ensure_chat_model() -> None:
     if llm.manager.status()["state"] == "ready":
         return
@@ -252,7 +257,7 @@ async def _ensure_chat_model() -> None:
         return
     last = db.get_setting("last_model") or {}
     if last.get("model_id") and db.get_model(last["model_id"]) and llm.manager.status()["state"] != "loading" \
-            and not images.manager.busy():
+            and not _gpu_jobs():
         # Nothing loaded, but you've used a chat model before: bring it back instead of making you go load it.
         await swapper.load_chat(last["model_id"], int(last.get("ctx") or db.get_setting("default_ctx", 8192)),
                                 last.get("gpu_layers"), False)

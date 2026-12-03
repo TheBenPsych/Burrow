@@ -104,6 +104,14 @@ class Swapper:
 
     # ---------- keeping things warm ----------
 
+    @staticmethod
+    async def stop_voice() -> None:
+        """The voice with feeling (about 6 GB) gives its VRAM back before a chat model loads, unless it is reading
+        right now. Otherwise the chat model was fitted around it and came back smaller than it should."""
+        from . import voice_plus  # late import: voice_plus uses this module
+        if voice_plus.engine.running() and not voice_plus.engine.lock.locked() and not voice_plus.book_on_gpu():
+            await voice_plus.engine.stop()
+
     async def free_image_engine(self, tell: Callable[[str], None], gpu_layers: int | None = None) -> None:
         """Make the image engine give its VRAM back, keeping as much ready for the next picture as RAM allows:
         1. spare RAM for the model: park it in RAM (next picture skips the engine start and the read from disk);
@@ -111,6 +119,9 @@ class Swapper:
         3. RAM really short, or a hand-picked GPU split: shut it down completely."""
         if not comfy.manager.running():
             return
+        if comfy.manager.busy:  # a job is running in it: closing the engine now would lose that job
+            raise llm.LoadError("The picture engine is still busy, so the chat model can't come back yet. Wait for "
+                                "it to finish (or cancel it) and try again.", code="images_busy")
         held = await comfy.manager.vram_mb()
         keep = gpu_layers is None and self.keep_warm()
         # Parked, the model moves from VRAM into RAM; the engine's own RAM is already counted as used.
@@ -236,19 +247,27 @@ class Swapper:
             if on_status:
                 on_status(text)
 
+        from . import busy, hold
+
+        def jobs() -> bool:  # pictures, edits, clips and audiobooks with feeling all use the picture engine
+            return bool((images_busy and images_busy()) or busy.gpu_jobs())
+
         waited = 0.0
-        while images_busy and images_busy() and waited < 600:
+        while jobs() and waited < 600:
             if waited == 0:
                 tell("Waiting for the current picture to finish…")
             await asyncio.sleep(0.5)
             waited += 0.5
-        if images_busy and images_busy():
+        if jobs() or hold.busy():
             self.done()
+            if hold.busy():
+                raise llm.LoadError(hold.message("the chat model"), code="busy")
             raise llm.LoadError("Pictures are still being made, so the chat model can't come back yet. Wait for them "
                                 "to finish (or cancel them in Pictures) and send your message again.", code="images_busy")
         async with self.lock:
             self.begin("chat")
             try:
+                await self.stop_voice()
                 await self.free_image_engine(tell, want.get("gpu_layers"))
                 tell(f"Loading chat model {model['name']}…")
                 try:
@@ -272,6 +291,7 @@ class Swapper:
         """Loading a chat model by hand: if pictures are taking the space, free them first."""
         async with self.lock:
             self.swapped_out = None
+            await self.stop_voice()
             # While the image engine holds VRAM, don't shrink the chat model yet: freeing pictures comes first.
             try:
                 return await llm.manager.load(model_id, ctx, gpu_layers, force,

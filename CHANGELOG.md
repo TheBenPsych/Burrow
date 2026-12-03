@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.36.1] – 2026-12-03 · Check-up: safer swaps, steadier story pictures
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Performance fixes
+- Audiobooks are saved to the MP3 part by part, so a long story or a whole project no longer holds hours of audio in
+  RAM before saving.
+- Without a helper model, the story keeper now catches up every 6 replies instead of every 2. Each catch-up made the
+  chat model read the whole story again before its next reply.
+- The voice with feeling gives its graphics card memory back before a chat model loads, so the chat model isn't
+  squeezed into less room than it should have.
+
+### Bug fixes
+- Sending a chat message while a video clip, a picture change or an audiobook with feeling was being made could
+  close the picture engine and lose that job. The chat model now waits for it to finish.
+- Unload image model, Free memory, the storage speed test and the coding helper also wait for clips and picture
+  changes, not only pictures.
+- An audiobook with feeling could start the voice next to a picture model still on the graphics card. Burrow now
+  moves the picture model to RAM first, or says there isn't room.
+- A story now keeps using the picture model its earlier pictures used, so people keep looking the same. Before,
+  common scene words could switch a story picture to the other model.
+- A picture change and normal pictures no longer run in the picture engine at the same time.
+- Keep going on a clip now refuses a different video model, whose frames wouldn't join smoothly.
+
 ## [0.36.0] – 2026-12-03 · Voices with feeling, audiobooks, longer clips and comic pages
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

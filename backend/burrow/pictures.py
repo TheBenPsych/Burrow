@@ -151,8 +151,11 @@ def _last_image() -> dict[str, Any] | None:
 
 ANIME_WORDS = re.compile(r"\b(anime|manga|manhwa|webtoon|chibi|comic|cartoon|cel[- ]?shad\w*|2d|illustration|"
                          r"doujin\w*|visual novel|waifu|kawaii|pixel art|lineart)\b", re.I)
-REAL_WORDS = re.compile(r"\b(photo\w*|realistic|photoreal\w*|real[- ]life|lifelike|cinematic|dslr|35mm|film still|"
-                        r"landscape|scenery|nature|wildlife|architecture|cityscape|skyline|documentary)\b", re.I)
+# Not "scenery", "landscape", "nature", "cityscape", "skyline", "architecture" or "cinematic" (lighting): anime
+# prompts use those tags too,
+# and they sent anime story pictures to the real-looking model (v0.36.1).
+REAL_WORDS = re.compile(r"\b(photo\w*|realistic|photoreal\w*|real[- ]life|lifelike|dslr|35mm|film still|"
+                        r"wildlife|documentary)\b", re.I)
 
 
 def model_kind(m: dict[str, Any]) -> str:
@@ -185,10 +188,22 @@ def auto_pick(text: str, ok: dict[str, dict[str, Any]]) -> dict[str, Any] | None
         or max(pool, key=lambda m: m.get("installed_at") or 0)
 
 
+def _chat_model(conv: dict[str, Any], ok: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """The image model of this chat's newest finished picture (when it is still installed)."""
+    if not conv.get("id"):
+        return None
+    for p in reversed(list_for(conv["id"])):
+        for iid in p["image_ids"] or []:
+            mid = ((db.get_image(iid) or {}).get("params") or {}).get("model_id")
+            if mid in ok:
+                return ok[mid]
+    return None
+
+
 def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None, text: str = "") -> dict[str, Any] | None:
     """Which image model a chat's pictures use: the chat's own pick, else a pictured character's locked-look model,
-    else the one the words ask for (anime or real-looking, when both kinds are installed), else the model of your
-    last picture, else the newest installed image model."""
+    else the model this chat's pictures already use, else the one the words ask for (anime or real-looking, when
+    both kinds are installed), else the model of your last picture, else the newest installed image model."""
     ok = {m["id"]: m for m in image_models()}
     choice = str((conv.get("settings") or {}).get("picture_model") or "")
     if choice in ok:
@@ -197,6 +212,9 @@ def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None, text: st
         mid = ((db.get_character(cid) or {}).get("look_recipe") or {}).get("model_id")
         if mid in ok:
             return ok[mid]
+    prev = _chat_model(conv, ok)
+    if prev:  # v0.36.1: a story keeps the model its pictures already use, so people look the same all the way
+        return prev
     auto = auto_pick(text, ok)
     if auto:
         return auto

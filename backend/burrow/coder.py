@@ -41,7 +41,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from . import config, db, hold, images, jobswitch, llm, sandbox, websearch
+from . import config, db, hold, jobswitch, llm, sandbox, websearch
 from .vram import swapper
 
 router = APIRouter()
@@ -542,10 +542,11 @@ async def ensure_model(t: dict[str, Any]) -> None:
     name = model["name"] if model else target
     e = event(t, "status", text=f"Loading {name} for coding (longer memory for long tasks)…", state="running")
     waited = 0.0
-    while images.manager.busy() and waited < 600:
+    from . import busy  # late import
+    while busy.gpu_jobs() and waited < 600:
         await asyncio.sleep(0.5)
         waited += 0.5
-    if images.manager.busy():
+    if busy.gpu_jobs():
         raise llm.LoadError("Pictures are still being made. Wait for them to finish and try again.", code="images_busy")
     swapper.say(f"Loading {name} for the coding helper…")
     try:

@@ -178,7 +178,7 @@ async def system() -> dict[str, Any]:
         "llm": llm.manager.status(),
         "image": {**comfy.manager.status(), "vram_mb": await comfy.manager.vram_mb(),
                   "ram_mb": warm.rss_mb(comfy.manager.pid()),
-                  "jobs_busy": images.manager.busy()},
+                  "jobs_busy": busy.gpu_jobs()},
         **swapper.status(),
         "chat_autoload": startup.can_auto_load(),  # Send loads your chat model by itself
         "job_switch": jobswitch.switch.status(),
@@ -204,7 +204,7 @@ async def storage_overview() -> dict[str, Any]:
 
 @app.post("/api/storage/{key}/speed-test")
 async def storage_speed_test(key: str) -> dict[str, Any]:
-    if swapper.lock.locked() or images.manager.busy() or llm.manager.status()["state"] == "loading" \
+    if swapper.lock.locked() or busy.gpu_jobs() or llm.manager.status()["state"] == "loading" \
             or downloads.manager.busy():
         raise HTTPException(409, "Burrow is busy loading a model, making pictures or downloading. Try again when "
                                  "it's done, so the test doesn't slow anything down (or get slowed down itself).")
@@ -1183,10 +1183,10 @@ def chat_stats(cid: str) -> dict[str, Any]:
 
 async def _load_for_job(model_id: str, ctx: int, gpu_layers: int | None) -> None:
     waited = 0.0
-    while images.manager.busy() and waited < 600:  # let the current picture finish first
+    while busy.gpu_jobs() and waited < 600:  # let the current picture (or clip, or edit) finish first
         await asyncio.sleep(0.5)
         waited += 0.5
-    if images.manager.busy():
+    if busy.gpu_jobs():
         raise llm.LoadError("pictures are still being made.", code="images_busy")
     await swapper.load_chat(model_id, ctx, gpu_layers, False)  # frees the image engine if it needs the room
 
@@ -2299,7 +2299,7 @@ async def prepare_images(body: PrepareIn) -> dict[str, Any]:
     """The Images page is open: quietly get ready so the first picture starts sooner. Starts the image engine if
     there's room for it next to the chat model, and preloads the picked model into spare RAM. Never swaps anything."""
     out = {"engine": "skipped", "preload": False}
-    if not swapper.keep_warm() or images.manager.busy() or swapper.lock.locked() \
+    if not swapper.keep_warm() or busy.gpu_jobs() or swapper.lock.locked() \
             or llm.manager.status()["state"] == "loading":
         return out
     if body.model_id:
@@ -2323,8 +2323,8 @@ async def prepare_images(body: PrepareIn) -> dict[str, Any]:
 
 @app.post("/api/images/stop-engine")
 async def stop_image_engine() -> dict[str, Any]:
-    if images.manager.busy() or video.manager.busy():
-        raise HTTPException(409, "Pictures or clips are still being made. Cancel them first.")
+    if busy.gpu_jobs():
+        raise HTTPException(409, "Pictures, clips or a picture change are still being made. Cancel them first.")
     await comfy.manager.stop()
     return comfy.manager.status()
 

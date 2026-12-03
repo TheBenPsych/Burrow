@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import comfy, config, db, downloads, gpu, hold, images, llm, warm
+from . import comfy, config, db, downloads, gpu, hold, llm, warm
 from .vram import swapper
 
 router = APIRouter()
@@ -31,7 +31,8 @@ OLD_DAYS = 30
 async def free_memory() -> dict[str, Any]:
     """Give back all the VRAM and RAM Burrow is holding: unload the chat model, shut the image engine and stop
     reading models into RAM ahead of time. Pictures that are still being made are not interrupted."""
-    if images.manager.busy():
+    from . import busy  # late import: busy imports images, which imports this module's neighbours
+    if busy.gpu_jobs():
         raise HTTPException(409, "Pictures are still being made. Wait for them to finish (or cancel them), then try again.")
     if hold.busy():
         raise HTTPException(409, hold.message("Free memory"))
