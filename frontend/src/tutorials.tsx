@@ -85,6 +85,8 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "note", title: "Notes", text: "Notes hold places, rules and facts. Switch one off to hide it from the AI without deleting it." },
       { icon: "books", title: "Chats are chapters", text: "Each chat in a project is a chapter. In a chat, click the chat's name at the top → \"Next chapter\": Burrow writes a recap into the notes and opens the next chapter." },
       { icon: "key", title: "Lore book", text: "Give a note keywords (like \"Vell, harbor\") and it's only sent to the AI when one of them comes up. Great for big worlds." },
+      { icon: "users", title: "Story keeper", text: "In a story chat, click the chat's name at the top → \"Story keeper\". It lists what everyone is wearing, how they are and what has happened. Burrow updates it by itself every couple of replies so the AI doesn't forget." },
+      { icon: "download", title: "Make an e-book", text: "Click the chat's name (or the download button on a project) → Export → \"E-book (.epub)\". It keeps the pictures and opens on phones and e-readers." },
     ],
   },
   {

@@ -1,4 +1,4 @@
-"""v0.33.9: the desktop app updates itself with its installer."""
+"""v0.34.1: the desktop app updates itself with its installer."""
 import asyncio
 
 

@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.33.9] – 2026-12-03 · Desktop app updates itself
+## [0.34.1] – 2026-12-03 · Desktop app updates itself
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
 
@@ -15,8 +15,21 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 - The desktop app's update window uses its own wording, and only offers a version once its installer is ready.
 
 ### Bug fixes
-- The desktop app's chat model loads again (broken since 0.33.7) (the RAM-saving switch had a new name in the bundled
-  engine). Burrow now asks the engine which name it uses, and leaves the switch out if it knows neither.
+- The desktop app's chat model loads again (broken since 0.33.7: the RAM-saving switch has a new name in the
+  bundled engine). Burrow now asks the engine which name it uses, and leaves the switch out if it knows neither.
+
+## [0.34.0] – 2026-12-03 · Story keeper and e-books
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- Story keeper: story chats keep a sheet of what each person is wearing, how they are and how they feel about the
+  others, plus a list of what has happened. It updates by itself every couple of replies (on the small helper model
+  when you have one, otherwise on the chat model only while nothing else is waiting), and the AI reads it before
+  every reply. Click the chat's name → **Story keeper** to see it, fix it by hand, update it now or switch it off.
+- E-book export: click the chat's name → Export → **E-book (.epub)** (or the download button on a project for the
+  whole project, one chapter per chat). The book keeps its pictures, uses the first one as the cover and opens on
+  phones, Kindle and other e-readers.
 
 ## [0.33.8] – 2026-12-03 · Check-up: fixes and tidying
 

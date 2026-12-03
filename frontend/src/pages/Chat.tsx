@@ -8,6 +8,7 @@ import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer } from "../components/Composer";
 import { RememberDialog } from "../components/AboutYou";
 import { ChatLooks } from "../components/ChatLooks";
+import { StoryKeeperDialog } from "../components/StoryKeeper";
 import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
 import { ChatPicture, ChatPictures, PENDING } from "../pictures";
 import { TutorialModal, seen } from "../tutorials";
@@ -266,6 +267,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [nextSpeaker, setNextSpeaker] = useState("");
   const [chapterBusy, setChapterBusy] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
+  const [keeperOpen, setKeeperOpen] = useState(false);
   const [rememberOpen, setRememberOpen] = useState(false);
   const [you, setYou] = useState<AboutYou | null>(null);
   const [lineBusy, setLineBusy] = useState(false);
@@ -689,6 +691,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <MenuItem icon={<IconEdit />} onClick={() => { close(); setRenaming(true); }}>Rename</MenuItem>
                   <MenuItem icon={<IconSliders />} onClick={() => { close(); setDrawer(!drawer); }}>{drawer ? "Hide chat settings" : "Chat settings"}</MenuItem>
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
+                  {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
+                    <MenuItem icon={<IconUsers />} onClick={() => { close(); setKeeperOpen(true); }} hint="What everyone is wearing, how they are, and what has happened">Story keeper</MenuItem>}
                   {conv.project_id && <>
                     <MenuLine />
                     <MenuItem icon={<IconBook />} disabled={chapterBusy || streaming} onClick={() => { close(); nextChapter(); }}
@@ -707,6 +711,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         {drawer && <button className="btn small ghost" onClick={() => setDrawer(false)}>Close settings</button>}
       </div>
       {rememberOpen && <RememberDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => { setRememberOpen(false); refreshCtx(); }} />}
+      {keeperOpen && <StoryKeeperDialog convId={conv.id} onClose={() => { setKeeperOpen(false); refreshCtx(); }} />}
       {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
         onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
       {drawer && <ChatSettings conv={conv} onSaved={(c) => { setConv({ ...conv, ...c }); onConvsChanged(); refreshCtx(); }} />}
@@ -1106,7 +1111,7 @@ function VersionNav({ list, onSwitch }: { list: VersionInfo[]; onSwitch: (vid: s
 
 export function ExportOptions({ kind, id, onPick, onWrite }: { kind: "conversations" | "projects"; id: string; onPick: () => void; onWrite?: () => void }) {
   const [mode, setMode] = useState<"story" | "chat">("story");
-  const item = (format: "md" | "txt" | "html", label: string, hint: string) => (
+  const item = (format: "md" | "txt" | "html" | "epub", label: string, hint: string) => (
     <a className="menu-item" href={exportUrl(kind, id, format, mode)} target={format === "html" ? "_blank" : undefined}
       rel="noreferrer" download={format === "html" ? undefined : ""} onClick={onPick}>
       <strong>{label}</strong><span>{hint}</span></a>
@@ -1118,6 +1123,7 @@ export function ExportOptions({ kind, id, onPick, onWrite }: { kind: "conversati
         <button className={mode === "chat" ? "on" : ""} onClick={() => setMode("chat")} title="Your messages and the AI's, with names">Whole chat</button>
       </div>
       {item("html", "Book page", "Opens a printable page. Use Print → Save as PDF for a PDF.")}
+      {item("epub", "E-book (.epub)", "With the pictures. Opens on phones, Kindle and other e-readers.")}
       {item("md", "Markdown (.md)", "Keeps bold and italics. Opens in most writing apps.")}
       {item("txt", "Plain text (.txt)", "Just the words.")}
       {onWrite && <button className="menu-item" onClick={onWrite}><strong>Open in Write</strong><span>Turns the story into a manuscript you can edit, with the AI's help.</span></button>}
