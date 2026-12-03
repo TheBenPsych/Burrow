@@ -821,6 +821,6 @@ def artifact_messages(limit: int = 2000) -> list[dict[str, Any]]:
         "SELECT m.id, m.conversation_id, m.content, m.created_at, c.title AS chat_title, c.project_id FROM messages m "
         "JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'assistant' AND (m.content LIKE '%<artifact%' "
         "OR m.content LIKE '%```html%' OR m.content LIKE '%```svg%' OR m.content LIKE '%```mermaid%' OR m.content LIKE '%<svg%') "
-        "AND COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0 "
+        "AND (NOT json_valid(c.settings) OR COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0) "
         "ORDER BY m.created_at DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]

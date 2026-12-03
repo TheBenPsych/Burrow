@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArtifactItem, api, fmtAgo } from "../api";
 import { TYPE_LABEL } from "../artifacts";
 import { frameDoc } from "../components/ArtifactPanel";
+import { ErrorNote } from "../components/CopyForClaude";
 import { GlyphName, GlyphSvg } from "../components/glyphs";
 import { IconSearch } from "../components/icons";
 import { OPEN_ART_KEY } from "./Chat";
@@ -17,7 +18,10 @@ export function ArtifactsPage({ go }: { go: (page: string, id?: string) => void 
   const [items, setItems] = useState<ArtifactItem[] | null>(null);
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<"" | ArtifactItem["type"]>("");
-  useEffect(() => { api.artifacts().then(setItems).catch(() => setItems([])); }, []);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    api.artifacts().then(setItems).catch((e) => { setItems([]); setErr("Couldn't list your artifacts: " + ((e as Error).message || "unknown error")); });
+  }, []);
   const shown = useMemo(() => (items || []).filter((a) => (!kind || a.type === kind)
     && (!q.trim() || `${a.title} ${a.chat_title}`.toLowerCase().includes(q.trim().toLowerCase()))), [items, q, kind]);
   const open = (a: ArtifactItem) => {
@@ -35,6 +39,7 @@ export function ArtifactsPage({ go }: { go: (page: string, id?: string) => void 
           {KINDS.map((k) => <button key={k.key} role="tab" aria-selected={kind === k.key} className={kind === k.key ? "on" : ""}
             onClick={() => setKind(k.key)}>{k.label}</button>)}
         </div>
+        {err && <ErrorNote>{err}</ErrorNote>}
         {items === null ? <div className="art-grid">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="art-tile skel" />)}</div>
           : shown.length === 0 ? <div className="empty">{items.length ? "Nothing matches that." : <>No artifacts yet. Ask for a web page, a diagram or a
             little game in any chat, and it shows up here.</>}</div>

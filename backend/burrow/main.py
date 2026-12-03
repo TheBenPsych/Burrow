@@ -575,7 +575,11 @@ def list_artifacts() -> list[dict[str, Any]]:
     each, like Claude's Artifacts page)."""
     seen: dict[tuple[str, str], dict[str, Any]] = {}
     for m in db.artifact_messages():
-        for a in artifacts.parse(m["content"])["artifacts"]:
+        try:
+            found = artifacts.parse(m["content"] or "")["artifacts"]
+        except Exception:  # noqa: BLE001 - one odd reply must not hide every other artifact
+            continue
+        for a in found:
             if not a["complete"] or not a["content"].strip():
                 continue
             key = (m["conversation_id"], a["id"])

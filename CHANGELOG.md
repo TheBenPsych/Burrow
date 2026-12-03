@@ -11,6 +11,10 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 - While a picture, page or diagram is being made, its panel shows a calm "Drawing it…" card instead of the code
   scrolling past. The Code tab still shows it being written.
 
+### Bug fixes
+- The Artifacts page no longer shows "No artifacts yet" when listing them fails: one unusual reply can't hide
+  the rest any more, and a real problem shows as a message with Copy for Claude.
+
 ### Performance fixes
 - The desktop app frees your RAM once the chat model has loaded onto the graphics card (Windows kept a copy of the
   whole model counted as used, leaving only about 2 GB free), so the small helper model has room to run.
