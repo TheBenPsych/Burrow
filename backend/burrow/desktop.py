@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import zipfile
@@ -220,6 +221,22 @@ def _folder_mb(folder: Path) -> int:
     return total // 2 ** 20
 
 
+def remove_tree(path: Path) -> None:
+    """Delete a folder, including read-only files (ComfyUI's .git files are read-only, which stops Python's own
+    delete on Windows)."""
+    def unlock(fn: Any, p: str, _exc: Any) -> None:
+        try:
+            os.chmod(p, 0o700)
+            fn(p)
+        except OSError:
+            pass
+    if path.exists():
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=unlock)
+        else:
+            shutil.rmtree(path, onerror=unlock)
+
+
 def _windows_tar() -> str | None:
     """Windows' own tar (built in since Windows 10): unpacks .7z far faster than Python can."""
     if not host.WINDOWS:
@@ -281,6 +298,7 @@ def unpack(archive: Path, dest: Path, job: dict[str, Any] | None = None, sevenzi
             raise RuntimeError("Couldn't unpack " + archive.name + ". " + " | ".join(tried + [str(e)])) from e
     finally:
         stop.set()
+        watcher.join(10)  # its folder walk holds folders open, and Windows won't move a folder that's open
 
 
 async def get_tool(name: str, job: dict[str, Any]) -> str | None:
@@ -314,16 +332,19 @@ async def install_engine(name: str) -> None:
             await asyncio.to_thread(_flatten, dest, host.exe("llama-server"))
         else:
             tmp = config.ENGINES_DIR / ".unpack-pictures"
-            shutil.rmtree(tmp, ignore_errors=True)
+            remove_tree(tmp)
             sevenzip = await get_tool("7zr", job) if host.WINDOWS else None
             job["step"] = "Unpacking…"
             await asyncio.to_thread(unpack, cache / items[0]["name"], tmp, job, sevenzip)
             inner = next((p.parent for p in tmp.rglob("python_embeded")), None)
             if inner is None:
                 raise RuntimeError("The picture engine download didn't look as expected (no python_embeded folder).")
-            shutil.rmtree(comfy_root(), ignore_errors=True)
-            shutil.move(str(inner), str(comfy_root()))
-            shutil.rmtree(tmp, ignore_errors=True)
+            remove_tree(comfy_root())
+            try:  # a quick rename (same drive); antivirus may hold a new file for a moment
+                _patiently(os.replace, str(inner), str(comfy_root()))
+            except (RuntimeError, OSError):
+                shutil.move(str(inner), str(comfy_root()), copy_function=shutil.copy2)
+            remove_tree(tmp)
         if not installed(name):
             raise RuntimeError(f"The {ENGINES[name]['label'].lower()} was unpacked but its program wasn't found.")
         for item in items:
