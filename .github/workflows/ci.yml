@@ -19,3 +19,14 @@ jobs:
           node-version: "22"
       - run: npm ci && npm run typecheck && npm run build
         working-directory: frontend
+
+  # v0.32.0: the desktop app runs Burrow on Windows, so every change is also tested on a Windows machine.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements-dev.txt
+      - run: python -m pytest -q -p no:cacheprovider backend/tests

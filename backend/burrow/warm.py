@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config
+from . import config, host
 
 MEMINFO = os.environ.get("BURROW_MEMINFO", "/proc/meminfo")
 CHUNK = 16 * 1024 * 1024
@@ -28,6 +28,9 @@ PARTIAL_MIN_MB = 2048
 
 def ram() -> dict[str, int]:
     """RAM of the Docker/WSL machine Burrow runs in (MB). Zeros if it can't be read."""
+    if host.WINDOWS:  # the desktop app: Windows itself, all of the PC's RAM
+        got = host.meminfo_mb()
+        return {"total_mb": got[0], "available_mb": got[1]} if got else {"total_mb": 0, "available_mb": 0}
     vals: dict[str, int] = {}
     try:
         with open(MEMINFO) as f:
@@ -53,6 +56,8 @@ def rss_mb(pid: int | None) -> int:
     """RAM a process is holding (MB)."""
     if not pid:
         return 0
+    if host.WINDOWS:
+        return host.rss_mb(pid)
     try:
         for line in Path(f"/proc/{pid}/status").read_text().splitlines():
             if line.startswith("VmRSS:"):

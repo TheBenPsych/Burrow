@@ -13,7 +13,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import signal
 import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
@@ -22,7 +21,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from . import config, db, warm
+from . import config, db, host, warm
 
 router = APIRouter()
 
@@ -93,7 +92,7 @@ class Helper:
             try:
                 env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}  # processor only: never touch the graphics card
                 self.proc = await asyncio.create_subprocess_exec(*args, stdout=log, stderr=asyncio.subprocess.STDOUT,
-                                                                 start_new_session=True, env=env,
+                                                                 **host.spawn_kwargs(), env=env,
                                                                  cwd=os.path.dirname(config.LLAMA_SERVER_BIN) or None)
             except OSError as e:
                 self.state, self.error = "error", f"Couldn't start the helper: {e}"
@@ -135,17 +134,7 @@ class Helper:
     async def _stop(self) -> None:
         proc, self.proc = self.proc, None
         if proc and proc.returncode is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                await asyncio.wait_for(proc.wait(), timeout=8)
-            except asyncio.TimeoutError:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+            await host.stop_tree(proc, 8)
         self.state = "idle"
 
     async def stop(self) -> None:

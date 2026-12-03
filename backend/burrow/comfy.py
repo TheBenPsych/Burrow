@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import signal
 import struct
 import time
 import uuid
@@ -18,7 +17,7 @@ from typing import Any
 
 import httpx
 
-from . import config, gpu
+from . import config, gpu, host
 
 EXTRA_PATHS = """\
 burrow:
@@ -124,7 +123,7 @@ class ComfyManager:
             log.flush()
             try:
                 self.proc = await asyncio.create_subprocess_exec(
-                    *args, stdout=log, stderr=asyncio.subprocess.STDOUT, start_new_session=True,
+                    *args, stdout=log, stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(),
                     cwd=os.path.dirname(config.COMFY_MAIN) or None,
                 )
             except OSError as e:
@@ -158,18 +157,7 @@ class ComfyManager:
     async def _stop(self) -> None:
         proc, self.proc = self.proc, None
         if proc and proc.returncode is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                await asyncio.wait_for(proc.wait(), timeout=15)
-            except asyncio.TimeoutError:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                await proc.wait()
+            await host.stop_tree(proc, 15)
         self.state = "off"
         self.busy = False
         self.parked = self.emptied = False

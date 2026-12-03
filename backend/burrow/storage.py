@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config
+from . import config, host
 
 MOUNTS = os.environ.get("BURROW_MOUNTS", "/proc/mounts")
 # Filesystems that go through Windows file sharing: much slower for big model files than Docker's own disk.
@@ -17,6 +17,8 @@ TEST_MB = 256
 
 
 def _mounts() -> list[tuple[str, str]]:
+    if host.WINDOWS:  # drives like C:\ (NTFS) instead of Linux mount points
+        return [(mnt, typ.lower()) for _dev, mnt, typ in host.disks()]
     out = []
     try:
         with open(MOUNTS) as f:
@@ -34,7 +36,11 @@ def fs_type(path: Path) -> str:
     p = str(path.resolve())
     best, kind = "", ""
     for mnt, typ in _mounts():
-        if (p == mnt or p.startswith(mnt.rstrip("/") + "/") or mnt == "/") and len(mnt) >= len(best):
+        if host.WINDOWS:
+            hit = p.lower().startswith(mnt.lower())
+        else:
+            hit = p == mnt or p.startswith(mnt.rstrip("/") + "/") or mnt == "/"
+        if hit and len(mnt) >= len(best):
             best, kind = mnt, typ
     return kind
 

@@ -10,7 +10,6 @@ import asyncio
 import json
 import os
 import re
-import signal
 import time
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -18,7 +17,7 @@ from typing import Any
 
 import httpx
 
-from . import config, db, fit, gguf, gpu, hold
+from . import config, db, fit, gguf, gpu, hold, host
 
 
 class LoadError(RuntimeError):
@@ -243,7 +242,7 @@ class LlamaManager:
             log.flush()
             try:
                 self.proc = await asyncio.create_subprocess_exec(
-                    *args, stdout=log, stderr=asyncio.subprocess.STDOUT, start_new_session=True,
+                    *args, stdout=log, stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(),
                     cwd=os.path.dirname(config.LLAMA_SERVER_BIN) or None,
                 )
             except OSError as e:
@@ -296,18 +295,7 @@ class LlamaManager:
     async def _stop(self) -> None:
         proc, self.proc = self.proc, None
         if proc and proc.returncode is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                await asyncio.wait_for(proc.wait(), timeout=10)
-            except asyncio.TimeoutError:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                await proc.wait()
+            await host.stop_tree(proc, 10)
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
         self.kv_cache, self.fit_note = "f16", ""
         self.spec, self.vision = "", False

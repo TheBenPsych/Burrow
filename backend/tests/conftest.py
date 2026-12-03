@@ -42,9 +42,13 @@ def _env(tmp_path_factory):
     os.environ["BURROW_DATA_DIR"] = str(root / "data")
     os.environ["BURROW_MODELS_DIR"] = str(root / "models")
     os.environ["BURROW_LLAMA_PORT"] = "18081"
-    wrapper = root / "llama-server"
-    wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {HERE / 'fake_llama_server.py'} \"$@\"\n")
-    wrapper.chmod(0o755)
+    if os.name == "nt":  # the Windows test machine (v0.32.0): a .cmd file stands in for llama-server.exe
+        wrapper = root / "llama-server.cmd"
+        wrapper.write_text(f'@"{sys.executable}" "{HERE / 'fake_llama_server.py'}" %*\r\n')
+    else:
+        wrapper = root / "llama-server"
+        wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {HERE / 'fake_llama_server.py'} \"$@\"\n")
+        wrapper.chmod(0o755)
     os.environ["LLAMA_SERVER_BIN"] = str(wrapper)
     os.environ["BURROW_COMFY_MAIN"] = str(HERE / "fake_comfyui.py")
     os.environ["BURROW_COMFY_PYTHON"] = sys.executable
