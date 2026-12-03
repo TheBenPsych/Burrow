@@ -65,6 +65,14 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🎨 **Pictures**: text-to-image and "start from a picture", with SDXL, Pony, Illustrious, NoobAI, SD 1.5, Flux.1,
   Chroma and Z-Image models. Simple controls up front, an **Advanced** drawer for the rest, live progress and a gallery
   (press **Select** to delete, favorite, save or tag many pictures at once).
+- ✏️ **Change pictures with words**: click a picture → **Change with words** and type "make her jacket red" or
+  "add rain". **Characters in a new scene** draws your characters somewhere new, copying their faces from their
+  portraits (no trained look needed). Uses Qwen-Image-2.1 (one-time download of about 18 GB, free for personal use).
+- 🔀 **Picture suite**: install an anime model and a real-looking model together (Recommended setups → Picture
+  suite) and chat pictures pick the right one from your words: "manga panel" uses the anime one, "photo of a lake"
+  the other.
+- 🔍 **Automatic look check**: after a picture of one person with a saved look, Burrow checks their hair and eye
+  colours; the drawing that matches best comes first, and if none match it draws once more by itself.
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.
   Write in plain words and Burrow turns it into a prompt your image model understands. Pictures in the queue show
   the time left.

@@ -137,8 +137,9 @@ def _existing(mid: str) -> set[int]:
 # ---------------- settings ----------------
 
 def image_models() -> list[dict[str, Any]]:
+    from .editor import is_edit_model  # the picture editor's model only works through its own workflow
     return [m for m in db.list_models() if m["kind"] in ("checkpoint", "diffusion_model")
-            and ((m.get("meta") or {}).get("family") in families.FAMILIES)]
+            and ((m.get("meta") or {}).get("family") in families.FAMILIES) and not is_edit_model(m)]
 
 
 def _last_image() -> dict[str, Any] | None:
@@ -148,17 +149,57 @@ def _last_image() -> dict[str, Any] | None:
     return None
 
 
-def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None) -> dict[str, Any] | None:
+ANIME_WORDS = re.compile(r"\b(anime|manga|manhwa|webtoon|chibi|comic|cartoon|cel[- ]?shad\w*|2d|illustration|"
+                         r"doujin\w*|visual novel|waifu|kawaii|pixel art|lineart)\b", re.I)
+REAL_WORDS = re.compile(r"\b(photo\w*|realistic|photoreal\w*|real[- ]life|lifelike|cinematic|dslr|35mm|film still|"
+                        r"landscape|scenery|nature|wildlife|architecture|cityscape|skyline|documentary)\b", re.I)
+
+
+def model_kind(m: dict[str, Any]) -> str:
+    """"anime", "real" or "" (can't tell): what an image model is good at, from its family and name."""
+    meta = m.get("meta") or {}
+    name = f"{m.get('name', '')} {meta.get('base_model', '')} {m['files'][0] if m.get('files') else ''}"
+    if re.search(r"illustrious|noob|janku|pony|anime|animagine|il[-_ ]?xl|manga|cartoon", name, re.I):
+        return "anime"
+    if meta.get("family") in ("zimage", "flux", "chroma") or \
+            re.search(r"real|photo|juggernaut|lust|epicrealism|cyberrealistic", name, re.I):
+        return "real"
+    return ""
+
+
+def auto_pick(text: str, ok: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """v0.35.0 picture suite: with an anime model and a real-looking model installed, the words decide which one
+    draws ("manga panel" -> anime, "photo of a lake" -> real). None = the words don't say, or it's switched off."""
+    if not text or not db.get_setting("auto_picture_model", True):
+        return None
+    pools = {"anime": [m for m in ok.values() if model_kind(m) == "anime"],
+             "real": [m for m in ok.values() if model_kind(m) == "real"]}
+    if not pools["anime"] or not pools["real"]:
+        return None
+    anime, real = bool(ANIME_WORDS.search(text)), bool(REAL_WORDS.search(text))
+    if anime == real:
+        return None
+    pool = pools["anime" if anime else "real"]
+    used = [im["params"].get("model_id") for im in db.list_images(limit=50)]
+    return next((m for mid in used for m in pool if m["id"] == mid), None) \
+        or max(pool, key=lambda m: m.get("installed_at") or 0)
+
+
+def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None, text: str = "") -> dict[str, Any] | None:
     """Which image model a chat's pictures use: the chat's own pick, else a pictured character's locked-look model,
-    else the model of your last picture, else the newest installed image model."""
+    else the one the words ask for (anime or real-looking, when both kinds are installed), else the model of your
+    last picture, else the newest installed image model."""
     ok = {m["id"]: m for m in image_models()}
     choice = str((conv.get("settings") or {}).get("picture_model") or "")
     if choice in ok:
         return ok[choice]
-    for cid in char_ids or []:
+    for cid in char_ids or []:  # (a trained look is trained on its locked look's model, so this covers it too)
         mid = ((db.get_character(cid) or {}).get("look_recipe") or {}).get("model_id")
         if mid in ok:
             return ok[mid]
+    auto = auto_pick(text, ok)
+    if auto:
+        return auto
     last = _last_image()
     if last and last["params"].get("model_id") in ok:
         return ok[last["params"]["model_id"]]
@@ -430,7 +471,7 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "",
     swap (the people change sides)."""
     opts = opts or {}
     char_ids = resolve_who(conv, who)
-    model = pick_model(conv, char_ids)
+    model = pick_model(conv, char_ids, prompt)
     if not model:
         raise images.ImageError("There's no image model yet. Get one in Models → Image models (or Recommended "
                                 "setups), then press Redo.", "no_model")
@@ -464,6 +505,8 @@ def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "",
     p: dict[str, Any] = {"model_id": model["id"], "prompt": prompt, "negative": "", "batch": 1, "seed": -1,
                          "loras": [], "style": pick_style(model), "character_ids": char_ids, "people": "",
                          **({"outfit_was": outfit_was} if outfit_was else {})}
+    if remembered and not char_ids and len(_names(who)) == 1:  # for the automatic look check (images._look_check)
+        p["check_look"] = {"name": _names(who)[0], "look": remembered}
     if len(char_ids) == 1:  # one saved character: reuse their locked look's size and sampler when it's this model
         r = (db.get_character(char_ids[0]) or {}).get("look_recipe") or {}
         if r.get("model_id") == model["id"]:

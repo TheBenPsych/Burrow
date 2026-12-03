@@ -55,14 +55,18 @@ NODES = {
     "KSamplerAdvanced": {"model", "add_noise", "noise_seed", "steps", "cfg", "sampler_name", "scheduler", "positive",
                          "negative", "latent_image", "start_at_step", "end_at_step", "return_with_leftover_noise"},
     "SaveWEBM": {"images", "filename_prefix", "codec", "fps", "crf"},
+    # picture editor (v0.35.0), as the ComfyUI Qwen-Image-2.1 templates use it; reference pictures are a growing list
+    "TextEncodeQwenImage21": {"clip", "prompt"},
+    "ConditioningZeroOut": {"conditioning"},
 }
 # optional inputs (may be given or left out)
 OPTIONAL = {"WanImageToVideo": {"start_image", "clip_vision_output", "ref_pad_image"},
-            "Wan22ImageToVideoLatent": {"start_image"}, "CLIPLoader": {"device"}}
+            "Wan22ImageToVideoLatent": {"start_image"}, "CLIPLoader": {"device"},
+            "TextEncodeQwenImage21": {"vae", "negative_prompt", "resolution", *(f"images.image_{i}" for i in range(1, 11))}}
 FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "clip_name": "text_encoders",
            "clip_name1": "text_encoders", "clip_name2": "text_encoders", "vae_name": "vae", "lora_name": "loras",
            "control_net_name": "controlnet"}
-CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan"}}
+CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan", "qwen_image"}}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=8188)
@@ -128,6 +132,10 @@ def validate(prompt):
 def run(pid, prompt):
     time.sleep(0.2)
     save = next(n for n in prompt.values() if n["class_type"] in ("SaveImage", "SaveWEBM"))
+    edit = next((n for n in prompt.values() if n["class_type"] == "TextEncodeQwenImage21"), None)
+    if edit and not edit["inputs"].get("prompt", "").strip():
+        history[pid] = {"outputs": {}, "status": {"status_str": "error", "completed": False, "messages": []}}
+        return
     video = save["class_type"] == "SaveWEBM"
     lat = next((n for n in prompt.values() if n["class_type"].startswith("Empty")
                 and "length" not in n["inputs"]), None)
@@ -182,6 +190,12 @@ class H(BaseHTTPRequestHandler):
         if p == "/object_info/KSampler":
             return self._json({"KSampler": {"input": {"required": {"sampler_name": [["euler", "dpmpp_2m"]],
                                                                     "scheduler": [["normal", "karras"]]}}}})
+        if p == "/object_info/TextEncodeQwenImage21":
+            return self._json({"TextEncodeQwenImage21": {
+                "input": {"required": {"clip": ["CLIP"], "prompt": ["STRING", {"multiline": True}]},
+                          "optional": {"vae": ["VAE"], "negative_prompt": ["STRING", {}], "resolution": ["INT", {}],
+                                       "images": ["COMFY_AUTOGROW_V3", {}]}},
+                "output": ["CONDITIONING", "CONDITIONING", "LATENT"]}})
         self._json({}, 404)
 
     def do_POST(self):

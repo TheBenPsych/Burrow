@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from "react";
+import { Character, EditJob, EditorStatus, GalleryImage, api, imageUrl, portraitUrl } from "../api";
+import { Modal } from "./Modal";
+import { ErrorNote } from "./CopyForClaude";
+
+const gb = (mb: number) => `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} GB`;
+
+/** Edit with words (v0.35.0). With `image`: change that picture ("make her jacket red"). Without: a new picture of
+ *  your characters from their portraits ("Ann and Ben at the beach"). Uses the Qwen-Image-2.1 picture editor. */
+export function EditWithWords({ image, onClose, onDone }: {
+  image?: GalleryImage; onClose: () => void; onDone: (g: GalleryImage) => void;
+}) {
+  const [st, setSt] = useState<EditorStatus | null>(null);
+  const [chars, setChars] = useState<Character[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [shape, setShape] = useState<"tall" | "square" | "wide">("tall");
+  const [job, setJob] = useState<EditJob | null>(null);
+  const [err, setErr] = useState("");
+  const timer = useRef<number | null>(null);
+
+  const load = () => api.editor().then(setSt).catch((e) => setErr((e as Error).message));
+  useEffect(() => {
+    load();
+    api.characters().then((cs) => setChars(cs.filter((c) => c.portrait))).catch(() => setChars([]));
+    return () => { if (timer.current) window.clearTimeout(timer.current); };
+  }, []);
+  useEffect(() => {  // while downloading, check every few seconds
+    if (!st || st.ready || !st.downloading) return;
+    const t = window.setTimeout(load, 4000);
+    return () => window.clearTimeout(t);
+  }, [st]);
+
+  const follow = (id: string) => {
+    timer.current = window.setTimeout(async () => {
+      try {
+        const j = await api.editJob(id);
+        setJob(j);
+        if (j.state === "done" && j.image) { onDone(j.image); return; }
+        if (j.state === "error") { setErr(j.error); return; }
+        if (j.state !== "cancelled") follow(id);
+      } catch (e) { setErr((e as Error).message); }
+    }, 700);
+  };
+  const start = async () => {
+    setErr("");
+    try {
+      const j = await api.startEdit({ prompt: text.trim(), image_id: image?.id, character_ids: picked, shape: image ? "" : shape });
+      setJob(j); follow(j.id);
+    } catch (e) { setErr((e as Error).message); }
+  };
+  const live = job && ["queued", "preparing", "running"].includes(job.state);
+  const title = image ? "Change with words" : "Your characters in a new scene";
+
+  if (!st) return <Modal title={title} onClose={onClose}>{err ? <ErrorNote>{err}</ErrorNote> : <div className="row muted"><span className="spinner" /> Loading…</div>}</Modal>;
+  if (!st.ready) {
+    const got = st.files.filter((f) => f.download && f.download.total).reduce((a, f) => a + (f.download!.downloaded || 0), 0);
+    return (
+      <Modal title={title} onClose={onClose}>
+        <p>This needs the picture editor, <b>Qwen-Image-2.1</b>: one model that changes pictures from plain words and
+          keeps people's faces the same from reference pictures. It's a one-time download of about <b>{gb(st.missing_mb)}</b>
+          {st.fit === "fits" ? " and fits your graphics card." : "."}</p>
+        <p className="hint">{st.licence}</p>
+        {st.downloading
+          ? <div className="row muted"><span className="spinner" /> Downloading… {got ? gb(got / 1048576) : ""} so far. You can close this; it keeps going.</div>
+          : <button className="btn primary" onClick={() => api.installEditor().then(setSt).catch((e) => setErr((e as Error).message))}>Get it ({gb(st.missing_mb)})</button>}
+        {err && <ErrorNote>{err}</ErrorNote>}
+      </Modal>
+    );
+  }
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="stack">
+        {image && (live && job?.has_preview
+          ? <img className="lightbox-img" src={`/api/editor/jobs/${job.id}/preview?n=${job.preview_n ?? 0}`} alt="" />
+          : <img className="lightbox-img" src={imageUrl(image.id)} alt="" style={{ maxHeight: "40vh" }} />)}
+        <label className="field"><span>{image ? "What should change?" : "What should the picture show?"}</span>
+          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} disabled={!!live} maxLength={1200}
+            placeholder={image ? "e.g. make her jacket red, add rain, she's smiling now" : "e.g. the two of them sharing an umbrella in the rain, anime style"} /></label>
+        {chars.length > 0 && <div>
+          <div className="hint" style={{ marginBottom: 6 }}>{image ? "Keep someone's face from their portrait (optional):" : "Who is in it? Their portrait shows the editor what they look like."}</div>
+          <div className="row wrap" style={{ gap: 6 }}>
+            {chars.slice(0, 30).map((c) => (
+              <button key={c.id} className={"chip" + (picked.includes(c.id) ? " on" : "")} disabled={!!live}
+                onClick={() => setPicked(picked.includes(c.id) ? picked.filter((x) => x !== c.id) : [...picked, c.id].slice(0, 9))}>
+                <img src={portraitUrl(c)} alt="" className="chip-face" /> {c.name}</button>))}
+          </div>
+        </div>}
+        {!image && chars.length === 0 && <p className="hint">Give a character a portrait first (Characters → open them → pick a
+          picture as their portrait). The editor copies their face from it.</p>}
+        {!image && <div className="row wrap" style={{ gap: 6 }}>
+          <span className="hint">Shape:</span>
+          {(["tall", "square", "wide"] as const).map((s) => <button key={s} className={"chip" + (shape === s ? " on" : "")} onClick={() => setShape(s)} disabled={!!live}>
+            {s === "tall" ? "Tall" : s === "square" ? "Square" : "Wide"}</button>)}
+        </div>}
+        {err && <ErrorNote>{err}</ErrorNote>}
+        {live && <div>
+          <div className="hint">{job!.status}</div>
+          <div className="progress" style={{ marginTop: 6 }}><div style={{ width: `${job!.steps ? (job!.step / job!.steps) * 100 : 3}%` }} /></div>
+        </div>}
+        <div className="row">
+          <button className="btn ghost" onClick={onClose}>{live ? "Hide (it keeps going)" : "Cancel"}</button>
+          <span className="grow" />
+          {live ? <button className="btn" onClick={() => api.cancelEdit(job!.id)}>Stop</button>
+            : <button className="btn primary" disabled={!text.trim() || (!image && picked.length === 0)} onClick={start}>
+              {image ? "Change it" : "Draw it"}</button>}
+        </div>
+      </div>
+    </Modal>
+  );
+}

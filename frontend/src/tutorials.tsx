@@ -105,6 +105,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "sparkles", title: "Not sure how to write it?", text: "Describe it in plain words and press \"Turn into a prompt\". The chat model rewrites it the way your image model likes (tags for anime models, sentences for Flux)." },
       { icon: "tag", title: "Known characters", text: "Anime models know thousands of characters by their exact tag, like \"albedo (overlord)\". Start typing a name in the picture box and pick it from the suggestions. In a chat, just name them with their series." },
       { icon: "brush", title: "Fix and improve", text: "Click a picture: \"More like this\" makes 4 more, \"Small changes\" tweaks it, \"Upscale 2×\" makes it bigger and sharper, and \"Fix an area\" redraws just the part you paint over, like a face or hands." },
+      { icon: "pencil", title: "Change with words", text: "Click a picture → \"Change with words\" and type what should change, like \"make her jacket red\". \"Characters in a new scene\" at the top draws your characters somewhere new, copying their faces from their portraits. Both use the picture editor (a one-time download)." },
       { icon: "timer", title: "Queue", text: "Press Make as many times as you like. Pictures wait in line and show about how long is left." },
       { icon: "refresh", title: "Automatic swapping", text: "Burrow puts the chat model away while it draws and brings it back when you chat. The banner at the top shows what it's doing." },
     ],

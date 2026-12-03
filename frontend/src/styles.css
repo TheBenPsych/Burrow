@@ -949,3 +949,4 @@ textarea.manuscript { flex: 1; min-height: 300px; resize: none; font-family: Geo
 table.plain { border-collapse: collapse; width: 100%; font-size: 14px; }
 table.plain td { padding: 5px 8px 5px 0; vertical-align: top; }
 table.plain code { word-break: break-all; font-size: 12px; }
+.chip-face { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; vertical-align: -4px; margin-right: 2px; }

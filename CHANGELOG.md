@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.35.0] – 2026-12-03 · Change pictures with words
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- Change with words: click a picture in the gallery → **Change with words** and type what should change ("make her
+  jacket red", "add rain", "she's smiling now"). You can also pick characters whose face should be kept from their
+  portrait.
+- Characters in a new scene (top of the Images page): pick characters, describe where they are, and the picture editor
+  draws them there, copying their faces from their portraits. It works for characters with no trained look.
+- Both use the picture editor, Qwen-Image-2.1 (one-time download of about 18 GB, free for personal use). It goes
+  through the same graphics card checks and model swapping as every other picture.
+- Automatic look check: after a picture of one person with a saved look is drawn, Burrow checks their hair and eye
+  colours on the processor. The best match comes first, and if none match it draws once more by itself. Switch it
+  off in Settings → Pictures in chat.
+- Picture suite: a new choice in Recommended setups installs an anime model and a real-looking model together.
+  Chat pictures then use the right one by themselves: anime, manga and comic pictures go to the anime model, photos
+  and real-looking scenes to the other. A chat's own picture model pick and characters with a locked look always
+  win. Switch it off in Settings → Pictures in chat.
+- Settings → Pictures in chat also has a switch for the story keeper.
+
 ## [0.34.2] – 2026-12-03 · Your model pick stays
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

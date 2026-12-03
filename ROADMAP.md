@@ -19,19 +19,32 @@ Ben picked all seven on 2026-12-03 from a look at what's new in local AI (Decemb
 
 | # | Feature | Status |
 | --- | --- | --- |
-| 1 | Edit pictures with words, and reference pictures that keep a face the same | Planned |
-| 2 | Automatic look check: redraw pictures that don't match a character's look | Planned |
+| 1 | Edit pictures with words, and reference pictures that keep a face the same | Done (v0.35.0) |
+| 2 | Automatic look check: redraw pictures that don't match a character's look | Done (v0.35.0) |
 | 3 | Story keeper: outfits, condition, feelings and events, kept up to date by itself | Done (v0.34.0) |
 | 4 | Voices with feeling (emotion, copy a voice from a clip) and audiobooks | Planned |
 | 5 | Longer story video clips (joined clips, MP4, smoother motion) | Planned |
 | 6 | Comic page maker | Planned |
 | 7 | E-book export (EPUB with pictures) | Done (v0.34.0) |
+| 8 | Picture suite: anime + real-looking model, picked by the words (Ben's addition) | Done (v0.35.0) |
 
 v0.34.0 notes: `keeper.py` stores the sheet in the chat's settings (`keeper`: on, people [name, wearing, condition,
 feelings], events, upto). `after_reply` runs after every saved reply in a story chat; every 2 new AI replies it asks
 the helper model (or the chat model, only when `busy.reasons` is empty) for the whole record in a line format
 (`PEOPLE` / `EVENTS`), which is merged (fields only change when given). `keeper.text_for` sits in
 `context.compose_system` just before the reply style and director's note. Global setting `story_keeper` (default on).
+v0.35.0 notes: `editor.py` (router `/api/editor`): Qwen-Image-2.1 int8 + Qwen3-VL 8B int8 reader + VAE + Turbo LoRA from
+Comfy-Org/Qwen-Image-2.1 (8 steps, cfg 1). The edit node `TextEncodeQwenImage21` is read from the engine's
+`/object_info` (`node_shape`), so its picture inputs (a growing `images.image_N` list or plain IMAGE inputs) and
+outputs (positive, negative, latent) are found at run time. Changing a picture uses the node's latent; a new scene
+uses EmptyLatentImage. Characters' portraits become references. Files are kept off the picture pages
+(`is_edit_model`). Untested on a real GPU. Later: "Change with words" on chat pictures, and chat pictures of a
+character without a trained look drawn from their portrait. Look check: `images._look_check` (one person,
+`look_keys` = hair and eye colours, WD tagger on the whole picture, `LOOK_OK` all seen, one extra drawing with a new
+seed when none pass; setting `look_check`). Chat pictures pass AI-made people's looks as `check_look`.
+Picture suite: `pictures.auto_pick` (setting `auto_picture_model`) after the chat's own pick and locked looks;
+`model_kind` sorts models by family / name; `ANIME_WORDS` / `REAL_WORDS` on the picture's words; both or neither = no
+change. recommendations.json revision 2 adds the `pictures` project (anime + realistic pick per tier).
 `ebook.py` builds EPUB 3 (with an NCX for older readers) from `main._export_chapters`; pictures become JPEG ≤1600 px.
 
 ## Desktop app, no Docker (from v0.32.0)
