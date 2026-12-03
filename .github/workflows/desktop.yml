@@ -44,6 +44,7 @@ jobs:
           $p = Start-Process dist\Burrow\Burrow.exe -ArgumentList "--self-test" -PassThru
           if (-not $p.WaitForExit(360000)) { Stop-Process -Id $p.Id -Force; Write-Output "self-test hung" }
           if (Test-Path selftest.json) { Get-Content selftest.json } else { Write-Output "no self-test output" }
+          if (Test-Path selftest.json.stacks.txt) { Get-Content selftest.json.stacks.txt -TotalCount 300 }
           Get-ChildItem -Recurse selftest-home\data\logs -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
           exit $p.ExitCode
       - name: Make the installer

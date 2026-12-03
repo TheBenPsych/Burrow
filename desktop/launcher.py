@@ -204,6 +204,9 @@ def self_test() -> int:
         note(error="self-test took longer than 5 minutes")
         os._exit(3)
     threading.Thread(target=give_up, daemon=True).start()
+    if report:  # if anything hangs, write where every thread is, once a minute (works even when Python is stuck)
+        import faulthandler
+        faulthandler.dump_traceback_later(60, repeat=True, file=open(report + ".stacks.txt", "w"))  # noqa: SIM115
     note(stage="importing Burrow")
     port = free_port(FIRST_PORT + 100)
     server = Server(port)
