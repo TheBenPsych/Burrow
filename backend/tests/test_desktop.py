@@ -177,6 +177,7 @@ def test_7zip_tool_is_found_from_latest_release():
 
 
 def test_unpack_reports_every_way_it_tried(tmp_path):
+    pytest.importorskip("py7zr")  # only installed with the desktop app
     from burrow import desktop
     bad = tmp_path / "broken.7z"
     bad.write_bytes(b"not an archive")
