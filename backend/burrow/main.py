@@ -1249,6 +1249,8 @@ async def _role_switch(conv: dict[str, Any], status: dict[str, Any]) -> AsyncIte
     want = helper.wanted_model(_is_story(conv))
     if not want or jobswitch.switch.active or status.get("model_id") == want or status.get("state") not in ("ready", "idle"):
         return
+    if status.get("model_id") and status.get("model_id") == db.get_setting("hand_pick"):
+        return  # a model you picked from the menu yourself always wins over switching by itself
     m = db.get_model(want)
     if not m:
         return
@@ -1259,7 +1261,9 @@ async def _role_switch(conv: dict[str, Any], status: dict[str, Any]) -> AsyncIte
     ctx = int(status.get("ctx") or back.get("ctx") or db.get_setting("default_ctx", 8192))
     try:
         await _load_for_job(m["id"], ctx, None)
-        yield _sse({"type": "step", "id": "role", "text": f"Using {m['name']} (your {role} model)", "state": "done"})
+        yield _sse({"type": "step", "id": "role", "state": "done",
+                    "text": f"Using {m['name']} (your {role} model). To keep another one, pick it in the menu next "
+                            "to Send: a model you pick yourself is never switched away."})
     except llm.LoadError as e:
         yield _sse({"type": "step", "id": "role", "text": f"Couldn't switch to {m['name']}: {e}", "state": "error"})
         if llm.manager.status()["state"] != "ready" and back.get("model_id"):
@@ -1764,6 +1768,7 @@ class LoadIn(BaseModel):
 async def load_model(mid: str, body: LoadIn) -> dict[str, Any]:
     out = await swapper.load_chat(mid, body.ctx, body.gpu_layers, body.force)
     upkeep.mark_used(mid)
+    db.set_setting("hand_pick", mid)  # you picked it yourself: "switch by itself" leaves it alone
     return out
 
 
