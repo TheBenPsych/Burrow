@@ -23,6 +23,9 @@ def reasons(*, with_downloads: bool = True) -> list[str]:
     from . import editor  # late import, like video
     if editor.manager.busy():
         out.append("A picture is being changed.")
+    from . import voice_plus
+    if any(b["state"] == "working" for b in voice_plus.books.values()):
+        out.append("An audiobook is being recorded.")
     from . import video  # late import: video imports this module's neighbours
     if video.manager.busy() and not hold.busy():
         out.append("A video clip is being made.")

@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.36.0] – 2026-12-03 · Voices with feeling, audiobooks, longer clips and comic pages
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- Voices with feeling (Settings → Voice): an optional voice engine, Qwen3-TTS, that whispers, laughs, shouts or
+  cries with the story. Nine built-in voices, and each character can have a style ("soft and sleepy", "angry") or a
+  voice copied from a short clip (Characters → Edit → Voice → "Copy a voice from a clip…"). One-time download of about
+  8 GB, free to use.
+- It runs on the graphics card (about 6 GB) only when there's room beside the chat model, so reading aloud never
+  swaps the chat model out. When there's no room, the normal voice reads as before. It turns itself off after two
+  quiet minutes, and any picture job turns it off first.
+- Audiobooks: Export → **Audiobook (.mp3)** on a chat or a project reads the whole story out loud into one MP3 file,
+  with a progress bar. Tick "Read it with feeling" to use the new voices (the chat model steps aside while it reads).
+- Longer video clips: Length now has **10 s** and **15 s**. Burrow makes 5-second parts, each starting from the last
+  frame of the one before, and joins them into one clip. You can say what happens in each part.
+- Comic pages: Export → **Comic pages (.pdf)** on a story chat or a project lays the story's pictures out as comic
+  pages, with a title and narration boxes taken from the story (change or clear any of them). A4, Letter or a tall
+  phone page, with a live preview. Works on the processor only.
+- **Keep going** under a finished clip adds 5 more seconds that carry on from its last frame (up to about a minute).
+
+### Changes
+- New clips are saved as MP4, which plays on phones, Windows and in chat apps. Older WebM clips still play.
+
 ## [0.35.0] – 2026-12-03 · Change pictures with words
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

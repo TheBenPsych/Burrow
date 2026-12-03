@@ -9,6 +9,8 @@ import { Glyph, GlyphPicker, GlyphSvg, PROJECT_ICONS, glyphFor } from "../compon
 import { ModelMenu } from "../components/ModelMenu";
 import { RecommendedSetup } from "../components/RecommendedSetup";
 import { ExportOptions, pendingFirst } from "./Chat";
+import { AudiobookDialog } from "../components/Audiobook";
+import { ComicDialog } from "../components/ComicPages";
 import { ErrorNote } from "../components/CopyForClaude";
 
 const TEXT_FILES = ".txt,.md,.markdown,.text,.html,.htm";
@@ -133,6 +135,8 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const [defaultCtx, setDefaultCtx] = useState(8192);
   const [notice, setNotice] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [comicOpen, setComicOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
 
@@ -217,7 +221,11 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <div className="menu-wrap">
                 <button className="icon-btn" title="Export the whole project as one story (each chat is a chapter)" aria-label="Export"
                   onClick={() => setExporting(!exporting)}><IconDownload /></button>
-                {exporting && <ExportOptions kind="projects" id={p.id} onPick={() => setExporting(false)} />}
+                {exporting && <ExportOptions kind="projects" id={p.id} onPick={() => setExporting(false)}
+                  onAudio={() => { setExporting(false); setAudioOpen(true); }}
+                  onComic={() => { setExporting(false); setComicOpen(true); }} />}
+                {comicOpen && <ComicDialog kind="projects" id={p.id} onClose={() => setComicOpen(false)} />}
+                {audioOpen && <AudiobookDialog kind="projects" id={p.id} onClose={() => setAudioOpen(false)} />}
               </div>
               <button className="icon-btn" title="Rename / change icon" onClick={() => setEditHead(true)}><IconEdit /></button>
             </div>

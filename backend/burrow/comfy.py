@@ -225,7 +225,7 @@ class ComfyManager:
         return r.json().get(node, {}) if r.status_code == 200 else {}
 
     async def run(self, workflow: dict[str, Any], on_progress: Callable[[dict[str, Any]], None],
-                  cancelled: Callable[[], bool]) -> list[dict[str, Any]]:
+                  cancelled: Callable[[], bool], timeout: int = JOB_TIMEOUT) -> list[dict[str, Any]]:
         """Queue a workflow and wait for it. Returns the saved images [{filename, subfolder, type}]."""
         prompt_id = str(uuid.uuid4())
         ws_task = asyncio.create_task(self._watch(prompt_id, on_progress))
@@ -238,13 +238,13 @@ class ComfyManager:
                 if r.status_code != 200:
                     raise ComfyError(_explain_rejection(r))
                 interrupted = False
-                deadline = time.monotonic() + JOB_TIMEOUT
+                deadline = time.monotonic() + timeout
                 while True:
                     if not self.running():
                         raise ComfyError(_explain_crash(self.log_tail()))
                     if time.monotonic() > deadline and not interrupted:
                         await self._interrupt(c, prompt_id)
-                        raise ComfyError(f"The picture took over {JOB_TIMEOUT // 60} minutes, so Burrow stopped it. "
+                        raise ComfyError(f"The picture took over {timeout // 60} minutes, so Burrow stopped it. "
                                          "Try a smaller size or fewer steps. If it keeps happening, press "
                                          "Unload image model (top of the Images page) and try again.")
                     if cancelled() and not interrupted:
@@ -264,7 +264,9 @@ class ComfyManager:
                         if st.get("completed") or st.get("status_str") == "success":
                             images: list[dict[str, Any]] = []
                             for node_out in (item.get("outputs") or {}).values():
-                                images.extend(i for i in node_out.get("images", []) if i.get("type") == "output")
+                                for key in ("images", "videos", "video", "gifs"):  # SaveVideo answers under images
+                                    images.extend(i for i in node_out.get(key, []) or []
+                                                  if isinstance(i, dict) and i.get("type") == "output")
                             return images
                         if interrupted:
                             return []

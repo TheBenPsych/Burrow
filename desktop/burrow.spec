@@ -18,7 +18,7 @@ for f in PKG.rglob("*"):
     if f.is_file() and f.suffix not in (".py", ".pyc") and "__pycache__" not in f.parts:
         datas.append((str(f), str(Path("burrow") / f.parent.relative_to(PKG))))
 for pkg in ("kokoro_onnx", "faster_whisper", "onnxruntime", "webview", "py7zr", "docx", "pptx", "openpyxl", "fpdf",
-            "certifi", "tokenizers", "espeakng_loader", "language_tags", "phonemizer"):
+            "certifi", "tokenizers", "espeakng_loader", "language_tags", "phonemizer", "soundfile", "_soundfile_data"):
     try:
         d, b, h = collect_all(pkg)
     except Exception:  # a package that isn't installed is simply left out

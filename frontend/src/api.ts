@@ -215,6 +215,7 @@ export type Clip = { id: string; file: string; image_id: string; prompt: string;
 export type VideoParams = { engine: string; quality: "fast" | "hd"; prompt: string; negative?: string; image_id?: string;
   start_image?: string; shape?: string; seconds: number; seed?: number; loras: VideoLoraPick[]; anime?: boolean | null;
   speedup?: boolean; lively?: boolean; steps?: number | null; cfg?: number | null; shift?: number | null; long_side?: number | null;
+  then?: string[]; extend_of?: string;
   picture?: { model_id: string; prompt: string; style?: string; character_ids?: string[]; width?: number; height?: number } };
 export type VideoJob = { id: string; state: "queued" | "preparing" | "drawing" | "running" | "done" | "error" | "cancelled";
   status: string; params: VideoParams; error: string; code: string; created_at: number; step: number; total_steps: number;

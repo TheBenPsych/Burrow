@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CharVoice, onSpeech, playingId, record, speak, stopSpeaking, transcribe, voiceStatus } from "../voice";
+import { CharVoice, FeelingStatus, onSpeech, playingId, record, speak, stopSpeaking, transcribe, voiceApi, voiceStatus } from "../voice";
 import { IconMic, IconSpeaker, IconStop } from "./icons";
 
 /** Read a message out loud in the character's voice. Only shows once read aloud is installed. */
@@ -78,6 +78,55 @@ export function VoicePicker({ value, onChange, sample }: { value: CharVoice; onC
       <button type="button" className="btn small" style={{ alignSelf: "flex-end" }}
         onClick={() => on ? stopSpeaking() : speak("voice-try", sample, "", { id: value.id || st.default.id, speed: value.speed || st.default.speed })}>
         {on ? <><IconStop /> Stop</> : <><IconSpeaker /> Try it</>}</button>
+      <FeelingPicker value={value} onChange={onChange} sample={sample} />
+    </div>
+  );
+}
+
+/** v0.36.0: a voice with feeling for this character (Qwen3-TTS), from a preset voice or copied from a short clip. */
+function FeelingPicker({ value, onChange, sample }: { value: CharVoice; onChange: (v: CharVoice) => void; sample: string }) {
+  const [st, setSt] = useState<FeelingStatus | null>(null);
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => { voiceApi.feeling().then(setSt).catch(() => setSt(null)); }, []);
+  useEffect(() => onSpeech((pid, e) => { setOn(pid === "feeling-try"); if (e) setErr(e); }), []);
+  if (!st?.installed) return null;
+  const f = value.feeling || {};
+  const set = (x: CharVoice["feeling"]) => onChange({ ...value, feeling: x && (x.speaker || x.sample) ? x : undefined });
+  const mode = f.sample ? "clip" : f.speaker || "";
+  const upload = async (blob: File) => {
+    setBusy(true); setErr("");
+    try { const r = await voiceApi.sample(blob); set({ sample: r.sample, sample_text: r.sample_text }); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div style={{ flex: "1 1 100%" }}>
+      <div className="row wrap" style={{ gap: 10, alignItems: "flex-end" }}>
+        <label className="field" style={{ flex: "1 1 220px" }}><span>Voice with feeling (uses the graphics card when there's room)</span>
+          <select value={mode} onChange={(e) => {
+            const v = e.target.value;
+            if (v === "clip") file.current?.click();
+            else set(v ? { speaker: v, style: f.style } : undefined);
+          }}>
+            <option value="">Off (use the voice above)</option>
+            {st.speakers.map((s) => <option key={s.id} value={s.id}>{s.id.replace("_", " ")} · {s.about}</option>)}
+            <option value="clip">{f.sample ? "Copied from your clip" : "Copy a voice from a clip…"}</option>
+          </select></label>
+        {f.speaker && <label className="field" style={{ flex: "1 1 220px" }}><span>How they sound (optional)</span>
+          <input value={f.style || ""} maxLength={160} placeholder="e.g. deep and calm, a little sarcastic"
+            onChange={(e) => set({ ...f, style: e.target.value })} /></label>}
+        {(f.speaker || f.sample) && <button type="button" className="btn small" style={{ alignSelf: "flex-end" }}
+          onClick={() => on ? stopSpeaking() : speak("feeling-try", sample, "", { feeling: f })}>
+          {on ? <><IconStop /> Stop</> : <><IconSpeaker /> Try it</>}</button>}
+      </div>
+      <input ref={file} type="file" accept="audio/*" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) upload(x); e.target.value = ""; }} />
+      {busy && <div className="hint"><span className="spinner" /> Reading the clip…</div>}
+      {f.sample && <div className="hint">A clip of 5 to 20 seconds of clear talking works best. Only use voices you have the right to copy.
+        {" "}<button type="button" className="linkish" onClick={() => file.current?.click()}>Use another clip</button></div>}
+      {f.speaker && <div className="hint">The voice also follows the scene by itself: whispering, shouting, laughing or crying.</div>}
+      {err && <div className="hint bad">{err}</div>}
     </div>
   );
 }

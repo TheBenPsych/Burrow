@@ -5,7 +5,13 @@ export type VoicePart = { state: "idle" | "downloading" | "done" | "error"; done
   installed: boolean; loaded: boolean };
 export type VoiceStatus = { tts: VoicePart; stt: VoicePart; voices: Voice[]; default: { id: string; speed: number };
   auto_read: boolean };
-export type CharVoice = { id?: string; speed?: number };
+export type Feeling = { speaker?: string; style?: string; sample?: string; sample_text?: string };
+export type CharVoice = { id?: string; speed?: number; feeling?: Feeling };
+export type FeelingStatus = { installed: boolean; running: boolean; size_mb: number; need_mb: number; picture_engine: boolean;
+  install: { state: string; step: string; done: number; total: number; error: string };
+  speakers: { id: string; about: string }[]; narrator: { id?: string; speaker?: string; style?: string }; on: boolean };
+export type Book = { id: string; state: "working" | "done" | "error" | "cancelled"; status: string; done: number; total: number;
+  error: string; minutes?: number; file: string };
 
 async function json<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -19,7 +25,20 @@ export const voiceApi = {
   status: () => json<VoiceStatus>("GET", "/api/voice"),
   install: (part: "tts" | "stt") => json<VoiceStatus>("POST", "/api/voice/install", { part }),
   save: (s: { default?: { id: string; speed: number }; auto_read?: boolean }) => json<VoiceStatus>("PUT", "/api/voice/settings", s),
+  feeling: () => json<FeelingStatus>("GET", "/api/voice/feeling"),
+  installFeeling: () => json<FeelingStatus>("POST", "/api/voice/feeling/install"),
+  saveFeeling: (s: { on?: boolean; narrator?: FeelingStatus["narrator"] }) => json<FeelingStatus>("PUT", "/api/voice/feeling", s),
+  sample: async (file: Blob): Promise<{ sample: string; sample_text: string }> => {
+    const r = await fetch("/api/voice/feeling/sample", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const m = typeof d.detail === "string" ? d.detail : `Error ${r.status}`; noteError(m, "voice clip"); throw new ApiError(m); }
+    return d;
+  },
+  startBook: (kind: "conversations" | "projects", id: string, feeling: boolean) => json<Book>("POST", "/api/audiobooks", { kind, id, feeling }),
+  book: (id: string) => json<Book>("GET", `/api/audiobooks/${id}`),
+  cancelBook: (id: string) => json<{ ok: boolean }>("POST", `/api/audiobooks/${id}/cancel`),
 };
+export const bookUrl = (id: string) => `/api/audiobooks/${id}/file`;
 
 let cached: VoiceStatus | null = null;
 export async function voiceStatus(fresh = false): Promise<VoiceStatus | null> {
@@ -55,7 +74,8 @@ export const playingId = () => playing?.id ?? null;
 async function fetchAudio(text: string, characterId: string, voice?: CharVoice, signal?: AbortSignal): Promise<string> {
   const r = await fetch("/api/voice/speak", {
     method: "POST", headers: { "Content-Type": "application/json" }, signal,
-    body: JSON.stringify({ text, character_id: characterId, voice: voice?.id || "", speed: voice?.speed || 0 }),
+    body: JSON.stringify({ text, character_id: characterId, voice: voice?.feeling ? "" : voice?.id || "", speed: voice?.speed || 0,
+      feeling: voice?.feeling && (voice.feeling.speaker || voice.feeling.sample) ? voice.feeling : null }),
   });
   if (!r.ok) {
     const d = await r.json().catch(() => ({}));
