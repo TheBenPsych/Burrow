@@ -168,3 +168,18 @@ def test_unpack_7z_shows_progress(tmp_path):
     job = {"step": ""}
     desktop.unpack(arc, tmp_path / "out", job)
     assert (tmp_path / "out" / "ComfyUI_windows_portable" / "python_embeded" / "python.exe").stat().st_size == 100_000
+
+
+def test_7zip_tool_is_found_from_latest_release():
+    from burrow import desktop
+    assets = [{"name": "7z2600-x64.exe"}, {"name": "7zr.exe", "browser_download_url": "u", "size": 1}]
+    assert [a["name"] for a in desktop.pick_assets(desktop.TOOLS["7zr"], assets)] == ["7zr.exe"]
+
+
+def test_unpack_reports_every_way_it_tried(tmp_path):
+    pytest.importorskip("py7zr")  # only installed with the desktop app
+    from burrow import desktop
+    bad = tmp_path / "broken.7z"
+    bad.write_bytes(b"not an archive")
+    with pytest.raises(RuntimeError, match="Couldn't unpack broken.7z"):
+        desktop.unpack(bad, tmp_path / "out", {"step": ""})

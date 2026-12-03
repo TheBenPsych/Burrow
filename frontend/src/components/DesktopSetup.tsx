@@ -85,7 +85,8 @@ export function DesktopSetup({ status, onDone }: { status: DesktopStatus; onDone
             <button className="btn" onClick={() => { for (const e of ["chat", "pictures"] as const) if (st.engines[e].state === "error") desktopApi.engine(e).then(setSt); }}>
               Try again</button>}
           <button className="btn primary" disabled={!enginesDone} onClick={() => st.docker.found ? setStep("docker") : finish()}>
-            {enginesDone ? (st.docker.found ? "Next" : "Start using Burrow") : "Downloading…"}</button>
+            {enginesDone ? (st.docker.found ? "Next" : "Start using Burrow")
+              : (st.engines.chat.state === "error" || st.engines.pictures.state === "error") ? "Waiting for Try again" : "Downloading…"}</button>
         </>}
         {step === "docker" && <>
           <p className="muted">Burrow found the Docker version on this PC. Bring its chats, characters, settings, pictures,

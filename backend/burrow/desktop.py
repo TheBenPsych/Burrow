@@ -52,6 +52,14 @@ ENGINES: dict[str, dict[str, Any]] = {
 }
 
 
+# Helper programs Burrow downloads for itself (not shown on the setup screen).
+TOOLS: dict[str, dict[str, Any]] = {
+    # 7-Zip's small command-line program, from 7-Zip's own GitHub: the picture engine's .7z uses a packing method
+    # (BCJ2) that Python's unpacker can't read.
+    "7zr": {"label": "7-Zip", "repo": "ip7z/7zip", "tag": "latest", "assets": [(r"^7zr\.exe$", True)]},
+}
+
+
 def llama_dir() -> Path:
     return Path(config.LLAMA_SERVER_BIN).parent
 
@@ -101,7 +109,8 @@ async def release_assets(client: httpx.AsyncClient, repo: str, tag: str) -> list
     headers = {"Accept": "application/vnd.github+json"}
     if os.environ.get("GITHUB_TOKEN"):  # only on GitHub's own build machines (shared, rate-limited addresses)
         headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
-    r = await client.get(f"{GITHUB_API}/repos/{repo}/releases/tags/{tag}", headers=headers)
+    where = "latest" if tag == "latest" else f"tags/{tag}"
+    r = await client.get(f"{GITHUB_API}/repos/{repo}/releases/{where}", headers=headers)
     if r.status_code == 404:
         raise RuntimeError(f"GitHub has no release {tag} of {repo}.")
     r.raise_for_status()
@@ -122,7 +131,7 @@ def pick_assets(engine: dict[str, Any], assets: list[dict[str, Any]]) -> list[di
 
 async def resolve(name: str) -> list[dict[str, Any]]:
     """The files to download for an engine: [{name, url, size, sha256}]."""
-    e = ENGINES[name]
+    e = ENGINES.get(name) or TOOLS[name]
     async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
         assets = await release_assets(client, e["repo"], e["tag"])
     picked = pick_assets(e, assets)
@@ -203,7 +212,7 @@ def _windows_tar() -> str | None:
     return str(tar) if tar.exists() else None
 
 
-def unpack(archive: Path, dest: Path, job: dict[str, Any] | None = None) -> None:
+def unpack(archive: Path, dest: Path, job: dict[str, Any] | None = None, sevenzip: str | None = None) -> None:
     """Unpack a .zip or .7z into dest, refusing any file that points outside it. With `job`, shows how far it got."""
     dest.mkdir(parents=True, exist_ok=True)
     if archive.suffix.lower() == ".zip":
@@ -215,34 +224,60 @@ def unpack(archive: Path, dest: Path, job: dict[str, Any] | None = None) -> None
             z.extractall(dest)
         return
     import py7zr  # only in the desktop app
-    with py7zr.SevenZipFile(archive, "r") as z:
-        for name in z.getnames():
-            target = (dest / name).resolve()
-            if not target.is_relative_to(dest.resolve()):
-                raise RuntimeError("That download had a file pointing outside its folder, so Burrow stopped.")
-        total_mb = max(1, int(z.archiveinfo().uncompressed // 2 ** 20))
+    total_mb = 0
+    try:  # the file list and unpacked size come from the archive's header
+        with py7zr.SevenZipFile(archive, "r") as z:
+            names = z.getnames()
+            total_mb = int(z.archiveinfo().uncompressed // 2 ** 20)
+    except Exception:  # noqa: BLE001 - a header Python can't read: 7-Zip itself still refuses unsafe paths
+        names = []
+    for name in names:
+        target = (dest / name).resolve()
+        if not target.is_relative_to(dest.resolve()):
+            raise RuntimeError("That download had a file pointing outside its folder, so Burrow stopped.")
     stop = threading.Event()
 
     def progress() -> None:  # the unpacked size so far, every 2 seconds
         while not stop.wait(2):
             if job is not None:
-                done = min(_folder_mb(dest), total_mb)
-                job["step"] = f"Unpacking… {done / 1024:.1f} of {total_mb / 1024:.1f} GB"
+                done = _folder_mb(dest)
+                job["step"] = (f"Unpacking… {min(done, total_mb) / 1024:.1f} of {total_mb / 1024:.1f} GB" if total_mb
+                               else f"Unpacking… {done / 1024:.1f} GB so far")
     watcher = threading.Thread(target=progress, daemon=True)
     watcher.start()
+    tried: list[str] = []
     try:
-        tar = _windows_tar()
-        if tar:
-            got = subprocess.run([tar, "-xf", str(archive), "-C", str(dest)], capture_output=True, check=False,
-                                 **host.no_window())
+        # 7-Zip first (reads every packing method), then Windows' own tar, then Python's unpacker
+        for prog, args in ((sevenzip, ["x", str(archive), f"-o{dest}", "-y", "-bso0", "-bsp0"]),
+                           (_windows_tar(), ["-xf", str(archive), "-C", str(dest)])):
+            if not prog:
+                continue
+            got = subprocess.run([prog, *args], capture_output=True, check=False, **host.no_window())
             if got.returncode == 0:
                 return
-            shutil.rmtree(dest, ignore_errors=True)  # Windows' tar couldn't: do it the slow way instead
+            tried.append(f"{Path(prog).name}: {(got.stderr or got.stdout or b'').decode(errors='replace').strip()[-300:]}")
+            shutil.rmtree(dest, ignore_errors=True)
             dest.mkdir(parents=True, exist_ok=True)
-        with py7zr.SevenZipFile(archive, "r") as z:
-            z.extractall(dest)
+        try:
+            with py7zr.SevenZipFile(archive, "r") as z:
+                z.extractall(dest)
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError("Couldn't unpack " + archive.name + ". " + " | ".join(tried + [str(e)])) from e
     finally:
         stop.set()
+
+
+async def get_tool(name: str, job: dict[str, Any]) -> str | None:
+    """Download a helper program (once). None if it can't be had: the caller has other ways."""
+    exe = config.ENGINES_DIR / "tools" / (name + ".exe")
+    if exe.exists():
+        return str(exe)
+    try:
+        items = await resolve(name)
+        await download(items[0], exe, dict(job))  # a copy: its few hundred KB shouldn't move the engine's bar
+        return str(exe)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 async def install_engine(name: str) -> None:
@@ -264,7 +299,9 @@ async def install_engine(name: str) -> None:
         else:
             tmp = config.ENGINES_DIR / ".unpack-pictures"
             shutil.rmtree(tmp, ignore_errors=True)
-            await asyncio.to_thread(unpack, cache / items[0]["name"], tmp, job)
+            sevenzip = await get_tool("7zr", job) if host.WINDOWS else None
+            job["step"] = "Unpacking…"
+            await asyncio.to_thread(unpack, cache / items[0]["name"], tmp, job, sevenzip)
             inner = next((p.parent for p in tmp.rglob("python_embeded")), None)
             if inner is None:
                 raise RuntimeError("The picture engine download didn't look as expected (no python_embeded folder).")
