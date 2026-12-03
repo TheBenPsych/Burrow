@@ -81,6 +81,26 @@ def spawn_kwargs() -> dict[str, Any]:
     return {"start_new_session": True}
 
 
+def no_window() -> dict[str, Any]:
+    """For a quick helper program (nvidia-smi, docker): on Windows, run it without flashing a black window."""
+    return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x8000000)} if WINDOWS else {}
+
+
+def hide_console_windows() -> None:
+    """Desktop app safety net: every program Burrow or a library starts runs without a console window, unless the
+    caller asked for something else. (A windowed app has no console, so Windows would open a new one each time.)"""
+    if not WINDOWS or getattr(subprocess.Popen, "_burrow_quiet", False):
+        return
+    original = subprocess.Popen.__init__
+
+    def init(self: subprocess.Popen, *args: Any, **kw: Any) -> None:  # type: ignore[type-arg]
+        if not kw.get("creationflags"):
+            kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x8000000)
+        original(self, *args, **kw)
+    subprocess.Popen.__init__ = init  # type: ignore[method-assign]
+    subprocess.Popen._burrow_quiet = True  # type: ignore[attr-defined]
+
+
 def signal_tree(pid: int, hard: bool = False) -> None:
     """Ask a process and everything it started to stop (hard = right now)."""
     if WINDOWS:
