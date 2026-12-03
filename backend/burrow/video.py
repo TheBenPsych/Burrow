@@ -660,6 +660,10 @@ class VideoJobs:
                 raise VideoError("That clip isn't there any more.", "missing_video")
             if src["frames"] + (CLIPS.get(int(p.get("seconds") or 5), 1)) * 81 > MAX_FRAMES:
                 raise VideoError("That clip is already as long as Burrow makes them (about a minute).", "too_long")
+            fps = (src.get("params") or {}).get("fps")
+            if fps and float(fps) != float(e["fps"]):  # 16 and 24 frames a second don't join smoothly
+                raise VideoError("Keep going needs the same video model the clip was made with. Pick it at the top "
+                                 "of the Video page and try again.", "wrong_engine")
         has_start = bool(p.get("image_id") or p.get("start_image") or p.get("picture") or p.get("extend_of"))
         if has_start and "image" not in e["modes"]:
             raise VideoError(f"{e['label']} makes clips from words only. Pick Wan 2.2 Animate to start from a picture.",
@@ -822,10 +826,10 @@ class VideoJobs:
         job.update(frames=all_frames, width=width, height=height, need_mb=est["need_mb"], clips=clips)
 
         anime = p.get("anime")
+        if anime is None and extend:  # "Keep going" keeps the clip's own style (v0.36.1: this check came too late)
+            anime = bool((extend.get("params") or {}).get("anime"))
         if anime is None:  # the picture was drawn in the anime style: keep it that way
             anime = bool(picture and (picture.get("params") or {}).get("style") == "anime")
-        if anime is None and extend:
-            anime = bool((extend.get("params") or {}).get("anime"))
         motion = (p.get("prompt") or "").strip() or DEFAULT_MOTION
         then = [(t or "").strip() for t in (p.get("then") or [])]
         motions = [motion] + [(then[i] if i < len(then) and then[i] else motion) for i in range(clips - 1)]

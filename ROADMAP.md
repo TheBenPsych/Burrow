@@ -58,6 +58,14 @@ Picture suite: `pictures.auto_pick` (setting `auto_picture_model`) after the cha
 `model_kind` sorts models by family / name; `ANIME_WORDS` / `REAL_WORDS` on the picture's words; both or neither = no
 change. recommendations.json revision 2 adds the `pictures` project (anime + realistic pick per tier).
 `ebook.py` builds EPUB 3 (with an NCX for older readers) from `main._export_chapters`; pictures become JPEG ≤1600 px.
+v0.36.1 check-up: `busy.gpu_jobs()` (pictures, edits, clips, audiobooks with feeling, or the engine running a job) is
+what `swapper.ensure_chat`, Unload image model, Free memory, the speed test, training and the coding helper wait on;
+`free_image_engine` refuses to close a busy engine. `swapper.stop_voice()` before a chat load. A chat's newest
+picture model wins over `auto_pick` (`pictures._chat_model`), and `REAL_WORDS` no longer has Danbooru scene tags.
+Keeper on the chat model: every `EVERY_MAIN` (6) replies (each run evicts the story from llama-server's one slot).
+Audiobooks stream into the MP3 with `soundfile.SoundFile`. Editor and picture jobs take turns (`editor.in_engine`).
+Still open: a helper model is the real fix for the keeper's cost; a second llama-server slot could keep the story
+cached, but needs testing on the GPU first.
 
 ## Desktop app, no Docker (from v0.32.0)
 Ben asked on 2026-12-03 for Burrow to become a normal Windows app with no Docker. The plan (with his picks from the

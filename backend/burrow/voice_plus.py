@@ -167,8 +167,16 @@ class Engine:
         if hold.busy():
             raise NoRoom(hold.message("voice"))
         if swap:
+            from . import comfy
             from .vram import swapper
             await swapper.make_room_for_image(NEED_MB, MIN_MB, LABEL)
+            # make_room_for_image leaves the picture engine's VRAM alone (pictures reuse it); the voice can't, so a
+            # picture model still on the card after story pictures is moved to RAM first (v0.36.1)
+            if await self._free_mb() < MIN_MB and comfy.manager.running() and not comfy.manager.busy:
+                await comfy.manager.park()
+            if await self._free_mb() < MIN_MB:
+                raise NoRoom("Not enough free VRAM for the voice with feeling right now (the picture engine or "
+                             "another program is using it). Try again when pictures are done.")
         elif await self._free_mb() < NEED_MB:
             raise NoRoom("Not enough free VRAM beside the chat model right now.")
         script = ROOT / "worker.py"
@@ -305,6 +313,11 @@ def chunks(text: str, limit: int = 380) -> list[str]:
 books: dict[str, dict[str, Any]] = {}
 
 
+def book_on_gpu() -> bool:
+    """An audiobook read with feeling is being recorded (it uses the graphics card)."""
+    return any(b["state"] == "working" and b.get("feeling") for b in books.values())
+
+
 def _story_text(kind: str, oid: str) -> tuple[str, str, str | None]:
     """(title, story text, the chat's character) for a chat or a whole project, without picture tags."""
     from . import main as m
@@ -342,32 +355,53 @@ async def _make_book(bid: str, kind: str, oid: str, feeling: bool) -> None:
         if feeling and not v:
             sp = narrator.get("speaker") if narrator.get("speaker") in SPEAKERS else "Ryan"
             v = {"model": "custom", "speaker": sp, "style": narrator.get("style") or "A calm, warm storyteller."}
-        audio: list[Any] = []
-        rate = 24000
-        with tempfile.TemporaryDirectory() as tmp:
-            for i, piece in enumerate(pieces):
-                if b.get("cancel"):
-                    b.update(state="cancelled", status="Stopped")
-                    return
-                b.update(done=i, status=f"Reading part {i + 1} of {len(pieces)}…")
-                if v:
-                    out = Path(tmp) / f"{i}.wav"
-                    r = await engine.say(request_for(v, piece, out), swap=True)
-                    data, rate = sf.read(str(out), dtype="float32")
-                else:
-                    kid, speed = voice.voice_for(who)
-                    kid = narrator.get("id") if narrator.get("id") and not who else kid
-                    k = await asyncio.to_thread(voice._kokoro)
-                    data, rate = await asyncio.to_thread(
-                        k.create, piece, voice=kid, speed=speed, lang="en-gb" if kid.startswith("b") else "en-us")
-                audio.append(np.asarray(data, dtype="float32"))
-                audio.append(np.zeros(int(rate * 0.45), dtype="float32"))  # a short breath between parts
         BOOKS_DIR.mkdir(parents=True, exist_ok=True)
         path = BOOKS_DIR / f"{bid}.mp3"
-        b["status"] = "Saving the MP3…"
-        await asyncio.to_thread(sf.write, str(path), np.concatenate(audio), rate, format="MP3")
-        b.update(state="done", status="Ready", done=len(pieces), file=path.name,
-                 minutes=round(sum(len(a) for a in audio) / rate / 60, 1))
+        # v0.36.1: each part is written to the MP3 as soon as it is read, instead of holding the whole book in RAM
+        # (a long project read aloud was several GB of audio before it was saved)
+        out_file: Any = None
+        samples, rate, finished = 0, 24000, False
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                for i, piece in enumerate(pieces):
+                    if b.get("cancel"):
+                        b.update(state="cancelled", status="Stopped")
+                        return
+                    b.update(done=i, status=f"Reading part {i + 1} of {len(pieces)}…")
+                    if v:
+                        out = Path(tmp) / f"{i}.wav"
+                        try:
+                            await engine.say(request_for(v, piece, out), swap=True)
+                        except RuntimeError:  # the engine was stopped for a picture: start it again once
+                            await engine.say(request_for(v, piece, out), swap=True)
+                        data, got_rate = await asyncio.to_thread(sf.read, str(out), dtype="float32")
+                        out.unlink(missing_ok=True)
+                    else:
+                        kid, speed = voice.voice_for(who)
+                        kid = narrator.get("id") if narrator.get("id") and not who else kid
+                        k = await asyncio.to_thread(voice._kokoro)
+                        data, got_rate = await asyncio.to_thread(
+                            k.create, piece, voice=kid, speed=speed, lang="en-gb" if kid.startswith("b") else "en-us")
+                    data = np.asarray(data, dtype="float32")
+                    if data.ndim > 1:
+                        data = data.mean(axis=1)
+                    if out_file is None:
+                        rate = int(got_rate)
+                        out_file = sf.SoundFile(str(path), "w", samplerate=rate, channels=1, format="MP3")
+                    elif int(got_rate) != rate:  # never expected (both voices are 24 kHz): stretch to match
+                        idx = np.linspace(0, len(data) - 1, max(1, round(len(data) * rate / int(got_rate))))
+                        data = np.interp(idx, np.arange(len(data)), data).astype("float32")
+                    pause = np.zeros(int(rate * 0.45), dtype="float32")  # a short breath between parts
+                    await asyncio.to_thread(out_file.write, np.concatenate([data, pause]))
+                    samples += len(data) + len(pause)
+            b["status"] = "Saving the MP3…"
+            finished = True
+        finally:
+            if out_file is not None:
+                await asyncio.to_thread(out_file.close)
+            if not finished:
+                path.unlink(missing_ok=True)
+        b.update(state="done", status="Ready", done=len(pieces), file=path.name, minutes=round(samples / rate / 60, 1))
     except NoRoom as e:
         b.update(state="error", status="Failed", error=str(e))
     except HTTPException as e:

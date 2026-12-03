@@ -205,6 +205,10 @@ class EditJobs:
     def busy(self) -> bool:
         return any(j["state"] in ("queued", "preparing", "running") for j in self.jobs.values())
 
+    def in_engine(self) -> bool:
+        """A change is past its wait and using the picture engine (picture jobs wait for it; it waits for them)."""
+        return any(j["state"] in ("preparing", "running") for j in self.jobs.values())
+
     def list(self) -> list[dict[str, Any]]:
         return sorted(self.jobs.values(), key=lambda j: j["created_at"], reverse=True)[:20]
 
@@ -275,6 +279,14 @@ class EditJobs:
         p = job["params"]
         if hold.busy():
             raise EditError(hold.message("pictures"), "busy")
+        waited = 0.0
+        while images.manager.busy() and waited < 900 and job["id"] not in self._cancel:
+            # v0.36.1: one picture job at a time in the engine, so each one's VRAM check is right
+            job["status"] = "Waiting for the pictures being made to finish…"
+            await asyncio.sleep(0.5)
+            waited += 0.5
+        if self._cancelled(job):
+            return
         files = {k: (find_file(k) or {}).get("files", [""])[0] for k in FILES}
         if not all(files.values()):
             raise EditError("A picture editor file is missing. Press Get it on the Images page.", "missing_files")

@@ -521,12 +521,13 @@ class Trainer:
         """Training needs the whole card: put the chat model away and close the image engine."""
         self._say(s, "Waiting for pictures to finish…")
         waited = 0.0
-        while (images.manager.busy() or llm.manager.active) and waited < 900:
+        from . import busy  # late import
+        while (busy.gpu_jobs() or llm.manager.active) and waited < 900:
             if self._cancel:
                 return
             await asyncio.sleep(0.5)
             waited += 0.5
-        if images.manager.busy() or llm.manager.active:
+        if busy.gpu_jobs() or llm.manager.active:
             raise TrainError("Pictures or a chat reply were still running after 15 minutes, so training didn't start.")
         warm.preloader.cancel(wait=0.5)
         st = llm.manager.status()

@@ -12,7 +12,6 @@ pictures being made), so it never slows the story down or makes the picture engi
 from __future__ import annotations
 
 import asyncio
-import re
 import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
@@ -27,6 +26,9 @@ router = APIRouter()
 
 KEY = "keeper"
 EVERY = 2  # update after this many new AI replies
+# Without a helper model the chat model does it, and the engine then has to read the whole story again for the next
+# reply (it keeps one conversation in memory). Every 6 replies keeps that rare (v0.36.1).
+EVERY_MAIN = 6
 MAX_PEOPLE = 12
 MAX_EVENTS = 30
 EVENTS_IN_PROMPT = 8
@@ -190,11 +192,11 @@ async def update(cid: str, stream: StreamFn, *, budget: int = 2600) -> dict[str,
         return _save(cid, new)
 
 
-def due(conv: dict[str, Any]) -> bool:
+def due(conv: dict[str, Any], every: int = EVERY) -> bool:
     if not enabled(conv):
         return False
     s = sheet(conv)
-    return sum(1 for m in _new_messages(conv["id"], s["upto"]) if m["role"] == "assistant") >= EVERY
+    return sum(1 for m in _new_messages(conv["id"], s["upto"]) if m["role"] == "assistant") >= every
 
 
 async def after_reply(cid: str, main_stream: StreamFn) -> None:
@@ -204,6 +206,8 @@ async def after_reply(cid: str, main_stream: StreamFn) -> None:
     if not conv or not due(conv):
         return
     if not await helper.helper.ensure():
+        if not due(conv, EVERY_MAIN):
+            return
         await asyncio.sleep(4)  # let a picture job start first, so we can see it
         if busy.reasons(with_downloads=False):
             return  # the chat model is needed elsewhere: catch up next time

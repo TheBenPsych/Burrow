@@ -356,6 +356,13 @@ class ImageJobs:
         p = job["params"]
         if hold.busy():  # a character's look is training: it has the whole graphics card
             raise ImageError(hold.message("pictures"), "training")
+        from . import editor  # late import: editor imports this module
+        waited = 0.0
+        while editor.manager.in_engine() and waited < 900 and job["id"] not in self._cancel:
+            # v0.36.1: one picture job at a time in the engine, so each one's VRAM check is right
+            job["status"] = "Waiting for the picture change to finish…"
+            await asyncio.sleep(0.5)
+            waited += 0.5
         job.update(state="preparing", status="Checking your graphics card…")
         plan = self.plan(p)  # again: files may have changed while it waited
         model = plan["model"]
@@ -384,7 +391,6 @@ class ImageJobs:
         job.update(state="running", status=msg, started_at=time.time())
         swapper.say(msg, "image")
 
-        d = plan["defaults"]
         seed = int(p.get("seed", -1))
         if seed < 0:
             seed = random.randint(0, 2**48)

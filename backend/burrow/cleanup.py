@@ -22,7 +22,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import backup, config, db, families, faces, images, storage, updater, upkeep, voice
+from . import backup, config, db, families, faces, storage, updater, upkeep, voice
 
 router = APIRouter()
 
@@ -324,7 +324,8 @@ async def get_yours() -> dict[str, Any]:
 # ---------------- clearing ----------------
 
 def _busy_reason() -> str:
-    if images.manager.busy():
+    from . import busy  # late import
+    if busy.gpu_jobs():
         return "Pictures are being made right now. Try again when they're done."
     if updater.status()["state"] == "running":
         return "An update is running. Try again when it's finished."
