@@ -3,6 +3,19 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.4] – 2026-12-03 · Desktop app: picture engine setup fixed
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Bug fixes
+- The desktop app's picture engine now unpacks: Burrow fetches 7-Zip's small unpacker from 7-Zip's own GitHub for
+  the packing method the engine uses. The 1.8 GB download isn't repeated when you click Try again.
+- The setup button no longer says "Downloading…" after a download stopped.
+
+### Changes
+- Every desktop build now downloads and unpacks both engines for real on a Windows test machine before it's
+  published.
+
 ## [0.33.3] – 2026-12-03 · Desktop app: faster engine setup
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
