@@ -84,7 +84,10 @@ args = ap.parse_args()
 base = None
 for line in Path(args.extra_model_paths_config).read_text().splitlines():
     if line.strip().startswith("base_path:"):
-        base = Path(line.split(":", 1)[1].strip())
+        raw = line.split(":", 1)[1].strip()
+        if raw.startswith("'") and raw.endswith("'"):  # single-quoted YAML, as Burrow writes it (v0.33.5)
+            raw = raw[1:-1].replace("''", "'")
+        base = Path(raw)
 OUT = Path(args.output_directory)
 INP = Path(args.input_directory)
 history: dict = {}
