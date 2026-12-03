@@ -33,8 +33,9 @@ def test_chat_pick_and_switch():
         pictures.image_models = lambda: [*orig(), real]  # type: ignore[assignment]
         try:
             conv = {"settings": {}}
-            assert pictures.pick_model(conv, [], "a photo of the beach at sunset")["id"] == "fake-real"
-            assert pictures.pick_model(conv, [], "anime girl on the beach")["id"] == anime["id"]
+            # other tests may have installed more models: check the kind that was picked
+            assert pictures.model_kind(pictures.pick_model(conv, [], "a photo of the beach at sunset")) == "real"
+            assert pictures.model_kind(pictures.pick_model(conv, [], "anime girl on the beach")) == "anime"
             assert pictures.pick_model({"settings": {"picture_model": anime["id"]}}, [], "a photo")["id"] == anime["id"]
             db.set_setting("auto_picture_model", False)
             assert pictures.auto_pick("a photo of the beach", {m["id"]: m for m in pictures.image_models()}) is None
