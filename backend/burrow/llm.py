@@ -229,6 +229,10 @@ class LlamaManager:
                 "--parallel", "1", "--jinja", "--no-webui",
                 "--cache-ram", "2048",  # cap the prompt cache in system RAM so Windows stays snappy
             ]
+            if host.WINDOWS:
+                # Windows counts a mapped model file as used RAM for as long as the engine runs (Linux doesn't), so the
+                # 19 GB model on the graphics card left ~2 GB free. Read it in once instead: RAM is freed after loading.
+                args += ["--no-mmap"]
             if kv_cache != "f16":  # a quantized V cache needs flash attention
                 args += ["-ctk", kv_cache, "-ctv", kv_cache, "-fa", "on"]
             # Pictures and the speed-up don't mix in every engine build, so a model that reads pictures runs without it.
