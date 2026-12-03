@@ -207,6 +207,22 @@ def self_test() -> int:
     if report:  # if anything hangs, write where every thread is, once a minute (works even when Python is stuck)
         import faulthandler
         faulthandler.dump_traceback_later(60, repeat=True, file=open(report + ".stacks.txt", "w"))  # noqa: SIM115
+    if os.name == "nt":  # a missing library becomes an error message here instead of a hidden Windows dialog
+        import ctypes
+        ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002 | 0x8000)
+    import importlib
+    import pkgutil
+    for mod in ("fastapi", "uvicorn", "httpx", "psutil", "PIL", "cv2", "onnxruntime", "kokoro_onnx", "faster_whisper",
+                "docx", "pptx", "openpyxl", "fpdf", "cryptography", "pypdf"):
+        note(stage="importing " + mod)
+        try:
+            importlib.import_module(mod)
+        except Exception as e:  # noqa: BLE001
+            note(**{"import:" + mod: repr(e)})
+    import burrow
+    for m in pkgutil.iter_modules(burrow.__path__):
+        note(stage="importing burrow." + m.name)
+        importlib.import_module("burrow." + m.name)
     note(stage="importing Burrow")
     port = free_port(FIRST_PORT + 100)
     server = Server(port)
