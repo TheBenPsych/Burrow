@@ -2611,16 +2611,23 @@ async def update_check(auto: bool = False) -> dict[str, Any]:
     if auto and online_checks() == "off":  # the page's own hourly look: not allowed to go online by itself
         return {"current": config.VERSION, "latest": None, "available": False, "notes": [], "error": "",
                 "can_update": updater.docker_available(), "minutes": list(updater.DEFAULT_MINUTES), "skipped": True}
+    if host.DESKTOP:
+        from . import selfupdate
+        return await selfupdate.check()
     return await updater.check()
 
 
 @app.post("/api/update")
 async def update_apply(force: bool = False) -> dict[str, Any]:
     busy.check(force, what="update")
-    if host.DESKTOP:  # v0.33.0: the desktop app updates with a new installer for now (automatic updates come in v0.34)
-        raise HTTPException(409, "In the desktop app, install the new version with its installer: open "
-                                 "github.com/TheBenPsych/Burrow/releases, download the newest Burrow-Setup.exe and run "
-                                 "it. Your chats and models are kept.")
+    if host.DESKTOP:  # v0.33.8: the desktop app downloads its new installer, closes, installs and opens again
+        from . import selfupdate
+        await comfy.manager.stop()
+        await llm.manager.unload()
+        try:
+            return await selfupdate.apply()
+        except RuntimeError as e:
+            raise HTTPException(409, str(e)) from e
     try:
         return await updater.apply()
     except RuntimeError as e:

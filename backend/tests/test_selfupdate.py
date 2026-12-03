@@ -1,0 +1,29 @@
+"""v0.33.8: the desktop app updates itself with its installer."""
+import asyncio
+
+
+def test_notes_drop_docker_timing_and_script_quotes():
+    from pathlib import Path
+
+    from burrow import selfupdate
+    text = "This update takes about 3 to 6 minutes for the Docker version. Everything you\nmade is kept.\n\n### Changes\n- x"
+    notes = selfupdate._desktop_notes([{"version": "0.33.7", "notes": text}])
+    assert notes[0]["notes"].startswith("### Changes")
+    s = selfupdate.installer_script(42, Path("C:/Users/O'Neil/Burrow-Setup.exe"), Path("C:/Burrow/Burrow.exe"))
+    assert "Wait-Process -Id 42" in s and "O''Neil" in s and "/VERYSILENT" in s
+
+
+def test_check_uses_the_published_installer(monkeypatch):
+    from burrow import config, selfupdate, updater
+
+    async def fake_check():
+        return {"current": config.VERSION, "latest": "99.0.0", "available": True, "can_update": False, "error": "",
+                "notes": [{"version": "99.0.0", "notes": "new"}, {"version": "98.0.0", "notes": "older"}]}
+
+    async def fake_release():
+        return {"version": "98.0.0", "name": "Burrow-Setup.exe", "url": "u", "size": 1, "sha256": ""}
+    monkeypatch.setattr(updater, "check", fake_check)
+    monkeypatch.setattr(selfupdate, "latest_release", fake_release)
+    got = asyncio.run(selfupdate.check())
+    assert got["latest"] == "98.0.0" and got["desktop"] is True
+    assert [n["version"] for n in got["notes"]] == ["98.0.0"]  # the code is newer than the installer: not offered yet

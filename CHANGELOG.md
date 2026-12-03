@@ -3,6 +3,17 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.8] – 2026-12-03 · Desktop app updates itself
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- Update now works in the desktop app: Burrow downloads the new version, closes, installs it and opens again by
+  itself (about a minute). Your chats, pictures and models are kept.
+
+### Changes
+- The desktop app's update window uses its own wording, and only offers a version once its installer is ready.
+
 ## [0.33.7] – 2026-12-03 · More free RAM in the desktop app
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
