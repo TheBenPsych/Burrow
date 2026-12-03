@@ -1119,7 +1119,7 @@ async def code_setup() -> dict[str, Any]:
     if not sandbox.docker_ok():
         raise HTTPException(409, "Burrow can't reach Docker, so it can't set up the sandbox.")
     if not sandbox.setup.running:
-        asyncio.create_task(sandbox.setup.build())
+        config.background(sandbox.setup.build())
     return sandbox.setup.status()
 
 

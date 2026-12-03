@@ -178,3 +178,19 @@ def test_too_big_is_refused(client, monkeypatch):
     monkeypatch.setattr(gpu, "status", lambda max_age=0: {**GPU_3090, "total_mb": 8192, "free_mb": 8000})
     r = client.post("/api/recommendations/realistic.24.uncensored/install", json={}).json()
     assert not r["ok"] and "Too big" in r["results"][0]["error"]
+
+
+def test_chat_setup_brings_its_small_helper(client, monkeypatch):
+    # v0.33.8: start_helper used a module it never imported, so the helper was silently never downloaded
+    import asyncio
+    from burrow import db, recommend
+    old = db.get_setting("helper_model", "")
+    db.set_setting("helper_model", "")
+    monkeypatch.setattr(db, "list_models", lambda kind=None: [{"id": "unsloth/Qwen3-1.7B-GGUF:Q4_K_M",
+                                                                 "repo": "unsloth/Qwen3-1.7B-GGUF"}])
+    try:
+        got = asyncio.run(recommend.start_helper())
+        assert got and got["state"] == "installed" and db.get_setting("helper_model") == got["model"]
+        assert asyncio.run(recommend.start_helper()) is None  # one is picked now: nothing more to do
+    finally:
+        db.set_setting("helper_model", old)

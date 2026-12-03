@@ -474,7 +474,7 @@ async def start_download() -> dict[str, Any]:
     if not modes.online_allowed():
         raise HTTPException(400, "Going online is off in Settings → Privacy, so the model can't be downloaded.")
     if embedder.job["state"] != "downloading":
-        asyncio.create_task(download())
+        config.background(download())
         await asyncio.sleep(0)
     return _status()
 
