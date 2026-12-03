@@ -74,7 +74,12 @@ export function App() {
   const [tour, setTour] = useState(() => !seen("welcome"));
   const [locked, setLocked] = useState(false);
   const [desk, setDesk] = useState<DesktopStatus | null>(null);  // v0.33.0: the desktop app's first start
-  useEffect(() => { desktopApi.status().then(setDesk).catch(() => {}); }, []);
+  useEffect(() => {  // keep asking until Burrow answers (it can still be starting when the page opens)
+    let stop = false;
+    const ask = () => desktopApi.status().then((d) => { if (!stop) setDesk(d); }).catch(() => { if (!stop) setTimeout(ask, 1500); });
+    ask();
+    return () => { stop = true; };
+  }, []);
   const [pinSet, setPinSet] = useState(false);
   useEffect(() => {
     const check = () => api.lockStatus().then((l) => {
@@ -220,7 +225,7 @@ export function App() {
       {phase === "off" && <Goodbye />}
       <Toasts />
       {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
-      {tour && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}
+      {tour && desk && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}
     </div>
   );
 }
