@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.36.2] – 2026-12-03 · Faster long stories, prompts without swapping
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- Video page: **Turn into a motion prompt** under "What should move?" writes a motion prompt the video model follows
+  well, from a few plain words.
+
+### Performance fixes
+- Long chats and stories start replying much sooner. Notes that change from message to message (lore entries that
+  come up, the story keeper, memories, web results, files) now go next to your newest message instead of into the
+  AI's instructions, so the chat engine reuses what it already read instead of reading the whole chat again first.
+- **Turn into a prompt** (Images) and the new motion prompt use your small helper model on the processor when the chat
+  model is put away for pictures, so nothing has to swap. Without a helper, it works as before.
+- Long chats stay smooth while a reply is being written: only the message being written redraws, not every message.
+- The Images and Models pages, and the app's status bar, only redraw when something really changed.
+- The database saves faster, and finding a project's chats or a reply's pictures uses an index.
+- The desktop app's first-start setup no longer freezes while it checks or moves a big download.
+- Continuing a clip and saving a finished clip no longer pause the app while the file is copied.
+
+### Bug fixes
+- The page's own small files (like the helper that lets Burrow open as its own app window) are found even when
+  Burrow's folder is given as a relative path.
+
 ## [0.36.1] – 2026-12-03 · Check-up: safer swaps, steadier story pictures
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

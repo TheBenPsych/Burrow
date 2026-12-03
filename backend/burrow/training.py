@@ -712,7 +712,7 @@ class Trainer:
                 db.set_setting("train_sec_per_step",
                                round(s.pop("_learned") / (st["batch"] / 2) / (st["resolution"] / 1024) ** 2, 3))
             s["finished_at"] = time.time()
-            shutil.rmtree(run, ignore_errors=True)  # cached latents can be big; the gallery keeps the pictures
+            await asyncio.to_thread(shutil.rmtree, run, True)  # cached latents can be big; the gallery keeps the pictures
             hold.release()
             gpu.invalidate()
             self.running_cid = None

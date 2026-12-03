@@ -140,3 +140,59 @@ def test_audiobook_is_written_as_it_goes(client_feeling=None):
             assert path.exists() and path.stat().st_size > 1000
     finally:
         voice._kokoro, voice.installed = orig_k, orig_i  # type: ignore[assignment]
+
+
+def test_prompt_helpers_use_the_small_model_when_chat_is_away(monkeypatch):
+    """v0.36.2: picture and clip prompts come from the helper model on the processor, so nothing swaps."""
+    from burrow import helper, image_tools, llm
+    asked = []
+
+    async def ensure() -> bool:
+        return True
+
+    async def stream(msgs, params):
+        asked.append(msgs[0]["content"][:40])
+        yield {"type": "content", "text": "She turns her head and smiles, the camera slowly pushes in."}
+
+    async def no_swap() -> None:
+        raise AssertionError("the chat model must not be brought back")
+    monkeypatch.setattr(helper.helper, "ensure", ensure)
+    monkeypatch.setattr(helper.helper, "stream", stream)
+    monkeypatch.setattr(image_tools, "_ensure_chat_model", no_swap)
+    monkeypatch.setattr(llm.manager, "status", lambda: {"state": "idle"})
+    from burrow import main
+    with TestClient(main.app) as client:
+        r = client.post("/api/video/prompt-helper", json={"text": "she smiles"})
+        assert r.status_code == 200, r.text
+        assert r.json() == {"prompt": "She turns her head and smiles, the camera slowly pushes in.", "by": "helper"}
+        r = client.post("/api/images/prompt-helper", json={"text": "a fox in a library"})
+        assert r.status_code == 200 and r.json()["by"] == "helper"
+    assert len(asked) == 2
+
+
+def test_per_message_notes_ride_with_the_newest_message():
+    """v0.36.2: lore that comes up and the keeper's sheet don't change the instructions, so the engine can keep the
+    story it already read."""
+    from burrow import context, db, main
+    msgs = main.with_late_notes([{"role": "system", "content": "S"}, {"role": "user", "content": "hi"},
+                                 {"role": "assistant", "content": "yo"}, {"role": "user", "content": "go on"}], "LORE")
+    assert msgs[0]["content"] == "S" and msgs[1]["content"] == "hi"
+    assert msgs[-1]["content"].startswith(main.LATE_HEAD) and msgs[-1]["content"].endswith("go on") and "LORE" in msgs[-1]["content"]
+    pic = main.with_late_notes([{"role": "user", "content": [{"type": "image_url"}, {"type": "text", "text": "what?"}]}], "N")
+    assert [p["type"] for p in pic[0]["content"]] == ["image_url", "text", "text"]
+
+    with TestClient(main.app) as client:
+        p = client.post("/api/projects", json={"name": "Lore test"}).json()
+        db.add_note(p["id"], "Dragon", "Dragons here breathe frost.")
+        note = db.get_project(p["id"])["notes"][-1]
+        db.update_note(note["id"], {"keys": "dragon"})
+        project = db.get_project(p["id"])
+        c = client.post("/api/conversations", json={"project_id": p["id"]}).json()
+        conv = db.get_conversation(c["id"])
+        late1: list[str] = []
+        s1 = context.compose_system(conv, project, "", [{"role": "user", "content": "a quiet road"}], None, late1)
+        late2: list[str] = []
+        s2 = context.compose_system(conv, project, "", [{"role": "user", "content": "a dragon lands"}], None, late2)
+        assert s1 == s2 and "frost" not in s2
+        assert not late1 and any("frost" in x for x in late2)
+        assert "frost" in context.compose_system(conv, project, "", [{"role": "user", "content": "a dragon"}])

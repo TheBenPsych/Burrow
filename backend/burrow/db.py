@@ -111,6 +111,7 @@ CREATE TABLE IF NOT EXISTS message_pictures (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_msgpics_conv ON message_pictures(conversation_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_msgpics_msg ON message_pictures(message_id);
 CREATE TABLE IF NOT EXISTS project_characters (
     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
@@ -147,6 +148,10 @@ def connect() -> sqlite3.Connection:
             _conn.row_factory = sqlite3.Row
             _conn.execute("PRAGMA foreign_keys = ON")
             _conn.execute("PRAGMA journal_mode = WAL")
+            # v0.36.2: with WAL, NORMAL only skips a disk flush per write (still safe if Burrow or the PC stops);
+            # every setting saved and every streamed reply saved was waiting on a full flush before
+            _conn.execute("PRAGMA synchronous = NORMAL")
+            _conn.execute("PRAGMA temp_store = MEMORY")
             _conn.executescript(SCHEMA)
             _migrate(_conn)
             if _conn.execute("SELECT COUNT(*) FROM characters").fetchone()[0] == 0:
@@ -198,6 +203,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
     if "pinned" not in cols:
         conn.execute("ALTER TABLE projects ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+    # v0.36.2: a project's chats and the chat list (newest first) are found without reading every chat
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_project ON conversations(project_id, updated_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_updated ON conversations(updated_at)")
 
 
 def close() -> None:

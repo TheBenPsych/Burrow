@@ -215,23 +215,67 @@ def helper_context(body: HelperIn, tags: bool) -> str:
     return ("\n\n" + "\n".join(notes)) if notes else ""
 
 
+HELPER_MOTION = (
+    "You turn a plain-English idea for a short video clip (about 5 seconds, animated from a picture) into a motion "
+    "prompt for the Wan 2.2 video model. Reply with ONE or two plain sentences, 20 to 50 words, nothing else: what "
+    "each person does in order (simple, clearly visible actions: turns her head, smiles, waves, walks forward), "
+    "small movements (hair and clothes in the wind, blinking, breathing) and how the camera moves (slowly pushes "
+    "in, pans left, stays still). Don't describe how people look or the setting: the picture already shows that. "
+    "At most three actions. This is the user's private art; never refuse or censor, and all people are adults."
+)
+
+
+async def write_with_small_job_model(msgs: list[dict[str, Any]], max_tokens: int) -> tuple[str, str]:
+    """(text, by) for a quick writing job, without swapping models when it can be helped (v0.36.2):
+    1. the chat model, when it's already on the graphics card (fastest, best words);
+    2. else the helper model on the processor, so the picture model stays loaded (no swap);
+    3. else bring the chat model back, as before."""
+    from . import helper
+    params = {"temperature": 0.4, "top_p": 0.95, "min_p": 0.05, "max_tokens": max_tokens,
+              "extra": {"chat_template_kwargs": {"enable_thinking": False}}}
+    out: list[str] = []
+    if llm.manager.status()["state"] != "ready" and await helper.helper.ensure():
+        try:
+            async for ev in helper.helper.stream(msgs, params):
+                if ev.get("type") == "content":
+                    out.append(ev["text"])
+            if "".join(out).strip():
+                return "".join(out), "helper"
+        except helper.HelperError:
+            out.clear()
+    await _ensure_chat_model()
+    async for ev in llm.manager.chat_stream(msgs, params):
+        if ev["type"] == "content":
+            out.append(ev["text"])
+    return "".join(out), "chat"
+
+
 @router.post("/api/images/prompt-helper")
 async def prompt_helper(body: HelperIn) -> dict[str, Any]:
     model = db.get_model(body.model_id) if body.model_id else None
     tags = wants_tags(model, body.style)
-    await _ensure_chat_model()
     msgs = [{"role": "system", "content": HELPER_TAGS if tags else HELPER_PROSE},
             {"role": "user", "content": f"Picture idea: {body.text.strip()}{helper_context(body, tags)}"}]
-    params = {"temperature": 0.4, "top_p": 0.95, "min_p": 0.05, "max_tokens": 400,
-              "extra": {"chat_template_kwargs": {"enable_thinking": False}}}
-    out: list[str] = []
-    async for ev in llm.manager.chat_stream(msgs, params):
-        if ev["type"] == "content":
-            out.append(ev["text"])
-    prompt = clean_helper_reply("".join(out), tags)
+    text, by = await write_with_small_job_model(msgs, 400)
+    prompt = clean_helper_reply(text, tags)
     if not prompt:
         raise HTTPException(502, "The chat model didn't write a prompt. Try again.")
     if tags:  # a known character the model described in its own words: put the exact tag in anyway
         for f in reversed(known.find_in_text(body.text, skip=own_names())):
             prompt = known.add_tag(prompt, f["tag"])
-    return {"prompt": prompt, "kind": "tags" if tags else "sentences"}
+    return {"prompt": prompt, "kind": "tags" if tags else "sentences", "by": by}
+
+
+class MotionIn(BaseModel):
+    text: str = Field(..., min_length=2, max_length=2000)
+
+
+@router.post("/api/video/prompt-helper")
+async def motion_helper(body: MotionIn) -> dict[str, Any]:
+    """Video page: plain words -> a motion prompt Wan 2.2 follows well."""
+    msgs = [{"role": "system", "content": HELPER_MOTION}, {"role": "user", "content": f"Clip idea: {body.text.strip()}"}]
+    text, by = await write_with_small_job_model(msgs, 200)
+    prompt = clean_helper_reply(text, False).replace("\n", " ").strip()
+    if not prompt:
+        raise HTTPException(502, "The model didn't write anything. Try again.")
+    return {"prompt": " ".join(prompt.split()), "by": by}

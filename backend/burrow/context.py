@@ -65,9 +65,10 @@ def scan_text(history: list[dict[str, Any]] | None) -> str:
     return "\n".join(m.get("content") or "" for m in turns).lower()
 
 
-def project_text(project: dict[str, Any] | None, scan: str | None = None) -> str:
+def project_text(project: dict[str, Any] | None, scan: str | None = None, late: list[str] | None = None) -> str:
     """The project block. `scan` is the recent chat text that decides which lore entries (keyed notes) are sent;
-    None sends none of the keyed ones."""
+    None sends none of the keyed ones. With `late` (v0.36.2), the keyed entries that came up go there instead
+    (they change from message to message; see compose_system)."""
     if not project:
         return ""
     parts: list[str] = []
@@ -87,10 +88,17 @@ def project_text(project: dict[str, Any] | None, scan: str | None = None) -> str
         parts.append("# Characters in this world\n" + "\n".join(lines))
     notes = [n for n in project.get("notes") or [] if n.get("enabled") and (n.get("content") or "").strip()
              and (not note_keys(n) or (scan is not None and lore_hit(n, scan)))]
+
+    def block(ns: list[dict[str, Any]], head: str) -> str:
+        return head + "\n" + "\n\n".join(
+            (f"## {n['title'].strip()}\n" if (n.get("title") or "").strip() else "") + n["content"].strip() for n in ns)
+    if late is not None:
+        keyed = [n for n in notes if note_keys(n)]
+        notes = [n for n in notes if not note_keys(n)]
+        if keyed:
+            late.append(block(keyed, "# Notes that came up in the story just now"))
     if notes:
-        parts.append("# Notes\n" + "\n\n".join(
-            (f"## {n['title'].strip()}\n" if (n.get("title") or "").strip() else "") + n["content"].strip()
-            for n in notes))
+        parts.append(block(notes, "# Notes"))
     return "\n\n".join(parts)
 
 
@@ -180,7 +188,12 @@ def today_text(conv: dict[str, Any], members: list[Any]) -> str:
 
 
 def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary: str | None = None,
-                   recent: list[dict[str, Any]] | None = None, speaker: dict[str, Any] | None = None) -> str:
+                   recent: list[dict[str, Any]] | None = None, speaker: dict[str, Any] | None = None,
+                   late: list[str] | None = None) -> str:
+    """The AI's instructions. With `late` (a list to fill, v0.36.2), the parts that change from message to message
+    (lore entries that came up, the story keeper's sheet, memories picked for this message, known characters just
+    named) go there instead, and the chat puts them next to the newest message. The engine keeps everything before
+    the first change in memory, so a long story is no longer read again from the start before each reply."""
     members = group_members(conv)
     if members and speaker is None:
         speaker = members[0]
@@ -190,9 +203,17 @@ def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary
         head = (conv.get("system_prompt") or "").strip()
     from . import keeper, styles, you  # (here: you.py uses this module)
 
-    parts = [head, today_text(conv, members), you.text_for(conv), project_text(project, scan_text(recent)),
+    if late is None:
+        parts = [head, today_text(conv, members), you.text_for(conv), project_text(project, scan_text(recent)),
+                 summary_text(conv.get("summary", "") if summary is None else summary), artifacts.prompt_for(conv),
+                 pictures.prompt_for(conv, recent), keeper.text_for(conv), styles.text_for(conv), director_text(conv)]  # the director's note stays last: it weighs most
+        return "\n\n".join(p for p in parts if p)
+    parts = [head, today_text(conv, members), you.text_for(conv, late), project_text(project, scan_text(recent), late),
              summary_text(conv.get("summary", "") if summary is None else summary), artifacts.prompt_for(conv),
-             pictures.prompt_for(conv, recent), keeper.text_for(conv), styles.text_for(conv), director_text(conv)]  # the director's note stays last: it weighs most
+             pictures.prompt_for(conv, recent, late), styles.text_for(conv), director_text(conv)]
+    keep = keeper.text_for(conv)
+    if keep:
+        late.append(keep)
     return "\n\n".join(p for p in parts if p)
 
 

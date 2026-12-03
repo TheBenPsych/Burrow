@@ -27,11 +27,13 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
   useEffect(() => {
     let alive = true;
     let doneCount = -1;
+    let lastKey = "";
     const tick = async () => {
       try {
         const d = await api.downloads();
         if (!alive) return;
-        setDls(d);
+        const key = JSON.stringify(d);
+        if (key !== lastKey) { lastKey = key; setDls(d); }  // v0.36.2: only redraw the page when something changed
         const done = d.filter((x) => x.state === "done").length;
         if (doneCount >= 0 && done !== doneCount) { loadInstalled(); setImageReload((n) => n + 1); }
         doneCount = done;

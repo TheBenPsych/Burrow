@@ -117,7 +117,11 @@ export function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
 
-  const refreshSys = useCallback(() => { api.system().then(setSys).catch(() => {}); }, []);
+  // v0.36.2: the whole app redraws only when the numbers really changed
+  const sysKey = useRef("");
+  const refreshSys = useCallback(() => {
+    api.system().then((s) => { const k = JSON.stringify(s); if (k !== sysKey.current) { sysKey.current = k; setSys(s); } }).catch(() => {});
+  }, []);
   // An update started somewhere else (another tab, the phone, or by itself at night): show its progress screen here too.
   useEffect(() => { if (sys?.updating && phase === "running") setPhase("updating"); }, [sys?.updating, phase]);
   // Tell Burrow this computer's time zone (Docker's clock is UTC), so night-time updates happen at night.

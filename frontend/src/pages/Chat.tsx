@@ -1,7 +1,7 @@
 import { PromptsDialog, fillComposer } from "../components/Prompts";
 import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
@@ -508,6 +508,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setArt({ id: a.id, index: i >= list.length - 1 ? null : i });
   };
   const artList = art ? versions.get(art.id) : undefined;
+  // v0.36.2: each message only redraws when its own things change, not on every word of a reply being written
+  const rowProps = useRef(new Map<string, MessageViewProps>());
+  const verEpoch = `${versions.size}:${[...versions.values()].reduce((n, l) => n + l.length, 0)}`;
 
   const regenerate = () => { if (ready && !streaming) run({ regenerate: true, speaker: nextSpeaker || null }); };
   // Retry with another model: load it (Burrow swaps models safely), then write the reply again.
@@ -732,30 +735,42 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             {msgs.length === 0 && !live && (
               <div className="empty"><div className="big">{character ? <Glyph v={character.avatar} label={character.name} /> : <GlyphSvg name="chat" />}</div>Say hello to start.</div>
             )}
-            {msgs.map((m, i) => (
+            {msgs.map((m, i) => {
+              const rp: MessageViewProps = {
+                  m: m,
+                  avatar: speakerOf(m)?.avatar,
+                  name: speakerOf(m)?.name,
+                  voiceChar: speakerOf(m)?.id,
+                  versionOf: versionOf(m.id),
+                  onOpen: openArt(m.id),
+                  openId: art?.id,
+                  onPick: m.id === msgs[msgs.length - 1]?.id && !streaming ? sendText : undefined,
+                  versions: versionList(conv.versions?.[msgs[i - 1]?.id ?? ""], m),
+                  onSwitch: switchTo,
+                  extra: contId === m.id && live ? live.content : undefined,
+                  onContinue: i === msgs.length - 1 && m.role === "assistant" && !streaming ? () => keepGoing(m) : undefined,
+                  editing: editing === m.id,
+                  onEdit: () => setEditing(m.id),
+                  onCancelEdit: () => setEditing(null),
+                  onSaveEdit: (t) => (m.role === "user" ? resendEdited(m, t) : saveAssistantEdit(m, t)),
+                  onRegenerate: m.id === lastAssistant?.id && msgs[msgs.length - 1]?.id === m.id && !streaming ? regenerate : undefined,
+                  onDelete: streaming ? undefined : () => deleteFrom(m),
+                  last: i === msgs.length - 1 && m.role === "assistant" && !streaming,
+                  onRetryWith: retryWith,
+                  pictures: pics?.items.filter((p) => p.message_id === m.id),
+                  picHandlers: { ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) },
+                  onDraw: m.role === "assistant" && !streaming ? () => drawThis(m) : undefined,
+                  onCode: m.role === "assistant" && !streaming ? () => buildInCode(m) : undefined };
+              rowProps.current.set(m.id, rp);
+              return (
               <div key={m.id} style={{ display: "contents" }}>
-                <MessageView m={m} avatar={speakerOf(m)?.avatar} name={speakerOf(m)?.name} voiceChar={speakerOf(m)?.id}
-                  versionOf={versionOf(m.id)} onOpen={openArt(m.id)} openId={art?.id}
-                  onPick={m.id === msgs[msgs.length - 1]?.id && !streaming ? sendText : undefined}
-                  versions={versionList(conv.versions?.[msgs[i - 1]?.id ?? ""], m)} onSwitch={switchTo}
-                  extra={contId === m.id && live ? live.content : undefined}
-                  onContinue={i === msgs.length - 1 && m.role === "assistant" && !streaming ? () => keepGoing(m) : undefined}
-                  editing={editing === m.id} onEdit={() => setEditing(m.id)} onCancelEdit={() => setEditing(null)}
-                  onSaveEdit={(t) => (m.role === "user" ? resendEdited(m, t) : saveAssistantEdit(m, t))}
-                  onRegenerate={m.id === lastAssistant?.id && msgs[msgs.length - 1]?.id === m.id && !streaming ? regenerate : undefined}
-                  onDelete={streaming ? undefined : () => deleteFrom(m)}
-                  last={i === msgs.length - 1 && m.role === "assistant" && !streaming}
-                  onRetryWith={retryWith}
-                  pictures={pics?.items.filter((p) => p.message_id === m.id)}
-                  picHandlers={{ ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) }}
-                  onDraw={m.role === "assistant" && !streaming ? () => drawThis(m) : undefined}
-                  onCode={m.role === "assistant" && !streaming ? () => buildInCode(m) : undefined} />
+                <MessageRow store={rowProps} epoch={verEpoch} {...rp} />
                 {conv.summary_upto === m.id && conv.summary && (
                   <div className="fold-line" title="The AI now reads a summary of everything above instead of the full text">
                     <span>Everything above is summarized for the AI</span></div>
                 )}
               </div>
-            ))}
+            ); })}
             {live && liveSteps.length > 0 && (
               <div className="steps" role="status" aria-live="polite">
                 {liveSteps.map((st) => (
@@ -932,8 +947,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   );
 }
 
-function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
-  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, last, onRetryWith }: {
+type MessageViewProps = {
   last?: boolean; onRetryWith?: (modelId: string) => void;
   pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void; onCode?: () => void;
   m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
@@ -942,7 +956,49 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
   versions?: VersionInfo[] | null; onSwitch?: (vid: string) => void;
   editing: boolean; onEdit: () => void; onCancelEdit: () => void;
   onSaveEdit: (t: string) => void; onRegenerate?: () => void; onDelete?: () => void;
-}) {
+};
+
+/** Same value for redrawing: functions only need to be there or not (they're called through the newest props, below),
+ * arrays and plain objects are compared one level down. */
+function sameProp(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a === "function" && typeof b === "function") return true;
+  if (depth > 2 || !a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a as object), kb = Object.keys(b as object);
+  return ka.length === kb.length && ka.every((k) => sameProp((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], depth + 1));
+}
+
+type RowProps = MessageViewProps & { store: { current: Map<string, MessageViewProps> }; epoch: string };
+
+/** v0.36.2: a message that redraws only when its own text, pictures or buttons change. Before, every word of a reply
+ * being written redrew every message of the chat, which made long stories slow. The buttons always call the newest
+ * handlers (kept in `store`), so skipping a redraw never leaves a button acting on old state. */
+const MessageRow = memo(function MessageRow({ store, epoch: _epoch, ...props }: RowProps) {
+  const id = props.m.id;
+  const call = useMemo(() => {
+    const now = () => store.current.get(id) as unknown as Record<string, unknown>;
+    const fn = (k: string) => (...a: unknown[]) => (now()?.[k] as ((...x: unknown[]) => unknown) | undefined)?.(...a);
+    const pic = (k: string) => (...a: unknown[]) =>
+      ((now()?.picHandlers as Record<string, unknown> | undefined)?.[k] as ((...x: unknown[]) => unknown) | undefined)?.(...a);
+    return { fn, pic };
+  }, [id, store]);
+  const out: Record<string, unknown> = { ...props };
+  for (const [k, v] of Object.entries(props)) if (typeof v === "function") out[k] = call.fn(k);
+  if (props.picHandlers) {
+    const ph: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(props.picHandlers)) ph[k] = typeof v === "function" ? call.pic(k) : v;
+    out.picHandlers = ph;
+  }
+  return <MessageView {...(out as MessageViewProps)} />;
+}, (a, b) => {
+  const { store: _s, ...pa } = a;
+  const { store: _t, ...pb } = b;
+  return sameProp(pa, pb);
+});
+
+function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
+  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, last, onRetryWith }: MessageViewProps) {
   const [draft, setDraft] = useState(m.content);
   useEffect(() => { if (editing) setDraft(m.content); }, [editing, m.content]);
   const isUser = m.role === "user";

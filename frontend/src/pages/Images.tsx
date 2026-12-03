@@ -195,11 +195,14 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const doneIds = useRef<Set<string>>(new Set());
   useEffect(() => {
     let alive = true;
+    let last = "";
     const tick = async () => {
+      if (document.hidden && !active) return;  // v0.36.2: no polling in a hidden tab with nothing running
       try {
         const js = await api.imageJobs();
         if (!alive) return;
-        setJobs(js);
+        const key = JSON.stringify(js);
+        if (key !== last) { last = key; setJobs(js); }  // nothing changed: don't redraw the whole page and gallery
         let fresh = false;
         for (const j of js) {
           if (j.state === "done" && !doneIds.current.has(j.id)) { doneIds.current.add(j.id); fresh = true; }
@@ -375,14 +378,16 @@ export function ImagesPage({ sys, refreshSys, go }: {
             {tagMode && <KnownNote text={p.prompt} />}
             <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
               <button className="btn small" disabled={helperBusy || p.prompt.trim().length < 2} onClick={helpWrite}
-                title="Write what you want in plain words, then press this: the chat model turns it into a prompt this image model understands">
+                title="Write what you want in plain words, then press this: the helper model (or the chat model) turns it into a prompt this image model understands">
                 {helperBusy ? <><span className="spinner" /> Writing…</> : <><GlyphSvg name="sparkles" /> Turn into a prompt</>}</button>
               {beforeHelper !== null && <button className="btn small ghost" onClick={() => { setP({ ...p, prompt: beforeHelper }); setBeforeHelper(null); }}>Undo</button>}
             </div>
             {(helperBusy || sys?.chat_swapped_out) && sys?.llm.state !== "ready" &&
-              <div className="hint" style={{ marginTop: 6 }}>{helperBusy
+              <div className="hint" style={{ marginTop: 6 }}>{sys?.helper_picked
+                ? (helperBusy ? "Your small helper model is writing it on the processor, so nothing gets swapped." : "Your small helper model writes it on the processor, so the image model stays loaded.")
+                : helperBusy
                 ? "Waking up your chat model to write it. The image model comes back by itself when you make the picture."
-                : "Your chat model writes the prompt, so it loads first (a short wait)."}</div>}
+                : "Your chat model writes the prompt, so it loads first (a short wait). Pick a helper model in Settings → Chat → Model teamwork to skip that."}</div>}
           </div>
           <label className="toggle" style={{ marginBottom: 4 }}>
             <input type="checkbox" checked={addWords} onChange={(e) => flipAddWords(e.target.checked)} />
