@@ -352,8 +352,10 @@ async def read(url: str, limit: int = 12000) -> dict[str, str]:
 QUERY_PROMPT = """Today's date is {today}. Your own knowledge stops well before that, so anything about "newest",
 "latest", "current" or recent events must be searched.
 You decide whether a web search would help answer the user's latest message.
-If it needs current facts, news, prices, versions, documentation, or anything you might not know, reply with 1 or 2
-short web search queries, one per line, and nothing else. Don't put a year in a query unless the user named that
+If it needs current facts, news, prices, versions, documentation, code for a particular library, game, mod loader
+or version (their APIs change often), or anything you might not know for sure, reply with 1 or 2 short web search
+queries, one per line, and nothing else. When unsure, search. If the user asks to look something up or check online,
+always search. Don't put a year in a query unless the user named that
 year (write "latest" instead). If no search is needed (chit-chat, stories, role-play, opinions, things that never
 change), reply with exactly: NONE"""
 
@@ -391,7 +393,16 @@ def _queries(text: str) -> list[str]:
     return out[:2]
 
 
-async def research(question: str, recent: list[dict[str, Any]], stream: Any, auto: bool = False):
+def _fallback_query(question: str) -> str:
+    """When you asked for a search outright but the AI suggested none: search your own words, minus the asking."""
+    q = re.sub(r"\b(please|can you|could you|check online|look (it |this |that )?up|search( the web)?( for)?|google|"
+               r"online|on the web|for me)\b", " ", question, flags=re.I)
+    q = re.sub(r"^(for|about|on)\s+", "", " ".join(q.split()), flags=re.I)
+    return q[:150] or question[:150]
+
+
+async def research(question: str, recent: list[dict[str, Any]], stream: Any, auto: bool = False,
+                   force: bool = False):
     """Before a chat reply with Web on: pick searches, run them, read the best pages. Yields
     ("step", id, text, state) as it goes and finally ("found", "", block for the system prompt, "")."""
     # auto: Web wasn't switched on, the AI decides by itself. Then the "deciding" step stays hidden unless it searches.
@@ -411,6 +422,8 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
             yield ("step", "web", f"Couldn't decide on a search ({e}). Answering without the web.", "error")
         return
     queries = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in _queries("".join(got))) if q]
+    if not queries and force:  # you asked for a search: there is one, even if the AI thought otherwise
+        queries = [_fallback_query(question)]
     if not queries:
         if not auto:
             yield ("step", "web", "No web search needed for this one", "done")

@@ -27,6 +27,22 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 ### Changes
 - New clips are saved as MP4, which plays on phones, Windows and in chat apps. Older WebM clips still play.
 
+## [0.35.2] – 2026-12-03 · Web search by itself
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Changes
+- The AI now decides for itself whether to search the web for almost every question or request, not only ones
+  with words like "latest" or "price". Chit-chat and jobs on your own text (rewrite, translate, summarize) skip it.
+- It searches more readily for code tied to a particular game, mod loader or library version, because those
+  change often.
+
+### Bug fixes
+- Asking outright ("check online", "look it up", "google", a link) now always searches, even if the AI thought
+  it didn't need to.
+- The AI is always told whether it can search, so it no longer claims it has no browsing tool. When Web is off
+  for a chat, it tells you how to turn it on.
+
 ## [0.35.1] – 2026-12-03 · Update now reopens Burrow
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

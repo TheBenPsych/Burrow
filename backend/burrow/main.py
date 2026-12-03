@@ -1488,10 +1488,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     if found:
                         system = (system + "\n\n" if system else "") + found
                 web = "off"
+            if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
+                system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if web != "off":
                 found = ""
                 async for kind, sid, text_, state in websearch.research(ask_text, recent, helper.quick(llm.manager.chat_stream),
-                                                                        auto=web == "maybe"):
+                                                                        auto=web == "maybe", force=web == "must"):
                     if kind == "step":
                         yield step(sid, text_, state)
                     else:
