@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.35.1] – 2026-12-03 · Update now reopens Burrow
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Bug fixes
+- After Update now, the desktop app could close but leave an invisible copy running, so the update didn't
+  install, Burrow didn't reopen, and opening it said it was already open. Burrow now always finishes closing, and
+  the updater ends a stuck copy before installing.
+- If Burrow says it is already open, you can now click Yes to close the old copy and open Burrow fresh.
+- Each desktop update now writes its steps to logs\desktop-update.log and logs\installer.log, so a failed update
+  can be traced.
+
 ## [0.35.0] – 2026-12-03 · Change pictures with words
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

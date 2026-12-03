@@ -67,12 +67,29 @@ async def check() -> dict[str, Any]:
     return result
 
 
-def installer_script(pid: int, setup: Path, app: Path) -> str:
-    """PowerShell that waits for this Burrow to close, installs the new version quietly and opens it again."""
-    q = lambda p: "'" + str(p).replace("'", "''") + "'"  # noqa: E731
-    return (f"Wait-Process -Id {pid} -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; "
-            f"Start-Process -FilePath {q(setup)} -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait; "
-            f"Start-Process -FilePath {q(app)}")
+def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None) -> str:
+    """PowerShell that waits for this Burrow to close, installs the new version quietly and opens it again.
+    If Burrow hasn't closed after a minute (something hung while closing), it is ended for sure first: otherwise the
+    installer can't replace it and the new copy finds the old one still "open". Each step goes to `log`."""
+    def q(p: object) -> str:
+        return "'" + str(p).replace("'", "''") + "'"
+
+    def say(text: str) -> str:
+        return f"Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' ' + {q(text)}); " if log else ""
+
+    flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS"
+    if log:
+        flags += f' "/LOG={log.with_name("installer.log")}"'
+    return (say("waiting for Burrow to close")
+            + f"Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue; "
+            + f"if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ "
+            + say("Burrow did not close by itself, ending it")
+            + f"Stop-Process -Id {pid} -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }}; "
+            + "Start-Sleep -Seconds 1; " + say("installing")
+            + f"$p = Start-Process -FilePath {q(setup)} -ArgumentList {q(flags)} -Wait -PassThru; "
+            + (f"Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' installer exit code ' + $p.ExitCode); "
+               if log else "")
+            + f"Start-Process -FilePath {q(app)}; " + say("opened Burrow"))
 
 
 async def apply() -> dict[str, Any]:
@@ -92,7 +109,8 @@ async def apply() -> dict[str, Any]:
     ps = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     flags = 0x08000000 | host.outside_job().get("creationflags", 0)  # no window; not closed together with Burrow
     subprocess.Popen([str(ps), "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command",
-                      installer_script(os.getpid(), setup, Path(sys.executable))], creationflags=flags, close_fds=True)
+                      installer_script(os.getpid(), setup, Path(sys.executable),
+                                       config.LOG_DIR / "desktop-update.log")], creationflags=flags, close_fds=True)
     job.update(state="installing", step="Burrow closes, installs the new version and opens again by itself.")
     (host.home() / "quit-now").write_text("1")  # the window closes; everything stops; then the installer runs
     return {"ok": True, "desktop": True}
