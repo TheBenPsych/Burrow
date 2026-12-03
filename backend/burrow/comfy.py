@@ -21,7 +21,7 @@ from . import config, gpu, host
 
 EXTRA_PATHS = """\
 burrow:
-  base_path: {base}
+  base_path: '{base}'
   checkpoints: checkpoints
   diffusion_models: diffusion_models
   unet: diffusion_models
@@ -93,7 +93,8 @@ class ComfyManager:
                 self.state, self.error = "error", "The image engine isn't installed in this copy of Burrow."
                 raise ComfyError(self.error)
             paths = self.work / "extra_model_paths.yaml"
-            paths.write_text(EXTRA_PATHS.format(base=config.IMAGE_DIR))
+            # quoted (a ' or # in a folder name) and UTF-8 (a Windows user name with letters like é)
+            paths.write_text(EXTRA_PATHS.format(base=str(config.IMAGE_DIR).replace("'", "''")), encoding="utf-8")
             safety_gb = config.VRAM_SAFETY_MB / 1024
             args = [
                 config.COMFY_PYTHON, config.COMFY_MAIN,

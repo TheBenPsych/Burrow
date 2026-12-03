@@ -3,6 +3,32 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.5] – 2026-12-03 · Desktop app: safety check-up
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Changes
+- The desktop app keeps the same address between starts, so your theme and other look choices stay put.
+- After bringing your things from Docker, the Docker version stays switched off (its things are still there), so
+  the two never load models onto the graphics card at the same time.
+
+### Bug fixes
+- The chat model and picture engine now always close together with the desktop app, even if it crashes or is ended
+  in Task Manager, so the graphics card is freed every time.
+- Closing the window no longer waits forever on a page that is still connected before stopping the engines.
+- The desktop app could wrongly say "Burrow is already open" on PCs where Windows or Docker reserves certain
+  connection numbers (ports). It now uses Windows' own one-copy check.
+- If another program (for example a separate picture tool) already uses the engines' usual ports, Burrow picks free
+  ones instead of talking to that other program.
+- If the desktop app can't start, it now says so in a message and writes what went wrong to a log file, instead of
+  silently not opening.
+- Bringing your things from Docker no longer risks a half-copied chats folder if the disk fills up: your current
+  things are kept and Burrow tells you.
+- Engine downloads wait for antivirus programs to finish checking a file instead of failing.
+- Reinstalling an engine from setup stops it first, so Windows doesn't block replacing its files.
+- The download bar no longer jumps past 100% after the internet drops and the download resumes.
+- Folder names with an apostrophe, # or letters like é no longer break the picture engine's model list.
+
 ## [0.33.3] – 2026-12-03 · Desktop app: faster engine setup
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

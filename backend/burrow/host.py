@@ -12,6 +12,7 @@ import asyncio
 import json
 import os
 import signal
+import socket
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -70,6 +71,19 @@ def venv_python(venv: Path) -> str:
     return str(venv / "Scripts" / "python.exe") if WINDOWS else str(venv / "bin" / "python")
 
 
+def free_port(start: int, tries: int = 50) -> int:
+    """The first port from `start` that nothing else is using. Windows (with Docker/WSL2) also keeps whole ranges
+    of ports for itself; those fail the same way and are skipped too."""
+    for port in range(start, start + tries):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    return start
+
+
 # ---------- processes ----------
 
 def spawn_kwargs() -> dict[str, Any]:
@@ -99,6 +113,63 @@ def hide_console_windows() -> None:
         original(self, *args, **kw)
     subprocess.Popen.__init__ = init  # type: ignore[method-assign]
     subprocess.Popen._burrow_quiet = True  # type: ignore[attr-defined]
+
+
+_job_handle: int | None = None
+
+
+def stop_children_with_app() -> bool:
+    """Desktop app safety net (Windows): put Burrow in a Windows "job" that ends every program it started (chat
+    model, picture engine, trainer) the moment Burrow itself ends, even if it crashes or is ended in Task Manager.
+    So the graphics card is always freed. Returns False where that isn't possible (and nothing changes)."""
+    global _job_handle
+    if not WINDOWS or _job_handle:
+        return bool(_job_handle)
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class BasicLimits(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                        ("SchedulingClass", wintypes.DWORD)]
+
+        class IoCounters(ctypes.Structure):
+            _fields_ = [(n, ctypes.c_uint64) for n in ("ReadOps", "WriteOps", "OtherOps", "ReadBytes", "WriteBytes",
+                                                       "OtherBytes")]
+
+        class ExtendedLimits(ctypes.Structure):
+            _fields_ = [("Basic", BasicLimits), ("Io", IoCounters), ("ProcessMemoryLimit", ctypes.c_size_t),
+                        ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                        ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateJobObjectW.restype = wintypes.HANDLE
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        job = k32.CreateJobObjectW(None, None)
+        if not job:
+            return False
+        info = ExtendedLimits()
+        # 0x2000 kill everything when Burrow's handle closes (Burrow ends); 0x800 Burrow may start its own next copy
+        # outside the job (restart)
+        info.Basic.LimitFlags = 0x2000 | 0x800
+        if not k32.SetInformationJobObject(wintypes.HANDLE(job), 9, ctypes.byref(info), ctypes.sizeof(info)):
+            k32.CloseHandle(wintypes.HANDLE(job))
+            return False
+        if not k32.AssignProcessToJobObject(wintypes.HANDLE(job), wintypes.HANDLE(k32.GetCurrentProcess())):
+            k32.CloseHandle(wintypes.HANDLE(job))
+            return False
+        _job_handle = job  # kept open on purpose until Burrow ends
+        return True
+    except Exception:  # noqa: BLE001 - only a safety net
+        return False
+
+
+def outside_job() -> dict[str, Any]:
+    """Popen flags for Burrow's own next copy (restart), so it isn't ended together with this one."""
+    return {"creationflags": 0x01000000} if WINDOWS and _job_handle else {}  # CREATE_BREAKAWAY_FROM_JOB
 
 
 def signal_tree(pid: int, hard: bool = False) -> None:

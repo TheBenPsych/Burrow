@@ -42,7 +42,31 @@ def free_port(start: int) -> int:
     raise SystemExit("No free port for Burrow.")
 
 
-def single_instance() -> socket.socket | None:
+class _Mutex:
+    """Windows' own "only one copy" lock. (A port can't be used for this on Windows: Docker/WSL2 sometimes reserve
+    whole ranges of ports, and then every start would wrongly say Burrow is already open.)"""
+
+    def __init__(self, handle: int) -> None:
+        self.handle = handle
+
+    def close(self) -> None:
+        if self.handle:
+            import ctypes
+            ctypes.windll.kernel32.CloseHandle(self.handle)
+            self.handle = 0
+
+
+def single_instance() -> socket.socket | _Mutex | None:
+    if os.name == "nt":
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        handle = k32.CreateMutexW(None, False, "Local\\BurrowDesktopApp")
+        if handle and ctypes.get_last_error() != 183:  # 183: another Burrow already has it
+            return _Mutex(handle)
+        if handle:
+            k32.CloseHandle(ctypes.c_void_p(handle))
+        return None
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         s.bind(("127.0.0.1", LOCK_PORT))
@@ -50,6 +74,37 @@ def single_instance() -> socket.socket | None:
         return s
     except OSError:
         s.close()
+        return None
+
+
+def sticky_port() -> int:
+    """The same address as last time when it's free. The page remembers your theme and other choices per address,
+    so a new address each start would make them seem to reset."""
+    from burrow import host
+    f = host.home() / "port.txt"
+    try:
+        last = int(f.read_text().strip())
+    except (OSError, ValueError):
+        last = FIRST_PORT
+    port = free_port(last) if 1024 < last < 65000 else free_port(FIRST_PORT)
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(str(port))
+    except OSError:
+        pass
+    return port
+
+
+def crash_log(text: str) -> Path | None:
+    """Writes what went wrong where Copy for Claude and Ben can find it."""
+    try:
+        from burrow import host
+        logs = host.home() / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        f = logs / "desktop-start.log"
+        f.write_text(time.strftime("%Y-%m-%d %H:%M:%S\n") + text, encoding="utf-8")
+        return f
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -70,14 +125,20 @@ class Server:
         from burrow import main
         self.port = port
         # loop="none": Python's own Windows event loop (it can start the engines as child programs)
+        # timeout_graceful_shutdown: on close, don't wait forever for a page still connected; the engines must stop
         self.config = uvicorn.Config(main.app, host="127.0.0.1", port=port, loop="none", log_level="warning",
-                                     lifespan="on")
+                                     lifespan="on", timeout_graceful_shutdown=5)
         self.server = uvicorn.Server(self.config)
         self.thread = threading.Thread(target=self._run, name="burrow-server", daemon=True)
+        self.failure = ""
 
     def _run(self) -> None:
         import asyncio
-        asyncio.run(self.server.serve())
+        try:
+            asyncio.run(self.server.serve())
+        except BaseException:  # noqa: BLE001 - kept for the start-up log
+            import traceback
+            self.failure = traceback.format_exc()
 
     def start(self, wait: float = 60) -> bool:
         self.thread.start()
@@ -267,6 +328,16 @@ def self_test() -> int:
 
 
 def main() -> int:
+    try:
+        return _main()
+    except Exception:  # noqa: BLE001 - a windowed app has nowhere to show an error, so say it in a box
+        import traceback
+        f = crash_log(traceback.format_exc())
+        message("Burrow couldn't start." + (f" What went wrong is written in {f}" if f else ""))
+        return 1
+
+
+def _main() -> int:
     from burrow import host
     host.hide_console_windows()  # no black windows flashing up for nvidia-smi and friends
     import multiprocessing
@@ -283,19 +354,26 @@ def main() -> int:
     if lock is None:
         message("Burrow is already open. Look for it in your taskbar.")
         return 0
+    host.stop_children_with_app()  # the chat model and picture engine end with Burrow, even after a crash
+    for stale in ("quit-now", "restart-now"):  # left over if Burrow was ended halfway: must not close the new window
+        (host.home() / stale).unlink(missing_ok=True)
     from burrow import desktop
-    desktop.finish_pending_import()  # things brought from Docker go in place before Burrow starts
-    port = free_port(FIRST_PORT)
+    problem = desktop.finish_pending_import()  # things brought from Docker go in place before Burrow starts
+    if isinstance(problem, str):
+        message(problem)
+    port = sticky_port()
     server = Server(port)
     if not server.start():
-        message("Burrow couldn't start. Its log is in %LOCALAPPDATA%\\Burrow\\data\\logs.")
+        crash_log("The server didn't start.\n" + (server.failure or "It took longer than a minute."))
+        message("Burrow couldn't start. What went wrong is written in %LOCALAPPDATA%\\Burrow\\logs\\desktop-start.log. "
+                "Restarting the PC usually helps; if not, send that file to Claude.")
         return 1
     why = run_window(port, server)
     server.stop()
     lock.close()
     if why == "restart":
         exe = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, __file__]
-        subprocess.Popen(exe, close_fds=True)
+        subprocess.Popen(exe, close_fds=True, **host.outside_job())
     return 0
 
 

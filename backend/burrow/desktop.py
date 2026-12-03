@@ -10,8 +10,8 @@ Both come straight from their makers' release pages on GitHub. A download picks 
 internet drops, and is checked against GitHub's fingerprint (SHA-256) when GitHub gives one.
 
 "Bring my stuff from Docker" copies the Docker version's chats, characters, settings, pictures, trained looks and
-models into the desktop app's folders, using Docker's own copy command. The Docker version is left as it was (only
-stopped while it copies, so nothing changes halfway)."""
+models into the desktop app's folders, using Docker's own copy command. The Docker version keeps its things, but is
+left switched off afterwards, so the two never fill the graphics card together."""
 from __future__ import annotations
 
 import asyncio
@@ -134,7 +134,9 @@ async def download(item: dict[str, Any], dest: Path, job: dict[str, Any]) -> Non
     """Download with resume; check the SHA-256 when GitHub gave one."""
     part = dest.with_suffix(dest.suffix + ".part")
     dest.parent.mkdir(parents=True, exist_ok=True)
+    base_mb = job.get("done_mb", 0)  # what earlier files of this engine already added to the bar
     if dest.exists() and (not item["size"] or dest.stat().st_size == item["size"]):
+        job["done_mb"] = base_mb + item["size"] // 2 ** 20
         return
     for attempt in range(6):
         have = part.stat().st_size if part.exists() else 0
@@ -151,7 +153,8 @@ async def download(item: dict[str, Any], dest: Path, job: dict[str, Any]) -> Non
                     with open(part, "ab") as f:
                         async for chunk in r.aiter_bytes(1 << 20):
                             f.write(chunk)
-                            job["done_mb"] += len(chunk) // 2 ** 20 or 0
+                            have += len(chunk)
+                            job["done_mb"] = base_mb + have // 2 ** 20  # counts a resumed part too, never twice
             break
         except (httpx.HTTPError, OSError) as err:
             if attempt == 5:
@@ -168,7 +171,20 @@ async def download(item: dict[str, Any], dest: Path, job: dict[str, Any]) -> Non
             part.unlink(missing_ok=True)
             raise RuntimeError(f"{item['name']} didn't match GitHub's fingerprint, so Burrow threw it away. Press "
                                "Try again to download it fresh.")
-    os.replace(part, dest)
+    _patiently(os.replace, part, dest)
+
+
+def _patiently(fn: Any, *args: Any) -> Any:
+    """Antivirus programs open a new download to scan it, and Windows then refuses to move it for a few seconds."""
+    for attempt in range(10):
+        try:
+            return fn(*args)
+        except PermissionError:
+            if attempt == 9:
+                raise RuntimeError("Windows wouldn't let Burrow move a downloaded file (an antivirus program may be "
+                                   "checking it). Wait a minute and press Try again.") from None
+            time.sleep(1.5)
+    return None
 
 
 def _flatten(root: Path, marker: str) -> None:
@@ -353,24 +369,39 @@ async def bring_from_docker() -> None:
             raise RuntimeError("Copying your models failed: " + (r.stderr or r.stdout).strip()[:300])
         (host.home() / "pending-import.json").write_text(json.dumps({"from": str(stage), "at": time.time()}))
         (host.home() / "restart-needed").write_text("import")
-        job.update(state="done", step="Copied. Burrow restarts to finish.")
+        # The Docker version stays off: two Burrows loading models at once could overfill the graphics card.
+        job.update(state="done", step="Copied. Burrow restarts to finish. The Docker version is left switched off "
+                                      "(its things are still there).")
     except Exception as e:  # noqa: BLE001
         job.update(state="error", step="", error=str(e))
 
 
-def finish_pending_import() -> bool:
-    """Run by the app before Burrow starts: put the copied chats in place, keeping the old folder just in case."""
+def finish_pending_import() -> bool | str:
+    """Run by the app before Burrow starts: put the copied chats in place, keeping the old folder just in case.
+
+    The copy goes next to the data folder first and is only swapped in once it's complete, so a full disk or a
+    problem halfway (the data folder can be on another drive) leaves your current things exactly as they were.
+    Returns a message for Ben if that happened."""
     note = host.home() / "pending-import.json"
     if not note.exists():
         return False
+    data = Path(host.default_dir("BURROW_DATA_DIR", "data", "/data", "data"))
+    ready = data.with_name(data.name + "-importing")
     try:
         stage = Path(json.loads(note.read_text())["from"])
-        data = Path(host.default_dir("BURROW_DATA_DIR", "data", "/data", "data"))
         if stage.exists():
-            if data.exists() and any(data.iterdir()):
-                data.rename(data.with_name(data.name + time.strftime("-before-import-%Y%m%d-%H%M%S")))
             data.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(stage), str(data))
+            shutil.rmtree(ready, ignore_errors=True)
+            shutil.move(str(stage), str(ready))  # a quick rename on the same drive, a full copy to another drive
+            if data.exists() and any(data.iterdir()):
+                _patiently(data.rename, data.with_name(data.name + time.strftime("-before-import-%Y%m%d-%H%M%S")))
+            elif data.exists():
+                data.rmdir()
+            _patiently(ready.rename, data)
+    except Exception as e:  # noqa: BLE001 - Burrow still opens, with your things as they were
+        shutil.rmtree(ready, ignore_errors=True)
+        return ("Burrow couldn't finish bringing your things from Docker, so it kept your current ones. "
+                f"({e}) Check there's enough free space, then try Bring my stuff from Docker again in Settings.")
     finally:
         note.unlink(missing_ok=True)
         (host.home() / "restart-needed").unlink(missing_ok=True)
@@ -430,6 +461,14 @@ async def start_engine(name: str) -> dict[str, Any]:
         raise HTTPException(404, "Unknown engine")
     t = _tasks.get(name)
     if not (t and not t.done()):
+        # A running engine's files are locked by Windows: stop it before its folder is replaced (Try again,
+        # or Settings → Change folders or engines).
+        if name == "chat":
+            from . import llm
+            await llm.manager.unload()
+        else:
+            from . import comfy
+            await comfy.manager.stop()
         _tasks[name] = asyncio.create_task(install_engine(name))
     return status()
 
