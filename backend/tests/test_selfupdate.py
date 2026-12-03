@@ -27,3 +27,13 @@ def test_check_uses_the_published_installer(monkeypatch):
     got = asyncio.run(selfupdate.check())
     assert got["latest"] == "98.0.0" and got["desktop"] is True
     assert [n["version"] for n in got["notes"]] == ["98.0.0"]  # the code is newer than the installer: not offered yet
+
+
+def test_installer_script_ends_a_stuck_burrow_and_logs():
+    from pathlib import PureWindowsPath as P
+
+    from burrow import selfupdate
+    s = selfupdate.installer_script(7, P("C:/u/Setup.exe"), P("C:/b/Burrow.exe"), P("C:/l/desktop-update.log"))
+    assert "Wait-Process -Id 7 -Timeout 60" in s and "Stop-Process -Id 7 -Force" in s
+    assert s.index("Stop-Process") < s.index("Setup.exe") < s.index("Burrow.exe")
+    assert "/CLOSEAPPLICATIONS" in s and "installer.log" in s and "desktop-update.log" in s

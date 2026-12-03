@@ -128,3 +128,15 @@ def test_launcher_remembers_its_port(home, monkeypatch):
     lock = launcher.single_instance()
     assert lock is not None
     lock.close()
+
+
+def test_closing_by_itself_never_hangs_forever(home, monkeypatch):
+    monkeypatch.setenv("BURROW_DESKTOP", "1")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "desktop"))
+    import threading
+
+    import launcher
+    left = threading.Event()
+    monkeypatch.setattr(launcher.os, "_exit", lambda code: left.set())
+    launcher.leave_for_sure("quit", after=0.1)
+    assert left.wait(5)  # a hang while closing can't leave an invisible Burrow behind

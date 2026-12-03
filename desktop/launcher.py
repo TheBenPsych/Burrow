@@ -116,6 +116,25 @@ def message(text: str) -> None:
         print(text)
 
 
+def ask(text: str) -> bool:
+    """A Yes/No box. True for Yes."""
+    if os.name == "nt":
+        import ctypes
+        return ctypes.windll.user32.MessageBoxW(0, text, "Burrow", 0x04 | 0x20) == 6  # MB_YESNO|MB_ICONQUESTION, IDYES
+    print(text)
+    return False
+
+
+def end_other_copies() -> None:
+    """End every other running Burrow.exe (not this one). Its engines end with it (the Windows job). No /T: this copy
+    may have been started by the old one (restart), and must not end itself."""
+    if os.name != "nt" or not getattr(sys, "frozen", False):
+        return
+    name = Path(sys.executable).name
+    subprocess.run(["taskkill", "/F", "/IM", name, "/FI", f"PID ne {os.getpid()}"], capture_output=True,
+                   creationflags=0x08000000, check=False)
+
+
 class Server:
     """Burrow's backend running in a thread of this program."""
 
@@ -199,6 +218,22 @@ class Api:
         return True
 
 
+def leave_for_sure(why: str, after: float = 50) -> None:
+    """Safety net when Burrow closes itself (Update now, Shut down, restart): if closing hangs somewhere, an invisible
+    Burrow would stay behind, block the next start ("already open") and stop the installer replacing it. So after
+    `after` seconds (enough for the engines to stop), leave anyway. The engines end with Burrow (the Windows job)."""
+    def go() -> None:
+        crash_log(f"Closing ({why}) took over {after:.0f} seconds, so Burrow ended itself.")
+        if why == "restart":
+            from burrow import host
+            exe = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, __file__]
+            subprocess.Popen(exe, close_fds=True, **host.outside_job())
+        os._exit(0)
+    t = threading.Timer(after, go)
+    t.daemon = True
+    t.start()
+
+
 def run_window(port: int, server: Server) -> str:
     """Show Burrow until the window closes. Returns "restart" when Burrow asked to restart."""
     import webview
@@ -237,6 +272,7 @@ def run_window(port: int, server: Server) -> str:
                 if f.exists():
                     f.unlink(missing_ok=True)
                     outcome["why"] = why
+                    leave_for_sure(why)
                     window.destroy()
                     return
 
@@ -362,8 +398,16 @@ def _main() -> int:
                 Path(os.environ["BURROW_SELFTEST_OUT"] + ".crash.txt").write_text(traceback.format_exc())
             return 2
     lock = single_instance()
+    if lock is None and ask("Burrow is already open, or an old copy is still closing in the background.\n\n"
+                            "Click Yes to close the old copy and open Burrow fresh. Click No to keep it "
+                            "(look for Burrow in your taskbar)."):
+        end_other_copies()
+        for _ in range(20):  # it can take a moment for Windows to let go
+            lock = single_instance()
+            if lock is not None:
+                break
+            time.sleep(0.5)
     if lock is None:
-        message("Burrow is already open. Look for it in your taskbar.")
         return 0
     host.stop_children_with_app()  # the chat model and picture engine end with Burrow, even after a crash
     for stale in ("quit-now", "restart-now"):  # left over if Burrow was ended halfway: must not close the new window
