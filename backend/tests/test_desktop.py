@@ -150,7 +150,7 @@ def test_pending_import_is_swapped_in(home, tmp_path, monkeypatch):
     (stage / "burrow.db").write_text("from docker")
     (home / "pending-import.json").write_text(json.dumps({"from": str(stage)}))
     (home / "restart-needed").write_text("import")
-    assert desktop.finish_pending_import()
+    assert desktop.finish_pending_import() is True
     assert (data / "burrow.db").read_text() == "from docker"
     assert any(p.name.startswith("data-before-import-") for p in tmp_path.iterdir())
     assert not (home / "pending-import.json").exists() and not desktop.finish_pending_import()

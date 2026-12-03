@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.33.4"
+VERSION = "0.33.5"
 
 
 def _path(name: str, default: str) -> Path:
@@ -67,7 +67,9 @@ STATIC_DIR = Path(os.environ.get("BURROW_STATIC_DIR", Path(__file__).parent / "s
 
 LLAMA_SERVER_BIN = os.environ.get("LLAMA_SERVER_BIN", str(ENGINES_DIR / "llama" / host.exe("llama-server"))
                                   if _NATIVE else "/app/llama-server")
-LLAMA_PORT = int(os.environ.get("BURROW_LLAMA_PORT", "8081"))
+# Desktop app: the next free port when another program (another ComfyUI, a Windows-reserved range) already has it.
+# Otherwise Burrow could talk to that program instead of its own engine.
+LLAMA_PORT = int(os.environ.get("BURROW_LLAMA_PORT") or (host.free_port(8081) if host.DESKTOP else 8081))
 
 # The image engine (ComfyUI) is started by Burrow only when you make a picture.
 # Desktop app: ComfyUI's own Windows "portable" package (its Python is in python_embeded), see desktop.py.
@@ -75,7 +77,7 @@ COMFY_DIR = Path(os.environ.get("BURROW_COMFY_DIR", str(ENGINES_DIR / "comfy-por
                                 else "/opt/comfyui"))
 COMFY_PYTHON = os.environ.get("BURROW_COMFY_PYTHON", str(ENGINES_DIR / "comfy-portable" / "python_embeded" / host.exe("python"))
                               if _NATIVE else "/opt/comfy-venv/bin/python")
-COMFY_PORT = int(os.environ.get("BURROW_COMFY_PORT", "8188"))
+COMFY_PORT = int(os.environ.get("BURROW_COMFY_PORT") or (host.free_port(8188) if host.DESKTOP else 8188))
 # Tests point this at a fake ComfyUI script; normally it is ComfyUI's main.py.
 COMFY_MAIN = os.environ.get("BURROW_COMFY_MAIN", str(COMFY_DIR / "main.py"))
 
