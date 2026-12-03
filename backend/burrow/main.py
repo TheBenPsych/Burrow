@@ -233,6 +233,7 @@ class SettingsIn(BaseModel):
     pictures: bool | None = None
     face_fix: bool | None = None
     look_check: bool | None = None
+    auto_picture_model: bool | None = None
     story_keeper: bool | None = None
     split_people: bool | None = None
     people_two_pass: bool | None = None
@@ -290,6 +291,7 @@ def _settings() -> dict[str, Any]:
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
         "look_check": bool(db.get_setting("look_check", True)),
+        "auto_picture_model": bool(db.get_setting("auto_picture_model", True)),
         "story_keeper": bool(db.get_setting("story_keeper", True)),
         "split_people": bool(db.get_setting("split_people", True)),
         "people_two_pass": bool(db.get_setting("people_two_pass", True)),
@@ -379,6 +381,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("look_check", s.look_check)
         if s.look_check:
             tagger.fetch_in_background()
+    if s.auto_picture_model is not None:
+        db.set_setting("auto_picture_model", s.auto_picture_model)
     if s.story_keeper is not None:
         db.set_setting("story_keeper", s.story_keeper)
     if s.split_people is not None:

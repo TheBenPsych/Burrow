@@ -338,6 +338,12 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
                 Until then it uses a simpler built-in one that misses some faces.</>}
               {s.face_fix && s.face_finder.error && <> <strong>{s.face_finder.error}</strong></>}</p>
             <label className="toggle">
+              <input type="checkbox" checked={s.auto_picture_model} onChange={(e) => save({ auto_picture_model: e.target.checked })} />
+              Pick the picture model by itself (recommended)</label>
+            <p className="hint">With an anime model and a real-looking model installed (Recommended setups → Picture suite),
+              anime, manga and comic pictures use the anime one, and photos and real-looking scenes the other. A chat's own
+              picture model pick, and characters with a locked look, always win.</p>
+            <label className="toggle">
               <input type="checkbox" checked={s.look_check} onChange={(e) => save({ look_check: e.target.checked })} />
               Check that people look right (recommended)</label>
             <p className="hint">After a picture of one person with a saved look is drawn, Burrow checks their hair and eye

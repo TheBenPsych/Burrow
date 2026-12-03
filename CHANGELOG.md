@@ -18,6 +18,10 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 - Automatic look check: after a picture of one person with a saved look is drawn, Burrow checks their hair and eye
   colours on the processor. The best match comes first, and if none match it draws once more by itself. Switch it
   off in Settings → Pictures in chat.
+- Picture suite: a new choice in Recommended setups installs an anime model and a real-looking model together.
+  Chat pictures then use the right one by themselves: anime, manga and comic pictures go to the anime model, photos
+  and real-looking scenes to the other. A chat's own picture model pick and characters with a locked look always
+  win. Switch it off in Settings → Pictures in chat.
 - Settings → Pictures in chat also has a switch for the story keeper.
 
 ## [0.34.0] – 2026-12-03 · Story keeper and e-books

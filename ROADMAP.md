@@ -26,6 +26,7 @@ Ben picked all seven on 2026-12-03 from a look at what's new in local AI (Decemb
 | 5 | Longer story video clips (joined clips, MP4, smoother motion) | Planned |
 | 6 | Comic page maker | Planned |
 | 7 | E-book export (EPUB with pictures) | Done (v0.34.0) |
+| 8 | Picture suite: anime + real-looking model, picked by the words (Ben's addition) | Done (v0.35.0) |
 
 v0.34.0 notes: `keeper.py` stores the sheet in the chat's settings (`keeper`: on, people [name, wearing, condition,
 feelings], events, upto). `after_reply` runs after every saved reply in a story chat; every 2 new AI replies it asks
@@ -41,6 +42,9 @@ uses EmptyLatentImage. Characters' portraits become references. Files are kept o
 character without a trained look drawn from their portrait. Look check: `images._look_check` (one person,
 `look_keys` = hair and eye colours, WD tagger on the whole picture, `LOOK_OK` all seen, one extra drawing with a new
 seed when none pass; setting `look_check`). Chat pictures pass AI-made people's looks as `check_look`.
+Picture suite: `pictures.auto_pick` (setting `auto_picture_model`) after the chat's own pick and locked looks;
+`model_kind` sorts models by family / name; `ANIME_WORDS` / `REAL_WORDS` on the picture's words; both or neither = no
+change. recommendations.json revision 2 adds the `pictures` project (anime + realistic pick per tier).
 `ebook.py` builds EPUB 3 (with an NCX for older readers) from `main._export_chapters`; pictures become JPEG ≤1600 px.
 
 ## Desktop app, no Docker (from v0.32.0)
