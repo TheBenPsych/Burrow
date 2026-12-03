@@ -25,6 +25,8 @@ import { ComparePage } from "./pages/Compare";
 import { recApi } from "./recommend";
 import { HelpPage, TutorialModal, seen } from "./tutorials";
 import { LockScreen } from "./components/LockScreen";
+import { DesktopSetup } from "./components/DesktopSetup";
+import { DesktopStatus, desktopApi } from "./api";
 
 function parseHash(): { page: string; id: string | null } {
   const [, page = "chat", id = null] = window.location.hash.replace(/^#/, "").split("/");
@@ -71,6 +73,8 @@ export function App() {
   const [updateFail, setUpdateFail] = useState("");
   const [tour, setTour] = useState(() => !seen("welcome"));
   const [locked, setLocked] = useState(false);
+  const [desk, setDesk] = useState<DesktopStatus | null>(null);  // v0.33.0: the desktop app's first start
+  useEffect(() => { desktopApi.status().then(setDesk).catch(() => {}); }, []);
   const [pinSet, setPinSet] = useState(false);
   useEffect(() => {
     const check = () => api.lockStatus().then((l) => {
@@ -192,6 +196,7 @@ export function App() {
   }
 
   if (locked) return <LockScreen onUnlocked={() => window.location.reload()} />;
+  if (desk?.desktop && !desk.setup_done) return <DesktopSetup status={desk} onDone={() => setDesk({ ...desk, setup_done: true })} />;
   return (
     <div className={"app" + (collapsed ? " collapsed" : "")}>
       {!collapsed && <div className="side-scrim" onClick={toggleSide} />}

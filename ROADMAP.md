@@ -22,7 +22,7 @@ an option, off by default.
 | Version | What | Status |
 |---|---|---|
 | v0.32.0 | Ready for Windows: one place for Linux/Windows differences (host.py), Windows tests on every change, folder choices | Done |
-| v0.33.0 | Desktop app preview: installer, first-start setup (folders, engines), bring your stuff from Docker | Next |
+| v0.33.0 | Desktop app preview: installer, first-start setup (folders, engines), bring your stuff from Docker | Done |
 | v0.34.0 | Fully Docker-free: Windows locked sandbox, private web search, updates and training on Windows | Planned |
 | v0.35.0 | Ben's picked extras: game mode, whole-PC graphics check, quick chat key, notifications, taskbar progress, screenshot to chat, model folders on any drive (also other apps' models), pictures and files saved to your folders, Minecraft mods on the real PC, start with Windows (off by default), instant first reply in long chats | Planned |
 

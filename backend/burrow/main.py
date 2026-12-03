@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import startup
+from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
@@ -86,6 +86,7 @@ app.include_router(meaning.router)
 app.include_router(docmake.router)
 app.include_router(miniapp.router)
 app.include_router(importer.router)
+app.include_router(desktop.router)
 app.include_router(startup.router)
 app.include_router(prompts.router)
 app.include_router(quickopen.router)
@@ -2603,6 +2604,10 @@ async def update_check(auto: bool = False) -> dict[str, Any]:
 @app.post("/api/update")
 async def update_apply(force: bool = False) -> dict[str, Any]:
     busy.check(force, what="update")
+    if host.DESKTOP:  # v0.33.0: the desktop app updates with a new installer for now (automatic updates come in v0.34)
+        raise HTTPException(409, "In the desktop app, install the new version with its installer: open "
+                                 "github.com/TheBenPsych/Burrow/releases, download the newest Burrow-Setup.exe and run "
+                                 "it. Your chats and models are kept.")
     try:
         return await updater.apply()
     except RuntimeError as e:
@@ -2619,6 +2624,10 @@ async def shutdown(force: bool = False) -> dict[str, bool]:
     busy.check(force, what="shut down")
     await comfy.manager.stop()
     await llm.manager.unload()
+    if host.DESKTOP:  # the desktop app closes its window, which stops everything
+        host.home().mkdir(parents=True, exist_ok=True)
+        (host.home() / "quit-now").write_text("1")
+        return {"ok": True}
     asyncio.create_task(updater.shutdown())
     return {"ok": True}
 

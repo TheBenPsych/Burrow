@@ -103,6 +103,25 @@ Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 
 
 ---
 
+## Try the desktop app (preview, no Docker)
+
+Since v0.33.0 Burrow also comes as a normal Windows app. It runs only while its window is open, and closing the
+window frees your graphics card and RAM. The Docker version below keeps working, so you can try both.
+
+1. Open https://github.com/TheBenPsych/Burrow/releases/latest/download/Burrow-Setup.exe in your browser. It
+   downloads **Burrow-Setup.exe**.
+2. Open your **Downloads** folder and double-click **Burrow-Setup.exe**. If Windows says "Windows protected your PC",
+   click **More info**, then **Run anyway** (the installer isn't signed yet).
+3. Click **Next** until it says **Finish**, leaving **Open Burrow now** ticked.
+4. Burrow asks where your things should live. The suggestions are fine; click **Change** to pick another drive.
+   Click **Next: get the engines**.
+5. Wait while it downloads the chat and picture engines (about 3 GB, once).
+6. If the Docker version is on your PC, click **Bring my stuff from Docker** to copy your chats, characters,
+   pictures, trained looks and models. It can take a while for big models. Then click **Restart Burrow and finish**.
+
+Open it later from the Start menu (type **Burrow**). To uninstall: Windows Settings → Apps → Burrow → Uninstall
+(your chats and models in `%LOCALAPPDATA%\Burrow` are kept).
+
 ## Install (first time, about 20 minutes)
 
 ### Step 1: Check you have the basics
