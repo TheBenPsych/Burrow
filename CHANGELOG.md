@@ -3,6 +3,14 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.33.6] – 2026-12-03 · Pages stay quick while models download
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Performance fixes
+- Pages open straight away while a model downloads. Saving the download no longer holds up the rest of Burrow,
+  which made the Models page slow to open in the desktop app.
+
 ## [0.33.4] – 2026-12-03 · Desktop app: picture engine setup fixed
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
