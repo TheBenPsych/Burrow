@@ -8,6 +8,18 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 7 (2026-12-04)
+
+Deeper features and UI, no games or story. Picked on the Burrow idea picker cards.
+- **Yes:** 1 every tool works inside the chat (step cards), 2 edit the plan before it starts, 3 rewind to here, 4 @ to
+  bring anything in, 5 smart paste, 6 trip planner, 7 shopping helper, 8 job application kit, 9 email helper (never
+  sends by itself), 10 read with me (PDF beside the chat), 11 picture into layers, 12 explain any setting, 13 chat
+  outline, 15 theme maker, 16 mini job window, 19 highlight to act
+- **No:** 14 tabs, 17 project pinboard, 18 Ctrl + K does things, 20 people page
+- Ben's note on 2: "This is massive for saving usage."
+
+---
+
 ## Idea batches, batch 6 (2026-12-04)
 
 New areas. Picked on the Burrow idea picker cards. Voice mode was left out (already No twice).
