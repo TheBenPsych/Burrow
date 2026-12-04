@@ -3,6 +3,14 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.54.1] – 2026-12-04 · Installer always asks who it's for
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- Running Burrow-Setup.exe by hand on a PC that already had Burrow skipped the "Install for all users / for me only"
+  question and kept "for me only". It now always asks. Updates from the app keep the way Burrow is installed.
+
 ## [0.54.0] – 2026-12-04 · One Burrow for every Windows account
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

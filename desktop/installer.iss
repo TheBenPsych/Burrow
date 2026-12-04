@@ -21,7 +21,8 @@ DefaultGroupName=Burrow
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=commandline dialog
-UsePreviousPrivileges=yes
+; v0.54.1: always ask when run by hand (it used to reuse "for me only" silently). Updates pass /ALLUSERS or /CURRENTUSER.
+UsePreviousPrivileges=no
 OutputDir=..\dist
 OutputBaseFilename=Burrow-Setup
 SetupIconFile=burrow.ico
