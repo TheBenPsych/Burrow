@@ -3,7 +3,7 @@ import { ImportHistoryCard } from "../components/ImportHistory";
 import { DesktopCard } from "../components/DesktopCard";
 import { AutoTimeline, SafeUpdatesCard, SelfCareCard } from "../components/AutoCards";
 import { AutopilotCard } from "../components/Autopilot";
-import { AssistantCard, StoryPilotCard } from "../components/WorkCards";
+import { AssistantCard, FeelCard, StoryPilotCard } from "../components/WorkCards";
 
 import { AppWindowCard } from "../components/AppWindow";
 
@@ -396,6 +396,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item k="memory"><AutopilotCard /></Item>
           <Item k="memory"><AssistantCard /></Item>
           <Item k="memory"><StoryPilotCard /></Item>
+          <Item k="memory"><FeelCard /></Item>
           <Item k="memory">
           <div className="card">
             <h2>Graphics card sharing</h2>

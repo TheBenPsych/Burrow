@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.49.0] – 2026-12-04 · Better at what it already does
+## [0.50.0] – 2026-12-04 · Better at what it already does
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -46,6 +46,28 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 
 ### Performance fixes
 - Testing in Minecraft gives the graphics card memory back first, so the game and Burrow never fight over it.
+
+### Bug fixes
+- None in this version.
+
+## [0.49.0] – 2026-12-04 · Feels like Claude
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Next-step buttons**: two or three suggested next messages under a reply, written by the small helper model.
+- **Artifacts change in place**: for a small change to a big page, the AI writes only the change and Burrow updates
+  the page, so it's much faster.
+- **Chats file themselves**: a new chat that clearly belongs to one of your projects is moved into it (with Undo).
+- **Written ahead**: in a story, the next part is written while you read, so Keep writing shows it at once.
+- **Windows pop-ups**: when a long job finishes and you're in another window (only while Burrow is open).
+- **Any language**: replies in your language, and the app's own words translated by the helper model.
+
+### Changes
+- Settings has a "Feels like Claude" card with a switch for each of these and the language.
+
+### Performance fixes
+- A story draft written ahead stops at once when you do anything else, so it never makes you wait.
 
 ### Bug fixes
 - None in this version.

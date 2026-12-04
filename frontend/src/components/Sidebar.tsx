@@ -31,7 +31,7 @@ export type SidebarProps = {
 export function Sidebar(p: SidebarProps) {
   const { route, go, collapsed, convs, projects } = p;
   const [more, setMore] = useState(() => { try { return localStorage.getItem(MORE_KEY) === "open"; } catch { return false; } });
-  // v0.49: pages under More can be pinned to the top list (kept in this browser)
+  // v0.50: pages under More can be pinned to the top list (kept in this browser)
   const [pins, setPins] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(PINS_KEY) || "[]"); } catch { return []; } });
   const flipPin = (key: string) => setPins((x) => {
     const next = x.includes(key) ? x.filter((k) => k !== key) : [...x, key];

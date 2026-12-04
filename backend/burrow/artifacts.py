@@ -92,7 +92,10 @@ def setting_on(conv: dict[str, Any] | None = None) -> bool:
 
 
 def prompt_for(conv: dict[str, Any]) -> str:
-    return PROMPT if setting_on(conv) else ""
+    if not setting_on(conv):
+        return ""
+    from . import feel  # late import: feel uses this module
+    return PROMPT + feel.edit_prompt(conv)
 
 
 def _attrs(raw: str) -> dict[str, str]:

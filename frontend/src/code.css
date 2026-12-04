@@ -104,10 +104,10 @@
 .code-plan-bar i { display: block; height: 100%; background: var(--accent); }
 .code-plan-step .spinner { width: 12px; height: 12px; border-width: 2px; flex: none; }
 
-/* v0.49 pick up a stopped job */
+/* v0.50 pick up a stopped job */
 .code-resume { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; margin: 8px 0; border: 1px dashed var(--accent); border-radius: 10px; }
 
-/* v0.49 Test in Minecraft */
+/* v0.50 Test in Minecraft */
 .mctest { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; background: var(--panel-2); }
 .mctest-crash { margin: 8px 0; padding: 8px 10px; border-radius: 10px; border-left: 3px solid var(--danger, #e5484d); background: var(--panel); }
 .mctest-crash ul { margin: 6px 0 0 18px; }

@@ -1,4 +1,4 @@
-"""Test the mod in Minecraft (v0.49, desktop app): start the real game with the mod, read its log, and when it
+"""Test the mod in Minecraft (v0.50, desktop app): start the real game with the mod, read its log, and when it
 crashes let the coding helper fix it.
 
 It runs the mod project's own Gradle "runClient" (the way mod makers test their mods), so Minecraft opens on your PC

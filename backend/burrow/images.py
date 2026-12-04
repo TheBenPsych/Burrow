@@ -285,6 +285,11 @@ class ImageJobs:
     # ---------- queue ----------
 
     def start(self, p: dict[str, Any]) -> dict[str, Any]:
+        try:  # v0.49.0: a story draft written ahead gives the graphics card back at once
+            from . import ahead
+            ahead.cancel_all()
+        except Exception:  # noqa: BLE001
+            pass
         try:  # v0.47.0: your picture taste (only once you said yes to it in the Inbox)
             from . import storypilot
             p = storypilot.apply_taste(p)
@@ -388,7 +393,7 @@ class ImageJobs:
             job["status"] = "Waiting for the picture change to finish…"
             await asyncio.sleep(0.5)
             waited += 0.5
-        from . import gpu  # v0.49: cool-down mode
+        from . import gpu  # v0.50: cool-down mode
         await gpu.cool_down(lambda m: job.update(status=m), lambda: job["id"] in self._cancel)
         job.update(state="preparing", status="Checking your graphics card…")
         plan = self.plan(p)  # again: files may have changed while it waited

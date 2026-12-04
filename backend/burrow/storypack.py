@@ -1,4 +1,4 @@
-"""Share a whole story in one file (v0.49): a .burrowstory holds a project (or one chat) with everything in it.
+"""Share a whole story in one file (v0.50): a .burrowstory holds a project (or one chat) with everything in it.
 
 Inside (a ZIP): every chat with its messages, the project's notes and lore, the pictures drawn in the story (as
 pictures in the right place), and each character in it as a character pack (.burrowchar, with their look, outfits,

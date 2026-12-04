@@ -1,4 +1,4 @@
-"""v0.48: test everything, cool-down mode, and picking up a stopped coding job."""
+"""v0.50: test everything, cool-down mode, and picking up a stopped coding job."""
 import asyncio
 import time
 

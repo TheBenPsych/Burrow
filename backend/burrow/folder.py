@@ -51,7 +51,7 @@ def _tx():  # type: ignore[no-untyped-def]
         with db.tx() as conn:
             conn.executescript(SCHEMA)
         _ready = True
-        try:  # v0.49: when each file last changed, for a linked folder that stays up to date
+        try:  # v0.50: when each file last changed, for a linked folder that stays up to date
             with db.tx() as conn:
                 conn.execute("ALTER TABLE folder_files ADD COLUMN mtime REAL NOT NULL DEFAULT 0")
         except Exception:  # noqa: BLE001 - already there
@@ -236,7 +236,7 @@ def clear(pid: str) -> dict[str, bool]:
     return {"ok": True}
 
 
-# ---------------- v0.49: a linked folder that stays up to date ----------------
+# ---------------- v0.50: a linked folder that stays up to date ----------------
 
 SYNC_EVERY = 30.0  # seconds between looks at a linked folder (it's only checked when it's used)
 _last_sync: dict[str, float] = {}

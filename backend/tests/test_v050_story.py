@@ -1,4 +1,4 @@
-"""v0.48: a linked folder that stays up to date with sources that open at the right spot, audiobooks with chapters,
+"""v0.50: a linked folder that stays up to date with sources that open at the right spot, audiobooks with chapters,
 a saved listening spot and a voice per person, and a whole story shared as one file."""
 import io
 import os

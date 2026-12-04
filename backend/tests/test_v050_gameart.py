@@ -1,4 +1,4 @@
-"""v0.48: matching texture sets, any picture to a texture, hand edits, animated textures, and testing in Minecraft."""
+"""v0.50: matching texture sets, any picture to a texture, hand edits, animated textures, and testing in Minecraft."""
 import base64
 import io
 import json

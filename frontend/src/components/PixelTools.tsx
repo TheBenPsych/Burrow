@@ -3,7 +3,7 @@ import { req } from "../api";
 import { ErrorNote } from "./CopyForClaude";
 import { toast } from "./Toast";
 
-// v0.49 Game art tools: a tiny pixel editor, a spinning 3D preview, and a player for animated textures.
+// v0.50 Game art tools: a tiny pixel editor, a spinning 3D preview, and a player for animated textures.
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });

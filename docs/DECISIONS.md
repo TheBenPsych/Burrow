@@ -27,7 +27,7 @@ Sent after v0.45.0. Ben said yes to every one and "Build".
 14. Cool-down mode when the card runs hot — **Yes**
 15. Pick up a stopped coding job from its checklist — **Yes**
 
-Shipped: all 15 in v0.49.0. Test in Minecraft runs on the desktop app only (it opens the game on Ben's screen).
+Shipped: all 15 in v0.50.0. Test in Minecraft runs on the desktop app only (it opens the game on Ben's screen).
 
 ---
 
@@ -50,7 +50,7 @@ said "build all now".
 - **No:** 1 second opinion, 4 "while you were away" note, 21 home dashboard
 - **Dropped:** 18 Windows/Docker memory check. Ben: "we are not using Docker anymore" (Burrow is a Windows app now).
 - **Built so far:** 3, 16, 19, 20 in v0.43.0; 2, 5, 6, 7 (and list 1's group A) in v0.46.0; 8 to 15 (and list 1's
-  story group) in v0.47.0.
+  story group) in v0.47.0; 17 and 22 (and list 1's "feels like Claude" group) in v0.49.0.
 
 The list as sent:
 

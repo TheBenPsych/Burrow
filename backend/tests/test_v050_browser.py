@@ -1,4 +1,4 @@
-"""v0.48: the browser in a chat, the browser that sees the page, and saving what it found to a project."""
+"""v0.50: the browser in a chat, the browser that sees the page, and saving what it found to a project."""
 import asyncio
 import time
 

@@ -1,4 +1,4 @@
-"""More game art (v0.49): matching texture sets, any picture to a texture, hand edits, and animated textures.
+"""More game art (v0.50): matching texture sets, any picture to a texture, hand edits, and animated textures.
 
 Texture sets: one click draws the whole family of a new material (ore, raw, ingot or gem, block, nugget, tools) with
 one seed and the same colour words, then Burrow gives every texture the same small palette, so they look like one

@@ -320,7 +320,7 @@ def finish(aid: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     pr = art["params"]
     try:
-        if art["kind"] == "set":  # v0.49 matching texture sets
+        if art["kind"] == "set":  # v0.50 matching texture sets
             from . import gameart_more
             _update(aid, state="done", files=gameart_more.finish_set(art, jobs), error="")
         elif art["kind"] == "texture":
@@ -503,7 +503,7 @@ def to_project(aid: str, body: ToProjectIn, kind: str = "") -> dict[str, Any]:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(_folder(aid) / body.pick, dest)
     anim_meta = _folder(aid) / f"{body.pick[:-4]}.json"
-    if body.pick.startswith("anim") and anim_meta.exists():  # v0.49: Minecraft reads <name>.png.mcmeta
+    if body.pick.startswith("anim") and anim_meta.exists():  # v0.50: Minecraft reads <name>.png.mcmeta
         shutil.copyfile(anim_meta, dest.parent / f"{dest.name}.mcmeta")
     if art["kind"] == "sprites" and (_folder(aid) / "sheet.json").exists():
         shutil.copyfile(_folder(aid) / "sheet.json", dest.with_suffix(".json"))
