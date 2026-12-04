@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import crashlog, gameart
+from . import crashlog, folder, gameart, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -132,6 +132,8 @@ app.include_router(figure.router)
 app.include_router(story_clips.router)
 app.include_router(crashlog.router)
 app.include_router(gameart.router)
+app.include_router(sharepack.router)
+app.include_router(folder.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -176,6 +178,12 @@ def _404(what: str = "Not found") -> HTTPException:
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"ok": True, "app": config.APP_NAME, "version": config.VERSION}
+
+
+@app.get("/api/gpu/watch")
+async def gpu_watch() -> dict[str, Any]:
+    """v0.45.0 graphics card watcher: heat, power, memory and how busy it is, now and over the last minutes."""
+    return await asyncio.to_thread(gpu.watch)
 
 
 @app.get("/api/system")
@@ -551,6 +559,7 @@ def patch_project(pid: str, p: ProjectIn) -> dict[str, Any]:
 @app.delete("/api/projects/{pid}")
 def delete_project(pid: str, delete_chats: bool = False) -> dict[str, bool]:
     db.delete_project(pid, delete_chats)
+    folder.clear(pid)  # v0.45.0: the folder's text goes with the project
     return {"ok": True}
 
 
@@ -1653,6 +1662,20 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         yield step(sid, text_, state)
                     else:
                         system = (system + "\n\n" if system else "") + text_
+            if ask_text and not cont_msg and folder.has_files(conv.get("project_id")):  # v0.45.0 ask your folder
+                yield step("folder", "Looking through your folder")
+                try:
+                    hits = await asyncio.wait_for(asyncio.to_thread(
+                        folder.search, conv["project_id"], ask_text, int(ctx * folder.SHARE)), 20)
+                except Exception as e:  # noqa: BLE001
+                    hits = []
+                    yield step("folder", f"Couldn't search the folder ({str(e)[:100] or 'it took too long'})", "error")
+                else:
+                    names = list(dict.fromkeys(h["path"].rsplit("/", 1)[-1] for h in hits))
+                    yield step("folder", ("Found it in: " + ", ".join(names[:4]) + (f" and {len(names) - 4} more" if len(names) > 4 else ""))
+                               if hits else "Nothing about that in your folder", "done")
+                if hits:
+                    system = (system + "\n\n" if system else "") + folder.block(hits)
             if ask_text and not cont_msg and meaning.recall_on(conv) and meaning.wants_recall(ask_text):
                 yield step("recall", "Looking through your past chats")  # v0.28.0
                 try:

@@ -533,3 +533,11 @@ img.pix { image-rendering: pixelated; }
 .pix-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; border: 2px solid var(--line);
   background: repeating-conic-gradient(var(--panel-2) 0% 25%, transparent 0% 50%) 50% / 12px 12px; cursor: pointer; }
 .pix-pick.on { border-color: var(--accent); }
+
+/* v0.45.0 graphics card watcher */
+.gw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.gw-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.gw-tile strong { font-size: 22px; }
+.gw-graph { width: 100%; height: 90px; display: block; border: 1px solid var(--line); border-radius: 10px; }
+.gw-line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.gw-hot { stroke: #d0607a; stroke-dasharray: 6 5; stroke-width: 1; vector-effect: non-scaling-stroke; }

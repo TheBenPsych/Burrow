@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.43.0] – 2026-12-04 · Game art: Minecraft textures, sprite sheets and a crash log fixer
+## [0.45.0] – 2026-12-04 · Game art, ask your folder, listen to anything, share packs and a graphics card watcher
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
 
@@ -19,6 +19,19 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
     is most likely to blame and well-known fixes, then let the AI explain it step by step.
 - **Crash logs in any chat**: paste or attach a crash log and Burrow reads it first (missing mods, the wrong Java,
   out of memory, mods for another Minecraft version...), so the AI names the right cause and gives numbered steps.
+- **Ask your folder**: a project can now hold a whole folder of your files (documents, PDFs, notes, code,
+  spreadsheets). Pick it on the project page under **Your folder**, and the AI answers from those files in the
+  project's chats, saying which file each answer came from. Only the matching parts are used, so big folders are fine.
+- **Listen to anything**: More → Music & sounds → **Listen to anything** turns a PDF, Word file, e-book, web page or
+  pasted text into an MP3 to listen to anywhere (with the expressive voice if you like).
+- **Character share packs**: a character's **Share pack** button saves everything that makes them themselves in one
+  .burrowchar file: personality, look, locked look, portrait, outfits, trained look and look LoRAs, and voice.
+  Characters → **Import** adds them on another PC, looking and sounding the same.
+- **Graphics card watcher**: **Watch the card** (in the memory panel at the bottom left) shows the card's heat,
+  power, memory and how busy it is, live, with graphs of the last minutes. Burrow also warns you when it runs hot.
+
+### Changes
+- Characters → **Import** now takes share packs as well as character cards.
 
 ### Bug fixes
 - The text boxes on the Music & sounds page now look like the rest of Burrow.

@@ -2,7 +2,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { ShortcutsDialog } from "./components/Shortcuts";
-import { Toasts, isHidden, onHiddenChange, setOpenChat } from "./components/Toast";
+import { Toasts, isHidden, onHiddenChange, setOpenChat, toast } from "./components/Toast";
 import { ChatsPage } from "./pages/Chats";
 import { ArtifactsPage } from "./pages/Artifacts";
 import { SwapBanner } from "./components/SwapBanner";
@@ -129,6 +129,14 @@ export function App() {
   // Tell Burrow this computer's time zone (Docker's clock is UTC), so night-time updates happen at night.
   useEffect(() => { api.setClock(-new Date().getTimezoneOffset()).catch(() => {}); }, []);
   const [whatsNew, closeWhatsNew] = useWhatsNew(sys?.version);
+  // v0.45.0: say so (at most every 10 minutes) when the graphics card runs hot
+  const hotSaid = useRef(0);
+  useEffect(() => {
+    if (sys?.gpu.hot && Date.now() - hotSaid.current > 600_000) {
+      hotSaid.current = Date.now();
+      toast(`Your graphics card is running hot (${sys.gpu.temp_c}°C). It slows itself down to cool off. Check the fans and airflow.`, { ms: 12000 });
+    }
+  }, [sys?.gpu.hot, sys?.gpu.temp_c]);
   useEffect(() => {
     refreshSys();
     // A tab nobody is looking at doesn't need live numbers; catch up the moment it's shown again.

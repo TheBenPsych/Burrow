@@ -2,6 +2,7 @@ import type { ChatPicture, ChatPictures } from "./pictures";
 export type Gpu = {
   available: boolean; reason?: string; name?: string;
   total_mb?: number; used_mb?: number; free_mb?: number; util_pct?: number; temp_c?: number;
+  power_w?: number; hot?: boolean;
 };
 export type LlmStatus = {
   state: "idle" | "loading" | "ready" | "error"; model_id: string | null; model_name: string | null;

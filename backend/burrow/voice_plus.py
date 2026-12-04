@@ -318,9 +318,17 @@ def book_on_gpu() -> bool:
     return any(b["state"] == "working" and b.get("feeling") for b in books.values())
 
 
+docs: dict[str, tuple[str, str]] = {}  # v0.45.0 listen to anything: {id: (title, text)} for this session
+
+
 def _story_text(kind: str, oid: str) -> tuple[str, str, str | None]:
     """(title, story text, the chat's character) for a chat or a whole project, without picture tags."""
     from . import main as m
+    if kind == "text":
+        if oid not in docs:
+            raise HTTPException(404, "That text is gone. Add it again.")
+        title, text = docs[oid]
+        return title, text, None
     if kind == "conversations":
         conv = db.get_conversation(oid)
         if not conv:
@@ -417,7 +425,7 @@ async def _make_book(bid: str, kind: str, oid: str, feeling: bool) -> None:
 
 
 class BookIn(BaseModel):
-    kind: str = Field(..., pattern="^(conversations|projects)$")
+    kind: str = Field(..., pattern="^(conversations|projects|text)$")
     id: str
     feeling: bool = False
 
@@ -436,6 +444,66 @@ async def start_book(body: BookIn) -> dict[str, Any]:
                   "feeling": body.feeling, "created_at": time.time(), "file": ""}
     config.background(_make_book(bid, body.kind, body.id, body.feeling))
     return books[bid]
+
+
+def clean_for_listening(text: str) -> str:
+    """Text from a page or a document, tidied for reading aloud: no lone page numbers, no hyphen line breaks,
+    no link addresses or Markdown marks, paragraphs kept."""
+    t = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    t = re.sub(r"(\w)-\n(\w)", r"\1\2", t)  # hy-\nphen
+    t = re.sub(r"^\s*(page\s*)?\d{1,4}\s*(of\s*\d{1,4})?\s*$", "", t, flags=re.I | re.M)  # page numbers
+    t = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", t)  # [text](link) -> text
+    t = re.sub(r"https?://\S+", "", t)
+    t = re.sub(r"^#{1,6}\s*|^\s*[-*•]\s+|\*\*|__|`", "", t, flags=re.M)
+    t = re.sub(r"^## (Sheet|Slide):.*$", "", t, flags=re.M)
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"(?<![.!?:\n])\n(?!\n)", " ", t)  # lines broken mid-sentence (PDFs) join up
+    return re.sub(r"\n{3,}", "\n\n", t).strip()
+
+
+class ListenIn(BaseModel):
+    title: str = Field("", max_length=200)
+    text: str = Field("", max_length=3_000_000)
+    url: str = Field("", max_length=2000)
+    file_name: str = Field("", max_length=300)
+    file_b64: str = Field("", max_length=70_000_000)  # up to about 50 MB
+    feeling: bool = False
+
+
+@router.post("/api/audiobooks/listen")
+async def listen(body: ListenIn) -> dict[str, Any]:
+    """v0.45.0 listen to anything: an article, a web page or a document (PDF, Word, EPUB, text) as an MP3."""
+    import base64
+    from . import attachments, modes, websearch
+    title, text = body.title.strip(), body.text
+    if body.url.strip():
+        if not modes.online_allowed():
+            raise HTTPException(409, "Going online is off in Settings → Privacy, so Burrow can't open web pages.")
+        try:
+            page = await websearch.read(body.url.strip(), limit=400_000)
+        except websearch.WebError as e:
+            raise HTTPException(400, f"Couldn't open that page: {e}") from e
+        title, text = title or page.get("title") or "Web page", page.get("text") or ""
+    elif body.file_b64:
+        try:
+            raw = base64.b64decode(body.file_b64, validate=False)
+            text, _ = await asyncio.to_thread(attachments.extract_text, body.file_name or "file.txt", raw)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(400, f"Couldn't read that file: {str(e)[:200]}") from e
+        title = title or re.sub(r"\.[A-Za-z0-9]{1,5}$", "", body.file_name or "Document")
+    text = clean_for_listening(text)
+    if len(text) < 20:
+        raise HTTPException(400, "There's no text to read in that. (Scanned PDFs are pictures of pages, which Burrow "
+                                 "can't read yet.)")
+    did = uuid.uuid4().hex[:16]
+    docs[did] = (title or "Reading", text)
+    book = await start_book(BookIn(kind="text", id=did, feeling=body.feeling))
+    return {**book, "chars": len(text), "minutes_guess": round(len(text) / 900, 1)}
+
+
+@router.get("/api/audiobooks")
+def list_books() -> list[dict[str, Any]]:
+    return sorted(books.values(), key=lambda b: -b["created_at"])
 
 
 @router.get("/api/audiobooks/{bid}")

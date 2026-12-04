@@ -95,6 +95,10 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   into your mod's textures folder, and sprite sheets for games (one character in many poses, lined up in one PNG).
 - 🩹 **Crash log fixer**: paste a Minecraft crash report or latest.log into any chat (or More → Game art → Fix a crash)
   and Burrow says which mod is to blame and how to fix it, step by step.
+- 📁 **Ask your folder**: add a folder of your own files to a project and the AI answers from them, naming the file.
+- 🎧 **Listen to anything**: turn a PDF, Word file, web page or any text into an MP3 (More → Music & sounds).
+- 📦 **Character share packs**: one file with a character's look, trained look, outfits and voice, to share or keep.
+- 🌡️ **Graphics card watcher**: live heat, power and memory graphs, and a warning when the card runs hot.
 - 🔍 **Automatic look check**: after a picture of one person with a saved look, Burrow checks their hair and eye
   colours; the drawing that matches best comes first, and if none match it draws once more by itself.
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.

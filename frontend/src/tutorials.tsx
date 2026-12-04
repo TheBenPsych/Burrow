@@ -58,8 +58,9 @@ export const TUTORIALS: Tutorial[] = [
     id: "characters", icon: "smile", title: "Characters", about: "Make, import and edit characters.", page: "characters", steps: [
       { icon: "sparkles", title: "One sentence is enough", text: "Press \"New character\", type an idea like \"a shy vampire librarian\" and press \"Write it for me\". A chat model must be loaded." },
       { icon: "note", title: "Check and change", text: "Burrow fills in the name, personality, first message and appearance. Change anything you like, then press Save." },
-      { icon: "upload", title: "Bring your own", text: "Press \"Import card\" and choose a character card (.png or .json) from SillyTavern, Chub or similar sites. The card art becomes their portrait." },
+      { icon: "upload", title: "Bring your own", text: "Press \"Import\" and choose a character card (.png or .json) from SillyTavern, Chub or similar sites. The card art becomes their portrait." },
       { icon: "chat", title: "Chat with them", text: "Press Chat on a character, or pick them under the box on the home screen." },
+      { icon: "box", title: "Share a character", text: "Open a character and press Share pack, then Download. The .burrowchar file holds their personality, look, outfits, trained look and voice. On another PC press Import and pick it: they look and sound the same there." },
     ],
   },
   {
@@ -79,6 +80,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "book", title: "Music for a story", text: "In a story chat, click the chat's name → Music for this story. The AI reads the story and writes a theme. It plays when you export the story as a visual novel." },
       { icon: "mic", title: "Make a character talk", text: "Under any picture in a chat, press Talk. The character says their line from the story in their own voice, lips in time. Pick Two people talking for a picture with two people, or Sing one of my songs. The first time, press Get it (a big one-time download)." },
       { icon: "shirt", title: "Minecraft skins and 3D figures", text: "Open a character with a locked look and press Minecraft skin / 3D figure (or press Skin / 3D on any picture in Images). Download the .png skin and add it in the Minecraft Launcher, or make a 3D figure and download it for Blender or a 3D printer." },
+      { icon: "speaker", title: "Listen to anything", text: "On the Listen to anything tab, pick a PDF, Word file or e-book, paste a web link, or paste text, then press Make the MP3. Download it to listen on a walk or in the car." },
     ],
   },
   {
@@ -104,6 +106,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "folder", title: "Make a project", text: "Open Projects and press \"New project\". Give it a name and instructions like \"Dark fantasy, slow burn\"." },
       { icon: "users", title: "Add the cast", text: "Add characters to the project. Every chat inside it knows who they are and how they look." },
       { icon: "note", title: "Notes", text: "Notes hold places, rules and facts. Switch one off to hide it from the AI without deleting it." },
+      { icon: "folder", title: "Ask your folder", text: "On the project page, under Your folder, press Folder and pick a folder of your files (documents, PDFs, notes, code). In the project's chats the AI answers from them and says which file it found the answer in." },
       { icon: "books", title: "Chats are chapters", text: "Each chat in a project is a chapter. In a chat, click the chat's name at the top → \"Next chapter\": Burrow writes a recap into the notes and opens the next chapter." },
       { icon: "key", title: "Lore book", text: "Give a note keywords (like \"Vell, harbor\") and it's only sent to the AI when one of them comes up. Great for big worlds." },
       { icon: "users", title: "Story keeper", text: "In a story chat, click the chat's name at the top → \"Story keeper\". It lists what everyone is wearing, how they are and what has happened. Burrow updates it by itself every couple of replies so the AI doesn't forget." },
