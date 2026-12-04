@@ -118,12 +118,18 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   phone on your home Wi-Fi over a secure (https) connection. Something broken? Every error has a **Copy for Claude** button.
 - 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away. Each LoRA
   says how well it fits the picked model (LoRAs only work well on models from their own family, like Illustrious or Pony).
+  Press **Test** to see one LoRA at four strengths side by side. The Civitai search (including Civitai Red) starts
+  with LoRAs that fit your model.
+- 🐴 **Pony and newer anime models just work**: Burrow adds the tags Pony models need and sets up "v-prediction"
+  models for you. No node graphs, nothing to wire up.
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
 - 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
   model, style, LoRAs and settings so they keep looking the same.
 - 🎓 **LoRA training**: teach Burrow a character's face for good. It makes practice pictures, you untick the bad
   ones, and it trains a LoRA (about 45 minutes) that's added to every picture of them by itself. Tick **Learn them,
-  not the outfit** so they stay the same person in any clothes.
+  not the outfit** so they stay the same person in any clothes. You can also add your own pictures, train on a
+  family's base model so the look works on every model of that family, pick the best save when training ends, and
+  give a character a second look for another family (for example anime and Pony).
 - 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
   and shows each step at the top of the screen.
 - 🌗 **Six color schemes**, light and dark, in a calm, modern layout, with Burrow's own line-drawn icons (no emoji) that
@@ -276,6 +282,8 @@ Burrow's **Settings → Civitai API key**.
 | Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
 | Make a character's face the same every time (best) | Lock their look first, then sidebar → **LoRA training** → pick them → **Make 24 practice pictures** → click the bad ones to leave them out → **Start training** (about 45 minutes; chat and pictures wait meanwhile) |
+| Train with your own pictures | Sidebar → **LoRA training** → pick them → **Use your own pictures** → pick the files (you can mix them with practice pictures) → **Start training** |
+| Keep the best save after training | When training ends, the **Pick the best save** row draws the same picture with each save. Click the one that looks most like them → **Use this one** |
 | Picture a character from an anime, manga or game | Just name them with the series in a chat ("show Albedo from Overlord"). For a lasting character: Characters → **New character** → type their name under **From an anime, manga or game?** → click them. A green dot means anime models know them well; a red one means get a LoRA from Civitai |
 | Turn a picture into a moving clip | Press **Animate** under the picture (in a chat or in Images). The first time, the Video page asks you to press **Get it** on **Wan 2.2 Animate** (about 37 GB, once). Then type what should move (optional) and press **Make clip** |
 | Make a longer clip | Pick **10 s** or **15 s** under Length and (optional) type what happens next in each part. Or press **Keep going** under a finished clip to add 5 more seconds |

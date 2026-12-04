@@ -142,7 +142,8 @@ def missing_helpers(family: str, model: dict[str, Any]) -> list[str]:
     fam = families.FAMILIES[family]
     if model["kind"] == "checkpoint" and (model.get("meta") or {}).get("has_vae", True):
         return []
-    need = fam["helpers"] if model["kind"] == "diffusion_model" else ["ae"]
+    # v0.53.0: an SDXL-type file (some Pony and Illustrious ones) without its own VAE needs the SDXL VAE, not Flux's
+    need = fam["helpers"] if model["kind"] == "diffusion_model" else (["sdxl_vae"] if family == "sdxl" else ["ae"])
     return [k for k in need if not find_helper(k)]
 
 
@@ -264,7 +265,7 @@ class ImageJobs:
                     te_files.append(h["files"][0])
                     te_bytes = max(te_bytes, h["size_bytes"])
         elif not meta.get("has_vae", True):
-            vae_file = find_helper("ae")["files"][0]  # type: ignore[index]
+            vae_file = find_helper("sdxl_vae" if family == "sdxl" else "ae")["files"][0]  # type: ignore[index]
 
         d = families.defaults_for(model)
         style = families.STYLES.get(p.get("style") or "")
@@ -475,6 +476,7 @@ class ImageJobs:
         d = plan["defaults"]
         settings = {
             "family": plan["family"], "variant": (model.get("meta") or {}).get("variant", ""),
+            "vpred": lineage.is_vpred(model),
             "loader": "checkpoint" if model["kind"] == "checkpoint" else "split",
             "model_file": model["files"][0], "text_encoders": plan["te_files"], "vae_file": plan["vae_file"],
             "loras": loras, "prompt": prompt, "negative": negative, "regions": regions,

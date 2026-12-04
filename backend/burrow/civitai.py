@@ -32,30 +32,83 @@ def headers(auth: bool = True) -> dict[str, str]:
     return h
 
 
-def client(auth: bool = True, **kw: Any) -> httpx.AsyncClient:
-    home = httpx.URL(config.CIVITAI_ENDPOINT).host
+def homes() -> set[str]:
+    """Civitai's own addresses (the main site and Civitai Red): the only places your API key is ever sent."""
+    return {httpx.URL(config.CIVITAI_ENDPOINT).host, httpx.URL(config.CIVITAI_RED_ENDPOINT).host}
+
+
+def client(auth: bool = True, base: str = "", **kw: Any) -> httpx.AsyncClient:
+    home = homes()
 
     async def keep_key_at_home(req: httpx.Request) -> None:
         # Your API key is only ever sent to Civitai itself, never to the file storage it redirects to.
-        if req.url.host != home:
+        if req.url.host not in home:
             req.headers.pop("Authorization", None)
 
-    return httpx.AsyncClient(base_url=config.CIVITAI_ENDPOINT, headers=headers(auth), follow_redirects=True,
+    return httpx.AsyncClient(base_url=base or config.CIVITAI_ENDPOINT, headers=headers(auth), follow_redirects=True,
                              timeout=kw.pop("timeout", 20), transport=transport,
                              event_hooks={"request": [keep_key_at_home]}, **kw)
 
 
+def adult_ok() -> bool:
+    return bool(db.get_setting("civitai_nsfw", True))
+
+
+def sites() -> list[str]:
+    """Where to ask, in order. With adult results allowed: Civitai Red first (since April 2026 civitai.com's API leaves
+    adult models out), then civitai.com if Red doesn't answer."""
+    return [config.CIVITAI_RED_ENDPOINT, config.CIVITAI_ENDPOINT] if adult_ok() else [config.CIVITAI_ENDPOINT]
+
+
+last_site = {"url": ""}  # which site answered last (the Models page says when it's Civitai Red)
+
+
+def site_label(url: str) -> str:
+    return "Civitai Red" if url and url == config.CIVITAI_RED_ENDPOINT else "Civitai"
+
+
+def page_url(model_id: Any, adult: bool = False) -> str:
+    """A model's web page: on Civitai Red for adult models (civitai.com hides them)."""
+    base = config.CIVITAI_RED_ENDPOINT if adult and adult_ok() else config.CIVITAI_ENDPOINT
+    return f"{base}/models/{model_id}"
+
+
+async def _ask(base: str, path: str, params: dict[str, Any] | None, anonymous: bool) -> httpx.Response:
+    async with client(auth=not anonymous, base=base) as c:
+        r = await c.get(path, params=params)
+    if anonymous and r.status_code in (401, 403, 404) and "Authorization" in headers():
+        async with client(base=base) as c:
+            r = await c.get(path, params=params)
+    elif not anonymous and r.status_code in (401, 403) and "Authorization" in headers() \
+            and base == config.CIVITAI_RED_ENDPOINT:
+        # Civitai Red has refused some API keys that work on civitai.com: ask it again without the key
+        async with client(auth=False, base=base) as c:
+            r = await c.get(path, params=params)
+    return r
+
+
 async def _get(path: str, params: dict[str, Any] | None = None, anonymous: bool = False) -> Any:
     """anonymous=True asks without your key first (used by update checks, so Civitai can't list the models you have
-    under your account); only if Civitai insists is the key added."""
-    try:
-        async with client(auth=not anonymous) as c:
-            r = await c.get(path, params=params)
-        if anonymous and r.status_code in (401, 403, 404) and "Authorization" in headers():
-            async with client() as c:
-                r = await c.get(path, params=params)
-    except httpx.HTTPError as e:
-        raise CivitaiError(f"Couldn't reach Civitai ({e.__class__.__name__}). Check your internet connection.") from e
+    under your account); only if Civitai insists is the key added. Tries Civitai Red first when adult results are on."""
+    order = sites()
+    r: httpx.Response | None = None
+    err: Exception | None = None
+    for i, base in enumerate(order):
+        last = i == len(order) - 1
+        try:
+            r = await _ask(base, path, params, anonymous)
+        except httpx.HTTPError as e:
+            err, r = e, None
+            if last:
+                break
+            continue
+        if not last and (r.status_code >= 500 or r.status_code in (401, 403, 429)):
+            continue  # Red is down or refused: the main site still has everything that isn't adult
+        last_site["url"] = base
+        break
+    if r is None:
+        name = err.__class__.__name__ if err else "no answer"
+        raise CivitaiError(f"Couldn't reach Civitai ({name}). Check your internet connection.") from err
     if r.status_code == 401:
         raise CivitaiError("Civitai wants an API key for this. Add yours in Settings.")
     if r.status_code == 404:
@@ -140,7 +193,30 @@ def _version(v: dict[str, Any], model_type: str) -> dict[str, Any]:
         "published": v.get("publishedAt") or v.get("createdAt"), "files": files,
         "preview": _preview(v.get("images") or []), "type": model_type,
         "maker_settings": maker_settings(v.get("images") or []),
+        "suggested_strength": lora_strength(v.get("images") or []) if model_type in ("LORA", "LoCon", "DoRA") else None,
     }
+
+
+def lora_strength(images: list[dict[str, Any]]) -> float | None:
+    """The LoRA strength its maker used in the example pictures (the middle one), so a new LoRA starts at a strength
+    that's known to work. None when fewer than two examples say."""
+    weights = []
+    for im in images or []:
+        m = im.get("meta") if isinstance(im, dict) else None
+        if not isinstance(m, dict):
+            continue
+        for res in m.get("resources") or []:
+            if isinstance(res, dict) and str(res.get("type", "")).lower() == "lora":
+                try:
+                    w = float(res.get("weight"))
+                except (TypeError, ValueError):
+                    continue
+                if 0.1 <= w <= 2:
+                    weights.append(w)
+                break  # one per picture: the first LoRA listed is usually the one the page is about
+    if len(weights) < 2:
+        return None
+    return round(sorted(weights)[len(weights) // 2], 2)
 
 
 def _model(m: dict[str, Any]) -> dict[str, Any]:
@@ -169,14 +245,18 @@ async def search(query: str = "", kind: str = "checkpoint", sort: str = "popular
         params["types"] = ["LORA", "LoCon", "DoRA"]
     if query.strip():
         params["query"] = query.strip()
-    if base:
-        params["baseModels"] = base
+    if base:  # one base model, or several separated by commas (a model's whole family: "Illustrious,NoobAI")
+        bases = [b.strip() for b in base.split(",") if b.strip()]
+        params["baseModels"] = bases if len(bases) > 1 else bases[0]
+    if adult_ok():
+        params["browsingLevel"] = 31  # every level, the newer way of saying nsfw=true
     if cursor:
         params["cursor"] = cursor
     data = await _get("/api/v1/models", params)
     items = [_model(m) for m in data.get("items") or []]
     items = [m for m in items if m["versions"]]
-    return {"items": items, "next": (data.get("metadata") or {}).get("nextCursor") or ""}
+    return {"items": items, "next": (data.get("metadata") or {}).get("nextCursor") or "",
+            "site": site_label(last_site["url"])}
 
 
 async def model(model_id: int, anonymous: bool = False) -> dict[str, Any]:

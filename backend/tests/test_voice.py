@@ -99,7 +99,10 @@ def test_free_memory_unloads_voice(client, engines):
              "video": [(j["state"], j.get("status")) for j in video.manager.jobs.values()],
              "editor": editor.manager.busy(), "engines": [(j["state"], j["label"]) for j in engine_jobs.manager.jobs.values()],
              "comfy": comfy.manager.busy, "book": voice_plus.book_on_gpu()}
-    assert r.status_code == 200 and "voice" in r.json()["freed"], (r.text, still)
+    if r.status_code != 200:  # say in full what was still busy (an assert message gets cut short)
+        import pytest
+        pytest.fail(f"{r.text} {still}")
+    assert "voice" in r.json()["freed"], (r.text, still)
 
 
 def test_speakable_strips_markdown():
