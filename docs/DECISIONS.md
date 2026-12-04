@@ -8,6 +8,19 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 2 (2026-12-04) — Waiting
+
+Automation first, no story features. Picked on the Burrow idea picker cards.
+1 checks every picture against what you asked, 2 clips come with sound, 3 smoother sharper clips, 4 sticker and emote
+pack, 5 job line that saves swaps, 6 speed tuner for pictures and video, 7 automations in plain words (event-based,
+never timers), 8 drop-in model import, 9 build it in Minecraft (structures), 10 mob maker, 11 ready-to-publish mod
+page (Modrinth upload after OK), 12 tileset maker, 13 game icon pack, 14 split any song, 15 sound pack maker,
+16 duplicate finder, 17 send to Burrow from your phone, 18 try any AI project from GitHub, 19 import a ComfyUI
+workflow without nodes, 20 leave it running, 21 project helper with threads (Ben asked; not built before: big goals
+and project goals exist, but no helper chat with threads).
+
+---
+
 ## Idea batches, batch 1 (2026-12-04)
 
 Ben asked for ideas in batches, kept in one running doc ("Burrow idea batches", a Claude Doc:
