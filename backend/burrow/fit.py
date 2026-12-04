@@ -96,5 +96,8 @@ def lazy_guess(key: str, quant: str, file_sizes: list[int]) -> int:
     if len(file_sizes) == 2:  # Unsloth's layout: part 2 holds only the table
         return min(file_sizes[-1], total // 2)
     q = quant.upper().removeprefix("UD-")
-    table = 41 * GB if q in ("BF16", "F16", "F32") else int(21.8 * GB) if q.startswith(("Q6", "Q8")) else int(14.1 * GB)
+    # v0.55.0: most IQ sizes (IQ4_XS, IQ3...) keep the table at IQ4_NL or smaller, 11.5 GB (checked on bartowski's,
+    # Abiray's and AtomicChat's Qwen4 files). Guessing the smaller table is the safe side. Q4/Q5 sizes: Q5_0, 14.1 GB.
+    table = 41 * GB if q in ("BF16", "F16", "F32") else int(21.8 * GB) if q.startswith(("Q6", "Q8")) \
+        else int(11.5 * GB) if q.startswith("IQ") else int(14.1 * GB)
     return min(table, int(total * 0.6))

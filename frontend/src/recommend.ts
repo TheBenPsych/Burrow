@@ -53,6 +53,9 @@ export const recApi = {
   setUncensored: (uncensored: boolean) => call("PUT", "/api/recommendations/prefs", { uncensored }),
   install: (id: string, apply_settings = true) =>
     call<RecInstallResult>("POST", `/api/recommendations/${encodeURIComponent(id)}/install`, { apply_settings }),
+  // v0.55.0: download one model from "Other strong picks"
+  getModel: (key: string) =>
+    call<{ state: string; name: string; model: string }>("POST", `/api/recommendations/models/${encodeURIComponent(key)}/get`),
 };
 
 export const SLOT_LABEL: Record<RecPick["slot"], string> = {

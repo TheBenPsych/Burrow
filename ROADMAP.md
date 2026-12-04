@@ -30,6 +30,7 @@ docs/DECISIONS.md). Built in this order:
 | Civitai Red and LoRA finder | adult models from Civitai Red, LoRA search by the model family, strength tester, more picks in setups, Pony styles, v-prediction models | Done (v0.53.0) |
 | Deeper trained looks | train from your own pictures, family-wide training, pick the best save, one character in two styles | Done (v0.53.0) |
 | One Burrow for every Windows account | shared app, updates, engines and models; private chats and settings; moves existing copies in | Done (v0.54.0) |
+| Uncensored Qwen4 | uncensored Qwen4 as the 24 GB uncensored chat pick, Get button for other chat picks | Done (v0.55.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

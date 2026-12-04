@@ -117,10 +117,10 @@ def test_one_click_install(client, monkeypatch):
 
     async def fake_repo_files(repo, ctx=8192):
         return {"files": [
-            {"key": "Qwen3.8-27B-abliterated.IQ4_XS", "files": ["Qwen3.8-27B-abliterated.IQ4_XS.gguf"],
-             "size_bytes": 15 * 1024 ** 3, "oids": {}, "quant": "IQ4_XS"},
-            {"key": "Qwen3.8-27B-abliterated.Q4_K_M", "files": ["Qwen3.8-27B-abliterated.Q4_K_M.gguf"],
-             "size_bytes": 16 * 1024 ** 3, "oids": {}, "quant": "Q4_K_M"},
+            {"key": "Qwen4-35B-A3B-Uncensored-Q4_K_S", "files": ["Qwen4-35B-A3B-Uncensored-Q4_K_S.gguf"],
+             "size_bytes": 35 * 1024 ** 3, "oids": {}, "quant": "Q4_K_S"},
+            {"key": "Qwen4-35B-A3B-Uncensored-IQ4_XS", "files": ["Qwen4-35B-A3B-Uncensored-IQ4_XS.gguf"],
+             "size_bytes": 32 * 1024 ** 3, "oids": {}, "quant": "IQ4_XS"},
         ]}
 
     def fake_start(repo, key, files, size_bytes, oids, quant=""):
@@ -138,9 +138,9 @@ def test_one_click_install(client, monkeypatch):
 
     r = client.post("/api/recommendations/story.24.uncensored/install", json={"apply_settings": True}).json()
     assert r["ok"], r
-    assert ("llm", "mradermacher/Qwen3.8-27B-abliterated-GGUF", "Q4_K_M") in started
+    assert ("llm", "bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF", "IQ4_XS") in started
     assert ("image", "civitai", 1277670) in started
-    assert db.get_setting("default_ctx") == 12288
+    assert db.get_setting("default_ctx") == 32768
     assert db.get_setting("generation")["temperature"] == 0.9
     assert client.get("/api/recommendations").json()["newer"] == []
 
@@ -155,14 +155,14 @@ def test_one_click_install(client, monkeypatch):
     started.clear()
 
     async def gone(repo, ctx=8192):
-        if repo.startswith("mradermacher/"):
+        if repo.startswith(("bartowski/", "OpenUncensored/")):
             raise hf.HubError("Not found on Hugging Face.")
-        return {"files": [{"key": "Cydonia-Q5_K_M", "files": ["Cydonia-Q5_K_M.gguf"], "size_bytes": 1,
-                           "oids": {}, "quant": "Q5_K_M"}]}
+        return {"files": [{"key": "Qwen3.8-27B-abliterated.Q4_K_M", "files": ["Qwen3.8-27B-abliterated.Q4_K_M.gguf"],
+                           "size_bytes": 1, "oids": {}, "quant": "Q4_K_M"}]}
     monkeypatch.setattr(hf, "repo_files", gone)
     r = client.post("/api/recommendations/story.24.uncensored/install", json={"apply_settings": False}).json()
     chat = next(x for x in r["results"] if x["slot"] == "chat")
-    assert chat["state"] == "started" and chat["model"] == "cydonia-24b-q5"
+    assert chat["state"] == "started" and chat["model"] == "qwen38-27b-abl"
 
     # video picks are previews until Stage 5
     r = client.post("/api/recommendations/video.24.standard/install", json={}).json()
@@ -194,3 +194,38 @@ def test_chat_setup_brings_its_small_helper(client, monkeypatch):
         assert asyncio.run(recommend.start_helper()) is None  # one is picked now: nothing more to do
     finally:
         db.set_setting("helper_model", old)
+
+
+def test_uncensored_qwen4_and_chat_alternatives(client, monkeypatch):
+    # v0.55.0: the 24 GB uncensored setups use an uncensored Qwen4 and list other chat models with a Get button
+    from burrow import downloads, hf, recommend
+    r = client.get("/api/recommendations", params={"uncensored": True}).json()
+    for pid in ("allround", "story"):
+        s = next(p for p in r["projects"] if p["id"] == pid)["setup"]
+        chat = next(p for p in s["picks"] if p["slot"] == "chat")
+        assert chat["key"] == "qwen4-35b-unc" and chat["fit"] in ("fits", "tight")
+        alts = [a for a in s["alternatives"] if a["slot"] == "chat"]
+        assert [a["key"] for a in alts] == ["qwen4-35b-heretic", "qwen38-27b-abl"]
+    story = next(p for p in r["projects"] if p["id"] == "story")["setup"]
+    assert any(a["slot"] == "image" for a in story["alternatives"])  # picture alternatives are still there
+    bad = recommend.bundled()
+    bad["setups"][0]["chat_alternatives"] = ["janku"]  # a picture model can't be a chat alternative
+    assert recommend.validate(bad)
+
+    started = []
+
+    async def fake_repo_files(repo, ctx=8192):
+        return {"files": [{"key": "Heretic-IQ4_XS", "files": ["Qwen4-35B-A3B-Heretic-IQ4_XS.gguf"],
+                           "size_bytes": 33 * 1024 ** 3, "oids": {}, "quant": "IQ4_XS"}],
+                "vision": {"path": "mmproj-Qwen4-35B-A3B-Heretic-BF16.gguf"}}
+
+    def fake_start(repo, key, files, size_bytes, oids, quant="", extras=None):
+        started.append((repo, quant, extras))
+        return {"id": downloads.model_id_for(repo, key)}
+
+    monkeypatch.setattr(hf, "repo_files", fake_repo_files)
+    monkeypatch.setattr(downloads.manager, "start", fake_start)
+    got = client.post("/api/recommendations/models/qwen4-35b-heretic/get").json()
+    assert got["state"] == "started" and got["model"] == "qwen4-35b-heretic"
+    assert started == [("synthetic0x/Qwen4-35B-A3B-Heretic-GGUF", "IQ4_XS", ["mmproj-Qwen4-35B-A3B-Heretic-BF16.gguf"])]
+    assert client.post("/api/recommendations/models/nope/get").status_code == 400

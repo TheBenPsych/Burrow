@@ -1,7 +1,7 @@
 {
  "_about": "Burrow's recommended setups. Burrow downloads this file from GitHub once a day, so it can be improved without an app update. Raise 'revision' with every change. See docs/RECOMMENDATIONS.md.",
  "schema": 1,
- "revision": 5,
+ "revision": 6,
  "updated": "2026-12-04",
  "models": {
   "qwen38-27b-abl": {
@@ -20,6 +20,69 @@
    "kv_kb_per_token": 96,
    "fallbacks": [
     "cydonia-24b-q5"
+   ]
+  },
+  "qwen4-35b-unc": {
+   "role": "chat",
+   "name": "Qwen4 35B-A3B Uncensored",
+   "source": "hf",
+   "repo": "bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF",
+   "quants": [
+    "IQ4_XS",
+    "Q4_K_S"
+   ],
+   "size_gb": 32.2,
+   "gpu_gb": 19.3,
+   "uncensored": true,
+   "vision": true,
+   "experts": 256,
+   "layers": 40,
+   "why": "Qwen's newest model with its refusals removed (OpenUncensored's version, tested on 100 held-out requests: it refuses 1 or 2 where the original refuses 97, and scores the same on knowledge tests). Fast, smart, reads pictures. About 19 GB on the graphics card; the 12 GB word table stays on your drive.",
+   "link": "https://huggingface.co/bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF",
+   "kv_kb_per_token": 48,
+   "fallbacks": [
+    "qwen4-35b-unc-ou",
+    "qwen38-27b-abl"
+   ]
+  },
+  "qwen4-35b-unc-ou": {
+   "role": "chat",
+   "name": "Qwen4 35B-A3B Uncensored (maker's build)",
+   "source": "hf",
+   "repo": "OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF",
+   "quants": [
+    "Q4_K_M"
+   ],
+   "size_gb": 36.0,
+   "gpu_gb": 20.4,
+   "uncensored": true,
+   "vision": true,
+   "experts": 256,
+   "layers": 40,
+   "why": "Same uncensored Qwen4 as above, from the people who made it. A little bigger on the card.",
+   "link": "https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF",
+   "kv_kb_per_token": 48
+  },
+  "qwen4-35b-heretic": {
+   "role": "chat",
+   "name": "Qwen4 35B-A3B Heretic",
+   "source": "hf",
+   "repo": "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF",
+   "quants": [
+    "IQ4_XS",
+    "Q3_K_L"
+   ],
+   "size_gb": 33.6,
+   "gpu_gb": 18.2,
+   "uncensored": true,
+   "vision": true,
+   "experts": 256,
+   "layers": 40,
+   "why": "Another uncensored Qwen4, made with the Heretic tool, with published test scores. A second voice to try; slightly smaller on the card.",
+   "link": "https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF",
+   "kv_kb_per_token": 48,
+   "fallbacks": [
+    "qwen4-35b-unc"
    ]
   },
   "qwen38-27b": {
@@ -569,17 +632,21 @@
    "picks": [
     {
      "slot": "chat",
-     "model": "qwen38-27b-abl"
+     "model": "qwen4-35b-unc"
     }
    ],
-   "summary": "One well-rounded model that answers anything, with no refusals.",
+   "summary": "Uncensored Qwen4: one fast, smart model that answers anything, writes, codes and reads pictures.",
    "tips": [],
    "chat": {
     "temperature": 0.7,
-    "top_p": 0.95,
-    "min_p": 0.05,
-    "ctx": 16384
-   }
+    "top_p": 0.8,
+    "min_p": 0.0,
+    "ctx": 32768
+   },
+   "chat_alternatives": [
+    "qwen4-35b-heretic",
+    "qwen38-27b-abl"
+   ]
   },
   {
    "project": "allround",
@@ -740,29 +807,33 @@
    "picks": [
     {
      "slot": "chat",
-     "model": "qwen38-27b-abl"
+     "model": "qwen4-35b-unc"
     },
     {
      "slot": "image",
      "model": "janku"
     }
    ],
-   "summary": "An uncensored story writer plus JANKU for unfiltered anime pictures. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
+   "summary": "Uncensored Qwen4 (a fast, smart story writer) plus JANKU for unfiltered anime pictures. Burrow swaps them automatically: the chat model gets the whole card while you write, then steps aside while a picture is made (about 10 to 20 seconds each swap).",
    "tips": [
     "Give each character a 'look' on the Characters page so their pictures stay the same.",
-    "Want more variety? Try Cydonia 24B or Gemma 4 Heretic from the Models page."
+    "Want more variety? Try the other picks below, or Cydonia 24B and Gemma 4 Heretic from the Models page."
    ],
    "chat": {
     "temperature": 0.9,
     "top_p": 0.95,
     "min_p": 0.05,
-    "ctx": 12288
+    "ctx": 32768
    },
    "image": {
     "style": "anime"
    },
    "alternatives": [
     "pony-v6"
+   ],
+   "chat_alternatives": [
+    "qwen4-35b-heretic",
+    "qwen38-27b-abl"
    ]
   },
   {
