@@ -8,6 +8,18 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 5 (2026-12-04)
+
+New mechanics, no story features. Picked on the Burrow idea picker cards.
+- **Yes:** 1 level designer, 2 custom Minecraft biomes and dimensions, 3 quest book maker, 4 Bedrock add-ons, 5 card
+  and board game maker, 6 game UI kit, 7 effects maker, 8 Roblox game maker (nothing published without an OK),
+  9 video background remover, 10 dub a video into another language (own or allowed videos only), 11 voice changer,
+  12 song to sheet music, 13 scan real objects into 3D, 15 game music that loops and adapts, 16 animated intro maker,
+  17 font maker, 18 translate your game or mod, 19 stream kit
+- **No:** 14 music video maker, 20 game trailer maker
+
+---
+
 ## Idea batches, batch 4 (2026-12-04)
 
 New mechanics, no story features. Picked on the Burrow idea picker cards.
