@@ -24,7 +24,7 @@ docs/DECISIONS.md). Built in this order:
 | Models on autopilot | better model swaps, blind taste test, fit tuner, unused model reminder, learns your habits | Done (v0.44.0) |
 | The AI does the work | big-goal mode, one assistant for every button, how much to ask you, while-I'm-away jobs, question inbox, memory that fills itself, skills and tools it writes itself, projects that remember their goal, quick answers on the processor while the GPU is busy | Done (v0.46.0) |
 | Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Done (v0.47.0) |
-| Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Planned |
+| Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Done (v0.48.0) |
 
 ## Seven new features (from v0.34.0)
 Ben picked all seven on 2026-12-03 from a look at what's new in local AI (December 2026):

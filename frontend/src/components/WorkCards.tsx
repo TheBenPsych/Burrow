@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { auto } from "../auto";
-import { Assistant, ProjectGoal, StoryPilot, work } from "../work";
+import { Assistant, Feel, ProjectGoal, StoryPilot, work } from "../work";
+import { startTranslating } from "../i18n";
 import { toast } from "./Toast";
 
 // v0.46.0 The AI does the work: settings for Burrow's own tools, and a project's goal.
@@ -131,6 +132,46 @@ export function StoryPilotCard() {
         <button className="btn small ghost" style={{ marginTop: 6 }}
           onClick={async () => { setS(await work.setStoryPilot({ clear_taste: true })); toast("Forgot your picture taste"); }}>Forget it</button>
       </>}
+    </div>
+  );
+}
+
+const LANGS = ["", "Spanish", "French", "German", "Italian", "Portuguese", "Dutch", "Polish", "Russian", "Ukrainian", "Turkish",
+  "Arabic", "Hindi", "Japanese", "Korean", "Chinese", "Vietnamese", "Indonesian", "Thai", "Swedish"];
+
+/** v0.48.0 Feels like Claude: next steps, artifacts changed in place, chats that file themselves, drafts ahead,
+ *  Windows pop-ups and the language. */
+export function FeelCard() {
+  const [f, setF] = useState<Feel | null>(null);
+  const [perm, setPerm] = useState(typeof Notification !== "undefined" ? Notification.permission : "denied");
+  useEffect(() => { work.feel().then(setF).catch(() => {}); }, []);
+  if (!f) return null;
+  const set = async (b: Partial<Feel>) => {
+    const n = await work.setFeel(b);
+    setF(n);
+    toast("Saved");
+    if (b.language !== undefined) startTranslating(n.language);
+  };
+  const row = (k: keyof Feel, label: string, hint: string) => <>
+    <label className="toggle" style={{ marginTop: 8 }}><input type="checkbox" checked={!!f[k]} onChange={(e) => set({ [k]: e.target.checked })} />{label}</label>
+    <p className="hint">{hint}</p>
+  </>;
+  return (
+    <div className="card">
+      <h2>Feels like Claude</h2>
+      {row("next_steps", "Next-step buttons", "Two or three suggested next messages under a reply (needs the small helper model, so the graphics card isn't used).")}
+      {row("artifact_edits", "Change artifacts in place", "For a small change to a big page, the AI writes only the change and Burrow updates the page. Much faster.")}
+      {row("auto_file", "Chats file themselves", "A new chat that clearly belongs to one of your projects is moved into it (with Undo). Needs the small helper model.")}
+      {row("draft_ahead", "Write ahead in stories", "While you read, the story's next part is written, so Keep writing shows it at once. Anything else you do stops it straight away.")}
+      {row("popups", "Windows pop-ups", "When a long job finishes and you're in another window (only while Burrow is open).")}
+      {f.popups && perm !== "granted" && <button className="btn small" onClick={async () => setPerm(await Notification.requestPermission())}>
+        Allow pop-ups</button>}
+      <h3 style={{ marginTop: 14 }}>Language</h3>
+      <select value={f.language} onChange={(e) => set({ language: e.target.value })}>
+        {LANGS.map((l) => <option key={l} value={l}>{l || "English (no translation)"}</option>)}
+      </select>
+      <p className="hint">Replies are written in this language, and the app's own words are translated by the helper model the first
+        time they show (it takes a little while, then it's instant).</p>
     </div>
   );
 }

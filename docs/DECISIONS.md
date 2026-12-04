@@ -17,7 +17,7 @@ said "build all now".
 - **No:** 1 second opinion, 4 "while you were away" note, 21 home dashboard
 - **Dropped:** 18 Windows/Docker memory check. Ben: "we are not using Docker anymore" (Burrow is a Windows app now).
 - **Built so far:** 3, 16, 19, 20 in v0.43.0; 2, 5, 6, 7 (and list 1's group A) in v0.46.0; 8 to 15 (and list 1's
-  story group) in v0.47.0.
+  story group) in v0.47.0; 17 and 22 (and list 1's "feels like Claude" group) in v0.48.0.
 
 The list as sent:
 

@@ -31,7 +31,8 @@ OLD_DAYS = 30
 async def free_memory() -> dict[str, Any]:
     """Give back all the VRAM and RAM Burrow is holding: unload the chat model, shut the image engine and stop
     reading models into RAM ahead of time. Pictures that are still being made are not interrupted."""
-    from . import busy  # late import: busy imports images, which imports this module's neighbours
+    from . import ahead, busy  # late import: busy imports images, which imports this module's neighbours
+    await ahead.stop_all()  # v0.48.0: a story draft written ahead never blocks freeing memory
     if busy.gpu_jobs():
         raise HTTPException(409, "Pictures are still being made. Wait for them to finish (or cancel them), then try again.")
     if hold.busy():

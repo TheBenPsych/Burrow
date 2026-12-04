@@ -3,6 +3,7 @@ import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { InboxPage } from "./pages/Inbox";
 import { work } from "./work";
+import { initLanguage } from "./i18n";
 import { ShortcutsDialog } from "./components/Shortcuts";
 import { Toasts, toast, isHidden, onHiddenChange, setOpenChat } from "./components/Toast";
 import { auto } from "./auto";
@@ -163,6 +164,21 @@ export function App() {
   const [newerSetups, setNewerSetups] = useState(0);
   // v0.46.0: questions and OKs waiting in the Inbox show as a count on "Inbox".
   const [inboxOpen, setInboxOpen] = useState(0);
+  useEffect(() => { initLanguage(); }, []);
+  // v0.48.0: Windows pop-ups when a long job finishes and Burrow isn't the window you're looking at.
+  useEffect(() => {
+    let after = Date.now() / 1000;
+    const check = () => work.notes(after).then((r) => {
+      after = Math.max(after, r.now);
+      if (!r.on || typeof Notification === "undefined" || Notification.permission !== "granted" || !document.hidden) return;
+      for (const n of r.notes) {
+        const pop = new Notification(n.title, { body: n.body, tag: n.id });
+        pop.onclick = () => { window.focus(); if (n.link) window.location.hash = n.link; pop.close(); };
+      }
+    }).catch(() => {});
+    const t = setInterval(check, 10000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => {
     const check = () => work.inbox().then((b) => setInboxOpen(b.open)).catch(() => {});
     check();
