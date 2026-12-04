@@ -146,6 +146,30 @@ over the still (video autoplay loop muted). `comic.gaps` = assistant replies of 
 `/api/comic/plan` writes every missing panel with `pictures.ai_prompt` first (the chat model only), then starts all
 the drawings (one swap), as "Draw this" pictures (idx >= 100), which `panels_for` now places after the reply's text.
 
+## Twelve Claude-like abilities (from v0.42.0)
+Ben picked these on 2026-12-04 (he said no to scheduled tasks and to a quick-ask hotkey):
+
+| # | Feature | Status |
+| --- | --- | --- |
+| 1 | Deep research (Research mode existed since v0.23.0; now deeper, faster, saved as Word or PDF) | Done (v0.42.0) |
+| 3 | Data in chat: analysis with code (since v0.28.0) plus real charts in replies | Done (v0.42.0) |
+| 4 | The AI looks up past chats by itself (asked-for lookup since v0.28.0) | Done (v0.42.0) |
+| 5 | Plan and checklist for long coding jobs | Planned |
+| 6 | Browser use (a safe, locked browser) | Planned |
+| 7 | Minecraft texture maker (16×16 pixel art into the mod) | Planned |
+| 8 | Crash log fixer | Planned |
+| 9 | Game sprite sheets | Planned |
+| 10 | Ask your folder (answers from your own files, with sources) | Planned |
+| 11 | Listen to anything (article or PDF to an audiobook) | Planned |
+| 13 | Character share packs (look, trained look, voice, outfits in one file) | Planned |
+| 14 | Graphics card watcher (heat, power, memory graph, hot warning) | Planned |
+
+v0.42.0 notes: charts are ```` ```chart ```` blocks with JSON (`type`, `title`, `x`, `y`, `labels`, `series`), drawn as
+SVG by `frontend/src/chart.ts` inside `Markdown.tsx` (no library); `calc.CHART_RULES` is added to the per-message
+notes when `calc.wants_chart`. Quiet recall: `meaning.auto_search` (meaning model only, 4+ words, score >= 0.74, at
+most 2 hits, 6 s cap) when the message didn't ask; setting `recall_auto`. Research: up to 2 gap rounds when
+room >= 20000 chars, pages read 3 at a time with `asyncio.gather`, up to 10 pages.
+
 ## Code that works (v0.41.0)
 
 Ben's test (a Fabric mod asked in a story project) came back with misspelled names, Minecraft 1.19 code, Forge files

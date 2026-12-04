@@ -74,7 +74,7 @@ export function TeamCard({ go }: { go?: (page: string, id?: string) => void }) {
 }
 
 // v0.28.0: meaning search (a tiny model on the processor) and searching past chats.
-type Meaning = { installed: boolean; on: boolean; size_mb: number; recall: boolean; error: string;
+type Meaning = { installed: boolean; on: boolean; size_mb: number; recall: boolean; auto: boolean; error: string;
   job: { state: string; done_mb: number; error: string } };
 
 export function MeaningCard() {
@@ -88,7 +88,7 @@ export function MeaningCard() {
     return () => clearTimeout(t);
   }, [m]);
   if (!m) return err ? <ErrorNote>{err}</ErrorNote> : null;
-  const put = async (b: Partial<{ on: boolean; recall: boolean }>) => {
+  const put = async (b: Partial<{ on: boolean; recall: boolean; auto: boolean }>) => {
     try { setM(await req<Meaning>("PUT", "/api/meaning", b)); toast("Saved"); } catch (e) { setErr((e as Error).message); }
   };
   const downloading = m.job.state === "downloading";
@@ -101,6 +101,9 @@ export function MeaningCard() {
         they mean, not only by matching words.</p>
       <label className="toggle"><input type="checkbox" checked={m.recall} onChange={(e) => put({ recall: e.target.checked })} />
         Search past chats when I ask about them (never incognito chats; inside a project, only that project's chats)</label>
+      <label className="toggle"><input type="checkbox" checked={m.auto && m.recall} disabled={!m.recall || !m.on}
+        onChange={(e) => put({ auto: e.target.checked })} />
+        Let the AI look things up in past chats by itself, even when I don't ask (needs meaning search; only close matches are used)</label>
       <div className="row" style={{ gap: 10, alignItems: "center", marginTop: 10 }}>
         {!m.installed && <button className="btn small" disabled={downloading} onClick={async () => {
           setErr("");
