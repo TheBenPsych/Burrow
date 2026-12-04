@@ -141,7 +141,8 @@ export type AutoUpdate = { on: boolean; waiting: string; local_time: string; clo
   last: { from: string; to: string; at: number } | null };
 export type ChangeEntry = { version: string; date: string; notes: string };
 export type LoadPlan = { need_mb: number; budget_mb: number; level: FitLevel; message: string;
-  max_context: number; suggested_ctx: number | null; partial_layers: number | null };
+  max_context: number; suggested_ctx: number | null; partial_layers: number | null;
+  ram_needed_mb?: number; ram_short?: boolean };
 
 export type UpdateInfo = { current: string; latest: string | null; available: boolean; can_update: boolean;
   error: string; notes: { version: string; notes: string }[]; minutes?: [number, number]; skipped?: boolean;

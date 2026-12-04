@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from . import config
@@ -79,3 +80,21 @@ def describe(level: str) -> str:
         "too_big": "Too big for your GPU at this context size",
         "unknown": "Couldn't read your GPU",
     }[level]
+
+
+# v0.48.0: Qwen4 models carry a big "n-gram embedding" table that llama.cpp leaves on the disk. Before a download Burrow
+# can't read the file, so it guesses that table's size from the name (after the download it reads the real size).
+LAZY_MODEL_RE = re.compile(r"qwen4[-_.]?\d+(?:\.\d+)?b[-_]a\d+(?:\.\d+)?b", re.I)
+GB = 1000 ** 3
+
+
+def lazy_guess(key: str, quant: str, file_sizes: list[int]) -> int:
+    """Bytes of a not-yet-downloaded model that stay on the disk (0 for ordinary models)."""
+    if not LAZY_MODEL_RE.search(key.rsplit("/", 1)[-1]):
+        return 0
+    total = sum(file_sizes)
+    if len(file_sizes) == 2:  # Unsloth's layout: part 2 holds only the table
+        return min(file_sizes[-1], total // 2)
+    q = quant.upper().removeprefix("UD-")
+    table = 41 * GB if q in ("BF16", "F16", "F32") else int(21.8 * GB) if q.startswith(("Q6", "Q8")) else int(14.1 * GB)
+    return min(table, int(total * 0.6))

@@ -71,7 +71,7 @@ def tune(model: dict[str, Any], g: dict[str, Any] | None = None) -> dict[str, An
     for ctx in CTX_STEPS:
         if ctx > longest:
             continue
-        need = fit.estimate_mb(model["size_bytes"], ctx, kv)
+        need = fit.estimate_mb(llm.card_bytes(model), ctx, kv)
         if not alone and need <= budget:
             alone = ctx
         if not with_pics and need <= budget - fit.IMAGE_RESERVE_MB:
