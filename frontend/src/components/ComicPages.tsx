@@ -20,12 +20,47 @@ export function ComicDialog({ kind, id, onClose }: { kind: "conversations" | "pr
   const [err, setErr] = useState("");
   const timer = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
-    fetch(`/api/comic/${kind}/${id}`).then((r) => r.json()).then((d) => {
-      setTitle(d.title || "");
-      setPanels((d.panels || []).map((p: Panel) => ({ ...p, on: true })));
-    }).catch(() => setErr("Couldn't read the story's pictures."));
-  }, [kind, id]);
+  const [missing, setMissing] = useState(0);
+  const [drawing, setDrawing] = useState(0);
+  const [plan, setPlan] = useState<{ id: string; state: string; status: string; error: string } | null>(null);
+  const load = (first = false) => fetch(`/api/comic/${kind}/${id}`).then((r) => r.json()).then((d) => {
+    if (first) setTitle(d.title || "");
+    setMissing(d.missing || 0);
+    setDrawing(d.drawing || 0);
+    setPanels((old) => {  // keep changed captions and unticked panels when new panels arrive
+      const was = new Map((old || []).map((p) => [p.image_id, p]));
+      return (d.panels || []).map((p: Panel) => was.get(p.image_id) || { ...p, on: true });
+    });
+  }).catch(() => setErr("Couldn't read the story's pictures."));
+  useEffect(() => { load(true); }, [kind, id]);
+  const planning = plan?.state === "running";
+  useEffect(() => {  // v0.40.0: follow the AI's planning and the drawings it started
+    if (!planning && !drawing) return;
+    const t = window.setInterval(() => {
+      if (plan && planning) fetch(`/api/comic-plan/${plan.id}`).then((r) => r.json()).then(setPlan).catch(() => {});
+      load();
+    }, 2500);
+    return () => window.clearInterval(t);
+  }, [planning, drawing, plan?.id]);
+  const drawMissing = async () => {
+    setErr("");
+    const r = await fetch(`/api/comic/plan/${kind}/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ max_new: 12 }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { setErr(typeof d.detail === "string" ? d.detail : "Couldn't start."); return; }
+    setPlan(d);
+  };
+  const aiBox = (missing > 0 || planning || drawing > 0 || plan?.state === "error") && (
+    <div className="card" style={{ padding: 12, marginBottom: 12 }}>
+      {planning ? <div className="row" style={{ gap: 8 }}><span className="spinner" /><span className="grow">{plan!.status}</span>
+        <button className="btn small ghost" onClick={() => fetch(`/api/comic-plan/${plan!.id}/cancel`, { method: "POST" })}>Stop</button></div>
+        : drawing > 0 ? <div className="row" style={{ gap: 8 }}><span className="spinner" /><span>Drawing {drawing} panel{drawing > 1 ? "s" : ""}… new ones appear here as they finish.</span></div>
+        : <div className="row wrap" style={{ gap: 10, alignItems: "center" }}>
+          <span className="grow">{missing} part{missing > 1 ? "s" : ""} of the story {missing > 1 ? "have" : "has"} no picture yet.</span>
+          <button className="btn small primary" onClick={drawMissing}
+            title="The AI reads each part without a picture and writes a panel for it, then they're all drawn in one go (up to 12 at a time)">
+            Let the AI draw the missing panels</button></div>}
+      {plan?.state === "error" && <ErrorNote>{plan.error}</ErrorNote>}
+    </div>);
 
   const body = (format: "pdf" | "png") => ({
     title, page, per_page: perPage, captions, dark, format, page_no: pageNo,
@@ -73,7 +108,8 @@ export function ComicDialog({ kind, id, onClose }: { kind: "conversations" | "pr
   return (
     <Modal title="Comic pages" onClose={onClose} wide>
       {panels === null && !err && <p className="hint">Reading the story…</p>}
-      {panels && !panels.length && <p className="hint">This story has no pictures yet. Turn on Pictures in the chat (or press
+      {aiBox}
+      {panels && !panels.length && !missing && <p className="hint">This story has no pictures yet. Turn on Pictures in the chat (or press
         Draw this under a reply), then come back here.</p>}
       {panels && panels.length > 0 && <div className="comic-wrap">
         <div className="comic-side">

@@ -3,7 +3,7 @@ import { FILE_LABEL, FilePart, extOf, splitFiles } from "../files";
 import { toast } from "./Toast";
 import { Artifact, TYPE_LABEL, parse } from "../artifacts";
 import { ChatPicture, PicPart, splitPictures } from "../pictures";
-import { PictureCard, RedoOpts } from "./ChatPicture";
+import { PicClip, PictureCard, RedoOpts } from "./ChatPicture";
 import { Markdown } from "./Markdown";
 import { GlyphName, GlyphSvg } from "./glyphs";
 
@@ -14,7 +14,11 @@ export type PictureHandlers = {
   onDrawTag?: (index: number) => void; onChoose?: (p: ChatPicture, imageId: string) => void;
   onLetter?: (p: ChatPicture) => void;
   onTalk?: (p: ChatPicture, imageId: string) => void;
+  clips?: Record<string, PicClip>; onAnimate?: (p: ChatPicture) => void; onStill?: (p: ChatPicture) => void;
 };
+
+const clipProps = (h: PictureHandlers | undefined, pic: ChatPicture | undefined) =>
+  ({ clip: pic ? h?.clips?.[pic.id] : undefined, onAnimate: h?.onAnimate, onStill: h?.onStill });
 
 const FILE_ICON: Record<string, GlyphName> = { docx: "page", pdf: "page", xlsx: "chart", csv: "chart", pptx: "image", md: "note", txt: "note" };
 
@@ -74,6 +78,7 @@ export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable
       out.push(<PictureCard key={`pic${pi}`} pic={pictures?.find((x) => x.idx === part.index)} prompt={part.prompt}
         writing={streaming} onRedo={picHandlers?.onRedo} onCancel={picHandlers?.onCancel}
         onGoImages={picHandlers?.onGoImages} onChoose={picHandlers?.onChoose} onLetter={picHandlers?.onLetter} onTalk={picHandlers?.onTalk}
+        {...clipProps(picHandlers, pictures?.find((x) => x.idx === part.index))}
         onDrawTag={picHandlers?.onDrawTag && part.complete ? () => picHandlers.onDrawTag?.(part.index) : undefined} />);
       return;
     }
@@ -128,7 +133,8 @@ export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable
   const tagCount = parts.filter((x) => x.kind === "pic").length;
   for (const pic of pictures ?? []) {
     if (pic.idx >= tagCount) out.push(<PictureCard key={pic.id} pic={pic} prompt={pic.prompt} onRedo={picHandlers?.onRedo}
-      onCancel={picHandlers?.onCancel} onGoImages={picHandlers?.onGoImages} onChoose={picHandlers?.onChoose} onLetter={picHandlers?.onLetter} onTalk={picHandlers?.onTalk} />);
+      onCancel={picHandlers?.onCancel} onGoImages={picHandlers?.onGoImages} onChoose={picHandlers?.onChoose} onLetter={picHandlers?.onLetter} onTalk={picHandlers?.onTalk}
+      {...clipProps(picHandlers, pic)} />);
   }
   return <>{out}{choicesNode}</>;
 }

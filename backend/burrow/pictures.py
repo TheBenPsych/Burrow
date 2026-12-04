@@ -833,6 +833,42 @@ class DrawIn(BaseModel):
     index: int | None = Field(None, ge=0, le=99)  # draw the reply's Nth <picture> tag (one that was never started)
 
 
+async def ai_prompt(conv: dict[str, Any], msg: dict[str, Any], model: dict[str, Any]) -> tuple[str, str]:
+    """The chat model reads a reply and writes one picture for it: (prompt, who). Without a chat model the passage
+    itself is the prompt. Raises HTTPException(400) when the reply has no text."""
+    prompt, who = "", ""
+    passage = re.sub(r"<think>.*?</think>", "", strip_tags(msg["content"]), flags=re.S).strip()[-6000:]
+    if not passage:
+        raise HTTPException(400, "This message has no text to draw.")
+    cast = cast_for(conv)
+    cast_text = "".join(f"\n- {n}" for n in [c["name"] for c in cast] + list(chat_looks(conv))) or "\n(none)"
+    tags: list[dict[str, str]] = []
+    try:
+        await cards._ensure_chat_model()
+        msgs = [{"role": "system", "content": DRAW_SYSTEM.format(
+                    guide=GUIDE_TAGS if wants_tags(model) else GUIDE_PROSE, cast=cast_text)},
+                {"role": "user", "content": f"Passage:\n{passage}"}]
+        params = {"temperature": 0.5, "top_p": 0.95, "min_p": 0.05, "max_tokens": 500,
+                  "extra": {"chat_template_kwargs": {"enable_thinking": False}}}
+        out: list[str] = []
+        async for ev in llm.manager.chat_stream(msgs, params):
+            if ev["type"] == "content":
+                out.append(ev["text"])
+        reply = "".join(out)
+        tags = parse(reply)
+        if not tags:
+            from .image_tools import clean_helper_reply
+            t = clean_helper_reply(reply, wants_tags(model))
+            tags = [{"prompt": t, "who": "", "shape": ""}] if t else []
+    except (llm.LoadError, RuntimeError):
+        tags = []
+    if tags:
+        prompt, who = tags[0]["prompt"], tags[0]["who"]
+    else:  # no chat model to help: draw from the passage itself
+        prompt = re.sub(r"\s+", " ", passage)[:600]
+    return prompt, who
+
+
 @router.post("/api/conversations/{cid}/messages/{mid}/draw")
 async def draw_this(cid: str, mid: str, body: DrawIn) -> dict[str, Any]:
     conv = db.get_conversation(cid)
@@ -852,35 +888,7 @@ async def draw_this(cid: str, mid: str, body: DrawIn) -> dict[str, Any]:
         t = tags[body.index]
         return _start(_add(cid, mid, body.index, t["prompt"], t["who"]), conv, t["shape"])
     if not prompt:
-        passage = re.sub(r"<think>.*?</think>", "", strip_tags(msg["content"]), flags=re.S).strip()[-6000:]
-        if not passage:
-            raise HTTPException(400, "This message has no text to draw.")
-        cast = cast_for(conv)
-        cast_text = "".join(f"\n- {n}" for n in [c["name"] for c in cast] + list(chat_looks(conv))) or "\n(none)"
-        tags: list[dict[str, str]] = []
-        try:
-            await cards._ensure_chat_model()
-            msgs = [{"role": "system", "content": DRAW_SYSTEM.format(
-                        guide=GUIDE_TAGS if wants_tags(model) else GUIDE_PROSE, cast=cast_text)},
-                    {"role": "user", "content": f"Passage:\n{passage}"}]
-            params = {"temperature": 0.5, "top_p": 0.95, "min_p": 0.05, "max_tokens": 500,
-                      "extra": {"chat_template_kwargs": {"enable_thinking": False}}}
-            out: list[str] = []
-            async for ev in llm.manager.chat_stream(msgs, params):
-                if ev["type"] == "content":
-                    out.append(ev["text"])
-            reply = "".join(out)
-            tags = parse(reply)
-            if not tags:
-                from .image_tools import clean_helper_reply
-                t = clean_helper_reply(reply, wants_tags(model))
-                tags = [{"prompt": t, "who": "", "shape": ""}] if t else []
-        except (llm.LoadError, RuntimeError):
-            tags = []
-        if tags:
-            prompt, who = tags[0]["prompt"], tags[0]["who"]
-        else:  # no chat model to help: draw from the passage itself
-            prompt = re.sub(r"\s+", " ", passage)[:600]
+        prompt, who = await ai_prompt(conv, msg, model)
     have = _existing(mid)
     idx = max(max(have) + 1 if have else 0, 100)  # "Draw this" pictures go under the reply, after tag pictures
     return _start(_add(cid, mid, idx, prompt, who), conv)
