@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.50.0] – 2026-12-04 · Trained looks on the right models
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Model families**: Burrow now knows which family each picture model and LoRA comes from (Illustrious / NoobAI,
+  Pony, regular SDXL, Flux and the rest). A LoRA works best on its own family and only weakly on another.
+- **Fit notes on the Images page**: each LoRA says whether it was made on this model, fits well, only works weakly
+  or can't be used. A picked character whose trained look doesn't fit the model gets a one-click "Use <model>" button.
+- **Recommended setups show the pairing**: each picture model says whether your trained looks work on it.
+
+### Changes
+- Pictures of a character with a trained look always go to a model their look fits, even when the chat is set to
+  another model. Without that character in the picture, the chat's own model is used as before.
+- A trained look is no longer added to a model from another family, where it only muddied the picture.
+- New trained looks remember the exact model they were made on.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- A LoRA from another model type (for example a Flux LoRA on an SDXL model) is left out with a note, instead of
+  going into the picture and doing nothing or failing.
+
 ## [0.49.0] – 2026-12-04 · Feels like Claude
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

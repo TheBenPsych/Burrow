@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import desktop, host, startup
+from . import desktop, host, lineage, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, folder, gameart, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
@@ -2287,8 +2287,12 @@ def scan_image_models() -> int:
 def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
     meta = m.get("meta") or {}
     fam = families.family_info(meta.get("family", ""))
+    t = lineage.tree(m)
     out = {**m, "family": meta.get("family", ""), "family_label": fam["label"] if fam else "Unknown type",
-           "supported": bool(fam)}
+           "supported": bool(fam), "tree": t, "tree_label": lineage.label(t)}
+    if m["kind"] == "lora":  # v0.50: the model a trained look was made on, so the Images page can say how well it fits
+        base = lineage.trained_base(m)
+        out["base_id"] = base["id"] if base else ""
     if m["kind"] in ("checkpoint", "diffusion_model") and fam:
         d = families.defaults_for(m)
         missing = images.missing_helpers(meta["family"], m)

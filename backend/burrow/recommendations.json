@@ -1,7 +1,7 @@
 {
  "_about": "Burrow's recommended setups. Burrow downloads this file from GitHub once a day, so it can be improved without an app update. Raise 'revision' with every change. See docs/RECOMMENDATIONS.md.",
  "schema": 1,
- "revision": 3,
+ "revision": 4,
  "updated": "2026-12-04",
  "models": {
   "qwen38-27b-abl": {
@@ -284,7 +284,8 @@
    "kind": "checkpoint",
    "uncensored": true,
    "why": "An Illustrious/NoobAI anime model with great characters and no filter. Burrow's Anime style is tuned for it.",
-   "link": "https://civitai.com/models/1277670"
+   "link": "https://civitai.com/models/1277670",
+   "tree": "illustrious"
   },
   "wai-illustrious": {
    "role": "image",
@@ -297,7 +298,8 @@
    "kind": "checkpoint",
    "uncensored": false,
    "why": "One of the most popular anime models: clean, colourful and reliable.",
-   "link": "https://civitai.com/models/827184"
+   "link": "https://civitai.com/models/827184",
+   "tree": "illustrious"
   },
   "juggernaut": {
    "role": "image",
@@ -310,7 +312,8 @@
    "kind": "checkpoint",
    "uncensored": false,
    "why": "A well-known photo-realistic SDXL model. Good people, places and lighting.",
-   "link": "https://civitai.com/models/133005"
+   "link": "https://civitai.com/models/133005",
+   "tree": "sdxl"
   },
   "biglust": {
    "role": "image",
@@ -326,7 +329,8 @@
    "link": "https://civitai.com/models/575395",
    "fallbacks": [
     "juggernaut"
-   ]
+   ],
+   "tree": "sdxl"
   },
   "zimage-turbo": {
    "role": "image",
@@ -1350,7 +1354,7 @@
    ],
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
-    "Characters with a locked or trained look always use the model they were made with."
+    "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ]
   },
   {
@@ -1370,7 +1374,7 @@
    ],
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
-    "Characters with a locked or trained look always use the model they were made with."
+    "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ]
   },
   {
@@ -1390,7 +1394,7 @@
    ],
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
-    "Characters with a locked or trained look always use the model they were made with."
+    "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ]
   },
   {
@@ -1410,7 +1414,7 @@
    ],
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
-    "Characters with a locked or trained look always use the model they were made with."
+    "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ]
   },
   {
@@ -1430,7 +1434,7 @@
    ],
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
-    "Characters with a locked or trained look always use the model they were made with."
+    "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ]
   },
   {
@@ -1450,7 +1454,7 @@
    ],
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
-    "Characters with a locked or trained look always use the model they were made with."
+    "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ]
   },
   {
@@ -1470,7 +1474,7 @@
    ],
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
-    "Characters with a locked or trained look always use the model they were made with."
+    "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ]
   },
   {
@@ -1490,7 +1494,7 @@
    ],
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
-    "Characters with a locked or trained look always use the model they were made with."
+    "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ]
   }
  ]

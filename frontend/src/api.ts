@@ -159,7 +159,7 @@ export type ImageDefaults = { steps: number; cfg: number; sampler: string; sched
 export type ImageModel = { id: string; kind: ImageKind; repo: string; name: string; files: string[]; size_bytes: number;
   meta: { family?: string; variant?: string; base_model?: string; trained_words?: string[];
     preview?: { url: string; adult: boolean } | null; source?: string; helper?: string };
-  family: string; family_label: string; supported: boolean;
+  family: string; family_label: string; supported: boolean; tree?: string; tree_label?: string; base_id?: string;
   defaults?: ImageDefaults; presets?: SizePreset[]; missing_helpers?: string[]; helper_labels?: string[];
   need_mb?: number; min_mb?: number };
 export type ImageOptions = { samplers: string[]; schedulers: string[];
@@ -190,7 +190,16 @@ export type BubbleInfo = { base_id: string; width: number; height: number; lette
 export type ImageJob = { id: string; state: "queued" | "preparing" | "running" | "done" | "error" | "cancelled";
   status: string; model_name: string; step: number; steps: number; images: GalleryImage[]; error: string; code: string;
   details: any; created_at: number; has_preview: boolean; preview_n?: number; batch: number; params: ImageParams;
-  eta_s?: number | null; wait_s?: number | null };
+  eta_s?: number | null; wait_s?: number | null; lora_notes?: string[] };
+
+/** How well a LoRA works on an image model (mirrors backend lineage.fit): exact | good | weak | no | unknown. */
+export function loraFit(l: ImageModel, m?: ImageModel | null): "exact" | "good" | "weak" | "no" | "unknown" {
+  if (!m) return "unknown";
+  if (l.family && m.family && l.family !== m.family) return "no";
+  if (l.base_id && l.base_id === m.id) return "exact";
+  if (!l.tree || !m.tree) return "unknown";
+  return l.tree === m.tree ? "good" : "weak";
+}
 export type CivitaiFile = { id: number; name: string; size_bytes: number; primary: boolean; fp: string; size: string;
   model_id: string; installed: boolean };
 export type CivitaiVersion = { id: number; name: string; base_model: string; family: string; trained_words: string[];

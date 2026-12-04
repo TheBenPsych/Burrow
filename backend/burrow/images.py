@@ -16,7 +16,7 @@ from pathlib import Path
 from collections.abc import Callable
 from typing import Any
 
-from . import autolog, comfy, config, db, faces, families, hold, known, lettering, pose
+from . import autolog, comfy, config, db, faces, families, hold, known, lettering, lineage, pose
 from . import selfheal
 from .vram import RoomError, swapper
 
@@ -231,12 +231,22 @@ class ImageJobs:
                              {"helpers": missing, "family": family})
         loras = []
         lora_bytes = 0
+        lora_notes: list[str] = []
         for item in p.get("loras") or []:
             if not item.get("enabled", True):
                 continue
             lm = db.get_model(item.get("id") or "")
             if not lm or lm["kind"] != "lora":
                 raise ImageError("One of the LoRAs isn't installed any more.", "missing_lora")
+            # v0.50: a LoRA from another family tree (a Flux LoRA on an SDXL model) is left out with a note, and one
+            # that only works weakly here (an Illustrious LoRA on a Pony model) gets a note
+            level = lineage.fit(lm, model)
+            msg = lineage.note(lm, model, level)
+            if msg and msg not in lora_notes:
+                lora_notes.append(msg)
+            if level == "no":
+                item["enabled"] = False
+                continue
             loras.append({"file": lm["files"][0], "strength": float(item.get("strength", 0.8)), "name": lm["name"],
                           "id": lm["id"]})
             lora_bytes += lm["size_bytes"]
@@ -280,7 +290,7 @@ class ImageJobs:
         est = families.estimate_mb(family, model["size_bytes"], te_bytes, lora_bytes, w, h, batch)
         return {"model": model, "family": family, "loras": loras, "te_files": te_files, "vae_file": vae_file,
                 "width": w, "height": h, "batch": batch, "defaults": d, "control_file": control_file,
-                "tries": tries if tries > 1 else 0, **est}
+                "tries": tries if tries > 1 else 0, "lora_notes": lora_notes, **est}
 
     # ---------- queue ----------
 
@@ -310,6 +320,7 @@ class ImageJobs:
             "id": jid, "state": "queued", "status": "Waiting…", "params": p, "model_name": plan["model"]["name"],
             "need_mb": plan["need_mb"], "step": 0, "steps": 0, "images": [], "error": "", "code": "",
             "details": {}, "created_at": time.time(), "has_preview": False, "batch": plan["batch"],
+            "lora_notes": plan["lora_notes"],
         }
         self.jobs[jid] = job
         self._prune()
@@ -551,6 +562,7 @@ class ImageJobs:
                       user_negative=p.get("negative", ""), style=p.get("style") or "",
                       character_ids=p.get("character_ids") or [], people=p.get("people", ""),
                       tamer=bool(p.get("tamer")), layout=p.get("layout") or "", auto_negative=job.get("auto_negative", []),
+                      lora_notes=job.get("lora_notes", []),
                       bubbles=lettering.wants_bubbles(p),
                       pose=(p.get("pose") or {}).get("preset") or ("picture" if p.get("pose") else "")
                       if settings.get("control") else "",

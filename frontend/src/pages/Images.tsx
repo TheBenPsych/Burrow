@@ -1,7 +1,7 @@
 import { KnownNote, TagBox } from "../components/TagBox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB,
+  ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB, loraFit,
   imageUrl, inputUrl, thumbUrl,
 } from "../api";
 import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconVideo, IconX } from "../components/icons";
@@ -365,6 +365,17 @@ export function ImagesPage({ sys, refreshSys, go }: {
                       : [...(p.character_ids || []), c.id].slice(-3) }))}><Glyph v={c.avatar} label={c.name} /> {c.name}</button>;
                 })}
               </div>}
+            {picked.map((c) => {
+              // v0.50: a trained look only really works on a model from its own family tree
+              const lo = c.trained?.lora_id && !c.trained?.off ? loras.find((l) => l.id === c.trained!.lora_id) : undefined;
+              const f = lo ? loraFit(lo, model) : "unknown";
+              if (!lo || (f !== "weak" && f !== "no")) return null;
+              const home = mains.find((m) => m.id === lo.base_id) || mains.find((m) => loraFit(lo, m) === "good");
+              return <div key={"fit" + c.id} className="hint" style={{ color: "var(--warn)", marginTop: 6 }}>
+                {c.name}'s trained look was made for {lo.tree_label || lo.family_label} models, so {f === "no" ? "it can't be used" : "it only works weakly"} with {model?.name}.
+                {home ? <> <button className="btn small" onClick={() => choose(home, false)}>Use {home.name}</button></> : " Get a model from that family for the full effect."}
+              </div>;
+            })}
             {picked.filter((c) => c.wardrobe?.outfits?.length || c.wardrobe?.expressions?.length).map((c) => (
               <div key={c.id} className="row wrap" style={{ gap: 6, marginTop: 6 }}>
                 <span className="hint">{c.name}:</span>
@@ -468,7 +479,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
             </div>
             <div className="hint" style={{ margin: "8px 0 4px" }}>Add-ons (LoRAs): only for extra styles or effects. Your characters'
               trained looks are added by the character buttons, so you never need to pick them here.</div>
-            <LoraStack loras={loras} picks={p.loras} family={model?.family} onChange={(l) => setP({ ...p, loras: l })} noteFor={loraNote}
+            <LoraStack loras={loras} picks={p.loras} model={model} onChange={(l) => setP({ ...p, loras: l })} noteFor={loraNote}
               onWord={(w) => setP({ ...p, prompt: p.prompt.includes(w) ? p.prompt : (p.prompt ? p.prompt.replace(/[,\s]*$/, ", ") : "") + w })}
               onGet={() => go("models", "get-image")} />
             {!p.init_image && <StartPicture name={null} denoise={p.denoise ?? 0.6}
@@ -640,8 +651,8 @@ function HelpersNotice({ model, onStarted }: { model: ImageModel; onStarted: () 
   );
 }
 
-function LoraStack({ loras, picks, family, onChange, onWord, onGet, noteFor }: {
-  loras: ImageModel[]; picks: LoraPick[]; family?: string; onChange: (l: LoraPick[]) => void;
+function LoraStack({ loras, picks, model, onChange, onWord, onGet, noteFor }: {
+  loras: ImageModel[]; picks: LoraPick[]; model?: ImageModel | null; onChange: (l: LoraPick[]) => void;
   onWord: (w: string) => void; onGet: () => void; noteFor?: (id: string) => string;
 }) {
   const shown = picks.filter((x) => loras.some((l) => l.id === x.id));
@@ -651,7 +662,7 @@ function LoraStack({ loras, picks, family, onChange, onWord, onGet, noteFor }: {
     <div className="field"><span className="lbl" title="Add a character or a drawing style">LoRAs</span>
       {shown.map((pick, i) => {
         const l = loras.find((m) => m.id === pick.id)!;
-        const mismatch = family && l.family && l.family !== family;
+        const fit = loraFit(l, model);
         return (
           <div key={pick.id} className={"lora" + (pick.enabled ? "" : " off")}>
             <div className="row">
@@ -661,7 +672,9 @@ function LoraStack({ loras, picks, family, onChange, onWord, onGet, noteFor }: {
               <button className="icon-btn" title="Remove" onClick={() => onChange(shown.filter((_, j) => j !== i))}><IconX /></button>
             </div>
             <input type="range" min={-1} max={2} step={0.05} value={pick.strength} onChange={(e) => set(i, { strength: +e.target.value })} style={{ width: "100%" }} />
-            {mismatch && <div className="hint" style={{ color: "var(--warn)" }}>Made for {l.family_label} models, so it may not work with this one.</div>}
+            {fit === "no" && <div className="hint" style={{ color: "var(--warn)" }}>Made for {l.tree_label || l.family_label} models, so it can't be used with this one. Burrow will leave it out.</div>}
+            {fit === "weak" && <div className="hint" style={{ color: "var(--warn)" }}>Made for {l.tree_label} models and this one is {model?.tree_label}, so it only works weakly here. Pick a {l.tree_label} model for the full effect.</div>}
+            {fit === "exact" && <div className="hint">Made on this model: best fit.</div>}
             {pick.enabled && noteFor?.(pick.id) && <div className="hint">{noteFor(pick.id)}</div>}
             {!!l.meta.trained_words?.length && <div className="row wrap" style={{ gap: 4 }}>
               {l.meta.trained_words.slice(0, 6).map((w) => <button key={w} className="chip" onClick={() => onWord(w)} title="Add to the description">+ {w}</button>)}
@@ -674,7 +687,7 @@ function LoraStack({ loras, picks, family, onChange, onWord, onGet, noteFor }: {
         : free.length > 0 && (
           <select value="" onChange={(e) => e.target.value && onChange([...shown, { id: e.target.value, strength: 0.8, enabled: true }])}>
             <option value="">+ Add a LoRA…</option>
-            {free.map((l) => <option key={l.id} value={l.id}>{l.name}{family && l.family && l.family !== family ? " (other model type)" : ""}</option>)}
+            {free.map((l) => { const f = loraFit(l, model); return <option key={l.id} value={l.id}>{l.name}{f === "no" ? " (won't work with this model)" : f === "weak" ? " (other family: weak)" : ""}</option>; })}
           </select>
         )}
     </div>
@@ -784,6 +797,7 @@ function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
         <div className="grow">
           <div className="title" title={job.params.prompt}>{job.params.prompt.slice(0, 90)}{job.params.prompt.length > 90 ? "…" : ""}</div>
           <div className="sub">{job.model_name} · {job.batch > 1 ? `${job.batch} pictures · ` : ""}{job.status}{live && timeLeft(job)}</div>
+          {(job.lora_notes || []).map((n) => <div key={n} className="hint" style={{ color: "var(--warn)" }}>{n}</div>)}
           {live && <div className="progress" style={{ marginTop: 8 }}><div style={{ width: `${job.state === "running" ? pct : 3}%` }} /></div>}
         </div>
         {live ? <button className="btn small" onClick={() => api.cancelImage(job.id)}><IconStop /> Cancel</button>

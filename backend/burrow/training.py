@@ -33,7 +33,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import cards, comfy, config, db, downloads, gpu, hold, host, images, llm, warm
+from . import cards, comfy, config, db, downloads, gpu, hold, host, images, lineage, llm, warm
 from .vram import swapper
 
 router = APIRouter()
@@ -213,12 +213,29 @@ def trained_lora(c: dict[str, Any], model_id: str | None = None) -> dict[str, An
     lo = db.get_model(t.get("lora_id") or "") if t.get("lora_id") else None
     if not lo or t.get("off"):
         return None
+    level = "unknown"
     if model_id:
         m = db.get_model(model_id)
-        fam = ((m or {}).get("meta") or {}).get("family", "")
-        if fam and fam not in TRAINABLE:
-            return None
-    return {"id": lo["id"], "strength": float(t.get("strength", DEFAULTS["strength"])), "trigger": t.get("trigger", "")}
+        if m:
+            level = lineage.fit(lo, m)
+            # v0.50: a look trained on an Illustrious model isn't put on a Pony or realistic model any more (it barely
+            # shows there and only muddies the picture); pictures of this character are sent to a model it fits
+            if not lineage.usable(level):
+                return None
+    return {"id": lo["id"], "strength": float(t.get("strength", DEFAULTS["strength"])), "trigger": t.get("trigger", ""),
+            "fit": level}
+
+
+def look_model(c: dict[str, Any]) -> dict[str, Any] | None:
+    """The image model a character's pictures should use: the model their trained look was made on, else the model
+    of their locked look (None when neither is installed)."""
+    t = (c or {}).get("trained") or {}
+    lo = db.get_model(t.get("lora_id") or "") if t.get("lora_id") and not t.get("off") else None
+    base = lineage.trained_base(lo) if lo else None
+    if base:
+        return base
+    mid = ((c or {}).get("look_recipe") or {}).get("model_id")
+    return db.get_model(mid) if mid else None
 
 
 def installed() -> bool:
@@ -820,7 +837,8 @@ class Trainer:
                          "files": [dest.name], "size_bytes": dest.stat().st_size,
                          "meta": {"family": (model.get("meta") or {}).get("family", "sdxl"), "source": "trained",
                                   "trained_words": [s["trigger"]], "character_id": c["id"],
-                                  "base_model": model["name"], "steps": st["steps"], "images": s.get("image_count", 0),
+                                  "base_model": model["name"], "base_model_id": model["id"],
+                                  "tree": lineage.tree(model), "steps": st["steps"], "images": s.get("image_count", 0),
                                   "rank": st["rank"], "trained_at": time.time()}})
         old = (c.get("trained") or {}).get("lora_id")
         db.update_character(c["id"], {"trained": {"lora_id": lora_id, "trigger": s["trigger"], "strength": st["strength"],
