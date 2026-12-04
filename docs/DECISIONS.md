@@ -8,26 +8,30 @@ hasn't answered yet.
 
 ---
 
-<<<<<<< HEAD
-## Idea batches, batch 1 (2026-12-04) — Waiting
+## Idea batches, batch 1 (2026-12-04)
 
 Ben asked for ideas in batches, kept in one running doc ("Burrow idea batches", a Claude Doc:
-https://claude.ai/artifact/DvBw6ezxEpYUyB5DRvcqsY; mockups: https://claude.ai/artifact/G966wCQ3QvnHXDzjHVUj6M).
-Nothing is built until Ben says a batch is done.
-1. Faces that react (avatar changes with reply mood) 2. Scene backdrop 3. Book view 4. Editor notes in the margin
-5. Plot board 6. Split view 7. Picture library that sorts itself (faces, describe to find) 8. Paint to fix (inpaint and
-outpaint) 9. Sketch to picture 10. Live draw 11. Feel sliders 12. More like this one 13. Wallpaper maker
-14. Adventure mode (choices, dice, stats panel) 15. Director mode 16. Characters remember you 17. Story soundtrack
-18. Story to short film or trailer 19. Story to playable game 20. Whole Minecraft resource pack 21. Train your own
-writer (chat model add-on) 22. Story from pictures
-=======
+https://claude.ai/artifact/DvBw6ezxEpYUyB5DRvcqsY). He picks on cards with Yes, No and a note on the Burrow idea picker
+page (https://claude.ai/artifact/G966wCQ3QvnHXDzjHVUj6M); every batch must come as cards like that. Nothing is built
+until Ben says to build.
+
+- **Yes:** 1 faces that react (Ben's note: "make the characters look better"), 2 scene backdrop, 3 book view,
+  4 editor notes in the margin, 7 picture library that sorts itself, 8 paint to fix, 9 sketch to picture, 10 live draw,
+  11 feel sliders, 16 characters remember you, 18 story to short film or trailer, 20 whole Minecraft resource pack,
+  21 train your own writer, 22 story from pictures
+- **No:** 5 plot board, 6 split view, 12 more like this one, 13 wallpaper maker, 14 adventure mode, 15 director mode,
+  17 story soundtrack, 19 story to playable game
+- Ben after batch 1: keep everything as automatic as possible, or have the AI ask with option cards. Leave story
+  features alone for a while (he is testing the writing). Future batches cover other mechanics.
+
+---
+
 ## Message box + and cog (2026-12-04) — Ben's own ask
 
 Ben: the + looked like "add an image" but opened a settings menu, which was confusing. He asked for it to work like
 Claude: **+ only uploads files or pictures**, and the settings go behind a **cog** in the message box.
 - **Yes (built, v0.51.2):** + opens the file picker (also on the home screen); the cog holds modes, style,
   Research, Browser and the prompt library.
->>>>>>> origin/main
 
 ---
 
