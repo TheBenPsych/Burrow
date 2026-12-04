@@ -44,12 +44,16 @@ export type TrainSession = { outfits?: TrainOutfits; id: string; character_id: s
   state: "new" | "collecting" | "picking" | "preparing" | "training" | "done" | "error" | "cancelled";
   trigger: string; image_ids: string[]; picked: string[]; want: number; pictures_left: number; picture_status: string;
   progress: TrainProgress; error: string; code?: string; settings: TrainSettings; image_count?: number; lora_id?: string;
-  elapsed_s?: number; started_at?: number; finished_at?: number };
+  elapsed_s?: number; started_at?: number; finished_at?: number; uploads?: number; draw_model_id?: string;
+  saves?: { lora_id: string; step: number; final?: boolean; picked?: boolean; job_id?: string; job_state?: string; image_id?: string }[] };
+export type TrainModel = { id: string; name: string; tree: string; tree_label: string; is_base: boolean };
 export type TrainChar = { character_id: string; name: string; session: TrainSession | null; ready: boolean;
-  not_ready: "" | "no_lock" | "model_missing" | "wrong_family"; model_name: string; trained: Trained; default_trigger: string };
+  not_ready: "" | "no_lock" | "model_missing" | "wrong_family"; model_name: string; trained: Trained; default_trigger: string;
+  styles?: { lora_id: string; tree: string; tree_label: string; name: string }[]; tree_label?: string };
 export type TrainOverview = { installed: boolean; running: TrainRunning | null;
   presets: Record<string, { label: string; passes: number; hint: string }>; defaults: TrainSettings; optimizers: string[];
-  best: [number, number]; min: number; max: number; sec_per_step: number; prep_s: number; characters: TrainChar[] };
+  best: [number, number]; min: number; max: number; sec_per_step: number; prep_s: number; characters: TrainChar[];
+  train_models?: TrainModel[]; family_bases?: Record<string, { name: string; civitai_model: number; size_gb: number }> };
 export type TrainRunning = TrainProgress & { character_id: string; name: string; state: string };
 export type WardrobeItem = { name: string; tags: string };
 export type Wardrobe = { outfits?: WardrobeItem[]; expressions?: WardrobeItem[] };
@@ -157,7 +161,7 @@ export type SizePreset = { label: string; width: number; height: number };
 export type ImageDefaults = { steps: number; cfg: number; sampler: string; scheduler: string; clip_skip?: number;
   guidance?: number; shift?: number; width: number; height: number };
 export type ImageModel = { id: string; kind: ImageKind; repo: string; name: string; files: string[]; size_bytes: number;
-  meta: { family?: string; variant?: string; base_model?: string; trained_words?: string[];
+  meta: { family?: string; variant?: string; base_model?: string; trained_words?: string[]; suggested_strength?: number | null;
     preview?: { url: string; adult: boolean } | null; source?: string; helper?: string };
   family: string; family_label: string; supported: boolean; tree?: string; tree_label?: string; base_id?: string;
   defaults?: ImageDefaults; presets?: SizePreset[]; missing_helpers?: string[]; helper_labels?: string[];
@@ -203,6 +207,7 @@ export function loraFit(l: ImageModel, m?: ImageModel | null): "exact" | "good" 
 export type CivitaiFile = { id: number; name: string; size_bytes: number; primary: boolean; fp: string; size: string;
   model_id: string; installed: boolean };
 export type CivitaiVersion = { id: number; name: string; base_model: string; family: string; trained_words: string[];
+  suggested_strength?: number | null;
   files: CivitaiFile[]; preview: { url: string; adult: boolean } | null };
 export type CivitaiModel = { id: number; name: string; type: "checkpoint" | "lora"; nsfw: boolean; creator: string;
   downloads: number; likes: number; base_model: string; family: string; preview: { url: string; adult: boolean } | null;
@@ -393,10 +398,13 @@ export const api = {
     req<ImageJob>("POST", `/api/characters/${id}/picture`, p),
   training: () => req<TrainOverview>("GET", "/api/training"),
   charTraining: (id: string) => req<TrainChar>("GET", `/api/characters/${id}/training`),
-  trainCollect: (id: string, count: number, outfits: TrainOutfits = "same") =>
-    req<TrainSession>("POST", `/api/characters/${id}/training/collect`, { count, outfits }),
+  trainCollect: (id: string, count: number, outfits: TrainOutfits = "same", model_id = "") =>
+    req<TrainSession>("POST", `/api/characters/${id}/training/collect`, { count, outfits, model_id }),
+  trainUpload: (id: string, data: string) => req<TrainSession & { tagged: boolean }>("POST", `/api/characters/${id}/training/upload`, { data }),
+  trainCompare: (id: string) => req<TrainSession>("POST", `/api/characters/${id}/training/compare`),
+  trainUseSave: (id: string, lora_id: string) => req<TrainSession>("POST", `/api/characters/${id}/training/use-save`, { lora_id }),
   trainPick: (id: string, image_ids: string[]) => req<TrainSession>("PUT", `/api/characters/${id}/training/pick`, { image_ids }),
-  trainStart: (id: string, body: Partial<TrainSettings> & { trigger: string }) =>
+  trainStart: (id: string, body: Partial<TrainSettings> & { trigger: string; base_model_id?: string }) =>
     req<TrainSession>("POST", `/api/characters/${id}/training/start`, body),
   trainCancel: (id: string) => req<TrainSession>("POST", `/api/characters/${id}/training/cancel`),
   trainDiscard: (id: string) => req<{ ok: boolean }>("DELETE", `/api/characters/${id}/training`),
@@ -552,7 +560,7 @@ export const api = {
     req<ImageModel>("PATCH", `/api/image-models/${id}`, p),
   imageOptions: () => req<ImageOptions>("GET", "/api/image-options"),
   civitai: (q: string, kind: string, sort: string, base: string, cursor = "") =>
-    req<{ items: CivitaiModel[]; next: string }>("GET", `/api/image-hub/civitai?q=${encodeURIComponent(q)}&kind=${kind}&sort=${sort}&base=${encodeURIComponent(base)}&cursor=${encodeURIComponent(cursor)}`),
+    req<{ items: CivitaiModel[]; next: string; site?: string }>("GET", `/api/image-hub/civitai?q=${encodeURIComponent(q)}&kind=${kind}&sort=${sort}&base=${encodeURIComponent(base)}&cursor=${encodeURIComponent(cursor)}`),
   hfImages: (q: string, kind: string, sort: string) =>
     req<HfImageResult[]>("GET", `/api/image-hub/hf?q=${encodeURIComponent(q)}&kind=${kind}&sort=${sort}`),
   hfImageRepo: (repo: string) => req<HfImageRepo>("GET", `/api/image-hub/hf/repo?repo=${encodeURIComponent(repo)}`),
@@ -568,6 +576,8 @@ export const api = {
   downloadHelpers: (keys: string[]) => req<Download[]>("POST", "/api/image-downloads/helpers", { keys }),
 
   startImage: (p: ImageParams) => req<ImageJob>("POST", "/api/images/jobs", p),
+  strengthTest: (job: ImageParams, lora_id: string) =>
+    req<{ lora_id: string; name: string; seed: number; jobs: { id: string; strength: number }[] }>("POST", "/api/images/strength-test", { job, lora_id }),
   imageJobs: () => req<ImageJob[]>("GET", "/api/images/jobs"),
   cancelImage: (id: string) => req("POST", `/api/images/jobs/${id}/cancel`),
   clearImageJob: (id: string) => req("DELETE", `/api/images/jobs/${id}`),

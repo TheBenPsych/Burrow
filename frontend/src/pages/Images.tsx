@@ -217,6 +217,24 @@ export function ImagesPage({ sys, refreshSys, go }: {
     return () => { alive = false; clearInterval(t); };
   }, [active, reloadGallery]);
 
+  // v0.52.0 strength tester: one LoRA at four strengths, same seed, side by side
+  const [test, setTest] = useState<{ lora_id: string; name: string; jobs: { id: string; strength: number }[] } | null>(null);
+  const runTest = async (loraId: string) => {
+    if (!p.model_id || !p.prompt.trim()) { setErr({ msg: "Describe the picture first, then test the strengths." }); return; }
+    setErr(null);
+    try {
+      const r = await api.strengthTest({ ...p, loras: p.loras.map((l) => ({ ...l, enabled: l.id === loraId ? true : l.enabled })) }, loraId);
+      setTest(r);
+      refreshSys();
+    } catch (e) { const a = e as ApiError; setErr({ msg: a.message, code: a.code, details: a.details }); }
+  };
+  const pickStrength = async (loraId: string, strength: number) => {
+    setP((x) => ({ ...x, loras: x.loras.map((l) => (l.id === loraId ? { ...l, strength } : l)) }));
+    const owner = chars.find((c) => c.trained?.lora_id === loraId);
+    if (owner) { try { await api.setTrained(owner.id, { strength }); } catch { /* the pick above still counts */ } }
+    setTest(null);
+  };
+
   const generate = async (override?: Partial<ImageParams>) => {
     const body = { ...p, ...override };
     if (!body.model_id) return;
@@ -479,7 +497,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
             </div>
             <div className="hint" style={{ margin: "8px 0 4px" }}>Add-ons (LoRAs): only for extra styles or effects. Your characters'
               trained looks are added by the character buttons, so you never need to pick them here.</div>
-            <LoraStack loras={loras} picks={p.loras} model={model} onChange={(l) => setP({ ...p, loras: l })} noteFor={loraNote}
+            <LoraStack loras={loras} picks={p.loras} model={model} onTest={runTest} onChange={(l) => setP({ ...p, loras: l })} noteFor={loraNote}
               onWord={(w) => setP({ ...p, prompt: p.prompt.includes(w) ? p.prompt : (p.prompt ? p.prompt.replace(/[,\s]*$/, ", ") : "") + w })}
               onGet={() => go("models", "get-image")} />
             {!p.init_image && <StartPicture name={null} denoise={p.denoise ?? 0.6}
@@ -496,6 +514,22 @@ export function ImagesPage({ sys, refreshSys, go }: {
 
         <div className="img-results">
           <FirstTime id="images" />
+          {test && <div className="card" style={{ marginBottom: 12 }}>
+            <div className="row"><b className="grow">Strength test: {test.name}</b>
+              <button className="icon-btn" title="Close" onClick={() => setTest(null)}><IconX /></button></div>
+            <div className="hint">Same picture, four strengths. Tap the one that looks best{chars.some((c) => c.trained?.lora_id === test.lora_id) ? " (it's saved for that character's pictures too)" : ""}.</div>
+            <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+              {test.jobs.map((t) => {
+                const j = jobs.find((x) => x.id === t.id);
+                const img = j?.images?.[0];
+                return <div key={t.id} style={{ width: 150 }}>
+                  {img ? <img src={thumbUrl(img.id)} alt="" style={{ width: "100%", borderRadius: 8 }} />
+                    : <div className="job-preview empty-prev" style={{ width: "100%", height: 150 }}>{j?.state === "error" ? "!" : <span className="spinner" />}</div>}
+                  <button className="btn small" style={{ width: "100%", marginTop: 4 }} disabled={!img} onClick={() => pickStrength(test.lora_id, t.strength)}>Use {t.strength.toFixed(2)}</button>
+                </div>;
+              })}
+            </div>
+          </div>}
           {queueSummary(jobs)}
           {jobs.filter((j) => j.state !== "done").map((j) => (
             <JobCard key={j.id} job={j} sys={sys} refreshSys={refreshSys} onRetry={() => generate(j.params)}
@@ -651,8 +685,8 @@ function HelpersNotice({ model, onStarted }: { model: ImageModel; onStarted: () 
   );
 }
 
-function LoraStack({ loras, picks, model, onChange, onWord, onGet, noteFor }: {
-  loras: ImageModel[]; picks: LoraPick[]; model?: ImageModel | null; onChange: (l: LoraPick[]) => void;
+function LoraStack({ loras, picks, model, onChange, onWord, onGet, noteFor, onTest }: {
+  loras: ImageModel[]; picks: LoraPick[]; model?: ImageModel | null; onChange: (l: LoraPick[]) => void; onTest?: (id: string) => void;
   onWord: (w: string) => void; onGet: () => void; noteFor?: (id: string) => string;
 }) {
   const shown = picks.filter((x) => loras.some((l) => l.id === x.id));
@@ -669,6 +703,7 @@ function LoraStack({ loras, picks, model, onChange, onWord, onGet, noteFor }: {
               <input type="checkbox" checked={pick.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} title="Turn on or off" />
               <span className="grow title" title={l.name}>{l.name}</span>
               <span className="hint">{pick.strength.toFixed(2)}</span>
+              {onTest && fit !== "no" && <button className="btn small ghost" title="Draw the same picture at 4 strengths, side by side" onClick={() => onTest(pick.id)}>Test</button>}
               <button className="icon-btn" title="Remove" onClick={() => onChange(shown.filter((_, j) => j !== i))}><IconX /></button>
             </div>
             <input type="range" min={-1} max={2} step={0.05} value={pick.strength} onChange={(e) => set(i, { strength: +e.target.value })} style={{ width: "100%" }} />
@@ -685,7 +720,7 @@ function LoraStack({ loras, picks, model, onChange, onWord, onGet, noteFor }: {
       {loras.length === 0
         ? <button className="btn small" onClick={onGet}><IconPlus /> Get LoRAs</button>
         : free.length > 0 && (
-          <select value="" onChange={(e) => e.target.value && onChange([...shown, { id: e.target.value, strength: 0.8, enabled: true }])}>
+          <select value="" onChange={(e) => e.target.value && onChange([...shown, { id: e.target.value, strength: loras.find((l) => l.id === e.target.value)?.meta.suggested_strength || 0.8, enabled: true }])}>
             <option value="">+ Add a LoRA…</option>
             {free.map((l) => { const f = loraFit(l, model); return <option key={l.id} value={l.id}>{l.name}{f === "no" ? " (won't work with this model)" : f === "weak" ? " (other family: weak)" : ""}</option>; })}
           </select>

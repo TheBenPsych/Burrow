@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import random
 import re
 import shutil
 import time
@@ -48,6 +49,8 @@ LOG_FILE = config.LOG_DIR / "training.log"
 
 # Image model families the trainer understands (sdxl covers Illustrious, NoobAI, Pony and JANKU).
 TRAINABLE = ("sdxl",)
+SAVES = 3  # the run is saved at 1/3 and 2/3 of the way, and at the end
+SAVES_DIR = "burrow-saves"
 MIN_PICKED, BEST_LOW, BEST_HIGH, MAX_PICKED = 10, 15, 30, 60
 
 # Sensible defaults for an SDXL/Illustrious character LoRA on a 24 GB card (Ben's plan: rank 16, alpha 8).
@@ -207,35 +210,63 @@ def with_trigger(look: str, trigger: str) -> str:
     return f"{trigger}, {look}"
 
 
-def trained_lora(c: dict[str, Any], model_id: str | None = None) -> dict[str, Any] | None:
-    """The character's own trained LoRA, if it's installed and fits the image model about to be used."""
+def trained_looks(c: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every trained look of a character that's switched on and installed: the main one first, then the ones for
+    other model families (v0.52.0 "one character, two styles", kept in trained["styles"])."""
     t = (c or {}).get("trained") or {}
-    lo = db.get_model(t.get("lora_id") or "") if t.get("lora_id") else None
-    if not lo or t.get("off"):
+    if t.get("off"):
+        return []
+    out = []
+    for entry in [t, *(t.get("styles") or [])]:
+        lo = db.get_model(entry.get("lora_id") or "") if entry.get("lora_id") else None
+        if lo:
+            out.append({"lora": lo, "trigger": entry.get("trigger") or t.get("trigger", ""),
+                        "strength": float(entry.get("strength", t.get("strength", DEFAULTS["strength"])))})
+    return out
+
+
+RANK = {"exact": 3, "good": 2, "unknown": 1}
+
+
+def trained_lora(c: dict[str, Any], model_id: str | None = None) -> dict[str, Any] | None:
+    """The character's own trained LoRA that fits the image model about to be used best (None if none fits)."""
+    looks = trained_looks(c)
+    if not looks:
         return None
-    level = "unknown"
-    if model_id:
-        m = db.get_model(model_id)
-        if m:
-            level = lineage.fit(lo, m)
-            # v0.51: a look trained on an Illustrious model isn't put on a Pony or realistic model any more (it barely
-            # shows there and only muddies the picture); pictures of this character are sent to a model it fits
-            if not lineage.usable(level):
-                return None
-    return {"id": lo["id"], "strength": float(t.get("strength", DEFAULTS["strength"])), "trigger": t.get("trigger", ""),
-            "fit": level}
+    m = db.get_model(model_id) if model_id else None
+    best, best_rank, level = None, 0, "unknown"
+    for look in looks:
+        lv = lineage.fit(look["lora"], m) if m else "unknown"
+        # v0.51: a look trained on an Illustrious model isn't put on a Pony or realistic model any more (it barely
+        # shows there and only muddies the picture); pictures of this character are sent to a model it fits
+        if RANK.get(lv, 0) > best_rank:
+            best, best_rank, level = look, RANK[lv], lv
+    if not best:
+        return None
+    return {"id": best["lora"]["id"], "strength": best["strength"], "trigger": best["trigger"], "fit": level}
 
 
 def look_model(c: dict[str, Any]) -> dict[str, Any] | None:
     """The image model a character's pictures should use: the model their trained look was made on, else the model
     of their locked look (None when neither is installed)."""
-    t = (c or {}).get("trained") or {}
-    lo = db.get_model(t.get("lora_id") or "") if t.get("lora_id") and not t.get("off") else None
-    base = lineage.trained_base(lo) if lo else None
-    if base:
-        return base
     mid = ((c or {}).get("look_recipe") or {}).get("model_id")
-    return db.get_model(mid) if mid else None
+    locked = db.get_model(mid) if mid else None
+    looks = trained_looks(c)
+    # v0.52.0: a look trained on the family's base model (or any model) also fits the locked look's model: that one
+    # draws, since it's the model they were made to look right on
+    if locked and (not looks or any(lineage.usable(lineage.fit(lk["lora"], locked)) for lk in looks)):
+        return locked
+    for lk in looks:
+        base = lineage.trained_base(lk["lora"])
+        if base and lineage.is_family_base(base):
+            # trained on the family's plain base model: a finished model of that family draws nicer pictures
+            others = [m for m in db.list_models("checkpoint") if not lineage.is_family_base(m)]
+            better = lineage.best_model_for([lk["lora"]], others)
+            if better and lineage.fit(lk["lora"], better) in ("exact", "good"):
+                return better
+        if base:
+            return base
+    return locked
 
 
 def installed() -> bool:
@@ -351,12 +382,12 @@ class Trainer:
 
     # ---------- 1. practice pictures ----------
 
-    def collect(self, c: dict[str, Any], count: int, outfits: str = "same") -> dict[str, Any]:
+    def collect(self, c: dict[str, Any], count: int, outfits: str = "same", model_id: str = "") -> dict[str, Any]:
         r = c.get("look_recipe") or {}
-        if not r.get("model_id"):
+        if not r.get("model_id") and not model_id:
             raise HTTPException(400, f"Lock {c['name']}'s look first (Characters → Edit → Make 4 pictures → Lock this "
-                                     "look). Training copies that look.")
-        model = db.get_model(r["model_id"])
+                                     "look), or pick a model to draw the practice pictures with. Training copies that look.")
+        model = db.get_model(model_id or r["model_id"])
         if not model:
             raise HTTPException(400, "The image model of the locked look isn't installed any more.")
         fam = (model.get("meta") or {}).get("family", "")
@@ -387,7 +418,13 @@ class Trainer:
             wear = outfit_for(k, outfits)
             if wear:
                 idea = f"adult, {wear}, {idea}" if outfits == "varied_nsfw" else f"{wear}, {idea}"
-            p = cards.picture_params(c, cards.PictureIn(prompt=idea, batch=batch, new_seed=True))
+            p = cards.picture_params(c, cards.PictureIn(prompt=idea, batch=batch, new_seed=True,
+                                                        model_id=model["id"] if model_id else None))
+            if model_id and model_id != r.get("model_id"):
+                # practice pictures for another style (v0.52.0): only add-ons that fit this model, and its own style
+                p["loras"] = [lo for lo in p.get("loras") or []
+                              if db.get_model(lo["id"]) and lineage.usable(lineage.fit(db.get_model(lo["id"]), model))]
+                p["style"] = None
             p["training"] = s["id"]
             try:
                 jobs.append(images.manager.start(p))
@@ -400,6 +437,8 @@ class Trainer:
                           images.manager.jobs[j]["state"] in ("queued", "preparing", "running")], *[j["id"] for j in jobs]]
         s["want"] = s.get("want", 0) + n
         s["outfits"] = outfits
+        if model_id:
+            s["draw_model_id"] = model["id"]
         s.update(state="collecting", error="")
         self.save(s)
         return self.view(s)
@@ -449,6 +488,49 @@ class Trainer:
         self.save(s)
         return self.view(s)
 
+    def add_upload(self, s: dict[str, Any], c: dict[str, Any], data: str) -> dict[str, Any]:
+        """One of your own pictures: saved to the gallery, read by the picture reader (on the processor) for its
+        booru tags, and added (ticked) to the training set. The tags become its caption."""
+        import base64
+        import binascii
+        from . import tagger
+        raw = data.split(",", 1)[1] if data.startswith("data:") else data
+        try:
+            blob = base64.b64decode(raw, validate=False)
+        except (ValueError, binascii.Error) as e:
+            raise HTTPException(400, "That file couldn't be read.") from e
+        try:
+            png, w, h = cards._as_png(blob)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(400, "That file isn't a picture Burrow can read (use PNG, JPG or WebP).") from e
+        shows, tagged = "", False
+        if tagger.have_model():
+            try:
+                general, _ = tagger.raw_tags(blob)
+                keep = [t for t, _p in general[:40] if not t.startswith("rating")]
+                shows, tagged = ", ".join(t.replace("_", " ") for t in keep), True
+            except Exception:  # noqa: BLE001 - no tags: the caption is the trigger word and look
+                pass
+        else:
+            tagger.fetch_in_background()
+        if tagger.NUDE_RE.search(shows) and minor_coded(c.get("look") or ""):
+            raise HTTPException(400, f"{c['name']}'s appearance tags read as underage, so Burrow won't train on "
+                                     "uncensored pictures of them.")
+        name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.png"
+        (config.GALLERY_DIR / name).write_bytes(png)
+        im = db.add_image(name, w, h, f"Training picture for {c['name']}",
+                          {"uploaded": True, "training_upload": c["id"], "user_prompt": shows,
+                           "character_ids": [c["id"]]})
+        s["image_ids"].append(im["id"])
+        s["picked"].append(im["id"])
+        if s["state"] == "new":
+            s["state"] = "picking"
+        s["uploads"] = s.get("uploads", 0) + 1
+        self.save(s)
+        out = self.view(s) or {}
+        out["tagged"] = tagged
+        return out
+
     @staticmethod
     def caption(c: dict[str, Any], image: dict[str, Any], trigger: str) -> str:
         """Booru tags for one picture: trigger word, the character's appearance tags, then what this picture shows."""
@@ -493,11 +575,20 @@ class Trainer:
         if not installed():
             raise HTTPException(409, "The trainer isn't installed in this copy of Burrow yet. Update Burrow (Settings → "
                                      "Update) and try again.")
-        model = db.get_model((c.get("look_recipe") or {}).get("model_id") or "")
+        # v0.52.0: train on any installed SDXL-type model: the family's base model makes a look that works on every
+        # model of that family; else the model the practice pictures were drawn with, else the locked look's model
+        want = settings.get("base_model_id") or s.get("draw_model_id") or (c.get("look_recipe") or {}).get("model_id") or ""
+        model = db.get_model(want)
+        if not model and want == settings.get("base_model_id"):
+            raise HTTPException(400, "That model to train on isn't installed.")
         if not model or not images.model_path(model).exists():
-            raise HTTPException(400, "The image model of the locked look isn't installed any more.")
+            raise HTTPException(400, "Pick a model to train on (the image model of the locked look isn't installed any "
+                                     "more).")
+        if (model.get("meta") or {}).get("family") not in TRAINABLE:
+            raise HTTPException(400, f"Training works with SDXL-type models (Illustrious, NoobAI, Pony, SDXL) for now, "
+                                     f"and {model['name']} isn't one. Pick another model to train on.")
         trigger = re.sub(r"[^A-Za-z0-9_]+", "_", (trigger or s["trigger"]).strip()).strip("_")[:40] or default_trigger(c["name"])
-        st = {**DEFAULTS, **{k: v for k, v in settings.items() if v is not None}}
+        st = {**DEFAULTS, **{k: v for k, v in settings.items() if v is not None and k != "base_model_id"}}
         if st.get("preset") in PRESETS and not settings.get("steps"):
             st["steps"] = preset_steps(st["preset"], len(picked), int(st["batch"]))
         if st["optimizer"] not in OPTIMIZERS:
@@ -641,6 +732,10 @@ class Trainer:
         ]
         if not st.get("fast"):
             cmd.append("--gradient_checkpointing")
+        if s.get("vpred"):  # v0.52.0: a v-prediction base (most NoobAI merges) has to be trained the same way
+            cmd += ["--v_parameterization", "--zero_terminal_snr"]
+        if int(st["steps"]) >= 300:  # v0.52.0: two saves along the way, so you can pick the one that looks most like them
+            cmd.append(f"--save_every_n_steps={int(st['steps']) // SAVES}")
         if st["optimizer"] == "Prodigy":
             cmd += ["--optimizer_type=Prodigy", "--learning_rate=1", "--unet_lr=1",
                     "--optimizer_args", "decouple=True", "weight_decay=0.01", "use_bias_correction=True",
@@ -665,6 +760,7 @@ class Trainer:
             extra = await asyncio.to_thread(self._check_room, s["settings"])
             self._say(s, "Writing captions…")
             base = await asyncio.to_thread(self._dataset, s, c, model, run)
+            s["vpred"] = lineage.is_vpred(model)
             s["state"] = "training"
             LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
             log = open(LOG_FILE, "w", buffering=1)
@@ -840,11 +936,94 @@ class Trainer:
                                   "base_model": model["name"], "base_model_id": model["id"],
                                   "tree": lineage.tree(model), "steps": st["steps"], "images": s.get("image_count", 0),
                                   "rank": st["rank"], "trained_at": time.time()}})
-        old = (c.get("trained") or {}).get("lora_id")
+        t_old = dict(c.get("trained") or {})
+        old = t_old.get("lora_id")
+        styles = [x for x in t_old.get("styles") or [] if db.get_model(x.get("lora_id") or "")]
+        new_tree = lineage.tree(model)
+        old_lora = db.get_model(old) if old else None
+        if old_lora and lineage.tree(old_lora) and new_tree and lineage.tree(old_lora) != new_tree:
+            # v0.52.0 one character, two styles: a look for another model family is kept next to the new one
+            styles = [x for x in styles if x.get("tree") != lineage.tree(old_lora)]
+            styles.append({"lora_id": old, "trigger": t_old.get("trigger", s["trigger"]),
+                           "strength": t_old.get("strength", st["strength"]), "tree": lineage.tree(old_lora)})
+            old = ""
+        styles = [x for x in styles if x.get("tree") != new_tree]
         db.update_character(c["id"], {"trained": {"lora_id": lora_id, "trigger": s["trigger"], "strength": st["strength"],
                                                   "at": time.time(), "images": s.get("image_count", 0),
-                                                  "steps": st["steps"], "previous": old or ""}})
+                                                  "steps": st["steps"], "previous": old or "", "tree": new_tree,
+                                                  "styles": styles}})
+        s["saves"] = self._keep_saves(s, c, model, out.parent, lora_id)
         s.update(state="done", lora_id=lora_id, progress={"phase": "Done", "step": st["steps"], "steps": st["steps"]})
+
+    def _keep_saves(self, s: dict[str, Any], c: dict[str, Any], model: dict[str, Any], out_dir: Path,
+                    final_id: str) -> list[dict[str, Any]]:
+        """The saves made along the way, as hidden LoRAs (in loras/burrow-saves), plus the final one. Older saves of
+        this character are removed (except one a character still uses)."""
+        keep_ids = {final_id}
+        for x in [c.get("trained") or {}, *((c.get("trained") or {}).get("styles") or [])]:
+            keep_ids.add(x.get("lora_id") or "")
+        for m in db.list_models("lora"):
+            if (m.get("meta") or {}).get("save_of") == c["id"] and m["id"] not in keep_ids:
+                (config.kind_dir("lora") / m["files"][0]).unlink(missing_ok=True)
+                db.delete_model(m["id"])
+        saves = []
+        folder = config.kind_dir("lora") / SAVES_DIR
+        for p in sorted(out_dir.glob(f"{s['trigger']}-step*.safetensors")):
+            m = re.search(r"-step0*(\d+)\.safetensors$", p.name)
+            if not m:
+                continue
+            step = int(m.group(1))
+            if step >= int(s["settings"]["steps"]):  # the same as the final one
+                p.unlink(missing_ok=True)
+                continue
+            folder.mkdir(parents=True, exist_ok=True)
+            dest = folder / f"{s['trigger']}-{c['id'][:6]}-step{step}.safetensors"
+            shutil.move(str(p), dest)
+            lid = downloads.model_id_for("local", f"lora/{SAVES_DIR}/{dest.stem}")
+            db.upsert_model({"id": lid, "kind": "lora", "repo": "local", "name": f"{c['name']} (step {step})",
+                             "files": [f"{SAVES_DIR}/{dest.name}"], "size_bytes": dest.stat().st_size,
+                             "meta": {"family": (model.get("meta") or {}).get("family", "sdxl"), "source": "trained",
+                                      "save_of": c["id"], "step": step, "trained_words": [s["trigger"]],
+                                      "base_model": model["name"], "base_model_id": model["id"],
+                                      "tree": lineage.tree(model)}})
+            saves.append({"lora_id": lid, "step": step})
+        if saves:
+            saves.append({"lora_id": final_id, "step": int(s["settings"]["steps"]), "final": True})
+        return saves
+
+    def compare_saves(self, s: dict[str, Any], c: dict[str, Any]) -> dict[str, Any]:
+        """The same portrait (same seed) drawn with each save, so you can pick the one that looks most like them."""
+        saves = [x for x in s.get("saves") or [] if db.get_model(x["lora_id"])]
+        if len(saves) < 2:
+            raise HTTPException(400, "This training run has no saves to compare (runs shorter than 300 steps keep only "
+                                     "the final one).")
+        m = look_model(c)
+        if not m:
+            raise HTTPException(400, "The model to draw with isn't installed any more.")
+        base = cards.picture_params(c, cards.PictureIn(model_id=m["id"]))
+        seed = random.randint(0, 2**40)
+        ids = {x["lora_id"] for x in saves}
+        for x in saves:
+            loras = [lo for lo in base.get("loras") or [] if lo.get("id") not in ids]
+            job = images.manager.start({**base, "seed": seed, "batch": 1,
+                                        "loras": [*loras, {"id": x["lora_id"], "strength": float(
+                                            (c.get("trained") or {}).get("strength", DEFAULTS["strength"])), "enabled": True}]})
+            x["job_id"] = job["id"]
+        s["saves"] = saves
+        self.save(s)
+        return self.view(s)
+
+    def use_save(self, s: dict[str, Any], c: dict[str, Any], lora_id: str) -> dict[str, Any]:
+        if lora_id not in {x["lora_id"] for x in s.get("saves") or []} or not db.get_model(lora_id):
+            raise HTTPException(404, "That save is gone.")
+        t = dict(c.get("trained") or {})
+        t["lora_id"] = lora_id
+        db.update_character(c["id"], {"trained": t})
+        s["lora_id"] = lora_id
+        for x in s.get("saves") or []:
+            x["picked"] = x["lora_id"] == lora_id
+        self.save(s)
+        return self.view(s)
 
     # ---------- what the UI sees ----------
 
@@ -859,6 +1038,12 @@ class Trainer:
         out["picked"] = [i for i in s.get("picked") or [] if i in out["image_ids"]]
         if s.get("started_at") and s["state"] in ("preparing", "training"):
             out["elapsed_s"] = round(time.time() - s["started_at"])
+        saves = []
+        for x in s.get("saves") or []:  # each save's comparison picture, once it's drawn
+            job = images.manager.jobs.get(x.get("job_id") or "") or {}
+            ims = job.get("images") or []
+            saves.append({**x, "job_state": job.get("state", ""), "image_id": ims[0]["id"] if ims else ""})
+        out["saves"] = saves
         return out
 
     def status(self) -> dict[str, Any] | None:
@@ -930,16 +1115,34 @@ def overview_for(c: dict[str, Any]) -> dict[str, Any]:
     t = c.get("trained") or {}
     lora = db.get_model(t.get("lora_id") or "") if t.get("lora_id") else None
     reason = ""
+    has_pictures = bool(s and [i for i in s.get("image_ids") or [] if db.get_image(i)])
     if not r.get("model_id"):
         reason = "no_lock"
     elif not model:
         reason = "model_missing"
     elif fam not in TRAINABLE:
         reason = "wrong_family"
+    if reason and has_pictures:
+        reason = ""  # v0.52.0: your own pictures and a model to train on are enough
     return {"character_id": c["id"], "name": c["name"], "session": trainer.view(s), "ready": not reason,
             "not_ready": reason, "model_name": (model or {}).get("name", ""),
             "trained": {**t, "lora_name": lora["name"], "installed": True} if lora else ({**t, "installed": False} if t else {}),
-            "default_trigger": default_trigger(c["name"])}
+            "default_trigger": default_trigger(c["name"]),
+            "styles": [{"lora_id": x.get("lora_id"), "tree": x.get("tree", ""), "tree_label": lineage.label(x.get("tree", "")),
+                        "name": (db.get_model(x.get("lora_id") or "") or {}).get("name", "")}
+                       for x in t.get("styles") or [] if db.get_model(x.get("lora_id") or "")],
+            "tree_label": lineage.label(t.get("tree", "")) if t.get("tree") else ""}
+
+
+def train_models() -> list[dict[str, Any]]:
+    """Installed models a look can be trained on (SDXL-type), with their family and whether each is a family base."""
+    out = []
+    for m in db.list_models("checkpoint"):
+        if (m.get("meta") or {}).get("family") in TRAINABLE:
+            t = lineage.tree(m)
+            out.append({"id": m["id"], "name": m["name"], "tree": t, "tree_label": lineage.label(t),
+                        "is_base": lineage.is_family_base(m)})
+    return out
 
 
 @router.get("/api/training")
@@ -947,7 +1150,8 @@ async def training_overview() -> dict[str, Any]:
     chars = db.list_characters()
     return {"installed": installed(), "running": trainer.status(), "presets": PRESETS, "defaults": DEFAULTS,
             "optimizers": OPTIMIZERS, "best": [BEST_LOW, BEST_HIGH], "min": MIN_PICKED, "max": MAX_PICKED,
-            "sec_per_step": _speed(), "prep_s": PREP_S,
+            "sec_per_step": _speed(), "prep_s": PREP_S, "train_models": train_models(),
+            "family_bases": lineage.FAMILY_BASES,
             "characters": [overview_for(c) for c in chars]}
 
 
@@ -959,11 +1163,48 @@ async def char_training(cid: str) -> dict[str, Any]:
 class CollectIn(BaseModel):
     count: int = Field(24, ge=2, le=40)
     outfits: str = Field("same", pattern="^(same|varied|varied_nsfw)$")  # learn the outfit too, or just the person
+    model_id: str = Field("", max_length=300)  # v0.52.0: draw them with another model (a second style)
 
 
 @router.post("/api/characters/{cid}/training/collect")
 async def collect(cid: str, body: CollectIn) -> dict[str, Any]:
-    return trainer.collect(_char(cid), body.count, body.outfits)  # type: ignore[return-value]
+    return trainer.collect(_char(cid), body.count, body.outfits, body.model_id)  # type: ignore[return-value]
+
+
+class UploadIn(BaseModel):
+    data: str = Field(..., max_length=40_000_000)  # one picture, as a data URL or base64
+
+
+@router.post("/api/characters/{cid}/training/upload")
+async def upload_picture(cid: str, body: UploadIn) -> dict[str, Any]:
+    """v0.52.0 train from your own pictures: one picture from anywhere, tagged automatically, added to the set."""
+    c = _char(cid)
+    s = trainer.get(cid) or trainer.new(c)
+    if s["state"] in ("training", "preparing"):
+        raise HTTPException(409, "This character is training right now.")
+    return await asyncio.to_thread(trainer.add_upload, s, c, body.data)  # type: ignore[return-value]
+
+
+class SaveIn(BaseModel):
+    lora_id: str = ""
+
+
+@router.post("/api/characters/{cid}/training/compare")
+async def compare_saves(cid: str) -> dict[str, Any]:
+    c = _char(cid)
+    s = trainer.get(cid)
+    if not s:
+        raise HTTPException(400, "Train a look first.")
+    return trainer.compare_saves(s, c)  # type: ignore[return-value]
+
+
+@router.post("/api/characters/{cid}/training/use-save")
+async def use_save(cid: str, body: SaveIn) -> dict[str, Any]:
+    c = _char(cid)
+    s = trainer.get(cid)
+    if not s:
+        raise HTTPException(400, "Train a look first.")
+    return trainer.use_save(s, c, body.lora_id)  # type: ignore[return-value]
 
 
 class PickIn(BaseModel):
@@ -996,6 +1237,7 @@ class StartIn(BaseModel):
     resolution: int | None = Field(None, ge=512, le=1024)
     strength: float | None = Field(None, ge=0.1, le=1.5)
     optimizer: str | None = None
+    base_model_id: str | None = Field(None, max_length=300)  # v0.52.0: the model to train on
 
 
 @router.post("/api/characters/{cid}/training/start")

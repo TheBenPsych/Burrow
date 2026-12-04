@@ -195,7 +195,10 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
         if fam.get("clip_skip") and clip_skip > 1:
             clip = out(g.add("CLIPSetLastLayer", clip=clip, stop_at_clip_layer=-clip_skip))
         ms = fam.get("model_sampling")
-        if ms:
+        if job.get("vpred"):  # v0.52.0: v-prediction models (most NoobAI merges) draw grey mush without this
+            model = out(g.add("ModelSamplingDiscrete", model=model, sampling="v_prediction", zsnr=True))
+            model = out(g.add("RescaleCFG", model=model, multiplier=0.7))
+        elif ms:
             setting = ms.get("setting", "shift")
             model = out(g.add(ms["node"], model=model,
                               **{setting: float(job.get(setting) or fam["defaults"].get(setting, 3.0))}))

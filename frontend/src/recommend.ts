@@ -13,7 +13,7 @@ export type RecSetup = {
   id: string; project: string; tier: string; variant: "uncensored" | "standard";
   mode: "swap" | "together" | "chat_only" | "image_only" | "video_only"; summary: string; tips: string[];
   chat: { ctx?: number; temperature?: number; top_p?: number; min_p?: number };
-  image: { style?: string; tamer?: boolean }; picks: RecPick[]; download_gb: number; ready: boolean; applied: boolean; own_card?: boolean;
+  image: { style?: string; tamer?: boolean }; picks: RecPick[]; alternatives?: RecPick[]; download_gb: number; ready: boolean; applied: boolean; own_card?: boolean;
 };
 export type RecProject = { id: string; label: string; icon: string; about: string; default?: boolean; soon?: boolean;
   setup: RecSetup | null };

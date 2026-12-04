@@ -3,6 +3,43 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.52.0] – 2026-12-04 · Deeper trained looks and Civitai Red
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Civitai Red**: searches and downloads also use Civitai Red, Civitai's second site where many models moved in
+  April 2026 (following your Civitai content setting), and fall back to civitai.com when Red doesn't answer. Your API
+  key is only ever sent to these two sites.
+- **LoRA finder that knows your model**: the LoRA search starts with add-ons made for your picture model's family
+  ("Fits JANKU v7"), and each LoRA starts at the strength its maker used.
+- **Strength tester**: a Test button on each LoRA draws the same picture at four strengths side by side. Tap the best
+  one; for a trained look it's saved for that character too.
+- **More picks in Recommended setups**: other strong models for the same job, each saying whether your trained looks
+  work on it. Adds a Pony model and a fast realistic Z-Image model.
+- **Pony styles**: Pony models get their own styles (anime and realistic) with the score and source tags they
+  expect, picked automatically.
+- **Train from your own pictures**: add your own pictures of a character on the Training page. Burrow tags them for you.
+- **Train on a family's base model**: pick the base model to train on, so one look works across every model of that
+  family.
+- **Pick the best save**: long training runs keep saves along the way, and Burrow draws the same picture with each
+  one so you can keep the save that looks most like them.
+- **One character, two styles**: train a second look on another family (for example anime and Pony) and Burrow uses
+  whichever fits the model it draws with.
+- **V-prediction models**: Burrow spots these newer anime models and draws and trains with them the right way.
+
+### Changes
+- Model pages open on Civitai Red when the model lives there.
+- Add-ons suggested for known characters only come from your picture model's family.
+- More Pony models are recognised by name.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- Picture models that come without their own VAE file now get the right one for their family.
+- V-prediction models no longer draw grey, washed-out pictures.
+
 ## [0.51.0] – 2026-12-04 · Trained looks on the right models
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

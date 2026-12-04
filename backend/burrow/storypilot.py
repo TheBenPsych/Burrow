@@ -499,9 +499,13 @@ async def find_loras(conv: dict[str, Any]) -> list[dict[str, Any]]:
         if ((c.get("look_recipe") or {}).get("loras")) or _offered(f"lora:{c['id']}"):
             continue
         _mark(f"lora:{c['id']}")
-        found = (await civitai.search(c["name"], kind="lora", sort="popular", limit=6)).get("items") or []
+        from . import lineage  # v0.52.0: only add-ons from the picture model's own family (Illustrious, Pony ...)
+        tree = lineage.tree(model) if model else ""
+        found = (await civitai.search(c["name"], kind="lora", sort="popular", limit=6,
+                                      base=lineage.CIVITAI_BASES.get(tree, ""))).get("items") or []
         fam = (model.get("meta") or {}).get("family") or ""
-        fits = [m for m in found if c["name"].split()[0].lower() in m["name"].lower() and (not fam or m["family"] == fam)]
+        fits = [m for m in found if c["name"].split()[0].lower() in m["name"].lower() and (not fam or m["family"] == fam)
+                and (not tree or lineage.tree_from_base(m["base_model"]) in ("", tree))]
         if not fits:
             continue
         m = fits[0]
@@ -511,7 +515,7 @@ async def find_loras(conv: dict[str, Any]) -> list[dict[str, Any]]:
                              f"{m['downloads']:,} downloads) may make {c['name']} look right in every picture. It "
                              f"fits next to your picture model. Open it on the Models page (Find on Civitai) to "
                              f"download, then use \"Test strengths\" on {c['name']}'s card.\n\n"
-                             f"https://civitai.com/models/{m['id']}", ["Thanks", "No thanks"],
+                             f"{civitai.page_url(m['id'], m.get('nsfw', False))}", ["Thanks", "No thanks"],
                              ref={"handler": "sp_lora", "model": m["id"]}))
     return out
 

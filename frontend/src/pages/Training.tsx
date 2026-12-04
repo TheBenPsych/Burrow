@@ -55,7 +55,7 @@ export function TrainingPage({ id, go }: { id: string | null; go: (page: string,
                       <strong>{t.name}{t.trained.installed && <span className="lock-badge" title="Has a trained look"><IconCheck className="ico" /> trained</span>}</strong>
                       <div className="desc">{status(t)}</div>
                       <div className="row">
-                        <button className="btn small primary" disabled={!t.ready && !t.session} onClick={() => go("training", t.character_id)}>
+                        <button className="btn small primary" disabled={!t.ready && !t.session && !o?.train_models?.length} onClick={() => go("training", t.character_id)}>
                           {t.session && ["collecting", "picking", "preparing", "training"].includes(t.session.state) ? "Open"
                             : t.trained.installed ? "Train again" : "Train a look"}</button>
                         {!t.ready && <button className="btn small" onClick={() => go("characters")}>Lock their look</button>}
@@ -94,7 +94,41 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
   const [otherClothes, setOtherClothes] = useState(info.session?.outfits ? info.session.outfits !== "same" : false);
   const [uncensored, setUncensored] = useState(info.session?.outfits === "varied_nsfw");
   const outfits: TrainOutfits = !otherClothes ? "same" : uncensored ? "varied_nsfw" : "varied";
-  const live = !!s && ["collecting", "preparing", "training"].includes(s.state);
+  const savesPending = !!s?.saves?.some((x) => x.job_id && !["done", "error", "cancelled", ""].includes(x.job_state || ""));
+  const live = !!s && (["collecting", "preparing", "training"].includes(s.state) || savesPending);
+  // v0.52.0: models to draw practice pictures with / to train on
+  const models = o.train_models || [];
+  const lockedId = c.look_recipe?.model_id || "";
+  const [drawWith, setDrawWith] = useState(info.session?.draw_model_id || lockedId || models[0]?.id || "");
+  const [trainOn, setTrainOn] = useState(info.session?.draw_model_id || lockedId || models[0]?.id || "");
+  const trainModel = models.find((m) => m.id === trainOn);
+  const familyBase = trainModel && !trainModel.is_base ? o.family_bases?.[trainModel.tree] : undefined;
+  const haveBase = trainModel ? models.find((m) => m.tree === trainModel.tree && m.is_base) : undefined;
+  const [upload, setUpload] = useState<{ done: number; total: number; untagged: number } | null>(null);
+  const addFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setErr("");
+    const list = Array.from(files).slice(0, o.max);
+    let untagged = 0;
+    setUpload({ done: 0, total: list.length, untagged: 0 });
+    for (let i = 0; i < list.length; i++) {
+      try {
+        const data = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(list[i]); });
+        const r = await api.trainUpload(c.id, data);
+        if (!r.tagged) untagged++;
+        setS(r);
+      } catch (e) { setErr(`${list[i].name}: ${(e as Error).message}`); }
+      setUpload({ done: i + 1, total: list.length, untagged });
+    }
+    onChanged();
+  };
+  const [compared, setCompared] = useState(false);
+  useEffect(() => {  // after a run with saves: draw the comparison pictures by themselves, once
+    if (s?.state === "done" && (s.saves?.length || 0) >= 2 && !s.saves!.some((x) => x.job_id) && !compared) {
+      setCompared(true);
+      api.trainCompare(c.id).then(setS).catch((e) => setErr(e.message));
+    }
+  }, [s, compared, c.id]);
 
   useEffect(() => {
     if (!live) return;
@@ -134,14 +168,15 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
           <strong>Train {c.name}'s look</strong>
           <p className="hint">Uses {c.name}'s locked look ({info.model_name || "no model"}) and appearance tags.
             {c.look ? <> Tags: <i>{c.look}</i></> : null}</p>
-          {!info.ready && !s && <div className="notice">{status(info)} <button className="btn small" onClick={() => go("characters")}>Open Characters</button></div>}
+          {!info.ready && !s && <div className="notice">{status(info)} Or add your own pictures of {c.name} below. <button className="btn small" onClick={() => go("characters")}>Open Characters</button></div>}
         </div>
       </div>
 
       {t.installed && (
         <div className="notice good" style={{ marginTop: 10 }}>
-          <IconLock className="ico" /> {c.name} has a trained look{t.off ? " (switched off)" : ""}. Every picture of {c.name} adds
+          <IconLock className="ico" /> {c.name} has a trained look{info.tree_label ? ` for ${info.tree_label} models` : ""}{t.off ? " (switched off)" : ""}. Every picture of {c.name} adds
           it automatically, with the trigger word <b>{t.trigger}</b>.
+          {!!info.styles?.length && <> Also trained for {info.styles.map((x) => x.tree_label).join(", ")} models: pictures use whichever look fits the model.</>}
           <div className="row wrap" style={{ marginTop: 8 }}>
             <label className="row" style={{ gap: 6 }}>Strength
               <input type="range" min={0.3} max={1.2} step={0.05} value={t.strength ?? 0.8}
@@ -160,10 +195,24 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
       {err && <ErrorNote>{err}</ErrorNote>}
 
       {/* 1. practice pictures */}
-      {(!s || s.state === "new" || s.state === "done" || s.state === "cancelled" || s.state === "error") && info.ready && (
+      {(!s || s.state === "new" || s.state === "done" || s.state === "cancelled" || s.state === "error") && (info.ready || models.length > 0) && (
         <div style={{ marginTop: 12 }}>
           {s?.state === "done" && <div className="notice good"><IconCheck className="ico" /> Training finished. The new look is attached
             to {c.name}. Press "Make pictures to check" above to see it.</div>}
+          {s?.state === "done" && (s.saves?.length || 0) >= 2 && <div className="card" style={{ marginTop: 10 }}>
+            <b>Pick the best save.</b> <span className="hint">The same portrait drawn with each save. Early saves bend more; the last one is the
+              strongest but can look stiff. Burrow uses the last one unless you pick another.</span>
+            <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+              {s.saves!.map((x) => <div key={x.lora_id} style={{ width: 150 }}>
+                {x.image_id ? <img src={imageUrl(x.image_id)} alt="" style={{ width: "100%", borderRadius: 8 }} />
+                  : <div className="look-pick" style={{ height: 150, display: "grid", placeItems: "center" }}>{x.job_state === "error" ? "!" : <span className="spinner" />}</div>}
+                <button className={"btn small" + ((x.picked ?? x.final) ? " primary" : "")} style={{ width: "100%", marginTop: 4 }}
+                  onClick={() => api.trainUseSave(c.id, x.lora_id).then((r) => { setS(r); onChanged(); }).catch((e) => setErr(e.message))}>
+                  {(x.picked ?? x.final) ? <><IconCheck className="ico" /> In use</> : "Use this one"}</button>
+                <div className="hint" style={{ textAlign: "center" }}>Step {x.step}{x.final ? " (last)" : ""}</div>
+              </div>)}
+            </div>
+          </div>}
           {s?.state === "cancelled" && <div className="notice">Training was cancelled. Nothing changed.</div>}
           {s?.state === "error" && <ErrorNote>{s.error}</ErrorNote>}
           {s && s.image_ids.length >= o.min && s.state !== "done"
@@ -180,11 +229,28 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
                   {" "}<b>Uncensored.</b> About half of those show {c.name} partly or fully undressed, so scenes without
                   clothes keep the same face and body. Off unless you tick it. Adults only, always: characters whose tags
                   read as underage can't use it.</label>}
-                <button className="btn primary" onClick={() => run(async () => {
-                  if (s && s.state !== "new") await api.trainDiscard(c.id);
-                  return api.trainCollect(c.id, 24, outfits);
-                })}>Make 24 practice pictures</button>
+                {models.length > 1 && <label className="field" style={{ maxWidth: 420 }}>
+                  <span>Draw them with{lockedId ? "" : " (pick a model)"}</span>
+                  <select value={drawWith} onChange={(e) => { setDrawWith(e.target.value); setTrainOn(e.target.value); }}>
+                    {models.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.tree_label || "SDXL"}){m.id === lockedId ? " · their locked look" : ""}</option>)}
+                  </select>
+                  {drawWith !== lockedId && lockedId && <span className="hint">A second style: {c.name} drawn by this model gets their own trained look for
+                    its family, and keeps the one they have for the other family. Pictures use whichever fits the model.</span>}
+                </label>}
+                <div className="row wrap">
+                  <button className="btn primary" disabled={!lockedId && !drawWith} onClick={() => run(async () => {
+                    if (s && s.state !== "new") await api.trainDiscard(c.id);
+                    return api.trainCollect(c.id, 24, outfits, drawWith !== lockedId ? drawWith : "");
+                  })}>Make 24 practice pictures</button>
+                  <span className="hint">or</span>
+                  <label className="btn">Use your own pictures
+                    <input type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} /></label>
+                </div>
+                <p className="hint">Your own pictures: 15 to 30 of {c.name} from anywhere (art, screenshots, renders), each read for its
+                  tags on the processor. They teach details your model has never drawn. You can mix them with practice pictures.</p>
               </>}
+          {upload && <p className="hint">{upload.done < upload.total ? <><span className="spinner" /> Adding pictures: {upload.done} of {upload.total}…</>
+            : `Added ${upload.done} pictures.`}{upload.untagged ? ` ${upload.untagged} couldn't be tagged yet (the picture reader is downloading); they use the appearance tags only.` : ""}</p>}
         </div>
       )}
 
@@ -214,7 +280,9 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
           <div className="row wrap">
             <span className={"grow " + (n < o.min ? "bad-text" : "hint")}>{n} picked. {n < o.min ? `At least ${o.min} are needed. ` : ""}
               {lo} to {hi} is best.</span>
-            {s.state !== "collecting" && <button className="btn" onClick={() => run(() => api.trainCollect(c.id, 8, s.outfits || "same"))}>Make 8 more</button>}
+            {s.state !== "collecting" && <button className="btn" onClick={() => run(() => api.trainCollect(c.id, 8, s.outfits || "same", s.draw_model_id || ""))}>Make 8 more</button>}
+            {s.state !== "collecting" && <label className="btn">Add your own
+              <input type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} /></label>}
           </div>
         </div>
       )}
@@ -230,7 +298,18 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
                 {p.label}</button>
             ))}
           </div>
-          <p className="hint">{o.presets[st.preset]?.hint} Takes {minutes(estimate)}.</p>
+          <p className="hint">{o.presets[st.preset]?.hint} Takes {minutes(estimate)}. Two saves are kept along the way, so afterwards you
+            can pick the one that looks most like {c.name}.</p>
+          {models.length > 0 && <label className="field" style={{ maxWidth: 420 }}><span>Train on</span>
+            <select value={trainOn} onChange={(e) => setTrainOn(e.target.value)}>
+              {models.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.tree_label || "SDXL"}){m.is_base ? " · family base: works on the whole family" : ""}</option>)}
+            </select></label>}
+          {trainModel && !trainModel.is_base && (haveBase
+            ? <p className="hint">Tip: train on <button className="link" onClick={() => setTrainOn(haveBase.id)}>{haveBase.name}</button> instead and the look works
+                about equally well on every {trainModel.tree_label} model. Training on {trainModel.name} makes it best on that one model.</p>
+            : familyBase && <p className="hint">For a look that works on every {trainModel.tree_label} model, train on the family's base model,
+                {" "}{familyBase.name} ({familyBase.size_gb} GB). <button className="btn small" onClick={() => api.downloadCivitaiModel(familyBase.civitai_model)
+                  .then(() => setErr("")).catch((e) => setErr((e as Error).message))}>Get {familyBase.name}</button> Then pick it here.</p>)}
           <details className="advanced">
             <summary>Advanced (you don't need these)</summary>
             <label className="field"><span>Trigger word (calls up the look; added to pictures for you)</span>
@@ -262,7 +341,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
             <button className="btn small ghost" onClick={() => { setSt({ ...o.defaults }); setTrigger(info.default_trigger); }}>Back to the recommended settings</button>
           </details>
           <div className="row wrap">
-            <button className="btn primary" disabled={n < o.min || !o.installed} onClick={() => run(() => api.trainStart(c.id, { ...st, steps: o.presets[st.preset] ? undefined : st.steps, trigger }))}>
+            <button className="btn primary" disabled={n < o.min || !o.installed} onClick={() => run(() => api.trainStart(c.id, { ...st, steps: o.presets[st.preset] ? undefined : st.steps, trigger, base_model_id: trainOn || undefined }))}>
               Start training</button>
             {!o.installed && <span className="hint">Update Burrow first (Settings → Update).</span>}
             <span className="grow" />

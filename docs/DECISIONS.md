@@ -129,6 +129,17 @@ E. Feels like Claude
 
 ---
 
+## Deeper trained looks and uncensored work (2026-12-04)
+
+Asked in the "Make character LoRAs work better" thread, after the family-matching fix (v0.51.0).
+- **Yes:** 1 train from your own pictures, 2 training that works on the whole model family, 3 strength tester,
+  4 pick the best save from a training run, 5 one character in two styles (anime and realistic), 6 reference picture
+  for untrained characters, 7 LoRA finder that knows your model (Ben: pull from Civitai Red properly, that's where the
+  uncensored models are), 9 best uncensored model per job, 10 body and hands touch-up plus upscale, 11 heat level per
+  chat (Ben: only shown with uncensored models), 12 private vault.
+- **No:** 8 scene kits.
+- Shipped: 1, 2, 3, 4, 5, 7 and 9 in v0.52.0 (plus Pony source tags, more Pony names and v-prediction models, found while checking). 6, 10, 11 and 12 come next.
+
 ## More Claude-like abilities (2026-12-04)
 
 Being built in the "Find more feature ideas" thread.

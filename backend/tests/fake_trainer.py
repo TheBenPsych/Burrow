@@ -49,4 +49,7 @@ out_dir.mkdir(parents=True, exist_ok=True)
 header = json.dumps({"lora_unet_down_blocks_0_attn.lora_down.weight": {"dtype": "F16", "shape": [1],
                                                                         "data_offsets": [0, 2]}}).encode()
 (out_dir / f"{args['output_name']}.safetensors").write_bytes(struct.pack("<Q", len(header)) + header + b"\0\0")
+every = int(args.get("save_every_n_steps", 0) or 0)
+for k in range(every, steps, every) if every else []:  # the saves made along the way
+    (out_dir / f"{args['output_name']}-step{k:08d}.safetensors").write_bytes(struct.pack("<Q", len(header)) + header + b"\0\0")
 print("INFO     model saved.", flush=True)

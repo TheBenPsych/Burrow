@@ -105,6 +105,10 @@ export function ImageInstalled({ reloadKey, onGet, onStarted }: { reloadKey: num
 // ---------------- browse ----------------
 
 const BASES = ["", "Illustrious", "NoobAI", "Pony", "SDXL 1.0", "SD 1.5", "Flux.1 D", "Flux.1 S", "Chroma", "ZImageTurbo"];
+// v0.52.0: a model family -> the Civitai base models that make LoRAs for it (the LoRA finder that knows your model)
+const TREE_BASES: Record<string, string> = { illustrious: "Illustrious,NoobAI", pony: "Pony", sdxl: "SDXL 1.0", sd15: "SD 1.5",
+  flux: "Flux.1 D,Flux.1 S", chroma: "Chroma", zimage: "ZImageTurbo" };
+const civitaiPage = (id: number, adult: boolean) => `https://${adult ? "civitai.red" : "civitai.com"}/models/${id}`;
 
 export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
   const [source, setSource] = useState<"civitai" | "hf">("civitai");
@@ -120,6 +124,17 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
   const [openCiv, setOpenCiv] = useState<CivitaiModel | null>(null);
   const [openHf, setOpenHf] = useState<string | null>(null);
   const [recBusy, setRecBusy] = useState(false);
+  const [site, setSite] = useState("");
+  const [mine, setMine] = useState<ImageModel[]>([]);
+  useEffect(() => { api.imageModels().then((ms) => setMine(ms.filter((m) => m.kind === "checkpoint" || m.kind === "diffusion_model"))).catch(() => setMine([])); }, []);
+  // "Fits <model>" choices: one per family of the picture models you have, newest model first
+  const fits = Object.values(mine.reduce((acc, m) => {
+    const b = m.tree && TREE_BASES[m.tree];
+    if (b && !acc[b]) acc[b] = { base: b, label: `Fits ${m.name} (${m.tree_label || m.family_label})` };
+    return acc;
+  }, {} as Record<string, { base: string; label: string }>));
+  // LoRAs: start with the ones that fit your newest picture model
+  useEffect(() => { if (kind === "lora" && !base && fits.length) setBase(fits[0].base); }, [kind, fits.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const search = useCallback(async (more = false) => {
     setErr("");
@@ -127,7 +142,7 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
       if (!more) setCiv(null);
       try {
         const r = await api.civitai(q, kind, sort, base, more ? next : "");
-        setCiv((c) => (more && c ? [...c, ...r.items] : r.items)); setNext(r.next);
+        setCiv((c) => (more && c ? [...c, ...r.items] : r.items)); setNext(r.next); setSite(r.site || "");
       } catch (e) { setErr((e as Error).message); setCiv([]); }
     } else {
       setHfRes(null);
@@ -164,6 +179,7 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
         <input type="text" placeholder={source === "civitai" ? "Search Civitai (e.g. anime, realistic, a character name)" : "Search Hugging Face"}
           value={q} onChange={(e) => setQ(e.target.value)} />
         {source === "civitai" && <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Model type">
+          {fits.map((f) => <option key={"fit" + f.base} value={f.base}>{f.label}</option>)}
           {BASES.map((b) => <option key={b} value={b}>{b || "All types"}</option>)}</select>}
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
           <option value="popular">Most downloaded</option><option value="rated">Highest rated</option>
@@ -172,6 +188,8 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
         <button className="btn primary" type="submit">Search</button>
       </form>
       {err && <ErrorNote style={{ marginBottom: 12 }}>{err}</ErrorNote>}
+      {source === "civitai" && site === "Civitai Red" && civ !== null &&
+        <div className="hint" style={{ marginBottom: 10 }}>Results from Civitai Red, where adult models live since April 2026 (turn adult results off in Settings to search only civitai.com).</div>}
       {source === "civitai" ? (
         civ === null ? <div className="muted"><span className="spinner" /> Searching…</div>
           : civ.length === 0 && !err ? <div className="empty">Nothing found. Try another word or type.</div>
@@ -217,7 +235,7 @@ function CivitaiModal({ m, adult, onClose, onStarted }: { m: CivitaiModel; adult
     <Modal title={m.name} onClose={onClose}>
       <div className="stack">
         <div className="row wrap" style={{ gap: 6 }}>
-          <a href={`https://civitai.com/models/${m.id}`} target="_blank" rel="noreferrer" className="ext-link">View on Civitai <GlyphSvg name="external" /></a>
+          <a href={civitaiPage(m.id, m.nsfw)} target="_blank" rel="noreferrer" className="ext-link">View on {m.nsfw ? "Civitai Red" : "Civitai"} <GlyphSvg name="external" /></a>
           <span className="badge">{m.type === "lora" ? "LoRA" : "Model"}</span>
           {m.creator && <span className="badge">by {m.creator}</span>}
           {m.nsfw && <span className="badge tight">Adult content</span>}
@@ -228,6 +246,7 @@ function CivitaiModal({ m, adult, onClose, onStarted }: { m: CivitaiModel; adult
             {m.versions.map((x, i) => <option key={x.id} value={i}>{x.name} ({x.base_model}){i === 0 ? " · newest" : ""}</option>)}</select></label>}
         {v && !v.family && <div className="notice warn">Burrow can't use {v.base_model} models yet. It supports SD 1.5, SDXL (Pony, Illustrious, NoobAI), Flux.1, Chroma and Z-Image.</div>}
         {v?.trained_words.length ? <div className="hint">Trigger words: {v.trained_words.join(", ")}</div> : null}
+        {v?.suggested_strength ? <div className="hint">Strength its maker used: {v.suggested_strength}. Burrow starts it there.</div> : null}
         {err && <ErrorNote>{err}</ErrorNote>}
         <div className="list">
           {v?.files.map((f) => (

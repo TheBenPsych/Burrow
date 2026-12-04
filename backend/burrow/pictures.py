@@ -209,14 +209,18 @@ def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None, text: st
     from . import lineage, training  # late import: training imports this module's neighbours
     ok = {m["id"]: m for m in image_models()}
     chars = [c for c in (db.get_character(cid) for cid in char_ids or []) if c]
-    trained = [lo for lo in (db.get_model((c.get("trained") or {}).get("lora_id") or "")
-                             for c in chars if (c.get("trained") or {}).get("lora_id")
-                             and not (c.get("trained") or {}).get("off")) if lo]
+    looks = [[lk["lora"] for lk in training.trained_looks(c)] for c in chars]  # each person's looks (one per style)
+    looks = [x for x in looks if x]
+    trained = [x[0] for x in looks]
     choice = str((conv.get("settings") or {}).get("picture_model") or "")
     # v0.51: the chat's own pick wins, unless a pictured character's trained look can't work on it (then they'd be
-    # drawn as someone else, so the picture goes to a model their trained look fits)
-    if choice in ok and all(lineage.usable(lineage.fit(lo, ok[choice])) for lo in trained):
+    # drawn as someone else, so the picture goes to a model their trained look fits). v0.52.0: a character with a
+    # look for each style (anime and realistic) fits either kind of model.
+    if choice in ok and all(any(lineage.usable(lineage.fit(lo, ok[choice])) for lo in x) for x in looks):
         return ok[choice]
+    words = auto_pick(text, ok)
+    if words and any(len(x) > 1 for x in looks) and all(any(lineage.usable(lineage.fit(lo, words)) for lo in x) for x in looks):
+        return words  # "a photo of her": her realistic look draws it
     if len(trained) >= 2:  # two or three trained people: the model that fits the most of them
         best = lineage.best_model_for(trained, list(ok.values()))
         if best:
@@ -250,7 +254,12 @@ def pick_style(model: dict[str, Any]) -> str | None:
         if p.get("model_id") == model["id"]:
             return p.get("style") or None
     fam = (model.get("meta") or {}).get("family", "")
-    if fam == "sdxl" and re.search(r"illustrious|noob|janku|il[-_ ]?xl", model["name"], re.I):
+    from . import lineage  # late import
+    tree = lineage.tree(model) if fam == "sdxl" else ""
+    if tree == "pony":  # v0.52.0: Pony models want their own score and source tags
+        real = re.search(r"realis|photo|real[-_ ]?pony|\breal\b", f"{model['name']} {(model.get('files') or [''])[0]}", re.I)
+        return "pony_real" if real else "pony"
+    if tree == "illustrious" or (fam == "sdxl" and re.search(r"illustrious|noob|janku|il[-_ ]?xl", model["name"], re.I)):
         return "anime"
     return None
 

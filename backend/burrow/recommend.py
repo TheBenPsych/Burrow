@@ -88,6 +88,9 @@ def validate(data: Any) -> list[str]:
                 errs.append(f"setup {sid}: bad pick {p}")
             elif models[p["model"]]["role"] not in ROLES[p["slot"]]:
                 errs.append(f"setup {sid}: {p['model']} can't fill the {p['slot']} slot")
+        for a in s.get("alternatives", []):
+            if a not in models:
+                errs.append(f"setup {sid}: unknown alternative {a}")
     return errs
 
 
@@ -284,12 +287,17 @@ def describe_setup(s: dict[str, Any], data: dict[str, Any], budget_mb: int) -> d
         picks.append({**_model_out(p["model"], m, ctx, budget_mb), "slot": p["slot"],
                       "strength": p.get("strength"), "note": p.get("note", "")})
     real = [p for p in picks if not p["soon"]]
-    tips = [*s.get("tips", []), *_trained_notes(picks, trained_trees())]
+    trees = trained_trees()
+    tips = [*s.get("tips", []), *_trained_notes(picks, trees)]
+    # v0.52.0: other strong picks for the same job (another family or look), with the same family check
+    alternatives = [{**_model_out(k, data["models"][k], ctx, budget_mb), "slot": "image"}
+                    for k in s.get("alternatives", []) if k in data["models"]]
+    _trained_notes(alternatives, trees)
     applied = (db.get_setting("applied_setups", {}) or {}).get(s["project"])
     return {
         "id": setup_id(s), "project": s["project"], "tier": s["tier"], "variant": s["variant"],
         "mode": s.get("mode", "swap"), "summary": s.get("summary", ""), "tips": tips,
-        "chat": s.get("chat", {}), "image": s.get("image", {}), "picks": picks,
+        "chat": s.get("chat", {}), "image": s.get("image", {}), "picks": picks, "alternatives": alternatives,
         "download_gb": round(sum(p["size_gb"] for p in real if not p["installed"]), 1),
         "ready": bool(real) and all(p["installed"] for p in real),
         "applied": bool(applied and applied.get("id") == setup_id(s)),

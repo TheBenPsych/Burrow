@@ -26,6 +26,9 @@ docs/DECISIONS.md). Built in this order:
 | Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Done (v0.47.0) |
 | Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Done (v0.49.0) |
 | Trained looks on the right models | model families for LoRAs and picture models, characters sent to a model their trained look fits, fit notes and warnings, setups show which models fit your trained looks | Done (v0.51.0) |
+| Civitai Red and LoRA finder | adult models from Civitai Red, LoRA search by the model family, strength tester, more picks in setups, Pony styles, v-prediction models | Done (v0.52.0) |
+| Deeper trained looks | train from your own pictures, family-wide training, pick the best save, one character in two styles | Done (v0.52.0) |
+| Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)
 Ben said yes to all 15 on 2026-12-04:
