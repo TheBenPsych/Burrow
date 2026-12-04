@@ -74,7 +74,7 @@ Ben picked all eight on 2026-12-03 ("the more it's like a full Claude chat, the 
 | --- | --- | --- |
 | 1 | Story music and sound effects (also for Minecraft mods) | Planned |
 | 2 | Talking characters (a portrait speaks a line, lips in time) | Planned |
-| 3 | Play a story as a visual novel (one file, double-click to play) | Planned |
+| 3 | Play a story as a visual novel (one file, double-click to play) | Done (v0.38.0) |
 | 4 | Video clips inside stories | Planned |
 | 5 | The AI plans comic pages and draws the missing panels | Planned |
 | 6 | Story map: paths, timeline, who feels what | Done (v0.37.0) |
@@ -88,6 +88,14 @@ v0.37.0 notes: `storymap.py` (router). Paths come from `message_versions` (a ver
 settings (`storymap`). The world map: one more call (`STYLE:` + `name | x | y`), then an ordinary picture job
 (`map_params`, wide, no-text negative) whose result is linked by `on_job_finished` (images.manager listener). Pins are
 HTML over the picture, draggable, saved with PUT.
+v0.38.0 notes: `novel.py` builds {nodes: {lines, next, choices}} from the chat and its saved versions (a fork after
+a message ends the scene with choices: the rest of the current path first, then each version; labels from
+`choice_labels`, the first message that differs). Lines: paragraphs (≤320 chars), `{bg}` where a finished
+`<picture>` was, speaker = cast name nearest the first quote mark (names inside the quotes count less), group
+chats fall back to the message's speaker. Sprites: portrait, else the newest one-person story picture, cut out with
+`cutout.py` (BiRefNet lite ONNX, CPU, models/tools/birefnet-lite) or framed. Optional Kokoro voices per line (MP3).
+The player is `assets/novel_player.html` (JSON in `/*{{DATA}}*/null`, pictures and sounds as data: URLs, save in
+localStorage). `music` ({conv id: data URL}) is played per chapter; filled by the music feature.
 
 ## Desktop app, no Docker (from v0.32.0)
 Ben asked on 2026-12-03 for Burrow to become a normal Windows app with no Docker. The plan (with his picks from the
