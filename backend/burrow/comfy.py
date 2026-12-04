@@ -113,36 +113,46 @@ class ComfyManager:
                 "--user-directory", str(self.work / "user"),
                 "--reserve-vram", f"{safety_gb:.1f}",  # keep room for Windows so the PC never locks up
             ]
-            self.started_fast_disk = fast_disk()
-            if self.started_fast_disk:
-                # Without this ComfyUI keeps a "pinned" copy of each model in RAM that Linux can't hand back. With
-                # 24 GB for Docker and a 14 GB video model that left 3 GB free (v0.8.1, Ben's PC). Disk-backed, the
-                # copy sits in the file cache instead, which is given back the moment anything else needs it.
-                args.append("--fast-disk")
-            self.state, self.error = "starting", ""
-            g = await asyncio.to_thread(gpu.status, 0)
-            self.idle_mb = max(g["used_mb"] - self.chat_mb(), 0) if g.get("available") else None
-            log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
-            log.write("$ " + " ".join(args) + "\n")
-            log.flush()
-            try:
-                self.proc = await asyncio.create_subprocess_exec(
-                    *args, stdout=log, stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(),
-                    cwd=os.path.dirname(config.COMFY_MAIN) or None,
-                )
-            except OSError as e:
-                self.state, self.error = "error", f"Couldn't start the image engine: {e}"
-                raise ComfyError(self.error) from e
-            finally:
-                log.close()
-            ok = await self._wait_ready(timeout)
-            gpu.invalidate()
+            from . import speedup  # late import: speedup reads the settings database
+            fast = speedup.engine_args()  # v0.56.0: faster maths, once tested on this PC
+            ok = await self._spawn(args + fast, timeout)
+            if not ok and fast and speedup.note_start_failed(args + fast, self.log_tail()):
+                await self._stop()  # the faster maths broke it: it's turned off now, start the normal way
+                ok = await self._spawn(args, timeout)
             if not ok:
                 tail = self.log_tail()
                 await self._stop()
                 self.state, self.error = "error", "The image engine failed to start.\n" + tail
                 raise ComfyError(self.error)
             self.state = "ready"
+
+    async def _spawn(self, args: list[str], timeout: float) -> bool:
+        """Start the engine program with these flags and wait until it answers."""
+        self.started_fast_disk = fast_disk()
+        if self.started_fast_disk:
+            # Without this ComfyUI keeps a "pinned" copy of each model in RAM that Linux can't hand back. With
+            # 24 GB for Docker and a 14 GB video model that left 3 GB free (v0.8.1, Ben's PC). Disk-backed, the
+            # copy sits in the file cache instead, which is given back the moment anything else needs it.
+            args = [*args, "--fast-disk"]
+        self.state, self.error = "starting", ""
+        g = await asyncio.to_thread(gpu.status, 0)
+        self.idle_mb = max(g["used_mb"] - self.chat_mb(), 0) if g.get("available") else None
+        log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
+        log.write("$ " + " ".join(args) + "\n")
+        log.flush()
+        try:
+            self.proc = await asyncio.create_subprocess_exec(
+                *args, stdout=log, stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(),
+                cwd=os.path.dirname(config.COMFY_MAIN) or None,
+            )
+        except OSError as e:
+            self.state, self.error = "error", f"Couldn't start the image engine: {e}"
+            raise ComfyError(self.error) from e
+        finally:
+            log.close()
+        ok = await self._wait_ready(timeout)
+        gpu.invalidate()
+        return ok
 
     async def _wait_ready(self, timeout: float) -> bool:
         deadline = time.monotonic() + timeout

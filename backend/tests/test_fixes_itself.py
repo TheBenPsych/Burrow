@@ -62,10 +62,14 @@ def test_repeating_reply_is_cut_and_finished(client):
 
 def test_picture_retry_makes_it_smaller_once():
     from burrow import selfheal
-    p = {"width": 1216, "height": 832, "batch": 4}
+    p = {"width": 1216, "height": 832, "batch": 1}
     again, why = selfheal.picture_retry(p, "CUDA error: out of memory")
     assert again["width"] == 896 and again["height"] == 576 and again["batch"] == 1 and "smaller" in why
     assert selfheal.picture_retry(again, "CUDA error: out of memory") is None  # only once
+    # v0.56.0: four at once that don't fit are drawn two at a time, same size, none lost
+    again, why = selfheal.picture_retry({**p, "batch": 4}, "CUDA error: out of memory")
+    assert again["batch"] == 4 and again["group"] == 2 and again["width"] == 1216 and "2 at a time" in why
+    p = {**p, "batch": 4}
     assert selfheal.picture_retry(p, "Unknown model file") is None  # not a memory or crash problem
     again, why = selfheal.picture_retry(p, "The image engine stopped unexpectedly.")
     assert again["width"] == 1216 and "restarted" in why

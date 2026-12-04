@@ -16,6 +16,7 @@ import { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRe
 import { AboutYouCards } from "../components/AboutYou";
 import { InstalledModel, NoRepeat, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 import { StorageCard } from "../components/StorageCard";
+import { SpeedCard } from "../components/SpeedCard";
 import { CleanupCard } from "../components/CleanupCard";
 import { VoiceCard } from "../components/VoiceCard";
 import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
@@ -322,6 +323,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           </Item>
           {tut && <TutorialModal id="artifacts" onClose={() => setTut(false)} />}
           <Item k="chat"><VoiceCard /></Item>
+          <Item k="pictures"><SpeedCard /></Item>
           <Item k="pictures">
           <div className="card">
             <h2>Pictures in chat</h2>

@@ -35,6 +35,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from . import cards, civitai, comfy, config, db, downloads, fit, gpu, hold, images, warm
+from .speedup import clip_cache
 from .vram import RoomError, swapper
 
 router = APIRouter()
@@ -493,7 +494,11 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
             m = g.add("LoraLoaderModelOnly", model=m, lora_name=f[k], strength_model=1.0)
         for lo in loras:
             m = g.add("LoraLoaderModelOnly", model=m, lora_name=lo["file"], strength_model=float(lo["strength"]))
-        return g.add("ModelSamplingSD3", model=m, shift=float(s["shift"]))
+        m = g.add("ModelSamplingSD3", model=m, shift=float(s["shift"]))
+        if float(s.get("easycache") or 0) > 0:  # v0.56.0: step caching for the slower, many-step clips
+            m = g.add("EasyCache", model=m, reuse_threshold=float(s["easycache"]), start_percent=0.15,
+                      end_percent=0.95, verbose=False)
+        return m
 
     w, h, n = int(s["width"]), int(s["height"]), int(s["frames"])
     steps = int(s["steps"])
@@ -900,6 +905,7 @@ class VideoJobs:
                     "parts": parts if clips > 1 else [], "save": shape.get("save") or {}, "batch": shape.get("batch")}
         if extend:
             settings.update(extend_video=start_image, extend_frames=extend["frames"])
+        settings["easycache"] = clip_cache(steps)  # v0.56.0: skip near-identical steps on the slower HD clips
         workflow = build_workflow(settings)
         sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
         per_clip = max(1, len(sampler_ids) // clips)

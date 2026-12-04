@@ -78,6 +78,11 @@ def picture_retry(p: dict[str, Any], error: str) -> tuple[dict[str, Any], str] |
     if not setting_on() or p.get("_healed"):
         return None
     if is_oom(error):
+        batch = int(p.get("batch") or 1)
+        if batch > 1 and not p.get("group"):  # v0.56.0: keep every picture, just draw them a few at a time
+            return ({**p, "group": max(1, batch // 2), "_healed": True},
+                    f"ran out of graphics memory drawing {batch} at once, so Burrow restarted the picture engine "
+                    f"and drew them {max(1, batch // 2)} at a time")
         q = smaller_picture(p)
         if q:
             return q, (f"ran out of graphics memory, so Burrow restarted the picture engine and made it smaller "

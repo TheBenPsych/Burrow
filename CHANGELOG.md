@@ -3,6 +3,32 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.56.0] – 2026-12-04 · Faster pictures and clips
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Speed test for pictures** (Settings → Pictures → Speed): Burrow tries each speed-up on your PC with the picture
+  model you used last and only keeps the ones that are really faster and still draw the same-looking picture.
+- **Step caching**: pictures and slower clips skip work that barely changes between steps.
+- **Faster maths for the picture engine**: an optional add-on (about 300 MB, one click) that makes drawing faster on
+  most graphics cards. After it installs, the speed test runs by itself. If the engine ever fails to start with it,
+  Burrow turns it off and starts normally.
+- **Built for your card**: each picture model can be built once for your graphics card, so the pictures after the
+  first one draw faster.
+
+### Changes
+- Every speed-up can be switched off on its own, and **Back to normal speed** forgets every test result.
+- **Make new pictures twice the size straight away** (off by default): done right after the face touch-up while the
+  picture model is still loaded, so there is no model swap in between.
+
+### Performance fixes
+- Re-rolls keep the work of reading your prompt, so only the drawing is done again.
+
+### Bug fixes
+- When four pictures at once ran out of graphics memory, the retry drew just one smaller picture. It now draws all
+  of them at the same size, a few at a time.
+
 ## [0.55.1] – 2026-12-04 · Safer updates with two Windows accounts
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
