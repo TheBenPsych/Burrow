@@ -17,7 +17,7 @@ from collections.abc import Callable
 from typing import Any
 
 from . import autolog, comfy, config, db, faces, families, hold, known, lettering, lineage, pose
-from . import selfheal
+from . import selfheal, speedup
 from .vram import RoomError, swapper
 
 KEEP_FINISHED = 40  # finished jobs remembered for the "recent" list
@@ -288,7 +288,9 @@ class ImageJobs:
                                  {"helpers": [key], "family": family})
             control_file = helper["files"][0]
             lora_bytes += helper["size_bytes"]  # it sits in VRAM next to the model, so the fit check counts it
-        est = families.estimate_mb(family, model["size_bytes"], te_bytes, lora_bytes, w, h, batch)
+        group = int(p.get("group") or 0)  # v0.56.0: drawn in smaller groups when all at once didn't fit
+        est = families.estimate_mb(family, model["size_bytes"], te_bytes, lora_bytes, w, h,
+                                   min(batch, group) if 0 < group < batch else batch)
         return {"model": model, "family": family, "loras": loras, "te_files": te_files, "vae_file": vae_file,
                 "width": w, "height": h, "batch": batch, "defaults": d, "control_file": control_file,
                 "tries": tries if tries > 1 else 0, "lora_notes": lora_notes, **est}
@@ -491,6 +493,8 @@ class ImageJobs:
             "prefix": f"burrow/{job['id']}", "control": control,
             "layout_masks": any(r.get("mask_image") for r in regions),
         }
+        # v0.56.0: the speed-ups this PC's speed test kept for this model (or the test's own choice)
+        settings.update(speedup.picture_opts(settings["model_file"], settings["steps"], p.get("speed_override")))
         workflow = families.build_workflow(settings)
         flat: dict[str, Any] | None = None
         if regions or control:  # if the engine refuses the split drawing, draw it the plain way rather than not at all
@@ -512,7 +516,18 @@ class ImageJobs:
                 job.update(step=ev["step"], steps=ev["steps"], status=f"Drawing… step {ev['step']} of {ev['steps']}")
 
         try:
-            outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
+            group = int(p.get("group") or 0)
+            if 0 < group < int(settings["batch"]):
+                # v0.56.0: all of them at once didn't fit the graphics card, so they're drawn a few at a time
+                outputs = []
+                for k in range(0, int(settings["batch"]), group):
+                    if self._cancelled(job):
+                        break
+                    part = {**settings, "batch": min(group, int(settings["batch"]) - k), "seed": int(seed) + k * 1009}
+                    outputs += await comfy.manager.run(families.build_workflow(part), progress,
+                                                       lambda: job["id"] in self._cancel)
+            else:
+                outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel)
         except comfy.ComfyError as e:
             said = str(e).lower()
             if flat is None or self._cancelled(job) or "memory" in said or "minutes" in said or "stopped" in said:
@@ -523,6 +538,13 @@ class ImageJobs:
             outputs = await comfy.manager.run(families.build_workflow(settings), progress,
                                               lambda: job["id"] in self._cancel)
         if self._cancelled(job) and not outputs:
+            return
+        if job.get("first_step_at"):
+            job["drew_seconds"] = round(time.time() - job["first_step_at"], 2)
+        if p.get("scratch"):  # v0.56.0: a speed test picture: not kept, not checked, just handed back
+            job.update(state="done", status="Done", images=[], seed=seed,
+                       scratch=[str(config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"])
+                                for o in outputs])
             return
         others: list[dict[str, Any]] = []
         if not people and len(outputs) > 1:
@@ -626,6 +648,21 @@ class ImageJobs:
                                     {**record, "batch_index": job.get("scene_picked", i), **extra}))
         job.update(state="done", status="Done", images=saved, seed=seed)
         self.previews.pop(job["id"], None)
+        if saved and not quick and speedup.finish_upscale(p):
+            job["finishing"] = self._finish_upscale(saved)
+
+    def _finish_upscale(self, saved: list[dict[str, Any]]) -> list[str]:
+        """v0.56.0 finishing in one go: each new picture goes straight on to "twice the size", queued right behind
+        it so the same model (still loaded) does it. Each one is its own job, so it gets the normal memory checks."""
+        from .image_tools import RedoIn, redo_params  # late import: image_tools imports this module
+        started = []
+        for img in saved:
+            try:
+                q = redo_params(img, RedoIn(mode="upscale"))
+                started.append(self.start({**q, "no_finish": True, "finish_of": img["id"]})["id"])
+            except Exception:  # noqa: BLE001 - the first picture is already saved; a failed extra step costs nothing
+                logging.exception("Couldn't start the upscale finish")
+        return started
 
     async def _look_check(self, job: dict[str, Any], p: dict[str, Any], model: dict[str, Any], settings: dict[str, Any],
                           outputs: list[dict[str, Any]], progress: Callable[[dict[str, Any]], None]) -> list[dict[str, Any]]:

@@ -152,6 +152,17 @@ def out(nid: str, i: int = 0) -> list[Any]:
     return [nid, i]
 
 
+def speed_nodes(g: Graph, model: list[Any], job: dict[str, Any]) -> list[Any]:
+    """v0.56.0: the speed-ups the speed test kept for this model (see speedup.py). Both only change how fast the
+    model works, not what it draws or how much graphics card memory it needs."""
+    if float(job.get("easycache") or 0) > 0:
+        model = out(g.add("EasyCache", model=model, reuse_threshold=float(job["easycache"]), start_percent=0.15,
+                          end_percent=0.95, verbose=False))
+    if job.get("compile"):
+        model = out(g.add("TorchCompileModel", model=model, backend="inductor"))
+    return model
+
+
 def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
     """Turn simple settings into a ComfyUI "API format" workflow.
 
@@ -206,6 +217,7 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
 
     raw_model, raw_clip = add_loras(model, clip, job.get("loras") or [])
     model, clip = finish(raw_model, raw_clip)
+    model = speed_nodes(g, model, job)
 
     pos = out(g.add("CLIPTextEncode", text=job["prompt"], clip=clip))
     if fam.get("guidance_node") and job.get("guidance") is not None and job.get("variant") != "schnell":
