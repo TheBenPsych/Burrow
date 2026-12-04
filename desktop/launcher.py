@@ -396,6 +396,16 @@ def self_test() -> int:
     return 0 if good else 1
 
 
+def page_files_present() -> bool:
+    """v0.55.1: the app's own screens are there. An old "for me only" copy that was uninstalled while it was still
+    running keeps Burrow.exe (Windows won't delete a running file) but loses its page, and then only showed
+    {"detail": "Not Found"}. Only the installed app is checked; running from source always counts as fine."""
+    if not getattr(sys, "frozen", False):
+        return True
+    import burrow
+    return (Path(burrow.__file__).parent / "static" / "index.html").exists()
+
+
 def main() -> int:
     try:
         return _main()
@@ -442,6 +452,16 @@ def _main() -> int:
         lock.close()
         subprocess.Popen([str(elsewhere)], close_fds=True)
         return 0
+    if not page_files_present():  # v0.55.1: a copy half removed by an update showed only "Not Found"
+        lock.close()
+        other = sharing.shared_install()
+        if other is not None and other.exists() and not sharing._same(other.parent, host.install_dir()):
+            subprocess.Popen([str(other)], close_fds=True)
+            return 0
+        message("This copy of Burrow is missing some of its files (an update or uninstall removed them).\n\n"
+                "Open Burrow from the Start menu instead. If that doesn't work, download Burrow-Setup.exe again from "
+                "https://github.com/TheBenPsych/Burrow/releases/latest and run it. Your chats and models are kept.")
+        return 1
     host.stop_children_with_app()  # the chat model and picture engine end with Burrow, even after a crash
     for stale in ("quit-now", "restart-now"):  # left over if Burrow was ended halfway: must not close the new window
         (host.home() / stale).unlink(missing_ok=True)

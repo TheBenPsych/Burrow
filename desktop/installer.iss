@@ -64,3 +64,48 @@ Name: "{autodesktop}\Burrow"; Filename: "{app}\Burrow.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Burrow.exe"; Description: "Open Burrow now"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
+[Code]
+// v0.55.1: an update run while Burrow was still open in another Windows account couldn't replace Burrow.exe and
+// stopped halfway, after [InstallDelete] had already removed the page files: every copy then showed only "Not Found".
+// Now Setup first checks that nobody has Burrow.exe open, and stops before changing anything if someone does.
+const
+  GENERIC_WRITE = $40000000;
+  OPEN_EXISTING = 3;
+
+function CreateFileW(lpFileName: String; dwDesiredAccess, dwShareMode, lpSecurityAttributes,
+  dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile: Integer): Integer;
+  external 'CreateFileW@kernel32.dll stdcall';
+function CloseHandle(hObject: Integer): Integer;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function FileInUse(const Path: String): Boolean;
+var
+  H: Integer;
+begin
+  Result := False;
+  if not FileExists(Path) then
+    Exit;
+  H := CreateFileW(Path, GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
+  if H = -1 then
+    Result := True
+  else
+    CloseHandle(H);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Exe: String;
+  I: Integer;
+begin
+  Result := '';
+  Exe := ExpandConstant('{app}\Burrow.exe');
+  for I := 1 to 40 do  // a copy that is still closing gets 20 seconds
+  begin
+    if not FileInUse(Exe) then
+      Exit;
+    Sleep(500);
+  end;
+  Result := 'Burrow is still open, maybe in another Windows account on this PC. Close it there (or sign that ' +
+    'account out), then run the update again. Nothing was changed.';
+end;

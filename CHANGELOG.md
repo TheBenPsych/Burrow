@@ -3,6 +3,17 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.55.1] – 2026-12-04 · Safer updates with two Windows accounts
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **An update while Burrow was open in another Windows account broke Burrow** (every window showed only "Not
+  Found"): Windows wouldn't let the update replace the program, and it stopped halfway after removing the old
+  screens. The installer now checks first and stops before changing anything if Burrow is still open anywhere.
+- A copy of Burrow that is missing its screens now opens the working copy by itself, or says how to fix it, instead
+  of "Not Found".
+
 ## [0.55.0] – 2026-12-04 · Uncensored Qwen4
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
