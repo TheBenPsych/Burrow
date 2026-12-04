@@ -27,7 +27,7 @@ from . import attachments, autoupdate, calc, coder, coding, compare, connectors,
 from . import browse, crashlog, folder, gameart, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal
-from . import agent, goals, inbox, learn
+from . import agent, goals, inbox, learn, storypilot
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -156,6 +156,7 @@ app.include_router(inbox.router)
 app.include_router(agent.router)
 app.include_router(goals.router)
 app.include_router(learn.router)
+app.include_router(storypilot.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -1984,6 +1985,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 learn.after_reply(db.get_conversation(cid) or conv, "" if cont_msg else (ask_text or ""))
             except Exception:  # noqa: BLE001
                 pass
+            if _is_story(conv) and not code_mode:
+                try:  # v0.47.0: character cards, lore, look training offers and add-ons, by themselves
+                    storypilot.after_story_reply(db.get_conversation(cid) or conv)
+                except Exception:  # noqa: BLE001
+                    pass
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
                 config.background(_better_title(cid, *auto_title))
@@ -2735,6 +2741,8 @@ def patch_image(iid: str, f: FavoriteIn) -> dict[str, Any]:
     out = db.set_image_favorite(iid, f.favorite)
     if not out:
         raise _404("Picture not found")
+    if f.favorite:
+        storypilot.note_picture(out, True)  # v0.47.0: learns your picture taste
     return out
 
 
@@ -2746,6 +2754,7 @@ def delete_image(iid: str) -> dict[str, bool]:
         raise HTTPException(409, f"This picture is {who}'s locked look. Open Characters, open {who} and press Unlock "
                                  "first, then you can delete it.")
     if im:
+        storypilot.note_picture(im, False)  # v0.47.0: learns your picture taste
         _remove_image(im)
     return {"ok": True}
 

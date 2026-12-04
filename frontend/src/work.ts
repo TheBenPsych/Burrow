@@ -11,6 +11,7 @@ export type Goal = { id: string; conversation_id: string; goal: string; plan: Go
 export type MyTool = { name: string; description: string; code: string };
 export type Assistant = { ask_level: "always" | "big" | "never"; on: boolean; tools: MyTool[];
   actions: { name: string; say: string; changes: boolean; big: boolean }[] };
+export type StoryPilot = { settings: { key: string; on: boolean; label: string }[]; taste: { add: string[]; avoid: string[] } };
 export type ProjectGoal = { project_id?: string; goal?: string; progress?: string; next_step?: string };
 
 export const work = {
@@ -29,6 +30,10 @@ export const work = {
   projectGoal: (pid: string) => req<ProjectGoal>("GET", `/api/projects/${encodeURIComponent(pid)}/goal`),
   setProjectGoal: (pid: string, goal: string) => req<ProjectGoal>("PUT", `/api/projects/${encodeURIComponent(pid)}/goal`, { goal }),
   doNext: (pid: string) => req<Goal>("POST", `/api/projects/${encodeURIComponent(pid)}/goal/do`),
+  keepWriting: (cid: string, on: boolean, scenes = 3) => req<{ on: boolean; goal?: Goal }>("PUT", `/api/conversations/${encodeURIComponent(cid)}/keep-writing`, { on, scenes }),
+  storyPilot: () => req<StoryPilot>("GET", "/api/storypilot"),
+  setStoryPilot: (b: Record<string, boolean>) => req<StoryPilot>("PUT", "/api/storypilot", b),
+  testLora: (cid: string, loraId: string) => req<{ id: string; jobs: string[] }>("POST", `/api/characters/${encodeURIComponent(cid)}/test-lora/${encodeURIComponent(loraId)}`),
 };
 
 export const GOAL_STATE: Record<Goal["state"], string> = {

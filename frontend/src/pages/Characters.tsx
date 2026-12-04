@@ -8,6 +8,8 @@ import { Modal } from "../components/Modal";
 import { CHARACTER_ICONS, Glyph, GlyphPicker } from "../components/glyphs";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
+import { toast } from "../components/Toast";
+import { work } from "../work";
 import { VoicePicker } from "../components/VoiceButtons";
 
 type Edit = Omit<Character, "id"> & { id?: string };
@@ -276,7 +278,11 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
             <p className="hint">Every picture of {c.name} reuses this portrait's model ({model?.name ?? "missing model"})
               {c.look_recipe?.style ? `, ${opts?.styles[c.look_recipe.style]?.label ?? c.look_recipe.style} style` : ""}
               {c.look_recipe?.loras?.length ? `, ${c.look_recipe.loras.length} LoRA${c.look_recipe.loras.length > 1 ? "s" : ""}` : ""} and settings,
-              so they keep looking like themselves.</p>
+              so they keep looking like themselves.
+              {(c.look_recipe?.loras || []).map((lo) => <button key={lo.id} className="btn small ghost" style={{ marginLeft: 6 }}
+                title="Draws three test pictures at strengths 0.6, 0.8 and 1.0 and keeps the one that matches their look best"
+                onClick={() => work.testLora(c.id, lo.id).then(() => toast("Drawing three test pictures; the answer comes to your Inbox"))
+                  .catch((e) => toast((e as Error).message))}>Test strengths</button>)}</p>
           ) : known ? (
             <p className="hint">{c.name} is a known character, so pictures already show them from their tag. You don't need
               to do anything here. Locking a look is optional: it only pins one model, style and settings for every picture.</p>

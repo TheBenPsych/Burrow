@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { auto } from "../auto";
-import { Assistant, ProjectGoal, work } from "../work";
+import { Assistant, ProjectGoal, StoryPilot, work } from "../work";
 import { toast } from "./Toast";
 
 // v0.46.0 The AI does the work: settings for Burrow's own tools, and a project's goal.
@@ -107,6 +107,30 @@ export function ProjectGoalCard({ pid, go }: { pid: string; go: (page: string, i
         </div>}
       </>}
       {err && <div className="notice bad">{err}</div>}
+    </div>
+  );
+}
+
+/** v0.47.0 Stories and pictures on autopilot: one switch per helper, and the picture taste Burrow learned. */
+export function StoryPilotCard() {
+  const [s, setS] = useState<StoryPilot | null>(null);
+  useEffect(() => { work.storyPilot().then(setS).catch(() => {}); }, []);
+  if (!s) return null;
+  const flip = async (key: string, on: boolean) => { setS(await work.setStoryPilot({ [key]: on })); toast("Saved"); };
+  return (
+    <div className="card">
+      <h2>Stories and pictures on autopilot</h2>
+      <p className="hint">Things Burrow does by itself while you write and make pictures. Offers wait in your Inbox; changes show in
+        "What Burrow did by itself" with Undo.</p>
+      {s.settings.map((x) => <label key={x.key} className="toggle" style={{ display: "flex", marginTop: 6 }}>
+        <input type="checkbox" checked={x.on} onChange={(e) => flip(x.key, e.target.checked)} />{x.label}</label>)}
+      {(s.taste.add.length > 0 || s.taste.avoid.length > 0) && <>
+        <h3 style={{ marginTop: 14 }}>Your picture taste</h3>
+        {s.taste.add.length > 0 && <p className="hint" style={{ margin: 0 }}>Added to new pictures: {s.taste.add.join(", ")}</p>}
+        {s.taste.avoid.length > 0 && <p className="hint" style={{ margin: 0 }}>Kept out: {s.taste.avoid.join(", ")}</p>}
+        <button className="btn small ghost" style={{ marginTop: 6 }}
+          onClick={async () => { setS(await work.setStoryPilot({ clear_taste: true })); toast("Forgot your picture taste"); }}>Forget it</button>
+      </>}
     </div>
   );
 }

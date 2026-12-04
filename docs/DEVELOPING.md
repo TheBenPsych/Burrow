@@ -102,6 +102,11 @@ backend/burrow/      FastAPI app (Python 3.12)
                      pictures drawn at the end (pictures.start_for_message on every part)
   learn.py           v0.46.0 after_reply (main.py): memory fills itself every 4 messages (helper model), repeated
                      corrections -> Inbox skill offer, project goals (progress + next step, /api/projects/{id}/goal)
+  storypilot.py      v0.47.0 stories and pictures on autopilot: after_story_reply (cards from chat_looks, lore notes,
+                     training and Civitai add-on offers -> Inbox), chapter_extras (story.next_chapter), keep_writing
+                     (a when-away goal in the chat), best_first (images._draw, tagger flaw tags), picture taste
+                     (note_picture from favourite/delete, apply_taste in images.start), writing taste (writing save),
+                     test_lora (3 strengths, images.manager.listeners). Switches: sp_<key> settings
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
                      usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)
   markdown_lite.py   tiny Markdown → HTML for the "book page" story export

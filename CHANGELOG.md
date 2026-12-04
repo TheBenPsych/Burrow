@@ -3,6 +3,35 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.47.0] – 2026-12-04 · Stories and pictures on autopilot
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Character cards by themselves**: someone new the AI made up in a story gets a "make a card?" offer in the Inbox,
+  with their look already filled in, so they look the same in every picture.
+- **Lore book fills itself**: in a project, new places, groups, things and rules are added to the project's notes as
+  they come up (each with Undo).
+- **Look training offer**: a character with enough kept pictures and no trained look gets an offer to train it.
+- **Keep writing while I'm away**: a story can carry on by itself while Burrow is open and you're away (chat menu).
+- **Chapter titles and covers**: "Next chapter" names the new chapter from the recap and draws a cover.
+- **Best drawing first**: of several drawings, ones with broken hands or faces go last; a single drawing with broken
+  hands is drawn once more and the better one kept.
+- **Learns your picture taste**: from the pictures you favourite and delete, it offers to add what you like to new
+  pictures and keep out what you don't.
+- **Learns your writing taste**: from the Write page, it offers a "My writing" style.
+- **Add-on finder and tester**: finds a look add-on on Civitai for known characters (only when going online is
+  allowed), and "Test strengths" on a character's card keeps the strength that matches their look best.
+
+### Changes
+- Settings has a "Stories and pictures on autopilot" card with a switch for each of these.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- None in this version.
+
 ## [0.46.0] – 2026-12-04 · The AI does the work
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
