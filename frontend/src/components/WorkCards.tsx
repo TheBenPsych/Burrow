@@ -139,7 +139,7 @@ export function StoryPilotCard() {
 const LANGS = ["", "Spanish", "French", "German", "Italian", "Portuguese", "Dutch", "Polish", "Russian", "Ukrainian", "Turkish",
   "Arabic", "Hindi", "Japanese", "Korean", "Chinese", "Vietnamese", "Indonesian", "Thai", "Swedish"];
 
-/** v0.48.0 Feels like Claude: next steps, artifacts changed in place, chats that file themselves, drafts ahead,
+/** v0.49.0 Feels like Claude: next steps, artifacts changed in place, chats that file themselves, drafts ahead,
  *  Windows pop-ups and the language. */
 export function FeelCard() {
   const [f, setF] = useState<Feel | null>(null);

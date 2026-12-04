@@ -1,6 +1,6 @@
 import { work } from "./work";
 
-// v0.48.0 Any language: the app's own words are translated by the helper model, once, and kept. Chat messages,
+// v0.49.0 Any language: the app's own words are translated by the helper model, once, and kept. Chat messages,
 // stories and anything you type are never touched.
 
 const SKIP = "textarea, input, pre, code, .bubble, .msgs, .markdown, .reply, [contenteditable], [data-no-translate], .artifact-panel, script, style";

@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.48.0] – 2026-12-04 · Feels like Claude
+## [0.49.0] – 2026-12-04 · Feels like Claude
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 

@@ -1,4 +1,4 @@
-"""v0.48.0 Feels like Claude: artifacts changed in place, next steps, chats that file themselves, drafts ahead,
+"""v0.49.0 Feels like Claude: artifacts changed in place, next steps, chats that file themselves, drafts ahead,
 pop-ups and any language."""
 
 import asyncio

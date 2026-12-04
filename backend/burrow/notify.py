@@ -1,4 +1,4 @@
-"""v0.48.0 Windows pop-ups when a long job finishes (only while Burrow is open).
+"""v0.49.0 Windows pop-ups when a long job finishes (only while Burrow is open).
 
 Burrow keeps a short list of finished-job notes. The app asks for it every few seconds and, when its window isn't the
 one you're looking at, shows each new note as a Windows pop-up (the browser's own notifications, so they appear in the

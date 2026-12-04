@@ -1376,7 +1376,7 @@ function MessageAttachments({ m }: { m: Message }) {
 }
 
 
-/** v0.48.0 next-step buttons: two or three short next messages, suggested by the small helper model. */
+/** v0.49.0 next-step buttons: two or three short next messages, suggested by the small helper model. */
 function NextSteps({ cid, after, onPick }: { cid: string; after: string; onPick: (t: string) => void }) {
   const [steps, setSteps] = useState<string[]>([]);
   useEffect(() => {

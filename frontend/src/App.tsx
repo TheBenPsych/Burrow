@@ -165,7 +165,7 @@ export function App() {
   // v0.46.0: questions and OKs waiting in the Inbox show as a count on "Inbox".
   const [inboxOpen, setInboxOpen] = useState(0);
   useEffect(() => { initLanguage(); }, []);
-  // v0.48.0: Windows pop-ups when a long job finishes and Burrow isn't the window you're looking at.
+  // v0.49.0: Windows pop-ups when a long job finishes and Burrow isn't the window you're looking at.
   useEffect(() => {
     let after = Date.now() / 1000;
     const check = () => work.notes(after).then((r) => {

@@ -285,7 +285,7 @@ class ImageJobs:
     # ---------- queue ----------
 
     def start(self, p: dict[str, Any]) -> dict[str, Any]:
-        try:  # v0.48.0: a story draft written ahead gives the graphics card back at once
+        try:  # v0.49.0: a story draft written ahead gives the graphics card back at once
             from . import ahead
             ahead.cancel_all()
         except Exception:  # noqa: BLE001

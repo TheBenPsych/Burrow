@@ -1,4 +1,4 @@
-"""v0.48.0 Feels like Claude.
+"""v0.49.0 Feels like Claude.
 
 - Next-step buttons: after an ordinary reply that didn't end with its own pick list, the small helper model (on the
   processor) suggests two or three short next steps, shown as buttons under the reply.

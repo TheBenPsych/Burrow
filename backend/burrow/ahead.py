@@ -1,4 +1,4 @@
-"""v0.48.0 The next reply, drafted early.
+"""v0.49.0 The next reply, drafted early.
 
 In a story, the most likely next step is "keep writing". While you read a reply, Burrow quietly writes that
 continuation with the model that is already loaded, so pressing Keep writing shows it at once. Anything else you do

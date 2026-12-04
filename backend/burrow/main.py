@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     checked = asyncio.create_task(safeupdate.on_start())  # v0.43.0: a new version tests itself (and can go back)
     healthy = asyncio.create_task(healthcheck.watch())  # v0.43.0: health check on open + auto tidy while open
     piloted = asyncio.create_task(autopilot.watch())  # v0.44.0: models on autopilot (only while you're away)
-    notify.watch_pictures()  # v0.48.0: a pop-up when long picture jobs finish (only while Burrow is open)
+    notify.watch_pictures()  # v0.49.0: a pop-up when long picture jobs finish (only while Burrow is open)
     goaled = asyncio.create_task(goals.resume_waiting())  # v0.46.0: big goals carry on after a restart
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
@@ -1596,7 +1596,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 return None
             saved = True
             text = "".join(content)
-            if "<artifact-edit" in text:  # v0.48.0: only the change was written: save the whole updated artifact
+            if "<artifact-edit" in text:  # v0.49.0: only the change was written: save the whole updated artifact
                 text = feel.apply_edits(cid, text, cont_msg["id"] if cont_msg else "")[0]
             truncated = finish["reason"] == "length"
             if cont_msg:
@@ -1698,7 +1698,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield step("swap", "Chat model is back", "done")
             done, recent, _ = ctxm.split_history(conv, history)
             late: list[str] = []  # v0.37.1: what changes per message goes next to the newest message, not up here
-            if feel.reply_note():  # v0.48.0: any language
+            if feel.reply_note():  # v0.49.0: any language
                 late.append(feel.reply_note())
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
             if code_mode and _is_story(conv):  # v0.41.0: the story character steps aside for a coding question
@@ -1869,7 +1869,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             stream_msgs, stream_gen = messages, gen
             draft = ahead.take(cid, cont_msg["id"]) if cont_msg and not body.nudge else None
             ahead.cancel_all()
-            if draft:  # v0.48.0: written while you were reading
+            if draft:  # v0.49.0: written while you were reading
                 yield step("ahead", "Already written while you were reading", "done")
             while True:
                 cut: int | None = None
@@ -2036,7 +2036,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     storypilot.after_story_reply(db.get_conversation(cid) or conv)
                 except Exception:  # noqa: BLE001
                     pass
-                try:  # v0.48.0: "keep writing" is written ahead while you read
+                try:  # v0.49.0: "keep writing" is written ahead while you read
                     after = db.get_message(cont_msg["id"]) if cont_msg else msg
                     if after and finish["reason"] != "length":
                         base = [dict(m) for m in messages]
@@ -2052,7 +2052,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
                 config.background(_better_title(cid, *auto_title))
-            if auto_title and not _is_story(conv):  # v0.48.0: a new chat that clearly belongs to a project goes there
+            if auto_title and not _is_story(conv):  # v0.49.0: a new chat that clearly belongs to a project goes there
                 config.background(feel.file_chat(cid))
         except llm.LoadError as e:
             save()
