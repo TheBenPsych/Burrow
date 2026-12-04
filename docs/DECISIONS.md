@@ -8,6 +8,37 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 2 (2026-12-04) — Waiting
+
+Automation first, no story features. Picked on the Burrow idea picker cards.
+1 checks every picture against what you asked, 2 clips come with sound, 3 smoother sharper clips, 4 sticker and emote
+pack, 5 job line that saves swaps, 6 speed tuner for pictures and video, 7 automations in plain words (event-based,
+never timers), 8 drop-in model import, 9 build it in Minecraft (structures), 10 mob maker, 11 ready-to-publish mod
+page (Modrinth upload after OK), 12 tileset maker, 13 game icon pack, 14 split any song, 15 sound pack maker,
+16 duplicate finder, 17 send to Burrow from your phone, 18 try any AI project from GitHub, 19 import a ComfyUI
+workflow without nodes, 20 leave it running, 21 project helper with threads (Ben asked; not built before: big goals
+and project goals exist, but no helper chat with threads).
+
+---
+
+## Idea batches, batch 1 (2026-12-04)
+
+Ben asked for ideas in batches, kept in one running doc ("Burrow idea batches", a Claude Doc:
+https://claude.ai/artifact/DvBw6ezxEpYUyB5DRvcqsY). He picks on cards with Yes, No and a note on the Burrow idea picker
+page (https://claude.ai/artifact/G966wCQ3QvnHXDzjHVUj6M); every batch must come as cards like that. Nothing is built
+until Ben says to build.
+
+- **Yes:** 1 faces that react (Ben's note: "make the characters look better"), 2 scene backdrop, 3 book view,
+  4 editor notes in the margin, 7 picture library that sorts itself, 8 paint to fix, 9 sketch to picture, 10 live draw,
+  11 feel sliders, 16 characters remember you, 18 story to short film or trailer, 20 whole Minecraft resource pack,
+  21 train your own writer, 22 story from pictures
+- **No:** 5 plot board, 6 split view, 12 more like this one, 13 wallpaper maker, 14 adventure mode, 15 director mode,
+  17 story soundtrack, 19 story to playable game
+- Ben after batch 1: keep everything as automatic as possible, or have the AI ask with option cards. Leave story
+  features alone for a while (he is testing the writing). Future batches cover other mechanics.
+
+---
+
 ## Message box + and cog (2026-12-04) — Ben's own ask
 
 Ben: the + looked like "add an image" but opened a settings menu, which was confusing. He asked for it to work like
