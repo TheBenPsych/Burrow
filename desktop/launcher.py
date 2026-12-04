@@ -239,10 +239,12 @@ def run_window(port: int, server: Server) -> str:
     import webview
 
     from burrow import host
+    from burrow import config
     w = load_window()
     api = Api()
+    # v0.51.2: the version in the address makes the window load this version's page, never one it kept from before
     window = webview.create_window(
-        "Burrow", f"http://127.0.0.1:{port}/", js_api=api, width=int(w.get("width", 1280)),
+        "Burrow", f"http://127.0.0.1:{port}/?v={config.VERSION}", js_api=api, width=int(w.get("width", 1280)),
         height=int(w.get("height", 820)), x=w.get("x"), y=w.get("y"), min_size=(420, 560),
         maximized=bool(w.get("maximized")), background_color="#1E1C1A", text_select=True, zoomable=True)
     api._window = window  # noqa: SLF001

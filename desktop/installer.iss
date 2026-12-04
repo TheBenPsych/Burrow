@@ -28,6 +28,11 @@ CloseApplications=yes
 [Tasks]
 Name: "desktopicon"; Description: "Put a Burrow icon on the desktop"; GroupDescription: "Shortcuts:"
 
+[InstallDelete]
+; v0.51.2: remove the old page files first, so an update never leaves an old page behind
+Type: filesandordirs; Name: "{app}\_internal\burrow\static"
+Type: filesandordirs; Name: "{app}\burrow\static"
+
 [Files]
 Source: "..\dist\Burrow\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
