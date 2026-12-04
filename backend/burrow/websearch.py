@@ -485,7 +485,8 @@ web search queries, one per line, and nothing else. If everything important is c
 
 REPORT_RULES = ("RESEARCH RESULTS. Today's date is {today}. You researched the user's question on the web just now "
                 "({n_q} searches, {n_p} pages read). Write a clear research report from these sources:\n"
-                "- Start with a short summary (2 to 4 sentences) that answers the question directly.\n"
+                "- Start with a # title naming the topic, then a short summary (2 to 4 sentences) that answers the "
+                "question directly.\n"
                 "- Then sections with ## headings for the main points, in plain words.\n"
                 "- Where sources disagree or are unsure, say so.\n"
                 "- Your own training knowledge is out of date: for anything current, the sources win.\n"
@@ -543,16 +544,21 @@ async def deep_research(question: str, stream: Any, room_chars: int = 24000):
 
     async for ev in run(queries):
         yield ev
-    if hits:
-        yield ("step", "gaps", "Looking for gaps", "active")
-        seen = "\n".join(f"- {h['title']}: {h['snippet'][:160]}" for h in hits[:16])
+    for rnd in range(2 if room_chars >= 20000 else 1):  # v0.42.0: a second look for gaps when there's room
+        if not hits:
+            break
+        gid = "gaps" if rnd == 0 else f"gaps{rnd}"
+        yield ("step", gid, "Looking for gaps" if rnd == 0 else "Checking what's still missing", "active")
+        seen = "\n".join(f"- {h['title']}: {h['snippet'][:160]}" for h in hits[:24])
         try:
             more = _lines(await _ask(stream, GAP_PROMPT.format(today=today()),
                                      f"Question: {question[:2000]}\n\nFound so far:\n{seen}"), 2)
-        except Exception:  # noqa: BLE001 - the first round is enough
+        except Exception:  # noqa: BLE001 - what was found is enough
             more = []
         more = [q for q in (_drop_old_years(q, question) for q in more) if q and q not in done_q]
-        yield ("step", "gaps", f"Searching {len(more)} more angles" if more else "The searches cover the question", "done")
+        yield ("step", gid, f"Searching {len(more)} more angles" if more else "The searches cover the question", "done")
+        if not more:
+            break
         async for ev in run(more):
             yield ev
     if not hits:
@@ -560,25 +566,28 @@ async def deep_research(question: str, stream: Any, room_chars: int = 24000):
         return
 
     readable = [h for h in hits if not any((urlparse(h["url"]).hostname or "").endswith(d) for d in NO_READ)]
-    want = max(3, min(8, room_chars // 3000))
+    want = max(3, min(10, room_chars // 3000))
     per_page = max(1500, min(5000, room_chars // want))
     pages: dict[str, str] = {}
     tried = 0
-    for h in readable:
-        if len(pages) >= want or tried >= want + 4:
-            break
-        tried += 1
-        host = urlparse(h["url"]).hostname or h["url"]
-        sid = f"rr{tried}"
-        yield ("step", sid, f"Reading {host}", "active")
-        try:
-            page = await read(h["url"], limit=per_page)
-            pages[h["url"]] = page["text"]
-            yield ("step", sid, f"Read {host}", "done")
-        except WebError as e:
-            yield ("step", sid, f"Couldn't read {host}: {e}", "error")
+    queue = readable[:want + 4]
+    while queue and len(pages) < want:  # v0.42.0: three pages at a time, so research is quicker
+        batch, queue = queue[:min(3, want - len(pages))], queue[min(3, want - len(pages)):]
+        sids = []
+        for h in batch:
+            tried += 1
+            sids.append(f"rr{tried}")
+            yield ("step", sids[-1], f"Reading {urlparse(h['url']).hostname or h['url']}", "active")
+        got = await asyncio.gather(*(read(h["url"], limit=per_page) for h in batch), return_exceptions=True)
+        for h, sid, page in zip(batch, sids, got):
+            host = urlparse(h["url"]).hostname or h["url"]
+            if isinstance(page, dict) and page.get("text"):
+                pages[h["url"]] = page["text"]
+                yield ("step", sid, f"Read {host}", "done")
+            else:
+                yield ("step", sid, f"Couldn't read {host}: {page if isinstance(page, Exception) else 'empty page'}", "error")
     lines = []
-    for n, h in enumerate(hits[:16], 1):
+    for n, h in enumerate(hits[:20], 1):
         lines.append(f"[{n}] {h['title']} ({h['url']})\n{h['snippet']}")
         if h["url"] in pages:
             lines.append(f"Page text:\n{pages[h['url']]}")

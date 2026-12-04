@@ -1,4 +1,4 @@
-"""v0.43.0 Models on autopilot: fit tuner, unused reminder, habits, blind taste test, better model swaps."""
+"""v0.44.0 Models on autopilot: fit tuner, unused reminder, habits, blind taste test, better model swaps."""
 
 import asyncio
 import time

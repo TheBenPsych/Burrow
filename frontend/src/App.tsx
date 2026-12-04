@@ -82,7 +82,7 @@ export function App() {
     ask();
     return () => { stop = true; };
   }, []);
-  useEffect(() => {  // v0.42.0: the health check runs when Burrow opens; a real problem gets one quiet note
+  useEffect(() => {  // v0.43.0: the health check runs when Burrow opens; a real problem gets one quiet note
     const t = setTimeout(() => auto.checkup().then((c) => {
       const bad = c.problems.find((p) => p.level === "bad");
       if (bad) toast(`Burrow found a problem: ${bad.title}`, { action: { label: "See it", run: () => { window.location.hash = "#/settings/updates"; } }, ms: 12000 });

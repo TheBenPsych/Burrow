@@ -1,4 +1,4 @@
-"""v0.42.0 Burrow fixes itself.
+"""v0.43.0 Burrow fixes itself.
 
 - Crash recovery: when the chat engine stops in the middle of a reply, Burrow starts it again with safer settings
   (half the chat memory, stored at 8-bit) and carries on writing. Every load still goes through the fit checks.

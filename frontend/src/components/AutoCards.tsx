@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AutoAction, Checkup, DoctorTip, Safety, ago, auto } from "../auto";
 import { toast } from "./Toast";
 
-// v0.42.0 Settings → Updates and help: Burrow looks after itself.
+// v0.43.0 Settings → Updates and help: Burrow looks after itself.
 
 /** Switches for fixing itself and auto tidy, the health check, and the settings doctor. */
 export function SelfCareCard() {

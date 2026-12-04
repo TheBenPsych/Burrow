@@ -1,6 +1,6 @@
 import { req } from "./api";
 
-// v0.42.0: Burrow fixes itself. The timeline of what it did by itself, the health check, the settings doctor,
+// v0.43.0: Burrow fixes itself. The timeline of what it did by itself, the health check, the settings doctor,
 // plain-words errors with a Fix it button and safe updates. Later releases add to the same timeline.
 export type AutoAction = { id: string; at: number; kind: string; label: string; text: string; can_undo: boolean; undone: boolean };
 export type HealthProblem = { key: string; level: "warn" | "bad"; title: string; detail: string;
@@ -33,7 +33,7 @@ export function ago(at: number): string {
   return new Date(at * 1000).toLocaleDateString();
 }
 
-// v0.43.0 Models on autopilot
+// v0.44.0 Models on autopilot
 export type TasteItem = { prompt: string; a: string; b: string; pick: "" | "a" | "b" | "tie"; a_is_new?: boolean };
 export type TasteTest = { new: string; old: string; new_name: string; old_name: string; state: "running" | "ready" | "done" | "error";
   items: TasteItem[]; error?: string; verdict?: "new" | "old" | "tie"; new_wins?: number; old_wins?: number };

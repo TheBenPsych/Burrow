@@ -31,6 +31,8 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "bulb", title: "Think", text: "Burrow decides by itself when to think first (harder questions) and when to answer fast. To choose yourself, click + in the message box → Think first → Always or Off." },
       { icon: "image", title: "Pictures", text: "With a picture model, the AI can draw scenes (+ menu → Pictures to change that). Ask \"show me…\" or \"draw…\", or press the picture button under any reply to draw that moment." },
       { icon: "ring", title: "The memory ring", text: "The ring shows how full the AI's memory is. When it fills up, Burrow summarizes older messages by itself so the story can go on." },
+      { icon: "chart", title: "Charts", text: "Attach a spreadsheet or CSV (or just type some numbers) and ask for a chart. The AI works the numbers out and draws a real chart in the reply. Copy data and Save picture are above each chart." },
+      { icon: "search", title: "Research and past chats", text: "Pick Research in the + menu for a report with sources; press Word or PDF under it to keep it. With meaning search on (Settings → Chat), the AI also looks in your past chats by itself when they clearly fit." },
     ],
   },
   {

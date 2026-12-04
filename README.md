@@ -238,7 +238,8 @@ Burrow's **Settings → Civitai API key**.
 | Open Burrow with a key press from anywhere in Windows | **Settings → Look and feel → Quick open from anywhere**: download the helper, double-click it once, then press **Ctrl + Alt + Space** |
 | Let a small helper model do quick jobs (titles, search words) on the processor, and set Smart / Fast / Writer models | **Settings → Chat → Model teamwork**. The role buttons then show at the top of the model menu |
 | Make a Word, Excel, PowerPoint or PDF file | Just ask in a chat ("make me an Excel sheet for…"). Press **Download** on the file card |
-| Have the AI look through past chats | Ask "remember what we talked about…". Settings → Chat → **Search by meaning** makes it smarter |
+| Have the AI look through past chats | Ask "remember what we talked about…". With **Search by meaning** on (Settings → Chat), the AI also checks past chats by itself when they clearly fit |
+| Get a chart from your numbers | Attach a spreadsheet or CSV (or type the numbers) and ask "make a chart of…". Above the chart: **Copy data** and **Save picture** |
 | Use Burrow in its own window, like a desktop app | **Settings → Look and feel → Burrow in its own window** |
 | Make a small app that uses the AI and remembers things | Ask for one in a chat ("make me a flashcard app that keeps my score"). It opens in the side panel |
 | Bring your old ChatGPT or Claude chats | **Settings → Storage and backups → Bring your chats from ChatGPT or Claude** |
@@ -246,7 +247,7 @@ Burrow's **Settings → Civitai API key**.
 | Stop the chat model loading by itself at start | **Settings → Chat → Ready when you open Burrow** |
 | Chat without saving anything | On the home screen, click the ghost at the top right (**Incognito**) |
 | Make replies shorter, simpler or more formal | Click **+** in the message box and pick a **Style** |
-| Get a researched report with sources | Click **+** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy) |
+| Get a researched report with sources | Click **+** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy). Press **Word** or **PDF** under the report to save it |
 | Teach the AI a way of doing something | **Settings → Skills → New skill**. It is used by itself when a message is about those words, or type **/** and the skill name |
 | Let the AI use tools from another app | **Settings → Skills and connectors → Add a connector**, then paste the MCP server address (for one on this PC, use host.docker.internal instead of localhost) |
 | Bring back a chat you just deleted | Click **Undo** in the note at the bottom of the screen (it shows for a few seconds) |

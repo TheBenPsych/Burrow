@@ -4,7 +4,7 @@ import { Autopilot, TasteTest, ago, pilot } from "../auto";
 import { Markdown } from "./Markdown";
 import { toast } from "./Toast";
 
-// v0.43.0 Models on autopilot: offers of better models, blind taste tests, what each model fits, unused models.
+// v0.44.0 Models on autopilot: offers of better models, blind taste tests, what each model fits, unused models.
 
 function Taste({ t, onChange }: { t: TasteTest; onChange: (t: TasteTest | null) => void }) {
   const [i, setI] = useState(() => Math.max(0, t.items.findIndex((x) => !x.pick)));

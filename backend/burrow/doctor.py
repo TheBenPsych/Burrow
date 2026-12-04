@@ -1,4 +1,4 @@
-"""v0.42.0 Settings doctor: spots settings that slow Burrow down or waste memory, says why in one sentence, and fixes
+"""v0.43.0 Settings doctor: spots settings that slow Burrow down or waste memory, says why in one sentence, and fixes
 them with one click (each fix shows up in "What Burrow did by itself" with an Undo button)."""
 
 from __future__ import annotations

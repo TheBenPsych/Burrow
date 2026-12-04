@@ -146,7 +146,7 @@ class DownloadManager:
             )
 
     def _heal(self, job: dict[str, Any], note: str) -> None:
-        """v0.42.0: downloads fix themselves. A dropped connection or a damaged file is tried again by itself, up to
+        """v0.43.0: downloads fix themselves. A dropped connection or a damaged file is tried again by itself, up to
         AUTO_TRIES times with a growing pause (whatever already arrived is kept); after that it waits for Try again."""
         from . import autolog, selfheal  # late import: selfheal imports llm
         tries = int(job.get("auto_tries") or 0)

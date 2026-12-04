@@ -63,7 +63,7 @@ async def check() -> dict[str, Any]:
         result["can_update"] = host.WINDOWS and bool(getattr(sys, "frozen", False))
         from . import safeupdate
         if result["available"] and rel["version"] == safeupdate.skipped_version():
-            # v0.42.0: this version failed its self-test here and Burrow went back: wait for a newer one
+            # v0.43.0: this version failed its self-test here and Burrow went back: wait for a newer one
             result["available"] = False
             result["skipped_bad"] = rel["version"]
     else:
@@ -104,7 +104,7 @@ async def apply() -> dict[str, Any]:
     if not rel:
         raise RuntimeError("Couldn't find the newest Burrow installer on GitHub. Try again in a few minutes.")
     from . import safeupdate
-    safeupdate.safety_copy("update")  # v0.42.0: your chats, characters and settings, copied first
+    safeupdate.safety_copy("update")  # v0.43.0: your chats, characters and settings, copied first
     job.update(state="working", step="Downloading the new version…", done_mb=0, total_mb=rel["size"] // 2 ** 20,
                error="")
     setup = host.home() / "updates" / f"Burrow-Setup-{rel['version']}.exe"

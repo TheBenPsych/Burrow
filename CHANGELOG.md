@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.43.0] – 2026-12-04 · Models on autopilot
+## [0.44.0] – 2026-12-04 · Models on autopilot
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -23,7 +23,7 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   right after a reply in that kind of chat, so the swap is quicker. Only RAM that is really spare is used.
 - Offers and taste tests show up at the top of the Models page.
 
-## [0.42.0] – 2026-12-04 · Burrow fixes itself
+## [0.43.0] – 2026-12-04 · Burrow fixes itself
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -60,6 +60,25 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 
 ### Bug fixes
 - Night-time updates in the desktop app now install the desktop version (they asked the old Docker updater before).
+## [0.42.0] – 2026-12-04 · Charts in chat, deeper research and past chats on its own
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- **Charts in chat**: ask for a chart (or attach a spreadsheet and ask about it) and the reply shows a real bar, line,
+  pie or scatter chart, drawn from the actual numbers. Above each chart: **Copy data** and **Save picture**.
+- **Save a research report**: under a Research report, **Word** and **PDF** save it as a real document with its sources.
+- **The AI looks in your past chats by itself**: with meaning search on, Burrow quietly checks your past chats for
+  every message and passes on only close matches, so the AI can say "like we planned in Garden plans…" without being
+  asked. Never in incognito chats or stories, and inside a project only that project's chats. You can turn it off in
+  Settings → Chat → Search by meaning.
+
+### Changes
+- Research looks for gaps twice when there's room, uses up to 20 search results and reads up to 10 pages.
+- Research reports now start with a title.
+
+### Performance fixes
+- Research reads three pages at a time instead of one after another, so reports arrive sooner.
 
 ## [0.41.0] – 2026-12-04 · Code that works: coding mode, self-check and build and check
 

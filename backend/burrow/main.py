@@ -46,9 +46,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     secure = asyncio.create_task(tls.on_start())  # the https address for phones (only while phone access is on)
     night = asyncio.create_task(autoupdate.night_watch())  # does nothing unless automatic installs are on
     ready = asyncio.create_task(startup.auto_load())  # v0.31.0: the chat model loads by itself, so it's ready on open
-    checked = asyncio.create_task(safeupdate.on_start())  # v0.42.0: a new version tests itself (and can go back)
-    healthy = asyncio.create_task(healthcheck.watch())  # v0.42.0: health check on open + auto tidy while open
-    piloted = asyncio.create_task(autopilot.watch())  # v0.43.0: models on autopilot (only while you're away)
+    checked = asyncio.create_task(safeupdate.on_start())  # v0.43.0: a new version tests itself (and can go back)
+    healthy = asyncio.create_task(healthcheck.watch())  # v0.43.0: health check on open + auto tidy while open
+    piloted = asyncio.create_task(autopilot.watch())  # v0.44.0: models on autopilot (only while you're away)
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if db.get_setting("look_check", True) and pictures.image_models():
@@ -1685,6 +1685,15 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                                else "Nothing about that in your past chats", "done")
                 if hits:
                     system = (system + "\n\n" if system else "") + meaning.recall_block(hits)
+            elif ask_text and not cont_msg and not _is_story(conv) and meaning.auto_recall_on(conv):
+                try:  # v0.42.0: the AI checks past chats by itself and only uses close matches
+                    hits = await asyncio.wait_for(asyncio.to_thread(meaning.auto_search, ask_text, conv), 6)
+                except Exception:  # noqa: BLE001 - a quiet extra, never in the way
+                    hits = []
+                if hits:
+                    names = list(dict.fromkeys(h["title"] for h in hits))
+                    yield step("recall", "Remembered from your past chats: " + ", ".join(names[:2]), "done")
+                    system = (system + "\n\n" if system else "") + meaning.recall_block(hits, quiet=True)
             if ask_text and not cont_msg and not _is_story(conv):
                 data = calc.data_files(cid, history)
                 if calc.wanted(ask_text, data) and await calc.sandbox_ready():  # v0.28.0: work it out with code
@@ -1693,6 +1702,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             yield step(sid, text_, state)
                         else:
                             system = (system + "\n\n" if system else "") + text_
+                if calc.wants_chart(ask_text, data):  # v0.42.0: charts in chat
+                    system = (system + "\n\n" if system else "") + calc.CHART_RULES
                 if docmake.wants_file(ask_text):  # v0.28.0: Word, Excel, PowerPoint and PDF files
                     system = (system + "\n\n" if system else "") + docmake.RULES
             code_notes = ""
@@ -1737,7 +1748,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             think_room = _think_budget(max_tokens) * 3  # in characters (about 3 per token)
             thought = 0
             ran_long = False
-            # v0.42.0: Burrow fixes itself. A chat engine that stops mid-reply is restarted with safer settings and
+            # v0.43.0: Burrow fixes itself. A chat engine that stops mid-reply is restarted with safer settings and
             # carries on; a reply that starts repeating itself is cut and the rest written again with anti-repeat on.
             heal = selfheal.setting_on()
             catch_loops = heal and not code_mode and not cont_msg
@@ -1767,7 +1778,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         elif ev["type"] == "finish":
                             finish["reason"] = ev["reason"]
                             continue
-                        elif ev["type"] == "timings":  # v0.43.0: how fast this model really writes on this PC
+                        elif ev["type"] == "timings":  # v0.44.0: how fast this model really writes on this PC
                             autopilot.note_speed(status.get("model_id"), ev["timings"])
                         yield _sse(ev)
                 except llm.LoadError as e:
@@ -1885,7 +1896,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if keeper.enabled(conv) and not code_mode:  # v0.34: the story keeper catches up quietly every few replies
                 config.background(keeper.after_reply(cid, llm.manager.chat_stream))
             config.background(_early_compact(cid))  # v0.39.1: fold older messages early with the helper model
-            try:  # v0.43.0: learns your habits (the picture model is readied in spare RAM after "picture" chats)
+            try:  # v0.44.0: learns your habits (the picture model is readied in spare RAM after "picture" chats)
                 autopilot.after_reply(conv)
             except Exception:  # noqa: BLE001
                 pass
@@ -2916,7 +2927,7 @@ async def update_apply(force: bool = False) -> dict[str, Any]:
             return await selfupdate.apply()
         except RuntimeError as e:
             raise HTTPException(409, str(e)) from e
-    safeupdate.safety_copy("update")  # v0.42.0
+    safeupdate.safety_copy("update")  # v0.43.0
     try:
         return await updater.apply()
     except RuntimeError as e:

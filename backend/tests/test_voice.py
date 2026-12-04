@@ -89,8 +89,13 @@ def test_transcribe(client, engines):
 
 
 def test_free_memory_unloads_voice(client, engines):
+    from burrow import comfy, editor, engine_jobs, images, video, voice_plus
     r = client.post("/api/memory/free")
-    assert r.status_code == 200 and "voice" in r.json()["freed"]
+    still = {"images": [(j["state"], j["status"], j["params"].get("prompt", "")[:50]) for j in images.manager.jobs.values()],
+             "video": [(j["state"], j.get("status")) for j in video.manager.jobs.values()],
+             "editor": editor.manager.busy(), "engines": [(j["state"], j["label"]) for j in engine_jobs.manager.jobs.values()],
+             "comfy": comfy.manager.busy, "book": voice_plus.book_on_gpu()}
+    assert r.status_code == 200 and "voice" in r.json()["freed"], (r.text, still)
 
 
 def test_speakable_strips_markdown():

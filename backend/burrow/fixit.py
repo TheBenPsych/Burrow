@@ -1,4 +1,4 @@
-"""v0.42.0 Plain-words errors with a Fix it button.
+"""v0.43.0 Plain-words errors with a Fix it button.
 
 Every red error box on the page asks Burrow "what does this mean?" (suggest). For errors Burrow recognises, it shows
 one plain sentence and a button that fixes the problem (free the graphics card, restart an engine, clear temporary

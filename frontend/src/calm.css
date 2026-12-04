@@ -255,6 +255,21 @@ small.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 .cb-copy { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 6px; cursor: pointer; }
 .cb-copy:hover { color: var(--text); background: var(--panel-2); }
 .cb-copy.done { color: var(--good); }
+/* v0.42.0 charts in chat */
+.chart-block { background: var(--panel, var(--code-bg)); }
+.chart-svg { display: block; width: 100%; height: auto; max-height: 420px; padding: 6px 8px 10px; box-sizing: border-box; }
+.chart-svg .ch-t { fill: var(--muted); font-size: 12px; font-family: var(--font); }
+.chart-svg .ch-title { fill: var(--text); font-size: 15px; font-weight: 600; font-family: var(--font); }
+.chart-svg .ch-grid { stroke: var(--line); stroke-width: 1; }
+.chart-svg .ch-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart-svg .c0 { fill: #5b8def; } .chart-svg .l0 { stroke: #5b8def; }
+.chart-svg .c1 { fill: #e8875b; } .chart-svg .l1 { stroke: #e8875b; }
+.chart-svg .c2 { fill: #4fb38a; } .chart-svg .l2 { stroke: #4fb38a; }
+.chart-svg .c3 { fill: #c76bc2; } .chart-svg .l3 { stroke: #c76bc2; }
+.chart-svg .c4 { fill: #d9b44a; } .chart-svg .l4 { stroke: #d9b44a; }
+.chart-svg .c5 { fill: #4fb0c6; } .chart-svg .l5 { stroke: #4fb0c6; }
+.chart-svg .c6 { fill: #d0607a; } .chart-svg .l6 { stroke: #d0607a; }
+.chart-svg .c7 { fill: #8a8fa3; } .chart-svg .l7 { stroke: #8a8fa3; }
 .md .code-block pre { margin: 0; border: 0; border-radius: 0; background: none; padding: 14px 16px; font-size: 13px; line-height: 1.55; }
 :root[data-prose="book"] .msg.assistant .md .code-block pre { font-size: 13px; }
 .hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type { color: color-mix(in srgb, var(--accent) 85%, var(--text)); }

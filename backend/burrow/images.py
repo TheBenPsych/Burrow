@@ -291,7 +291,7 @@ class ImageJobs:
         if p.get("mask_image") and not (config.COMFY_WORK_DIR / "input" / p["mask_image"]).exists():
             raise ImageError("The painted area is missing. Paint it again.", "missing_mask")
         jid = uuid.uuid4().hex[:16]
-        try:  # v0.43.0: learns which chats are usually followed by pictures
+        try:  # v0.44.0: learns which chats are usually followed by pictures
             from . import autopilot
             autopilot.after_picture_started()
         except Exception:  # noqa: BLE001
@@ -341,7 +341,7 @@ class ImageJobs:
                 try:
                     await self._run(job)
                 except (ImageError, comfy.ComfyError, RuntimeError) as e:
-                    # v0.42.0: out of graphics memory, or the engine stopped: restart it and try once more (smaller)
+                    # v0.43.0: out of graphics memory, or the engine stopped: restart it and try once more (smaller)
                     again = None if isinstance(e, RoomError) or jid in self._cancel else \
                         selfheal.picture_retry(job["params"], str(e))
                     if not again:

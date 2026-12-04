@@ -101,7 +101,7 @@ def report(body: ReportIn) -> str:
         "Recent picture jobs: " + ("; ".join(jobs) if jobs else "none"),
         f"Settings: {settings}",
     ]
-    try:  # v0.42.0: what the health check found, what Burrow fixed by itself, and settings worth changing
+    try:  # v0.43.0: what the health check found, what Burrow fixed by itself, and settings worth changing
         from . import autolog, doctor, health
         probs = health.last.get("problems") or []
         parts += ["", "## Health check", *(f"- {p['level']}: {p['title']}" for p in probs)] if probs else \

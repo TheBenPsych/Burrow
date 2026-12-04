@@ -35,6 +35,12 @@ def client():
     with TestClient(main.app) as c:
         c.post("/api/image-models/scan")
         yield c
+        import time
+
+        from burrow import busy  # leave no clip or picture running for the next test file (slow Windows runners)
+        deadline = time.time() + 90
+        while busy.gpu_jobs() and time.time() < deadline:
+            time.sleep(0.2)
         c.post("/api/images/stop-engine")
 
 

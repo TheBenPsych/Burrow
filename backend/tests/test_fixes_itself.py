@@ -1,4 +1,4 @@
-"""v0.42.0 Burrow fixes itself: repeat catcher, picture retries, health check, auto tidy, plain errors with Fix it,
+"""v0.43.0 Burrow fixes itself: repeat catcher, picture retries, health check, auto tidy, plain errors with Fix it,
 settings doctor with Undo, safety copies and the self-test after updates, downloads that try again by themselves."""
 
 import json

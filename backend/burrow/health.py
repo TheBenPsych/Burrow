@@ -1,4 +1,4 @@
-"""v0.42.0 Health check on open, and auto tidy.
+"""v0.43.0 Health check on open, and auto tidy.
 
 When Burrow opens (and every half hour while it's open) it checks:
 - free disk space where models and your things are kept,

@@ -1,4 +1,4 @@
-"""v0.42.0 "What Burrow did by itself": one timeline of every automatic action (a crash it recovered from, a smaller
+"""v0.43.0 "What Burrow did by itself": one timeline of every automatic action (a crash it recovered from, a smaller
 picture after running out of memory, temp files it tidied, a safety copy before an update...), each with an Undo
 button when the action can be undone.
 

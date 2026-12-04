@@ -1,4 +1,4 @@
-"""v0.42.0 Safe updates.
+"""v0.43.0 Safe updates.
 
 - Safety copy before updates: right before an update installs, Burrow copies your chats, characters and settings
   (the database) to a "safety" folder. The newest three are kept. This happens only at update time, never on a timer.

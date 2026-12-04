@@ -20,8 +20,8 @@ docs/DECISIONS.md). Built in this order:
 
 | Group | What | Status |
 |---|---|---|
-| Fixes itself | crash recovery, out-of-memory retry, health check on open, downloads that fix themselves, self-test and roll back after updates, safety copy before updates, plain errors with Fix it, auto tidy, repeat catcher, settings doctor, fuller problem reports, timeline of what Burrow did with Undo | Done (v0.42.0) |
-| Models on autopilot | better model swaps, blind taste test, fit tuner, unused model reminder, learns your habits | Done (v0.43.0) |
+| Fixes itself | crash recovery, out-of-memory retry, health check on open, downloads that fix themselves, self-test and roll back after updates, safety copy before updates, plain errors with Fix it, auto tidy, repeat catcher, settings doctor, fuller problem reports, timeline of what Burrow did with Undo | Done (v0.43.0) |
+| Models on autopilot | better model swaps, blind taste test, fit tuner, unused model reminder, learns your habits | Done (v0.44.0) |
 | The AI does the work | big-goal mode, one assistant for every button, how much to ask you, while-I'm-away jobs, question inbox, memory that fills itself, skills and tools it writes itself, projects that remember their goal, quick answers on the processor while the GPU is busy | Planned |
 | Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Planned |
 | Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Planned |
@@ -146,6 +146,30 @@ image-to-video engine, 5 s fast, default motion), resolved to the finished `vide
 over the still (video autoplay loop muted). `comic.gaps` = assistant replies of 200+ characters with no picture;
 `/api/comic/plan` writes every missing panel with `pictures.ai_prompt` first (the chat model only), then starts all
 the drawings (one swap), as "Draw this" pictures (idx >= 100), which `panels_for` now places after the reply's text.
+
+## Twelve Claude-like abilities (from v0.42.0)
+Ben picked these on 2026-12-04 (he said no to scheduled tasks and to a quick-ask hotkey):
+
+| # | Feature | Status |
+| --- | --- | --- |
+| 1 | Deep research (Research mode existed since v0.23.0; now deeper, faster, saved as Word or PDF) | Done (v0.42.0) |
+| 3 | Data in chat: analysis with code (since v0.28.0) plus real charts in replies | Done (v0.42.0) |
+| 4 | The AI looks up past chats by itself (asked-for lookup since v0.28.0) | Done (v0.42.0) |
+| 5 | Plan and checklist for long coding jobs | Planned |
+| 6 | Browser use (a safe, locked browser) | Planned |
+| 7 | Minecraft texture maker (16×16 pixel art into the mod) | Planned |
+| 8 | Crash log fixer | Planned |
+| 9 | Game sprite sheets | Planned |
+| 10 | Ask your folder (answers from your own files, with sources) | Planned |
+| 11 | Listen to anything (article or PDF to an audiobook) | Planned |
+| 13 | Character share packs (look, trained look, voice, outfits in one file) | Planned |
+| 14 | Graphics card watcher (heat, power, memory graph, hot warning) | Planned |
+
+v0.42.0 notes: charts are ```` ```chart ```` blocks with JSON (`type`, `title`, `x`, `y`, `labels`, `series`), drawn as
+SVG by `frontend/src/chart.ts` inside `Markdown.tsx` (no library); `calc.CHART_RULES` is added to the per-message
+notes when `calc.wants_chart`. Quiet recall: `meaning.auto_search` (meaning model only, 4+ words, score >= 0.74, at
+most 2 hits, 6 s cap) when the message didn't ask; setting `recall_auto`. Research: up to 2 gap rounds when
+room >= 20000 chars, pages read 3 at a time with `asyncio.gather`, up to 10 pages.
 
 ## Code that works (v0.41.0)
 

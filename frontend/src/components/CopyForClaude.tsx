@@ -45,7 +45,7 @@ export function CopyForClaude({ error = "", label = "Copy for Claude", className
 
 const hints = new Map<string, FixHint>();
 
-/** v0.42.0: errors Burrow recognises get one plain sentence and a button that fixes them. */
+/** v0.43.0: errors Burrow recognises get one plain sentence and a button that fixes them. */
 function FixIt({ text }: { text: string }) {
   const [hint, setHint] = useState<FixHint | null>(hints.get(text) ?? null);
   const [state, setState] = useState<"" | "busy" | "done">("");

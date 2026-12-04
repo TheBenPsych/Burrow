@@ -1,4 +1,4 @@
-"""v0.43.0 Models on autopilot.
+"""v0.44.0 Models on autopilot.
 
 - Better model swaps: when the recommended list gets a better model for a setup you installed, Burrow downloads it
   while you're away (Burrow open, nothing touched for 10 minutes, nothing else running), tests it and offers the

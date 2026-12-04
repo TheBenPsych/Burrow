@@ -360,7 +360,23 @@ def search_chats(query: str, conv: dict[str, Any], k: int = 4) -> list[dict[str,
     return out
 
 
-def recall_block(hits: list[dict[str, Any]]) -> str:
+AUTO_MIN = 0.74  # v0.42.0: a lookup nobody asked for only counts when it is a close match
+AUTO_SKIP = re.compile(r"^\s*(hi|hey|hello|thanks|thank you|ok|okay|yes|no|cool|nice|lol)\b[\s!.?]*$", re.I)
+
+
+def auto_recall_on(conv: dict[str, Any]) -> bool:
+    """v0.42.0: the AI looks through past chats by itself, without being asked, when the meaning model is on."""
+    return recall_on(conv) and bool(db.get_setting("recall_auto", True)) and embedder.on()
+
+
+def auto_search(query: str, conv: dict[str, Any]) -> list[dict[str, Any]]:
+    """Past-chat bits that clearly match this message, or nothing. Short or chatty messages are skipped."""
+    if len(words(query)) < 4 or AUTO_SKIP.match(query or ""):
+        return []
+    return [h for h in search_chats(query, conv, k=2) if h["score"] >= AUTO_MIN]
+
+
+def recall_block(hits: list[dict[str, Any]], quiet: bool = False) -> str:
     if not hits:
         return ""
     parts = []
@@ -369,7 +385,10 @@ def recall_block(hits: list[dict[str, Any]]) -> str:
         parts.append(f"[Past chat: \"{h['title']}\", {day}]\n{h['text']}")
     return ("FROM THE USER'S PAST CHATS (found by searching them for this message). Use these when they answer what the "
             "user is asking about, and say which chat it was from. If none of them fit, say you couldn't find it:\n\n"
-            + "\n\n".join(parts))
+            + "\n\n".join(parts)) if not quiet else (
+        "POSSIBLY RELATED, FROM THE USER'S PAST CHATS (you looked these up yourself; the user didn't ask). Use them only "
+        "if they really help with this message, and then mention briefly which past chat it was from. Otherwise "
+        "ignore them and don't mention them:\n\n" + "\n\n".join(parts))
 
 
 # ---------- project knowledge and memories ----------
@@ -458,7 +477,8 @@ def pick_memories(mems: list[dict[str, Any]], query: str, budget_tokens: int) ->
 
 def _status() -> dict[str, Any]:
     return {"installed": embedder.installed(), "on": embedder.on(), "size_mb": SIZE_MB, "job": embedder.job,
-            "recall": bool(db.get_setting("recall_chats", True)), "error": embedder.error}
+            "recall": bool(db.get_setting("recall_chats", True)),
+            "auto": bool(db.get_setting("recall_auto", True)), "error": embedder.error}
 
 
 @router.get("/api/meaning")
@@ -487,6 +507,8 @@ def put_meaning(body: dict[str, Any]) -> dict[str, Any]:
             embedder.unload()
     if "recall" in body:
         db.set_setting("recall_chats", bool(body["recall"]))
+    if "auto" in body:
+        db.set_setting("recall_auto", bool(body["auto"]))
     return _status()
 
 

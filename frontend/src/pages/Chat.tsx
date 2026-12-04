@@ -1094,6 +1094,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {!isUser && <SpeakButton id={m.id} text={m.content} characterId={voiceChar} />}
             <button className={"icon-btn" + (copied ? " done" : "")} title={copied ? "Copied" : "Copy"} onClick={copy}>{copied ? <IconCheck /> : <IconCopy />}</button>
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
+            {!isUser && extra === undefined && looksLikeReport(m.content) && <SaveReport text={m.content} />}
             {onDraw && <button className="icon-btn" title="Draw this: make a picture of this part of the story" onClick={onDraw}><IconImage /></button>}
             {onCode && <button className="icon-btn" title="Build this in Code: talk it through with the coding helper, then build it" onClick={onCode}><IconCode /></button>}
             {onBuild && <button className="btn small" title="Burrow writes these files into a real project, runs the build and fixes the errors until it compiles" onClick={onBuild}><IconCode className="ico" /> Build and check</button>}
@@ -1106,6 +1107,36 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
       </div>
     </div>
   );
+}
+
+/** v0.42.0: a research report (long, with numbered web sources) can be saved as a real Word or PDF document. */
+const REPORT_SOURCE = /^\s*(?:[-*]\s*)?\[\d{1,2}\]\s*.+https?:\/\//gm;
+function looksLikeReport(text: string): boolean {
+  return text.length > 1200 && (text.match(REPORT_SOURCE) || []).length >= 3;
+}
+
+function SaveReport({ text }: { text: string }) {
+  const [busy, setBusy] = useState("");
+  const title = (text.match(/^#{1,3}\s+(.+)$/m)?.[1] || "Research report").replace(/[\\/:*?"<>|#]/g, "").trim().slice(0, 80) || "Research report";
+  const save = async (ext: "docx" | "pdf") => {
+    setBusy(ext);
+    try {
+      const name = `${title}.${ext}`;
+      const r = await fetch("/api/files/make", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, content: text }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Couldn't make the file");
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast(`Saved ${name}`);
+    } catch (e) { toast((e as Error).message); } finally { setBusy(""); }
+  };
+  return <>
+    <button className="btn small ghost" disabled={!!busy} title="Save this report as a Word document, with its sources" onClick={() => save("docx")}>
+      {busy === "docx" ? <span className="spinner" /> : <IconDownload className="ico" />} Word</button>
+    <button className="btn small ghost" disabled={!!busy} title="Save this report as a PDF, with its sources" onClick={() => save("pdf")}>
+      {busy === "pdf" ? <span className="spinner" /> : <IconDownload className="ico" />} PDF</button>
+  </>;
 }
 
 function ChatSettings({ conv, onSaved }: { conv: Conversation; onSaved: (c: Conversation) => void }) {

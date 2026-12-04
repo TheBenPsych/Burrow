@@ -242,8 +242,8 @@ def test_deep_research_plans_fills_gaps_and_reads_many(monkeypatch):
     async def go():
         return [x async for x in websearch.deep_research("How do solar panels work?", stream, room_chars=30000)]
     out = asyncio.run(go())
-    assert searched == ["a", "b", "c", "d", "e"] and len(calls) == 2
-    assert 3 <= len(opened) <= 8
+    assert searched == ["a", "b", "c", "d", "e"] and len(calls) == 3  # v0.42.0: a second gap check finds nothing new
+    assert 3 <= len(opened) <= 10
     kind, _, block, _ = out[-1]
     assert kind == "found" and "RESEARCH RESULTS" in block and "[1]" in block and "5 searches" in block
 

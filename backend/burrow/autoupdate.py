@@ -141,7 +141,7 @@ async def look_once(now: datetime | None = None) -> str:
     if reason:
         return reason
     db.set_setting("auto_update_tried", local_now(now).date().isoformat())
-    if host.DESKTOP:  # v0.42.0: the desktop app installs its own new version (this used to ask Docker)
+    if host.DESKTOP:  # v0.43.0: the desktop app installs its own new version (this used to ask Docker)
         from . import selfupdate
         info = await selfupdate.check()
         if not info.get("available") or not info.get("can_update"):
