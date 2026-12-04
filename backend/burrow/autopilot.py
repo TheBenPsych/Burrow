@@ -31,7 +31,7 @@ router = APIRouter()
 AWAY_S = 10 * 60          # "you're away": no clicks or typing in Burrow for this long
 TICK_S = 5 * 60           # how often the autopilot looks
 UNUSED_DAYS = 30
-CTX_STEPS = (65536, 49152, 32768, 24576, 16384, 12288, 8192, 4096)
+CTX_STEPS = (131072, 98304, 65536, 49152, 32768, 24576, 16384, 12288, 8192, 4096)
 TASTE_PROMPTS = 3
 TASTE_TOKENS = 320
 
@@ -71,7 +71,8 @@ def tune(model: dict[str, Any], g: dict[str, Any] | None = None) -> dict[str, An
     for ctx in CTX_STEPS:
         if ctx > longest:
             continue
-        need = fit.estimate_mb(llm.card_bytes(model), ctx, kv)
+        # v0.51.1: the real size measured on this PC when there is one, and the 8-bit chat memory Burrow fits with
+        need = fit.estimate_mb(llm.fit_bytes(model), ctx, kv, "q8_0")
         if not alone and need <= budget:
             alone = ctx
         if not with_pics and need <= budget - fit.IMAGE_RESERVE_MB:
@@ -95,7 +96,10 @@ def tuned_ctx(model_id: str) -> int:
     usual = int(db.get_setting("default_ctx", 8192) or 8192)
     if not rec.get("ctx"):
         return usual
-    return max(usual, min(int(rec["ctx"]), 32768))
+    # v0.51.1: experts models (Qwen4) read long chats quickly and their chat memory is small: allow up to 64K
+    m = db.get_model(model_id)
+    cap = 65536 if m and m.get("kind") == "llm" and llm.model_info(m).get("experts") else 32768
+    return max(usual, min(int(rec["ctx"]), cap))
 
 
 def note_speed(model_id: str | None, timings: dict[str, Any]) -> None:

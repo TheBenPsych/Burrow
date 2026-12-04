@@ -170,6 +170,7 @@ Ben said yes to full support on 2026-12-04.
 | Fit checks skip Qwen4's on-disk word table; experts borrow RAM when tight | Done (v0.48.0) |
 | Qwen4 as the 24 GB All-rounder and Coding pick, with its picture reader | Done (v0.48.0) |
 | Qwen3.5 2B as the recommended helper | Done (v0.48.0) |
+| Real measured fit after each load, up to 64K memory for experts models, 128K choice | Done (v0.51.1) |
 | Uncensored Qwen4 for story setups (waits for a community release) | Next |
 | Think levels (low / high / extra high) in the Think switch | Idea |
 
