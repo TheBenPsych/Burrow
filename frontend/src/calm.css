@@ -526,3 +526,10 @@ details.think { border: 0 !important; padding: 0 !important; background: none !i
 .prompt-search { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2);
   color: var(--text); font: inherit; outline: none; }
 .prompt-search:focus { border-color: var(--line-strong); }
+
+/* v0.43.0 game art */
+img.pix { image-rendering: pixelated; }
+.checker { background: repeating-conic-gradient(var(--panel-2) 0% 25%, transparent 0% 50%) 50% / 16px 16px; border-radius: 8px; }
+.pix-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; border: 2px solid var(--line);
+  background: repeating-conic-gradient(var(--panel-2) 0% 25%, transparent 0% 50%) 50% / 12px 12px; cursor: pointer; }
+.pix-pick.on { border-color: var(--accent); }

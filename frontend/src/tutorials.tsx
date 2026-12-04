@@ -82,6 +82,14 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "gameart", icon: "palette", title: "Game art and crash fixes", about: "Minecraft textures, sprite sheets for games, and finding out why Minecraft crashed.", page: "gameart", steps: [
+      { icon: "palette", title: "A texture for your mod", text: "Open More → Game art. Pick Item or Block, type what it is (\"ruby ore in stone\") and press Make 4 tries. Burrow draws it with your picture model and turns it into real 16×16 pixel art." },
+      { icon: "folder", title: "Put it in the mod", text: "Click the try you like. Pick your Code project and a file name, then press Put it in. It lands in the mod's own textures folder. Or press Download PNG." },
+      { icon: "users", title: "Sprite sheets", text: "On the Sprite sheets tab, pick a saved character (they keep their look) or describe someone, list the poses, and press Make the sprite sheet. You get one PNG with every pose lined up, plus a frame list for game engines." },
+      { icon: "lifebuoy", title: "Minecraft crashed?", text: "Open the crash-reports folder (or logs → latest.log) in your Minecraft folder. Paste the file into any chat, or into Game art → Fix a crash. Burrow names the mod to blame and gives numbered steps to fix it." },
+    ],
+  },
+  {
     id: "training", icon: "sparkles", title: "LoRA training", about: "Teach Burrow one character's face for good.", page: "training", steps: [
       { icon: "lock", title: "Lock their look first", text: "Open the character in Characters, make 4 pictures and lock the one that looks right. Training copies that look." },
       { icon: "camera", title: "Practice pictures", text: "Open LoRA training, pick the character and press \"Make 24 practice pictures\". Burrow draws them in different poses and places." },

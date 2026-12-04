@@ -24,6 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
+from . import crashlog, gameart
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -129,6 +130,8 @@ app.include_router(music.router)
 app.include_router(talk.router)
 app.include_router(figure.router)
 app.include_router(story_clips.router)
+app.include_router(crashlog.router)
+app.include_router(gameart.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -1682,6 +1685,14 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             system = (system + "\n\n" if system else "") + text_
                 if calc.wants_chart(ask_text, data):  # v0.42.0: charts in chat
                     system = (system + "\n\n" if system else "") + calc.CHART_RULES
+                crash_src = ask_text
+                last_user = next((m for m in reversed(history) if m["role"] == "user"), None)
+                for a in attachments.of(last_user or {}):
+                    if a.get("kind") == "file" and a.get("id"):
+                        crash_src += "\n" + attachments.text_of(cid, a["id"])[:400_000]
+                if crashlog.looks_like(crash_src):  # v0.43.0: crash log fixer
+                    yield step("crash", "Read the crash log", "done")
+                    system = (system + "\n\n" if system else "") + crashlog.note(crash_src)
                 if docmake.wants_file(ask_text):  # v0.28.0: Word, Excel, PowerPoint and PDF files
                     system = (system + "\n\n" if system else "") + docmake.RULES
             code_notes = ""

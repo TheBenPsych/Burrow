@@ -15,6 +15,7 @@ import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
 import { VideoPage } from "./pages/Video";
 import { SoundsPage } from "./pages/Sounds";
+import { GameArtPage } from "./pages/GameArt";
 import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
@@ -196,6 +197,7 @@ export function App() {
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
     case "sounds": body = <SoundsPage />; break;
+    case "gameart": body = <GameArtPage go={go} />; break;
     case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
     case "compare": body = <ComparePage go={go} />; break;
     case "write": body = <WritePage key={route.id || "all"} id={route.id} go={go} />; break;

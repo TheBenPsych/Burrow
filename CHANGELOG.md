@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.43.0] – 2026-12-04 · Game art: Minecraft textures, sprite sheets and a crash log fixer
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- **Game art** (More → Game art), a new page with three tools:
+  - **Minecraft textures**: say what an item or block is and Burrow draws 4 tries with your picture model, then
+    turns each into real 16×16 (or 32×32) pixel art with a see-through background for items. Pick one and press
+    **Put it in**: it goes into your Code project's own textures folder, named the way the mod expects.
+  - **Sprite sheets**: one character in many poses (idle, walking, jumping, attacking...), all drawn in one go with
+    the same settings. A saved character keeps their look in every frame. Burrow cuts the frames out, lines them up
+    on the feet and packs them into one PNG, with a frame list (.json) for game engines and a moving preview.
+  - **Fix a crash**: paste a Minecraft crash report or latest.log (or pick the file) to see what crashed, which mod
+    is most likely to blame and well-known fixes, then let the AI explain it step by step.
+- **Crash logs in any chat**: paste or attach a crash log and Burrow reads it first (missing mods, the wrong Java,
+  out of memory, mods for another Minecraft version...), so the AI names the right cause and gives numbered steps.
+
+### Bug fixes
+- The text boxes on the Music & sounds page now look like the rest of Burrow.
+
 ## [0.42.0] – 2026-12-04 · Charts in chat, deeper research and past chats on its own
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

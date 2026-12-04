@@ -99,9 +99,9 @@ function MakeForm({ kind, onStarted }: { kind: Kind; onStarted: (j: Job) => void
             ? "A sad folk song about a fox who lost her way home, sung by a woman" : "A heavy wooden door creaking open in a stone castle"} /></label>
         : kind === "music"
           ? <label className="field"><span>Style (comma-separated)</span>
-            <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="folk, acoustic guitar, female vocal, melancholic, slow" /></label>
+            <input type="text" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="folk, acoustic guitar, female vocal, melancholic, slow" /></label>
           : <label className="field"><span>Sound description</span>
-            <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="footsteps on gravel, slow, outdoors, close" /></label>}
+            <input type="text" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="footsteps on gravel, slow, outdoors, close" /></label>}
       {kind === "music" && <>
         <label className="field" style={{ marginTop: 8 }}><span>Lyrics (optional{aiWrites ? ": leave empty and the AI writes them" : ""})</span>
           <textarea rows={4} value={lyrics} disabled={instrumental} onChange={(e) => setLyrics(e.target.value)}

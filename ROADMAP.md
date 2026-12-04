@@ -156,9 +156,9 @@ Ben picked these on 2026-12-04 (he said no to scheduled tasks and to a quick-ask
 | 4 | The AI looks up past chats by itself (asked-for lookup since v0.28.0) | Done (v0.42.0) |
 | 5 | Plan and checklist for long coding jobs | Planned |
 | 6 | Browser use (a safe, locked browser) | Planned |
-| 7 | Minecraft texture maker (16×16 pixel art into the mod) | Planned |
-| 8 | Crash log fixer | Planned |
-| 9 | Game sprite sheets | Planned |
+| 7 | Minecraft texture maker (16×16 pixel art into the mod) | Done (v0.43.0) |
+| 8 | Crash log fixer | Done (v0.43.0) |
+| 9 | Game sprite sheets | Done (v0.43.0) |
 | 10 | Ask your folder (answers from your own files, with sources) | Planned |
 | 11 | Listen to anything (article or PDF to an audiobook) | Planned |
 | 13 | Character share packs (look, trained look, voice, outfits in one file) | Planned |
@@ -169,6 +169,14 @@ SVG by `frontend/src/chart.ts` inside `Markdown.tsx` (no library); `calc.CHART_R
 notes when `calc.wants_chart`. Quiet recall: `meaning.auto_search` (meaning model only, 4+ words, score >= 0.74, at
 most 2 hits, 6 s cap) when the message didn't ask; setting `recall_auto`. Research: up to 2 gap rounds when
 room >= 20000 chars, pages read 3 at a time with `asyncio.gather`, up to 10 pages.
+v0.43.0 notes: `gameart.py` (table `game_art`, files in DATA_DIR/gameart/<id>). Textures: one image job (batch 4,
+quick), then on the processor `clear_background` (flood fill from the edges) + `pixelate` (box shrink, hard alpha,
+median-cut colours). Sprites: one job per pose with one shared seed (a saved character keeps look_recipe settings
+and locked/trained LoRAs, and gets the face touch-up), `person_cutout` (BiRefNet when downloaded) and `pack_sheet`
+(same scale, feet on one line, rows of 4, sheet.json). "Put it in" writes to
+`src/main/resources/assets/<modid>/textures/{block,item,entity}/` (`mod_id` reads fabric.mod.json, mods.toml or
+gradle.properties). `crashlog.py`: `looks_like`, `read` (culprit by "from mod", Suspected Mods, missing dependencies,
+stack-frame packages), `note` goes into the per-message notes; `/api/crashlog/read` for the Game art tab.
 
 ## Code that works (v0.41.0)
 
