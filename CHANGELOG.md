@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.55.1] – 2026-12-04 · No more "Not Found" after moving to the shared install
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- After Burrow moved to the "for every Windows account" install, an old shortcut could still open the old copy,
+  which had been half removed and showed only "Not Found". That old copy now opens the new Burrow by itself, or
+  says how to open it.
+
 ## [0.55.0] – 2026-12-04 · Uncensored Qwen4
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

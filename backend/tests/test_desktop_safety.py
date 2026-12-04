@@ -140,3 +140,20 @@ def test_closing_by_itself_never_hangs_forever(home, monkeypatch):
     monkeypatch.setattr(launcher.os, "_exit", lambda code: left.set())
     launcher.leave_for_sure("quit", after=0.1)
     assert left.wait(5)  # a hang while closing can't leave an invisible Burrow behind
+
+
+def test_half_removed_copy_is_noticed(monkeypatch, tmp_path):
+    # v0.55.1: an old copy uninstalled while it ran kept Burrow.exe but lost its page and showed only "Not Found"
+    import sys
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "desktop"))
+    import burrow
+    import launcher
+    assert launcher.page_files_present()  # running from source: always fine
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    pkg = tmp_path / "burrow"
+    pkg.mkdir()
+    monkeypatch.setattr(burrow, "__file__", str(pkg / "__init__.py"))
+    assert not launcher.page_files_present()
+    (pkg / "static").mkdir()
+    (pkg / "static" / "index.html").write_text("<html></html>")
+    assert launcher.page_files_present()
