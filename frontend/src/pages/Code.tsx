@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  CodeEvent, CodeFile, CodeProject, CodeProjectFull, CodeSettings, CodeStatus, CodeTask, api, uploadCodeZip,
+  CodeEvent, CodeFile, CodeProject, CodeProjectFull, CodeSettings, CodeStatus, CodeTask, api, req, uploadCodeZip,
 } from "../api";
 import { IconCheck, IconCode, IconDownload, IconGlobe, IconPlay, IconSend, IconStop, IconTrash, IconUpload, IconX } from "../components/icons";
 import { ErrorNote } from "../components/CopyForClaude";
@@ -281,12 +281,68 @@ function ProjectView({ id, st, go }: { id: string; st: CodeStatus | null; go: Go
         </aside>}
         <section className="code-main">
           {err && <ErrorNote>{err}</ErrorNote>}
+          {p.files.some((f) => f.path === "gradlew" || f.path === "gradlew.bat") && <McTest pid={id} onFixTask={(tid) => { setFresh(false); setTaskId(tid); reload(); }} />}
           <TaskView key={(fresh ? "new" : taskId) || "none"} pid={id} tid={fresh ? null : taskId} st={st}
             onCreated={(tid) => { setFresh(false); setTaskId(tid); reload(); }} onChanged={reload} onOpenFile={setFile} />
         </section>
         {file && <FilePanel pid={id} path={file} onClose={() => setFile(null)} />}
       </div>
     </>
+  );
+}
+
+type McRun = { state: string; status?: string; possible: boolean; autofix: boolean; reason: string; tail: string; fix_task?: string;
+  crash?: { title?: string; error?: string; caused_by?: string; fixes?: string[] } };
+const MC_LIVE = ["starting", "building", "running"];
+
+/** v0.48: start the mod in Minecraft on this computer, watch the log, and let the coding helper fix a crash. */
+function McTest({ pid, onFixTask }: { pid: string; onFixTask: (tid: string) => void }) {
+  const [r, setR] = useState<McRun | null>(null);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState("");
+  const [log, setLog] = useState(false);
+  const seenFix = useRef("");
+  const load = useCallback(() => req<McRun>("GET", `/api/code/projects/${pid}/mctest`).then(setR).catch(() => {}), [pid]);
+  useEffect(() => { load(); }, [load]);
+  const live = !!r && MC_LIVE.includes(r.state);
+  useEffect(() => {
+    if (!live) return;
+    const t = window.setInterval(load, 1500);
+    return () => window.clearInterval(t);
+  }, [live, load]);
+  useEffect(() => {
+    if (r?.fix_task && r.fix_task !== seenFix.current) { seenFix.current = r.fix_task; onFixTask(r.fix_task); }
+  }, [r?.fix_task, onFixTask]);
+  if (!r) return null;
+  const go = () => {
+    setErr(""); setOpen(true);
+    req<McRun>("POST", `/api/code/projects/${pid}/mctest`).then(setR).catch((e) => setErr(e.message));
+  };
+  const stop = () => req<McRun>("POST", `/api/code/projects/${pid}/mctest/stop`).then(setR).catch((e) => setErr(e.message));
+  return (
+    <div className="mctest">
+      <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        {live
+          ? <><span className="spinner" /><span className="grow">{r.status}</span><button className="btn small" onClick={stop}><IconStop /> Stop</button></>
+          : <><button className="btn small primary" disabled={!r.possible} onClick={go} title={r.reason || "Builds the mod and opens Minecraft with it"}>
+              <IconPlay /> Test in Minecraft</button>
+            <span className="grow hint">{r.state !== "idle" && r.status ? r.status : r.possible
+              ? "Opens Minecraft with this mod on this computer. If it crashes, the coding helper reads the crash and fixes it."
+              : r.reason}</span>
+            {r.state !== "idle" && <button className="btn small ghost" onClick={() => setOpen((v) => !v)}>{open ? "Hide" : "Details"}</button>}</>}
+      </div>
+      {err && <ErrorNote>{err}</ErrorNote>}
+      {(open || live) && r.state !== "idle" && <>
+        {r.crash?.title && <div className="mctest-crash"><b>{r.crash.title}</b>{r.crash.error && <div className="small">{r.crash.error}</div>}
+          {r.crash.caused_by && <div className="small faint">Caused by: {r.crash.caused_by}</div>}
+          {!!r.crash.fixes?.length && <ul className="small">{r.crash.fixes.map((f, i) => <li key={i}>{f}</li>)}</ul>}</div>}
+        {r.fix_task && <button className="btn small" onClick={() => onFixTask(r.fix_task!)}>See the fix</button>}
+        <label className="row small" style={{ gap: 6, margin: "6px 0" }}><input type="checkbox" checked={r.autofix}
+          onChange={(e) => req("PUT", "/api/code/mctest/settings", { autofix: e.target.checked }).then(load)} /> Fix crashes by itself</label>
+        {r.tail && <><button className="linkish" onClick={() => setLog((v) => !v)}>{log ? "Hide the log" : "Show the log"}</button>
+          {log && <pre className="mctest-log">{r.tail}</pre>}</>}
+      </>}
+    </div>
   );
 }
 

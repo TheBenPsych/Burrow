@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import browse, crashlog, folder, gameart, sharepack
+from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
@@ -142,6 +142,8 @@ app.include_router(talk.router)
 app.include_router(figure.router)
 app.include_router(story_clips.router)
 app.include_router(crashlog.router)
+app.include_router(gameart_more.router)
+app.include_router(mctest.router)
 app.include_router(gameart.router)
 app.include_router(browse.router)
 app.include_router(sharepack.router)

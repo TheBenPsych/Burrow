@@ -106,3 +106,9 @@
 
 /* v0.48 pick up a stopped job */
 .code-resume { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; margin: 8px 0; border: 1px dashed var(--accent); border-radius: 10px; }
+
+/* v0.48 Test in Minecraft */
+.mctest { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; background: var(--panel-2); }
+.mctest-crash { margin: 8px 0; padding: 8px 10px; border-radius: 10px; border-left: 3px solid var(--danger, #e5484d); background: var(--panel); }
+.mctest-crash ul { margin: 6px 0 0 18px; }
+.mctest-log { max-height: 260px; overflow: auto; font: 12px var(--mono); white-space: pre-wrap; background: var(--panel); padding: 8px; border-radius: 8px; margin-top: 6px; }
