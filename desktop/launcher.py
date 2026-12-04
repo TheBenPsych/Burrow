@@ -359,6 +359,8 @@ def self_test() -> int:
     if any(not callable(getattr(Api(), n)) for n in public):  # an object here would be walked by pywebview and freeze it
         note(error="Api has public non-method attributes: " + ", ".join(public))
     note(stage="importing Burrow")
+    from burrow import host as _host
+    note(shared=str(_host.shared_home() or ""))  # v0.54.0: the build checks the "for everyone" install finds its folder
     port = free_port(FIRST_PORT + 100)
     server = Server(port)
     note(stage="starting the server")
@@ -434,9 +436,18 @@ def _main() -> int:
             time.sleep(0.5)
     if lock is None:
         return 0
+    from burrow import sharing
+    elsewhere = sharing.shared_copy_elsewhere()
+    if elsewhere is not None:  # v0.54.0: an old "for me only" copy; Burrow is installed for everyone now: open that one
+        lock.close()
+        subprocess.Popen([str(elsewhere)], close_fds=True)
+        return 0
     host.stop_children_with_app()  # the chat model and picture engine end with Burrow, even after a crash
     for stale in ("quit-now", "restart-now"):  # left over if Burrow was ended halfway: must not close the new window
         (host.home() / stale).unlink(missing_ok=True)
+    # v0.54.0: installed for everyone: this account's own engines (and models) move into the shared folder first,
+    # before the rest of Burrow decides where things are
+    sharing.prepare()
     from burrow import desktop
     problem = desktop.finish_pending_import()  # things brought from Docker go in place before Burrow starts
     if isinstance(problem, str):
@@ -450,6 +461,7 @@ def _main() -> int:
         return 1
     why = run_window(port, server)
     server.stop()
+    sharing.leave()
     lock.close()
     if why == "restart":
         exe = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, __file__]

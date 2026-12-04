@@ -747,7 +747,15 @@ def get_model(mid: str) -> dict[str, Any] | None:
         return _model(conn.execute("SELECT * FROM models WHERE id = ?", (mid,)).fetchone())
 
 
-def upsert_model(m: dict[str, Any]) -> None:
+def upsert_model(m: dict[str, Any], share: bool = True) -> None:
+    """share=False: don't note it in the models folder's list (catalog.adopt is reading that list)."""
+    _upsert_model(m)
+    if share:
+        from . import catalog
+        catalog.remember(m)
+
+
+def _upsert_model(m: dict[str, Any]) -> None:
     with tx() as conn:
         conn.execute(
             "INSERT INTO models (id, kind, repo, name, files, size_bytes, file_oids, installed_at, meta)"
@@ -762,11 +770,17 @@ def upsert_model(m: dict[str, Any]) -> None:
 def update_model_meta(mid: str, meta: dict[str, Any]) -> None:
     with tx() as conn:
         conn.execute("UPDATE models SET meta = ? WHERE id = ?", (json.dumps(meta), mid))
+    m = get_model(mid)
+    if m:
+        from . import catalog
+        catalog.remember(m)
 
 
 def delete_model(mid: str) -> None:
     with tx() as conn:
         conn.execute("DELETE FROM models WHERE id = ?", (mid,))
+    from . import catalog
+    catalog.forget(mid)
 
 
 # ---------- gallery ----------

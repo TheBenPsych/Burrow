@@ -169,7 +169,9 @@ window frees your graphics card and RAM. The Docker version below keeps working,
    downloads **Burrow-Setup.exe**.
 2. Open your **Downloads** folder and double-click **Burrow-Setup.exe**. If Windows says "Windows protected your PC",
    click **More info**, then **Run anyway** (the installer isn't signed yet).
-3. Click **Next** until it says **Finish**, leaving **Open Burrow now** ticked.
+3. Windows asks **"Install for all users"** or **"Install for me only"**. Pick **Install for all users** if more than
+   one person uses this PC (Windows then asks to allow changes: click **Yes**). Then click **Next** until it says
+   **Finish**, leaving **Open Burrow now** ticked.
 4. Burrow asks where your things should live. The suggestions are fine; click **Change** to pick another drive.
    Click **Next: get the engines**.
 5. Wait while it downloads the chat and picture engines (about 3 GB, once).
@@ -178,6 +180,19 @@ window frees your graphics card and RAM. The Docker version below keeps working,
 
 Open it later from the Start menu (type **Burrow**). To uninstall: Windows Settings → Apps → Burrow → Uninstall
 (your chats and models in `%LOCALAPPDATA%\Burrow` are kept).
+
+### One Burrow for every Windows account (v0.54.0)
+Installed **for all users**, Burrow is shared by every Windows account on the PC:
+
+| Shared (downloaded once) | Private to each Windows account |
+| --- | --- |
+| The app and its updates, the chat and picture engines, the models (in `C:\ProgramData\Burrow`, unless an account picked its own models folder) | Chats, projects, characters, settings, pictures, logs (in that account's `%LOCALAPPDATA%\Burrow`) |
+
+Already installed "for me only"? Open **Settings → Storage → Every Windows account on this PC** and click **Share
+Burrow with every Windows account**, then **Yes** when Windows asks. Burrow reopens by itself, moves your engines (and
+models) into the shared folder, and removes the old copy. In the other account, open **Burrow** from the Start menu
+once: it does the same there, and removes models it already has in the shared folder (same name and size). Chats and
+settings are never touched. Updates ask Windows' **Yes** once, and wait if Burrow is open in another account.
 
 ## Install (first time, about 20 minutes)
 

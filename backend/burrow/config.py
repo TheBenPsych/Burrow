@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.53.0"
+VERSION = "0.54.0"
 
 
 def _path(name: str, default: str) -> Path:
@@ -33,7 +33,7 @@ def _path(name: str, default: str) -> Path:
 DATA_DIR = _path("BURROW_DATA_DIR", host.default_dir("BURROW_DATA_DIR", "data", "/data", "data"))
 MODELS_DIR = _path("BURROW_MODELS_DIR", host.default_dir("BURROW_MODELS_DIR", "models", "/models", "models"))
 # Where the desktop app keeps its engines (chat engine, picture engine, trainer). The Docker version uses /app and /opt.
-ENGINES_DIR = host.home() / "engines"
+ENGINES_DIR = host.engines_dir()  # v0.54.0: shared by every Windows account when installed for everyone
 _NATIVE = host.DESKTOP or host.WINDOWS
 LLM_DIR = MODELS_DIR / "llm"
 LLM_DIR.mkdir(parents=True, exist_ok=True)

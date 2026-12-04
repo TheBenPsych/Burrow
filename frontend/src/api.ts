@@ -764,7 +764,11 @@ export type EngineJob = { state: "idle" | "working" | "done" | "error"; step: st
 export type DesktopStatus = { desktop: boolean; windows: boolean; setup_done: boolean;
   folders: { data: string; models: string; pictures: string; files: string }; chosen: Record<string, string>;
   engines: { chat: EngineJob; pictures: EngineJob }; docker: { found: boolean; running: boolean; note?: string };
-  import: EngineJob; restart_needed: boolean };
+  import: EngineJob; restart_needed: boolean;
+  // v0.54.0: one Burrow for every Windows account on this PC
+  sharing?: { on: boolean; folder: string; others_open: string[]; can_share: boolean;
+    moved_in?: { engines?: { moved: string[]; duplicates: string[] }; models?: { moved: number; duplicates: number; freed_mb: number };
+      old_copy?: string } } };
 export const desktopApi = {
   status: () => req<DesktopStatus>("GET", "/api/desktop"),
   folders: (f: Partial<DesktopStatus["folders"]>) => req<DesktopStatus>("PUT", "/api/desktop/folders", f),
@@ -773,6 +777,7 @@ export const desktopApi = {
   finish: () => req<DesktopStatus>("POST", "/api/desktop/finish"),
   restart: () => req<{ ok: boolean }>("POST", "/api/desktop/restart"),
   setupAgain: () => req<DesktopStatus>("POST", "/api/desktop/setup-again"),
+  shareWithEveryone: () => req<{ ok: boolean }>("POST", "/api/desktop/share"),
 };
 /** The folder picker of the desktop app's window ("" when cancelled, null outside the desktop app). */
 export async function pickFolder(start = ""): Promise<string | null> {

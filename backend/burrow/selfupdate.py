@@ -72,21 +72,29 @@ async def check() -> dict[str, Any]:
     return result
 
 
-def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None) -> str:
+def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None, everyone: bool | None = None,
+                     then_open: Path | None = None) -> str:
     """PowerShell that waits for this Burrow to close, installs the new version quietly and opens it again.
     If Burrow hasn't closed after a minute (something hung while closing), it is ended for sure first: otherwise the
     installer can't replace it and the new copy finds the old one still "open". Each step goes to `log`.
 
     v0.51.1: Ben saw "Burrow is already open" after every update. Now every Burrow.exe from the program folder is
     waited for (and ended after the minute) before installing, the installer is told not to restart anything itself,
-    and Burrow is opened exactly once: only if no copy is running when the installer is done."""
+    and Burrow is opened exactly once: only if no copy is running when the installer is done.
+
+    v0.54.0: everyone=True installs for every Windows account (Program Files): Windows asks "Allow this app to make
+    changes?" first. Saying No leaves the version you had. everyone=None keeps how Burrow is installed now.
+    then_open: the Burrow.exe to open afterwards (the shared one, when sharing is switched on)."""
     def q(p: object) -> str:
         return "'" + str(p).replace("'", "''") + "'"
 
     def say(text: str) -> str:
         return f"Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' ' + {q(text)}); " if log else ""
 
+    if everyone is None:
+        everyone = host.shared_home() is not None
     flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS"
+    flags += " /ALLUSERS" if everyone else " /CURRENTUSER"
     if log:
         flags += f' "/LOG={log.with_name("installer.log")}"'
     # every Burrow.exe from this program folder (helpers started by Burrow count too), never other programs
@@ -102,12 +110,16 @@ def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None) 
             + f"if ({mine}) {{ " + say("other Burrow copies still running, ending them")
             + f"{mine} | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }}; "
             + "Start-Sleep -Seconds 1; " + say("installing")
-            + f"$p = Start-Process -FilePath {q(setup)} -ArgumentList {q(flags)} -Wait -PassThru; "
-            + (f"Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' installer exit code ' + $p.ExitCode); "
+            + (f"try {{ $p = Start-Process -FilePath {q(setup)} -ArgumentList {q(flags)} -Verb RunAs -Wait -PassThru }} "
+               f"catch {{ $p = $null; " + say("Windows' permission question was answered No: nothing was installed") + "}; "
+               if everyone else f"$p = Start-Process -FilePath {q(setup)} -ArgumentList {q(flags)} -Wait -PassThru; ")
+            + (f"if ($p) {{ Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' installer exit code ' + $p.ExitCode) }}; "
                if log else "")
             + "Start-Sleep -Seconds 1; "
             + f"if ({mine}) {{ " + say("Burrow is already running again, not opening a second copy") + "} else { "
-            + f"Start-Process -FilePath {q(app)}; " + say("opened Burrow") + "}")
+            + (f"if (Test-Path {q(then_open)}) {{ Start-Process -FilePath {q(then_open)} }} else {{ Start-Process -FilePath {q(app)} }}; "
+               if then_open else f"Start-Process -FilePath {q(app)}; ")
+            + say("opened Burrow") + "}")
 
 
 async def apply() -> dict[str, Any]:
@@ -116,7 +128,11 @@ async def apply() -> dict[str, Any]:
     rel = await latest_release()
     if not rel:
         raise RuntimeError("Couldn't find the newest Burrow installer on GitHub. Try again in a few minutes.")
-    from . import safeupdate
+    from . import safeupdate, sharing
+    others = sharing.others_open()
+    if others:  # v0.54.0: one program for everyone: it can't be replaced while another account has it open
+        raise RuntimeError(f"Burrow is open in another Windows account on this PC ({', '.join(others)}). Close it "
+                           "there first (or sign that account out), then press Update now again.")
     safeupdate.safety_copy("update")  # v0.43.0: your chats, characters and settings, copied first
     job.update(state="working", step="Downloading the new version…", done_mb=0, total_mb=rel["size"] // 2 ** 20,
                error="")
@@ -126,11 +142,44 @@ async def apply() -> dict[str, Any]:
     except Exception as e:
         job.update(state="error", error=str(e))
         raise RuntimeError(f"Couldn't download the new version: {e}") from e
+    shared = host.shared_home() is not None
+    job.update(state="installing", step=("Windows asks to allow changes: click Yes. " if shared else "")
+               + "Burrow closes, installs the new version and opens again by itself.")
+    run_installer(setup)
+    return {"ok": True, "desktop": True}
+
+
+def run_installer(setup: Path, everyone: bool | None = None, then_open: Path | None = None) -> None:
+    """Close Burrow, run the installer quietly (in the background), open Burrow again."""
     ps = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     flags = 0x08000000 | host.outside_job().get("creationflags", 0)  # no window; not closed together with Burrow
     subprocess.Popen([str(ps), "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command",
-                      installer_script(os.getpid(), setup, Path(sys.executable),
-                                       config.LOG_DIR / "desktop-update.log")], creationflags=flags, close_fds=True)
-    job.update(state="installing", step="Burrow closes, installs the new version and opens again by itself.")
+                      installer_script(os.getpid(), setup, Path(sys.executable), config.LOG_DIR / "desktop-update.log",
+                                       everyone, then_open)], creationflags=flags, close_fds=True)
     (host.home() / "quit-now").write_text("1")  # the window closes; everything stops; then the installer runs
+
+
+async def share_with_everyone() -> dict[str, Any]:
+    """v0.54.0 Settings → Storage → Share Burrow with every Windows account: install the newest version for everyone
+    (Program Files). The shared copy then moves this account's engines (and models) into the shared folder and
+    removes the old "for me only" copy. Chats, projects, characters and settings stay where they are."""
+    if not (host.WINDOWS and getattr(sys, "frozen", False)):
+        raise RuntimeError("Only the installed desktop app on Windows can do this.")
+    if host.shared_home() is not None:
+        return {"ok": True, "already": True}
+    rel = await latest_release()
+    if not rel:
+        raise RuntimeError("Couldn't find the newest Burrow installer on GitHub. Try again in a few minutes.")
+    from . import safeupdate
+    safeupdate.safety_copy("switch to one Burrow for everyone")
+    job.update(state="working", step="Downloading Burrow…", done_mb=0, total_mb=rel["size"] // 2 ** 20, error="")
+    setup = host.home() / "updates" / f"Burrow-Setup-{rel['version']}.exe"
+    try:
+        await desktop.download(rel, setup, job)
+    except Exception as e:
+        job.update(state="error", error=str(e))
+        raise RuntimeError(f"Couldn't download Burrow: {e}") from e
+    pf = Path(os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles") or r"C:\Program Files")
+    job.update(state="installing", step="Windows asks to allow changes: click Yes. Burrow closes and opens again.")
+    run_installer(setup, everyone=True, then_open=pf / "Burrow" / "Burrow.exe")
     return {"ok": True, "desktop": True}
