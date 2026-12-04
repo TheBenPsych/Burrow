@@ -111,6 +111,7 @@ CREATE TABLE IF NOT EXISTS message_pictures (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_msgpics_conv ON message_pictures(conversation_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_msgpics_msg ON message_pictures(message_id);
 CREATE TABLE IF NOT EXISTS project_characters (
     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
@@ -147,6 +148,10 @@ def connect() -> sqlite3.Connection:
             _conn.row_factory = sqlite3.Row
             _conn.execute("PRAGMA foreign_keys = ON")
             _conn.execute("PRAGMA journal_mode = WAL")
+            # v0.37.1: with WAL, NORMAL only skips a disk flush per write (still safe if Burrow or the PC stops);
+            # every setting saved and every streamed reply saved was waiting on a full flush before
+            _conn.execute("PRAGMA synchronous = NORMAL")
+            _conn.execute("PRAGMA temp_store = MEMORY")
             _conn.executescript(SCHEMA)
             _migrate(_conn)
             if _conn.execute("SELECT COUNT(*) FROM characters").fetchone()[0] == 0:
@@ -198,6 +203,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
     if "pinned" not in cols:
         conn.execute("ALTER TABLE projects ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+    # v0.37.1: a project's chats and the chat list (newest first) are found without reading every chat
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_project ON conversations(project_id, updated_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_updated ON conversations(updated_at)")
 
 
 def close() -> None:
@@ -651,7 +659,7 @@ def search(q: str, limit: int = 40) -> list[dict[str, Any]]:
         for r in conn.execute(
             f"SELECT m.id, m.conversation_id, m.content, m.created_at FROM messages m JOIN conversations c ON c.id = m.conversation_id"
             f" WHERE {conds} AND COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0"
-            " ORDER BY m.created_at DESC LIMIT 400", args):
+            " ORDER BY m.created_at DESC, m.rowid DESC LIMIT 400", args):
             cid = r["conversation_id"]
             if cid not in out:
                 out[cid] = {"conversation_id": cid, "snippet": _snippet(r["content"], words[0]), "at": r["created_at"],
@@ -777,7 +785,7 @@ def list_images(limit: int = 200, before: float | None = None, favorites: bool =
     if text.strip():
         q += " AND prompt LIKE ?"
         args.append(f"%{text.strip()}%")
-    q += " ORDER BY created_at DESC LIMIT ?"
+    q += " ORDER BY created_at DESC, rowid DESC LIMIT ?"  # (Windows clocks tick in 15 ms steps: ties happen)
     args.append(limit)
     with tx() as conn:
         return [_image(r) for r in conn.execute(q, args)]  # type: ignore[misc]
@@ -822,5 +830,5 @@ def artifact_messages(limit: int = 2000) -> list[dict[str, Any]]:
         "JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'assistant' AND (m.content LIKE '%<artifact%' "
         "OR m.content LIKE '%```html%' OR m.content LIKE '%```svg%' OR m.content LIKE '%```mermaid%' OR m.content LIKE '%<svg%') "
         "AND (NOT json_valid(c.settings) OR COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0) "
-        "ORDER BY m.created_at DESC LIMIT ?", (limit,)).fetchall()
+        "ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]

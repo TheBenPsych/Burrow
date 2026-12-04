@@ -173,15 +173,21 @@ async def download(item: dict[str, Any], dest: Path, job: dict[str, Any]) -> Non
             job["step"] = f"The internet dropped. Trying again ({attempt + 2} of 6)…"
             await asyncio.sleep(min(5 * (attempt + 1), 30))
     if item["sha256"]:
-        h = hashlib.sha256()
-        with open(part, "rb") as f:
-            for block in iter(lambda: f.read(1 << 22), b""):
-                h.update(block)
-        if h.hexdigest().lower() != item["sha256"].lower():
+        job["step"] = f"Checking {item['name']}…"
+        # v0.37.1: in the background, so the setup screen keeps moving while a big download is checked
+        if (await asyncio.to_thread(_sha256, part)) != item["sha256"].lower():
             part.unlink(missing_ok=True)
             raise RuntimeError(f"{item['name']} didn't match GitHub's fingerprint, so Burrow threw it away. Press "
                                "Try again to download it fresh.")
-    _patiently(os.replace, part, dest)
+    await asyncio.to_thread(_patiently, os.replace, part, dest)
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 22), b""):
+            h.update(block)
+    return h.hexdigest().lower()
 
 
 def _patiently(fn: Any, *args: Any) -> Any:
@@ -332,19 +338,22 @@ async def install_engine(name: str) -> None:
             await asyncio.to_thread(_flatten, dest, host.exe("llama-server"))
         else:
             tmp = config.ENGINES_DIR / ".unpack-pictures"
-            remove_tree(tmp)
+            await asyncio.to_thread(remove_tree, tmp)
             sevenzip = await get_tool("7zr", job) if host.WINDOWS else None
             job["step"] = "Unpacking…"
             await asyncio.to_thread(unpack, cache / items[0]["name"], tmp, job, sevenzip)
-            inner = next((p.parent for p in tmp.rglob("python_embeded")), None)
+            inner = await asyncio.to_thread(lambda: next((p.parent for p in tmp.rglob("python_embeded")), None))
             if inner is None:
                 raise RuntimeError("The picture engine download didn't look as expected (no python_embeded folder).")
-            remove_tree(comfy_root())
-            try:  # a quick rename (same drive); antivirus may hold a new file for a moment
-                _patiently(os.replace, str(inner), str(comfy_root()))
-            except (RuntimeError, OSError):
-                shutil.move(str(inner), str(comfy_root()), copy_function=shutil.copy2)
-            remove_tree(tmp)
+
+            def swap_in() -> None:  # big folders: done off the main loop so the setup screen stays responsive
+                remove_tree(comfy_root())
+                try:  # a quick rename (same drive); antivirus may hold a new file for a moment
+                    _patiently(os.replace, str(inner), str(comfy_root()))
+                except (RuntimeError, OSError):
+                    shutil.move(str(inner), str(comfy_root()), copy_function=shutil.copy2)
+                remove_tree(tmp)
+            await asyncio.to_thread(swap_in)
         if not installed(name):
             raise RuntimeError(f"The {ENGINES[name]['label'].lower()} was unpacked but its program wasn't found.")
         for item in items:

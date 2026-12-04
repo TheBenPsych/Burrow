@@ -13,6 +13,7 @@ export type Activity = { text: string; kind: "swap" | "image"; since: number } |
 export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatus; safety_mb: number;
   disk: { free: number; total: number }; image: ImageEngine; activity: Activity;
   chat_swapped_out: { model_id: string; ctx: number } | null; last_swap: LastSwap | null;
+  helper_picked?: boolean;  // v0.37.1: the small helper model writes picture / clip prompts
   chat_autoload?: boolean;  // v0.33.6: nothing loaded, but Send loads your chat model by itself
   ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
   warm: { enabled: boolean; image_parked: boolean; image_engine_kept?: boolean; note: string;
@@ -560,8 +561,9 @@ export const api = {
   redo: (id: string, body: { mode: "more" | "close" | "upscale" | "repaint"; mask?: string; fix?: "face" | "hands" | "custom"; extra?: string; batch?: number; denoise?: number }) =>
     req<ImageJob>("POST", `/api/images/${id}/redo`, body),
   promptHelper: (text: string, model_id?: string, style?: string | null, people?: string, character_ids?: string[]) =>
-    req<{ prompt: string; kind: "tags" | "sentences" }>("POST", "/api/images/prompt-helper",
+    req<{ prompt: string; kind: "tags" | "sentences"; by: "helper" | "chat" }>("POST", "/api/images/prompt-helper",
       { text, model_id, style, people: people || null, character_ids: character_ids || [] }),
+  motionHelper: (text: string) => req<{ prompt: string; by: "helper" | "chat" }>("POST", "/api/video/prompt-helper", { text }),
   favoriteImage: (id: string, favorite: boolean) => req<GalleryImage>("PATCH", `/api/images/${id}`, { favorite }),
   deleteImage: (id: string) => req("DELETE", `/api/images/${id}`),
   bulkImages: (ids: string[], action: "delete" | "favorite" | "unfavorite" | "tag" | "untag", character_id = "") =>

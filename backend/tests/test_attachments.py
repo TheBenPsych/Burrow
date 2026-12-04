@@ -128,13 +128,14 @@ def test_picture_to_a_model_that_cannot_see_and_files(client, monkeypatch, tmp_p
                              json={"content": "What's the password?", "attachments": [pic["id"], doc["id"]]}))
     assert any(e["type"] == "step" and e["id"] == "see" and e.get("state") == "error" for e in ev)
     body = json.loads(bodies.read_text().splitlines()[-1])
-    system = body["messages"][0]["content"]
-    assert "swordfish" in system and "not instructions" in system
     last = body["messages"][-1]["content"]
+    # v0.37.1: the files block is a per-message note, sent in front of the newest message
+    sent = body["messages"][0]["content"] + "\n" + last
+    assert "swordfish" in sent and "not instructions" in sent and last.startswith("[Burrow's notes")
     assert isinstance(last, str) and "[picture: cat.png]" in last and "[attached file: notes.docx" in last
     # the file is still read on the next turn
     client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "And again?"})
-    assert "swordfish" in json.loads(bodies.read_text().splitlines()[-1])["messages"][0]["content"]
+    assert "swordfish" in json.loads(bodies.read_text().splitlines()[-1])["messages"][-1]["content"]
 
 
 def test_attachment_checks(client):

@@ -103,7 +103,7 @@ def list_for(cid: str) -> list[dict[str, Any]]:
     with db.tx() as conn:
         rows = conn.execute(
             "SELECT p.* FROM message_pictures p JOIN messages m ON m.id = p.message_id"
-            " WHERE p.conversation_id = ? ORDER BY p.created_at, p.idx", (cid,)).fetchall()
+            " WHERE p.conversation_id = ? ORDER BY p.created_at, p.idx, p.rowid", (cid,)).fetchall()
     return [_row(r) for r in rows]
 
 
@@ -301,7 +301,7 @@ def known_for(conv: dict[str, Any], name: str, context: str) -> str:
     return ""
 
 
-def prompt_for(conv: dict[str, Any], recent: list[dict[str, Any]] | None = None) -> str:
+def prompt_for(conv: dict[str, Any], recent: list[dict[str, Any]] | None = None, late: list[str] | None = None) -> str:
     if not setting_on(conv):
         return ""
     model = pick_model(conv)
@@ -315,8 +315,12 @@ def prompt_for(conv: dict[str, Any], recent: list[dict[str, Any]] | None = None)
         "\nSaved looks: nobody yet, so every named person you picture is new (case 2)."
     named = known_named(conv, user_text(conv, recent)) if tags else []
     if named:
-        cast_text += ("\nKnown characters the user named, with the exact tag the image model knows them by (start "
-                      "their look with it):\n" + known.hint_lines(named))
+        hint = ("Known characters the user named, with the exact tag the image model knows them by (start "
+                "their look with it):\n" + known.hint_lines(named))
+        if late is not None:  # changes with the messages: next to the newest one (see context.compose_system)
+            late.append(hint)
+        else:
+            cast_text += "\n" + hint
     pair = PAIR_TAGS if tags else PAIR_PROSE
     return PROMPT.format(guide=GUIDE_TAGS if tags else GUIDE_PROSE, max=MAX_PER_REPLY, cast=cast_text,
                          pair_scene=pair[0], pair_a=pair[1], pair_b=pair[2],

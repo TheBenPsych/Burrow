@@ -24,7 +24,12 @@ def _load(client):
 
 
 def _last_system(path):
-    return json.loads(path.read_text().splitlines()[-1])["messages"][0]["content"]
+    """The instructions plus the per-message notes in front of the newest message (v0.37.1), as the model reads them."""
+    msgs = json.loads(path.read_text().splitlines()[-1])["messages"]
+    last = msgs[-1]["content"]
+    if isinstance(last, list):
+        last = " ".join(p.get("text", "") for p in last if p.get("type") == "text")
+    return msgs[0]["content"] + "\n\n" + (last if msgs[-1]["role"] == "user" else "")
 
 
 def test_word_excel_powerpoint_pdf(client):
