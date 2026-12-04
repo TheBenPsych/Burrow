@@ -8,6 +8,20 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 3 (2026-12-04)
+
+New mechanics, no story features. Picked on the Burrow idea picker cards.
+- **Yes:** 1 game maker (describe a game; Burrow makes art and sound, builds for browser and Godot, playtests and
+  fixes), 2 3D props and level kits, 3 motion from your phone video, 4 mods for other games (Stardew Valley, Terraria,
+  Skyrim), 5 teach me mode, 6 watch or listen for me (write out, summary, chapters, questions), 7 subtitles for any
+  video, 8 photo studio for real photos, 9 logo and vector maker (SVG kit), 10 3D materials, 12 GIF and meme maker,
+  13 mix your own picture model, 19 PC problem solver, 20 tidy any folder (nothing deleted), 21 publish a website
+  (GitHub Pages, after OK)
+- **No:** 11 hum to song, 14 borrow a cloud graphics card, 15 power and cost meter, 16 share a link with a friend,
+  17 profiles for each person, 18 desktop buddy
+
+---
+
 ## Idea batches, batch 2 (2026-12-04)
 
 Automation first, no story features. Picked on the Burrow idea picker cards.
