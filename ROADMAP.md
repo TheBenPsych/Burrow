@@ -91,8 +91,8 @@ Ben picked all eight on 2026-12-03 ("the more it's like a full Claude chat, the 
 | 1 | Story music and sound effects (also for Minecraft mods) | Done (v0.39.0) |
 | 2 | Talking characters (a portrait speaks a line, lips in time) | Done (v0.39.0) |
 | 3 | Play a story as a visual novel (one file, double-click to play) | Done (v0.38.0) |
-| 4 | Video clips inside stories | Planned |
-| 5 | The AI plans comic pages and draws the missing panels | Planned |
+| 4 | Video clips inside stories | Done (v0.40.0) |
+| 5 | The AI plans comic pages and draws the missing panels | Done (v0.40.0) |
 | 6 | Story map: paths, timeline, who feels what | Done (v0.37.0) |
 | 7 | Characters as a 3D figure and a Minecraft skin | Done (v0.39.0) |
 | 8 | World map with the story's places pinned on it | Done (v0.37.0) |
@@ -129,6 +129,11 @@ and centred on white. `glb_mesh` + `stl_bytes` make the STL (Y-up → Z-up, on t
 Skins need no AI: `skin_from` finds the neck (narrowest row in 8–30% of the height), splits the torso band 1/4 arm,
 1/2 body, 1/4 arm, legs below the hip, and shrinks each part to Minecraft's classic 64×64 layout (sides from edge
 columns, hair colour on the back and top of the head). Previews: skinview3d and three.js, loaded only when opened.
+v0.40.0 notes: `story_clips.py` links a chat picture to an ordinary video job (`picture_clips` table; first ready
+image-to-video engine, 5 s fast, default motion), resolved to the finished `videos` row on read. The chat shows the clip
+over the still (video autoplay loop muted). `comic.gaps` = assistant replies of 200+ characters with no picture;
+`/api/comic/plan` writes every missing panel with `pictures.ai_prompt` first (the chat model only), then starts all
+the drawings (one swap), as "Draw this" pictures (idx >= 100), which `panels_for` now places after the reply's text.
 
 ## Desktop app, no Docker (from v0.32.0)
 Ben asked on 2026-12-03 for Burrow to become a normal Windows app with no Docker. The plan (with his picks from the

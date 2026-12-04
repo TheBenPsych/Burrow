@@ -72,18 +72,20 @@ def panels_for(convs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not done:
             continue
         for m in db.list_messages(conv["id"]):
-            if m["role"] != "assistant" or "<picture" not in m["content"]:
+            if m["role"] != "assistant":
                 continue
             pieces = pictures.TAG_RE.split(m["content"])
             # split() with two groups gives text, attrs, body, text, attrs, body, ..., text
             texts = pieces[0::3]
-            for k in range(len(texts) - 1):
+            spots = [(k, texts[k + 1], texts[k]) for k in range(len(texts) - 1)]
+            # v0.40.0: pictures drawn under the reply ("Draw this", or the comic planner) come after its text
+            spots += [(i, "", texts[-1]) for (mid, i) in sorted(done) if mid == m["id"] and i >= 100]
+            for k, after, before in spots:
                 ids = done.get((m["id"], k)) or []
                 im = next((x for x in (db.get_image(i) for i in ids[:1]) if x), None)
                 if not im:
                     continue
-                after = texts[k + 1]
-                cap = _sentences(after) if _plain(after) else _sentences(texts[k][-600:].rsplit("\n\n", 1)[-1])
+                cap = _sentences(after) if _plain(after) else _sentences(before[-600:].rsplit("\n\n", 1)[-1])
                 panels.append({"image_id": im["id"], "width": im["width"], "height": im["height"], "caption": cap,
                                "chat": conv["title"]})
                 if len(panels) >= MAX_PANELS:
@@ -265,8 +267,94 @@ def _convs(kind: str, oid: str) -> tuple[str, list[dict[str, Any]]]:
 
 @router.get("/api/comic/{kind}/{oid}")
 def get_panels(kind: str, oid: str) -> dict[str, Any]:
+    from . import pictures
     title, convs = _convs(kind, oid)
-    return {"title": title, "panels": panels_for(convs)}
+    drawing = sum(1 for c in convs for p in pictures.list_for(c["id"]) if p["state"] in ("queued", "preparing", "running"))
+    return {"title": title, "panels": panels_for(convs), "missing": len(gaps(convs)), "drawing": drawing}
+
+
+# ---------------- v0.40.0: the AI plans the pages and draws the missing panels ----------------
+
+MIN_TEXT = 200   # replies shorter than this don't get a panel of their own
+MAX_NEW = 24     # new panels per run
+plans: dict[str, dict[str, Any]] = {}
+
+
+def gaps(convs: list[dict[str, Any]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Story replies long enough for a panel that have no picture at all yet, in story order."""
+    from . import pictures
+    out = []
+    for conv in convs:
+        have = {p["message_id"] for p in pictures.list_for(conv["id"]) if p["state"] not in ("error", "cancelled")}
+        for m in db.list_messages(conv["id"]):
+            if m["role"] == "assistant" and m["id"] not in have and len(_plain(m["content"])) >= MIN_TEXT:
+                out.append((conv, m))
+    return out
+
+
+async def _plan(job: dict[str, Any], todo: list[tuple[dict[str, Any], dict[str, Any]]]) -> None:
+    """First the chat model writes every missing panel (no swapping back and forth), then one swap to the picture
+    model draws them all, like story pictures."""
+    from . import pictures
+    try:
+        planned = []
+        for n, (conv, m) in enumerate(todo):
+            if job.get("cancel"):
+                job.update(state="cancelled", status="Stopped.")
+                return
+            job["status"] = f"Planning panel {n + 1} of {len(todo)}…"
+            model = pictures.pick_model(conv)
+            if not model:
+                raise RuntimeError("There's no image model yet. Get one in Models → Image models (or Recommended setups).")
+            prompt, who = await pictures.ai_prompt(conv, m, model)
+            planned.append((conv, m, prompt, who))
+        for n, (conv, m, prompt, who) in enumerate(planned):
+            job["status"] = f"Starting the drawings… {n + 1} of {len(planned)}"
+            have = pictures._existing(m["id"])
+            idx = max(max(have) + 1 if have else 0, 100)
+            pic = pictures._start(pictures._add(conv["id"], m["id"], idx, prompt, who), conv)
+            job["started"] += 1 if pic["state"] != "error" else 0
+            if pic["state"] == "error":
+                job["errors"].append(pic["error"])
+        job.update(state="done", status=f"Drawing {job['started']} new panels…")
+    except HTTPException as e:
+        job.update(state="error", status="Failed", error=str(e.detail))
+    except Exception as e:  # noqa: BLE001
+        job.update(state="error", status="Failed", error=str(e))
+
+
+class PlanIn(BaseModel):
+    max_new: int = Field(12, ge=1, le=MAX_NEW)
+
+
+@router.post("/api/comic/plan/{kind}/{oid}")
+async def plan(kind: str, oid: str, body: PlanIn) -> dict[str, Any]:
+    import asyncio
+    import uuid
+    _title, convs = _convs(kind, oid)
+    todo = gaps(convs)[: body.max_new]
+    if not todo:
+        raise HTTPException(409, "Every part of the story already has a picture.")
+    jid = uuid.uuid4().hex[:12]
+    job = {"id": jid, "state": "running", "status": "Reading the story…", "started": 0, "planned": len(todo),
+           "errors": [], "error": ""}
+    plans[jid] = job
+    asyncio.create_task(_plan(job, todo))
+    return job
+
+
+@router.get("/api/comic-plan/{jid}")
+def plan_status(jid: str) -> dict[str, Any]:
+    if jid not in plans:
+        raise HTTPException(404, "Not found")
+    return plans[jid]
+
+
+@router.post("/api/comic-plan/{jid}/cancel")
+def plan_cancel(jid: str) -> dict[str, bool]:
+    if jid in plans:
+        plans[jid]["cancel"] = True
+    return {"ok": jid in plans}
 
 
 class PanelIn(BaseModel):

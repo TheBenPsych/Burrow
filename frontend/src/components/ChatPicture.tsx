@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { imageUrl, thumbUrl } from "../api";
+import { clipUrl, imageUrl, thumbUrl } from "../api";
 import { ChatPicture, PENDING } from "../pictures";
 import { IconRefresh, IconVideo, IconX } from "./icons";
 import { canLetter } from "./Lettering";
 
 const MAX_H = 520;  // tallest a chat picture is shown
+
+export type PicClip = { state: "running" | "done" | "error"; status: string; video_id: string; error: string };
 
 function waitText(s?: number | null) {
   if (s == null) return "";
@@ -14,11 +16,13 @@ function waitText(s?: number | null) {
 /** One picture inside a reply: a placeholder while it's drawn (with live preview), then the picture. */
 export type RedoOpts = { batch?: number; layout?: string; swap?: boolean };
 
-export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose, onLetter, onTalk }: {
+export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose, onLetter, onTalk, clip, onAnimate, onStill }: {
   pic?: ChatPicture; prompt: string; writing?: boolean; onDrawTag?: () => void;
   onRedo?: (p: ChatPicture, opts?: RedoOpts) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
   onChoose?: (p: ChatPicture, imageId: string) => void; onLetter?: (p: ChatPicture) => void; onTalk?: (p: ChatPicture, imageId: string) => void;
+  clip?: PicClip; onAnimate?: (p: ChatPicture) => void; onStill?: (p: ChatPicture) => void;
 }) {
+  const [still, setStill] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const lastPreview = useRef("");
@@ -50,6 +54,8 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
       <>
         {preview && <img className="pic-preview" src={preview} alt="" />}
         {done && <img className={"pic-final" + (loaded ? " in" : "")} src={imageUrl(id)} alt={text} onLoad={() => setLoaded(true)} />}
+        {done && loaded && clip?.state === "done" && !still &&
+          <video className="pic-final in" src={clipUrl(clip.video_id)} autoPlay loop muted playsInline />}
         {(!done || !loaded) && (
           <div className="pic-status">
             <span className="spinner" />
@@ -93,6 +99,16 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         {pic?.state === "done" && pic.image_ids.length > 0 && onTalk && (
           <button className="linkish" onClick={() => onTalk(pic, firstId || pic.image_ids[0])}
             title="They say a line from the story in their own voice, lips in time">Talk</button>)}
+        {pic?.state === "done" && pic.image_ids.length > 0 && onAnimate && !clip && (
+          <button className="linkish" onClick={() => onAnimate(pic)} title="The picture starts moving right here in the story (about 5 seconds, loops)">
+            Make it move</button>)}
+        {clip?.state === "running" && <span className="linkish"><span className="spinner" /> {clip.status || "Making it move…"}</span>}
+        {clip?.state === "error" && <span className="pic-prompt">{clip.error} {onAnimate && pic &&
+          <button className="linkish" onClick={() => onAnimate(pic)}>Try again</button>}</span>}
+        {clip?.state === "done" && (
+          <button className="linkish" onClick={() => setStill(!still)}>{still ? "Show it moving" : "Show the still picture"}</button>)}
+        {clip?.state === "done" && pic && onStill && (
+          <button className="linkish" onClick={() => onStill(pic)} title="Go back to the still picture for good (the clip stays on the Video page)">Remove movement</button>)}
         {pic?.state === "done" && pic.image_ids.length > 0 && onLetter && canLetter(text) && (
           <button className="linkish" onClick={() => onLetter(pic)} title="Click a speech bubble and type what they say">Add words</button>)}
         {pic?.state === "done" && pic.before_id && (

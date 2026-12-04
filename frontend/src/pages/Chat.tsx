@@ -2,7 +2,8 @@ import { PromptsDialog, fillComposer } from "../components/Prompts";
 import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, streamChat } from "../api";
+import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, req, streamChat } from "../api";
+import type { PicClip } from "../components/ChatPicture";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer } from "../components/Composer";
@@ -331,7 +332,17 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setPics(null); setPicNote(false);
     api.chatPictures(convId).then(setPics).catch(() => {});
   }, [convId, refreshCtx]);
-  const refreshPics = useCallback(() => { api.chatPictures(convId).then(setPics).catch(() => {}); }, [convId]);
+  const [clips, setClips] = useState<Record<string, PicClip>>({});
+  const refreshClips = useCallback(() => {
+    req<Record<string, PicClip>>("GET", `/api/conversations/${convId}/clips`).then(setClips).catch(() => {});
+  }, [convId]);
+  const refreshPics = useCallback(() => { api.chatPictures(convId).then(setPics).catch(() => {}); refreshClips(); }, [convId, refreshClips]);
+  const clipsMoving = Object.values(clips).some((c) => c.state === "running");
+  useEffect(() => {  // v0.40.0: follow pictures that are being made to move
+    if (!clipsMoving) return;
+    const t = setInterval(refreshClips, 3000);
+    return () => clearInterval(t);
+  }, [clipsMoving, refreshClips]);
   // While pictures are being drawn, follow their progress.
   const picsPending = !!pics?.items.some((p) => PENDING.includes(p.state));
   useEffect(() => {
@@ -666,6 +677,12 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     onCancel: async (p: ChatPicture) => { await api.cancelPicture(p.id).catch(() => {}); refreshPics(); },
     onLetter: (p: ChatPicture) => setLettering(p),
     onTalk: (p: ChatPicture, imageId: string) => setTalking({ pic: p, imageId }),
+    clips,
+    onAnimate: async (p: ChatPicture) => {
+      try { const c = await req<PicClip>("POST", `/api/pictures/${p.id}/animate`, {}); setClips((cs) => ({ ...cs, [p.id]: c })); }
+      catch (e) { setError((e as Error).message); }
+    },
+    onStill: async (p: ChatPicture) => { await req("DELETE", `/api/pictures/${p.id}/clip`).catch(() => {}); refreshClips(); },
     onGoImages: () => go("models", "get-image"),
   };
 
