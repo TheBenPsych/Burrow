@@ -378,7 +378,7 @@ def spot(text: str, near: str) -> tuple[int, int]:
         return 0, 0
     cursor, start = 0, -1
     for i, p in enumerate(pieces_[:at + 1]):  # walk in order: the same words can appear in more than one place
-        found = text.find(p.strip()[:60], cursor)
+        found = text.find(p.strip().split("\n", 1)[0][:60], cursor)  # first line only: the gaps between may differ
         if found < 0:
             return 0, 0
         start, cursor = found, found + max(1, len(p.strip()) - 40)
@@ -397,8 +397,9 @@ def open_file(pid: str, path: str, near: str = "") -> dict[str, Any]:
                                "ORDER BY length(path) LIMIT 1", (pid, path, "%/" + path)).fetchone()
     if not row:
         raise HTTPException(404, "That file isn't in this project's folder.")
-    start, end = spot(row["text"], near[:2000])
+    text = row["text"].replace("\r\n", "\n")  # files made on Windows
+    start, end = spot(text, near[:2000])
     where = link_of(pid)
     full = str(Path(where) / row["path"]) if where else ""
-    return {"path": row["path"], "text": row["text"], "start": start, "end": end, "full_path": full,
+    return {"path": row["path"], "text": text, "start": start, "end": end, "full_path": full,
             "on_disk": bool(full and Path(full).is_file())}
