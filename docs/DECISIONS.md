@@ -8,6 +8,20 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 1 (2026-12-04) — Waiting
+
+Ben asked for ideas in batches, kept in one running doc ("Burrow idea batches", a Claude Doc:
+https://claude.ai/artifact/DvBw6ezxEpYUyB5DRvcqsY; mockups: https://claude.ai/artifact/G966wCQ3QvnHXDzjHVUj6M).
+Nothing is built until Ben says a batch is done.
+1. Faces that react (avatar changes with reply mood) 2. Scene backdrop 3. Book view 4. Editor notes in the margin
+5. Plot board 6. Split view 7. Picture library that sorts itself (faces, describe to find) 8. Paint to fix (inpaint and
+outpaint) 9. Sketch to picture 10. Live draw 11. Feel sliders 12. More like this one 13. Wallpaper maker
+14. Adventure mode (choices, dice, stats panel) 15. Director mode 16. Characters remember you 17. Story soundtrack
+18. Story to short film or trailer 19. Story to playable game 20. Whole Minecraft resource pack 21. Train your own
+writer (chat model add-on) 22. Story from pictures
+
+---
+
 ## Improvements to what's built (2026-12-04) — Yes to all 15
 
 Sent after v0.45.0. Ben said yes to every one and "Build".
