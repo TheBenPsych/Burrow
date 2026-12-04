@@ -3196,6 +3196,11 @@ class RecInstallIn(BaseModel):
     apply_settings: bool = True
 
 
+@app.post("/api/recommendations/models/{key}/get")
+async def get_recommended_model(key: str) -> dict[str, Any]:
+    return await recommend.get_model(key)
+
+
 @app.post("/api/recommendations/{sid}/install")
 async def install_recommendation(sid: str, body: RecInstallIn) -> dict[str, Any]:
     return await recommend.install(sid, body.apply_settings)

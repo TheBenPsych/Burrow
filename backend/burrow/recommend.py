@@ -91,6 +91,9 @@ def validate(data: Any) -> list[str]:
         for a in s.get("alternatives", []):
             if a not in models:
                 errs.append(f"setup {sid}: unknown alternative {a}")
+        for a in s.get("chat_alternatives", []):  # v0.55.0: other chat models for the same job
+            if a not in models or models[a]["role"] != "chat":
+                errs.append(f"setup {sid}: bad chat alternative {a}")
     return errs
 
 
@@ -292,6 +295,9 @@ def describe_setup(s: dict[str, Any], data: dict[str, Any], budget_mb: int) -> d
     # v0.53.0: other strong picks for the same job (another family or look), with the same family check
     alternatives = [{**_model_out(k, data["models"][k], ctx, budget_mb), "slot": "image"}
                     for k in s.get("alternatives", []) if k in data["models"]]
+    # v0.55.0: other chat models for the same job (kept in their own list so older Burrows ignore them)
+    alternatives = [{**_model_out(k, data["models"][k], ctx, budget_mb), "slot": "chat"}
+                    for k in s.get("chat_alternatives", []) if k in data["models"]] + alternatives
     _trained_notes(alternatives, trees)
     applied = (db.get_setting("applied_setups", {}) or {}).get(s["project"])
     return {
@@ -405,6 +411,19 @@ async def _start_one(key: str, data: dict[str, Any], ctx: int) -> dict[str, Any]
         except Exception as e:  # noqa: BLE001  (Civitai errors, HTTP errors from the normal download paths)
             last = getattr(e, "detail", None) or str(e) or e.__class__.__name__
     raise RecError(last or "couldn't start the download")
+
+
+async def get_model(key: str) -> dict[str, Any]:
+    """v0.55.0: download one model from the list on its own (the Get button on "Other strong picks")."""
+    data = current()
+    m = data["models"].get(key)
+    if not m or m["source"] == "soon":
+        raise RecError("That model isn't in the list any more. Refresh the page.")
+    budget = fit.total_budget_mb(gpu.status())
+    if m["role"] == "chat" and budget and _fit(m, 8192, budget) == "too_big":
+        raise RecError("Too big for your graphics card.")
+    r = await _start_one(key, data, 32768)
+    return {**r, "name": data["models"][r["model"]].get("name", r["model"])}
 
 
 def _helpers_for(m: dict[str, Any]) -> list[str]:

@@ -19,6 +19,8 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
   const [applySettings, setApplySettings] = useState(true);
   const [result, setResult] = useState<RecInstallResult | null>(null);
   const [err, setErr] = useState("");
+  const [getting, setGetting] = useState("");
+  const [gotten, setGotten] = useState<Record<string, string>>({});
   if (!s) return null;
   const real = s.picks.filter((p) => !p.soon);
   const tooBig = real.some((p) => p.fit === "too_big");
@@ -31,6 +33,16 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
       onInstalled?.(r);
     } catch (e: any) { setErr(e.message); }
     setBusy(false);
+  };
+
+  const getAlt = async (key: string) => {  // v0.55.0: one chat model from "Other strong picks"
+    setGetting(key); setErr("");
+    try {
+      const r = await recApi.getModel(key);
+      setGotten((g) => ({ ...g, [key]: r.state === "installed" ? "Already downloaded." : "Downloading. Watch it on the Models page." }));
+      onInstalled?.({} as RecInstallResult);
+    } catch (e: any) { setErr(e.message); }
+    setGetting("");
   };
 
   return (
@@ -72,15 +84,20 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
           <div key={"alt" + p.key} className="setup-pick">
             <div className="row wrap" style={{ gap: 8 }}>
               <a className="pick-name" href={p.link || undefined} target="_blank" rel="noreferrer">{p.name}</a>
+              {p.slot === "chat" && p.quant && <span className="badge" title="Size option (quantization)">{p.quant}</span>}
               <span className="badge">{p.size_gb.toFixed(1)} GB</span>
+              {p.slot === "chat" && FIT_TEXT[p.fit] && <span className={"badge " + p.fit}>{FIT_TEXT[p.fit]}</span>}
               {p.trained_fit !== undefined && (p.trained_fit > 0
                 ? <span className="badge fits">Fits your trained looks</span>
                 : <span className="badge too_big">Your trained looks won't show here</span>)}
               {p.installed ? <span className="badge fits"><IconCheck className="ico" /> Downloaded</span>
-                : p.civitai_model && <button className="btn small" onClick={() => api.downloadCivitaiModel(p.civitai_model!)
-                  .then(() => onInstalled?.({} as RecInstallResult)).catch((e) => setErr((e as Error).message))}><IconDownload /> Get</button>}
+                : p.civitai_model ? <button className="btn small" onClick={() => api.downloadCivitaiModel(p.civitai_model!)
+                  .then(() => onInstalled?.({} as RecInstallResult)).catch((e) => setErr((e as Error).message))}><IconDownload /> Get</button>
+                : p.slot === "chat" && p.fit !== "too_big" && <button className="btn small" disabled={getting === p.key}
+                  onClick={() => getAlt(p.key)}><IconDownload /> {getting === p.key ? "Starting…" : "Get"}</button>}
             </div>
             <div className="sub">{p.why}</div>
+            {gotten[p.key] && <div className="hint"><IconDownload className="ico" /> {gotten[p.key]}</div>}
           </div>
         ))}
       </div>}

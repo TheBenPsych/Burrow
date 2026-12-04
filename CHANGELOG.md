@@ -3,6 +3,24 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.55.0] – 2026-12-04 · Uncensored Qwen4
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Uncensored Qwen4 in Recommended setups**: the 24 GB uncensored All-rounder and Story setups now use an uncensored
+  Qwen4 35B-A3B (about 19 GB on the graphics card, the rest stays on the drive). Picked from the many new versions
+  for its published test results, from a trusted file maker.
+- **Get button for other chat models**: "Other strong picks for this" now lists other chat models too (a second
+  uncensored Qwen4, and the previous pick), each with a fit badge and a one-click Get button.
+
+### Changes
+- Story setups on 24 GB cards start with a longer memory (32K) since Qwen4 needs very little room for it.
+
+### Bug fixes
+- The size check before downloading some Qwen4 files guessed the part that stays on the drive too big, so they looked
+  smaller on the card than they are.
+
 ## [0.54.1] – 2026-12-04 · Safer with two Windows accounts
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

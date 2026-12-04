@@ -40,6 +40,8 @@ def test_lazy_guess_before_download():
     assert fit.lazy_guess("UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS", "UD-IQ4_XS", [20 * fit.GB, 11 * fit.GB]) == 11 * fit.GB
     assert fit.lazy_guess("Qwen4-35B-A3B-Q4_K_M", "Q4_K_M", [36 * fit.GB]) == int(14.1 * fit.GB)
     assert fit.lazy_guess("Qwen4-35B-A3B-Q8_0", "Q8_0", [59 * fit.GB]) == int(21.8 * fit.GB)
+    # v0.55.0: single-file IQ sizes (bartowski, Abiray) keep the table at IQ4_NL, 11.5 GB
+    assert fit.lazy_guess("OpenUncensored_Qwen4-35B-A3B-Uncensored-IQ4_XS", "IQ4_XS", [32 * fit.GB]) == int(11.5 * fit.GB)
 
 
 def test_engram_folder_is_not_a_model_choice():

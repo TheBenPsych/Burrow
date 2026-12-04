@@ -45,3 +45,24 @@ guides. Video timings on an RTX 3090 are estimates (4090 figures + 40-50%) until
   (b12973 or newer). Now the 24 GB All-rounder and Coding pick. No uncensored version existed yet, so the
   uncensored setups keep Qwen3.8 27B abliterated. Older Burrow versions (before 0.48.0) can't load it.
 - Helper: unsloth/Qwen3.5-2B-GGUF (official Qwen3.5 2B). There is no official small Qwen3.8 or Qwen4.
+
+## Revision 6 (2026-12-04): uncensored Qwen4
+
+Checked on Hugging Face the day Qwen4 came out (dozens of uncensored versions appeared within hours). Sizes on the
+card were read from each file's GGUF header (everything except `per_layer_token_embd`, the n-gram table).
+
+| Repo | Method / evidence | On the card | Verdict |
+|---|---|---|---|
+| OpenUncensored/Qwen4-35B-A3B-Uncensored (+ -GGUF) | directional ablation, 100 held-out prompts, two judges: 1-2 refusals (stock 97), MMLU 71.3% vs 70.0%; GGUF tested on llama.cpp b12973 | Q4_K_M 20.4 GiB | Best evidence. Picked |
+| bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF | bartowski imatrix quants of the above (b12969), mmproj included | IQ4_XS 19.3 GiB | **Main pick** (`qwen4-35b-unc`) |
+| synthetic0x/Qwen4-35B-A3B-Heretic-GGUF | Heretic-style Pareto ablation, published benchmarks, mmproj + MTP | IQ4_XS 18.2 GiB | Alternative (`qwen4-35b-heretic`) |
+| kitaniai/Qwen4-35B-A3B-Uncensored-GGUF (the Reddit post) | Heretic 2.1.0; still matched refusal words on 27 of 48 prompts; one Q4_K_M only | 20.5 GiB | Not picked: refuses too often |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | no published refusal numbers checked | AD-IQ4_XS 21.1 GiB | Not picked: bigger on the card |
+| orcarouter/Qwen4-35B-A3B-abliterated-GGUF | gated (needs a login) | - | Not picked |
+| Abiray/...-abliterated-i1-GGUF | another quant of OpenUncensored | IQ4_XS 18.1 GiB | Not needed |
+
+24 GB uncensored All-rounder and Story now pick `qwen4-35b-unc` (fallbacks: the maker's own Q4_K_M, then Qwen3.8 27B
+abliterated). New `chat_alternatives` field on a setup (v0.55.0+; older versions ignore it) lists other chat models,
+shown under "Other strong picks" with a Get button (`POST /api/recommendations/models/{key}/get`). To swap in a better
+uncensored Qwen4 later, edit `models.qwen4-35b-unc` and raise `revision`: every Burrow picks it up within a day.
+
