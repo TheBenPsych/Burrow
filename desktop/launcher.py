@@ -234,6 +234,23 @@ def leave_for_sure(why: str, after: float = 50) -> None:
     t.start()
 
 
+def fresh_window_cache(storage: Path, version: str) -> None:
+    """v0.51.2: after an update, empty the window's saved copies of pages (not its settings), so the window never
+    shows the page of an older version (it did: old menus without Game art, Browser or Music & sounds)."""
+    import shutil
+    mark = storage / "burrow-version.txt"
+    try:
+        if mark.exists() and mark.read_text(encoding="utf-8").strip() == version:
+            return
+        for cache in list(storage.glob("**/Cache")) + list(storage.glob("**/Code Cache")) + list(storage.glob("**/Service Worker")):
+            if cache.is_dir():
+                shutil.rmtree(cache, ignore_errors=True)
+        storage.mkdir(parents=True, exist_ok=True)
+        mark.write_text(version, encoding="utf-8")
+    except OSError:
+        pass
+
+
 def run_window(port: int, server: Server) -> str:
     """Show Burrow until the window closes. Returns "restart" when Burrow asked to restart."""
     import webview
@@ -282,6 +299,7 @@ def run_window(port: int, server: Server) -> str:
         threading.Thread(target=watch, daemon=True).start()
 
     icon = HERE / "burrow.ico"
+    fresh_window_cache(host.home() / "webview", config.VERSION)
     webview.start(on_start, private_mode=False, storage_path=str(host.home() / "webview"),
                   icon=str(icon) if icon.exists() else None)
     save_window(state)
