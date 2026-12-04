@@ -6,7 +6,7 @@ export type Gpu = {
 };
 export type LlmStatus = {
   state: "idle" | "loading" | "ready" | "error"; model_id: string | null; model_name: string | null;
-  ctx: number; gpu_layers: number; est_mb: number; error: string; kv_cache?: string; fit_note?: string; speed_up?: string; vision?: boolean; can_see?: boolean;
+  ctx: number; gpu_layers: number; est_mb: number; error: string; kv_cache?: string; fit_note?: string; speed_up?: string; vision?: boolean; can_see?: boolean; load_seconds?: number;
 };
 export type ImageEngine = { state: "off" | "starting" | "ready" | "error"; busy: boolean; error: string; parked?: boolean;
   vram_mb: number; jobs_busy: boolean };

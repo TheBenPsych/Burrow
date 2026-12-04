@@ -61,7 +61,7 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
         </select>
         {loading ? <span className="btn" aria-busy><span className="spinner" /> Loading…</span>
           : loadedHere ? <>
-            <span className="badge fits"><span className="dot" />Ready</span>
+            <span className="badge fits" title={llm?.load_seconds ? `Loaded in ${llm.load_seconds} seconds` : undefined}><span className="dot" />Ready{llm?.load_seconds ? ` · ${llm.load_seconds}s` : ""}</span>
             <button className="btn small ghost" onClick={unload} title="Free up your GPU">Unload</button>
           </> : <button className="btn primary" onClick={() => load()}>Load</button>}
       </div>

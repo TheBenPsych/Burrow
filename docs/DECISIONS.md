@@ -8,6 +8,93 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 6 (2026-12-04)
+
+New areas. Picked on the Burrow idea picker cards. Voice mode was left out (already No twice).
+- **Yes:** 5 calendar and to-dos (shown when Burrow is open), 7 fridge to meals, 8 language tutor, 12 share your own
+  add-ons, 15 read aloud anywhere, 17 receipts and spending, 18 forms and letters, 19 3D printing helper, 20 photo
+  memories (never moves or deletes), 21 make and train a look from one chat
+- **No:** 1 game sidekick, 2 build guides for survival, 3 offline Wikipedia, 4 offline docs for games and code,
+  6 private journal, 9 flashcards that come back, 10 smart home, 11 add-on store for Burrow, 13 helper PC, 14 reading
+  comfort, 16 keyboard-only use
+- Ben's note on 21: it asks at each stage if all looks good, with the same choices as the picture and LoRA pages, but
+  it all happens inside that chat or thread.
+- Ben (after batch 6): next batches go deeper, like idea 21 (features that join existing tools into one flow), plus
+  brand-new features and UI changes. No game ideas for now.
+
+---
+
+## Idea batches, batch 5 (2026-12-04)
+
+New mechanics, no story features. Picked on the Burrow idea picker cards.
+- **Yes:** 1 level designer, 2 custom Minecraft biomes and dimensions, 3 quest book maker, 4 Bedrock add-ons, 5 card
+  and board game maker, 6 game UI kit, 7 effects maker, 8 Roblox game maker (nothing published without an OK),
+  9 video background remover, 10 dub a video into another language (own or allowed videos only), 11 voice changer,
+  12 song to sheet music, 13 scan real objects into 3D, 15 game music that loops and adapts, 16 animated intro maker,
+  17 font maker, 18 translate your game or mod, 19 stream kit
+- **No:** 14 music video maker, 20 game trailer maker
+
+---
+
+## Idea batches, batch 4 (2026-12-04)
+
+New mechanics, no story features. Picked on the Burrow idea picker cards.
+- **Yes:** 1 video studio for real videos, 2 audio cleaner, 3 scan to text, 6 print-ready designs, 7 batch picture
+  edits, 8 skybox maker, 9 puppet from a picture (2D), 10 rigged 3D characters, 11 3D to sprites, 12 voice lines for
+  games, 13 Minecraft server in one click (OK before opening to the network), 14 modpack maker, 15 real Windows apps and
+  Firefox add-ons, 16 Discord bot maker, 18 download safety scanner
+- **No:** 4 screen recording to guide, 5 posters and signs with real words, 17 shrink any model to fit, 19 simple
+  mode, 20 phone alerts when jobs finish
+
+---
+
+## Idea batches, batch 3 (2026-12-04)
+
+New mechanics, no story features. Picked on the Burrow idea picker cards.
+- **Yes:** 1 game maker (describe a game; Burrow makes art and sound, builds for browser and Godot, playtests and
+  fixes), 2 3D props and level kits, 3 motion from your phone video, 4 mods for other games (Stardew Valley, Terraria,
+  Skyrim), 5 teach me mode, 6 watch or listen for me (write out, summary, chapters, questions), 7 subtitles for any
+  video, 8 photo studio for real photos, 9 logo and vector maker (SVG kit), 10 3D materials, 12 GIF and meme maker,
+  13 mix your own picture model, 19 PC problem solver, 20 tidy any folder (nothing deleted), 21 publish a website
+  (GitHub Pages, after OK)
+- **No:** 11 hum to song, 14 borrow a cloud graphics card, 15 power and cost meter, 16 share a link with a friend,
+  17 profiles for each person, 18 desktop buddy
+
+---
+
+## Idea batches, batch 2 (2026-12-04)
+
+Automation first, no story features. Picked on the Burrow idea picker cards.
+- **Yes:** 1 checks every picture against what you asked, 2 clips come with sound (Ben: a toggle to turn it off),
+  3 smoother sharper clips, 4 sticker and emote pack, 5 job line that saves swaps, 6 speed tuner for pictures and video,
+  9 build it in Minecraft (Ben: also for game design in general, not only Minecraft), 10 mob maker (Ben: also for other
+  games), 11 ready-to-publish mod page (Ben: never upload to Modrinth by itself), 12 tileset maker, 13 game icon pack,
+  14 split any song, 15 sound pack maker, 16 duplicate finder, 17 send to Burrow from your phone, 18 try any AI project
+  from GitHub, 19 import a ComfyUI workflow without nodes, 21 project helper with threads (Ben: like this Claude
+  project. Left side is the coordinator chat, which can write to and discuss with the threads; threads can talk to each
+  other through the coordinator; right side shows the threads)
+- **No:** 7 automations in plain words, 8 drop-in model import, 20 leave it running
+
+---
+
+## Idea batches, batch 1 (2026-12-04)
+
+Ben asked for ideas in batches, kept in one running doc ("Burrow idea batches", a Claude Doc:
+https://claude.ai/artifact/DvBw6ezxEpYUyB5DRvcqsY). He picks on cards with Yes, No and a note on the Burrow idea picker
+page (https://claude.ai/artifact/G966wCQ3QvnHXDzjHVUj6M); every batch must come as cards like that. Nothing is built
+until Ben says to build.
+
+- **Yes:** 1 faces that react (Ben's note: "make the characters look better"), 2 scene backdrop, 3 book view,
+  4 editor notes in the margin, 7 picture library that sorts itself, 8 paint to fix, 9 sketch to picture, 10 live draw,
+  11 feel sliders, 16 characters remember you, 18 story to short film or trailer, 20 whole Minecraft resource pack,
+  21 train your own writer, 22 story from pictures
+- **No:** 5 plot board, 6 split view, 12 more like this one, 13 wallpaper maker, 14 adventure mode, 15 director mode,
+  17 story soundtrack, 19 story to playable game
+- Ben after batch 1: keep everything as automatic as possible, or have the AI ask with option cards. Leave story
+  features alone for a while (he is testing the writing). Future batches cover other mechanics.
+
+---
+
 ## Message box + and cog (2026-12-04) — Ben's own ask
 
 Ben: the + looked like "add an image" but opened a settings menu, which was confusing. He asked for it to work like
