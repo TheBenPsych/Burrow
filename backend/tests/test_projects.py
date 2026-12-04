@@ -50,7 +50,8 @@ def test_project_crud_and_cast(client):
 
 def test_plan_fold_keeps_recent_and_triggers():
     from burrow import context
-    conv = {"system_prompt": "sys", "summary": "", "summary_upto": ""}
+    # artifacts off: this checks the folding sums, not how long the built-in instructions are
+    conv = {"system_prompt": "sys", "summary": "", "summary_upto": "", "settings": {"artifacts": False}}
     hist = [{"id": str(i), "role": "user" if i % 2 == 0 else "assistant", "content": "x" * 1500} for i in range(30)]
     fold = context.plan_fold(conv, None, hist, ctx=8192, max_tokens=4096)
     assert fold and len(hist) - len(fold) >= context.MIN_RECENT
