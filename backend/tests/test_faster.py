@@ -163,7 +163,11 @@ def test_swap_early_and_settings(client):
     assert client.post("/api/faster", json={"swap_early": False}).json()["swap_early"] is False
     assert client.post("/api/swap/early", json={"text": "x"}).json()["started"] == ""
     client.post("/api/faster", json={"swap_early": True})
-    assert client.get("/api/faster/windows").json()["checks"] == []  # not Windows here
+    checks = client.get("/api/faster/windows").json()["checks"]
+    if os.name == "nt":  # the Windows test machine reads its real settings
+        assert {"sysmem", "power"} <= {c["key"] for c in checks}
+    else:
+        assert checks == []
 
 
 def test_move_models_copies_checks_and_switches(client, tmp_path, monkeypatch):
