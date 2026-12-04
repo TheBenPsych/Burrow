@@ -1,4 +1,5 @@
 import { PromptsDialog, fillComposer } from "../components/Prompts";
+import { useSwapWhileTyping } from "../faster";
 import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
 import { work } from "../work";
@@ -141,6 +142,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const styles = useStyles();
   const [name, setName] = useState("");
   const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
+  useSwapWhileTyping(text, !!sys?.chat_swapped_out && sys?.llm.state !== "ready");
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
   useEffect(() => { api.picturesStatus().then((p) => { setPicInfo(p); if (!p.on) setPicsMode("off"); }).catch(() => {}); }, []);
   useEffect(() => {
@@ -346,6 +348,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [, tick] = useState(0);
   // A chat model that was put away to make room for pictures counts as ready: Burrow swaps it back in.
   const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
+  useSwapWhileTyping(text, !!sys?.chat_swapped_out && sys?.llm.state !== "ready");
 
   useEffect(() => { api.characters().then(setChars).catch(() => {}); }, []);
   const refreshCtx = useCallback(() => {

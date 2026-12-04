@@ -40,6 +40,7 @@ function parseHash(): { page: string; id: string | null } {
   return { page: page || "chat", id };
 }
 
+const KEEP_PAGES = ["image", "models", "characters", "chats", "artifacts", "setups", "sounds"];
 const SIDE_KEY = "burrow.sidebar";
 const narrow = () => window.matchMedia?.("(max-width: 760px)").matches ?? false;
 function readCollapsed(): boolean {
@@ -49,6 +50,10 @@ function readCollapsed(): boolean {
 
 export function App() {
   const [route, setRoute] = useState(parseHash);
+  const [kept, setKept] = useState<string[]>([]);
+  useEffect(() => {
+    if (KEEP_PAGES.includes(route.page)) setKept((k) => [route.page, ...k.filter((x) => x !== route.page)].slice(0, 4));
+  }, [route.page]);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [projects, setProjects] = useState<Project[]>([]);
   const [searching, setSearching] = useState(false);
@@ -224,6 +229,7 @@ export function App() {
   };
 
 
+  const pageFor = (route: { page: string; id: string | null }): ReactNode => {
   let body: ReactNode;
   switch (route.page) {
     case "setups": body = <SetupsPage go={go} />; break;
@@ -252,6 +258,14 @@ export function App() {
         ? <ChatPage key={route.id} convId={route.id} sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} go={go} />
         : <ChatHome sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} onOpen={openConv} go={go} />;
   }
+  return body;
+  };
+  // v0.57.0 snappy pages: the big list pages you opened lately stay ready (hidden), so going back is instant.
+  const keptPages = Array.from(new Set([...kept, ...(KEEP_PAGES.includes(route.page) ? [route.page] : [])])).sort();
+  const body: ReactNode = KEEP_PAGES.includes(route.page)
+    ? keptPages.map((p) => <div key={p} style={{ display: p === route.page ? "contents" : "none" }}>
+        {pageFor(p === route.page ? route : { page: p, id: null })}</div>)
+    : pageFor(route);
 
   if (locked) return <LockScreen onUnlocked={() => window.location.reload()} />;
   if (desk?.desktop && !desk.setup_done) return <DesktopSetup status={desk} onDone={() => setDesk({ ...desk, setup_done: true })} />;

@@ -399,6 +399,8 @@ class LlamaManager:
             self.vision = bool(mmproj)
             if mmproj:
                 args += ["--mmproj", str(mmproj)]
+            from . import faster  # v0.57.0: lets a long chat's reading be saved and loaded again after a swap
+            args += faster.kv_args(await asyncio.to_thread(_engine_help))
             # v0.51.1: what the card holds before the engine starts, to measure what this model really uses
             g0 = await asyncio.to_thread(gpu.status, 0)
             used_before = int(g0.get("used_mb") or 0) if g0.get("available") else -1
@@ -449,6 +451,8 @@ class LlamaManager:
                               + tail)
             raise LoadError(self.error)
         self.state = "ready"
+        from . import faster
+        faster.loaded()  # v0.57.0: the first reply may pick up a saved long chat
         self.load_seconds = round(time.time() - t0, 1)  # includes closing the old model
         # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
         db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
@@ -508,6 +512,12 @@ class LlamaManager:
         return False
 
     async def _stop(self) -> None:
+        if self.state == "ready" and self.proc and self.proc.returncode is None:
+            from . import faster  # v0.57.0: keep what it read of the last long chat, for an instant return
+            try:
+                await faster.save_before_stop(self.base_url, self.model_id, self.ctx, self.kv_cache)
+            except Exception:  # noqa: BLE001 - a save is only a nice-to-have
+                pass
         proc, self.proc = self.proc, None
         if proc and proc.returncode is None:
             await host.stop_tree(proc, 10)
@@ -525,6 +535,8 @@ class LlamaManager:
     # ---------- chat ----------
 
     async def chat_stream(self, messages: list[dict[str, str]], params: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+        from . import faster
+        await faster.wait_your_turn()  # v0.57.0: you go first: background writing waits for your reply
         self.active += 1  # a reply is being written: the swapper waits for 0 before it unloads the model
         try:
             if self.state != "ready":

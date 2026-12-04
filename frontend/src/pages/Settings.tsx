@@ -17,6 +17,7 @@ import { AboutYouCards } from "../components/AboutYou";
 import { InstalledModel, NoRepeat, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 import { StorageCard } from "../components/StorageCard";
 import { SpeedCard } from "../components/SpeedCard";
+import { FasterCard } from "../components/FasterCard";
 import { CleanupCard } from "../components/CleanupCard";
 import { VoiceCard } from "../components/VoiceCard";
 import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
@@ -395,6 +396,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               picture and press "Add words" to type what each person says. Burrow writes it in a clean comic font.</p>
           </div>
           </Item>
+          <Item k="memory"><FasterCard /></Item>
           <Item k="memory"><AutopilotCard /></Item>
           <Item k="memory"><AssistantCard /></Item>
           <Item k="memory"><StoryPilotCard /></Item>

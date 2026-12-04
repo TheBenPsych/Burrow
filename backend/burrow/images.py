@@ -147,6 +147,9 @@ def missing_helpers(family: str, model: dict[str, Any]) -> list[str]:
     return [k for k in need if not find_helper(k)]
 
 
+MAX_PASSED = 3  # v0.57.0: a queued job is moved behind same-model jobs at most this many times
+
+
 class ImageJobs:
     def __init__(self) -> None:
         self.jobs: dict[str, dict[str, Any]] = {}
@@ -355,9 +358,34 @@ class ImageJobs:
             self.jobs.pop(jid, None)
             self.previews.pop(jid, None)
 
+    def _pick(self) -> str | None:
+        """v0.57.0 job line that saves swaps: the next job to run. Pictures you asked for come before ones Burrow
+        makes by itself; then a job for the model that is already loaded goes first, so the card swaps models as
+        few times as possible. A job that has been passed over 3 times goes next, so nothing waits for ever."""
+        waiting = sorted((j for j in self.jobs.values() if j["state"] == "queued" and j["id"] not in self._cancel),
+                         key=lambda j: j["created_at"])
+        if not waiting:
+            return None
+        mine = [j for j in waiting if not j["params"].get("background")] or waiting
+        first = mine[0]
+        if first.get("passed", 0) >= MAX_PASSED:
+            pick = first
+        else:
+            pick = next((j for j in mine if j["params"].get("model_id") == self.last_model_id), first)
+        for j in waiting:
+            if j is not pick and j["created_at"] < pick["created_at"]:
+                j["passed"] = j.get("passed", 0) + 1
+        if pick is not first:
+            pick["moved_up"] = True  # shown as "moved up: same model as the one loaded"
+        return pick["id"]
+
     async def _work(self) -> None:
-        while not self._queue.empty():
-            jid = await self._queue.get()
+        while True:
+            while not self._queue.empty():  # the queue only wakes the worker; _pick decides the order
+                self._queue.get_nowait()
+            jid = self._pick()
+            if jid is None:
+                break
             job = self.jobs.get(jid)
             if not job or job["state"] == "cancelled":
                 continue

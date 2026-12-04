@@ -269,6 +269,8 @@ Burrow's **Settings → Civitai API key**.
 | Talk instead of typing | Settings → Voice → **Install** next to Talk to type, then press the microphone in the message box |
 | Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
 | Make pictures draw faster | Settings → Pictures → **Speed** → **Install speed add-ons**, then **Run speed test** |
+| Check Windows settings that slow AI down | Settings → Graphics card and memory → **Loading and swaps** |
+| Move models to your fastest drive | Settings → Graphics card and memory → Loading and swaps → **Measure my drives** |
 | See how fast a chat model is | Models → My chat models → load it → **Speed test** |
 | Have the AI draw pictures in a chat | Pictures are on by themselves when you have a picture model (the **cog** in the message box → Pictures to change it). Ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes under **Knowledge**, then type in the box to start a chat |
