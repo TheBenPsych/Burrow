@@ -8,6 +8,7 @@ hasn't answered yet.
 
 ---
 
+<<<<<<< HEAD
 ## Idea batches, batch 1 (2026-12-04) — Waiting
 
 Ben asked for ideas in batches, kept in one running doc ("Burrow idea batches", a Claude Doc:
@@ -19,6 +20,14 @@ outpaint) 9. Sketch to picture 10. Live draw 11. Feel sliders 12. More like this
 14. Adventure mode (choices, dice, stats panel) 15. Director mode 16. Characters remember you 17. Story soundtrack
 18. Story to short film or trailer 19. Story to playable game 20. Whole Minecraft resource pack 21. Train your own
 writer (chat model add-on) 22. Story from pictures
+=======
+## Message box + and cog (2026-12-04) — Ben's own ask
+
+Ben: the + looked like "add an image" but opened a settings menu, which was confusing. He asked for it to work like
+Claude: **+ only uploads files or pictures**, and the settings go behind a **cog** in the message box.
+- **Yes (built, v0.51.2):** + opens the file picker (also on the home screen); the cog holds modes, style,
+  Research, Browser and the prompt library.
+>>>>>>> origin/main
 
 ---
 

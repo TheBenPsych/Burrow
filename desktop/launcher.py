@@ -234,15 +234,34 @@ def leave_for_sure(why: str, after: float = 50) -> None:
     t.start()
 
 
+def fresh_window_cache(storage: Path, version: str) -> None:
+    """v0.51.2: after an update, empty the window's saved copies of pages (not its settings), so the window never
+    shows the page of an older version (it did: old menus without Game art, Browser or Music & sounds)."""
+    import shutil
+    mark = storage / "burrow-version.txt"
+    try:
+        if mark.exists() and mark.read_text(encoding="utf-8").strip() == version:
+            return
+        for cache in list(storage.glob("**/Cache")) + list(storage.glob("**/Code Cache")) + list(storage.glob("**/Service Worker")):
+            if cache.is_dir():
+                shutil.rmtree(cache, ignore_errors=True)
+        storage.mkdir(parents=True, exist_ok=True)
+        mark.write_text(version, encoding="utf-8")
+    except OSError:
+        pass
+
+
 def run_window(port: int, server: Server) -> str:
     """Show Burrow until the window closes. Returns "restart" when Burrow asked to restart."""
     import webview
 
     from burrow import host
+    from burrow import config
     w = load_window()
     api = Api()
+    # v0.51.2: the version in the address makes the window load this version's page, never one it kept from before
     window = webview.create_window(
-        "Burrow", f"http://127.0.0.1:{port}/", js_api=api, width=int(w.get("width", 1280)),
+        "Burrow", f"http://127.0.0.1:{port}/?v={config.VERSION}", js_api=api, width=int(w.get("width", 1280)),
         height=int(w.get("height", 820)), x=w.get("x"), y=w.get("y"), min_size=(420, 560),
         maximized=bool(w.get("maximized")), background_color="#1E1C1A", text_select=True, zoomable=True)
     api._window = window  # noqa: SLF001
@@ -280,6 +299,7 @@ def run_window(port: int, server: Server) -> str:
         threading.Thread(target=watch, daemon=True).start()
 
     icon = HERE / "burrow.ico"
+    fresh_window_cache(host.home() / "webview", config.VERSION)
     webview.start(on_start, private_mode=False, storage_path=str(host.home() / "webview"),
                   icon=str(icon) if icon.exists() else None)
     save_window(state)
@@ -398,6 +418,11 @@ def _main() -> int:
                 Path(os.environ["BURROW_SELFTEST_OUT"] + ".crash.txt").write_text(traceback.format_exc())
             return 2
     lock = single_instance()
+    for _ in range(30):  # v0.51.1: an old copy that is still closing (after Update now) gets 15 seconds, quietly
+        if lock is not None:
+            break
+        time.sleep(0.5)
+        lock = single_instance()
     if lock is None and ask("Burrow is already open, or an old copy is still closing in the background.\n\n"
                             "Click Yes to close the old copy and open Burrow fresh. Click No to keep it "
                             "(look for Burrow in your taskbar)."):

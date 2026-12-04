@@ -1,9 +1,15 @@
 import { ReactNode } from "react";
 import { Dropdown, MenuLine } from "./Menu";
 import { ReplyStyle } from "../api";
-import { IconEdit as IconPen, IconPlus, IconX } from "./icons";
+import { IconCog, IconEdit as IconPen, IconPlus, IconX } from "./icons";
 
-// v0.18.0: one "+" menu in the message box, like Claude. Modes are automatic by default (the AI decides per
+/** v0.51.2: the "+" in the message box only adds files and pictures, like Claude. */
+export function AddFilesButton({ onClick, hint }: { onClick: () => void; hint?: string }) {
+  return <button type="button" className="plus-btn" onClick={onClick} title={hint || "Add files or pictures"}
+    aria-label="Add files or pictures"><IconPlus /></button>;
+}
+
+// v0.18.0: one menu in the message box, like Claude (v0.51.2: behind a cog; the "+" next to it adds files). Modes are automatic by default (the AI decides per
 // message); each can be forced on or off here. Only modes you forced show as small chips next to the "+".
 
 export type Tri = "auto" | "on" | "off";
@@ -27,13 +33,15 @@ export function withMode(settings: Record<string, unknown>, key: string, t: Tri)
 /** v0.22.0: reply styles (Normal, Concise, Explanatory, Formal and your own). */
 export type StylePick = { value: string; styles: ReplyStyle[]; onChange: (id: string) => void; onManage: () => void };
 
-export function PlusMenu({ actions, modes, after, style }: { actions: ActionRow[]; modes: ModeRow[]; after?: ActionRow[]; style?: StylePick }) {
+export function PlusMenu({ actions, modes, after, style, add }: { actions: ActionRow[]; modes: ModeRow[]; after?: ActionRow[]; style?: StylePick;
+  /** The "+" before the cog: adds files and pictures. */ add?: { onClick: () => void; hint?: string } }) {
   const styleNow = style?.styles.find((s) => s.id === style.value);
   const forced = modes.filter((m) => m.value !== "auto" && !m.disabled);
   const active = (after || []).filter((a) => a.on);
   return (
     <div className="plus-row">
-      <Dropdown up className="plus-dd" btnClass="plus-btn" title="Add files, modes and tools" label="Add files, modes and tools" trigger={<IconPlus />}>
+      {add && <AddFilesButton onClick={add.onClick} hint={add.hint} />}
+      <Dropdown up className="plus-dd" btnClass="plus-btn cog" title="Chat settings: modes, style and tools" label="Chat settings: modes, style and tools" trigger={<IconCog />}>
         {(close) => <div className="plus-menu">
           {actions.map((a) => <button key={a.key} className="mi" disabled={a.disabled} onClick={() => { close(); a.onClick(); }}>
             <span className="mi-ico">{a.icon}</span><span className="mi-txt">{a.label}{a.hint && <small>{a.hint}</small>}</span></button>)}

@@ -26,6 +26,7 @@ docs/DECISIONS.md). Built in this order:
 | Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Done (v0.47.0) |
 | Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Done (v0.49.0) |
 | Trained looks on the right models | model families for LoRAs and picture models, characters sent to a model their trained look fits, fit notes and warnings, setups show which models fit your trained looks | Done (v0.51.0) |
+| Faster chat model loading | Qwen4 gives RAM back to Windows while and after loading, no engine trial fit, load time shown on Ready | Done (v0.52.1) |
 
 ## Improvements to what's built (v0.50.0)
 Ben said yes to all 15 on 2026-12-04:
@@ -170,6 +171,7 @@ Ben said yes to full support on 2026-12-04.
 | Fit checks skip Qwen4's on-disk word table; experts borrow RAM when tight | Done (v0.48.0) |
 | Qwen4 as the 24 GB All-rounder and Coding pick, with its picture reader | Done (v0.48.0) |
 | Qwen3.5 2B as the recommended helper | Done (v0.48.0) |
+| Real measured fit after each load, up to 64K memory for experts models, 128K choice | Done (v0.51.1) |
 | Uncensored Qwen4 for story setups (waits for a community release) | Next |
 | Think levels (low / high / extra high) in the Think switch | Idea |
 
@@ -244,6 +246,7 @@ and an item that was never registered. Ben approved all four fixes:
 | 4 | Coding mode: spotted by its words, calm settings, the Coding model, never through the Storyteller | Done (v0.41.0) |
 | 5 | Pages that finish and run: Continue resumes inside the same page, self-check reads HTML/JS, built-in Three.js, error bar with Fix it | Done (v0.45.1) |
 | 6 | Chats know what you want: projects default to "Burrow decides", story only when the first message asks for one | Done (v0.45.1) |
+| 7 | Build in the chat: action cards, live build checklist, build then test in Minecraft, reply timing and saved steps | Done (v0.52.0) |
 
 Next ideas: test which local model builds a mod best on Ben's PC; the same starter notes for Paper/Spigot plugins
 and datapacks.

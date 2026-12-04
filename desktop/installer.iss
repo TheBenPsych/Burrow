@@ -24,9 +24,16 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
+; Burrow reopens itself after an update: the installer must never start a second copy
+RestartApplications=no
 
 [Tasks]
 Name: "desktopicon"; Description: "Put a Burrow icon on the desktop"; GroupDescription: "Shortcuts:"
+
+[InstallDelete]
+; v0.51.2: remove the old page files first, so an update never leaves an old page behind
+Type: filesandordirs; Name: "{app}\_internal\burrow\static"
+Type: filesandordirs; Name: "{app}\burrow\static"
 
 [Files]
 Source: "..\dist\Burrow\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

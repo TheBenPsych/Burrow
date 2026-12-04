@@ -42,6 +42,13 @@ def _engine_help() -> str:
     return _help_cache[key]
 
 
+def fit_off_args(help_text: str | None = None) -> list[str]:
+    """Newer engines run their own fit check before loading: a trial run that opens the model to measure memory and then gives up,
+    because Burrow always sets the layers and context itself (its own fit check already ran). Skip it to save time."""
+    text = _engine_help() if help_text is None else help_text
+    return ["--fit", "off"] if re.search(r"(^|[\s,])--fit\b(?!-)", text, re.M) else []
+
+
 def no_mmap_args(help_text: str | None = None) -> list[str]:
     """Switches that read the model into memory once instead of mapping the file. Older engines call it
     --no-mmap, newer ones --load-mode none. If the engine knows neither, add nothing: loading must still work."""
@@ -81,6 +88,33 @@ def model_info(model: dict[str, Any]) -> dict[str, Any]:
     return _meta_cache[model["id"]]
 
 
+MEASURED_KEY = "fit_measured"
+
+
+def measured_offset_mb(model_id: str, vision: bool) -> int:
+    """v0.51.1: how far Burrow's sums were off for this model on this PC, from its last real load (graphics card memory
+    really used minus the estimate). Negative = the sums were too careful. 0 before the first load."""
+    got = db.get_setting(MEASURED_KEY, {}) or {}
+    rec = got.get(f"{model_id}|{int(bool(vision))}") or got.get(f"{model_id}|{int(not vision)}")
+    if not rec:
+        return 0
+    off = int(rec.get("used_mb", 0)) - int(rec.get("est_mb", 0))
+    # Never trust a measurement to remove more than half of the estimate (a reading taken at a bad moment).
+    return max(off, -int(rec.get("est_mb", 0)) // 2)
+
+
+def remember_measured(model_id: str, vision: bool, ctx: int, kv_cache: str, est_mb: int, used_mb: int) -> None:
+    got = dict(db.get_setting(MEASURED_KEY, {}) or {})
+    got[f"{model_id}|{int(bool(vision))}"] = {"ctx": ctx, "kv_cache": kv_cache, "est_mb": est_mb, "used_mb": used_mb,
+                                               "at": int(time.time())}
+    db.set_setting(MEASURED_KEY, got)
+
+
+def fit_bytes(model: dict[str, Any], vision: bool = False) -> int:
+    """card_bytes corrected by the last real measurement on this PC: what all the fit sums start from."""
+    return max(card_bytes(model) + measured_offset_mb(model["id"], vision) * fit.MB, 0)
+
+
 def card_bytes(model: dict[str, Any]) -> int:
     """What the model puts on the graphics card: its files minus the tables that stay on the disk."""
     return max(int(model["size_bytes"]) - int(model_info(model).get("lazy_bytes") or 0), 0)
@@ -90,6 +124,7 @@ def card_bytes(model: dict[str, Any]) -> int:
 MOE_EXPERT_SHARE = 0.85
 # Normal RAM to leave for Windows and the rest of Burrow when experts move into RAM.
 MOE_RAM_FLOOR_MB = 6 * 1024
+TRIM_EVERY = 2.0  # seconds between memory trims while a mapped model loads on Windows
 
 
 def ram_for_layers(weights_mb: float, layers: int, gpu_layers: int) -> int:
@@ -185,6 +220,8 @@ class LlamaManager:
         self.fit_note = ""  # e.g. "Loaded with 12K memory instead of 16K so it fits"
         self.error = ""
         self.started_at = 0.0
+        self.mapped = False  # the engine maps its model file (Qwen4): Windows needs its memory trimmed now and then
+        self.load_seconds = 0.0  # how long the last load took, start to ready (shown next to "Ready")
         self._lock = asyncio.Lock()
         self._log_path = config.LOG_DIR / "llama-server.log"
         self.base_url = f"http://127.0.0.1:{config.LLAMA_PORT}"
@@ -208,6 +245,7 @@ class LlamaManager:
             "speed_up": self.spec if self.state in ("loading", "ready") else "",
             "vision": self.vision if self.state in ("loading", "ready") else False,
             "can_see": self.can_see(),
+            "load_seconds": self.load_seconds if self.state == "ready" else 0,
         }
 
     def can_see(self) -> bool:
@@ -234,7 +272,7 @@ class LlamaManager:
     def plan(self, model: dict[str, Any], ctx: int) -> dict[str, Any]:
         info = model_info(model)
         kv = info.get("kv_bytes_per_token") or None
-        weights = card_bytes(model)
+        weights = fit_bytes(model, bool(model.get("_vision")))
         need = fit.estimate_mb(weights, ctx, kv)
         g = gpu.status()
         ours = self.est_mb if self.state in ("loading", "ready") else 0
@@ -273,6 +311,7 @@ class LlamaManager:
         """Load a chat model. If it doesn't quite fit and `shrink` is on, Burrow fits it by itself (8-bit KV cache,
         then a smaller context) instead of refusing. Callers that can free VRAM another way (closing the image
         engine) pass shrink=False first so they get the chance to do that before anything is cut."""
+        t0 = time.time()
         if hold.busy():  # a character's look is training: it has the whole graphics card
             raise LoadError(hold.message("the chat model"), code="training")
         model = db.get_model(model_id)
@@ -283,7 +322,8 @@ class LlamaManager:
             raise LoadError(f"Model file is missing: {model['files'][0]}", code="missing_file")
         mmproj = vision_file(model) if vision else None
         if mmproj:  # the picture reader takes its own memory on the graphics card: count it in the fit check
-            model = {**model, "size_bytes": model["size_bytes"] + mmproj.stat().st_size + VISION_EXTRA_MB * fit.MB}
+            model = {**model, "size_bytes": model["size_bytes"] + mmproj.stat().st_size + VISION_EXTRA_MB * fit.MB,
+                     "_vision": True}
 
         async with self._lock:
             plan = await asyncio.to_thread(self.plan, model, ctx)  # nvidia-smi can be slow: don't freeze the app
@@ -335,7 +375,9 @@ class LlamaManager:
                 "--parallel", "1", "--jinja", "--no-webui",
                 "--cache-ram", "2048",  # cap the prompt cache in system RAM so Windows stays snappy
             ]
+            args += await asyncio.to_thread(fit_off_args)
             lazy = int(model_info(model).get("lazy_bytes") or 0)
+            self.mapped = bool(lazy) and host.WINDOWS
             if lazy:
                 # v0.48.0 Qwen4: the n-gram table stays on the disk and is read a few rows at a time. That needs the
                 # file mapped, so the read-it-all-in switch below is skipped for these models.
@@ -357,6 +399,9 @@ class LlamaManager:
             self.vision = bool(mmproj)
             if mmproj:
                 args += ["--mmproj", str(mmproj)]
+            # v0.51.1: what the card holds before the engine starts, to measure what this model really uses
+            g0 = await asyncio.to_thread(gpu.status, 0)
+            used_before = int(g0.get("used_mb") or 0) if g0.get("available") else -1
             log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
             log.write("$ " + " ".join(args) + "\n")
             log.flush()
@@ -373,7 +418,14 @@ class LlamaManager:
             self.started_at = time.time()
             proc = self.proc
 
-        ok = await self._wait_ready(proc, timeout=900)
+        trimmer = asyncio.create_task(self._trim_while_loading(proc)) if self.mapped else None
+        try:
+            ok = await self._wait_ready(proc, timeout=900)
+        finally:
+            if trimmer:
+                trimmer.cancel()
+        if ok and self.mapped:
+            await asyncio.to_thread(host.trim_memory, proc.pid)
         gpu.invalidate()
         if self.proc is not proc:
             # Another model was picked, or Unload was pressed, while this one was still loading. Leave that alone.
@@ -397,9 +449,48 @@ class LlamaManager:
                               + tail)
             raise LoadError(self.error)
         self.state = "ready"
+        self.load_seconds = round(time.time() - t0, 1)  # includes closing the old model
         # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
         db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
+        if used_before >= 0 and gpu_layers is None and not cpu_moe:
+            await self._measure(model, used_before, ctx, kv_cache, asked_ctx)
         return self.status()
+
+    async def _trim_while_loading(self, proc: asyncio.subprocess.Process) -> None:
+        """v0.52.1: while a mapped model loads on Windows, give the pages already copied to the graphics card back every
+        couple of seconds. Without this, Qwen4 filled almost all 32 GB of RAM while loading and took 47 s."""
+        while self.proc is proc and proc.returncode is None:
+            await asyncio.sleep(TRIM_EVERY)
+            await asyncio.to_thread(host.trim_memory, proc.pid)
+
+    def trim_ram(self) -> bool:
+        """The RAM watchdog calls this when free RAM runs low: give back the mapped model pages nothing is using."""
+        if not self.mapped or not self.proc or self.proc.returncode is not None or self.state not in ("loading", "ready"):
+            return False
+        return host.trim_memory(self.proc.pid)
+
+    async def _measure(self, model: dict[str, Any], used_before: int, ctx: int, kv_cache: str, asked_ctx: int) -> None:
+        """v0.51.1: Burrow's sums are careful guesses. After a load, read what the model really takes on the graphics
+        card, so the next fit check (and the chat memory size) uses the real number instead. Never raises."""
+        try:
+            await asyncio.sleep(1.0)  # let the engine finish setting up its working memory
+            g = await asyncio.to_thread(gpu.status, 0)
+            if not g.get("available"):
+                return
+            used = int(g.get("used_mb") or 0) - used_before
+            info = model_info(model)
+            est = fit.estimate_mb(card_bytes(model), ctx, info.get("kv_bytes_per_token") or None, kv_cache)
+            if used <= 0 or used > est * 2:
+                return  # something else changed on the card at the same time: not a trustworthy reading
+            vision = bool(model.get("_vision"))
+            remember_measured(model["id"], vision, ctx, kv_cache, est, used)
+            if ctx < asked_ctx and used < est:
+                self.fit_note = (self.fit_note + " " if self.fit_note else "") + (
+                    f"It really uses less than Burrow guessed, so the next time it loads it gets more chat memory.")
+            from . import autopilot  # late import: autopilot imports this module
+            await asyncio.to_thread(autopilot.tune, {k: v for k, v in model.items() if not k.startswith("_")})
+        except Exception:  # noqa: BLE001 - a missed reading only means the careful guess is used
+            return
 
     async def _wait_ready(self, proc: asyncio.subprocess.Process | None, timeout: float) -> bool:
         deadline = time.monotonic() + timeout
@@ -422,7 +513,7 @@ class LlamaManager:
             await host.stop_tree(proc, 10)
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
         self.kv_cache, self.fit_note = "f16", ""
-        self.spec, self.vision = "", False
+        self.spec, self.vision, self.mapped = "", False, False
         gpu.invalidate()
 
     async def unload(self) -> dict[str, Any]:

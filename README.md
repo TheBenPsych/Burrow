@@ -134,9 +134,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   pages; download the result as a ZIP or the built mod file.
 - 🌐 **Private web search**: when a question needs fresh facts (news, prices, newest versions), the AI searches and
   reads pages by itself, through Burrow's own private search box. Every search is shown. Turn it off for all chats in
-  Settings → Privacy, or per chat in the **+** menu.
+  Settings → Privacy, or per chat behind the **cog** in the message box.
 - ✨ **Automatic modes**: like Claude, the AI decides per message whether to think first, search the web or draw a
-  picture. The **+** menu in the message box can set each one to Always or Off.
+  picture. The **cog** in the message box can set each one to Always or Off. The **+** next to it adds files and pictures.
 - 🧱 **Minecraft art kit**: whole texture sets in one style, a pixel editor, a 3D preview, animated textures, and
   **Test in Minecraft**, which opens the game with your mod and fixes a crash by itself (desktop app).
 - 📂 **A folder that stays up to date**: link a folder to a project and the AI always reads the newest version of
@@ -248,7 +248,7 @@ Burrow's **Settings → Civitai API key**.
 | Talk instead of typing | Settings → Voice → **Install** next to Talk to type, then press the microphone in the message box |
 | Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
 | See how fast a chat model is | Models → My chat models → load it → **Speed test** |
-| Have the AI draw pictures in a chat | Pictures are on by themselves when you have a picture model (**+** → Pictures to change it). Ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
+| Have the AI draw pictures in a chat | Pictures are on by themselves when you have a picture model (the **cog** in the message box → Pictures to change it). Ask: "show me…" or "draw…". Or press the picture button under any reply (**Draw this**) |
 | Start a story world | Sidebar → **Projects** → **New project**. Add instructions, tick your characters under **Cast**, add notes under **Knowledge**, then type in the box to start a chat |
 | Make replies faster | Click **Think** in the message box so it's no longer highlighted |
 | See how full the AI's memory is | Look at the small ring next to **Think**. Click it for details and **Summarize now** |
@@ -262,11 +262,11 @@ Burrow's **Settings → Civitai API key**.
 | Use Burrow in its own window, like a desktop app | **Settings → Look and feel → Burrow in its own window** |
 | Make a small app that uses the AI and remembers things | Ask for one in a chat ("make me a flashcard app that keeps my score"). It opens in the side panel |
 | Bring your old ChatGPT or Claude chats | **Settings → Storage and backups → Bring your chats from ChatGPT or Claude** |
-| Save messages you use often | The **+** in the message box → **Prompt library** |
+| Save messages you use often | The **cog** in the message box → **Prompt library** |
 | Stop the chat model loading by itself at start | **Settings → Chat → Ready when you open Burrow** |
 | Chat without saving anything | On the home screen, click the ghost at the top right (**Incognito**) |
-| Make replies shorter, simpler or more formal | Click **+** in the message box and pick a **Style** |
-| Get a researched report with sources | Click **+** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy). Press **Word** or **PDF** under the report to save it |
+| Make replies shorter, simpler or more formal | Click the **cog** in the message box and pick a **Style** |
+| Get a researched report with sources | Click the **cog** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy). Press **Word** or **PDF** under the report to save it |
 | Teach the AI a way of doing something | **Settings → Skills → New skill**. It is used by itself when a message is about those words, or type **/** and the skill name |
 | Let the AI use tools from another app | **Settings → Skills and connectors → Add a connector**, then paste the MCP server address (for one on this PC, use host.docker.internal instead of localhost) |
 | Bring back a chat you just deleted | Click **Undo** in the note at the bottom of the screen (it shows for a few seconds) |
@@ -299,11 +299,11 @@ Burrow's **Settings → Civitai API key**.
 | Get the coding helper ready (once) | Sidebar → **Code** → **Set up the sandbox** (about 1 GB, a few minutes) |
 | Make a Minecraft mod with the helper | Code → click **Minecraft mod (Fabric)** or **(NeoForge)** → type a name → **Make project** → wait for "The starter is ready" → type what you want (for example "Add a ruby item with its own texture, then build the mod") → **Send**. Press **Allow** on each change and command (the first build asks for internet and takes 10+ minutes) |
 | Get the mod file out | On the project, press the orange button with the mod's name at the top (it appears after a build worked). Put the file in your Minecraft `mods` folder |
-| Let a chat look things up online | Just ask: it searches by itself when a question needs it. To force it, click **+** in the message box → Web search → **Always**. The first time, Burrow downloads its private search box (about 200 MB) |
+| Let a chat look things up online | Just ask: it searches by itself when a question needs it. To force it, click the **cog** in the message box → Web search → **Always**. The first time, Burrow downloads its private search box (about 200 MB) |
 | Plan a coding project by talking first | Code → type your idea in **What do you want to make?** → **Start talking**. Ask questions; when the plan looks right, press **Start building** |
 | Turn a chat idea into code | Press the **</>** button under the reply → talk it through → **Start building** |
 | Make code from a chat actually build | Press **Build and check** under a reply that has code. Burrow opens it in Code, sets up the project, runs the real build and fixes the errors until it compiles. Press **Allow** if it asks for internet (the first build of a mod downloads Minecraft's files) |
-| Ask for code in any chat | Just ask (for example "make a Fabric mod with a glowing mushroom block"). Burrow switches to coding mode by itself and checks the code before it's final. Switch it off in Code → **Helper settings** |
+| Ask for code in any chat | Just ask (for example "make a Fabric mod with a glowing mushroom block"). Burrow switches to coding mode by itself and checks the code before it's final. Under the answer, click **Build and check** (or **Build, then test in Minecraft** for a mod) and watch the steps tick off right there. Switch coding mode off in Code → **Helper settings** |
 | Stop the coding helper | Press **Stop** next to the message box |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |

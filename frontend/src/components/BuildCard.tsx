@@ -1,0 +1,213 @@
+/**
+ * v0.52.0: building code from a chat, without leaving the chat.
+ *
+ * ActionCards: big clickable cards under a reply with code in it ("Build and check", "Build and test in Minecraft",
+ * "Talk it through in Code"), in the same style as the choice cards.
+ * BuildCard: the build's live checklist under the reply. Every line comes from what the coding helper really does
+ * (its plan, the files it writes, the builds it runs), so it costs no extra AI writing.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CodeEvent, CodeTask, api, req } from "../api";
+import { IconCheck, IconCode, IconPlay, IconStop, IconX } from "./icons";
+
+export type BuildRef = { task: string; project: string; test?: boolean };
+
+type McRun = { state: string; status?: string; possible: boolean; reason: string; fix_task?: string;
+  crash?: { title?: string; error?: string } };
+
+const LIVE = ["running", "waiting_ok"];
+const MC_LIVE = ["starting", "building", "running"];
+
+export function ActionCards({ minecraft, canTest, busy, onBuild, onTalk }: {
+  minecraft: boolean; canTest: boolean; busy: boolean; onBuild: (test: boolean) => void; onTalk: () => void;
+}) {
+  const cards: { key: string; title: string; text: string; run: () => void }[] = [
+    { key: "build", title: "Build and check", run: () => onBuild(false),
+      text: "Burrow puts these files into a real project, builds it, and fixes the errors until it compiles. You see each step here." },
+  ];
+  if (minecraft && canTest) {
+    cards.push({ key: "test", title: "Build, then test in Minecraft", run: () => onBuild(true),
+      text: "The same, then Minecraft opens with the mod. If it crashes, Burrow reads the crash and fixes it." });
+  }
+  cards.push({ key: "talk", title: "Talk it through in Code", run: onTalk,
+    text: "Open the coding helper to plan changes with it first." });
+  return (
+    <div className="action-cards" role="group" aria-label="What to do with this code">
+      {cards.map((c, i) => (
+        <button key={c.key} className="action-card" disabled={busy} onClick={c.run}>
+          <span className="action-letter">{String.fromCharCode(65 + i)}</span>
+          <span className="action-body"><b>{c.title}</b><span>{c.text}</span></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What the coding helper did, as checklist lines (no AI text: its plan, files and commands). */
+function linesFor(t: CodeTask): { text: string; state: "done" | "doing" | "todo" | "error" }[] {
+  if (t.plan?.length) {
+    return t.plan.map((s) => ({ text: s.text, state: s.done ? "done" : s.doing ? "doing" : "todo" }));
+  }
+  const ev = t.events || [];
+  const files = ev.filter((e) => e.kind === "change" && e.state !== "skipped").length;
+  const builds = ev.filter((e) => e.kind === "run" && /gradlew|gradle|build|mvn|npm|cargo|make/i.test(e.command || ""));
+  const lastBuild = builds[builds.length - 1];
+  const out: { text: string; state: "done" | "doing" | "todo" | "error" }[] = [];
+  const starter = ev.find((e) => e.kind === "run" && /starter/i.test(e.why || ""));
+  if (starter) out.push({ text: "Copy the official starter", state: starter.state === "running" ? "doing" : "done" });
+  out.push({ text: files ? `Write the files (${files} so far)` : "Write the files", state: files ? (builds.length ? "done" : "doing") : "todo" });
+  out.push({ text: builds.length > 1 ? `Build and fix the errors (try ${builds.length})` : "Build it",
+    state: !lastBuild ? "todo" : lastBuild.state === "running" ? "doing" : lastBuild.exit === 0 ? "done" : "doing" });
+  return out;
+}
+
+function nowLine(e: CodeEvent | undefined): string {
+  if (!e) return "";
+  if (e.kind === "run") return e.state === "running" ? `Running: ${(e.command || "").slice(0, 80)}`
+    : e.exit === 0 ? `Ran: ${(e.command || "").slice(0, 80)}` : `Didn't work (${(e.command || "").slice(0, 60)}), fixing it`;
+  if (e.kind === "change") return `${e.action === "create" ? "Wrote" : "Changed"} ${e.path}`;
+  if (e.kind === "web") return `Looking online: ${e.target || ""}`;
+  return (e.text || "").split("\n")[0].slice(0, 160);
+}
+
+export function BuildCard({ build, onOpen }: { build: BuildRef; onOpen: (pid: string) => void }) {
+  const [t, setT] = useState<CodeTask | null>(null);
+  const [mc, setMc] = useState<McRun | null>(null);
+  const [fix, setFix] = useState<CodeTask | null>(null);
+  const [err, setErr] = useState("");
+  const rev = useRef(-1);
+  const load = useCallback(async () => {
+    try {
+      const r = await api.codeTask(build.task, rev.current);
+      if (r.changed) { rev.current = r.rev; setT(r as CodeTask); }
+    } catch (e) { setErr((e as Error).message); }
+    if (build.test) {
+      const m = await req<McRun>("GET", `/api/code/projects/${build.project}/mctest`).catch(() => null);
+      setMc(m);
+      if (m?.fix_task) setFix(await api.codeTask(m.fix_task).then((x) => (x.changed ? (x as CodeTask) : null)).catch(() => null));
+    }
+  }, [build]);
+  useEffect(() => { load(); }, [load]);
+  const live = !!t && (LIVE.includes(t.state) || (!!mc && MC_LIVE.includes(mc.state)) || (!!fix && LIVE.includes(fix.state)));
+  useEffect(() => {
+    if (!live && t) return;
+    const h = window.setInterval(load, 1500);
+    return () => window.clearInterval(h);
+  }, [live, t, load]);
+  if (!t) return err ? <div className="build-card"><span className="hint">{err}</span></div> : null;
+
+  const lines = linesFor(t);
+  const ev = t.events || [];
+  const waiting = t.state === "waiting_ok" ? [...ev].reverse().find((e) => e.state === "pending") : undefined;
+  const done = [...ev].reverse().find((e) => e.kind === "done");
+  const stuck = [...ev].reverse().find((e) => e.kind === "stuck" || e.kind === "error");
+  const passed = t.state === "done" && !!done;
+  const answer = (allow: boolean) => waiting && api.codeAnswer(t.id, { event: waiting.n, allow }).then(load).catch((e) => setErr(e.message));
+  const head = LIVE.includes(t.state) ? "Building and checking…" : passed ? "Built and checked" : t.state === "stopped" ? "Stopped" : "Needs a look";
+  return (
+    <div className={"build-card" + (passed ? " ok" : "")} role="status" aria-live="polite">
+      <div className="build-head">
+        {LIVE.includes(t.state) ? <span className="spinner" /> : passed ? <IconCheck className="ico good" /> : <IconX className="ico" />}
+        <b className="grow">{head}</b>
+        {LIVE.includes(t.state) && <button className="btn small ghost" onClick={() => api.codeStop(t.id).then(load)}><IconStop className="ico" /> Stop</button>}
+        <button className="btn small ghost" onClick={() => onOpen(build.project)}><IconCode className="ico" /> Open in Code</button>
+      </div>
+      <ul className="build-steps">
+        {lines.map((l, i) => (
+          <li key={i} className={l.state}>
+            <span className="tick">{l.state === "done" ? "✓" : l.state === "doing" ? "●" : "○"}</span>{l.text}
+          </li>
+        ))}
+        {build.test && <li className={mc && ["closed"].includes(mc.state) ? "done" : mc && MC_LIVE.includes(mc.state) ? "doing" : "todo"}>
+          <span className="tick">{mc?.state === "closed" ? "✓" : mc && MC_LIVE.includes(mc.state) ? "●" : "○"}</span>Test it in Minecraft</li>}
+      </ul>
+      {LIVE.includes(t.state) && !waiting && <div className="build-now hint">{nowLine(ev[ev.length - 1])}</div>}
+      {waiting && (
+        <div className="build-ask">
+          <div>{waiting.kind === "run" ? <>It wants to run <code>{waiting.command}</code>{waiting.why ? ` (${waiting.why})` : ""}.</>
+            : waiting.kind === "web" ? <>It wants to look online: {waiting.target}</> : <>It wants to change {waiting.path}.</>}</div>
+          <div className="row" style={{ gap: 8, marginTop: 6 }}>
+            <button className="btn small primary" onClick={() => answer(true)}>Allow</button>
+            <button className="btn small ghost" onClick={() => answer(false)}>Skip</button>
+          </div>
+        </div>
+      )}
+      {passed && done?.text && <div className="build-done">{done.text}</div>}
+      {!LIVE.includes(t.state) && !passed && <div className="build-done">
+        {stuck?.text && <div className="hint">{stuck.text}</div>}
+        <button className="btn small" style={{ marginTop: 6 }} onClick={() => api.codeResume(t.id).then(load).catch((e) => setErr(e.message))}>
+          <IconPlay className="ico" /> Pick up where it left off</button>
+      </div>}
+      {mc && mc.state !== "idle" && (
+        <div className="build-mc">
+          {MC_LIVE.includes(mc.state) && <span className="spinner" />} <span>{mc.status}</span>
+          {mc.crash?.title && <div className="small"><b>{mc.crash.title}</b>{mc.crash.error ? `: ${mc.crash.error}` : ""}</div>}
+          {fix && <div className="small hint">{LIVE.includes(fix.state) ? "Fixing it: " + nowLine(fix.events[fix.events.length - 1]) : fix.state === "done" ? "Fixed. Press Test again." : ""}</div>}
+          {!MC_LIVE.includes(mc.state) && !(fix && LIVE.includes(fix.state)) && (
+            <button className="btn small" style={{ marginTop: 6 }} onClick={() => req("POST", `/api/code/projects/${build.project}/mctest`).then(load).catch((e) => setErr(e.message))}>
+              <IconPlay className="ico" /> Test again</button>)}
+        </div>
+      )}
+      {err && <div className="hint">{err}</div>}
+    </div>
+  );
+}
+
+/** v0.52.0: "Took 42 s · 38 tokens a second" and the steps Burrow took, under a reply. */
+export function ReplyStats({ stats }: { stats?: string }) {
+  const [open, setOpen] = useState(false);
+  if (!stats) return null;
+  let s: { secs?: number; tokens?: number; tps?: number; steps?: { text: string; state: string }[] };
+  try { s = JSON.parse(stats); } catch { return null; }
+  const secs = s.secs || 0;
+  const took = secs >= 60 ? `${Math.floor(secs / 60)} min ${Math.round(secs % 60)} s` : `${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s`;
+  const steps = s.steps || [];
+  return (
+    <div className="reply-stats">
+      <span title={`About ${s.tokens || 0} tokens written. Tokens are word pieces: 100 tokens is about 75 words.`}>
+        Took {took}{s.tps ? ` · ${s.tps} tokens a second` : ""}</span>
+      {steps.length > 0 && <button className="linkish" onClick={() => setOpen((v) => !v)}>
+        {open ? "Hide steps" : `${steps.length} step${steps.length > 1 ? "s" : ""}`}</button>}
+      {open && <ul className="build-steps">{steps.map((st, i) => (
+        <li key={i} className={st.state === "error" ? "error" : "done"}><span className="tick">{st.state === "error" ? "!" : "✓"}</span>{st.text}</li>
+      ))}</ul>}
+    </div>
+  );
+}
+
+type Art = { id: string; state: string; status?: string; error?: string; files: string[]; title: string };
+
+/** v0.52.0: a texture asked for in the chat, drawn by the Game art texture maker: its 4 versions under the reply. */
+export function ArtCard({ aid, onOpen }: { aid: string; onOpen: () => void }) {
+  const [a, setA] = useState<Art | null>(null);
+  const load = useCallback(() => req<Art>("GET", `/api/gameart/${aid}`).then(setA).catch(() => {}), [aid]);
+  useEffect(() => { load(); }, [load]);
+  const drawing = !a || a.state === "drawing" || a.state === "making";
+  useEffect(() => {
+    if (!drawing) return;
+    const h = window.setInterval(load, 2000);
+    return () => window.clearInterval(h);
+  }, [drawing, load]);
+  const pics = (a?.files || []).filter((f) => /^try\d+\.png$/.test(f));
+  return (
+    <div className={"build-card" + (a?.state === "done" ? " ok" : "")} role="status" aria-live="polite">
+      <div className="build-head">
+        {drawing ? <span className="spinner" /> : a?.state === "done" ? <IconCheck className="ico good" /> : <IconX className="ico" />}
+        <b className="grow">{drawing ? "Drawing the textures…" : a?.state === "done" ? "Pick the one you like" : "It didn't work"}</b>
+        <button className="btn small ghost" onClick={onOpen}>Open in Game art</button>
+      </div>
+      {drawing && a?.status && <div className="build-now hint">{a.status}</div>}
+      {a?.error && <div className="build-done hint">{a.error}</div>}
+      {pics.length > 0 && (
+        <div className="art-tries">
+          {pics.map((f) => (
+            <a key={f} className="art-try" href={`/api/gameart/${aid}/file/${f}?download=true`} download title="Download this texture">
+              <img src={`/api/gameart/${aid}/file/${f}`} alt={f} />
+              <span>Download</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

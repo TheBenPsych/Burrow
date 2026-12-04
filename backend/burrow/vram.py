@@ -43,6 +43,23 @@ class RoomError(RuntimeError):
         self.details = details or {}
 
 
+def chat_files_to_preload(model: dict[str, Any]) -> list[Any]:
+    """The chat model's files worth reading ahead. v0.52.1: skips a file that is mostly Qwen4's word table, which stays
+    on the drive and is read a few rows at a time anyway (preloading it filled RAM for nothing)."""
+    from . import gguf
+    out = []
+    for f in model["files"]:
+        p = config.LLM_DIR / f
+        try:
+            size = p.stat().st_size
+        except OSError:
+            continue
+        if f.lower().endswith(".gguf") and size and gguf.lazy_bytes([p]) > size // 2:
+            continue
+        out.append(p)
+    return out
+
+
 class Swapper:
     def __init__(self) -> None:
         self.activity: dict[str, Any] | None = None
@@ -151,8 +168,7 @@ class Swapper:
         model = db.get_model(self.swapped_out.get("model_id") or "")
         if not model:
             return False
-        return warm.preloader.start([config.LLM_DIR / f for f in model["files"]], f"chat model {model['name']}",
-                                    partial=True)
+        return warm.preloader.start(chat_files_to_preload(model), f"chat model {model['name']}", partial=True)
 
     def preload_images(self) -> bool:
         """After the image engine was closed: read the last image model into spare RAM for the next picture."""
@@ -175,6 +191,9 @@ class Swapper:
                 pass
 
     async def check_ram(self) -> bool:
+        if not warm.ram_ok() and await asyncio.to_thread(llm.manager.trim_ram):
+            if warm.ram_ok():  # the chat engine's unused model pages were enough: keep the image model warm
+                return False
         if comfy.manager.parked and comfy.manager.running() and not comfy.manager.busy and not warm.ram_ok():
             warm.preloader.cancel(wait=0)
             await comfy.manager.stop()

@@ -6,7 +6,7 @@ export type Gpu = {
 };
 export type LlmStatus = {
   state: "idle" | "loading" | "ready" | "error"; model_id: string | null; model_name: string | null;
-  ctx: number; gpu_layers: number; est_mb: number; error: string; kv_cache?: string; fit_note?: string; speed_up?: string; vision?: boolean; can_see?: boolean;
+  ctx: number; gpu_layers: number; est_mb: number; error: string; kv_cache?: string; fit_note?: string; speed_up?: string; vision?: boolean; can_see?: boolean; load_seconds?: number;
 };
 export type ImageEngine = { state: "off" | "starting" | "ready" | "error"; busy: boolean; error: string; parked?: boolean;
   vram_mb: number; jobs_busy: boolean };
@@ -57,7 +57,8 @@ export type TaggerStatus = { ready: boolean; downloading: boolean; done_mb: numb
 export type PictureLook = { look: string; dropped: string[]; known_tag: string; name: string; image_id: string };
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string; conversation_id?: string;
-  reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string; attachments?: string };
+  reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string; attachments?: string;
+  stats?: string };  // v0.52.0: JSON {secs, tokens, tps, steps}
 export type Attachment = { id: string; kind: "image" | "file"; name: string; bytes: number; width?: number; height?: number;
   chars?: number; pages?: number; tokens?: number };
 /** The pictures and files sent with a message (stored as JSON text). */
@@ -315,7 +316,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
 // ---------- coding helper (Stage 8) ----------
 export type CodeSettings = { code_model: string; code_ctx: number; code_mem_mb: number; code_timeout_min: number;
   code_fail_limit: number; code_think: boolean; code_instructions: string; code_web_default: boolean;
-  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; code_long_jobs: boolean; models: { id: string; name: string }[]; auto_name: string };
+  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; code_long_jobs: boolean; models: { id: string; name: string }[]; auto_name: string; test_in_game?: boolean };
 export type CodeProject = { id: string; name: string; starter: string; created_at: number; updated_at: number; burrow_project?: string | null };
 export type CodeFile = { path: string; dir: boolean; depth: number; size?: number; heavy?: boolean };
 export type CodeTaskInfo = { id: string; title: string; state: string; created_at: number; updated_at: number };
@@ -339,7 +340,7 @@ export const api = {
   codeSetup: () => req<unknown>("POST", "/api/code/sandbox/setup"),
   codeProjects: (burrowProject = "") => req<CodeProject[]>("GET", `/api/code/projects${burrowProject ? `?burrow_project=${burrowProject}` : ""}`),
   codeStart: (text: string, web: boolean, burrow_project?: string) => req<{ project: CodeProject; task: string }>("POST", "/api/code/start", { text, web, burrow_project }),
-  codeFromChat: (conversation_id: string, message_id?: string, build = false) => req<{ project: CodeProject; task: string }>("POST", "/api/code/from-chat", { conversation_id, message_id, build }),
+  codeFromChat: (conversation_id: string, message_id?: string, build = false, test = false) => req<{ project: CodeProject; task: string }>("POST", "/api/code/from-chat", { conversation_id, message_id, build, test }),
   codeBuild: (tid: string) => req<unknown>("POST", `/api/code/tasks/${tid}/build`),
   codeResume: (tid: string) => req<{ ok: boolean; step: number }>("POST", `/api/code/tasks/${tid}/resume`),
   codeNewProject: (name: string, starter: string) => req<{ project: CodeProject; task: string | null }>("POST", "/api/code/projects", { name, starter }),

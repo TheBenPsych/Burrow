@@ -38,6 +38,7 @@ import { ModelMenu, describe } from "../components/ModelMenu";
 import { PlusMenu, Tri, triOf, withMode } from "../components/Plus";
 import { ErrorNote } from "../components/CopyForClaude";
 import { FolderSources } from "../components/FolderSources";
+import { ActionCards, ArtCard, BuildCard, BuildRef, ReplyStats } from "../components/BuildCard";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
 type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
@@ -48,6 +49,9 @@ export const pendingFirst = new Map<string, string>();
 /** v0.23.0: chats started from home with Research on. */
 export const pendingResearch = new Set<string>();
 export const pendingBrowser = new Set<string>();
+/** v0.51.2: files added on the home screen, sent with the first message of the new chat. */
+export const pendingFiles = new Map<string, File[]>();
+const ATTACH_ACCEPT = "image/*,.pdf,.docx,.xlsx,.pptx,.odt,.epub,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml,.log,.srt,.rtf,.py,.js,.ts,.java,.c,.cpp,.cs,.go,.rs,.lua,.sql,.css";
 /** The Artifacts page asks the chat to open one artifact: { cid, id } in sessionStorage. */
 export const OPEN_ART_KEY = "burrow.openArtifact";
 /** v0.22.0: opened from search: scroll to the message that matched and light it up for a moment. */
@@ -72,8 +76,18 @@ const RESEARCH_ROW = (on: boolean, onClick: () => void) => ({ key: "research", i
 function hasCode(text: string): boolean {
   let lines = 0;
   for (const m of (text || "").matchAll(/```[^\n]*\n([\s\S]*?)```/g)) lines += m[1].split("\n").length - 1;
+  // v0.52.0: code written inside a code artifact counts too (not pages: those run in the preview)
+  for (const m of (text || "").matchAll(/<artifact\b[^>]*type=["']?code[^>]*>([\s\S]*?)<\/artifact>/gi)) lines += m[1].split("\n").length - 1;
   return lines >= 6;
 }
+
+/** v0.52.0: a Minecraft mod (a test in the game makes sense). */
+function isMod(text: string): boolean {
+  return /fabric\.mod\.json|neoforge\.mods\.toml|mods\.toml|net\.fabricmc|net\.neoforged|net\.minecraft/.test(text || "");
+}
+
+/** v0.52.0: "build and check", "compile it", "build and test it" typed as a message: press the button instead. */
+const BUILD_ASK = /^\s*(?:(?:please|can you|could you|now)\s+)*(?:build|compile)(?:\s+(?:it|this|the mod|that))?(?:\s+(?:and|then|&)\s+(check|test|run)(?:\s+(?:it|this|in minecraft|in game|in the game))*)?\s*(?:please)?[.!?]*\s*$/i;
 
 function greeting() {
   const h = new Date().getHours();
@@ -122,6 +136,8 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [styleId, setStyleId] = useState<string | null>(null);  // null = the default style
   const [stylesOpen, setStylesOpen] = useState(false);
   const [promptsOpen, setPromptsOpen] = useState(false);
+  const [homeFiles, setHomeFiles] = useState<File[]>([]);
+  const homePick = useRef<HTMLInputElement>(null);
   const styles = useStyles();
   const [name, setName] = useState("");
   const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
@@ -135,7 +151,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const ideaNow = IDEAS.find((i) => i.key === idea);
 
   const start = async () => {
-    const t = text.trim();
+    const t = text.trim() || (homeFiles.length ? "Have a look at this." : "");
     if (!t) return;
     if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     try {
@@ -152,6 +168,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
       }
       if (JSON.stringify(settings) !== JSON.stringify(c.settings)) c = { ...c, ...(await api.patchConversation(c.id, { settings })) };
       pendingFirst.set(c.id, t);
+      if (homeFiles.length) { pendingFiles.set(c.id, homeFiles); setHomeFiles([]); }
       if (researchOn) pendingResearch.add(c.id);
       if (browserOn) pendingBrowser.add(c.id);
       if (!incog) onConvsChanged();
@@ -173,10 +190,23 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
             ? <div className="home-hello incog-hello"><IconGhost className="ico" />You're incognito
               <small>This chat won't be saved, won't show up in search, and uses no memories. It's deleted when you leave it.</small></div>
             : <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting()}{name ? `, ${name}` : ""}</div>}
+          <input ref={homePick} type="file" multiple hidden accept={ATTACH_ACCEPT}
+            onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) setHomeFiles((x) => [...x, ...f].slice(0, 10)); }} />
           <Composer big value={text} onChange={setText} onSend={start} autoFocus
+            onFiles={(f) => setHomeFiles((x) => [...x, ...f].slice(0, 10))} canSend={homeFiles.length > 0}
+            above={homeFiles.length > 0 && (
+              <div className="att-row">
+                {homeFiles.map((f, i) => (
+                  <span key={i} className="att-chip" title={f.name}><IconFile className="ico" /><span className="att-name">{f.name}</span>
+                    <button className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => setHomeFiles((x) => x.filter((_, j) => j !== i))}><IconX className="ico" /></button>
+                  </span>
+                ))}
+              </div>
+            )}
             right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
             left={<>
-              <PlusMenu actions={[PROMPTS_ROW(() => setPromptsOpen(true))]}
+              <PlusMenu add={{ onClick: () => homePick.current?.click(), hint: "Add files or pictures for the AI to look at" }}
+                actions={[PROMPTS_ROW(() => setPromptsOpen(true))]}
                 modes={[
                   { key: "think", icon: <IconBulb />, label: "Think first", value: thinkMode, onChange: setThinkMode,
                     hint: "Plans before writing. Auto: only for harder questions.", chip: { on: "Think", off: "No thinking" } },
@@ -480,7 +510,23 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   useEffect(() => {
     if (!conv || conv.id !== convId) return;
     const first = pendingFirst.get(conv.id);
-    if (first) { pendingFirst.delete(conv.id); run({ content: first, research: pendingResearch.delete(conv.id) || undefined, browser: pendingBrowser.delete(conv.id) || undefined }, undefined, conv); }
+    if (!first) return;
+    pendingFirst.delete(conv.id);
+    const files = pendingFiles.get(conv.id) || [];
+    pendingFiles.delete(conv.id);
+    const research = pendingResearch.delete(conv.id) || undefined, browserNow = pendingBrowser.delete(conv.id) || undefined;
+    (async () => {  // v0.51.2: files added on the home screen go with the first message
+      const ids: string[] = [];
+      for (const f of files) {
+        try {
+          const data = await new Promise<string>((ok, bad) => {
+            const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("Couldn't read that file")); r.readAsDataURL(f);
+          });
+          ids.push((await api.attach(conv.id, f.name, data, f.type)).id);
+        } catch (e) { setError((e as Error).message); }
+      }
+      run({ content: first, research, browser: browserNow, attachments: ids.length ? ids : undefined }, undefined, conv);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv?.id, convId]);
 
@@ -503,6 +549,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 
   const send = () => {
     const t = text.trim();
+    const lastA = [...(conv?.messages || [])].reverse().find((m) => m.role === "assistant");
+    if (lastA && BUILD_ASK.test(t) && hasCode(lastA.content) && !streaming) {  // v0.52.0: do it, don't rewrite the code
+      const m = BUILD_ASK.exec(t);
+      setText("");
+      buildInCode(lastA, true, !!m?.[1] && /test|run/i.test(m[1]) && isMod(lastA.content) && canTest);
+      return;
+    }
     const ready_atts = atts.filter((a) => !a.uploading);
     if ((!t && !ready_atts.length) || streaming || !conv || conv.busy) return;
     if (atts.some((a) => a.uploading)) { setError("Wait a moment: a file is still being added."); return; }
@@ -617,11 +670,22 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setConv({ ...conv, pinned: c.pinned }); onConvsChanged();
   };
 
-  const buildInCode = async (m: Message, build = false) => {
+  const [building, setBuilding] = useState(false);
+  const buildInCode = async (m: Message, build = false, test = false) => {
     if (!conv) return;
-    try { const r = await api.codeFromChat(conv.id, m.id, build); go("code", r.project.id); }
+    setBuilding(true);
+    try {
+      const r = await api.codeFromChat(conv.id, m.id, build, test);
+      if (!build) { go("code", r.project.id); return; }
+      // v0.52.0: the build stays in the chat: its card shows up under the reply
+      const builds = { ...((conv.settings.builds as Record<string, BuildRef>) || {}), [m.id]: { task: r.task, project: r.project.id, test } };
+      setConv((c) => c && { ...c, settings: { ...c.settings, builds } });
+    }
     catch (e) { setError((e as Error).message); }
+    finally { setBuilding(false); }
   };
+  const [canTest, setCanTest] = useState(false);
+  useEffect(() => { api.codeSettings().then((s) => setCanTest(!!s.test_in_game)).catch(() => {}); }, []);
 
 
   const picturesOn = !!pics?.on && !!pics.model;
@@ -842,12 +906,20 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   picHandlers: { ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) },
                   onDraw: m.role === "assistant" && !streaming ? () => drawThis(m) : undefined,
                   onCode: m.role === "assistant" && !streaming ? () => buildInCode(m) : undefined,
-                  onBuild: m.role === "assistant" && !streaming && hasCode(m.content) ? () => buildInCode(m, true) : undefined,
+                  onBuild: m.role === "assistant" && !streaming && hasCode(m.content) && i !== msgs.length - 1
+                    && !(conv.settings.builds as Record<string, BuildRef> | undefined)?.[m.id] ? () => buildInCode(m, true) : undefined,
                   folderPid: m.role === "assistant" && conv.project_id ? conv.project_id : undefined };
               rowProps.current.set(m.id, rp);
               return (
               <div key={m.id} style={{ display: "contents" }}>
                 <MessageRow store={rowProps} epoch={verEpoch} {...rp} />
+                {m.role === "assistant" && (conv.settings.art as Record<string, string> | undefined)?.[m.id] &&
+                  <ArtCard aid={(conv.settings.art as Record<string, string>)[m.id]} onOpen={() => go("gameart")} />}
+                {m.role === "assistant" && (conv.settings.builds as Record<string, BuildRef> | undefined)?.[m.id]
+                  ? <BuildCard build={(conv.settings.builds as Record<string, BuildRef>)[m.id]} onOpen={(pid) => go("code", pid)} />
+                  : m.role === "assistant" && i === msgs.length - 1 && !streaming && hasCode(m.content) &&
+                    <ActionCards minecraft={isMod(m.content)} canTest={canTest} busy={building}
+                      onBuild={(test) => buildInCode(m, true, test)} onTalk={() => buildInCode(m)} />}
                 {conv.summary_upto === m.id && conv.summary && (
                   <div className="fold-line" title="The AI now reads a summary of everything above instead of the full text">
                     <span>Everything above is summarized for the AI</span></div>
@@ -954,7 +1026,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             </div>
           )}
           <input ref={attPick} type="file" multiple hidden
-            accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.epub,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.yaml,.yml,.log,.srt,.rtf,.py,.js,.ts,.java,.c,.cpp,.cs,.go,.rs,.lua,.sql,.css"
+            accept={ATTACH_ACCEPT}
             onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) addFiles(f); }} />
           <Composer value={text} onChange={setText} onSend={send} onStop={stopReply} streaming={streaming || orphan}
             onFiles={addFiles} canSend={atts.length > 0 && !atts.some((a) => a.uploading)}
@@ -978,9 +1050,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
             left={<>
               <PlusMenu
-                actions={[{ key: "attach", icon: <IconClip />, label: "Add files or pictures",
-                  hint: sys?.llm.can_see ? "PDF, Word, Excel, text or pictures. You can also paste or drop them." : "PDF, Word, Excel or text. Pictures need a model that can see.",
-                  onClick: () => attPick.current?.click() }, PROMPTS_ROW(() => setPromptsOpen(true))]}
+                add={{ onClick: () => attPick.current?.click(),
+                  hint: sys?.llm.can_see ? "Add files or pictures: PDF, Word, Excel, text or pictures. You can also paste or drop them." : "Add files: PDF, Word, Excel or text. Pictures need a model that can see." }}
+                actions={[PROMPTS_ROW(() => setPromptsOpen(true))]}
                 modes={[
                   { key: "think", icon: <IconBulb />, label: "Think first", value: triOf(conv.settings.think),
                     hint: "Plans before writing. Auto: only for harder questions.", chip: { on: "Think", off: "No thinking" },
@@ -1109,6 +1181,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
               versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId}
               pictures={pictures} picHandlers={picHandlers} convId={m.conversation_id} messageId={m.id} />
+            {extra === undefined && <ReplyStats stats={m.stats} />}
             {folderPid && extra === undefined && <FolderSources pid={folderPid} text={m.content} />}
             {m.truncated && onContinue ? (
               <div className="row" style={{ marginTop: 10 }}>
