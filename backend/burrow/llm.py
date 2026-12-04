@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import re
 import time
@@ -17,7 +18,7 @@ from typing import Any
 
 import httpx
 
-from . import config, db, fit, gguf, gpu, hold, host
+from . import config, db, fit, gguf, gpu, hold, host, warm
 
 
 _help_cache: dict[str, str] = {}
@@ -71,10 +72,53 @@ def model_info(model: dict[str, Any]) -> dict[str, Any]:
     if model["id"] not in _meta_cache:
         path = config.LLM_DIR / model["files"][0]
         try:
-            _meta_cache[model["id"]] = gguf.summarize(gguf.read_metadata(path))
+            info = gguf.summarize(gguf.read_metadata(path))
+            # v0.48.0: Qwen4's n-gram table stays on the disk (read a few rows at a time), never on the graphics card
+            info["lazy_bytes"] = gguf.lazy_bytes([config.LLM_DIR / f for f in model["files"] if f.lower().endswith(".gguf")])
+            _meta_cache[model["id"]] = info
         except (OSError, gguf.GGUFError):
             _meta_cache[model["id"]] = {"kv_bytes_per_token": 0, "context_length": 0, "layers": 0}
     return _meta_cache[model["id"]]
+
+
+def card_bytes(model: dict[str, Any]) -> int:
+    """What the model puts on the graphics card: its files minus the tables that stay on the disk."""
+    return max(int(model["size_bytes"]) - int(model_info(model).get("lazy_bytes") or 0), 0)
+
+
+# Share of a mixture-of-experts model's weights that are experts (the part that can sit in normal RAM).
+MOE_EXPERT_SHARE = 0.85
+# Normal RAM to leave for Windows and the rest of Burrow when experts move into RAM.
+MOE_RAM_FLOOR_MB = 6 * 1024
+
+
+def ram_for_layers(weights_mb: float, layers: int, gpu_layers: int) -> int:
+    """Normal RAM the layers left off the graphics card take."""
+    if not layers:
+        return int(weights_mb)
+    return int(weights_mb * max(layers - gpu_layers, 0) / layers)
+
+
+def moe_spill(info: dict[str, Any], weights: int, ctx: int, kv: int | None, budget_mb: int,
+              ram_free_mb: int) -> dict[str, Any] | None:
+    """For mixture-of-experts models (Qwen4, Qwen3.5-35B-A3B...): keep the experts of the first N layers in normal RAM
+    instead of shrinking the chat memory. Only a few experts work per word, so it stays quick. None = can't help."""
+    layers = int(info.get("layers") or 0)
+    if not info.get("experts") or not layers or budget_mb <= 0:
+        return None
+    need = fit.estimate_mb(weights, ctx, kv, "q8_0")
+    over = need - int(budget_mb * 0.9)
+    if over <= 0:
+        return None
+    per_layer_mb = weights * MOE_EXPERT_SHARE / layers / fit.MB
+    n = min(math.ceil(over / per_layer_mb) + 1, layers)
+    ram_mb = int(n * per_layer_mb)
+    if ram_mb > ram_free_mb - MOE_RAM_FLOOR_MB:
+        return None
+    gpu_need = int(need - n * per_layer_mb)
+    if gpu_need > budget_mb:
+        return None
+    return {"n_cpu_moe": n, "ctx": ctx, "kv_cache": "q8_0", "need_mb": gpu_need, "ram_mb": ram_mb}
 
 
 # "Faster replies" (speculative decoding): the model guesses a few words ahead and checks them all in one go, so the
@@ -190,7 +234,8 @@ class LlamaManager:
     def plan(self, model: dict[str, Any], ctx: int) -> dict[str, Any]:
         info = model_info(model)
         kv = info.get("kv_bytes_per_token") or None
-        need = fit.estimate_mb(model["size_bytes"], ctx, kv)
+        weights = card_bytes(model)
+        need = fit.estimate_mb(weights, ctx, kv)
         g = gpu.status()
         ours = self.est_mb if self.state in ("loading", "ready") else 0
         budget = fit.live_budget_mb(g, ours)
@@ -198,18 +243,26 @@ class LlamaManager:
         plan: dict[str, Any] = {
             "need_mb": need, "budget_mb": budget, "level": level, "message": fit.describe(level),
             "max_context": info.get("context_length") or 0, "suggested_ctx": None, "partial_layers": None,
-            "auto": fit.auto_fit(model["size_bytes"], ctx, kv, budget) if level == "too_big" else None,
+            "auto": fit.auto_fit(weights, ctx, kv, budget) if level == "too_big" else None,
+            "moe": None,
         }
+        if level == "too_big" and info.get("experts") and "--n-cpu-moe" in _engine_help():
+            plan["moe"] = moe_spill(info, weights, ctx, kv, budget, warm.ram().get("available_mb", 0))
         if level == "too_big" and budget > 0:
             for c in (16384, 8192, 4096, 2048):
-                if c < ctx and fit.estimate_mb(model["size_bytes"], c, kv) <= budget:
+                if c < ctx and fit.estimate_mb(weights, c, kv) <= budget:
                     plan["suggested_ctx"] = c
                     break
             layers = info.get("layers") or 0
-            weights_mb = model["size_bytes"] / fit.MB
+            weights_mb = weights / fit.MB
             room = budget - (need - weights_mb)
             if layers and room > 0:
                 plan["partial_layers"] = max(int(layers * room / weights_mb) - 1, 0)
+                # v0.48.0: only offer "Load partly on CPU" when the rest really fits in normal RAM (never freeze the PC)
+                plan["ram_needed_mb"] = ram_for_layers(weights_mb, layers, plan["partial_layers"])
+                if plan["ram_needed_mb"] > warm.ram().get("available_mb", 0) - MOE_RAM_FLOOR_MB:
+                    plan["partial_layers"] = None
+                    plan["ram_short"] = True
         return plan
 
     # ---------- load / unload ----------
@@ -234,13 +287,31 @@ class LlamaManager:
 
         async with self._lock:
             plan = await asyncio.to_thread(self.plan, model, ctx)  # nvidia-smi can be slow: don't freeze the app
-            asked_ctx, kv_cache, note = ctx, "f16", ""
+            asked_ctx, kv_cache, note, cpu_moe = ctx, "f16", "", 0
+            auto_same_ctx = bool(plan["auto"] and plan["auto"]["ctx"] == ctx)
+            if (gpu_layers is None and plan["level"] == "too_big" and not force and shrink and plan.get("moe")
+                    and not auto_same_ctx):
+                # v0.48.0: a mixture-of-experts model keeps some experts in RAM instead of losing chat memory
+                cpu_moe, kv_cache = plan["moe"]["n_cpu_moe"], plan["moe"]["kv_cache"]
+                plan = {**plan, "need_mb": plan["moe"]["need_mb"], "level": "tight"}
+                note = (f"Fitted to your graphics card: {plan['moe']['ram_mb'] / 1024:.1f} GB of the model's experts "
+                        "sit in normal RAM (a little slower), and the chat memory is stored at 8-bit.")
             if gpu_layers is None and plan["level"] == "too_big" and not force and shrink and plan["auto"]:
                 ctx, kv_cache = plan["auto"]["ctx"], plan["auto"]["kv_cache"]
                 plan = {**plan, "need_mb": plan["auto"]["need_mb"], "level": "tight"}
                 note = "Fitted to your graphics card: " + (
                     "the chat memory is stored at 8-bit (no noticeable change)" if ctx == asked_ctx else
                     f"chat memory is {ctx // 1024}K instead of {asked_ctx // 1024}K, stored at 8-bit") + "."
+            if gpu_layers is not None and not force:  # part of the model in normal RAM: only if RAM has room
+                info = model_info(model)
+                ram_need = ram_for_layers(card_bytes(model) / fit.MB, int(info.get("layers") or 0), gpu_layers)
+                free = warm.ram().get("available_mb", 0)
+                if free and ram_need > free - MOE_RAM_FLOOR_MB:
+                    raise LoadError(
+                        f"Putting part of {model['name']} in normal RAM needs about {ram_need / 1024:.1f} GB, but only "
+                        f"{max(free - MOE_RAM_FLOOR_MB, 0) / 1024:.1f} GB can be spared without slowing Windows to a "
+                        "crawl. Burrow stopped to protect your PC. Close other programs or pick a smaller size.",
+                        code="ram_short", details=plan)
             if gpu_layers is None and plan["level"] == "too_big" and not force:
                 raise LoadError(
                     f"{model['name']} needs about {plan['need_mb'] / 1024:.1f} GB of VRAM at this context size, "
@@ -248,6 +319,9 @@ class LlamaManager:
                     code="too_big", details=plan,
                 )
             await self._stop()
+            if host.DESKTOP:  # a newer chat engine is waiting: put it in place while nothing runs
+                from . import desktop
+                await asyncio.to_thread(desktop.swap_in_new_engine)
             self.state, self.error = "loading", ""
             self.model_id, self.model_name, self.ctx = model_id, model["name"], ctx
             self.kv_cache, self.fit_note = kv_cache, note
@@ -261,10 +335,20 @@ class LlamaManager:
                 "--parallel", "1", "--jinja", "--no-webui",
                 "--cache-ram", "2048",  # cap the prompt cache in system RAM so Windows stays snappy
             ]
-            if host.WINDOWS:
+            lazy = int(model_info(model).get("lazy_bytes") or 0)
+            if lazy:
+                # v0.48.0 Qwen4: the n-gram table stays on the disk and is read a few rows at a time. That needs the
+                # file mapped, so the read-it-all-in switch below is skipped for these models.
+                help_text = await asyncio.to_thread(_engine_help)
+                args += ["-ot", "per_layer_token_embd=CPU"]
+                if "--lazy-mode" in help_text:
+                    args += ["--lazy-mode", "on"]
+            elif host.WINDOWS:
                 # Windows counts a mapped model file as used RAM for as long as the engine runs (Linux doesn't), so the
                 # 19 GB model on the graphics card left ~2 GB free. Read it in once instead: RAM is freed after loading.
                 args += await asyncio.to_thread(no_mmap_args)
+            if cpu_moe:
+                args += ["--n-cpu-moe", str(cpu_moe)]
             if kv_cache != "f16":  # a quantized V cache needs flash attention
                 args += ["-ctk", kv_cache, "-ctv", kv_cache, "-fa", "on"]
             # Pictures and the speed-up don't mix in every engine build, so a model that reads pictures runs without it.
@@ -307,6 +391,10 @@ class LlamaManager:
             await self.unload()
             self.state = "error"
             self.error = "The model failed to load.\n" + tail
+            if "unknown model architecture" in tail.lower():
+                self.error = ("This model is newer than Burrow's chat engine. Close Burrow and open it again: it updates "
+                              "the chat engine by itself when it starts (it needs the internet for about a minute).\n"
+                              + tail)
             raise LoadError(self.error)
         self.state = "ready"
         # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
@@ -351,7 +439,7 @@ class LlamaManager:
             if self.state != "ready":
                 raise LoadError("No chat model is loaded. Pick one from the menu at the top.", code="not_loaded")
             body: dict[str, Any] = {"messages": messages, "stream": True}
-            for key in ("temperature", "top_p", "max_tokens", "min_p", "repeat_penalty", "top_k"):
+            for key in ("temperature", "top_p", "max_tokens", "min_p", "repeat_penalty", "top_k", "presence_penalty"):
                 if params.get(key) is not None:
                     body[key] = params[key]
             if params.get("think") is False:  # "Think first" off: ask the chat template to skip the thinking step
@@ -411,7 +499,7 @@ class LlamaManager:
             if self.state != "ready":
                 raise LoadError("No chat model is loaded.", code="not_loaded")
             body: dict[str, Any] = {"messages": messages, "stream": True}
-            for key in ("temperature", "top_p", "max_tokens", "min_p", "top_k", "repeat_penalty"):
+            for key in ("temperature", "top_p", "max_tokens", "min_p", "top_k", "repeat_penalty", "presence_penalty"):
                 if params.get(key) is not None:
                     body[key] = params[key]
             if params.get("think") is False:

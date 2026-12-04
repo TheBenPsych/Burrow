@@ -147,6 +147,24 @@ over the still (video autoplay loop muted). `comic.gaps` = assistant replies of 
 `/api/comic/plan` writes every missing panel with `pictures.ai_prompt` first (the chat model only), then starts all
 the drawings (one swap), as "Draw this" pictures (idx >= 100), which `panels_for` now places after the reply's text.
 
+## Qwen4 support (v0.48.0)
+Ben said yes to full support on 2026-12-04.
+
+| Part | Status |
+| --- | --- |
+| Newer chat engine (b12973), swapped in by itself on desktop installs | Done (v0.48.0) |
+| Fit checks skip Qwen4's on-disk word table; experts borrow RAM when tight | Done (v0.48.0) |
+| Qwen4 as the 24 GB All-rounder and Coding pick, with its picture reader | Done (v0.48.0) |
+| Qwen3.5 2B as the recommended helper | Done (v0.48.0) |
+| Uncensored Qwen4 for story setups (waits for a community release) | Next |
+| Think levels (low / high / extra high) in the Think switch | Idea |
+
+v0.48.0 notes: `gguf.tensor_sizes`/`lazy_bytes` read tensor sizes from the header; `llm.card_bytes` = files minus
+`per_layer_token_embd*`; those models load with `-ot per_layer_token_embd=CPU --lazy-mode on` and keep mmap on Windows.
+`llm.moe_spill` picks `--n-cpu-moe N` (6 GB RAM floor) before shrinking context. `fit.lazy_guess` estimates the table
+before download (Unsloth part 2 = table). `desktop.update_chat_engine` downloads to `engines/llama.new` (marker
+`burrow-engine.txt`), `swap_in_new_engine` swaps it in at start-up or before a load. Untested on a real GPU.
+
 ## Twelve Claude-like abilities (from v0.42.0)
 Ben picked these on 2026-12-04 (he said no to scheduled tasks and to a quick-ask hotkey):
 

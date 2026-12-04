@@ -104,7 +104,8 @@ export function ModelMenu({ sys, refresh, onGoModels }: { sys: SystemInfo | null
               Use {problem.plan.suggested_ctx / 1024}k memory instead</button>}
             {problem.plan?.partial_layers != null && problem.plan.partial_layers > 0 && (
               <button className="btn small" onClick={() => load(problem.id, ctx, problem.plan!.partial_layers)}
-                title={`Puts part of the model in normal RAM. Needs about ${fmtGB(problem.plan.need_mb)} total.`}>Load partly on CPU (slower)</button>)}
+                title={`Borrows normal RAM for the part that doesn't fit (about ${fmtGB(problem.plan.ram_needed_mb || 0)}). Works, but replies are much slower.`}>Load partly on CPU (slower)</button>)}
+            {problem.plan?.ram_short && <div className="muted" style={{ width: "100%" }}>Borrowing normal RAM isn't offered: your PC doesn't have enough free RAM right now, and it could freeze.</div>}
             <button className="btn small ghost" onClick={() => setProblem(null)}>Dismiss</button>
           </div>
         </div>

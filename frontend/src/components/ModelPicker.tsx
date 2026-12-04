@@ -78,10 +78,11 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
               )}
               {problem.plan.partial_layers != null && problem.plan.partial_layers > 0 && (
                 <button className="btn small" onClick={() => load(ctx, problem.plan!.partial_layers)}
-                  title={`Puts part of the model in normal RAM. Needs about ${fmtGB(problem.plan.need_mb)} total.`}>
+                  title={`Borrows normal RAM for the part that doesn't fit (about ${fmtGB(problem.plan.ram_needed_mb || 0)}). Works, but replies are much slower.`}>
                   Load partly on CPU (slower)
                 </button>
               )}
+              {problem.plan.ram_short && <div className="muted" style={{ width: "100%" }}>Borrowing normal RAM isn't offered: your PC doesn't have enough free RAM right now, and it could freeze.</div>}
               <button className="btn small ghost" onClick={() => setProblem(null)}>Dismiss</button>
             </div>
           )}

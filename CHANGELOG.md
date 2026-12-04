@@ -25,6 +25,34 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Bug fixes
 - None in this version.
 
+## [0.48.0] – 2026-12-04 · Qwen4 support
+
+Burrow updates its chat engine by itself the first time it opens after this update (about a minute, needs the
+internet). This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Qwen4 35B-A3B** is now the recommended model for **All-rounder** and **Coding & tech help** on 24 GB cards. It
+  is about as smart as much bigger models, writes several times faster than a 27B model (only a few of its parts work
+  on each word), reads pictures, and is strong at coding. Uncensored story setups keep their current model until an
+  uncensored Qwen4 exists.
+- Recommended chat models that can read pictures now download their picture reader with them.
+- **Borrowing RAM for "experts" models**: when a mixture-of-experts model (like Qwen4) doesn't quite fit, Burrow keeps
+  some of its experts in normal RAM by itself instead of cutting the chat memory, and says so.
+
+### Changes
+- New chat engine (llama.cpp build b12973). Desktop installs swap it in by themselves while nothing is running; if the
+  download fails, the old engine keeps working and Burrow tries again next time.
+- Qwen4's large word table stays on your drive and is read a little at a time, so it never takes room on the
+  graphics card. The fit checks, model list and download sizes count only what really goes on the card.
+- Qwen4 uses its makers' recommended settings (including a light "don't repeat yourself" setting when thinking is off).
+- The recommended small helper model is now **Qwen3.5 2B** (was Qwen3 1.7B): a bit smarter, same speed on the
+  processor. A helper you already picked stays as it is.
+
+### Bug fixes
+- **Load partly on CPU** is only offered when your PC has enough free RAM for the borrowed part, and loading that
+  way stops with a clear message instead of risking a frozen PC when RAM is short.
+- A model that's newer than the chat engine now says how to get the newer engine, instead of a cryptic error.
+
 ## [0.47.0] – 2026-12-04 · Stories and pictures on autopilot
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
