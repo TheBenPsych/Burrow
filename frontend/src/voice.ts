@@ -50,6 +50,7 @@ export async function voiceStatus(fresh = false): Promise<VoiceStatus | null> {
 export function chunks(text: string, max = 400): string[] {
   const clean = text.replace(/```[\s\S]*?```/g, " ").replace(/<artifact\b[\s\S]*?(<\/artifact\s*>|$)/gi, " ")
     .replace(/<picture\b[\s\S]*?(<\/picture\s*>|$)/gi, " ")
+    .replace(/<sound\b[\s\S]*?(<\/sound\s*>|$)/gi, " ")
     .replace(/<file\b[\s\S]*?(<\/file\s*>|$)/gi, " ");
   const out: string[] = [];
   for (const para of clean.split(/\n\s*\n/)) {

@@ -350,8 +350,11 @@ def parse(text: str) -> list[dict[str, str]]:
     return out
 
 
+_SOUND_RE = re.compile(r"<sound\b[^>]*>[\s\S]*?</sound\s*>", re.I)  # v0.39.1: sound effects in replies
+
+
 def strip_tags(text: str) -> str:
-    return TAG_RE.sub("", text or "").strip()
+    return _SOUND_RE.sub("", TAG_RE.sub("", text or "")).strip()
 
 
 def chat_looks(conv: dict[str, Any] | None) -> dict[str, str]:
