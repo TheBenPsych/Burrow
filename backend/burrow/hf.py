@@ -112,11 +112,14 @@ def group_gguf_files(tree: list[dict[str, Any]]) -> list[dict[str, Any]]:
         low = path.lower()
         if not low.endswith(".gguf") or any(h in low for h in HELPER_HINTS):
             continue
+        if low.startswith("engram/") or "/engram/" in low:
+            continue  # spare n-gram tables in other sizes (Qwen4), not models
         size = (item.get("lfs") or {}).get("size") or item.get("size") or 0
         oid = (item.get("lfs") or {}).get("oid") or item.get("oid") or ""
         m = SPLIT_RE.match(path)
         key = m.group("base") if m else path[:-5]
-        g = groups.setdefault(key, {"key": key, "files": [], "size_bytes": 0, "oids": {}})
+        g = groups.setdefault(key, {"key": key, "files": [], "size_bytes": 0, "oids": {}, "_sizes": {}})
+        g["_sizes"][path] = size
         g["files"].append(path)
         g["size_bytes"] += size
         g["oids"][path] = oid
@@ -125,6 +128,9 @@ def group_gguf_files(tree: list[dict[str, Any]]) -> list[dict[str, Any]]:
         g["files"].sort()
         g["quant"] = quant_label(g["key"])
         g["parts"] = len(g["files"])
+        sizes = g.pop("_sizes")
+        # v0.48.0: the part that stays on the disk (Qwen4's n-gram table) never goes on the graphics card
+        g["lazy_bytes"] = fit.lazy_guess(g["key"], g["quant"], [sizes[f] for f in g["files"]])
         if g["quant"] == "GGUF" and g["size_bytes"] < MIN_MODEL_BYTES:
             continue  # a tiny helper file (projector, draft model, etc.), not a chat model
         out.append(g)
@@ -165,7 +171,7 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     budget = fit.total_budget_mb(g)
     best = best_shared = None
     for grp in groups:  # sorted small -> large
-        need = fit.estimate_mb(grp["size_bytes"], ctx)
+        need = fit.estimate_mb(grp["size_bytes"] - grp.get("lazy_bytes", 0), ctx)
         grp["need_mb"] = need
         grp["fit"] = fit.classify(need, budget)
         grp["fit_text"] = fit.describe(grp["fit"])

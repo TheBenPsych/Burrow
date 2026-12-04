@@ -2128,12 +2128,16 @@ def scan_local_models() -> int:
 
 def _model_out(m: dict[str, Any], ctx: int) -> dict[str, Any]:
     info = llm.model_info(m)
-    need = fit.estimate_mb(m["size_bytes"], ctx, info.get("kv_bytes_per_token") or None)
+    weights = llm.card_bytes(m)  # v0.48.0: tables that stay on the disk (Qwen4) don't count
+    need = fit.estimate_mb(weights, ctx, info.get("kv_bytes_per_token") or None)
     budget = fit.total_budget_mb(gpu.status())
     level = fit.classify(need, budget)
     text = fit.describe(level)
-    if level == "too_big" and fit.auto_fit(m["size_bytes"], ctx, info.get("kv_bytes_per_token") or None, budget):
+    if level == "too_big" and fit.auto_fit(weights, ctx, info.get("kv_bytes_per_token") or None, budget):
         level, text = "tight", "Fits: Burrow will shrink its memory a little when it loads"
+    elif level == "too_big" and llm.moe_spill(info, weights, ctx, info.get("kv_bytes_per_token") or None, budget,
+                                              warm.ram().get("available_mb", 0)):
+        level, text = "tight", "Fits: some of its experts will sit in normal RAM (a little slower)"
     st = llm.manager.status()
     return {
         **m, "info": info, "need_mb": need, "fit": level, "fit_text": text,

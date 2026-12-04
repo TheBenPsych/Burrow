@@ -186,8 +186,8 @@ def test_chat_setup_brings_its_small_helper(client, monkeypatch):
     from burrow import db, recommend
     old = db.get_setting("helper_model", "")
     db.set_setting("helper_model", "")
-    monkeypatch.setattr(db, "list_models", lambda kind=None: [{"id": "unsloth/Qwen3-1.7B-GGUF:Q4_K_M",
-                                                                 "repo": "unsloth/Qwen3-1.7B-GGUF"}])
+    monkeypatch.setattr(db, "list_models", lambda kind=None: [{"id": "unsloth/Qwen3.5-2B-GGUF:Q4_K_M",
+                                                                 "repo": "unsloth/Qwen3.5-2B-GGUF"}])
     try:
         got = asyncio.run(recommend.start_helper())
         assert got and got["state"] == "installed" and db.get_setting("helper_model") == got["model"]

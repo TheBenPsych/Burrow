@@ -1,6 +1,6 @@
 # Burrow app image.
 # Built on top of llama.cpp's official CUDA server image, so the chat engine is ready to go.
-ARG LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda12-b12843
+ARG LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda12-b12973
 
 # ---- 1. build the web UI ----
 FROM node:22-alpine AS ui

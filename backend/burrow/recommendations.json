@@ -1,8 +1,8 @@
 {
  "_about": "Burrow's recommended setups. Burrow downloads this file from GitHub once a day, so it can be improved without an app update. Raise 'revision' with every change. See docs/RECOMMENDATIONS.md.",
  "schema": 1,
- "revision": 2,
- "updated": "2026-12-03",
+ "revision": 3,
+ "updated": "2026-12-04",
  "models": {
   "qwen38-27b-abl": {
    "role": "chat",
@@ -394,6 +394,46 @@
    "vram_gb": 16,
    "link": "https://huggingface.co/Lightricks/LTX-2.3",
    "why": "The fastest good video model, and it makes sound too. About 1 minute per 5-second clip on an RTX 3090."
+  },
+  "qwen4-35b": {
+   "role": "chat",
+   "name": "Qwen4 35B-A3B",
+   "source": "hf",
+   "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+   "quants": [
+    "UD-IQ4_XS",
+    "UD-Q3_K_XL"
+   ],
+   "size_gb": 29.8,
+   "gpu_gb": 19.1,
+   "uncensored": false,
+   "vision": true,
+   "experts": 256,
+   "layers": 40,
+   "why": "Qwen's newest model (December 2026): about as smart as much bigger models, around three times quicker than a 27B because only a few of its parts work on each word, reads pictures, and is great at coding. A 14 GB word table stays on your drive, so the graphics card only holds about 20 GB.",
+   "link": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+   "kv_kb_per_token": 48,
+   "fallbacks": [
+    "qwen4-35b-ggml"
+   ]
+  },
+  "qwen4-35b-ggml": {
+   "role": "chat",
+   "name": "Qwen4 35B-A3B (ggml-org build)",
+   "source": "hf",
+   "repo": "ggml-org/Qwen4-35B-A3B-GGUF",
+   "quants": [
+    "Q4_K_M"
+   ],
+   "size_gb": 33.5,
+   "gpu_gb": 20.4,
+   "uncensored": false,
+   "vision": true,
+   "experts": 256,
+   "layers": 40,
+   "why": "Same model as above, from the llama.cpp team.",
+   "link": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF",
+   "kv_kb_per_token": 48
   }
  },
  "tiers": [
@@ -477,16 +517,16 @@
    "picks": [
     {
      "slot": "chat",
-     "model": "qwen38-27b"
+     "model": "qwen4-35b"
     }
    ],
-   "summary": "One well-rounded model for everyday chat, writing, coding and ideas.",
+   "summary": "Qwen4: one fast, smart model for everyday chat, writing, coding and reading pictures.",
    "tips": [],
    "chat": {
     "temperature": 0.7,
-    "top_p": 0.95,
-    "min_p": 0.05,
-    "ctx": 16384
+    "top_p": 0.8,
+    "min_p": 0.0,
+    "ctx": 32768
    }
   },
   {
@@ -1153,7 +1193,7 @@
    "picks": [
     {
      "slot": "chat",
-     "model": "qwen38-27b"
+     "model": "qwen4-35b"
     }
    ],
    "summary": "The best coding model for your card. Coding models don't need an uncensored version.",
@@ -1162,7 +1202,7 @@
     "temperature": 0.6,
     "top_p": 0.95,
     "min_p": 0.0,
-    "ctx": 16384
+    "ctx": 32768
    }
   },
   {
