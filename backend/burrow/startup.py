@@ -100,6 +100,11 @@ async def auto_load(delay: float = 1.0) -> None:
         if not model:
             _set("none")
             return
+        from . import sharing
+        why = await asyncio.to_thread(sharing.card_guard)
+        if why:  # v0.54.1: never load by itself while another Windows account has Burrow open
+            _set("skipped", model["name"], why)
+            return
         if llm.manager.status()["state"] in ("loading", "ready") or hold.busy() or swapper.lock.locked():
             _set("skipped", model["name"], "Something else is using the graphics card.")
             return

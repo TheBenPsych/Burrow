@@ -205,6 +205,10 @@ class Swapper:
 
     async def make_room_for_image(self, need_mb: int, min_mb: int, label: str) -> dict[str, Any]:
         """Call before every picture. Unloads the chat model if the picture needs its space."""
+        from . import sharing
+        why = await asyncio.to_thread(sharing.card_guard)
+        if why:  # v0.54.1: another Windows account has Burrow open on the same graphics card
+            raise RoomError(why, "other_account")
         from . import voice_plus  # late import: voice_plus uses this module
         if label != voice_plus.LABEL and voice_plus.engine.running():
             await voice_plus.engine.stop()  # the voice with feeling gives its VRAM back first
@@ -308,6 +312,10 @@ class Swapper:
 
     async def load_chat(self, model_id: str, ctx: int, gpu_layers: int | None, force: bool) -> dict[str, Any]:
         """Loading a chat model by hand: if pictures are taking the space, free them first."""
+        from . import sharing
+        why = await asyncio.to_thread(sharing.card_guard)
+        if why and not force:  # v0.54.1: another Windows account has Burrow open on the same graphics card
+            raise llm.LoadError(why, code="other_account")
         async with self.lock:
             self.swapped_out = None
             await self.stop_voice()

@@ -223,3 +223,35 @@ def test_status_reports_sharing(homes):
     from burrow import sharing
     st = sharing.status()
     assert st["on"] is True and st["folder"] == str(homes[1]) and st["can_share"] is False
+
+
+def test_nothing_loads_while_another_account_has_burrow_open(monkeypatch):
+    # v0.54.1: two Burrows on one graphics card made the screens go black
+    from burrow import llm, sharing
+    from burrow.vram import RoomError, swapper
+    monkeypatch.setattr(sharing, "_other_account_processes", lambda: ["Work"])
+    assert "Work" in sharing.card_guard()
+    with pytest.raises(llm.LoadError) as e:
+        asyncio.run(swapper.load_chat("nope", 4096, None, False))
+    assert e.value.code == "other_account"
+    with pytest.raises(RoomError) as e2:
+        asyncio.run(swapper.make_room_for_image(1000, 1000, "picture"))
+    assert e2.value.code == "other_account"
+    monkeypatch.setattr(sharing, "_other_account_processes", lambda: [])
+    assert sharing.card_guard() == ""
+
+
+def test_same_chats_folder_is_used_by_one_account_at_a_time(tmp_path, monkeypatch):
+    from burrow import sharing
+    monkeypatch.setenv("BURROW_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("USERNAME", "Ben")
+    sharing.claim_data()
+    assert sharing.data_in_use_by() == ""  # it's us
+    (tmp_path / "data" / sharing.IN_USE).write_text(json.dumps({"pid": 999999, "user": "Work"}))
+    monkeypatch.setattr(sharing, "_alive", lambda pid: True)
+    assert sharing.data_in_use_by() == "Work"
+    monkeypatch.setattr(sharing, "_alive", lambda pid: False)  # it crashed: the note doesn't count
+    assert sharing.data_in_use_by() == ""
+    sharing.claim_data()
+    sharing.release_data()
+    assert not (tmp_path / "data" / sharing.IN_USE).exists()

@@ -448,6 +448,13 @@ def _main() -> int:
     # v0.54.0: installed for everyone: this account's own engines (and models) move into the shared folder first,
     # before the rest of Burrow decides where things are
     sharing.prepare()
+    busy_with = sharing.data_in_use_by()
+    if busy_with:  # v0.54.1: both accounts picked the same chats folder: one Burrow at a time, or the chats get damaged
+        message(f"Burrow is already open in another Windows account ({busy_with}), using the same chats folder.\n\n"
+                "Close Burrow there first (or sign that account out), then open it here again.")
+        lock.close()
+        return 0
+    sharing.claim_data()
     from burrow import desktop
     problem = desktop.finish_pending_import()  # things brought from Docker go in place before Burrow starts
     if isinstance(problem, str):
@@ -462,6 +469,7 @@ def _main() -> int:
     why = run_window(port, server)
     server.stop()
     sharing.leave()
+    sharing.release_data()
     lock.close()
     if why == "restart":
         exe = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, __file__]

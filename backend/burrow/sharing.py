@@ -308,11 +308,43 @@ def _alive(pid: int) -> bool:
         return True
 
 
+def _other_account_processes() -> list[str]:
+    """v0.54.1: Burrow.exe running in another Windows account, found from the process list (works whether or not
+    Burrow is installed for everyone). Another account's processes hide their owner from us; that's how we tell."""
+    if not host.WINDOWS:
+        return []
+    try:
+        import psutil
+    except ImportError:
+        return []
+    me = os.getpid()
+    try:
+        mine = {me, *(c.pid for c in psutil.Process(me).children(recursive=True))}
+        my_user = psutil.Process(me).username()
+    except psutil.Error:
+        return []
+    out = []
+    for p in psutil.process_iter(["name", "pid"]):
+        try:
+            if (p.info["name"] or "").lower() != "burrow.exe" or p.info["pid"] in mine:
+                continue
+            try:
+                user = p.username()
+            except psutil.AccessDenied:
+                user = "another account"
+            if user != my_user:
+                out.append(user.split("\\")[-1])
+        except psutil.Error:
+            continue
+    return out
+
+
 def others_open() -> list[str]:
     """Other Windows accounts that have Burrow open right now (they share the program and the graphics card)."""
+    found = set(_other_account_processes())
     d = _running_dir()
     if d is None or not d.is_dir():
-        return []
+        return sorted(found)
     out = []
     for f in d.glob("*.json"):
         if f.stem == _me():
@@ -328,7 +360,19 @@ def others_open() -> list[str]:
                 f.unlink()
             except OSError:
                 pass
-    return sorted(out)
+    if out:
+        found.discard("another account")  # the note names them better
+    return sorted(found | set(out))
+
+
+def card_guard() -> str:
+    """v0.54.1: a message when Burrow is open in another Windows account ("" = fine). Two copies of Burrow filling
+    one graphics card made Ben's screens go black: never load anything big while the other one is open."""
+    others = others_open()
+    if not others:
+        return ""
+    return (f"Burrow is also open in another Windows account on this PC ({', '.join(others)}). You share one graphics "
+            "card, so Burrow won't load models here until it is closed there (or that account is signed out).")
 
 
 # ---------- on start ----------
@@ -389,3 +433,44 @@ def status() -> dict[str, Any]:
         pass
     return {"on": shared is not None, "folder": str(shared or ""), "others_open": others_open(),
             "can_share": shared is None and host.WINDOWS and bool(getattr(sys, "frozen", False)), "moved_in": last}
+
+
+# ---------- v0.54.1: one chats folder, one Burrow at a time ----------
+IN_USE = ".open-by.json"
+
+
+def data_dir() -> Path:
+    return Path(host.default_dir("BURROW_DATA_DIR", "data", "/data", "data"))
+
+
+def data_in_use_by() -> str:
+    """Another Windows account has Burrow open on this same chats folder (both accounts picked the same folder):
+    its name, or "". Two copies writing one database at once can damage it."""
+    try:
+        info = json.loads((data_dir() / IN_USE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    pid, user = int(info.get("pid") or 0), str(info.get("user") or "")
+    if pid == os.getpid() or user == os.environ.get("USERNAME", "") or not _alive(pid):
+        return ""
+    return user or "another account"
+
+
+def claim_data() -> None:
+    try:
+        d = data_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        (d / IN_USE).write_text(json.dumps({"pid": os.getpid(), "user": os.environ.get("USERNAME", ""),
+                                            "since": time.time()}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def release_data() -> None:
+    try:
+        f = data_dir() / IN_USE
+        info = json.loads(f.read_text(encoding="utf-8"))
+        if int(info.get("pid") or 0) == os.getpid():
+            f.unlink()
+    except (OSError, ValueError):
+        pass
