@@ -66,6 +66,11 @@ Keeper on the chat model: every `EVERY_MAIN` (6) replies (each run evicts the st
 Audiobooks stream into the MP3 with `soundfile.SoundFile`. Editor and picture jobs take turns (`editor.in_engine`).
 Still open: a helper model is the real fix for the keeper's cost; a second llama-server slot could keep the story
 cached, but needs testing on the GPU first.
+v0.37.1: `context.compose_system(..., late=[])` keeps the instructions the same from message to message; keyed lore,
+the keeper sheet, query-picked memories, named known characters and everything main.py added per message (web,
+skills, recall, files, calc) go in front of the newest user message (`main.with_late_notes`, `LATE_HEAD`), so
+llama-server's prompt cache reuses the chat. Prompt helpers (`image_tools.write_with_small_job_model`): chat model if
+loaded, else helper, else swap back. Chat.tsx `MessageRow` (memo + newest handlers in a ref). SQLite synchronous=NORMAL.
 
 ## Eight more features (from v0.37.0)
 Ben picked all eight on 2026-12-03 ("the more it's like a full Claude chat, the better"):

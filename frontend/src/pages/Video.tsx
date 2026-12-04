@@ -163,6 +163,8 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
   const [upload, setUpload] = useState<string>("");
   const [picking, setPicking] = useState(false);
   const [motion, setMotion] = useState("");
+  const [writing, setWriting] = useState(false);
+  const [beforeMotion, setBeforeMotion] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(5);
   const [then, setThen] = useState<string[]>(["", ""]);
   const [quality, setQuality] = useState<"fast" | "hd">("fast");
@@ -215,6 +217,12 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
       try { const res = await api.uploadStart(String(r.result)); setUpload(res.name); setPic(null); } catch (e: any) { setErr(e.message); }
     };
     r.readAsDataURL(f);
+  };
+
+  const writeMotion = async () => {  // v0.37.1: the small helper model writes it when there is one (no model swap)
+    setWriting(true); setErr("");
+    try { const r = await api.motionHelper(motion); setBeforeMotion(motion); setMotion(r.prompt); }
+    catch (e: any) { setErr(e.message); } finally { setWriting(false); }
   };
 
   const make = async () => {
@@ -316,6 +324,12 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
       <label className="field"><span>What should move? (optional)</span>
         <textarea rows={2} value={motion} onChange={(e) => setMotion(e.target.value)}
           placeholder={`Plain words work best, e.g. "she turns her head and smiles, wind in her hair, the camera slowly moves closer". Empty: ${eng.default_motion}.`} /></label>
+      <div className="row wrap" style={{ gap: 6, marginTop: -6, marginBottom: 12 }}>
+        <button className="btn small" disabled={writing || motion.trim().length < 2} onClick={writeMotion}
+          title="Say what should happen in a few words, then press this: the helper model (or the chat model) writes a motion prompt the video model follows well">
+          {writing ? <><span className="spinner" /> Writing…</> : "Turn into a motion prompt"}</button>
+        {beforeMotion !== null && <button className="btn small ghost" onClick={() => { setMotion(beforeMotion); setBeforeMotion(null); }}>Undo</button>}
+      </div>
 
       {seconds > 5 && [0, 1].slice(0, seconds === 15 ? 2 : 1).map((i) => (
         <label key={i} className="field"><span>Then, seconds {5 * (i + 1)} to {5 * (i + 2)} (optional)</span>

@@ -780,7 +780,7 @@ class VideoJobs:
             if not v or not (VIDEO_DIR / v["file"]).exists():
                 raise VideoError("That clip isn't there any more.", "missing_video")
             start_image = f"burrow_{uuid.uuid4().hex[:16]}{Path(v['file']).suffix}"
-            shutil.copy(VIDEO_DIR / v["file"], config.COMFY_WORK_DIR / "input" / start_image)
+            await asyncio.to_thread(shutil.copy, VIDEO_DIR / v["file"], config.COMFY_WORK_DIR / "input" / start_image)
             src_w, src_h = v["width"], v["height"]
             if not image_id:
                 job["image_id"] = v["image_id"]
@@ -955,7 +955,7 @@ class VideoJobs:
             raise VideoError("The clip file is missing after making it.", "no_output")
         VIDEO_DIR.mkdir(parents=True, exist_ok=True)
         name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}{src.suffix or '.webm'}"
-        shutil.move(str(src), VIDEO_DIR / name)
+        await asyncio.to_thread(shutil.move, str(src), VIDEO_DIR / name)  # a full copy when on another drive
         took = time.time() - (job.get("started_at") or time.time())
         speeds = db.get_setting("video_speed", {}) or {}
         key = _speed_key(engine, quality)

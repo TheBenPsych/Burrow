@@ -182,6 +182,7 @@ async def system() -> dict[str, Any]:
                   "jobs_busy": busy.gpu_jobs()},
         **swapper.status(),
         "chat_autoload": startup.can_auto_load(),  # Send loads your chat model by itself
+        "helper_picked": bool(helper.picked_id()),  # v0.37.1: picture and clip prompts are written by it, no swap
         "job_switch": jobswitch.switch.status(),
         "training": training.trainer.status(),
         "safety_mb": config.VRAM_SAFETY_MB,
@@ -762,6 +763,32 @@ class ChatIn(BaseModel):
 
 def _approx_tokens(text: str) -> int:
     return ctxm.approx_tokens(text)
+
+
+LATE_HEAD = "[Burrow's notes for this reply (the user doesn't see them; don't mention them)]"
+
+
+def with_late_notes(messages: list[dict[str, Any]], notes: str) -> list[dict[str, Any]]:
+    """Put the notes that change from message to message (see context.compose_system) in front of the newest user
+    message. Only the copy sent to the engine changes; the saved chat stays as it is."""
+    block = f"{LATE_HEAD}\n{notes}\n[End of notes]\n\n"
+    out = list(messages)
+    for i in range(len(out) - 1, -1, -1):
+        m = out[i]
+        if m.get("role") != "user":
+            continue
+        c = m.get("content")
+        if isinstance(c, list):  # pictures stay first, the notes go just before the words
+            at = next((k for k, part in enumerate(c) if part.get("type") == "text"), len(c))
+            out[i] = {**m, "content": [*c[:at], {"type": "text", "text": block.rstrip()}, *c[at:]]}
+        else:
+            out[i] = {**m, "content": block + str(c or "")}
+        return out
+    if out and out[0].get("role") == "system":  # no user message to carry them: the instructions get them
+        out[0] = {**out[0], "content": (str(out[0]["content"]) + "\n\n" + notes).strip()}
+    else:
+        out.insert(0, {"role": "system", "content": notes})
+    return out
 
 
 def build_prompt(conv: dict[str, Any], history: list[dict[str, Any]], ctx: int, reserve: int,
@@ -1471,7 +1498,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 status.update(llm.manager.status())
                 yield step("swap", "Chat model is back", "done")
             done, recent, _ = ctxm.split_history(conv, history)
-            system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker)
+            late: list[str] = []  # v0.37.1: what changes per message goes next to the newest message, not up here
+            system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
+            fixed_len = len(system)
             ask_text = user_msg["content"] if user_msg else (
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
             web = modes.web_now(conv, ask_text, _is_story(conv)) if ask_text and not cont_msg else "off"
@@ -1548,12 +1577,20 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             files = attachments.files_block(cid, history, question, int(ctx * FILES_SHARE))
             if files:
                 system = (system + "\n\n" if system else "") + files
-            messages = build_prompt(conv, ctxm.label_turns(conv, recent), ctx, ctxm.reply_reserve(max_tokens, ctx),
-                                    system, see=see)
+            # Everything added to the instructions since compose_system (search results, skills, files, notes...)
+            # changes with each message too. It all rides along with the newest message, so the engine can reuse what
+            # it already read of this chat (before, a long story was read again from the start before every reply).
+            extra = system[fixed_len:].strip()
+            system = system[:fixed_len]
+            late_text = "\n\n".join([*late, extra] if extra else late).strip()
+            messages = build_prompt(conv, ctxm.label_turns(conv, recent), ctx,
+                                    ctxm.reply_reserve(max_tokens, ctx) + _approx_tokens(late_text), system, see=see)
             if cont_msg:
                 messages.append({"role": "user", "content": CONTINUE_PROMPT})
             elif body.nudge and speaker:
                 messages.append({"role": "user", "content": f"[Carry on the scene. {speaker['name']} speaks next.]"})
+            if late_text:
+                messages = with_late_notes(messages, late_text)
             # "Think first" shares the reply length with the reply itself. A model that keeps planning could use all
             # of it and write nothing, so thinking gets a budget: past it, Burrow stops the planning and asks for the
             # reply itself, handing the notes so far back to the model.
@@ -2715,7 +2752,7 @@ if (config.STATIC_DIR / "index.html").exists():
         if path.startswith("api/"):
             raise _404()
         f = config.STATIC_DIR / path
-        if path and f.is_file() and config.STATIC_DIR in f.resolve().parents:
+        if path and f.is_file() and config.STATIC_DIR.resolve() in f.resolve().parents:  # (a relative or linked folder too)
             return FileResponse(f)
         return FileResponse(config.STATIC_DIR / "index.html")
 

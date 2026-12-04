@@ -712,12 +712,14 @@ class Trainer:
                 db.set_setting("train_sec_per_step",
                                round(s.pop("_learned") / (st["batch"] / 2) / (st["resolution"] / 1024) ** 2, 3))
             s["finished_at"] = time.time()
-            shutil.rmtree(run, ignore_errors=True)  # cached latents can be big; the gallery keeps the pictures
             hold.release()
             gpu.invalidate()
             self.running_cid = None
             self.save(s)
             swapper.preload_chat()
+            # Last (a cancel can land while it waits): cached latents can be big; the gallery keeps the pictures.
+            # In the background, so the app stays responsive while it deletes.
+            await asyncio.shield(asyncio.to_thread(shutil.rmtree, run, True))
 
     async def _launch(self, s: dict[str, Any], cmd: list[str], run: Path, log: Any) -> tuple[int, list[str]]:
         self.proc = await asyncio.create_subprocess_exec(

@@ -71,8 +71,9 @@ def user_name(conv: dict[str, Any]) -> str:
     return (p or {}).get("name") or "the user"
 
 
-def text_for(conv: dict[str, Any]) -> str:
-    """The "about the user" part of the AI's instructions for this chat."""
+def text_for(conv: dict[str, Any], late: list[str] | None = None) -> str:
+    """The "about the user" part of the AI's instructions for this chat. With `late`, memories picked for this
+    message (they change from message to message) go there instead (see context.compose_system)."""
     out = []
     p = persona_for(conv)
     if p:
@@ -98,8 +99,9 @@ def text_for(conv: dict[str, Any]) -> str:
                 picked.append(m["text"])
                 used += t
         if picked:
-            out.append("THINGS YOU REMEMBER ABOUT THE USER from earlier chats (use them naturally when they matter; "
-                       "don't list them back):\n" + "\n".join(f"- {t}" for t in reversed(picked)))
+            block = ("THINGS YOU REMEMBER ABOUT THE USER from earlier chats (use them naturally when they matter; "
+                     "don't list them back):\n" + "\n".join(f"- {t}" for t in reversed(picked)))
+            (late if late is not None and conv.get("_query") else out).append(block)
     return "\n\n".join(out)
 
 
