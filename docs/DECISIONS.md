@@ -8,6 +8,18 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 4 (2026-12-04)
+
+New mechanics, no story features. Picked on the Burrow idea picker cards.
+- **Yes:** 1 video studio for real videos, 2 audio cleaner, 3 scan to text, 6 print-ready designs, 7 batch picture
+  edits, 8 skybox maker, 9 puppet from a picture (2D), 10 rigged 3D characters, 11 3D to sprites, 12 voice lines for
+  games, 13 Minecraft server in one click (OK before opening to the network), 14 modpack maker, 15 real Windows apps and
+  Firefox add-ons, 16 Discord bot maker, 18 download safety scanner
+- **No:** 4 screen recording to guide, 5 posters and signs with real words, 17 shrink any model to fit, 19 simple
+  mode, 20 phone alerts when jobs finish
+
+---
+
 ## Idea batches, batch 3 (2026-12-04)
 
 New mechanics, no story features. Picked on the Burrow idea picker cards.
