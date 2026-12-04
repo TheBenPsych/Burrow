@@ -258,6 +258,8 @@ class EngineJobs:
         if job["id"] in self._cancel:
             return
         files = kit.file_names()
+        from . import gpu  # v0.50: cool-down mode
+        await gpu.cool_down(lambda m: job.update(status=m), lambda: job["id"] in self._cancel)
         job.update(state="preparing", status="Checking your graphics card…")
         est = kit.need_mb(job["params"])
         swapper.last_image_files = [config.kind_dir(kit.files[k]["kind"]) / files[k] for k in files]

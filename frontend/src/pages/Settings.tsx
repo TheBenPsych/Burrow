@@ -1,3 +1,4 @@
+import { SelfTestCard } from "../components/SelfTest";
 import { ImportHistoryCard } from "../components/ImportHistory";
 import { DesktopCard } from "../components/DesktopCard";
 import { AutoTimeline, SafeUpdatesCard, SelfCareCard } from "../components/AutoCards";
@@ -508,6 +509,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             </div>
           </div>
           </Item>
+          <Item k="updates"><SelfTestCard /></Item>
           <Item k="updates"><SelfCareCard /></Item>
           <Item k="updates"><SafeUpdatesCard /></Item>
           <Item k="updates"><AutoTimeline /></Item>

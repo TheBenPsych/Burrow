@@ -4,12 +4,15 @@ import { ErrorNote } from "../components/CopyForClaude";
 import { IconDownload, IconTrash } from "../components/icons";
 import { pendingFirst } from "./Chat";
 import { toast } from "../components/Toast";
+import { AnimPlayer, PixelEditor, Preview3D, saveEdit } from "../components/PixelTools";
+import { McTestHelp, SetCard, SetForm } from "./GameArtSets";
 
-type Art = { id: string; kind: "texture" | "sprites"; title: string; state: string; status: string; error: string; files: string[];
-  params: { kind?: string; size?: number; poses?: string[]; cell?: number; pixel?: boolean } };
-type Tab = "texture" | "sprites" | "crash";
-const LIVE = ["drawing", "finishing"];
-const fileUrl = (a: Art, f: string, dl = false) => `/api/gameart/${a.id}/file/${f}${dl ? "?download=true" : ""}`;
+export type Art = { id: string; kind: "texture" | "sprites" | "set"; title: string; state: string; status: string; error: string; files: string[];
+  params: { kind?: string; size?: number; poses?: string[]; cell?: number; pixel?: boolean; material?: string; parts?: string[];
+    anims?: Record<string, { effect: string; frames: number; frametime: number; from: string }> } };
+type Tab = "texture" | "set" | "sprites" | "crash";
+export const LIVE = ["drawing", "finishing"];
+export const fileUrl = (a: Art, f: string, dl = false, v = 0) => `/api/gameart/${a.id}/file/${f}${dl ? "?download=true" : v ? `?v=${v}` : ""}`;
 
 /** v0.43.0 "Game art": Minecraft textures, game sprite sheets and the crash log fixer. */
 export function GameArtPage({ go }: { go: (page: string, id?: string) => void }) {
@@ -31,18 +34,23 @@ export function GameArtPage({ go }: { go: (page: string, id?: string) => void })
       <div className="page narrow">
         <p className="muted" style={{ marginTop: 0 }}>Make pixel-art textures for Minecraft mods and sprite sheets for games with your
           picture model, or find out why Minecraft crashed. Pictures are made one at a time on your graphics card.</p>
-        <div className="seg" style={{ maxWidth: 520, marginBottom: 14 }}>
+        <div className="seg" style={{ maxWidth: 640, marginBottom: 14 }}>
           <button className={tab === "texture" ? "on" : ""} onClick={() => setTab("texture")}>Minecraft textures</button>
+          <button className={tab === "set" ? "on" : ""} onClick={() => setTab("set")}>Texture sets</button>
           <button className={tab === "sprites" ? "on" : ""} onClick={() => setTab("sprites")}>Sprite sheets</button>
           <button className={tab === "crash" ? "on" : ""} onClick={() => setTab("crash")}>Fix a crash</button>
         </div>
         {tab === "texture" && <TextureForm onStarted={(a) => setArts((x) => [a, ...x])} />}
+        {tab === "set" && <SetForm onStarted={(a) => setArts((x) => [a, ...x])} />}
         {tab === "sprites" && <SpriteForm onStarted={(a) => setArts((x) => [a, ...x])} />}
         {tab === "crash" && <CrashFixer go={go} />}
         {tab !== "crash" && <>
-          <h3 style={{ marginTop: 22 }}>{tab === "texture" ? "Your textures" : "Your sprite sheets"}</h3>
+          <h3 style={{ marginTop: 22 }}>{tab === "texture" ? "Your textures" : tab === "set" ? "Your texture sets" : "Your sprite sheets"}</h3>
           {mine.length === 0 && <p className="muted">Nothing here yet.</p>}
-          <div className="stack">{mine.map((a) => <ArtCard key={a.id} a={a} projects={projects} onChanged={reload} />)}</div>
+          <div className="stack">{mine.map((a) => a.kind === "set"
+            ? <SetCard key={a.id} a={a} projects={projects} onChanged={reload} />
+            : <ArtCard key={a.id} a={a} projects={projects} onChanged={reload} />)}</div>
+          {tab !== "sprites" && <McTestHelp go={go} />}
         </>}
       </div>
     </>
@@ -76,6 +84,18 @@ function TextureForm({ onStarted }: { onStarted: (a: Art) => void }) {
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="row" style={{ marginTop: 10, gap: 10, alignItems: "center" }}>
         <button className="btn primary" disabled={busy || !what.trim()} onClick={make}>{busy ? <><span className="spinner" /> Starting…</> : "Make 4 tries"}</button>
+        <label className="btn" title="Turn a picture you already have into a texture (right away, no drawing)">
+          From a picture…<input type="file" accept="image/*" hidden onChange={async (e) => {
+            const f = e.target.files?.[0]; e.target.value = "";
+            if (!f) return;
+            setBusy(true); setErr("");
+            try {
+              const r = await fetch(`/api/gameart/from-picture?kind=${kind}&size=${size}&colors=16&title=${encodeURIComponent(what.trim() || f.name.replace(/\.[^.]+$/, ""))}`,
+                { method: "POST", body: f, credentials: "same-origin" });
+              if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "That didn't work.");
+              onStarted(await r.json());
+            } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+          }} /></label>
         <span className="hint">You pick the one you like, then put it in your mod.</span>
       </div>
     </div>
@@ -128,6 +148,10 @@ function SpriteForm({ onStarted }: { onStarted: (a: Art) => void }) {
 
 function ArtCard({ a, projects, onChanged }: { a: Art; projects: CodeProject[]; onChanged: () => void }) {
   const tries = a.files.filter((f) => f.startsWith("try"));
+  const anims = a.files.filter((f) => f.startsWith("anim") && f.endsWith(".png"));
+  const [ver, setVer] = useState(0);
+  const [tool, setTool] = useState<"" | "edit" | "3d">("");
+  const [effect, setEffect] = useState("glow");
   const frames = a.files.filter((f) => f.startsWith("frame"));
   const [pick, setPick] = useState(a.kind === "texture" ? tries[0] || "try1.png" : "sheet.png");
   const [proj, setProj] = useState("");
@@ -161,12 +185,38 @@ function ArtCard({ a, projects, onChanged }: { a: Art; projects: CodeProject[]; 
         <div className="row" style={{ gap: 12, marginTop: 10, flexWrap: "wrap" }}>
           {tries.map((f) => (
             <button key={f} className={"pix-pick" + (pick === f ? " on" : "")} onClick={() => setPick(f)} title="Pick this one">
-              <img src={fileUrl(a, f)} alt="" className="pix" width={96} height={96} />
+              <img src={fileUrl(a, f, false, ver)} alt="" className="pix" width={96} height={96} />
               <img src={fileUrl(a, f.replace("try", "big"))} alt="" width={48} height={48} style={{ borderRadius: 6, opacity: 0.8 }} />
             </button>
           ))}
         </div>
       )}
+      {a.state === "done" && a.kind === "texture" && <>
+        <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <button className="btn small" onClick={() => setTool("edit")}>Edit pixels</button>
+          <button className="btn small" onClick={() => setTool("3d")}>See it in 3D</button>
+          <select value={effect} onChange={(e) => setEffect(e.target.value)} title="How it moves" style={{ maxWidth: 220 }}>
+            <option value="glow">Glow that pulses</option><option value="shine">Shine that sweeps across</option>
+            <option value="flow">Flows down (lava, water)</option><option value="sparkle">Sparkles</option>
+          </select>
+          <button className="btn small" onClick={() => req<Art>("POST", `/api/gameart/${a.id}/animate`, { pick, effect, frames: effect === "flow" ? a.params.size || 16 : 8, frametime: 2 })
+            .then(() => { setVer(Date.now()); onChanged(); toast("Made it move"); }).catch((e) => setMsg((e as Error).message))}>Make it move</button>
+        </div>
+        {anims.length > 0 && <div className="row" style={{ gap: 12, marginTop: 10, flexWrap: "wrap" }}>
+          {anims.map((f) => (
+            <button key={f} className={"pix-pick" + (pick === f ? " on" : "")} onClick={() => setPick(f)} title="Pick this moving one">
+              <AnimPlayer src={fileUrl(a, f, false, ver)} frametime={a.params.anims?.[f]?.frametime || 2} size={96} />
+              <span className="hint">{a.params.anims?.[f]?.effect || "moving"}</span>
+            </button>
+          ))}
+        </div>}
+        {tool === "edit" && !pick.startsWith("anim") && <PixelEditor src={fileUrl(a, pick, false, ver || 1)} save={saveEdit(a.id, pick)}
+          restore={() => req("POST", `/api/gameart/${a.id}/undo-edit/${pick}`).then(() => { setVer(Date.now()); })}
+          onClose={() => { setTool(""); setVer(Date.now()); }} />}
+        {tool === "edit" && pick.startsWith("anim") && <PixelEditor src={fileUrl(a, pick, false, ver || 1)} save={saveEdit(a.id, pick)}
+          onClose={() => { setTool(""); setVer(Date.now()); }} />}
+        {tool === "3d" && <Preview3D src={fileUrl(a, pick, false, ver || 1)} kind={(a.params.kind as "block" | "item") || "item"} onClose={() => setTool("")} />}
+      </>}
       {a.state === "done" && a.kind === "sprites" && (
         <div className="row" style={{ gap: 14, marginTop: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
           <img src={fileUrl(a, "sheet.png")} alt="Sprite sheet" className={a.params.pixel ? "pix checker" : "checker"} style={{ width: "100%", maxWidth: 520, height: "auto" }} />

@@ -320,7 +320,10 @@ def finish(aid: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     pr = art["params"]
     try:
-        if art["kind"] == "texture":
+        if art["kind"] == "set":  # v0.50 matching texture sets
+            from . import gameart_more
+            _update(aid, state="done", files=gameart_more.finish_set(art, jobs), error="")
+        elif art["kind"] == "texture":
             files = []
             for n, src in enumerate(_image_paths(jobs[0] or {})):
                 (folder / f"try{n + 1}.png").write_bytes(make_texture(src, pr["kind"], pr["size"], pr["colors"]))
@@ -474,8 +477,8 @@ class ToProjectIn(BaseModel):
 
 
 @router.post("/api/gameart/{aid}/to-project")
-def to_project(aid: str, body: ToProjectIn) -> dict[str, Any]:
-    """Put a texture (or a sprite sheet) into a Code project."""
+def to_project(aid: str, body: ToProjectIn, kind: str = "") -> dict[str, Any]:
+    """Put a texture (or a sprite sheet) into a Code project. An animated texture brings its .png.mcmeta."""
     from . import coder
     art = get(aid)
     if art["state"] != "done" or body.pick not in art["files"] or not body.pick.endswith(".png"):
@@ -488,16 +491,20 @@ def to_project(aid: str, body: ToProjectIn) -> dict[str, Any]:
         raise HTTPException(404, "Project not found")
     name = re.sub(r"[^a-z0-9_]+", "_", body.name.lower()).strip("_") or "texture"
     mid = mod_id(root)
-    if art["kind"] == "texture":
+    if art["kind"] in ("texture", "set"):
+        where = kind if kind in ("block", "item") else art["params"].get("kind", "item")
         if not mid:
             rel = f"textures/{name}.png"
         else:
-            rel = f"src/main/resources/assets/{mid}/textures/{art['params']['kind']}/{name}.png"
+            rel = f"src/main/resources/assets/{mid}/textures/{where}/{name}.png"
     else:
         rel = f"src/main/resources/assets/{mid}/textures/entity/{name}.png" if mid else f"sprites/{name}.png"
     dest = coder.safe_path(root, rel)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(_folder(aid) / body.pick, dest)
+    anim_meta = _folder(aid) / f"{body.pick[:-4]}.json"
+    if body.pick.startswith("anim") and anim_meta.exists():  # v0.50: Minecraft reads <name>.png.mcmeta
+        shutil.copyfile(anim_meta, dest.parent / f"{dest.name}.mcmeta")
     if art["kind"] == "sprites" and (_folder(aid) / "sheet.json").exists():
         shutil.copyfile(_folder(aid) / "sheet.json", dest.with_suffix(".json"))
     try:

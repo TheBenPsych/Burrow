@@ -37,6 +37,7 @@ import { Markdown } from "../components/Markdown";
 import { ModelMenu, describe } from "../components/ModelMenu";
 import { PlusMenu, Tri, triOf, withMode } from "../components/Plus";
 import { ErrorNote } from "../components/CopyForClaude";
+import { FolderSources } from "../components/FolderSources";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
 type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
@@ -46,6 +47,7 @@ type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: nu
 export const pendingFirst = new Map<string, string>();
 /** v0.23.0: chats started from home with Research on. */
 export const pendingResearch = new Set<string>();
+export const pendingBrowser = new Set<string>();
 /** The Artifacts page asks the chat to open one artifact: { cid, id } in sessionStorage. */
 export const OPEN_ART_KEY = "burrow.openArtifact";
 /** v0.22.0: opened from search: scroll to the message that matched and light it up for a moment. */
@@ -59,6 +61,9 @@ const THINK_NOTE = "Think first is on: the AI plans before it writes. Replies st
 
 const PROMPTS_ROW = (onClick: () => void) => ({ key: "prompts", icon: <IconBook />, label: "Prompt library",
   hint: "Messages you use often, ready to drop in", onClick });
+
+const BROWSER_ROW = (on: boolean, onClick: () => void) => ({ key: "browser", icon: <IconGlobe />, label: "Browser", on, onClick,
+  hint: on ? "On: the AI clicks through web pages for this message, in a locked browser" : "The AI clicks through web pages for you, in a locked browser" });
 
 const RESEARCH_ROW = (on: boolean, onClick: () => void) => ({ key: "research", icon: <IconSearch />, label: "Research", on, onClick,
   hint: on ? "On: each message gets a full report with sources (a few minutes)" : "Many searches and pages, then a report with sources" });
@@ -113,6 +118,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [idea, setIdea] = useState<string | null>(null);
   const [incog, setIncog] = useState(false);
   const [researchOn, setResearchOn] = useState(false);
+  const [browserOn, setBrowserOn] = useState(false);
   const [styleId, setStyleId] = useState<string | null>(null);  // null = the default style
   const [stylesOpen, setStylesOpen] = useState(false);
   const [promptsOpen, setPromptsOpen] = useState(false);
@@ -147,6 +153,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
       if (JSON.stringify(settings) !== JSON.stringify(c.settings)) c = { ...c, ...(await api.patchConversation(c.id, { settings })) };
       pendingFirst.set(c.id, t);
       if (researchOn) pendingResearch.add(c.id);
+      if (browserOn) pendingBrowser.add(c.id);
       if (!incog) onConvsChanged();
       onOpen(c.id);
     } catch (e) { setError((e as Error).message); }
@@ -179,7 +186,8 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                     names: { auto: "Auto", on: "When asked", off: "Off" }, chip: { on: "Pictures when asked", off: "No pictures" },
                     hint: "Auto: drawn at big moments or when you ask.",
                     disabled: picInfo && !picInfo.model ? "No picture model yet. Get one in More → Models." : undefined },
-                ]} after={[RESEARCH_ROW(researchOn, () => setResearchOn(!researchOn))]}
+                ]} after={[RESEARCH_ROW(researchOn, () => { setResearchOn(!researchOn); setBrowserOn(false); }),
+                  BROWSER_ROW(browserOn, () => { setBrowserOn(!browserOn); setResearchOn(false); })]}
                 style={styles ? { value: styleId || styles.default, styles: styles.styles, onChange: setStyleId, onManage: () => setStylesOpen(true) } : undefined} />
               {chars.length > 0 && <Dropdown up className="who-dd" btnClass={"who-btn" + (pick || group ? " on" : "")} title="Who you're talking to"
                 trigger={<>{chosen && !group ? <Glyph v={chosen.avatar} label={chosen.name} /> : group ? <IconUsers className="ico" /> : <GlyphSvg name="sparkles" />}
@@ -233,6 +241,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [stylesOpen, setStylesOpen] = useState(false);
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [research, setResearch] = useState(() => pendingResearch.has(convId));
+  const [browser, setBrowser] = useState(() => pendingBrowser.has(convId));
   const incog = !!conv?.settings?.incognito;
   // v0.22.0: an incognito chat is deleted when you leave it (and when Burrow restarts).
   const incogRef = useRef(false);
@@ -422,7 +431,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     }
   };
 
-  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean }, continuing?: string, c = conv) => {
+  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean; browser?: boolean }, continuing?: string, c = conv) => {
     if (!c) return;
     setContId(continuing ?? null);
     setError("");
@@ -471,7 +480,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   useEffect(() => {
     if (!conv || conv.id !== convId) return;
     const first = pendingFirst.get(conv.id);
-    if (first) { pendingFirst.delete(conv.id); run({ content: first, research: pendingResearch.delete(conv.id) || undefined }, undefined, conv); }
+    if (first) { pendingFirst.delete(conv.id); run({ content: first, research: pendingResearch.delete(conv.id) || undefined, browser: pendingBrowser.delete(conv.id) || undefined }, undefined, conv); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv?.id, convId]);
 
@@ -500,7 +509,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     setText("");
     setAtts([]);
-    run({ content: t, speaker: nextSpeaker || null, attachments: ready_atts.map((a) => a.id), research: research || undefined });
+    run({ content: t, speaker: nextSpeaker || null, attachments: ready_atts.map((a) => a.id), research: research || undefined, browser: browser || undefined });
   };
 
   const sendText = useCallback((t: string) => {
@@ -833,7 +842,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   picHandlers: { ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) },
                   onDraw: m.role === "assistant" && !streaming ? () => drawThis(m) : undefined,
                   onCode: m.role === "assistant" && !streaming ? () => buildInCode(m) : undefined,
-                  onBuild: m.role === "assistant" && !streaming && hasCode(m.content) ? () => buildInCode(m, true) : undefined };
+                  onBuild: m.role === "assistant" && !streaming && hasCode(m.content) ? () => buildInCode(m, true) : undefined,
+                  folderPid: m.role === "assistant" && conv.project_id ? conv.project_id : undefined };
               rowProps.current.set(m.id, rp);
               return (
               <div key={m.id} style={{ display: "contents" }}>
@@ -986,7 +996,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                     onChange: setPicturesMode },
                 ]}
                 after={[
-                  RESEARCH_ROW(research, () => setResearch(!research)),
+                  RESEARCH_ROW(research, () => { setResearch(!research); setBrowser(false); }),
+                  BROWSER_ROW(browser, () => { setBrowser(!browser); setResearch(false); }),
                   { key: "group", icon: <IconUsers />, label: groupIds(conv).length ? `Group scene (${groupIds(conv).length})` : "Group scene",
                     hint: "More characters taking turns", on: groupOpen || groupIds(conv).length > 0, onClick: () => setGroupOpen(!groupOpen) },
                   ...(storyChat ? [{ key: "director", icon: <IconClapper />, label: "Director's note", hint: "Tell the AI where the story goes next",
@@ -1023,7 +1034,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 }
 
 type MessageViewProps = {
-  last?: boolean; onRetryWith?: (modelId: string) => void;
+  last?: boolean; onRetryWith?: (modelId: string) => void; folderPid?: string;
   pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void; onCode?: () => void; onBuild?: () => void;
   m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
   versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
@@ -1073,7 +1084,7 @@ const MessageRow = memo(function MessageRow({ store, epoch: _epoch, ...props }: 
 });
 
 function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
-  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, onBuild, last, onRetryWith }: MessageViewProps) {
+  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, onBuild, last, onRetryWith, folderPid }: MessageViewProps) {
   const [draft, setDraft] = useState(m.content);
   useEffect(() => { if (editing) setDraft(m.content); }, [editing, m.content]);
   const isUser = m.role === "user";
@@ -1098,6 +1109,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
               versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId}
               pictures={pictures} picHandlers={picHandlers} convId={m.conversation_id} messageId={m.id} />
+            {folderPid && extra === undefined && <FolderSources pid={folderPid} text={m.content} />}
             {m.truncated && onContinue ? (
               <div className="row" style={{ marginTop: 10 }}>
                 <span className="hint">This reply hit the length limit.</span>
@@ -1300,6 +1312,10 @@ export function ExportOptions({ kind, id, onPick, onWrite, onAudio, onComic, onN
       {onNovel && <button className="menu-item" onClick={onNovel}><strong>Visual novel (.html)</strong><span>Play the story like a game: pictures, characters, choices. One file, works offline.</span></button>}
       {onComic && <button className="menu-item" onClick={onComic}><strong>Comic pages (.pdf)</strong><span>The story's pictures as comic pages, with narration boxes.</span></button>}
       {onAudio && <button className="menu-item" onClick={onAudio}><strong>Audiobook (.mp3)</strong><span>The story read out loud, as one file to listen to anywhere.</span></button>}
+      <a className="menu-item" href={`/api/${kind}/${id}/storypack/file`} download="" onClick={onPick}>
+        <strong>Share the whole story (.burrowstory)</strong><span>Everything in one file: the chats, characters, lore and pictures. Open it in Burrow on another PC.</span></a>
+      <a className="menu-item" href={`/api/${kind}/${id}/storypack/file?loras=true`} download="" onClick={onPick}>
+        <strong>…with trained looks</strong><span>Also packs the characters' LoRA files, so their pictures match there too (a bigger file).</span></a>
       {onWrite && <button className="menu-item" onClick={onWrite}><strong>Open in Write</strong><span>Turns the story into a manuscript you can edit, with the AI's help.</span></button>}
     </div>
   );
