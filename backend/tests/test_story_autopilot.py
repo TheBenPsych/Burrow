@@ -58,11 +58,14 @@ def test_chapter_title_from_recap(monkeypatch):
     async def ask(system, user, max_tokens=400):
         return '{"title": "The Glass Bells", "scene": "a ship at dawn below a city of glass"}'
     monkeypatch.setattr(storypilot, "_ask", ask)
+    covers = []
+    monkeypatch.setattr(storypilot, "start_cover", lambda conv, scene: covers.append(scene) or {"job_id": "x"})
     p = db.create_project({"name": "Isles 2"})
     old = db.create_conversation("Chapter 1", None, "", "", p["id"])
     new = db.create_conversation("Chapter 2", None, "", "", p["id"])
     out = asyncio.run(storypilot.chapter_extras(old, new, "They reached the city.", 2, False))
     assert out["title"] == "Chapter 2: The Glass Bells" and db.get_conversation(new["id"])["title"] == out["title"]
+    assert covers == ["a ship at dawn below a city of glass"]
     new2 = db.create_conversation("My own title", None, "", "", p["id"])
     assert "title" not in asyncio.run(storypilot.chapter_extras(old, new2, "Recap.", 3, True))
 
