@@ -8,6 +8,20 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 8 (2026-12-04)
+
+Project coordinator and threads (batch 2 idea 21 designed in full). Picked on the Burrow idea picker cards.
+- **Yes:** 1 project layout (coordinator chat left, threads right), 2 thread cards that show progress, 3 thread page
+  with a live checklist, 4 "Waiting on you" stack, 5 one-at-a-time graphics card line, 6 split a big ask into threads,
+  7 handoffs between threads, 8 shared project memory, 9 project library, 10 result cards, 11 set a thread aside,
+  12 new thread from anything, 15 coordinator never waits for the graphics card (CPU helper model), 16 pause, stop or
+  change a thread, 20 coordinator tidies up
+- **No:** 13 thread templates, 14 effort level per thread, 17 board view, 18 ask levels per project, 19 new project
+  setup questions
+- Ben's note on 20: "Find more ways to tidy."
+
+---
+
 ## Idea batches, batch 7 (2026-12-04)
 
 Deeper features and UI, no games or story. Picked on the Burrow idea picker cards.
