@@ -75,26 +75,39 @@ async def check() -> dict[str, Any]:
 def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None) -> str:
     """PowerShell that waits for this Burrow to close, installs the new version quietly and opens it again.
     If Burrow hasn't closed after a minute (something hung while closing), it is ended for sure first: otherwise the
-    installer can't replace it and the new copy finds the old one still "open". Each step goes to `log`."""
+    installer can't replace it and the new copy finds the old one still "open". Each step goes to `log`.
+
+    v0.50.1: Ben saw "Burrow is already open" after every update. Now every Burrow.exe from the program folder is
+    waited for (and ended after the minute) before installing, the installer is told not to restart anything itself,
+    and Burrow is opened exactly once: only if no copy is running when the installer is done."""
     def q(p: object) -> str:
         return "'" + str(p).replace("'", "''") + "'"
 
     def say(text: str) -> str:
         return f"Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' ' + {q(text)}); " if log else ""
 
-    flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS"
+    flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS"
     if log:
         flags += f' "/LOG={log.with_name("installer.log")}"'
+    # every Burrow.exe from this program folder (helpers started by Burrow count too), never other programs
+    folder = str(app.parent).rstrip("\\/") + "\\"
+    mine = (f"(Get-Process -Name {q(app.stem)} -ErrorAction SilentlyContinue | "
+            f"Where-Object {{ $_.Path -and $_.Path.StartsWith({q(folder)}, [StringComparison]::OrdinalIgnoreCase) }})")
     return (say("waiting for Burrow to close")
             + f"Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue; "
             + f"if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ "
             + say("Burrow did not close by itself, ending it")
             + f"Stop-Process -Id {pid} -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }}; "
+            + f"$end = (Get-Date).AddSeconds(20); while ({mine} -and (Get-Date) -lt $end) {{ Start-Sleep -Milliseconds 500 }}; "
+            + f"if ({mine}) {{ " + say("other Burrow copies still running, ending them")
+            + f"{mine} | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }}; "
             + "Start-Sleep -Seconds 1; " + say("installing")
             + f"$p = Start-Process -FilePath {q(setup)} -ArgumentList {q(flags)} -Wait -PassThru; "
             + (f"Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' installer exit code ' + $p.ExitCode); "
                if log else "")
-            + f"Start-Process -FilePath {q(app)}; " + say("opened Burrow"))
+            + "Start-Sleep -Seconds 1; "
+            + f"if ({mine}) {{ " + say("Burrow is already running again, not opening a second copy") + "} else { "
+            + f"Start-Process -FilePath {q(app)}; " + say("opened Burrow") + "}")
 
 
 async def apply() -> dict[str, Any]:

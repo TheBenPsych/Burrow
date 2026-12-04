@@ -24,6 +24,8 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
+; Burrow reopens itself after an update: the installer must never start a second copy
+RestartApplications=no
 
 [Tasks]
 Name: "desktopicon"; Description: "Put a Burrow icon on the desktop"; GroupDescription: "Shortcuts:"

@@ -4,7 +4,7 @@ import { sortModels } from "../pages/Models";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { IconBox, IconCheck, IconChevronDown, IconPower } from "./icons";
 
-const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536];
+const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536, 131072];
 
 /** A plain description of what a model is good at, from its name and size (like Claude's model menu). */
 export function describe(m: InstalledModel): string {

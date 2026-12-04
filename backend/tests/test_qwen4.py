@@ -107,3 +107,23 @@ def test_qwen4_picks_fit_24gb(key):
     m = recommend.bundled()["models"][key]
     assert m["gpu_gb"] < m["size_gb"] and m["vision"]
     assert recommend._fit(m, 32768, 24576 - 1536) in ("fits", "tight")
+
+
+def test_measured_size_corrects_the_sums():
+    # v0.49.1: after a real load, the fit sums use what the model really took on the card
+    from burrow import db, llm
+    old = db.get_setting(llm.MEASURED_KEY, {})
+    try:
+        db.set_setting(llm.MEASURED_KEY, {})
+        m = {"id": "x/qwen4:IQ4", "size_bytes": 20 * 1024 ** 3, "files": ["none.gguf"]}
+        assert llm.fit_bytes(m) == llm.card_bytes(m)
+        llm.remember_measured(m["id"], False, 16384, "q8_0", est_mb=22000, used_mb=20000)
+        assert llm.measured_offset_mb(m["id"], False) == -2000
+        assert llm.measured_offset_mb(m["id"], True) == -2000  # the other reading stands in until there's one
+        assert llm.fit_bytes(m) == llm.card_bytes(m) - 2000 * 1024 * 1024
+        llm.remember_measured(m["id"], False, 16384, "q8_0", est_mb=22000, used_mb=1000)
+        assert llm.measured_offset_mb(m["id"], False) == -11000  # never more than half the estimate
+        llm.remember_measured(m["id"], True, 16384, "q8_0", est_mb=22000, used_mb=23000)
+        assert llm.measured_offset_mb(m["id"], True) == 1000  # sums too low: the real number wins, and is safer
+    finally:
+        db.set_setting(llm.MEASURED_KEY, old)

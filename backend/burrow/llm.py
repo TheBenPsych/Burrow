@@ -81,6 +81,33 @@ def model_info(model: dict[str, Any]) -> dict[str, Any]:
     return _meta_cache[model["id"]]
 
 
+MEASURED_KEY = "fit_measured"
+
+
+def measured_offset_mb(model_id: str, vision: bool) -> int:
+    """v0.49.1: how far Burrow's sums were off for this model on this PC, from its last real load (graphics card memory
+    really used minus the estimate). Negative = the sums were too careful. 0 before the first load."""
+    got = db.get_setting(MEASURED_KEY, {}) or {}
+    rec = got.get(f"{model_id}|{int(bool(vision))}") or got.get(f"{model_id}|{int(not vision)}")
+    if not rec:
+        return 0
+    off = int(rec.get("used_mb", 0)) - int(rec.get("est_mb", 0))
+    # Never trust a measurement to remove more than half of the estimate (a reading taken at a bad moment).
+    return max(off, -int(rec.get("est_mb", 0)) // 2)
+
+
+def remember_measured(model_id: str, vision: bool, ctx: int, kv_cache: str, est_mb: int, used_mb: int) -> None:
+    got = dict(db.get_setting(MEASURED_KEY, {}) or {})
+    got[f"{model_id}|{int(bool(vision))}"] = {"ctx": ctx, "kv_cache": kv_cache, "est_mb": est_mb, "used_mb": used_mb,
+                                               "at": int(time.time())}
+    db.set_setting(MEASURED_KEY, got)
+
+
+def fit_bytes(model: dict[str, Any], vision: bool = False) -> int:
+    """card_bytes corrected by the last real measurement on this PC: what all the fit sums start from."""
+    return max(card_bytes(model) + measured_offset_mb(model["id"], vision) * fit.MB, 0)
+
+
 def card_bytes(model: dict[str, Any]) -> int:
     """What the model puts on the graphics card: its files minus the tables that stay on the disk."""
     return max(int(model["size_bytes"]) - int(model_info(model).get("lazy_bytes") or 0), 0)
@@ -234,7 +261,7 @@ class LlamaManager:
     def plan(self, model: dict[str, Any], ctx: int) -> dict[str, Any]:
         info = model_info(model)
         kv = info.get("kv_bytes_per_token") or None
-        weights = card_bytes(model)
+        weights = fit_bytes(model, bool(model.get("_vision")))
         need = fit.estimate_mb(weights, ctx, kv)
         g = gpu.status()
         ours = self.est_mb if self.state in ("loading", "ready") else 0
@@ -283,7 +310,8 @@ class LlamaManager:
             raise LoadError(f"Model file is missing: {model['files'][0]}", code="missing_file")
         mmproj = vision_file(model) if vision else None
         if mmproj:  # the picture reader takes its own memory on the graphics card: count it in the fit check
-            model = {**model, "size_bytes": model["size_bytes"] + mmproj.stat().st_size + VISION_EXTRA_MB * fit.MB}
+            model = {**model, "size_bytes": model["size_bytes"] + mmproj.stat().st_size + VISION_EXTRA_MB * fit.MB,
+                     "_vision": True}
 
         async with self._lock:
             plan = await asyncio.to_thread(self.plan, model, ctx)  # nvidia-smi can be slow: don't freeze the app
@@ -357,6 +385,9 @@ class LlamaManager:
             self.vision = bool(mmproj)
             if mmproj:
                 args += ["--mmproj", str(mmproj)]
+            # v0.49.1: what the card holds before the engine starts, to measure what this model really uses
+            g0 = await asyncio.to_thread(gpu.status, 0)
+            used_before = int(g0.get("used_mb") or 0) if g0.get("available") else -1
             log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
             log.write("$ " + " ".join(args) + "\n")
             log.flush()
@@ -399,7 +430,32 @@ class LlamaManager:
         self.state = "ready"
         # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
         db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
+        if used_before >= 0 and gpu_layers is None and not cpu_moe:
+            await self._measure(model, used_before, ctx, kv_cache, asked_ctx)
         return self.status()
+
+    async def _measure(self, model: dict[str, Any], used_before: int, ctx: int, kv_cache: str, asked_ctx: int) -> None:
+        """v0.49.1: Burrow's sums are careful guesses. After a load, read what the model really takes on the graphics
+        card, so the next fit check (and the chat memory size) uses the real number instead. Never raises."""
+        try:
+            await asyncio.sleep(1.0)  # let the engine finish setting up its working memory
+            g = await asyncio.to_thread(gpu.status, 0)
+            if not g.get("available"):
+                return
+            used = int(g.get("used_mb") or 0) - used_before
+            info = model_info(model)
+            est = fit.estimate_mb(card_bytes(model), ctx, info.get("kv_bytes_per_token") or None, kv_cache)
+            if used <= 0 or used > est * 2:
+                return  # something else changed on the card at the same time: not a trustworthy reading
+            vision = bool(model.get("_vision"))
+            remember_measured(model["id"], vision, ctx, kv_cache, est, used)
+            if ctx < asked_ctx and used < est:
+                self.fit_note = (self.fit_note + " " if self.fit_note else "") + (
+                    f"It really uses less than Burrow guessed, so the next time it loads it gets more chat memory.")
+            from . import autopilot  # late import: autopilot imports this module
+            await asyncio.to_thread(autopilot.tune, {k: v for k, v in model.items() if not k.startswith("_")})
+        except Exception:  # noqa: BLE001 - a missed reading only means the careful guess is used
+            return
 
     async def _wait_ready(self, proc: asyncio.subprocess.Process | None, timeout: float) -> bool:
         deadline = time.monotonic() + timeout

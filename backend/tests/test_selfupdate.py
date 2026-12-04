@@ -37,3 +37,15 @@ def test_installer_script_ends_a_stuck_burrow_and_logs():
     assert "Wait-Process -Id 7 -Timeout 60" in s and "Stop-Process -Id 7 -Force" in s
     assert s.index("Stop-Process") < s.index("Setup.exe") < s.index("Burrow.exe")
     assert "/CLOSEAPPLICATIONS" in s and "installer.log" in s and "desktop-update.log" in s
+
+
+def test_update_opens_burrow_exactly_once():
+    # v0.50.1: every Burrow.exe from the program folder is waited for, and Burrow is only opened if none is running
+    from pathlib import PureWindowsPath as P
+
+    from burrow import selfupdate
+    s = selfupdate.installer_script(7, P("C:/u/Setup.exe"), P("C:/p/Burrow/Burrow.exe"), P("C:/l/desktop-update.log"))
+    assert "/NORESTARTAPPLICATIONS" in s and "Get-Process -Name 'Burrow'" in s and "StartsWith('C:\\p\\Burrow\\'" in s
+    assert s.count("Start-Process -FilePath 'C:\\p\\Burrow\\Burrow.exe'") == 1
+    assert s.index("ending them") < s.index("installing") < s.index("not opening a second copy") < s.index("opened Burrow")
+    assert "{{" not in s and "}}" not in s
