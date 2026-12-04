@@ -69,7 +69,7 @@ def test_novel_export_with_choices_pictures_and_sprites(monkeypatch):
         assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
         page = r.text
         assert "<title>" in page and "{{DATA}}" not in page
-        blob = re.search(r"const DATA = (.*?);\n\(function", page, re.S).group(1)
+        blob = re.search(r"const DATA = (.*?);\r?\n\(function", page, re.S).group(1)
         d = json.loads(blob)
         assert d["images"]["i0"].startswith("data:image/jpeg;base64,")
         sprite = d["cast"]["Mara"]["sprite"]
