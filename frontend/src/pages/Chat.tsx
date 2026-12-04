@@ -1,6 +1,7 @@
 import { PromptsDialog, fillComposer } from "../components/Prompts";
 import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
+import { work } from "../work";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, req, streamChat } from "../api";
 import type { PicClip } from "../components/ChatPicture";
@@ -744,6 +745,18 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
                     <MenuItem icon={<IconUsers />} onClick={() => { close(); setKeeperOpen(true); }} hint="What everyone is wearing, how they are, and what has happened">Story keeper</MenuItem>}
+                  {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
+                    <MenuItem icon={<IconPlay />} onClick={async () => {
+                      close();
+                      const on = !conv.settings?.keep_writing_goal;
+                      try {
+                        await work.keepWriting(conv.id, on);
+                        const c = await api.conversation(conv.id);
+                        setConv({ ...conv, ...c, messages: conv.messages });
+                        toast(on ? "It carries on by itself next time you're away (see Inbox)" : "Stopped writing by itself");
+                      } catch (e) { toast((e as Error).message); }
+                    }} hint="The story carries on by itself while Burrow is open and you're away">
+                      {conv.settings?.keep_writing_goal ? "Stop writing by itself" : "Keep writing while I'm away"}</MenuItem>}
                   <MenuItem icon={<IconGlobe />} onClick={() => { close(); setMapOpen(true); }} hint="Paths, timeline, who feels what, and a map of the world">Story map</MenuItem>
                   <MenuItem icon={<IconMusic />} onClick={() => { close(); setMusicOpen(true); }} hint="The AI writes a theme that fits the story">Music for this story</MenuItem>
                   {conv.project_id && <>

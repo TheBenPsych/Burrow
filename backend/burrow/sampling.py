@@ -25,7 +25,7 @@ STORY_MIN_TEMP = 0.7
 # The makers' published settings (model cards / generation_config.json), checked 2026-12. `think` = with the
 # thinking step on, `plain` = with it off; families without that difference use one set for both.
 FAMILIES: list[dict[str, Any]] = [
-    # v0.46.0 Qwen4 (model card, 2026-12-04): hotter with thinking on; a presence penalty stops loops with it off.
+    # v0.48.0 Qwen4 (model card, 2026-12-04): hotter with thinking on; a presence penalty stops loops with it off.
     {"name": "Qwen4", "match": r"qwen[-_ ]?4(?![0-9])",
      "think": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0},
      "plain": {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0, "presence_penalty": 1.5}},

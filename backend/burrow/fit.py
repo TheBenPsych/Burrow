@@ -82,7 +82,7 @@ def describe(level: str) -> str:
     }[level]
 
 
-# v0.46.0: Qwen4 models carry a big "n-gram embedding" table that llama.cpp leaves on the disk. Before a download Burrow
+# v0.48.0: Qwen4 models carry a big "n-gram embedding" table that llama.cpp leaves on the disk. Before a download Burrow
 # can't read the file, so it guesses that table's size from the name (after the download it reads the real size).
 LAZY_MODEL_RE = re.compile(r"qwen4[-_.]?\d+(?:\.\d+)?b[-_]a\d+(?:\.\d+)?b", re.I)
 GB = 1000 ** 3

@@ -73,7 +73,7 @@ def model_info(model: dict[str, Any]) -> dict[str, Any]:
         path = config.LLM_DIR / model["files"][0]
         try:
             info = gguf.summarize(gguf.read_metadata(path))
-            # v0.46.0: Qwen4's n-gram table stays on the disk (read a few rows at a time), never on the graphics card
+            # v0.48.0: Qwen4's n-gram table stays on the disk (read a few rows at a time), never on the graphics card
             info["lazy_bytes"] = gguf.lazy_bytes([config.LLM_DIR / f for f in model["files"] if f.lower().endswith(".gguf")])
             _meta_cache[model["id"]] = info
         except (OSError, gguf.GGUFError):
@@ -258,7 +258,7 @@ class LlamaManager:
             room = budget - (need - weights_mb)
             if layers and room > 0:
                 plan["partial_layers"] = max(int(layers * room / weights_mb) - 1, 0)
-                # v0.46.0: only offer "Load partly on CPU" when the rest really fits in normal RAM (never freeze the PC)
+                # v0.48.0: only offer "Load partly on CPU" when the rest really fits in normal RAM (never freeze the PC)
                 plan["ram_needed_mb"] = ram_for_layers(weights_mb, layers, plan["partial_layers"])
                 if plan["ram_needed_mb"] > warm.ram().get("available_mb", 0) - MOE_RAM_FLOOR_MB:
                     plan["partial_layers"] = None
@@ -291,7 +291,7 @@ class LlamaManager:
             auto_same_ctx = bool(plan["auto"] and plan["auto"]["ctx"] == ctx)
             if (gpu_layers is None and plan["level"] == "too_big" and not force and shrink and plan.get("moe")
                     and not auto_same_ctx):
-                # v0.46.0: a mixture-of-experts model keeps some experts in RAM instead of losing chat memory
+                # v0.48.0: a mixture-of-experts model keeps some experts in RAM instead of losing chat memory
                 cpu_moe, kv_cache = plan["moe"]["n_cpu_moe"], plan["moe"]["kv_cache"]
                 plan = {**plan, "need_mb": plan["moe"]["need_mb"], "level": "tight"}
                 note = (f"Fitted to your graphics card: {plan['moe']['ram_mb'] / 1024:.1f} GB of the model's experts "
@@ -337,7 +337,7 @@ class LlamaManager:
             ]
             lazy = int(model_info(model).get("lazy_bytes") or 0)
             if lazy:
-                # v0.46.0 Qwen4: the n-gram table stays on the disk and is read a few rows at a time. That needs the
+                # v0.48.0 Qwen4: the n-gram table stays on the disk and is read a few rows at a time. That needs the
                 # file mapped, so the read-it-all-in switch below is skipped for these models.
                 help_text = await asyncio.to_thread(_engine_help)
                 args += ["-ot", "per_layer_token_embd=CPU"]

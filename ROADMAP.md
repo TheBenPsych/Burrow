@@ -22,8 +22,8 @@ docs/DECISIONS.md). Built in this order:
 |---|---|---|
 | Fixes itself | crash recovery, out-of-memory retry, health check on open, downloads that fix themselves, self-test and roll back after updates, safety copy before updates, plain errors with Fix it, auto tidy, repeat catcher, settings doctor, fuller problem reports, timeline of what Burrow did with Undo | Done (v0.43.0) |
 | Models on autopilot | better model swaps, blind taste test, fit tuner, unused model reminder, learns your habits | Done (v0.44.0) |
-| The AI does the work | big-goal mode, one assistant for every button, how much to ask you, while-I'm-away jobs, question inbox, memory that fills itself, skills and tools it writes itself, projects that remember their goal, quick answers on the processor while the GPU is busy | Planned |
-| Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Planned |
+| The AI does the work | big-goal mode, one assistant for every button, how much to ask you, while-I'm-away jobs, question inbox, memory that fills itself, skills and tools it writes itself, projects that remember their goal, quick answers on the processor while the GPU is busy | Done (v0.46.0) |
+| Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Done (v0.47.0) |
 | Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Planned |
 
 ## Seven new features (from v0.34.0)
@@ -147,19 +147,19 @@ over the still (video autoplay loop muted). `comic.gaps` = assistant replies of 
 `/api/comic/plan` writes every missing panel with `pictures.ai_prompt` first (the chat model only), then starts all
 the drawings (one swap), as "Draw this" pictures (idx >= 100), which `panels_for` now places after the reply's text.
 
-## Qwen4 support (v0.46.0)
+## Qwen4 support (v0.48.0)
 Ben said yes to full support on 2026-12-04.
 
 | Part | Status |
 | --- | --- |
-| Newer chat engine (b12973), swapped in by itself on desktop installs | Done (v0.46.0) |
-| Fit checks skip Qwen4's on-disk word table; experts borrow RAM when tight | Done (v0.46.0) |
-| Qwen4 as the 24 GB All-rounder and Coding pick, with its picture reader | Done (v0.46.0) |
-| Qwen3.5 2B as the recommended helper | Done (v0.46.0) |
+| Newer chat engine (b12973), swapped in by itself on desktop installs | Done (v0.48.0) |
+| Fit checks skip Qwen4's on-disk word table; experts borrow RAM when tight | Done (v0.48.0) |
+| Qwen4 as the 24 GB All-rounder and Coding pick, with its picture reader | Done (v0.48.0) |
+| Qwen3.5 2B as the recommended helper | Done (v0.48.0) |
 | Uncensored Qwen4 for story setups (waits for a community release) | Next |
 | Think levels (low / high / extra high) in the Think switch | Idea |
 
-v0.46.0 notes: `gguf.tensor_sizes`/`lazy_bytes` read tensor sizes from the header; `llm.card_bytes` = files minus
+v0.48.0 notes: `gguf.tensor_sizes`/`lazy_bytes` read tensor sizes from the header; `llm.card_bytes` = files minus
 `per_layer_token_embd*`; those models load with `-ot per_layer_token_embd=CPU --lazy-mode on` and keep mmap on Windows.
 `llm.moe_spill` picks `--n-cpu-moe N` (6 GB RAM floor) before shrinking context. `fit.lazy_guess` estimates the table
 before download (Unsloth part 2 = table). `desktop.update_chat_engine` downloads to `engines/llama.new` (marker

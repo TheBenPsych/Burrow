@@ -129,7 +129,7 @@ def group_gguf_files(tree: list[dict[str, Any]]) -> list[dict[str, Any]]:
         g["quant"] = quant_label(g["key"])
         g["parts"] = len(g["files"])
         sizes = g.pop("_sizes")
-        # v0.46.0: the part that stays on the disk (Qwen4's n-gram table) never goes on the graphics card
+        # v0.48.0: the part that stays on the disk (Qwen4's n-gram table) never goes on the graphics card
         g["lazy_bytes"] = fit.lazy_guess(g["key"], g["quant"], [sizes[f] for f in g["files"]])
         if g["quant"] == "GGUF" and g["size_bytes"] < MIN_MODEL_BYTES:
             continue  # a tiny helper file (projector, draft model, etc.), not a chat model

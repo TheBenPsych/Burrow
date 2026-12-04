@@ -204,7 +204,7 @@ def _fit(model: dict[str, Any], ctx: int, budget_mb: int) -> str:
         return "soon"
     if model["role"] == "chat":
         kv = model.get("kv_kb_per_token")
-        # v0.46.0: gpu_gb = what goes on the graphics card when part of the download stays on the disk (Qwen4)
+        # v0.48.0: gpu_gb = what goes on the graphics card when part of the download stays on the disk (Qwen4)
         size, kvb = int(model.get("gpu_gb", model.get("size_gb", 0)) * 1024 ** 3), int(kv * 1024) if kv else None
         need = fit.estimate_mb(size, ctx, kvb)
         if fit.classify(need, budget_mb) == "too_big" and fit.auto_fit(size, ctx, kvb, budget_mb):
@@ -309,7 +309,7 @@ def newer_available() -> list[dict[str, Any]]:
 
 async def _start_chat(key: str, m: dict[str, Any], ctx: int) -> dict[str, Any]:
     info = await hf.repo_files(m["repo"], ctx)
-    vision = info.get("vision") if m.get("vision") else None  # v0.46.0: its picture reader comes along
+    vision = info.get("vision") if m.get("vision") else None  # v0.48.0: its picture reader comes along
     for q in m["quants"]:
         grp = next((g for g in info["files"] if g["quant"].upper() == q.upper()), None)
         if grp:

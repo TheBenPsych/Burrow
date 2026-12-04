@@ -27,6 +27,7 @@ from . import attachments, autoupdate, calc, coder, coding, compare, connectors,
 from . import browse, crashlog, folder, gameart, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal
+from . import agent, goals, inbox, learn, storypilot
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -50,6 +51,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     checked = asyncio.create_task(safeupdate.on_start())  # v0.43.0: a new version tests itself (and can go back)
     healthy = asyncio.create_task(healthcheck.watch())  # v0.43.0: health check on open + auto tidy while open
     piloted = asyncio.create_task(autopilot.watch())  # v0.44.0: models on autopilot (only while you're away)
+    goaled = asyncio.create_task(goals.resume_waiting())  # v0.46.0: big goals carry on after a restart
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if db.get_setting("look_check", True) and pictures.image_models():
@@ -71,6 +73,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     checked.cancel()
     healthy.cancel()
     piloted.cancel()
+    goaled.cancel()
     secure.cancel()
     await tls.front.stop()
     night.cancel()
@@ -149,6 +152,11 @@ app.include_router(fixit.router)
 app.include_router(doctor.router)
 app.include_router(safeupdate.router)
 app.include_router(autopilot.router)
+app.include_router(inbox.router)
+app.include_router(agent.router)
+app.include_router(goals.router)
+app.include_router(learn.router)
+app.include_router(storypilot.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -266,6 +274,8 @@ class SettingsIn(BaseModel):
     auto_continue: bool | None = None
     self_heal: bool | None = None
     auto_tidy: bool | None = None
+    auto_memory: bool | None = None
+    cpu_quick_answers: bool | None = None
     auto_load_on_start: bool | None = None
     keep_warm: bool | None = None
     artifacts: bool | None = None
@@ -357,6 +367,8 @@ def _settings() -> dict[str, Any]:
         "fast_replies": bool(db.get_setting("fast_replies", True)),
         "self_heal": bool(db.get_setting("self_heal", True)),
         "auto_tidy": bool(db.get_setting("auto_tidy", True)),
+        "auto_memory": bool(db.get_setting("auto_memory", True)),
+        "cpu_quick_answers": bool(db.get_setting("cpu_quick_answers", True)),
         "online_checks": online_checks(),
         "auto_update": autoupdate.status(),
     }
@@ -406,6 +418,10 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("self_heal", s.self_heal)
     if s.auto_tidy is not None:
         db.set_setting("auto_tidy", s.auto_tidy)
+    if s.auto_memory is not None:
+        db.set_setting("auto_memory", s.auto_memory)
+    if s.cpu_quick_answers is not None:
+        db.set_setting("cpu_quick_answers", s.cpu_quick_answers)
     if s.auto_load_on_start is not None:
         db.set_setting("auto_load_on_start", s.auto_load_on_start)
     if s.keep_warm is not None:
@@ -1613,6 +1629,30 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if not needs_swap:
                 async for ev in _role_switch(conv, status, code_mode):
                     yield ev
+            if (needs_swap and llm.manager.status()["state"] != "ready" and user_msg and not code_mode
+                    and images.manager.busy() and db.get_setting("cpu_quick_answers", True) and helper.picked_id()
+                    and not _is_story(conv) and len(user_msg["content"]) <= 300):
+                # v0.46.0: pictures are being drawn, so a short question is answered by the small helper model on the
+                # processor instead of swapping the big model back (the pictures keep the graphics card)
+                quick_text = []
+                if await helper.helper.ensure():
+                    yield step("cpu", "Answering on the processor while your pictures finish")
+                    msgs_q = [{"role": "system", "content": "Answer briefly, plainly and kindly."}] + [
+                        {"role": m["role"], "content": m["content"]} for m in history[-6:]
+                        if m["role"] in ("user", "assistant") and isinstance(m.get("content"), str)]
+                    try:
+                        async for ev in helper.helper.stream(msgs_q, {"think": False, "max_tokens": 500,
+                                                                      "temperature": 0.5}):
+                            if ev.get("type") == "content":
+                                quick_text.append(ev["text"])
+                                yield _sse({"type": "content", "text": ev["text"]})
+                    except helper.HelperError:
+                        pass
+                if quick_text:
+                    qmsg = db.add_message(cid, "assistant", "".join(quick_text), "", "Helper (processor)")
+                    yield step("cpu", "Answered on the processor", "done")
+                    yield _sse({"type": "done", "message": qmsg, "truncated": False})
+                    return
             if needs_swap and llm.manager.status()["state"] != "ready":
                 name = (db.get_model((swapper.swapped_out or {}).get("model_id") or "") or {}).get("name", "")
                 yield step("swap", f"Swapping back to your chat model {name}".strip())
@@ -1720,6 +1760,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                                if hits else "Nothing about that in your folder", "done")
                 if hits:
                     system = (system + "\n\n" if system else "") + folder.block(hits)
+            if ask_text and not cont_msg and not _is_story(conv) and agent.on() and agent.wants(ask_text):
+                async for kind, sid, text_, state in agent.gather(ask_text, recent, conv, llm.manager.complete_tools):
+                    if kind == "step":  # v0.46.0: the AI uses Burrow's own tools (characters, memory, projects...)
+                        yield step(sid, text_, state)
+                    else:
+                        system = (system + "\n\n" if system else "") + text_
             if ask_text and not cont_msg and meaning.recall_on(conv) and meaning.wants_recall(ask_text):
                 yield step("recall", "Looking through your past chats")  # v0.28.0
                 try:
@@ -1968,6 +2014,15 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 autopilot.after_reply(conv)
             except Exception:  # noqa: BLE001
                 pass
+            try:  # v0.46.0: memory fills itself, repeated corrections become skill offers, project goals move on
+                learn.after_reply(db.get_conversation(cid) or conv, "" if cont_msg else (ask_text or ""))
+            except Exception:  # noqa: BLE001
+                pass
+            if _is_story(conv) and not code_mode:
+                try:  # v0.47.0: character cards, lore, look training offers and add-ons, by themselves
+                    storypilot.after_story_reply(db.get_conversation(cid) or conv)
+                except Exception:  # noqa: BLE001
+                    pass
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
                 config.background(_better_title(cid, *auto_title))
@@ -2047,7 +2102,7 @@ def scan_local_models() -> int:
 
 def _model_out(m: dict[str, Any], ctx: int) -> dict[str, Any]:
     info = llm.model_info(m)
-    weights = llm.card_bytes(m)  # v0.46.0: tables that stay on the disk (Qwen4) don't count
+    weights = llm.card_bytes(m)  # v0.48.0: tables that stay on the disk (Qwen4) don't count
     need = fit.estimate_mb(weights, ctx, info.get("kv_bytes_per_token") or None)
     budget = fit.total_budget_mb(gpu.status())
     level = fit.classify(need, budget)
@@ -2723,6 +2778,8 @@ def patch_image(iid: str, f: FavoriteIn) -> dict[str, Any]:
     out = db.set_image_favorite(iid, f.favorite)
     if not out:
         raise _404("Picture not found")
+    if f.favorite:
+        storypilot.note_picture(out, True)  # v0.47.0: learns your picture taste
     return out
 
 
@@ -2734,6 +2791,7 @@ def delete_image(iid: str) -> dict[str, bool]:
         raise HTTPException(409, f"This picture is {who}'s locked look. Open Characters, open {who} and press Unlock "
                                  "first, then you can delete it.")
     if im:
+        storypilot.note_picture(im, False)  # v0.47.0: learns your picture taste
         _remove_image(im)
     return {"ok": True}
 

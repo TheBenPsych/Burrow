@@ -74,7 +74,7 @@ ENGINE_MARK = "burrow-engine.txt"  # which llama.cpp build sits in the chat engi
 
 
 def engine_tag(folder: Path | None = None) -> str:
-    """The llama.cpp build in the chat engine folder. Folders from before v0.46.0 have no note: they hold b12843."""
+    """The llama.cpp build in the chat engine folder. Folders from before v0.48.0 have no note: they hold b12843."""
     try:
         return ((folder or llama_dir()) / ENGINE_MARK).read_text().strip() or "b12843"
     except OSError:
@@ -117,7 +117,7 @@ def swap_in_new_engine() -> bool:
 
 
 async def update_chat_engine() -> bool:
-    """v0.46.0: bring an existing desktop install's chat engine up to LLAMA_BUILD (needed for Qwen4). Downloads next to
+    """v0.48.0: bring an existing desktop install's chat engine up to LLAMA_BUILD (needed for Qwen4). Downloads next to
     the old engine and swaps it in when nothing is running. Never raises: on any problem the old engine keeps working
     and the next start tries again."""
     global _engine_update_tried

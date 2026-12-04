@@ -1,4 +1,4 @@
-"""v0.46.0 Qwen4 support: the n-gram table stays off the graphics card, experts can sit in RAM, new engine swap."""
+"""v0.48.0 Qwen4 support: the n-gram table stays off the graphics card, experts can sit in RAM, new engine swap."""
 import struct
 
 import pytest
@@ -90,7 +90,7 @@ def test_new_engine_swaps_in(tmp_path, monkeypatch):
     cur.mkdir()
     (cur / host.exe("llama-server")).write_text("old")
     monkeypatch.setattr(config, "LLAMA_SERVER_BIN", str(cur / host.exe("llama-server")))
-    assert desktop.engine_tag() == "b12843"  # no note: an engine from before v0.46.0
+    assert desktop.engine_tag() == "b12843"  # no note: an engine from before v0.48.0
     assert desktop.swap_in_new_engine() is False  # nothing downloaded yet
     new = tmp_path / "llama.new"
     new.mkdir()

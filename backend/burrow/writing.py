@@ -152,6 +152,12 @@ def save_manuscript(mid: str, body: SaveIn) -> dict[str, Any]:
         with db.tx() as conn:
             conn.execute(f"UPDATE manuscripts SET {', '.join(sets)}, updated_at = ? WHERE id = ?", (*vals, time.time(), mid))
     out = get(mid) or {}
+    if body.text is not None:
+        try:  # v0.47.0: learns your writing taste (offers a "My writing" style now and then)
+            from . import storypilot
+            storypilot.note_writing(out)
+        except Exception:  # noqa: BLE001
+            pass
     out.pop("text", None)  # the page already has it; saving often shouldn't send a whole novel back
     return out
 

@@ -20,7 +20,7 @@ to this file updates every install without an app release**. A fetched copy is o
   for the fit estimate). Image (hf): `repo` + `path` or `match` (substring of the file name), `family`, `kind`.
   Image (civitai): `civitai_model` (newest version is downloaded), `family`. `vram_gb` = VRAM needed to run.
   `fallbacks`: other model keys to try if this one is gone. `uncensored`, `why` (one plain sentence), `link`.
-  Chat extras (v0.46.0): `gpu_gb` = what goes on the graphics card when part of the download stays on the disk
+  Chat extras (v0.48.0): `gpu_gb` = what goes on the graphics card when part of the download stays on the disk
   (Qwen4's n-gram table; `size_gb` is then the download size), `vision: true` = download the picture reader too,
   `experts` + `layers` = a mixture-of-experts model whose experts may sit in RAM (counted as "tight", not too big).
 - `tiers`: card sizes; Burrow picks the largest tier whose `min_gb` the card reaches.
@@ -43,5 +43,5 @@ guides. Video timings on an RTX 3090 are estimates (4090 figures + 40-50%) until
   [Unsloth guide](https://unsloth.ai/docs/models/qwen4): unsloth/Qwen4-35B-A3B-GGUF UD-IQ4_XS is Unsloth's pick for
   24 GB (20.5 GB on the card, 32.0 GB download; the second file is the n-gram table). Needs llama.cpp with PR #33626
   (b12973 or newer). Now the 24 GB All-rounder and Coding pick. No uncensored version existed yet, so the
-  uncensored setups keep Qwen3.8 27B abliterated. Older Burrow versions (before 0.46.0) can't load it.
+  uncensored setups keep Qwen3.8 27B abliterated. Older Burrow versions (before 0.48.0) can't load it.
 - Helper: unsloth/Qwen3.5-2B-GGUF (official Qwen3.5 2B). There is no official small Qwen3.8 or Qwen4.
