@@ -3,11 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.54.1] – 2026-12-04 · Installer always asks who it's for
+## [0.54.1] – 2026-12-04 · Safer with two Windows accounts
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
 ### Bug fixes
+- **Burrow open in two Windows accounts at once could overload the graphics card** (screens going black). Burrow now
+  spots a copy open in another account: it doesn't load a chat model by itself, and loading a model or making a
+  picture says to close the other one first.
+- When two Windows accounts use the same chats folder, Burrow opens in only one of them at a time (two copies writing
+  the same chats at once could damage them).
 - Running Burrow-Setup.exe by hand on a PC that already had Burrow skipped the "Install for all users / for me only"
   question and kept "for me only". It now always asks. Updates from the app keep the way Burrow is installed.
 
