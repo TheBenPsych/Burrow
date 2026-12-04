@@ -139,6 +139,7 @@ def test_agent_reads_edits_with_approval_and_finishes(client, fake_model):
         ("read_file", {"path": "index.html"}),
         ("edit_file", {"path": "index.html", "old_text": "<h1>Agent</h1>", "new_text": "<h1>Hello</h1>"}),
         ("write_file", {"path": "notes/readme.txt", "content": "hi"}),
+        ("update_plan", {"steps": [{"text": "Change the title", "done": True}, {"text": "Check it", "done": True}]}),
         ("finish", {"summary": "Changed the title."}),
     ])
     tid = client.post(f"/api/code/projects/{pid}/tasks", json={"text": "Make the title say Hello"}).json()["id"]
@@ -387,7 +388,28 @@ def test_end_to_end_with_the_engine(client, monkeypatch):
     st = llm.manager.status()
     assert st["model_id"] == m["id"] and st["ctx"] >= 16384  # loaded for the task, with the longer memory
     kinds = [e["kind"] for e in t["events"]]
-    assert kinds.count("thought") == 5 and "status" in kinds and t["plan"][0]["text"] == "Look at the page"
+    assert kinds.count("thought") == 6 and "status" in kinds and t["plan"][0]["text"] == "Look at the page"
     assert t["model"] == m["name"]
     client.put("/api/code/settings", json={"code_model": "auto"})
     client.post("/api/models/unload")
+
+
+def test_plan_helpers_and_finish_guard(client, fake_model):
+    from burrow import coder
+    plan = [{"text": "a", "done": True}, {"text": "b"}, {"text": "c"}]
+    assert coder.current_step(plan) == 1
+    assert coder.current_step([{"text": "a"}, {"text": "b", "doing": True}]) == 1
+    assert coder.current_step([{"text": "a", "done": True}]) == -1
+    assert "step 2: b" in coder.plan_nudge({"plan": plan}) and "[>] 2. b" in coder.plan_text({"plan": plan})
+    assert "update_plan" in coder.plan_nudge({"plan": []})
+    pid = client.post("/api/code/projects", json={"name": "Guard", "starter": "web"}).json()["project"]["id"]
+    s = fake_model([
+        ("update_plan", {"steps": [{"text": "One"}, {"text": "Two"}]}),
+        ("finish", {"summary": "Early."}),
+        ("finish", {"summary": "Really done."}),
+    ])
+    tid = client.post(f"/api/code/projects/{pid}/tasks", json={"text": "Do two things"}).json()["id"]
+    t = wait_state(client, tid, ("done",))
+    tool_msgs = [m["content"] for m in s.seen[-1] if m["role"] == "tool"]
+    assert any("plan still has steps" in m for m in tool_msgs)
+    assert "Really done." in t["events"][-1]["text"]

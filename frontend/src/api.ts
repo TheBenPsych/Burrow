@@ -303,7 +303,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
 // ---------- coding helper (Stage 8) ----------
 export type CodeSettings = { code_model: string; code_ctx: number; code_mem_mb: number; code_timeout_min: number;
   code_fail_limit: number; code_think: boolean; code_instructions: string; code_web_default: boolean;
-  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; models: { id: string; name: string }[]; auto_name: string };
+  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; code_long_jobs: boolean; models: { id: string; name: string }[]; auto_name: string };
 export type CodeProject = { id: string; name: string; starter: string; created_at: number; updated_at: number; burrow_project?: string | null };
 export type CodeFile = { path: string; dir: boolean; depth: number; size?: number; heavy?: boolean };
 export type CodeTaskInfo = { id: string; title: string; state: string; created_at: number; updated_at: number };
@@ -314,7 +314,7 @@ export type CodeEvent = { n: number; t: number; kind: string; text?: string; sta
   output?: string; exit?: number | null; seconds?: number; chars?: number; what?: string; target?: string;
   results?: { title: string; url: string; snippet: string }[] };
 export type CodeTask = { id: string; project_id: string; title: string; state: string; rev: number; events: CodeEvent[];
-  plan: { text: string; done: boolean }[]; allow_edits: boolean; allow_runs: boolean; allow_web?: boolean; mode?: "talk" | "build"; model: string };
+  plan: { text: string; done: boolean; doing?: boolean }[]; allow_edits: boolean; allow_runs: boolean; allow_web?: boolean; mode?: "talk" | "build"; model: string };
 export type CodeStatus = { sandbox: { ready: boolean; docker: boolean; api_ok: boolean; image: boolean; note: string;
   setup: { running: boolean; log: string; error: string; elapsed_s: number } };
   model: { id: string; name: string } | null; busy: string | null;

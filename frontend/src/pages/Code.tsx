@@ -218,6 +218,8 @@ function HelperSettings() {
           onChange={(e) => save({ coding_mode: e.target.checked })} /> Coding mode in chats: coding questions get calm settings and the coding model, never a story character</label>
         <label className="row" style={{ marginBottom: 14 }}><input type="checkbox" checked={s.code_self_check}
           onChange={(e) => save({ code_self_check: e.target.checked })} /> Check code in chat replies for mistakes before it's final (a little slower)</label>
+        <label className="row" style={{ marginBottom: 14, marginTop: -6 }}><input type="checkbox" checked={s.code_long_jobs}
+          onChange={(e) => save({ code_long_jobs: e.target.checked })} /> Long jobs: keep going past {60} steps while the plan keeps moving forward (up to 240)</label>
         <label className="field"><span className="lbl">Standing instructions (it reads these every step)</span>
           <textarea rows={3} defaultValue={s.code_instructions} maxLength={4000} placeholder="For example: My mods use the mod id rubymod."
             onBlur={(e) => e.target.value !== s.code_instructions && save({ code_instructions: e.target.value })} /></label>
@@ -454,13 +456,18 @@ function TaskView({ pid, tid, st, onCreated, onChanged, onOpenFile }: {
   );
 }
 
-function PlanCard({ plan }: { plan: { text: string; done: boolean }[] }) {
+function PlanCard({ plan }: { plan: { text: string; done: boolean; doing?: boolean }[] }) {
   const done = plan.filter((s) => s.done).length;
+  const marked = plan.findIndex((s) => s.doing && !s.done);
+  const cur = marked >= 0 ? marked : plan.findIndex((s) => !s.done);
   return (
     <div className="code-plan">
-      <div className="faint small">Plan · {done} of {plan.length} done</div>
-      {plan.map((s, i) => <div key={i} className={"code-plan-step" + (s.done ? " done" : "")}>
-        {s.done ? <IconCheck className="ico" /> : <span className="box" />}{s.text}</div>)}
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <span className="faint small">Plan · {done} of {plan.length} done{cur >= 0 ? ` · on step ${cur + 1}` : ""}</span>
+        <span className="code-plan-bar"><i style={{ width: `${plan.length ? (done / plan.length) * 100 : 0}%` }} /></span>
+      </div>
+      {plan.map((s, i) => <div key={i} className={"code-plan-step" + (s.done ? " done" : i === cur ? " doing" : "")}>
+        {s.done ? <IconCheck className="ico" /> : i === cur ? <span className="spinner small" /> : <span className="box" />}{s.text}</div>)}
     </div>
   );
 }

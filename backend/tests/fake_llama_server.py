@@ -165,6 +165,7 @@ class H(BaseHTTPRequestHandler):
             ("edit_file", {"path": "index.html", "old_text": "</h1>", "new_text": " (made by the helper)</h1>"}),
             ("run", {"command": "ls -la && echo all good", "why": "List the project's files"}),
             ("finish", {"summary": "I changed the heading. Open index.html to see it."}),
+            ("finish", {"summary": "I changed the heading. Open index.html to see it."}),  # plan steps still open: asked once
         ]
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
