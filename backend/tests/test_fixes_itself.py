@@ -2,7 +2,6 @@
 settings doctor with Undo, safety copies and the self-test after updates, downloads that try again by themselves."""
 
 import json
-import os
 import time
 
 import pytest
@@ -238,4 +237,5 @@ async def _heal_once(mgr, job):
 def test_report_has_health_and_what_burrow_did(client):
     text = client.post("/api/diagnostics", json={"error": "boom"}).json()["text"]
     assert "## Health check" in text and "## What Burrow did by itself" in text
-    assert os.sep + "Users" + os.sep not in text
+    import re
+    assert not re.search(r"(?i)[\\/](users|home)[\\/](?!~)[^\\/\s]", text)  # user names in paths are hidden
