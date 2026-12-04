@@ -78,7 +78,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   the other.
 - 🎭 **Voices with feeling and audiobooks**: an optional voice that whispers, laughs and shouts with the story, voices
   copied from a short clip, and Export → **Audiobook (.mp3)** to listen to a whole story anywhere.
-- 📖 **Comic pages**: Export → **Comic pages (.pdf)** turns a story's pictures into comic pages with narration boxes.
+- 📖 **Comic pages**: Export → **Comic pages (.pdf)** turns a story's pictures into comic pages with narration boxes,
+  and the AI can draw the panels for parts of the story that have no picture yet.
+- 🎞️ **Moving pictures in stories**: press **Make it move** under a story picture and it plays right there, looping.
 - 🎮 **Visual novel**: Export → **Visual novel (.html)** turns a story into one file you double-click to play like a
   game: its pictures are the backgrounds, characters stand on the stage with name plates, every Retry becomes a choice,
   and each line can be read aloud in the character's own voice. It works offline, also on a phone.

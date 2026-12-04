@@ -28,6 +28,21 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
   fails with new errors counts as progress, so it doesn't stop too early while it works through them.
 - Code → Helper settings has three new switches: coding mode in chats, the self-check, and builds without asking.
 
+## [0.40.0] – 2026-12-04 · Moving pictures in stories, and comics that draw their own missing panels
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- **Make it move**: under any finished picture in a chat, press **Make it move**. About 5 seconds of movement is made
+  from it (with the video model you already have), and then it plays right there in the story, looping and silent,
+  like a living illustration. "Show the still picture" switches back, and the clip is on the Video page too.
+- **The AI draws the missing comic panels**: in Export → Comic pages, if parts of the story have no picture, press
+  **Let the AI draw the missing panels**. The AI reads each of those parts and writes a panel for it first, then they
+  are all drawn in one go (up to 12 at a time) and appear in the comic as they finish, with captions from the story.
+
+### Changes
+- Comic pages now also use pictures made with **Draw this** under a reply.
+
 ## [0.39.1] – 2026-12-04 · Smarter settings per model, lighter long chats, web search in every chat
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
