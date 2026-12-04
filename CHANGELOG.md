@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.38.0] – 2026-12-03 · Play your story as a visual novel
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- **Visual novel**: click a chat's name (or the download button on a project) → Export → **Visual novel (.html)**.
+  Burrow makes one file that plays your story like a visual novel game in any browser, with no internet:
+  - the story's pictures are the backgrounds, and they change where each picture was in the story,
+  - characters stand on the stage, cut out of their portrait or their story pictures, with a coloured name plate,
+  - every time you pressed Retry becomes a choice for the reader, at the place where the story went another way,
+  - optional voices read every line, each character in their own voice (needs Read aloud),
+  - Auto, Skip, a log of the story so far, going back a line, chapters for projects, and it remembers where you were.
+- Cutting characters out uses a small tool (about 200 MB, downloaded the first time) that runs on the processor.
+  Without it, characters stand in a picture frame.
+
 ## [0.37.1] – 2026-12-04 · Faster long stories, prompts without swapping
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

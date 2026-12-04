@@ -79,6 +79,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🎭 **Voices with feeling and audiobooks**: an optional voice that whispers, laughs and shouts with the story, voices
   copied from a short clip, and Export → **Audiobook (.mp3)** to listen to a whole story anywhere.
 - 📖 **Comic pages**: Export → **Comic pages (.pdf)** turns a story's pictures into comic pages with narration boxes.
+- 🎮 **Visual novel**: Export → **Visual novel (.html)** turns a story into one file you double-click to play like a
+  game: its pictures are the backgrounds, characters stand on the stage with name plates, every Retry becomes a choice,
+  and each line can be read aloud in the character's own voice. It works offline, also on a phone.
 - 🔍 **Automatic look check**: after a picture of one person with a saved look, Burrow checks their hair and eye
   colours; the drawing that matches best comes first, and if none match it draws once more by itself.
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.

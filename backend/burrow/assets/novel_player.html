@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<!-- Made with Burrow. Everything (story, pictures, voices) is inside this one file: it works offline. -->
+<style>
+  :root { --ink: #f6efe6; --muted: #cbbfb2; --box: rgba(18, 14, 12, .82); --line: rgba(255, 255, 255, .14); --accent: #f2a65a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0d0b0a; color: var(--ink); font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  #stage { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
+  .bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, #3a2c24, #120e0c 70%) center/cover no-repeat; transition: opacity .9s ease; }
+  .bg.img { background-size: cover; }
+  #sprites { position: absolute; left: 0; right: 0; bottom: 0; height: 88%; pointer-events: none; }
+  .sprite { position: absolute; bottom: 0; height: 100%; max-width: 46%; transition: left .5s ease, opacity .4s ease, filter .3s ease, transform .3s ease; transform: translateX(-50%); display: flex; align-items: flex-end; justify-content: center; }
+  .sprite img { max-height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(0,0,0,.55)); }
+  .sprite.framed { height: 62%; bottom: 30%; }
+  .sprite.framed img { border-radius: 14px; border: 3px solid rgba(255,255,255,.75); box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  .sprite.dim { filter: brightness(.55) saturate(.8); transform: translateX(-50%) scale(.97); }
+  #box { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(980px, calc(100% - 24px)); min-height: 150px; background: var(--box); border: 1px solid var(--line); border-radius: 16px; padding: 30px 28px 22px; backdrop-filter: blur(6px); cursor: pointer; }
+  #name { position: absolute; top: -18px; left: 22px; padding: 5px 16px; border-radius: 10px; background: #2a211c; border: 1px solid var(--line); font-weight: bold; font-size: 17px; letter-spacing: .02em; display: none; }
+  #text { font-size: clamp(17px, 2.1vw, 21px); line-height: 1.55; min-height: 3.1em; }
+  #text.mine { font-style: italic; color: var(--muted); }
+  #more { position: absolute; right: 18px; bottom: 10px; opacity: .7; animation: bob 1.1s ease-in-out infinite; display: none; }
+  @keyframes bob { 50% { transform: translateY(3px); } }
+  #bar { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 5; }
+  #bar button, .menu button, #choices button { background: rgba(18,14,12,.78); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; cursor: pointer; font-family: system-ui, sans-serif; font-size: 14px; }
+  #bar button.on { border-color: var(--accent); color: var(--accent); }
+  #choices { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0,0,0,.45); z-index: 4; padding: 20px; }
+  #choices h3 { margin: 0 0 6px; font-weight: normal; color: var(--muted); }
+  #choices button { width: min(640px, 100%); padding: 14px 18px; font-family: inherit; font-size: 18px; text-align: left; }
+  #choices button:hover, .menu button:hover { border-color: var(--accent); }
+  .card { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: rgba(8,6,5,.86); z-index: 6; text-align: center; padding: 24px; }
+  .card h1 { font-size: clamp(30px, 6vw, 58px); margin: 0 0 8px; font-weight: normal; }
+  .card p { color: var(--muted); margin: 4px 0 22px; }
+  .menu { display: flex; flex-direction: column; gap: 10px; min-width: 240px; }
+  .menu button { padding: 12px 18px; font-size: 16px; }
+  #chapter { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72); z-index: 3; font-size: clamp(26px, 4vw, 40px); letter-spacing: .04em; }
+  #log { position: absolute; inset: 0; display: none; background: rgba(8,6,5,.94); z-index: 7; overflow: auto; padding: 60px max(20px, calc(50% - 440px)) 40px; }
+  #log p { line-height: 1.5; margin: 0 0 12px; } #log b { color: var(--accent); }
+  #log .close { position: fixed; top: 12px; right: 12px; }
+  .hint { position: absolute; left: 12px; top: 12px; font: 12px system-ui, sans-serif; color: var(--muted); opacity: .75; }
+  @media (max-width: 640px) { #box { padding: 26px 16px 18px; min-height: 130px; } .sprite { max-width: 60%; } .hint { display: none; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg" id="bgA"></div><div class="bg" id="bgB" style="opacity:0"></div>
+  <div id="sprites"></div>
+  <div id="chapter"></div>
+  <div class="hint">Click, Space or Enter: next · Backspace: back · L: story so far</div>
+  <div id="bar">
+    <button id="bLog" title="The story so far (L)">Log</button>
+    <button id="bAuto" title="Go on by itself">Auto</button>
+    <button id="bSkip" title="Fast forward">Skip</button>
+    <button id="bVoice" title="Voices on or off">Voices</button>
+    <button id="bMenu" title="Menu">Menu</button>
+  </div>
+  <div id="box"><div id="name"></div><div id="text"></div><div id="more">▼</div></div>
+  <div id="choices"></div>
+  <div class="card" id="title"><h1></h1><p></p><div class="menu" id="titleMenu"></div></div>
+  <div id="log"><button class="close" id="logClose">Close</button><div id="logBody"></div></div>
+</div>
+<audio id="voice"></audio><audio id="music" loop></audio>
+<script>
+const DATA = /*{{DATA}}*/null;
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const KEY = "burrow-novel:" + DATA.title + ":" + DATA.made + ":" + Object.keys(DATA.nodes).length;
+  let st = { node: DATA.start, i: 0, bg: "", stage: [], chapter: "" };
+  let typing = null, full = "", auto = false, skip = false, voicesOn = true, autoTimer = null, history = [], back = [];
+  const hasVoices = Object.keys(DATA.voices || {}).length > 0;
+  if (!hasVoices) $("bVoice").style.display = "none";
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private window */ } }
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+
+  let front = "A";
+  function setBg(key, instant) {
+    if (st.bg === key && !instant) return;
+    st.bg = key;
+    const url = key && DATA.images[key];
+    const next = front === "A" ? "B" : "A";
+    const el = $("bg" + next), old = $("bg" + front);
+    el.className = "bg" + (url ? " img" : "");
+    el.style.backgroundImage = url ? `url("${url}")` : "";
+    el.style.transition = instant ? "none" : ""; old.style.transition = instant ? "none" : "";
+    el.style.opacity = 1; old.style.opacity = 0; front = next;
+  }
+  function drawStage(speaker) {
+    const box = $("sprites"); box.innerHTML = "";
+    const people = st.stage.filter((n) => DATA.cast[n] && DATA.cast[n].sprite && DATA.images[DATA.cast[n].sprite]);
+    const spots = people.length === 1 ? [50] : people.length === 2 ? [27, 73] : [];
+    people.forEach((n, k) => {
+      const c = DATA.cast[n], d = document.createElement("div");
+      d.className = "sprite" + (c.framed ? " framed" : "") + (speaker && speaker !== n ? " dim" : "");
+      d.style.left = spots[k] + "%";
+      const img = document.createElement("img"); img.src = DATA.images[c.sprite]; img.alt = n; d.appendChild(img);
+      box.appendChild(d);
+    });
+  }
+  function enter(name) {
+    if (!name || !DATA.cast[name]) return;
+    st.stage = st.stage.filter((n) => n !== name); st.stage.push(name);
+    if (st.stage.length > 2) st.stage.shift();
+  }
+  function line() { return DATA.nodes[st.node] && DATA.nodes[st.node].lines[st.i]; }
+
+  function show() {
+    clearTimeout(autoTimer);
+    let ln = line();
+    while (ln && (ln.bg !== undefined || ln.chapter !== undefined)) {   // background changes and chapter cards
+      if (ln.bg !== undefined) setBg(ln.bg);
+      if (ln.chapter !== undefined) { st.i++; chapterCard(ln.chapter); return; }
+      st.i++; ln = line();
+    }
+    if (!ln) return endOfNode();
+    const who = ln.who || "";
+    if (who && who !== "You") enter(who);
+    drawStage(who && who !== "You" ? who : "");
+    const name = $("name");
+    if (who) { name.style.display = "block"; name.textContent = who; name.style.color = (DATA.cast[who] || {}).color || "var(--muted)"; }
+    else name.style.display = "none";
+    $("text").className = ln.mine ? "mine" : "";
+    history.push({ who, text: ln.text }); if (history.length > 400) history.shift();
+    type(ln.text);
+    playVoice(ln.voice);
+    save();
+  }
+  function type(t) {
+    full = t; clearInterval(typing); $("more").style.display = "none";
+    const el = $("text");
+    if (skip) { el.textContent = t; return done(); }
+    let k = 0; el.textContent = "";
+    typing = setInterval(() => { k += 2; el.textContent = t.slice(0, k); if (k >= t.length) { clearInterval(typing); typing = null; done(); } }, 16);
+  }
+  function done() {
+    $("more").style.display = "block";
+    if (skip) autoTimer = setTimeout(advance, 60);
+    else if (auto && !(voicesOn && hasVoices && !$("voice").paused)) autoTimer = setTimeout(advance, 900 + full.length * 28);
+  }
+  function playVoice(key) {
+    const a = $("voice"); a.pause();
+    if (!key || !voicesOn || skip || !DATA.voices[key]) return;
+    a.src = DATA.voices[key]; a.play().catch(() => {});
+  }
+  $("voice").addEventListener("ended", () => { if (auto && !typing) autoTimer = setTimeout(advance, 600); });
+
+  function advance() {
+    if ($("choices").style.display === "flex" || $("title").style.display === "flex") return;
+    if (typing) { clearInterval(typing); typing = null; $("text").textContent = full; done(); return; }
+    back.push({ ...st, stage: [...st.stage] }); if (back.length > 200) back.shift();
+    st.i++; show();
+  }
+  function goBack() {
+    const prev = back.pop(); if (!prev) return;
+    st = prev; setBg(st.bg, true); history.pop(); history.pop(); show();
+  }
+  function endOfNode() {
+    const node = DATA.nodes[st.node];
+    if (node && node.choices.length) return choose(node.choices);
+    if (node && node.next) { st.node = node.next; st.i = 0; return show(); }
+    skip = false; auto = false; syncBar();
+    localStorage.removeItem(KEY);
+    titleCard("The End", "Thanks for reading.", [["Play again", () => startNew()], ["Story so far", openLog]]);
+  }
+  function choose(choices) {
+    skip = false; syncBar();
+    const box = $("choices"); box.innerHTML = "<h3>Which way does the story go?</h3>";
+    choices.forEach((c) => {
+      const b = document.createElement("button"); b.textContent = c.label;
+      b.onclick = () => { box.style.display = "none"; back = []; st.node = c.to; st.i = 0; show(); };
+      box.appendChild(b);
+    });
+    box.style.display = "flex";
+  }
+  function chapterCard(name) {
+    const c = $("chapter"); c.textContent = name; c.style.display = "flex";
+    const ch = (DATA.chapters || []).find((x) => x.title === name);
+    playMusic(ch && ch.conv);
+    setTimeout(() => { c.style.display = "none"; show(); }, skip ? 300 : 1800);
+  }
+  function playMusic(conv) {
+    const m = $("music"), url = conv && DATA.music && DATA.music[conv];
+    if (!url) { if (!conv) return; m.pause(); return; }
+    if (m.dataset.conv === conv) return;
+    m.dataset.conv = conv; m.src = url; m.volume = .45; m.play().catch(() => {});
+  }
+  function titleCard(h, p, items) {
+    const t = $("title"); t.querySelector("h1").textContent = h; t.querySelector("p").textContent = p;
+    const menu = $("titleMenu"); menu.innerHTML = "";
+    items.forEach(([label, fn]) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { t.style.display = "none"; fn(); }; menu.appendChild(b); });
+    t.style.display = "flex";
+  }
+  function startNew() {
+    st = { node: DATA.start, i: 0, bg: "", stage: [] }; history = []; back = [];
+    setBg("", true); playMusic(DATA.chapters && DATA.chapters[0] && DATA.chapters[0].conv); show();
+  }
+  function resume(s) { st = s; setBg(st.bg, true); show(); }
+  function openLog() {
+    $("logBody").innerHTML = "";
+    history.forEach((h) => { const p = document.createElement("p"); if (h.who) { const b = document.createElement("b"); b.textContent = h.who + ": "; p.appendChild(b); } p.appendChild(document.createTextNode(h.text)); $("logBody").appendChild(p); });
+    $("log").style.display = "block"; $("log").scrollTop = 1e9;
+  }
+  function syncBar() { $("bAuto").classList.toggle("on", auto); $("bSkip").classList.toggle("on", skip); $("bVoice").classList.toggle("on", voicesOn); }
+  function menu() {
+    titleCard(DATA.title, "Paused", [["Keep reading", () => show()], ["Start over", startNew], ["Story so far", openLog]]);
+  }
+
+  $("box").addEventListener("click", advance);
+  $("sprites").addEventListener("click", advance);
+  $("bLog").onclick = openLog; $("logClose").onclick = () => { $("log").style.display = "none"; };
+  $("bAuto").onclick = () => { auto = !auto; skip = false; syncBar(); if (auto && !typing) advance(); };
+  $("bSkip").onclick = () => { skip = !skip; auto = false; syncBar(); if (skip) advance(); };
+  $("bVoice").onclick = () => { voicesOn = !voicesOn; syncBar(); if (!voicesOn) $("voice").pause(); };
+  $("bMenu").onclick = menu;
+  document.addEventListener("keydown", (e) => {
+    if ($("log").style.display === "block") { if (e.key === "Escape" || e.key === "l") $("log").style.display = "none"; return; }
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); advance(); }
+    else if (e.key === "Backspace") { e.preventDefault(); goBack(); }
+    else if (e.key === "l" || e.key === "L") openLog();
+    else if (e.key === "Escape") menu();
+  });
+  syncBar();
+  const saved = load();
+  const chapters = DATA.chapters || [];
+  titleCard(DATA.title, chapters.length > 1 ? chapters.length + " chapters" : "A story made with Burrow",
+    (saved ? [["Continue", () => resume(saved)]] : []).concat([["Start", startNew]])
+      .concat(chapters.length > 1 ? chapters.map((c, k) => ["Chapter " + (k + 1) + ": " + c.title, () => { st = { node: c.start, i: 0, bg: "", stage: [] }; setBg("", true); playMusic(c.conv); show(); }]) : []));
+})();
+</script>
+</body>
+</html>
