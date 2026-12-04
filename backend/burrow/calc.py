@@ -44,6 +44,28 @@ RULES = ("You can run Python code before you answer. If the user's message needs
          "statistics, counting, or reading an attached data file), call run_python with a short program that prints the "
          "answer. If it doesn't need that, reply with just the word SKIP and call nothing. Keep programs short.")
 
+RULES += (" If the user wants a chart or graph, also print the exact labels and numbers the chart needs (keep it to "
+          "at most 40 points: group or sum when there are more).")
+
+# v0.42.0: charts in chat. The reply draws one with a ```chart block (drawn by Burrow, no code needed).
+CHART_RE = re.compile(r"\b(charts?|graphs?|plot(ted|ting)?|visuali[sz]\w*|diagram of (the )?(numbers|data)|"
+                      r"bar chart|pie chart|line chart|trend|over time|compare (the )?(numbers|columns|months|years))\b", re.I)
+CHART_RULES = (
+    "CHARTS: you can show a real chart in your reply. Write a fenced code block with the language chart and JSON "
+    "inside, like this:\n```chart\n{\"type\": \"bar\", \"title\": \"Sales by month\", \"x\": \"Month\", "
+    "\"y\": \"Sales ($)\", \"labels\": [\"Jan\", \"Feb\", \"Mar\"], \"series\": [{\"name\": \"2025\", "
+    "\"values\": [120, 95, 140]}]}\n```\n"
+    "type is bar, line, pie or scatter (for scatter, each value is an [x, y] pair and labels are not needed). Use "
+    "line for things over time, bar to compare groups, pie only for parts of one whole (one series). Up to 8 series "
+    "and 40 labels. Use only real numbers from the data or the code output, never made-up ones. Put the chart where "
+    "it helps, then say in a sentence or two what it shows.")
+
+
+def wants_chart(text: str, files: list[dict[str, Any]]) -> bool:
+    """A chart when asked for one, or when a data file is attached and the message is about the data."""
+    return bool(CHART_RE.search(text or "")) or (bool(files) and bool(CALC_RE.search(text or "")))
+
+
 _ready: tuple[float, bool] = (0.0, False)
 
 

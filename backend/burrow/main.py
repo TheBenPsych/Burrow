@@ -1663,6 +1663,15 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                                else "Nothing about that in your past chats", "done")
                 if hits:
                     system = (system + "\n\n" if system else "") + meaning.recall_block(hits)
+            elif ask_text and not cont_msg and not _is_story(conv) and meaning.auto_recall_on(conv):
+                try:  # v0.42.0: the AI checks past chats by itself and only uses close matches
+                    hits = await asyncio.wait_for(asyncio.to_thread(meaning.auto_search, ask_text, conv), 6)
+                except Exception:  # noqa: BLE001 - a quiet extra, never in the way
+                    hits = []
+                if hits:
+                    names = list(dict.fromkeys(h["title"] for h in hits))
+                    yield step("recall", "Remembered from your past chats: " + ", ".join(names[:2]), "done")
+                    system = (system + "\n\n" if system else "") + meaning.recall_block(hits, quiet=True)
             if ask_text and not cont_msg and not _is_story(conv):
                 data = calc.data_files(cid, history)
                 if calc.wanted(ask_text, data) and await calc.sandbox_ready():  # v0.28.0: work it out with code
@@ -1671,6 +1680,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             yield step(sid, text_, state)
                         else:
                             system = (system + "\n\n" if system else "") + text_
+                if calc.wants_chart(ask_text, data):  # v0.42.0: charts in chat
+                    system = (system + "\n\n" if system else "") + calc.CHART_RULES
                 if docmake.wants_file(ask_text):  # v0.28.0: Word, Excel, PowerPoint and PDF files
                     system = (system + "\n\n" if system else "") + docmake.RULES
             code_notes = ""
