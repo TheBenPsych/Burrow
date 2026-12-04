@@ -229,7 +229,43 @@ def _model_out(key: str, model: dict[str, Any], ctx: int, budget_mb: int) -> dic
         "why": model.get("why", ""), "link": model.get("link", ""), "soon": model["source"] == "soon",
         "installed": bool(have), "installed_id": have["id"] if have else None,
         "fit": _fit(model, ctx, budget_mb),
+        "tree": model.get("tree", model.get("family", "")) if model["role"] in ("image", "lora") else "",
     }
+
+
+def trained_trees() -> dict[str, list[str]]:
+    """{family tree: [names of characters whose trained look was made on it]} for the user's trained looks."""
+    from . import lineage
+    out: dict[str, list[str]] = {}
+    for c in db.list_characters():
+        t = c.get("trained") or {}
+        lo = db.get_model(t.get("lora_id") or "") if t.get("lora_id") and not t.get("off") else None
+        tr = lineage.tree(lo) if lo else ""
+        if tr:
+            out.setdefault(tr, []).append(c["name"])
+    return out
+
+
+def _trained_notes(picks: list[dict[str, Any]], trees: dict[str, list[str]]) -> list[str]:
+    """v0.51: the pairing matters. Says which picture models of a setup work with your trained character looks."""
+    from . import lineage
+    if not trees:
+        return []
+    notes = []
+    for p in picks:
+        if p["slot"] != "image" or p["soon"] or not p.get("tree"):
+            continue
+        fits = trees.get(p["tree"], [])
+        p["trained_fit"] = len(fits)
+        if fits:
+            notes.append(f"{p['name']} works with your trained looks ({', '.join(fits[:4])}"
+                         f"{' and more' if len(fits) > 4 else ''}): it's from the same family "
+                         f"({lineage.label(p['tree'])}).")
+        else:
+            made = ", ".join(sorted(lineage.label(t) for t in trees))
+            notes.append(f"{p['name']} is {lineage.label(p['tree'])}, and your trained looks were made on {made} "
+                         "models, so they won't show on it. Pictures of those characters keep using a model they fit.")
+    return notes
 
 
 def setup_id(s: dict[str, Any]) -> str:
@@ -248,10 +284,11 @@ def describe_setup(s: dict[str, Any], data: dict[str, Any], budget_mb: int) -> d
         picks.append({**_model_out(p["model"], m, ctx, budget_mb), "slot": p["slot"],
                       "strength": p.get("strength"), "note": p.get("note", "")})
     real = [p for p in picks if not p["soon"]]
+    tips = [*s.get("tips", []), *_trained_notes(picks, trained_trees())]
     applied = (db.get_setting("applied_setups", {}) or {}).get(s["project"])
     return {
         "id": setup_id(s), "project": s["project"], "tier": s["tier"], "variant": s["variant"],
-        "mode": s.get("mode", "swap"), "summary": s.get("summary", ""), "tips": s.get("tips", []),
+        "mode": s.get("mode", "swap"), "summary": s.get("summary", ""), "tips": tips,
         "chat": s.get("chat", {}), "image": s.get("image", {}), "picks": picks,
         "download_gb": round(sum(p["size_gb"] for p in real if not p["installed"]), 1),
         "ready": bool(real) and all(p["installed"] for p in real),
