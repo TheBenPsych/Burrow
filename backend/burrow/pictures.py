@@ -206,14 +206,29 @@ def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None, text: st
     """Which image model a chat's pictures use: the chat's own pick, else a pictured character's locked-look model,
     else the model this chat's pictures already use, else the one the words ask for (anime or real-looking, when
     both kinds are installed), else the model of your last picture, else the newest installed image model."""
+    from . import lineage, training  # late import: training imports this module's neighbours
     ok = {m["id"]: m for m in image_models()}
+    chars = [c for c in (db.get_character(cid) for cid in char_ids or []) if c]
+    trained = [lo for lo in (db.get_model((c.get("trained") or {}).get("lora_id") or "")
+                             for c in chars if (c.get("trained") or {}).get("lora_id")
+                             and not (c.get("trained") or {}).get("off")) if lo]
     choice = str((conv.get("settings") or {}).get("picture_model") or "")
-    if choice in ok:
+    # v0.51: the chat's own pick wins, unless a pictured character's trained look can't work on it (then they'd be
+    # drawn as someone else, so the picture goes to a model their trained look fits)
+    if choice in ok and all(lineage.usable(lineage.fit(lo, ok[choice])) for lo in trained):
         return ok[choice]
-    for cid in char_ids or []:  # (a trained look is trained on its locked look's model, so this covers it too)
-        mid = ((db.get_character(cid) or {}).get("look_recipe") or {}).get("model_id")
-        if mid in ok:
-            return ok[mid]
+    if len(trained) >= 2:  # two or three trained people: the model that fits the most of them
+        best = lineage.best_model_for(trained, list(ok.values()))
+        if best:
+            return best
+    for c in chars:  # their trained look's own model, else their locked look's model
+        m = training.look_model(c)
+        if m and m["id"] in ok:
+            return ok[m["id"]]
+    if trained:  # that model is gone: any installed model from the same family tree
+        best = lineage.best_model_for(trained, list(ok.values()))
+        if best:
+            return best
     prev = _chat_model(conv, ok)
     if prev:  # v0.36.1: a story keeps the model its pictures already use, so people look the same all the way
         return prev

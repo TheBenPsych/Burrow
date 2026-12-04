@@ -25,6 +25,7 @@ docs/DECISIONS.md). Built in this order:
 | The AI does the work | big-goal mode, one assistant for every button, how much to ask you, while-I'm-away jobs, question inbox, memory that fills itself, skills and tools it writes itself, projects that remember their goal, quick answers on the processor while the GPU is busy | Done (v0.46.0) |
 | Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Done (v0.47.0) |
 | Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Done (v0.49.0) |
+| Trained looks on the right models | model families for LoRAs and picture models, characters sent to a model their trained look fits, fit notes and warnings, setups show which models fit your trained looks | Done (v0.51.0) |
 
 ## Improvements to what's built (v0.50.0)
 Ben said yes to all 15 on 2026-12-04:
