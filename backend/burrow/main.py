@@ -820,6 +820,7 @@ class ChatIn(BaseModel):
     speaker: str | None = None  # group scenes: which character answers (None = Burrow picks)
     nudge: bool = False  # group scenes: the next character talks without a new message from you
     research: bool = False  # v0.23.0 Research mode: many searches and pages, then a report with sources
+    browser: bool = False  # v0.48 Browser in chat: the locked browser does the job first
     attachments: list[str] = Field(default_factory=list, max_length=20)  # uploaded pictures / files to send with it
 
 
@@ -1721,6 +1722,16 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             found = text_
                     if found:
                         system = (system + "\n\n" if system else "") + found
+                web = "off"
+            if body.browser and ask_text and not cont_msg and not body.research:
+                found = ""
+                async for kind, sid, text_, state in browse.in_chat(ask_text, cid):
+                    if kind == "step":
+                        yield step(sid, text_, state)
+                    else:
+                        found = text_
+                if found:
+                    system = (system + "\n\n" if system else "") + found
                 web = "off"
             if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
