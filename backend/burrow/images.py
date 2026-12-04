@@ -388,6 +388,8 @@ class ImageJobs:
             job["status"] = "Waiting for the picture change to finish…"
             await asyncio.sleep(0.5)
             waited += 0.5
+        from . import gpu  # v0.48: cool-down mode
+        await gpu.cool_down(lambda m: job.update(status=m), lambda: job["id"] in self._cancel)
         job.update(state="preparing", status="Checking your graphics card…")
         plan = self.plan(p)  # again: files may have changed while it waited
         model = plan["model"]

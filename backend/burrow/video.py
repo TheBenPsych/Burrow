@@ -774,6 +774,8 @@ class VideoJobs:
             if not image_id or self._cancelled(job):
                 return
             job["image_id"] = p["image_id"] = image_id
+        from . import gpu  # v0.48: cool-down mode
+        await gpu.cool_down(lambda m: job.update(status=m), lambda: self._cancelled(job))
         job.update(state="preparing", status="Checking your graphics card…")
         start_image, src_w, src_h, picture = "", 0, 0, None
         if image_id:

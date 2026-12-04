@@ -6,19 +6,19 @@ import { toast } from "./Toast";
 
 /** Switches for fixing itself and auto tidy, the health check, and the settings doctor. */
 export function SelfCareCard() {
-  const [on, setOn] = useState<{ self_heal: boolean; auto_tidy: boolean } | null>(null);
+  const [on, setOn] = useState<{ self_heal: boolean; auto_tidy: boolean; gpu_cooldown: boolean } | null>(null);
   const [check, setCheck] = useState<Checkup | null>(null);
   const [tips, setTips] = useState<DoctorTip[]>([]);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => {
-    auto.setting({}).then((s) => setOn({ self_heal: s.self_heal !== false, auto_tidy: s.auto_tidy !== false })).catch(() => {});
+    auto.setting({}).then((s) => setOn({ self_heal: s.self_heal !== false, auto_tidy: s.auto_tidy !== false, gpu_cooldown: s.gpu_cooldown !== false })).catch(() => {});
     auto.checkup().then(setCheck).catch(() => {});
     auto.doctor().then((d) => setTips(d.findings)).catch(() => {});
   }, []);
-  const flip = async (k: "self_heal" | "auto_tidy", v: boolean) => {
+  const flip = async (k: "self_heal" | "auto_tidy" | "gpu_cooldown", v: boolean) => {
     const s = await auto.setting({ [k]: v });
-    setOn({ self_heal: s.self_heal !== false, auto_tidy: s.auto_tidy !== false });
+    setOn({ self_heal: s.self_heal !== false, auto_tidy: s.auto_tidy !== false, gpu_cooldown: s.gpu_cooldown !== false });
     toast("Saved");
   };
   const run = async (what: string, f: () => Promise<void>) => {
@@ -40,6 +40,11 @@ export function SelfCareCard() {
           Clear temporary files when the disk runs low</label>
         <p className="hint">Only unfinished downloads, the picture engine's scratch files and caches. Never your models, pictures,
           chats or characters.</p>
+        <label className="toggle" style={{ marginTop: 8 }}>
+          <input type="checkbox" checked={on.gpu_cooldown} onChange={(e) => flip("gpu_cooldown", e.target.checked)} />
+          Cool-down mode (recommended)</label>
+        <p className="hint">When the graphics card gets hot (83°C or more), Burrow waits a little before the next picture or clip
+          until it's cooler (at most 4 minutes), so long jobs don't keep it hot for hours.</p>
       </>}
 
       <h3 style={{ marginTop: 18 }}>Health check</h3>

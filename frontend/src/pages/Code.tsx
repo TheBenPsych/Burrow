@@ -416,6 +416,13 @@ function TaskView({ pid, tid, st, onCreated, onChanged, onOpenFile }: {
         {!tid && <div className="empty"><div className="big"><IconCode /></div>Tell the helper what you want. It makes a short plan, then
           works through it. You'll approve each change and each command.</div>}
         {t && t.plan.length > 0 && <PlanCard plan={t.plan} />}
+        {t && !busy && t.mode !== "talk" && t.state !== "done" && t.plan.some((s) => !s.done) && t.events.length > 2 && (
+          <div className="code-resume">
+            <span>It stopped before the checklist was finished.</span>
+            <button className="btn primary small" onClick={() => tid && api.codeResume(tid).then(poll).catch((e) => setErr(e.message))}>
+              Pick up where it left off (step {t.plan.findIndex((s) => !s.done) + 1} of {t.plan.length})</button>
+          </div>
+        )}
         {t && groupEvents(t.events).map((g) => g.quiet
           ? <QuietGroup key={g.items[0].n} items={g.items} onOpenFile={onOpenFile} />
           : <Step key={g.items[0].n} e={g.items[0]} onAnswer={answer} onOpenFile={onOpenFile} />)}

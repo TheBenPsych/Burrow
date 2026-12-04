@@ -581,3 +581,20 @@ details.browse-step { display: block; }
 
 /* v0.46.0 the AI does the work */
 .tool-out { background: var(--bg-2, rgba(0,0,0,.2)); padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; margin: 6px 0 0; font-size: 13px; max-height: 200px; overflow: auto; }
+
+/* v0.48 Test everything */
+.selftest { list-style: none; padding: 0; margin: 8px 0 10px; display: flex; flex-direction: column; gap: 4px; }
+.selftest li { display: grid; grid-template-columns: 22px 130px 1fr auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.selftest li .mark { text-align: center; font-weight: 700; }
+.selftest li.ok .mark { color: var(--good); }
+.selftest li.failed .mark, .selftest li.failed b { color: var(--bad); }
+@media (max-width: 640px) { .selftest li { grid-template-columns: 22px 1fr; } .selftest li .muted { grid-column: 2; } }
+
+/* v0.48 pinned pages */
+.nav-row { position: relative; display: flex; flex-direction: column; }
+.nav .nav-row .pin-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); min-height: 0; padding: 4px; opacity: 0; border-radius: 6px; }
+.nav .nav-row .pin-btn .ico, .nav .nav-row .pin-btn svg { width: 14px; height: 14px; }
+.nav .nav-row:hover .pin-btn, .nav .nav-row .pin-btn:focus-visible { opacity: .8; }
+.nav .nav-row .pin-btn:hover { opacity: 1; color: var(--accent); }
+.app.collapsed .nav .nav-row .pin-btn { display: none; }
+@media (hover: none) { .nav .nav-row .pin-btn { opacity: .5; } }

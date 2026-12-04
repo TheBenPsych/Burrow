@@ -26,7 +26,7 @@ from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, folder, gameart, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
-from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal
+from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
 from . import health as healthcheck
 from . import context as ctxm
@@ -152,6 +152,7 @@ app.include_router(fixit.router)
 app.include_router(doctor.router)
 app.include_router(safeupdate.router)
 app.include_router(autopilot.router)
+app.include_router(selftest.router)
 app.include_router(inbox.router)
 app.include_router(agent.router)
 app.include_router(goals.router)
@@ -274,6 +275,7 @@ class SettingsIn(BaseModel):
     auto_continue: bool | None = None
     self_heal: bool | None = None
     auto_tidy: bool | None = None
+    gpu_cooldown: bool | None = None
     auto_memory: bool | None = None
     cpu_quick_answers: bool | None = None
     auto_load_on_start: bool | None = None
@@ -367,6 +369,7 @@ def _settings() -> dict[str, Any]:
         "fast_replies": bool(db.get_setting("fast_replies", True)),
         "self_heal": bool(db.get_setting("self_heal", True)),
         "auto_tidy": bool(db.get_setting("auto_tidy", True)),
+        "gpu_cooldown": bool(db.get_setting("gpu_cooldown", True)),
         "auto_memory": bool(db.get_setting("auto_memory", True)),
         "cpu_quick_answers": bool(db.get_setting("cpu_quick_answers", True)),
         "online_checks": online_checks(),
@@ -418,6 +421,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("self_heal", s.self_heal)
     if s.auto_tidy is not None:
         db.set_setting("auto_tidy", s.auto_tidy)
+    if s.gpu_cooldown is not None:
+        db.set_setting("gpu_cooldown", s.gpu_cooldown)
     if s.auto_memory is not None:
         db.set_setting("auto_memory", s.auto_memory)
     if s.cpu_quick_answers is not None:

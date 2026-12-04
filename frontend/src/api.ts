@@ -331,6 +331,7 @@ export const api = {
   codeStart: (text: string, web: boolean, burrow_project?: string) => req<{ project: CodeProject; task: string }>("POST", "/api/code/start", { text, web, burrow_project }),
   codeFromChat: (conversation_id: string, message_id?: string, build = false) => req<{ project: CodeProject; task: string }>("POST", "/api/code/from-chat", { conversation_id, message_id, build }),
   codeBuild: (tid: string) => req<unknown>("POST", `/api/code/tasks/${tid}/build`),
+  codeResume: (tid: string) => req<{ ok: boolean; step: number }>("POST", `/api/code/tasks/${tid}/resume`),
   codeNewProject: (name: string, starter: string) => req<{ project: CodeProject; task: string | null }>("POST", "/api/code/projects", { name, starter }),
   codeProject: (id: string) => req<CodeProjectFull>("GET", `/api/code/projects/${id}`),
   codeRename: (id: string, name: string) => req<CodeProject>("PATCH", `/api/code/projects/${id}`, { name }),
