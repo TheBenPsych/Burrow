@@ -148,6 +148,14 @@ class H(BaseHTTPRequestHandler):
                                                           for _ in range(40)]
         if "write slowly" in last:
             chunks = [{"content": f"word{i} "} for i in range(200)]
+        if "cut page please" in last:  # v0.45.1: a page that hits the reply limit halfway through
+            chunks = [{"content": 'Here is your cave.\n<artifact id="cave" type="html" title="Cave">\n<html><body><script>\n'},
+                      {"content": "const a = 1;\nconst m = new Mesh(geo"}]
+            finish = "length"
+        elif last.startswith("[Your last reply stopped"):  # ... and the rest, repeating the opener and last line
+            chunks = [{"content": '<artifact id="cave" type="html" title="Cave">\nconst m = new Mesh(geo, mat);\n'},
+                      {"content": "</script></body></html>\n</artifact>\nThe cave is ready."}]
+            finish = "stop"
         for n, d in enumerate(chunks):
             if "please crash" in last and n == 2:
                 print("CUDA error: out of memory (fake)", flush=True)

@@ -81,7 +81,8 @@ def text_for(conv: dict[str, Any], late: list[str] | None = None) -> str:
         line = f"THE USER: the person you are talking with is called {p['name']}."
         if about:
             line += f" About them: {about}"
-        if conv.get("character_id") or conv.get("project_id"):
+        from . import modes
+        if modes.is_story_chat(conv):
             line += f" In stories and role-play, {p['name']} is the user's character: never write {p['name']}'s " \
                     "words or actions for them unless asked."
         out.append(line)

@@ -203,6 +203,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
     if "pinned" not in cols:
         conn.execute("ALTER TABLE projects ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+    if "kind" not in cols:  # v0.45.1: "" (older projects: story), "auto" (decided per chat), "story", "assistant"
+        conn.execute("ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
     # v0.37.1: a project's chats and the chat list (newest first) are found without reading every chat
     conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_project ON conversations(project_id, updated_at)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_updated ON conversations(updated_at)")
@@ -414,7 +416,14 @@ def _set_cast(conn: sqlite3.Connection, pid: str, character_ids: list[str]) -> N
             conn.execute("INSERT INTO project_characters (project_id, character_id) VALUES (?, ?)", (pid, cid))
 
 
-PROJECT_FIELDS = ("name", "icon", "description", "instructions", "character_id")
+PROJECT_FIELDS = ("name", "icon", "description", "instructions", "character_id", "kind")
+
+
+def project_kind(pid: str) -> str:
+    """v0.45.1: what a project's chats are: "" (made before 0.45.1, like a story), "auto", "story" or "assistant"."""
+    with tx() as conn:
+        r = conn.execute("SELECT kind FROM projects WHERE id = ?", (pid,)).fetchone()
+    return (r[0] or "") if r else ""
 
 
 def create_project(p: dict[str, Any]) -> dict[str, Any]:
@@ -422,10 +431,10 @@ def create_project(p: dict[str, Any]) -> dict[str, Any]:
     now = time.time()
     with tx() as conn:
         conn.execute(
-            "INSERT INTO projects (id, name, icon, description, instructions, character_id, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO projects (id, name, icon, description, instructions, character_id, created_at, updated_at, kind)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (pid, p.get("name") or "New project", p.get("icon") or "📁", p.get("description", ""),
-             p.get("instructions", ""), p.get("character_id"), now, now),
+             p.get("instructions", ""), p.get("character_id"), now, now, p.get("kind") or ""),
         )
         _set_cast(conn, pid, p.get("character_ids") or [])
     return get_project(pid)  # type: ignore[return-value]

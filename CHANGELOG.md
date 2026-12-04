@@ -65,6 +65,35 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 
 ### Bug fixes
 - None in this version.
+## [0.45.1] – 2026-12-04 · Web pages that finish, and chats that know what you want
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **3D pages work in the preview**: Burrow now has Three.js (the most used 3D library) built in. Pages the AI makes
+  with it show in the preview even though previews have no internet.
+- **Error bar with Fix it**: when a page in the preview has a JavaScript error, a bar under it says what went wrong.
+  Press **Fix it** and the AI writes the page again with the error fixed.
+- **Kind of chats for projects**: a new project asks what its chats are: **Burrow decides** (the default),
+  **Story** or **Assistant**. You can change it later on the project's page under **Kind of chats**.
+
+### Changes
+- New projects no longer start every chat as a story. With **Burrow decides**, a chat starts as the normal assistant
+  and only becomes a story when your first message asks for a story or role-play. Projects made before this update
+  stay as they were.
+- Asking for a web page, a website, a 3D scene or anything in Three.js now counts as a coding request: calm settings,
+  the coding model and a check of the code before you see it, even in a story chat.
+- Story buttons (Keep going, Plot twist…) no longer show under a reply that is a page or code.
+- Coding answers may be longer before Burrow has to continue them.
+
+### Bug fixes
+- **Continue finishes the same page**: when a long page hit the reply limit, Continue (and Burrow's own automatic
+  continue) started fresh text instead of finishing the page, so the page stayed cut off. It now carries on from the
+  exact spot inside the same page, and lines the AI repeats are taken out.
+- Automatic continue now also works in story chats when the reply stopped in the middle of a page or code.
+- The self-check now also reads web pages and JavaScript: it finds stray or missing brackets (one stray bracket can
+  turn a whole page black) and pages that are cut off, and fixes them before you see the page.
+
 ## [0.45.0] – 2026-12-04 · Browser use, game art, ask your folder, listen to anything, share packs and more
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

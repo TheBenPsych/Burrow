@@ -482,10 +482,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     try { const r = await api.writeMyLine(conv.id, text.trim()); setText(r.text); }
     catch (e) { setError((e as Error).message); } finally { setLineBusy(false); }
   };
-  const storyChat = !!(conv?.character_id || conv?.project_id || groupIds(conv).length);
+  // v0.45.1: the server says (assistant projects, and project chats Burrow decided aren't stories, are not)
+  const storyChat = conv?.story ?? !!(conv?.character_id || conv?.project_id || groupIds(conv).length);
   // v0.39.1: story buttons (Keep going, Plot twist…) stay away after a code or mod request
   const lastAsk = [...(conv?.messages || [])].reverse().find((m) => m.role === "user")?.content || "";
-  const techAsk = /\b(minecraft|fabric|neoforge|modding|gradle|java|python|javascript|typescript|html|css|svg|json|sql|coding|source code|loot table|item model|check online|search the web)\b/i.test(lastAsk);
+  const lastReply = [...(conv?.messages || [])].reverse().find((m) => m.role === "assistant")?.content || "";
+  const techAsk = /\b(minecraft|fabric|neoforge|modding|gradle|java|python|javascript|typescript|html|css|svg|json|sql|coding|source code|loot table|item model|check online|search the web|three\.?js|webgl|web ?page|website|web app|3d|interactive)\b/i.test(lastAsk)
+    || /<artifact\b|```/.test(lastReply);
   const quickShown = you && you.quick_replies.length > 0 && !(techAsk && you.quick_on === "stories")
     && (you.quick_on === "all" || (you.quick_on === "stories" && storyChat));
 

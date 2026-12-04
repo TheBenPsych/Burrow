@@ -95,11 +95,13 @@ export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onM
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("📖");
   const [description, setDescription] = useState("");
+  const [kind, setKind] = useState<"auto" | "story" | "assistant">("auto");
   const [err, setErr] = useState("");
   const make = async () => {
     try {
-      const story = (await api.characters()).find((c) => c.name === "Storyteller");
-      onMade(await api.createProject({ name: name.trim() || "New project", icon, description, character_id: story?.id ?? null }));
+      // v0.45.1: only a story project starts every chat with the Storyteller; otherwise the first message decides
+      const story = kind === "story" ? (await api.characters()).find((c) => c.name === "Storyteller") : undefined;
+      onMade(await api.createProject({ name: name.trim() || "New project", icon, description, kind, character_id: story?.id ?? null }));
     } catch (e) { setErr((e as Error).message); }
   };
   return (
@@ -111,6 +113,7 @@ export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onM
         <GlyphPicker value={icon} options={PROJECT_ICONS} onPick={setIcon} /></div>
       <label className="field"><span>What is it about? (optional, just for you)</span>
         <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <KindPicker value={kind} onPick={setKind} />
       <RecommendedSetup defaultProject={glyphFor(icon) === "book" ? "story" : "allround"} />
       <p className="hint">You can add the world's rules, characters and notes on the next screen.</p>
       {err && <ErrorNote>{err}</ErrorNote>}
@@ -119,6 +122,26 @@ export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onM
         <button className="btn ghost" onClick={onClose}>Cancel</button>
       </div>
     </Modal>
+  );
+}
+
+const KINDS: { id: "auto" | "story" | "assistant"; label: string; hint: string }[] = [
+  { id: "auto", label: "Burrow decides", hint: "Each chat starts as the normal assistant. If your first message asks for a story or role-play, that chat becomes a story." },
+  { id: "story", label: "Story", hint: "Every chat starts with the Storyteller." },
+  { id: "assistant", label: "Assistant", hint: "Every chat is the normal assistant: questions, code, web pages, plans." },
+];
+
+/** v0.45.1: what the chats in a project are. */
+function KindPicker({ value, onPick }: { value: string; onPick: (k: "auto" | "story" | "assistant") => void }) {
+  const cur = KINDS.find((k) => k.id === value);
+  return (
+    <label className="field"><span>What are the chats in it?</span>
+      <select value={cur ? value : ""} onChange={(e) => onPick(e.target.value as "auto" | "story" | "assistant")}>
+        {!cur && <option value="">Stories (made before Burrow decided)</option>}
+        {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+      </select>
+      {cur && <span className="hint">{cur.hint}</span>}
+    </label>
   );
 }
 
@@ -293,6 +316,11 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <textarea rows={6} value={instr} placeholder="e.g. Dark fantasy, written in third person past tense. Mature themes are fine. Keep chapters short."
                 onChange={(e) => { setInstr(e.target.value); setInstrSaved(false); }} />
               {!instrSaved && <button className="btn small primary" style={{ marginTop: 8 }} onClick={() => patch({ instructions: instr }).then(() => setInstrSaved(true))}>Save instructions</button>}
+            </div>
+
+            <div className="card">
+              <h2>Kind of chats</h2>
+              <KindPicker value={p.kind ?? ""} onPick={(k) => patch({ kind: k })} />
             </div>
 
             <div className="card">

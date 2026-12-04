@@ -6,13 +6,15 @@ import { TYPE_LABEL, Version, fileName } from "../artifacts";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconDownload, IconExpand, IconHelp, IconShrink, IconX } from "./icons";
 import { GlyphSvg } from "./glyphs";
 import { Markdown } from "./Markdown";
+import { ready, withLibraries } from "../libraries";
 
 /**
  * Artifacts run in a sandboxed frame: no same-origin (so no access to Burrow's pages, storage or API), and a
  * Content-Security-Policy with no network at all (no fetch, no CDNs, no online images, no form posts).
  * The only way out is window.burrow.send("text"), which posts a message to this page; the chat decides what to do.
  */
-const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; " +
+// v0.45.1: data: scripts too, for the Three.js copy Burrow puts inline (libraries.ts); still no network at all
+const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data:; style-src 'unsafe-inline'; " +
   "img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
 const SANDBOX = "allow-scripts allow-modals allow-forms";
 // v0.29.0: burrow.ask and burrow.store (smart apps) go through the chat page too, which answers by message id.
@@ -26,7 +28,15 @@ const BRIDGE = "<script>(function(){var last=0,n=0,wait={};" +
   "active:ua?ua.isActive:true},'*');}," +
   "ask:function(p,o){return call('ask',{prompt:String(p).slice(0,8000),system:o&&o.system?String(o.system).slice(0,2000):''});}," +
   "store:{get:function(k){return call('get',{key:String(k)});},set:function(k,v){return call('set',{key:String(k),value:v===undefined?null:v});}," +
-  "remove:function(k){return call('set',{key:String(k),value:null});},all:function(){return call('all',{});}}};})();</script>";
+  "remove:function(k){return call('set',{key:String(k),value:null});},all:function(){return call('all',{});}}};" +
+  // v0.45.1: tell the chat about errors, so a black page says why and offers "Fix it"
+  "var errs=0;function err(t){if(errs++<3)parent.postMessage({burrow:'error',text:String(t).slice(0,500)},'*');}" +
+  "window.addEventListener('error',function(e){if(e.message)err(e.message+(e.lineno?' (line '+e.lineno+')':''));" +
+  "else if(e.target&&e.target.src)err('Could not load '+e.target.src);},true);" +
+  "window.addEventListener('unhandledrejection',function(e){var r=e.reason;err(r&&r.message?r.message:String(r));});" +
+  "document.addEventListener('securitypolicyviolation',function(e){err('Blocked '+(e.blockedURI||'a resource')+" +
+  "': previews have no internet, so the page must not load files from the web');});" +
+  "})();</script>";
 
 export function frameDoc(content: string, kind: "html" | "svg"): string {
   const head = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">` +
@@ -45,6 +55,7 @@ function escapeAttr(s: string): string {
 
 /** A tab of its own: a plain wrapper page (no scripts) holding the same sandboxed frame. */
 export function openInTab(doc: string, title: string) {
+  doc = ready(doc);
   const html = `<!doctype html><meta charset="utf-8"><title>${escapeAttr(title)}</title>` +
     `<style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style>` +
     `<iframe sandbox="${SANDBOX}" srcdoc="${escapeAttr(doc)}"></iframe>`;
@@ -100,13 +111,25 @@ async function answer(app: string | undefined, kind: string, args: Record<string
   throw new Error("Unknown request");
 }
 
-export function SandboxFrame({ doc, title, onSend, app }: { doc: string; title: string; onSend?: (t: string) => void; app?: string }) {
+export function SandboxFrame({ doc, title, onSend, app, onFix }: { doc: string; title: string; onSend?: (t: string) => void; app?: string;
+  onFix?: (error: string) => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  const [page, setPage] = useState<string | null>(() => (/three/i.test(doc) ? null : doc));
+  const [errors, setErrors] = useState<string[]>([]);
+  const [hide, setHide] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setErrors([]);
+    setHide(false);
+    withLibraries(doc).then((d) => { if (live) setPage(d); }).catch(() => { if (live) setPage(doc); });
+    return () => { live = false; };
+  }, [doc]);
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (!ref.current || e.source !== ref.current.contentWindow) return;
       const d = e.data as { burrow?: string; text?: string; active?: boolean; id?: number; args?: Record<string, unknown> };
-      if (d?.burrow === "send" && typeof d.text === "string" && d.text.trim() && d.active !== false) onSend?.(d.text.trim());
+      if (d?.burrow === "error" && typeof d.text === "string") setErrors((x) => (x.includes(d.text!) || x.length >= 3 ? x : [...x, d.text!]));
+      else if (d?.burrow === "send" && typeof d.text === "string" && d.text.trim() && d.active !== false) onSend?.(d.text.trim());
       else if (d && typeof d.id === "number" && (d.burrow === "ask" || d.burrow === "get" || d.burrow === "set" || d.burrow === "all")) {
         const win = ref.current.contentWindow;
         answer(app, d.burrow, d.args || {})
@@ -117,7 +140,18 @@ export function SandboxFrame({ doc, title, onSend, app }: { doc: string; title: 
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
   }, [onSend, app]);
-  return <iframe ref={ref} className="art-frame" title={title} sandbox={SANDBOX} srcDoc={doc} />;
+  return (
+    <>
+      {page !== null && <iframe ref={ref} className="art-frame" title={title} sandbox={SANDBOX} srcDoc={page} />}
+      {errors.length > 0 && !hide && (
+        <div className="art-error" role="alert">
+          <div className="art-error-text"><b>This page has an error</b>, so parts of it may not show: {errors[0]}</div>
+          {onFix && <button className="btn small primary" onClick={() => { onFix(errors.join("\n")); setHide(true); }}>Fix it</button>}
+          <button className="btn small" onClick={() => setHide(true)}>Hide</button>
+        </div>
+      )}
+    </>
+  );
 }
 
 export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHelp, streaming, appId }: {
@@ -209,7 +243,8 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
           <div className="art-doc"><div className="notice warn">This diagram has a mistake, so it can't be drawn. Ask the AI to fix
             it, or look at the Code tab.<br /><span className="faint small">{svg.err}</span></div></div>
         ) : doc ? (
-          <SandboxFrame key={v.msgId + v.n} doc={doc} title={v.title} onSend={streaming ? undefined : onSend} app={appId ? `${appId}:${v.id}`.slice(0, 140) : undefined} />
+          <SandboxFrame key={v.msgId + v.n} doc={doc} title={v.title} onSend={streaming ? undefined : onSend} app={appId ? `${appId}:${v.id}`.slice(0, 140) : undefined}
+            onFix={streaming || !onSend ? undefined : (e) => onSend(`The page “${v.title}” shows this error in the preview:\n${e}\n\nPlease fix it and write the whole corrected page again with the same id.`)} />
         ) : (
           <div className="empty"><span className="spinner" /></div>
         )}
