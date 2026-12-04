@@ -143,6 +143,9 @@ class H(BaseHTTPRequestHandler):
                                   'standing at a lighthouse rail, night</picture>\n'},
                       {"content": '<picture who="Maren Voss">rowing a skiff, fog</picture>'}]
             finish = "stop"
+        if "loop please" in last:  # v0.42.0: a model stuck repeating one sentence
+            chunks = [{"content": "The door opened. "}] + [{"content": "She looked at the old lighthouse again. "}
+                                                          for _ in range(40)]
         if "write slowly" in last:
             chunks = [{"content": f"word{i} "} for i in range(200)]
         for n, d in enumerate(chunks):

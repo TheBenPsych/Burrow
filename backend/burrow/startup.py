@@ -42,7 +42,8 @@ def pick() -> tuple[dict[str, Any] | None, int, int | None]:
         if not model:
             return None, 0, None
     same = last.get("model_id") == model["id"]
-    ctx = int((last.get("ctx") if same else None) or db.get_setting("default_ctx", 8192) or 8192)
+    from . import autopilot  # v0.44.0: a model's first load uses the size measured for your graphics card
+    ctx = int((last.get("ctx") if same else None) or autopilot.tuned_ctx(model["id"]))
     return model, ctx, last.get("gpu_layers") if same else None
 
 

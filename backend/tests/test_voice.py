@@ -89,7 +89,11 @@ def test_transcribe(client, engines):
 
 
 def test_free_memory_unloads_voice(client, engines):
-    from burrow import comfy, editor, engine_jobs, images, video, voice_plus
+    import time
+    from burrow import busy, comfy, editor, engine_jobs, images, video, voice_plus
+    end = time.time() + 60  # jobs from the tests before (talking clips, sounds) may still be finishing on a slow runner
+    while busy.gpu_jobs() and time.time() < end:
+        time.sleep(0.2)
     r = client.post("/api/memory/free")
     still = {"images": [(j["state"], j["status"], j["params"].get("prompt", "")[:50]) for j in images.manager.jobs.values()],
              "video": [(j["state"], j.get("status")) for j in video.manager.jobs.values()],

@@ -3,6 +3,63 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.44.0] – 2026-12-04 · Models on autopilot
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Better model swaps**: when a better model comes out for a setup you installed from Recommended setups, Burrow
+  downloads it while you're away (Burrow open and untouched for 10 minutes, nothing else running), tests it, and
+  asks before switching. Your current model stays until you say the new one is fine.
+- **Blind taste test**: a new chat model answers a few of your own past messages next to your current model. You
+  pick the better reply each time without knowing which model wrote it, and Burrow tells you which one you preferred.
+  You can also start one yourself.
+- **Fit tuner**: every chat model is measured for your graphics card once (the longest chat memory that fits on its
+  own, and with room left for pictures). A model's first load uses that size. How fast it really writes is learned
+  from your own replies. See it in Settings → Graphics card and memory.
+- **Unused model reminder**: models you haven't used in 30 days are listed with their size, with a Remove button.
+  Favorites, the loaded model, the helper and models a character's look uses are never listed.
+- **Learns your habits**: if a kind of chat is usually followed by pictures, the picture model is read into spare RAM
+  right after a reply in that kind of chat, so the swap is quicker. Only RAM that is really spare is used.
+- Offers and taste tests show up at the top of the Models page.
+
+## [0.43.0] – 2026-12-04 · Burrow fixes itself
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Crash recovery**: if the chat engine stops in the middle of a reply, Burrow starts it again with safer settings
+  (half the chat memory) and carries on writing where it stopped. You see "Chat engine restarted" above the reply.
+- **Out-of-memory retry**: a picture that runs out of graphics memory is made again by itself at a smaller size,
+  after the picture engine is restarted. A picture engine that stopped is restarted and the picture tried again.
+- **Repeat catcher**: a reply that starts going round in circles (the same sentence again and again) is stopped, the
+  repeat is cut, and the rest is written again with anti-repeat on.
+- **Health check on open**: when Burrow opens, and every half hour while it's open, it checks disk space, your model
+  files, the engines and your chats file. A real problem gets one quiet note; the list with Fix buttons is in
+  Settings → Updates and help.
+- **Auto tidy**: when the disk runs low, Burrow clears its temporary files by itself (unfinished downloads, the
+  picture engine's scratch files, caches, very long logs). It never touches your models, pictures, chats or
+  characters.
+- **Plain-words errors with a Fix it button**: red error boxes Burrow recognises now say what happened in one plain
+  sentence and offer the fix (free the graphics card, restart an engine safely, clear temporary files, load your
+  chat model, carry on downloads, open the right setting).
+- **Settings doctor**: Settings → Updates and help lists settings that slow Burrow down or waste memory, each with a
+  one-click fix.
+- **What Burrow did by itself**: one list of everything Burrow did without asking, newest first, with Undo where it
+  can be undone.
+- **Safety copy before updates**: right before an update installs, your chats, characters and settings are copied
+  to a safety file. The newest three are kept. This only happens at update time.
+- **Self-test after updates**: the first time a new version opens, it tests itself. If it's broken, the Windows app
+  goes back to the version you had by itself and doesn't offer the broken version again.
+
+### Changes
+- Downloads that lose their connection or arrive damaged now try again by themselves (up to 3 times, keeping what
+  already arrived) before asking you to press Try again.
+- Copy for Claude reports now include the health check, what Burrow did by itself and the settings doctor's notes.
+  They still never include your chats, pictures, tokens or PIN.
+
+### Bug fixes
+- Night-time updates in the desktop app now install the desktop version (they asked the old Docker updater before).
 ## [0.42.0] – 2026-12-04 · Charts in chat, deeper research and past chats on its own
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
