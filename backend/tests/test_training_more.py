@@ -22,6 +22,14 @@ def client():
     with TestClient(main.app) as c:
         c.post("/api/image-models/scan")
         yield c
+        import time
+        from burrow import images
+        for j in images.manager.list():  # the save comparison queued pictures: don't leave them for later tests
+            images.manager.cancel(j["id"])
+        for _ in range(100):
+            if not images.manager.busy():
+                break
+            time.sleep(0.1)
         c.post("/api/images/stop-engine")
         for n in names:  # later tests pick the newest model: leave the set as it was
             (config.IMAGE_DIR / "checkpoints" / f"{n}.safetensors").unlink(missing_ok=True)
