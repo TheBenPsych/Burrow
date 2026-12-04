@@ -659,7 +659,7 @@ def search(q: str, limit: int = 40) -> list[dict[str, Any]]:
         for r in conn.execute(
             f"SELECT m.id, m.conversation_id, m.content, m.created_at FROM messages m JOIN conversations c ON c.id = m.conversation_id"
             f" WHERE {conds} AND COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0"
-            " ORDER BY m.created_at DESC LIMIT 400", args):
+            " ORDER BY m.created_at DESC, m.rowid DESC LIMIT 400", args):
             cid = r["conversation_id"]
             if cid not in out:
                 out[cid] = {"conversation_id": cid, "snippet": _snippet(r["content"], words[0]), "at": r["created_at"],
@@ -785,7 +785,7 @@ def list_images(limit: int = 200, before: float | None = None, favorites: bool =
     if text.strip():
         q += " AND prompt LIKE ?"
         args.append(f"%{text.strip()}%")
-    q += " ORDER BY created_at DESC LIMIT ?"
+    q += " ORDER BY created_at DESC, rowid DESC LIMIT ?"  # (Windows clocks tick in 15 ms steps: ties happen)
     args.append(limit)
     with tx() as conn:
         return [_image(r) for r in conn.execute(q, args)]  # type: ignore[misc]
@@ -830,5 +830,5 @@ def artifact_messages(limit: int = 2000) -> list[dict[str, Any]]:
         "JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'assistant' AND (m.content LIKE '%<artifact%' "
         "OR m.content LIKE '%```html%' OR m.content LIKE '%```svg%' OR m.content LIKE '%```mermaid%' OR m.content LIKE '%<svg%') "
         "AND (NOT json_valid(c.settings) OR COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0) "
-        "ORDER BY m.created_at DESC LIMIT ?", (limit,)).fetchall()
+        "ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]

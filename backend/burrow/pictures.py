@@ -103,7 +103,7 @@ def list_for(cid: str) -> list[dict[str, Any]]:
     with db.tx() as conn:
         rows = conn.execute(
             "SELECT p.* FROM message_pictures p JOIN messages m ON m.id = p.message_id"
-            " WHERE p.conversation_id = ? ORDER BY p.created_at, p.idx", (cid,)).fetchall()
+            " WHERE p.conversation_id = ? ORDER BY p.created_at, p.idx, p.rowid", (cid,)).fetchall()
     return [_row(r) for r in rows]
 
 

@@ -24,6 +24,7 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 - Continuing a clip and saving a finished clip no longer pause the app while the file is copied.
 
 ### Bug fixes
+- Pictures, clips and replies saved within the same split second now always keep their order on Windows.
 - The page's own small files (like the helper that lets Burrow open as its own app window) are found even when
   Burrow's folder is given as a relative path.
 
