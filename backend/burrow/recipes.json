@@ -49,6 +49,14 @@
       "repo": "xinsir/controlnet-openpose-sdxl-1.0",
       "path": "diffusion_pytorch_model.safetensors",
       "size_mb": 2387
+    },
+    "sdxl_vae": {
+      "kind": "vae",
+      "file": "sdxl_vae.safetensors",
+      "label": "SDXL VAE (for SDXL, Pony and Illustrious files without one built in)",
+      "repo": "stabilityai/sdxl-vae",
+      "path": "sdxl_vae.safetensors",
+      "size_mb": 335
     }
   },
   "families": {
@@ -261,6 +269,98 @@
         "name": "JANKU v7 (Illustrious / NoobAI, NSFW)",
         "size_gb": 6.5
       }
+    },
+    "pony": {
+      "label": "Pony (anime / stylized)",
+      "about": "Pony models want their score and source tags first (Burrow adds them), then booru tags like the Anime style.",
+      "families": [
+        "sdxl"
+      ],
+      "prefix": "score_9, score_8_up, score_7_up, source_anime",
+      "negative": "child, loli, shota, underage, score_4, score_5, score_6, bad anatomy, bad hands, extra fingers, extra limbs, text, watermark",
+      "settings": {
+        "sampler": "euler_ancestral",
+        "scheduler": "normal",
+        "steps": 25,
+        "cfg": 7.0,
+        "clip_skip": 2
+      },
+      "presets": [
+        {
+          "label": "Portrait (one person)",
+          "width": 832,
+          "height": 1216
+        },
+        {
+          "label": "Wide (two people)",
+          "width": 1216,
+          "height": 832
+        },
+        {
+          "label": "Square",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "people": [
+        "1girl",
+        "1boy",
+        "2people, 1girl, 1boy",
+        "2girls",
+        "2boys"
+      ],
+      "adult_only": true,
+      "tamer_tag": "rating_safe",
+      "example": "1girl, sitting at a cafe counter, reading a book, cozy cafe, warm morning light",
+      "recommended": {
+        "source": "civitai",
+        "civitai_model": 257749,
+        "name": "Pony Diffusion V6 XL",
+        "size_gb": 6.5
+      }
+    },
+    "pony_real": {
+      "label": "Pony realistic",
+      "about": "Realistic Pony models: score tags plus photo words; the cartoon sources go in the negative.",
+      "families": [
+        "sdxl"
+      ],
+      "prefix": "score_9, score_8_up, score_7_up, photo, realistic",
+      "negative": "source_anime, source_cartoon, source_pony, source_furry, 3d, child, loli, shota, underage, score_4, score_5, score_6, bad anatomy, bad hands, extra fingers, extra limbs, text, watermark",
+      "settings": {
+        "sampler": "euler_ancestral",
+        "scheduler": "normal",
+        "steps": 25,
+        "cfg": 7.0,
+        "clip_skip": 2
+      },
+      "presets": [
+        {
+          "label": "Portrait (one person)",
+          "width": 832,
+          "height": 1216
+        },
+        {
+          "label": "Wide (two people)",
+          "width": 1216,
+          "height": 832
+        },
+        {
+          "label": "Square",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "people": [
+        "1girl",
+        "1boy",
+        "2people, 1girl, 1boy",
+        "2girls",
+        "2boys"
+      ],
+      "adult_only": true,
+      "tamer_tag": "rating_safe",
+      "example": "1girl, sitting at a cafe counter, reading a book, cozy cafe, warm morning light, film grain"
     }
   },
   "samplers": [

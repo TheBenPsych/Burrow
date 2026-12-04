@@ -8,6 +8,7 @@ import binascii
 import json
 import mimetypes
 import os
+import random
 import re
 import shutil
 import threading
@@ -2416,7 +2417,8 @@ def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
 def list_image_models() -> list[dict[str, Any]]:
     # video models and video LoRAs live on the Video page (they can't draw pictures)
     return [_image_model_out(m) for kind in config.IMAGE_KINDS for m in db.list_models(kind)
-            if not video.is_video_model(m) and not editor.is_edit_model(m) and not engine_jobs.is_kit_file(m)]
+            if not video.is_video_model(m) and not editor.is_edit_model(m) and not engine_jobs.is_kit_file(m)
+            and not (m.get("meta") or {}).get("save_of")]  # v0.53.0: a training run's saves show on its own page
 
 
 @app.post("/api/image-models/scan")
@@ -2633,7 +2635,8 @@ async def start_image_download(d: ImageDownloadIn) -> dict[str, Any]:
         meta = {"source": "civitai", "civitai_model": item["id"], "civitai_version": v["id"],
                 "version_name": v["name"], "base_model": v["base_model"], "family": v["family"],
                 "trained_words": v["trained_words"], "preview": v["preview"] or item["preview"], "sha256": f["sha256"],
-                "replaces": d.replaces, "maker_settings": v.get("maker_settings")}
+                "replaces": d.replaces, "maker_settings": v.get("maker_settings"),
+                "suggested_strength": v.get("suggested_strength"), "adult": bool(item.get("nsfw"))}
         name = item["name"] if len(item["versions"]) < 2 else f"{item['name']} · {v['name']}"
         return downloads.manager.start_image(
             model_id=_civitai_model_id(item["id"], v["id"], f["id"]), source="civitai",
@@ -2726,6 +2729,31 @@ async def start_image_job(j: ImageJobIn) -> dict[str, Any]:
     job = images.manager.start(cards.apply_locked_looks(j.model_dump()))
     upkeep.mark_used(j.model_id)
     return job
+
+
+class StrengthTestIn(BaseModel):
+    job: ImageJobIn
+    lora_id: str
+    strengths: list[float] = Field([0.5, 0.7, 0.9, 1.1], min_length=2, max_length=6)
+
+
+@app.post("/api/images/strength-test")
+async def strength_test(t: StrengthTestIn) -> dict[str, Any]:
+    """v0.53.0 strength tester: the same picture (same seed) with one LoRA at a few strengths, side by side."""
+    lora = db.get_model(t.lora_id)
+    if not lora or lora["kind"] != "lora":
+        raise HTTPException(404, "That LoRA isn't installed.")
+    seed = t.job.seed if t.job.seed >= 0 else random.randint(0, 2**48)
+    jobs = []
+    for s in t.strengths:
+        s = round(max(-2.0, min(float(s), 2.0)), 2)
+        others = [lo for lo in t.job.loras if lo.id != t.lora_id]
+        j = t.job.model_copy(update={"seed": seed, "batch": 1,
+                                     "loras": [*others, LoraIn(id=t.lora_id, strength=s, enabled=True)]})
+        job = await start_image_job(j)
+        job["strength_test"] = {"lora_id": t.lora_id, "strength": s}
+        jobs.append({"id": job["id"], "strength": s})
+    return {"lora_id": t.lora_id, "name": lora["name"], "seed": seed, "jobs": jobs}
 
 
 @app.get("/api/poses")

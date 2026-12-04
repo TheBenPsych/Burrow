@@ -25,9 +25,40 @@ BASE_NAMES = {"illustrious": "illustrious", "noobai": "illustrious", "noob": "il
               "pony v7": "pony", "sdxl 1.0": "sdxl", "sdxl 0.9": "sdxl", "sdxl lightning": "sdxl",
               "sdxl turbo": "sdxl", "sdxl hyper": "sdxl"}
 ILLUSTRIOUS_WORDS = re.compile(r"illustrious|noob|janku|\bwai\b|wai[-_ ]|il[-_ ]?xl", re.I)
-PONY_WORDS = re.compile(r"pony|pdxl|score_9", re.I)
+PONY_WORDS = re.compile(r"pony|pdxl|score_9|autismmix|autism[-_ ]?mix", re.I)
+# v-prediction models (most NoobAI-based ones and their merges) need a different sampling setting, or they draw grey mush
+VPRED_WORDS = re.compile(r"v[-_ ]?pred|vprediction|v[-_ ]?parameterization", re.I)
 SDXL_WORDS = re.compile(r"juggernaut|lust|realvis|epicrealism|cyberrealistic|dreamshaper|sdxl[-_ ]?base|"
                         r"sd_xl_base|zavychroma|realistic", re.I)
+
+# a family -> the Civitai "base model" names whose LoRAs fit it (the LoRA finder searches these)
+CIVITAI_BASES = {"illustrious": "Illustrious,NoobAI", "pony": "Pony", "sdxl": "SDXL 1.0", "sd15": "SD 1.5",
+                 "flux": "Flux.1 D,Flux.1 S", "chroma": "Chroma", "zimage": "ZImageTurbo"}
+
+
+def tree_from_base(base_model: str) -> str:
+    """Civitai's base model name ("Illustrious", "Pony", "Flux.1 D") -> family tree ("" when unknown)."""
+    b = (base_model or "").strip().lower()
+    if b in BASE_NAMES:
+        return BASE_NAMES[b]
+    return families.family_for_base_model(base_model) if families.family_for_base_model(base_model) != "sdxl" else ""
+
+
+# v0.53.0 the base model of each family: a look trained on it works about equally well on every model of the family
+FAMILY_BASES = {
+    "illustrious": {"name": "Illustrious XL", "civitai_model": 1252206, "size_gb": 6.5},
+    "pony": {"name": "Pony Diffusion V6 XL", "civitai_model": 257749, "size_gb": 6.5},
+}
+BASE_WORDS = re.compile(r"^(illustrious[-_ ]?xl|noobai[-_ ]?xl|pony[-_ ]?diffusion[-_ ]?v6|sd[-_ ]?xl[-_ ]?base|"
+                        r"stable[-_ ]?diffusion[-_ ]?xl[-_ ]?base)", re.I)
+
+
+def is_family_base(m: dict[str, Any]) -> bool:
+    meta = m.get("meta") or {}
+    if any(meta.get("civitai_model") == b["civitai_model"] for b in FAMILY_BASES.values()):
+        return True
+    return bool(BASE_WORDS.search(str(m.get("name") or "")) or BASE_WORDS.search(str((m.get("files") or [""])[0])))
+
 
 FIT_LABELS = {"exact": "Made on this model", "good": "Same family: works well",
               "weak": "Different family: works weakly", "no": "Can't be used with this model",
@@ -150,3 +181,34 @@ def best_model_for(loras: list[dict[str, Any]], models: list[dict[str, Any]]) ->
 
     best = max(models, key=score)
     return best if score(best)[0] > 0 else None
+
+
+def is_vpred(m: dict[str, Any] | None) -> bool:
+    """A v-prediction SDXL model. Found from its name, its Civitai version name, or the "v_pred" marker inside the
+    file (read once and remembered as meta.vpred)."""
+    if not m or m.get("kind") != "checkpoint":
+        return False
+    meta = m.get("meta") or {}
+    if "vpred" in meta:
+        return bool(meta["vpred"])
+    text = " ".join(str(x) for x in (m.get("name"), (m.get("files") or [""])[0], meta.get("version_name"),
+                                         meta.get("civitai_version_name")) if x)
+    found = bool(VPRED_WORDS.search(text))
+    if not found:
+        try:
+            from .safetensors_info import read_header
+            path = config.kind_dir(m["kind"]) / m["files"][0]
+            if Path(path).exists():
+                h = read_header(path)
+                found = "v_pred" in h or str((h.get("__metadata__") or {}).get("modelspec.prediction_type", "")
+                                             ).startswith("v")
+        except Exception:  # noqa: BLE001 - an odd file just means "no"
+            found = False
+    try:
+        cur = db.get_model(m["id"]) if m.get("id") else None
+        if cur:
+            db.update_model_meta(m["id"], {**(cur.get("meta") or {}), "vpred": found})
+    except Exception:  # noqa: BLE001 - remembering is only a speed-up
+        pass
+    return found
+

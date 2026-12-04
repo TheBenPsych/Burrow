@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { MODE_TEXT, RecInstallResult, RecOverview, RecProject, SLOT_LABEL, recApi } from "../recommend";
 import "../setups.css";
 import { ErrorNote } from "./CopyForClaude";
+import { api } from "../api";
 import { Glyph } from "./glyphs";
 import { IconCheck, IconDownload, IconX } from "./icons";
 
@@ -65,6 +66,24 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
           </div>
         ))}
       </div>
+      {!!s.alternatives?.length && <div className="setup-picks">
+        <div className="lbl">Other strong picks for this</div>
+        {s.alternatives.map((p) => (
+          <div key={"alt" + p.key} className="setup-pick">
+            <div className="row wrap" style={{ gap: 8 }}>
+              <a className="pick-name" href={p.link || undefined} target="_blank" rel="noreferrer">{p.name}</a>
+              <span className="badge">{p.size_gb.toFixed(1)} GB</span>
+              {p.trained_fit !== undefined && (p.trained_fit > 0
+                ? <span className="badge fits">Fits your trained looks</span>
+                : <span className="badge too_big">Your trained looks won't show here</span>)}
+              {p.installed ? <span className="badge fits"><IconCheck className="ico" /> Downloaded</span>
+                : p.civitai_model && <button className="btn small" onClick={() => api.downloadCivitaiModel(p.civitai_model!)
+                  .then(() => onInstalled?.({} as RecInstallResult)).catch((e) => setErr((e as Error).message))}><IconDownload /> Get</button>}
+            </div>
+            <div className="sub">{p.why}</div>
+          </div>
+        ))}
+      </div>}
       <div className="hint setup-mode">{MODE_TEXT[s.mode]}</div>
       {s.chat.ctx && <div className="hint">Recommended settings: memory (context) {s.chat.ctx.toLocaleString()} tokens
         {s.chat.temperature !== undefined && <>, creativity (temperature) {s.chat.temperature}</>}.</div>}
