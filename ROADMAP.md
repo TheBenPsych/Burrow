@@ -72,7 +72,7 @@ skills, recall, files, calc) go in front of the newest user message (`main.with_
 llama-server's prompt cache reuses the chat. Prompt helpers (`image_tools.write_with_small_job_model`): chat model if
 loaded, else helper, else swap back. Chat.tsx `MessageRow` (memo + newest handlers in a ref). SQLite synchronous=NORMAL.
 
-v0.37.2: picture defaults per model, in this order: family → base-model variant → few-step words in the name
+v0.39.1: picture defaults per model, in this order: family → base-model variant → few-step words in the name
 (`families.FAST_WORDS`, SD 1.5/SDXL only) → the maker's settings (`civitai.maker_settings`: median steps/cfg and the
 majority sampler of the version's example pictures, saved in meta at download, checked by `families.maker_ok`).
 Chat sampling was already per model (`sampling.py`: GGUF file → makers' family settings → standard).
@@ -85,13 +85,13 @@ Ben picked all eight on 2026-12-03 ("the more it's like a full Claude chat, the 
 
 | # | Feature | Status |
 | --- | --- | --- |
-| 1 | Story music and sound effects (also for Minecraft mods) | Planned |
-| 2 | Talking characters (a portrait speaks a line, lips in time) | Planned |
-| 3 | Play a story as a visual novel (one file, double-click to play) | Planned |
+| 1 | Story music and sound effects (also for Minecraft mods) | Done (v0.39.0) |
+| 2 | Talking characters (a portrait speaks a line, lips in time) | Done (v0.39.0) |
+| 3 | Play a story as a visual novel (one file, double-click to play) | Done (v0.38.0) |
 | 4 | Video clips inside stories | Planned |
 | 5 | The AI plans comic pages and draws the missing panels | Planned |
 | 6 | Story map: paths, timeline, who feels what | Done (v0.37.0) |
-| 7 | Characters as a 3D figure and a Minecraft skin | Planned |
+| 7 | Characters as a 3D figure and a Minecraft skin | Done (v0.39.0) |
 | 8 | World map with the story's places pinned on it | Done (v0.37.0) |
 
 v0.37.0 notes: `storymap.py` (router). Paths come from `message_versions` (a version hangs on its anchor message;
@@ -101,6 +101,31 @@ v0.37.0 notes: `storymap.py` (router). Paths come from `message_versions` (a ver
 settings (`storymap`). The world map: one more call (`STYLE:` + `name | x | y`), then an ordinary picture job
 (`map_params`, wide, no-text negative) whose result is linked by `on_job_finished` (images.manager listener). Pins are
 HTML over the picture, draggable, saved with PUT.
+v0.38.0 notes: `novel.py` builds {nodes: {lines, next, choices}} from the chat and its saved versions (a fork after
+a message ends the scene with choices: the rest of the current path first, then each version; labels from
+`choice_labels`, the first message that differs). Lines: paragraphs (≤320 chars), `{bg}` where a finished
+`<picture>` was, speaker = cast name nearest the first quote mark (names inside the quotes count less), group
+chats fall back to the message's speaker. Sprites: portrait, else the newest one-person story picture, cut out with
+`cutout.py` (BiRefNet lite ONNX, CPU, models/tools/birefnet-lite) or framed. Optional Kokoro voices per line (MP3).
+The player is `assets/novel_player.html` (JSON in `/*{{DATA}}*/null`, pictures and sounds as data: URLs, save in
+localStorage). `music` ({conv id: data URL}) is played per chapter; filled by the music feature.
+v0.39.0 notes: `engine_jobs.py` is the shared, VRAM-safe job runner for optional ComfyUI engines ("kits": a set of
+files with a licence and a VRAM estimate, downloaded with meta `kit`, hidden from the image model lists). It waits for
+picture, editor and video jobs (and they wait for it), then `make_room_for_image` + RAM check like pictures. `music.py`:
+kit `music` = ACE-Step 1.5 turbo AIO (MIT), kit `sfx` = Stable Audio 3 medium + T5Gemma encoder (Stability Community
+licence). Tracks in the `tracks` table, files in DATA_DIR/audio (MP3, sound effects also get an .ogg copy). The helper
+(else chat model) writes TITLE/STYLE/BPM/KEY/LYRICS. `story_track` is the newest track of a chat, used by the novel.
+`talk.py`: kits `talk` / `talk2` = Wan 2.1 I2V 14B 480p fp8 (Kijai) + lightx2v 6-step LoRA + wav2vec2 + InfiniteTalk
+single / multi model patch (Comfy-Org repackaged); the UMT5 and VAE are shared with the Video page by file name. The
+line is spoken first (voice_plus with feeling, else Kokoro), laid out at one rate (speaker 2 after speaker 1 plus a
+breath), padded with quiet to the clip's last frame. 81-frame pieces at 25 fps; each later piece gets the frames so
+far as `previous_frames` and its first 9 frames are dropped before ImageBatch. Two people: left/right half masks.
+Clips are saved in the `videos` table with params.source = "talk". `figure.py`: kit `figure` = Hunyuan3D 2.1 (Comfy-Org repackaged, ImageOnlyCheckpointLoader → Hunyuan3Dv2Conditioning →
+VAEDecodeHunyuan3D → VoxelToMesh → SaveGLB, shape only). The picture is cut out (cutout.py, else corner-colour key)
+and centred on white. `glb_mesh` + `stl_bytes` make the STL (Y-up → Z-up, on the bed, scaled to the asked height).
+Skins need no AI: `skin_from` finds the neck (narrowest row in 8–30% of the height), splits the torso band 1/4 arm,
+1/2 body, 1/4 arm, legs below the hip, and shrinks each part to Minecraft's classic 64×64 layout (sides from edge
+columns, hair colour on the back and top of the head). Previews: skinview3d and three.js, loaded only when opened.
 
 ## Desktop app, no Docker (from v0.32.0)
 Ben asked on 2026-12-03 for Burrow to become a normal Windows app with no Docker. The plan (with his picks from the

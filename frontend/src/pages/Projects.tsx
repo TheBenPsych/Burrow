@@ -11,6 +11,7 @@ import { RecommendedSetup } from "../components/RecommendedSetup";
 import { ExportOptions, pendingFirst } from "./Chat";
 import { AudiobookDialog } from "../components/Audiobook";
 import { ComicDialog } from "../components/ComicPages";
+import { NovelDialog } from "../components/VisualNovel";
 import { ErrorNote } from "../components/CopyForClaude";
 
 const TEXT_FILES = ".txt,.md,.markdown,.text,.html,.htm";
@@ -137,6 +138,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const [exporting, setExporting] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [comicOpen, setComicOpen] = useState(false);
+  const [novelOpen, setNovelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
 
@@ -223,7 +225,9 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
                   onClick={() => setExporting(!exporting)}><IconDownload /></button>
                 {exporting && <ExportOptions kind="projects" id={p.id} onPick={() => setExporting(false)}
                   onAudio={() => { setExporting(false); setAudioOpen(true); }}
-                  onComic={() => { setExporting(false); setComicOpen(true); }} />}
+                  onComic={() => { setExporting(false); setComicOpen(true); }}
+                  onNovel={() => { setExporting(false); setNovelOpen(true); }} />}
+                {novelOpen && <NovelDialog kind="projects" id={p.id} onClose={() => setNovelOpen(false)} />}
                 {comicOpen && <ComicDialog kind="projects" id={p.id} onClose={() => setComicOpen(false)} />}
                 {audioOpen && <AudiobookDialog kind="projects" id={p.id} onClose={() => setAudioOpen(false)} />}
               </div>

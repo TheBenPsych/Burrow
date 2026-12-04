@@ -87,7 +87,7 @@ _SAMPLERS = {"euler a": ("euler_ancestral", "normal"), "euler": ("euler", "norma
 
 
 def maker_settings(images: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The settings the model's maker used for the example pictures (v0.37.2): the middle steps and guidance, and the
+    """The settings the model's maker used for the example pictures (v0.39.1): the middle steps and guidance, and the
     sampler most of them used. Needs at least two examples that say, so one odd picture can't decide."""
     steps, cfgs, samplers = [], [], []
     for im in images or []:

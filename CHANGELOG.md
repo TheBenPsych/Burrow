@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.37.2] – 2026-12-04 · Smarter settings per model, lighter long chats, web search in every chat
+## [0.39.1] – 2026-12-04 · Smarter settings per model, lighter long chats, web search in every chat
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
 
@@ -30,6 +30,45 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
   where its web results are, and that it can search.
 - In stories, words like "they search the ruins" no longer start a web search. Only clear asks do ("check online",
   "search the web", a link).
+
+## [0.39.0] – 2026-12-04 · Music, talking characters, 3D figures and Minecraft skins
+- **Music & sounds** (sidebar → More): make songs with singing, instrumental music and sound effects on your own PC.
+  - Type an idea and the AI writes the style and the lyrics, or write your own. Songs can be up to 4 minutes.
+  - Sound effects come with a **.ogg for Minecraft** download, the sound format Minecraft mods use.
+  - Each engine is a one-time download (about 10 GB each) with a progress bar. They run one thing at a time and the
+    chat model steps aside while they work, so the PC never freezes.
+- **Music for this story**: click a chat's name → Music for this story. The AI reads the story and writes a theme that
+  fits it. The newest theme plays in the background of the visual novel export.
+- **Talking characters**: press **Talk** under any picture in a chat (or in Images). The character says a line in their
+  own voice and their lips move in time. Burrow fills in what they said in the story. It can also:
+  - make two people in one picture talk to each other (the left one speaks, the right one answers),
+  - make a character sing one of your songs from Music & sounds.
+  Clips are up to 20 seconds and land on the Video page. It is a one-time download of about 27 GB (less if you already
+  have the Video page's files).
+- **Minecraft skins**: open a character (their look must be locked) and press **Minecraft skin / 3D figure**, or press
+  **Skin / 3D** on any picture in Images. Burrow draws them full-body and turns that into a 64×64 skin in a second, with
+  a walking 3D preview and steps for adding it in the Minecraft Launcher or a mod. No download needed.
+- **3D figures**: the same window makes a 3D shape of the character (about a 7 GB one-time download). Spin it around
+  in Burrow, download it as .glb (Windows 3D Viewer, Blender) or as .stl for a 3D printer, at the height you pick.
+
+### Changes
+- Pictures, video clips, the picture editor and the new music and talking engines take turns on the graphics card, so
+  they never run at the same time.
+
+## [0.38.0] – 2026-12-03 · Play your story as a visual novel
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- **Visual novel**: click a chat's name (or the download button on a project) → Export → **Visual novel (.html)**.
+  Burrow makes one file that plays your story like a visual novel game in any browser, with no internet:
+  - the story's pictures are the backgrounds, and they change where each picture was in the story,
+  - characters stand on the stage, cut out of their portrait or their story pictures, with a coloured name plate,
+  - every time you pressed Retry becomes a choice for the reader, at the place where the story went another way,
+  - optional voices read every line, each character in their own voice (needs Read aloud),
+  - Auto, Skip, a log of the story so far, going back a line, chapters for projects, and it remembers where you were.
+- Cutting characters out uses a small tool (about 200 MB, downloaded the first time) that runs on the processor.
+  Without it, characters stand in a picture frame.
 
 ## [0.37.1] – 2026-12-04 · Faster long stories, prompts without swapping
 

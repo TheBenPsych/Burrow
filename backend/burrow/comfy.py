@@ -30,6 +30,9 @@ burrow:
   text_encoders: text_encoders
   clip: text_encoders
   controlnet: controlnet
+  model_patches: model_patches
+  audio_encoders: audio_encoders
+  clip_vision: clip_vision
 """
 
 
@@ -264,7 +267,7 @@ class ComfyManager:
                         if st.get("completed") or st.get("status_str") == "success":
                             images: list[dict[str, Any]] = []
                             for node_out in (item.get("outputs") or {}).values():
-                                for key in ("images", "videos", "video", "gifs"):  # SaveVideo answers under images
+                                for key in ("images", "videos", "video", "gifs", "audio", "3d"):  # SaveVideo answers under images
                                     images.extend(i for i in node_out.get(key, []) or []
                                                   if isinstance(i, dict) and i.get("type") == "output")
                             return images

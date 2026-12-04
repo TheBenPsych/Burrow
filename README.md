@@ -79,6 +79,16 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🎭 **Voices with feeling and audiobooks**: an optional voice that whispers, laughs and shouts with the story, voices
   copied from a short clip, and Export → **Audiobook (.mp3)** to listen to a whole story anywhere.
 - 📖 **Comic pages**: Export → **Comic pages (.pdf)** turns a story's pictures into comic pages with narration boxes.
+- 🎮 **Visual novel**: Export → **Visual novel (.html)** turns a story into one file you double-click to play like a
+  game: its pictures are the backgrounds, characters stand on the stage with name plates, every Retry becomes a choice,
+  and each line can be read aloud in the character's own voice. It works offline, also on a phone.
+- 🎵 **Music and sound effects**: More → **Music & sounds** makes songs with singing, background music and sound
+  effects from one sentence (the AI writes the lyrics). Sound effects also download as .ogg for Minecraft mods, and a
+  story chat can get its own theme (chat name → Music for this story) that plays in the visual novel.
+- 🗣️ **Talking characters**: press **Talk** under a picture and the character says their line from the story in their
+  own voice, lips in time. Two people in one picture can talk to each other, and characters can sing your songs.
+- 🧊 **Minecraft skins and 3D figures**: turn a character into a Minecraft skin (with a walking 3D preview) or a 3D
+  figure you can spin around, open in Blender or send to a 3D printer (.stl).
 - 🔍 **Automatic look check**: after a picture of one person with a saved look, Burrow checks their hair and eye
   colours; the drawing that matches best comes first, and if none match it draws once more by itself.
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.

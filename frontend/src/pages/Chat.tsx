@@ -12,6 +12,7 @@ import { StoryKeeperDialog } from "../components/StoryKeeper";
 import { AudiobookDialog } from "../components/Audiobook";
 import { ComicDialog } from "../components/ComicPages";
 import { StoryMapDialog } from "../components/StoryMap";
+import { NovelDialog } from "../components/VisualNovel";
 import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
 import { ChatPicture, ChatPictures, PENDING } from "../pictures";
 import { TutorialModal, seen } from "../tutorials";
@@ -22,7 +23,9 @@ import { speak, voiceStatus } from "../voice";
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
 import { ReadyNote } from "../components/ReadyNote";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch, IconMusic } from "../components/icons";
+import { StoryMusicDialog } from "../components/StoryMusic";
+import { TalkDialog } from "../components/Talk";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
 import { RenameInput } from "../components/Sidebar";
@@ -272,6 +275,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [factsOpen, setFactsOpen] = useState(false);
   const [keeperOpen, setKeeperOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
+  const [talking, setTalking] = useState<{ pic: ChatPicture; imageId: string } | null>(null);
+  const [novelOpen, setNovelOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [comicOpen, setComicOpen] = useState(false);
   const [rememberOpen, setRememberOpen] = useState(false);
@@ -655,6 +661,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     },
     onCancel: async (p: ChatPicture) => { await api.cancelPicture(p.id).catch(() => {}); refreshPics(); },
     onLetter: (p: ChatPicture) => setLettering(p),
+    onTalk: (p: ChatPicture, imageId: string) => setTalking({ pic: p, imageId }),
     onGoImages: () => go("models", "get-image"),
   };
 
@@ -696,7 +703,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 ? <ExportOptions kind="conversations" id={conv.id} onPick={() => { setExporting(false); close(); }}
                     onWrite={async () => { close(); setExporting(false); const m = await api.newManuscript({ from_chat: conv.id }); go("write", m.id); }}
                     onAudio={() => { close(); setExporting(false); setAudioOpen(true); }}
-                    onComic={() => { close(); setExporting(false); setComicOpen(true); }} />
+                    onComic={() => { close(); setExporting(false); setComicOpen(true); }}
+                    onNovel={() => { close(); setExporting(false); setNovelOpen(true); }} />
                 : <>
                   <MenuItem icon={<IconStar />} onClick={() => { close(); togglePin(); }}>{conv.pinned ? "Unstar" : "Star"}</MenuItem>
                   <MenuItem icon={<IconEdit />} onClick={() => { close(); setRenaming(true); }}>Rename</MenuItem>
@@ -705,6 +713,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
                     <MenuItem icon={<IconUsers />} onClick={() => { close(); setKeeperOpen(true); }} hint="What everyone is wearing, how they are, and what has happened">Story keeper</MenuItem>}
                   <MenuItem icon={<IconGlobe />} onClick={() => { close(); setMapOpen(true); }} hint="Paths, timeline, who feels what, and a map of the world">Story map</MenuItem>
+                  <MenuItem icon={<IconMusic />} onClick={() => { close(); setMusicOpen(true); }} hint="The AI writes a theme that fits the story">Music for this story</MenuItem>
                   {conv.project_id && <>
                     <MenuLine />
                     <MenuItem icon={<IconBook />} disabled={chapterBusy || streaming} onClick={() => { close(); nextChapter(); }}
@@ -725,6 +734,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       {rememberOpen && <RememberDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => { setRememberOpen(false); refreshCtx(); }} />}
       {audioOpen && <AudiobookDialog kind="conversations" id={conv.id} onClose={() => setAudioOpen(false)} />}
       {comicOpen && <ComicDialog kind="conversations" id={conv.id} onClose={() => setComicOpen(false)} />}
+      {novelOpen && <NovelDialog kind="conversations" id={conv.id} onClose={() => setNovelOpen(false)} />}
+      {talking && <TalkDialog imageId={talking.imageId} who={talking.pic.who} messageId={talking.pic.message_id}
+        conversationId={conv.id} onClose={() => setTalking(null)} />}
+      {musicOpen && <StoryMusicDialog convId={conv.id} onClose={() => setMusicOpen(false)} />}
       {mapOpen && <StoryMapDialog convId={conv.id} onClose={() => setMapOpen(false)}
         onChanged={() => { api.conversation(conv.id).then(setConv).catch(() => {}); refreshCtx(); refreshPics(); onConvsChanged(); }}
         onOpenMessage={(mid) => {
@@ -1187,7 +1200,7 @@ function VersionNav({ list, onSwitch }: { list: VersionInfo[]; onSwitch: (vid: s
   );
 }
 
-export function ExportOptions({ kind, id, onPick, onWrite, onAudio, onComic }: { kind: "conversations" | "projects"; id: string; onPick: () => void; onWrite?: () => void; onAudio?: () => void; onComic?: () => void }) {
+export function ExportOptions({ kind, id, onPick, onWrite, onAudio, onComic, onNovel }: { kind: "conversations" | "projects"; id: string; onPick: () => void; onWrite?: () => void; onAudio?: () => void; onComic?: () => void; onNovel?: () => void }) {
   const [mode, setMode] = useState<"story" | "chat">("story");
   const item = (format: "md" | "txt" | "html" | "epub", label: string, hint: string) => (
     <a className="menu-item" href={exportUrl(kind, id, format, mode)} target={format === "html" ? "_blank" : undefined}
@@ -1204,6 +1217,7 @@ export function ExportOptions({ kind, id, onPick, onWrite, onAudio, onComic }: {
       {item("epub", "E-book (.epub)", "With the pictures. Opens on phones, Kindle and other e-readers.")}
       {item("md", "Markdown (.md)", "Keeps bold and italics. Opens in most writing apps.")}
       {item("txt", "Plain text (.txt)", "Just the words.")}
+      {onNovel && <button className="menu-item" onClick={onNovel}><strong>Visual novel (.html)</strong><span>Play the story like a game: pictures, characters, choices. One file, works offline.</span></button>}
       {onComic && <button className="menu-item" onClick={onComic}><strong>Comic pages (.pdf)</strong><span>The story's pictures as comic pages, with narration boxes.</span></button>}
       {onAudio && <button className="menu-item" onClick={onAudio}><strong>Audiobook (.mp3)</strong><span>The story read out loud, as one file to listen to anywhere.</span></button>}
       {onWrite && <button className="menu-item" onClick={onWrite}><strong>Open in Write</strong><span>Turns the story into a manuscript you can edit, with the AI's help.</span></button>}

@@ -471,7 +471,8 @@ def settle_image(job: dict[str, Any]) -> int:
     src = INCOMING_DIR / job["items"][0]["dest"]
     info = safetensors_info.inspect(src)
     kind = info["kind"] if info["kind"] != "unknown" else (job.get("kind_hint") or "checkpoint")
-    if job.get("kind_hint") in ("vae", "text_encoder", "controlnet"):
+    if job.get("kind_hint") in ("vae", "text_encoder", "controlnet") or ((job.get("meta") or {}).get("kit")
+                                                                          and job.get("kind_hint")):
         kind = job["kind_hint"]
     meta = {**(job.get("meta") or {})}
     for k, v in info.items():

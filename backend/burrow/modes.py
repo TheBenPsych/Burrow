@@ -76,7 +76,7 @@ _ASKED_FOR_WEB_STORY = re.compile(
 
 def asked_for_web(text: str, story: bool = False) -> bool:
     """You asked for it outright: "check online", "look it up", "google", a link. In stories only the clear asks
-    ("check online", "search the web", a link) count (v0.37.2)."""
+    ("check online", "search the web", a link) count (v0.39.1)."""
     t = text or ""
     return bool((_ASKED_FOR_WEB_STORY if story else _ASKED_FOR_WEB).search(t) or _URL.search(t))
 
@@ -124,7 +124,7 @@ _REAL_TASK = re.compile(
 
 
 def real_task(text: str) -> bool:
-    """v0.37.2: a real-world job (code, a mod, a lookup) asked in a story or character chat."""
+    """v0.39.1: a real-world job (code, a mod, a lookup) asked in a story or character chat."""
     t = text or ""
     return bool(asked_for_web(t, story=True) or _REAL_TASK.search(t))
 

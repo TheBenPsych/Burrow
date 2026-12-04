@@ -1,4 +1,4 @@
-"""v0.37.2: each picture model starts with the settings it was made for."""
+"""v0.39.1: each picture model starts with the settings it was made for."""
 
 
 def _m(name, family="sdxl", **meta):

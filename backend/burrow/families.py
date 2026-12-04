@@ -72,7 +72,7 @@ def defaults_for(model: dict[str, Any]) -> dict[str, Any]:
         if any(n in base_model for n in names.split("|")):
             d.update(override)
     d.update((fam.get("variants") or {}).get(meta.get("variant") or "", {}))
-    # v0.37.2: a few-step model (Lightning, Hyper, DMD2, Turbo, LCM) gives burnt pictures at 28 steps and a guidance of
+    # v0.39.1: a few-step model (Lightning, Hyper, DMD2, Turbo, LCM) gives burnt pictures at 28 steps and a guidance of
     # 6, so it gets the few-step settings it was made for.
     if meta.get("family") in ("sd15", "sdxl"):
         words = " ".join(str(x) for x in (model.get("name"), *(model.get("files") or []), meta.get("version_name"),

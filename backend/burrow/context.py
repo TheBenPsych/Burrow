@@ -20,7 +20,7 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 from . import artifacts, db, pictures
 
 COMPACT_AT = 0.80
-# v0.37.2: with a helper model, older messages are folded in the background (on the processor) from this point,
+# v0.39.1: with a helper model, older messages are folded in the background (on the processor) from this point,
 # so the chat engine reads less each message and the 80% fold before a reply rarely has to happen.
 EARLY_AT = 0.55
 KEEP_AFTER = 0.45

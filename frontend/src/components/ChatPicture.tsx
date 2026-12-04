@@ -14,10 +14,10 @@ function waitText(s?: number | null) {
 /** One picture inside a reply: a placeholder while it's drawn (with live preview), then the picture. */
 export type RedoOpts = { batch?: number; layout?: string; swap?: boolean };
 
-export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose, onLetter }: {
+export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose, onLetter, onTalk }: {
   pic?: ChatPicture; prompt: string; writing?: boolean; onDrawTag?: () => void;
   onRedo?: (p: ChatPicture, opts?: RedoOpts) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
-  onChoose?: (p: ChatPicture, imageId: string) => void; onLetter?: (p: ChatPicture) => void;
+  onChoose?: (p: ChatPicture, imageId: string) => void; onLetter?: (p: ChatPicture) => void; onTalk?: (p: ChatPicture, imageId: string) => void;
 }) {
   const [showPrompt, setShowPrompt] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -90,6 +90,9 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         {pic?.state === "done" && pic.image_ids.length > 0 && (
           <a className="linkish" href={`#/video/${firstId || pic.image_ids[0]}`} title="Turn this picture into a short moving clip">
             <IconVideo className="ico" /> Animate</a>)}
+        {pic?.state === "done" && pic.image_ids.length > 0 && onTalk && (
+          <button className="linkish" onClick={() => onTalk(pic, firstId || pic.image_ids[0])}
+            title="They say a line from the story in their own voice, lips in time">Talk</button>)}
         {pic?.state === "done" && pic.image_ids.length > 0 && onLetter && canLetter(text) && (
           <button className="linkish" onClick={() => onLetter(pic)} title="Click a speech bubble and type what they say">Add words</button>)}
         {pic?.state === "done" && pic.before_id && (

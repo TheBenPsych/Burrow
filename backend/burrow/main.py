@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import backup, backupfolder, comic, editor, keeper, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -70,6 +70,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await training.trainer.shutdown()
     await video.manager.shutdown()
     await editor.manager.shutdown()
+    await engine_jobs.manager.shutdown()
     await voice_plus.engine.stop()
     await images.manager.shutdown()
     await comfy.manager.shutdown()
@@ -123,6 +124,10 @@ app.include_router(editor.router)
 app.include_router(voice_plus.router)
 app.include_router(comic.router)
 app.include_router(storymap.router)
+app.include_router(novel.router)
+app.include_router(music.router)
+app.include_router(talk.router)
+app.include_router(figure.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -996,7 +1001,7 @@ _folding: set[str] = set()  # chats whose older messages are being summarized in
 
 
 async def _early_compact(cid: str) -> None:
-    """v0.37.2: after a reply, when the chat has passed EARLY_AT of its memory and a helper model is picked, the helper
+    """v0.39.1: after a reply, when the chat has passed EARLY_AT of its memory and a helper model is picked, the helper
     summarizes the older messages on the processor in the background. The newest messages stay word for word; the
     character, the project's notes and the story keeper's sheet are separate and always kept. Without a helper,
     nothing happens here (the chat model still folds at 80%, just before a reply, as before)."""
@@ -1562,7 +1567,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if _is_story(conv) and ask_text and not cont_msg and modes.real_task(ask_text):
-                # v0.37.2: "check online … build this mod" in a Storyteller chat gets a real answer, not a scene
+                # v0.39.1: "check online … build this mod" in a Storyteller chat gets a real answer, not a scene
                 system = (system + "\n\n" if system else "") + modes.REAL_TASK_NOTE
             if web != "off":
                 found = ""
@@ -1733,7 +1738,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
             if keeper.enabled(conv):  # v0.34: the story keeper catches up quietly every few replies
                 config.background(keeper.after_reply(cid, llm.manager.chat_stream))
-            config.background(_early_compact(cid))  # v0.37.2: fold older messages early with the helper model
+            config.background(_early_compact(cid))  # v0.39.1: fold older messages early with the helper model
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
                 config.background(_better_title(cid, *auto_title))
@@ -1985,7 +1990,7 @@ def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
 def list_image_models() -> list[dict[str, Any]]:
     # video models and video LoRAs live on the Video page (they can't draw pictures)
     return [_image_model_out(m) for kind in config.IMAGE_KINDS for m in db.list_models(kind)
-            if not video.is_video_model(m) and not editor.is_edit_model(m)]
+            if not video.is_video_model(m) and not editor.is_edit_model(m) and not engine_jobs.is_kit_file(m)]
 
 
 @app.post("/api/image-models/scan")
