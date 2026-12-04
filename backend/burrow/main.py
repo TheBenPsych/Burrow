@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -1592,14 +1593,39 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             wanted = cont_msg.get("speaker") or wanted
         speaker = ctxm.pick_speaker(members, history, wanted)
 
+    steps_log: dict[str, dict[str, Any]] = {}  # v0.51.0: id -> the step's newest event (filled by pump below)
+
     async def stream() -> AsyncIterator[str]:
         nonlocal project
         content: list[str] = []
         reasoning: list[str] = []
         finish = {"reason": ""}
         saved = False
+        t0 = time.time()
+        speed = {"n": 0, "ms": 0.0}  # v0.51.0: tokens written and time spent writing them (from the engine)
+
+        def stamp(m: dict[str, Any] | None) -> dict[str, Any] | None:
+            """v0.51.0: remember how long the reply took and how fast it was written."""
+            if not m:
+                return m
+            try:
+                old = json.loads(m.get("stats") or "{}") if cont_msg else {}
+            except ValueError:
+                old = {}
+            n = speed["n"] or max(1, len("".join(content)) // 4)
+            secs = round(time.time() - t0 + (old.get("secs") or 0), 1)
+            tps = round(speed["n"] / (speed["ms"] / 1000), 1) if speed["n"] and speed["ms"] > 0 else 0
+            # the steps Burrow took for this reply (searches, starter, self-check…), kept so they can be read later
+            done_steps = [{"text": v["text"], "state": v["state"]} for v in steps_log.values()
+                          if v.get("text") and v["state"] in ("done", "error")]
+            return db.set_stats(m["id"], {"secs": secs, "tokens": n + (old.get("tokens") or 0), "tps": tps,
+                                          "steps": (old.get("steps") or []) + done_steps}) or m
 
         def save() -> dict[str, Any] | None:
+            m = _save()
+            return stamp(m) if m and m.get("role") == "assistant" else m
+
+        def _save() -> dict[str, Any] | None:
             nonlocal saved
             if saved:
                 return None
@@ -1924,6 +1950,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             continue
                         elif ev["type"] == "timings":  # v0.44.0: how fast this model really writes on this PC
                             autopilot.note_speed(status.get("model_id"), ev["timings"])
+                            speed["n"] += int(ev["timings"].get("predicted_n") or 0)
+                            speed["ms"] += float(ev["timings"].get("predicted_ms") or 0)
                         yield _sse(ev)
                 except llm.LoadError as e:
                     if e.code != "engine_crashed" or healed or not heal or not status.get("model_id"):
@@ -2097,6 +2125,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     async def pump() -> None:
         try:
             async for chunk in stream():
+                if chunk.startswith('data: {"type": "step"'):  # v0.51.0: remember each step's last word
+                    try:
+                        ev = json.loads(chunk[6:])
+                        steps_log[ev.get("id") or ev.get("text", "")] = ev
+                    except ValueError:
+                        pass
                 q.put_nowait(chunk)
         finally:
             if _chat_tasks.get(cid) is asyncio.current_task():

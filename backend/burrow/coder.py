@@ -1224,6 +1224,7 @@ class FromChat(BaseModel):
     build: bool = False  # v0.41.0: "Build and check": set up, write the files, build and fix until it compiles
     conversation_id: str = Field(..., max_length=64)
     message_id: str | None = Field(None, max_length=64)
+    test: bool = False  # v0.51.0: after a passing build, test the mod in Minecraft (desktop app)
 
 
 class Answer(BaseModel):
@@ -1415,7 +1416,8 @@ async def code_from_chat(body: FromChat) -> dict[str, Any]:
         context, before = "", msgs[-4:]
     lines = [f"{'Me' if m['role'] == 'user' else 'AI'}: {m['content'][:1500]}" for m in before]
     if body.build:
-        return await _build_from_chat(conv, context or "\n\n".join(lines), lines)
+        return await _build_from_chat(conv, context or "\n\n".join(lines), lines, pick["id"] if pick else "",
+                                      body.test)
     text = (f"I'd like to build this. It comes from my chat “{conv['title']}”.\n\n"
             + ("Earlier in the chat:\n" + "\n\n".join(lines) + "\n\n" if lines else "")
             + (f"The part to build:\n{context[:8000]}\n\n" if context else "")
@@ -1436,9 +1438,12 @@ BUILD_ASK = """Build this for real and make sure it compiles. It comes from my c
 {answer}"""
 
 
-async def _build_from_chat(conv: dict[str, Any], answer: str, lines: list[str]) -> dict[str, Any]:
+async def _build_from_chat(conv: dict[str, Any], answer: str, lines: list[str], mid: str = "",
+                           test: bool = False) -> dict[str, Any]:
     """"Build and check" under a chat reply (v0.41.0): a new code project from the right starter, then the helper
-    writes the reply's files, runs the real build and fixes the errors until it compiles."""
+    writes the reply's files, runs the real build and fixes the errors until it compiles. v0.51.0: it stays in the
+    chat (a card under the reply shows its checklist), file changes in the new project need no OK, and with `test`
+    a Minecraft mod is opened in the game after it builds."""
     if busy():
         raise HTTPException(409, "The coding helper is already working on a task. Stop it or wait for it to finish.")
     starter = coding.minecraft(answer + " " + " ".join(lines))
@@ -1447,6 +1452,14 @@ async def _build_from_chat(conv: dict[str, Any], answer: str, lines: list[str]) 
         raise HTTPException(409, st["note"] or "The sandbox isn't ready yet. Open the Code page and press Set up.")
     meta = new_project(conv["title"][:60] or "From chat", starter or "empty", conv.get("project_id"))
     t = new_task(meta["id"], "Build and check", "build")
+    t["allow_edits"] = True  # a brand-new project made for this: writing its files needs no OK
+    t["from_chat"] = {"conversation_id": conv["id"], "message_id": mid}
+    t["test_after"] = bool(test and starter)
+    save_task(t)
+    if mid:  # the chat remembers which reply was built, so its card shows up again later
+        s = conv.get("settings") or {}
+        builds = {**(s.get("builds") or {}), mid: {"task": t["id"], "project": meta["id"], "test": t["test_after"]}}
+        db.update_conversation(conv["id"], {"settings": {**s, "builds": builds}})
     setup = (f"The project folder has the official {STARTERS[starter]['label']} starter in it." if starter else
              "The project folder is empty: set it up first (the official starter for this kind of project if there is one).")
     text = BUILD_ASK.format(title=conv["title"], setup=setup, answer=answer[:12000],
@@ -1467,6 +1480,30 @@ async def _starter_then_build(t: dict[str, Any], starter: str, text: str) -> Non
     event(t, "you", text="Build the answer from the chat and fix it until it compiles.")
     _live[t["id"]] = t
     await work(t)
+    if t.get("test_after") and t.get("state") == "done" and not t.get("dirty"):
+        _after[t["id"]] = asyncio.create_task(_test_in_game(t))  # runs once this job has ended (one job at a time)
+
+
+_after: dict[str, asyncio.Task] = {}
+
+
+async def _test_in_game(t: dict[str, Any]) -> None:
+    """v0.51.0: the build passed, so open Minecraft with the mod (mctest reads the log and fixes a crash)."""
+    from . import mctest
+    ok, why = mctest.allowed()
+    if not ok:
+        event(t, "look", text=why)
+        return
+    for _ in range(40):  # wait for this job itself to end
+        if not busy():
+            break
+        await asyncio.sleep(0.25)
+    try:
+        await mctest.start(t["project_id"])
+        t["tested"] = True
+        event(t, "look", text="Built. Now opening Minecraft with the mod to test it.")
+    except HTTPException as e:
+        event(t, "look", text=f"Built, but couldn't open Minecraft: {e.detail}")
 
 
 @router.post("/api/code/tasks/{tid}/build")
@@ -1600,6 +1637,8 @@ def code_settings() -> dict[str, Any]:
     out["models"] = [{"id": m["id"], "name": m["name"]} for m in db.list_models() if m["kind"] == "llm"]
     b = jobswitch.builder()
     out["auto_name"] = b["name"] if b else ""
+    from . import mctest
+    out["test_in_game"] = mctest.allowed()[0]  # v0.51.0: Minecraft can be opened on this computer
     return out
 
 

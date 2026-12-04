@@ -115,8 +115,13 @@ RULES = """CODING MODE: this message asks for code. Answer like a careful senior
   NeoForge mod).
 - Everything you declare must be registered or used (items, blocks, sounds, entrypoints).
 - Don't invent methods. If you are not sure an API exists in that version, say so in one line.
-- If the user wants a whole project that has to build, say in one line at the end that the "Build and check" button
-  under the reply makes Burrow write the files, run the real build and fix the errors until it compiles."""
+- Before you finish, read your code once more: every class you use is defined in one of your files or imported,
+  every { ( [ is closed exactly once, and each name is the same everywhere.
+- Don't leave work for the user that Burrow can do: for pictures a mod needs (textures, icons) list their paths and
+  say "Build and check" makes simple ones; don't tell the user to draw them.
+- If the user wants a whole project that has to build, say in one line at the end that the "Build and check" card
+  under the reply makes Burrow write the files, run the real build and fix the errors until it compiles. Never
+  say you built or ran anything yourself."""
 
 
 def system_for_story(today: str) -> str:
@@ -453,6 +458,59 @@ _YARN = re.compile(r"\bimport net\.minecraft\.(block\.Block|item\.Item|util\.Ide
                    r"util\.math\.BlockPos|world\.World|item\.ItemGroup|sound\.SoundEvent)\s*;")
 
 
+_JAVA_LANG = set("""String Math StrictMath Integer Long Double Float Boolean Character Byte Short Number System Object
+Thread Runtime StringBuilder StringBuffer Class Enum Record Override Deprecated SuppressWarnings FunctionalInterface
+SafeVarargs Exception RuntimeException IllegalArgumentException IllegalStateException Throwable Error Iterable
+Comparable Void CharSequence Process ProcessBuilder ThreadLocal Runnable AutoCloseable Cloneable InterruptedException
+NullPointerException UnsupportedOperationException IndexOutOfBoundsException ArrayIndexOutOfBoundsException
+ClassCastException NumberFormatException ArithmeticException SecurityException Module Package""".split())
+
+
+def _unknown_classes(java: list[dict[str, Any]]) -> list[str]:
+    """v0.51.0: `ModBlocks.GLOWCAP` in a file where ModBlocks is never imported, and no file in the answer declares
+    it: the build fails with "cannot find symbol". Says where the member really is when another class has it.
+    Only for answers with several Java files (a whole project): one file on its own may lean on the user's others."""
+    if len(java) < 2:
+        return []
+    declared: dict[str, str] = {}  # simple class name -> its package
+    members: dict[str, list[str]] = {}  # FIELD/method name -> classes that declare it
+    for b in java:
+        pkg = (re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", b["body"]) or [None, ""])[1]
+        for c in re.findall(r"\b(?:class|interface|record|enum)\s+([A-Z]\w*)", b["body"]):
+            declared.setdefault(c, pkg)
+        owner = (re.search(r"\b(?:class|interface|record|enum)\s+([A-Z]\w*)", b["body"]) or [None, ""])[1]
+        for f in re.findall(r"\bstatic\s+(?:final\s+)?[\w<>,.? \[\]]+?\s+([A-Z_][A-Z0-9_]*)\s*=", b["body"]):
+            members.setdefault(f, []).append(owner)
+    out: list[str] = []
+    for b in java:
+        body = re.sub(r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"", " ", b["body"], flags=re.S)
+        if re.search(r"(?m)^\s*import\s+[\w.]+\.\*\s*;", body):
+            continue  # a wildcard import could bring in anything
+        pkg = (re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", body) or [None, ""])[1]
+        imported = set(re.findall(r"(?m)^\s*import\s+(?:static\s+)?[\w.]*?\.([A-Z]\w*)(?:\.\w+)?\s*;", body))
+        local = set(re.findall(r"\b(?:class|interface|record|enum)\s+([A-Z]\w*)", body))
+        local |= set(re.findall(r"<\s*([A-Z])\s*(?:extends\b[^>]*)?>", body))  # type parameters
+        code = re.sub(r"(?m)^\s*(?:package|import)\b[^;]*;", "", body)
+        extends = bool(re.search(r"\b(extends|implements)\b", code))
+        for m in re.finditer(r"(?<![\w.@])([A-Z][A-Za-z0-9]+)\s*\.\s*([A-Za-z_]\w*)", code):
+            cls, member = m.group(1), m.group(2)
+            if not re.search(r"[a-z]", cls) or re.search(r"\b" + cls + r"\s*[=;,)]", code):
+                continue  # CONSTANTS and local variables
+            if extends and len(re.findall(r"[A-Z]", cls)) < 2:
+                continue  # Properties, Settings…: a nested class the file may get from the class it extends
+            if cls in imported or cls in local or cls in _JAVA_LANG or (cls in declared and declared[cls] == pkg):
+                continue
+            if cls in declared:
+                where = f"{cls} is in package {declared[cls] or '(none)'}: import it"
+            elif member in members and members[member]:
+                where = f"no class {cls} exists in the answer; {member} is declared in {members[member][0]}"
+            else:
+                where = f"{cls} is never imported and no file in the answer declares it"
+            out.append(f"{b['name'] or 'a Java file'} uses `{cls}.{member}`, but {where} (cannot find symbol)")
+            break  # one per file is enough to point the reviewer at it
+    return out
+
+
 def lint(text: str, starter_info: dict[str, Any] | None = None) -> list[str]:
     """Problems a quick read can prove, without any AI. Each is one plain sentence for the reviewing model."""
     blocks = code_blocks(text)
@@ -532,6 +590,13 @@ def lint(text: str, starter_info: dict[str, Any] | None = None) -> list[str]:
             probs.append(f"{p}: since Minecraft 1.21 the folder is data/<modid>/loot_table/blocks/")
         if re.search(r"/tags/blocks/", p):
             probs.append(f"{p}: since Minecraft 1.21 the folder is tags/block/ (singular)")
+    for b in java:  # v0.51.0: a stray or missing } breaks the whole file
+        if '"""' not in b["body"]:
+            why = js_balance(b["body"])
+            if why:
+                probs.append(f"{b['name'] or 'a Java file'}: " + why.replace(" of the script", "").replace(
+                    "the script is cut off", "the file is cut off"))
+    probs += _unknown_classes(java)
     for b in blocks:  # v0.45.1: pages and scripts
         if b["lang"] in ("html", "javascript", "js", "svg") or b.get("artifact"):
             probs += js_problems(b["body"], b["lang"])
