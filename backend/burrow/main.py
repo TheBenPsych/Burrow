@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -989,6 +990,41 @@ def _gen(conv: dict[str, Any], text: str | None = None) -> dict[str, Any]:
 TECH_TEMP = 0.6  # code and facts: the makers' own "precise" setting for most current models
 
 
+async def _texture_reply(conv: dict[str, Any], said: str, art: dict[str, str]) -> StreamingResponse:
+    """v0.52.0: a texture asked for in a chat: the Game art texture maker paints 4 real pictures and turns each into a
+    16×16 texture. The chat shows them under the reply (no chat model needed)."""
+    from . import gameart
+    t0 = time.time()
+    user_msg = db.add_message(conv["id"], "user", said)
+    if conv["title"] == "New chat":
+        db.update_conversation(conv["id"], {"title": said.strip().splitlines()[0][:48]})
+    try:
+        a = await gameart.start_texture(gameart.TextureIn(what=art["what"], kind=art["kind"]))
+        text = (f"I'm drawing **{art['what']}** as a Minecraft {art['kind']} texture with the Game art texture maker. "
+                "It paints 4 real pictures and turns each one into a 16×16 texture, so you get 4 versions to pick from "
+                "below. Then download the one you like, or open it in Game art to edit the pixels or put it into a mod.")
+        step = {"text": "Sent to the Game art texture maker (4 versions)", "state": "done"}
+    except HTTPException as e:
+        a = None
+        text = f"I'd draw this with the Game art texture maker, but it can't start: {e.detail}"
+        step = {"text": "The Game art texture maker couldn't start", "state": "error"}
+    msg = db.add_message(conv["id"], "assistant", text)
+    msg = db.set_stats(msg["id"], {"secs": round(time.time() - t0, 1), "tokens": 0, "tps": 0, "steps": [step]}) or msg
+    if a:
+        conv = db.get_conversation(conv["id"]) or conv
+        s = conv.get("settings") or {}
+        db.update_conversation(conv["id"], {"settings": {**s, "art": {**(s.get("art") or {}), msg["id"]: a["id"]}}})
+    if conv.get("project_id"):
+        db.touch_project(conv["project_id"])
+
+    async def events() -> AsyncIterator[str]:
+        yield _sse({"type": "user", "message": user_msg})
+        yield _sse({"type": "step", "id": "art", **step})
+        yield _sse({"type": "content", "text": text})
+        yield _sse({"type": "done", "message": msg, "truncated": False})
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
 def _pick_kind(conv: dict[str, Any], user_msg: dict[str, Any] | None, history: list[dict[str, Any]]) -> dict[str, Any]:
     """v0.45.1: in a project where Burrow decides, the first message picks the chat: a clear story or role-play ask
     gets the Storyteller, anything else the normal assistant. Decided once per chat."""
@@ -1523,6 +1559,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     running = _chat_tasks.get(cid)
     if running and not running.done():
         raise HTTPException(409, "Burrow is still writing the last reply in this chat. Wait for it, or press Stop.")
+    # v0.52.0: "make a Minecraft texture for…" is drawn by the Game art texture maker, not typed out by the chat model
+    art = (coding.texture_request(body.content) if body.content.strip() and not (body.cont or body.regenerate or
+           body.nudge or body.attachments or body.research or body.browser) else None)
+    if art and not ctxm.group_members(conv):
+        return await _texture_reply(conv, body.content, art)
     status = llm.manager.status()
     needs_swap = status["state"] != "ready" and swapper.swapped_out is not None
     loading = status["state"] == "loading"  # v0.31.0: sent while the model is still loading: it waits, then goes
@@ -1592,19 +1633,50 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             wanted = cont_msg.get("speaker") or wanted
         speaker = ctxm.pick_speaker(members, history, wanted)
 
+    steps_log: dict[str, dict[str, Any]] = {}  # v0.52.0: id -> the step's newest event (filled by pump below)
+
     async def stream() -> AsyncIterator[str]:
         nonlocal project
         content: list[str] = []
         reasoning: list[str] = []
         finish = {"reason": ""}
         saved = False
+        t0 = time.time()
+        speed = {"n": 0, "ms": 0.0}  # v0.52.0: tokens written and time spent writing them (from the engine)
+
+        def stamp(m: dict[str, Any] | None) -> dict[str, Any] | None:
+            """v0.52.0: remember how long the reply took and how fast it was written."""
+            if not m:
+                return m
+            try:
+                old = json.loads(m.get("stats") or "{}") if cont_msg else {}
+            except ValueError:
+                old = {}
+            n = speed["n"] or max(1, len("".join(content)) // 4)
+            secs = round(time.time() - t0 + (old.get("secs") or 0), 1)
+            tps = round(speed["n"] / (speed["ms"] / 1000), 1) if speed["n"] and speed["ms"] > 0 else 0
+            # the steps Burrow took for this reply (searches, starter, self-check…), kept so they can be read later
+            done_steps = [{"text": v["text"], "state": v["state"]} for v in steps_log.values()
+                          if v.get("text") and v["state"] in ("done", "error")]
+            return db.set_stats(m["id"], {"secs": secs, "tokens": n + (old.get("tokens") or 0), "tps": tps,
+                                          "steps": (old.get("steps") or []) + done_steps}) or m
 
         def save() -> dict[str, Any] | None:
+            m = _save()
+            return stamp(m) if m and m.get("role") == "assistant" else m
+
+        def _save() -> dict[str, Any] | None:
             nonlocal saved
             if saved:
                 return None
             saved = True
             text = "".join(content)
+            # v0.52.0: a model that writes its thinking into the reply itself (<think>…</think>, or only the closing
+            # tag when the template opened it): the thinking goes to "Thought process", not into the answer
+            tm = re.match(r"\s*(?:<think>)?(.*?)</think>\s*", text, re.S) if "</think>" in text else None
+            if tm and not cont_msg and "<artifact" not in tm.group(1):
+                reasoning.append(tm.group(1).strip())
+                text = text[tm.end():]
             if "<artifact-edit" in text:  # v0.49.0: only the change was written: save the whole updated artifact
                 text = feel.apply_edits(cid, text, cont_msg["id"] if cont_msg else "")[0]
             truncated = finish["reason"] == "length"
@@ -1924,6 +1996,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             continue
                         elif ev["type"] == "timings":  # v0.44.0: how fast this model really writes on this PC
                             autopilot.note_speed(status.get("model_id"), ev["timings"])
+                            speed["n"] += int(ev["timings"].get("predicted_n") or 0)
+                            speed["ms"] += float(ev["timings"].get("predicted_ms") or 0)
                         yield _sse(ev)
                 except llm.LoadError as e:
                     if e.code != "engine_crashed" or healed or not heal or not status.get("model_id"):
@@ -2097,6 +2171,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     async def pump() -> None:
         try:
             async for chunk in stream():
+                if chunk.startswith('data: {"type": "step"'):  # v0.52.0: remember each step's last word
+                    try:
+                        ev = json.loads(chunk[6:])
+                        steps_log[ev.get("id") or ev.get("text", "")] = ev
+                    except ValueError:
+                        pass
                 q.put_nowait(chunk)
         finally:
             if _chat_tasks.get(cid) is asyncio.current_task():

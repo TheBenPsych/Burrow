@@ -1,4 +1,4 @@
-"""v0.51.3 load speed: skip the engine's own fit trial, give Windows back mapped model pages, don't preload the
+"""v0.52.1 load speed: skip the engine's own fit trial, give Windows back mapped model pages, don't preload the
 word table."""
 
 

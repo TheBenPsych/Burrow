@@ -44,7 +44,7 @@ class RoomError(RuntimeError):
 
 
 def chat_files_to_preload(model: dict[str, Any]) -> list[Any]:
-    """The chat model's files worth reading ahead. v0.51.3: skips a file that is mostly Qwen4's word table, which stays
+    """The chat model's files worth reading ahead. v0.52.1: skips a file that is mostly Qwen4's word table, which stays
     on the drive and is read a few rows at a time anyway (preloading it filled RAM for nothing)."""
     from . import gguf
     out = []

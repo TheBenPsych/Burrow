@@ -170,6 +170,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE messages ADD COLUMN speaker TEXT NOT NULL DEFAULT ''")
     if "attachments" not in cols:  # v0.12.0: pictures and files sent with a message (JSON list, '' = none)
         conn.execute("ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT ''")
+    if "stats" not in cols:  # v0.52.0: how long a reply took and how fast it was written (JSON, '' = unknown)
+        conn.execute("ALTER TABLE messages ADD COLUMN stats TEXT NOT NULL DEFAULT ''")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(project_notes)")}
     if "keys" not in cols:  # lore book: comma-separated keywords; a note with keys is only sent when one comes up
         conn.execute("ALTER TABLE project_notes ADD COLUMN keys TEXT NOT NULL DEFAULT ''")
@@ -546,6 +548,13 @@ def update_message(mid: str, content: str, truncated: bool | None = None) -> dic
         conn.execute("UPDATE messages SET content = ? WHERE id = ?", (content, mid))
         if truncated is not None:
             conn.execute("UPDATE messages SET truncated = ? WHERE id = ?", (int(truncated), mid))
+        return row(conn.execute("SELECT * FROM messages WHERE id = ?", (mid,)).fetchone())
+
+
+def set_stats(mid: str, stats: dict[str, Any]) -> dict[str, Any] | None:
+    """v0.52.0: {"secs": seconds the reply took, "tokens": tokens written, "tps": tokens per second}."""
+    with tx() as conn:
+        conn.execute("UPDATE messages SET stats = ? WHERE id = ?", (json.dumps(stats), mid))
         return row(conn.execute("SELECT * FROM messages WHERE id = ?", (mid,)).fetchone())
 
 

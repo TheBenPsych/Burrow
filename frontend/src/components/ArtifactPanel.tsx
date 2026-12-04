@@ -111,6 +111,23 @@ async function answer(app: string | undefined, kind: string, args: Record<string
   throw new Error("Unknown request");
 }
 
+/** v0.52.0: syntax errors in the page's plain scripts, found by reading them (nothing is run). The page's own error
+ * report can miss one, so this makes sure a blank page always says why. */
+function scriptErrors(doc: string): string[] {
+  const out: string[] = [];
+  for (const m of doc.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    if (/\bsrc\s*=|type\s*=\s*["']?(module|importmap|application\/json|text\/template|x-shader)/i.test(m[1]) || !m[2].trim()) continue;
+    try { new Function(m[2]); }  // compiles only: the function is never called
+    catch (e) {
+      if (e instanceof SyntaxError) {
+        const line = doc.slice(0, (m.index ?? 0) + m[0].indexOf(">") + 1).split("\n").length;
+        out.push(`${e.message} (in the script that starts on line ${line})`);
+      }
+    }
+  }
+  return out;
+}
+
 export function SandboxFrame({ doc, title, onSend, app, onFix }: { doc: string; title: string; onSend?: (t: string) => void; app?: string;
   onFix?: (error: string) => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -119,7 +136,7 @@ export function SandboxFrame({ doc, title, onSend, app, onFix }: { doc: string; 
   const [hide, setHide] = useState(false);
   useEffect(() => {
     let live = true;
-    setErrors([]);
+    setErrors(scriptErrors(doc).slice(0, 3));
     setHide(false);
     withLibraries(doc).then((d) => { if (live) setPage(d); }).catch(() => { if (live) setPage(doc); });
     return () => { live = false; };
