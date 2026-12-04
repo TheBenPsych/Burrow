@@ -210,6 +210,8 @@ and an item that was never registered. Ben approved all four fixes:
 | 2 | Self-check before code is shown (quick checker + the model's own review) | Done (v0.41.0) |
 | 3 | Official starters for Minecraft mods, fetched fresh (Fabric example mod + Fabric docs code, NeoForge MDK) | Done (v0.41.0) |
 | 4 | Coding mode: spotted by its words, calm settings, the Coding model, never through the Storyteller | Done (v0.41.0) |
+| 5 | Pages that finish and run: Continue resumes inside the same page, self-check reads HTML/JS, built-in Three.js, error bar with Fix it | Done (v0.45.1) |
+| 6 | Chats know what you want: projects default to "Burrow decides", story only when the first message asks for one | Done (v0.45.1) |
 
 Next ideas: test which local model builds a mod best on Ben's PC; the same starter notes for Paper/Spigot plugins
 and datapacks.
