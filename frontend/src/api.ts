@@ -332,6 +332,7 @@ export const api = {
   codeStart: (text: string, web: boolean, burrow_project?: string) => req<{ project: CodeProject; task: string }>("POST", "/api/code/start", { text, web, burrow_project }),
   codeFromChat: (conversation_id: string, message_id?: string, build = false) => req<{ project: CodeProject; task: string }>("POST", "/api/code/from-chat", { conversation_id, message_id, build }),
   codeBuild: (tid: string) => req<unknown>("POST", `/api/code/tasks/${tid}/build`),
+  codeResume: (tid: string) => req<{ ok: boolean; step: number }>("POST", `/api/code/tasks/${tid}/resume`),
   codeNewProject: (name: string, starter: string) => req<{ project: CodeProject; task: string | null }>("POST", "/api/code/projects", { name, starter }),
   codeProject: (id: string) => req<CodeProjectFull>("GET", `/api/code/projects/${id}`),
   codeRename: (id: string, name: string) => req<CodeProject>("PATCH", `/api/code/projects/${id}`, { name }),
@@ -638,7 +639,7 @@ export type ChatEvent =
   | { type: "error"; detail: string };
 
 /** Stream a chat reply. Call the returned abort() to stop early. */
-export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean },
+export function streamChat(cid: string, body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean; browser?: boolean },
   onEvent: (e: ChatEvent) => void): { done: Promise<void>; abort: () => void } {
   return streamPost(`/api/conversations/${cid}/chat`, body, onEvent as (e: { type: string; detail?: string }) => void);
 }

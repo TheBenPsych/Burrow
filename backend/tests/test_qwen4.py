@@ -110,7 +110,7 @@ def test_qwen4_picks_fit_24gb(key):
 
 
 def test_measured_size_corrects_the_sums():
-    # v0.49.1: after a real load, the fit sums use what the model really took on the card
+    # v0.50.1: after a real load, the fit sums use what the model really took on the card
     from burrow import db, llm
     old = db.get_setting(llm.MEASURED_KEY, {})
     try:

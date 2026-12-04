@@ -3,6 +3,7 @@ import { req } from "../api";
 import { KitCard, KitStatus } from "../components/KitCard";
 import { IconDownload, IconTrash } from "../components/icons";
 import { ErrorNote } from "../components/CopyForClaude";
+import { BookPlayer } from "../components/Audiobook";
 
 type Kind = "music" | "sfx";
 type Book = { id: string; state: string; status: string; title?: string; error: string; done: number; total: number; file: string; minutes?: number; feeling: boolean };
@@ -212,7 +213,7 @@ function ListenTab() {
         </div>
       </div>
       <h3 style={{ marginTop: 22 }}>Your recordings</h3>
-      {books.length === 0 && <p className="muted">Nothing here yet. (This list starts fresh when Burrow restarts; download the ones you want to keep.)</p>}
+      {books.length === 0 && <p className="muted">Nothing here yet. (Finished ones stay here, and each remembers where you stopped.)</p>}
       <div className="stack">
         {books.map((b) => (
           <div key={b.id} className="card" style={{ padding: 12 }}>
@@ -220,11 +221,12 @@ function ListenTab() {
               <strong className="grow">{b.title || "Reading"}</strong>
               {b.state === "done" && <span className="hint">{b.minutes} min</span>}
               {b.state === "done" && <a className="icon-btn" href={`/api/audiobooks/${b.id}/file`} title="Download MP3"><IconDownload /></a>}
+              {b.state === "done" && <button className="icon-btn" title="Delete" onClick={() => req("DELETE", `/api/audiobooks/${b.id}`).then(load)}><IconTrash /></button>}
               {b.state === "working" && <button className="btn small ghost" onClick={() => req("POST", `/api/audiobooks/${b.id}/cancel`).then(load)}>Stop</button>}
             </div>
             {b.state === "working" && <div className="row" style={{ gap: 10, marginTop: 6 }}><span className="spinner" /><span>{b.status}</span></div>}
             {b.state === "error" && <ErrorNote>{b.error}</ErrorNote>}
-            {b.state === "done" && <audio controls preload="none" src={`/api/audiobooks/${b.id}/file`} style={{ width: "100%", marginTop: 6 }} />}
+            {b.state === "done" && <BookPlayer book={b} />}
           </div>
         ))}
       </div>

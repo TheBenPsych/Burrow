@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, req } from "../api";
+import { Project, api, req } from "../api";
 import { ErrorNote } from "../components/CopyForClaude";
 import { Markdown } from "../components/Markdown";
 import { IconLock, IconStop, IconTrash } from "../components/icons";
 import { pendingFirst } from "./Chat";
+import { toast } from "../components/Toast";
 
 type Ev = { n: number; t: number; kind: string; text?: string; state?: string; url?: string; title?: string; shot?: string;
   failed?: boolean; pages?: string[] };
-type Job = { id: string; title: string; state: string; events: Ev[]; pages: string[]; allow_all?: boolean; rev?: number };
+type Job = { id: string; title: string; state: string; events: Ev[]; pages: string[]; allow_all?: boolean; rev?: number; saved_to?: string };
 type Item = { id: string; title: string; state: string; updated_at: number };
-type Status = { available: boolean; note: string; online: boolean; busy: string | null };
+type Status = { available: boolean; note: string; online: boolean; busy: string | null; vision: boolean; can_see: boolean };
 const LIVE = ["starting", "running", "waiting_ok"];
 const IDEAS = [
   "Find the newest Fabric version for Minecraft 1.21 and tell me what changed",
@@ -45,6 +46,14 @@ export function BrowserPage({ go }: { go: (page: string, id?: string) => void })
           while you watch. It uses a fresh, locked browser every time: none of your logins or passwords, only public websites,
           no downloads, and it asks you before anything that buys, signs in, sends or deletes.</p>
         {status && !status.available && <ErrorNote>{status.note}</ErrorNote>}
+        {status && !open && (
+          <label className="toggle" style={{ marginBottom: 12 }} title="Only works with a chat model that can read pictures">
+            <input type="checkbox" checked={status.vision} onChange={async (e) => {
+              try { setStatus(await req<Status>("PUT", "/api/browse/settings", { vision: e.target.checked })); } catch { /* keep as is */ }
+            }} />
+            Let the AI see a picture of each page {status.vision && <span className="muted small">({status.can_see ? "your chat model can read pictures" : "needs a chat model that can read pictures; it reads the page as text until then"})</span>}
+          </label>
+        )}
         {status && !status.online && <ErrorNote>Going online is turned off in Settings → Privacy, so the browser can't open pages.</ErrorNote>}
         {open ? <JobView id={open} onBack={() => { setOpen(null); reload(); }} go={go} /> : <>
           <div className="card" style={{ padding: 14 }}>
@@ -137,6 +146,7 @@ function JobView({ id, onBack, go }: { id: string; onBack: () => void; go: (page
               go("chat", c.id);
             } catch (x) { setErr((x as Error).message); }
           }}>Talk about it in a chat</button>
+          <SaveToProject id={id} saved={!!job.saved_to} />
         </div>
       )}
       {err && <ErrorNote>{err}</ErrorNote>}
@@ -188,4 +198,22 @@ function Step({ e, onAnswer, onShot }: { e: Ev; onAnswer: (e: Ev, allow: boolean
 
 function hostOf(u: string) {
   try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; }
+}
+
+function SaveToProject({ id, saved }: { id: string; saved: boolean }) {
+  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [done, setDone] = useState(saved);
+  if (done) return <span className="hint">Saved to the project's notes.</span>;
+  if (!projects) return <button className="btn" onClick={() => api.projects().then(setProjects).catch(() => setProjects([]))}>Save to a project</button>;
+  if (!projects.length) return <span className="hint">Make a project first (Projects in the sidebar).</span>;
+  return (
+    <select defaultValue="" onChange={async (e) => {
+      if (!e.target.value) return;
+      try { await req("POST", `/api/browse/tasks/${id}/to-project`, { project_id: e.target.value }); setDone(true); toast("Saved. The project's chats know it now."); }
+      catch (x) { toast((x as Error).message); }
+    }}>
+      <option value="">Pick a project…</option>
+      {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+  );
 }

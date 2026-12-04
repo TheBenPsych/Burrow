@@ -7,7 +7,7 @@ import { Glyph } from "./glyphs";
 import {
   IconBook, IconBox, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
   IconCheck, IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
-  IconUsers, IconVideo, IconWand, IconShapes, IconMusic, IconPixels, IconGlobe, Logo,
+  IconUsers, IconVideo, IconWand, IconShapes, IconMusic, IconPixels, IconGlobe, IconPin, Logo,
 } from "./icons";
 
 // v0.17.0: a calm, Claude-like sidebar. A few main links, everything else folded under "More", starred chats,
@@ -15,6 +15,7 @@ import {
 
 type Nav = { key: string; label: string; icon: ReactNode; badge?: number };
 const MORE_KEY = "burrow.sideMore";
+const PINS_KEY = "burrow.sidePins";
 
 export type SidebarProps = {
   route: { page: string; id: string | null };
@@ -30,6 +31,13 @@ export type SidebarProps = {
 export function Sidebar(p: SidebarProps) {
   const { route, go, collapsed, convs, projects } = p;
   const [more, setMore] = useState(() => { try { return localStorage.getItem(MORE_KEY) === "open"; } catch { return false; } });
+  // v0.50: pages under More can be pinned to the top list (kept in this browser)
+  const [pins, setPins] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(PINS_KEY) || "[]"); } catch { return []; } });
+  const flipPin = (key: string) => setPins((x) => {
+    const next = x.includes(key) ? x.filter((k) => k !== key) : [...x, key];
+    try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* private window */ }
+    return next;
+  });
   const toggleMore = () => setMore((m) => { try { localStorage.setItem(MORE_KEY, m ? "closed" : "open"); } catch { /* private */ } return !m; });
   const [name, setName] = useState("");
   useEffect(() => {
@@ -64,8 +72,10 @@ export function Sidebar(p: SidebarProps) {
   const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project")
     || (key === "models" && route.page === "compare");
   // A page under "More" that is open keeps the group open, so you can see where you are.
-  const moreOpen = more || extra.some((n) => isOn(n.key));
-  const extraBadges = extra.reduce((s, n) => s + (n.badge || 0), 0);
+  const pinned = extra.filter((n) => pins.includes(n.key));
+  const unpinned = extra.filter((n) => !pins.includes(n.key));
+  const moreOpen = more || unpinned.some((n) => isOn(n.key));
+  const extraBadges = unpinned.reduce((s, n) => s + (n.badge || 0), 0);
   const link = (n: Nav) => (
     <button key={n.key} className={isOn(n.key) ? "on" : ""} onClick={() => go(n.key)} title={n.label} aria-current={isOn(n.key) ? "page" : undefined}>
       {n.icon}<span className="lbl">{n.label}</span>
@@ -87,12 +97,16 @@ export function Sidebar(p: SidebarProps) {
       <nav className="nav">
         <button onClick={p.onSearch} title="Search chats (Ctrl+K)"><IconSearch /><span className="lbl">Search</span><kbd className="lbl-kbd">Ctrl K</kbd></button>
         {main.map(link)}
+        {pinned.map((n) => <div key={n.key} className="nav-row">{link(n)}
+          <button className="pin-btn on" onClick={() => flipPin(n.key)} title={`Unpin ${n.label} (back under More)`} aria-label={`Unpin ${n.label}`}><IconPin /></button></div>)}
         <button className={"more-toggle" + (moreOpen ? " open" : "")} onClick={toggleMore} aria-expanded={moreOpen} title="More pages">
           <IconLayers /><span className="lbl">More</span>
           {!moreOpen && extraBadges > 0 && <span className="dot-count">{extraBadges}</span>}
           <IconChevronRight className="ico chev" />
         </button>
-        {moreOpen && <div className="nav-more">{extra.map(link)}</div>}
+        {moreOpen && <div className="nav-more">{unpinned.map((n) => <div key={n.key} className="nav-row">{link(n)}
+          <button className="pin-btn" onClick={() => flipPin(n.key)} title={`Pin ${n.label} to the top`} aria-label={`Pin ${n.label} to the top`}><IconPin /></button></div>)}
+          {unpinned.length === 0 && <div className="hint" style={{ padding: "4px 12px" }}>Everything is pinned.</div>}</div>}
       </nav>
       <div className="side-scroll">
         {starred.length > 0 && <>

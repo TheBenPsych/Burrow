@@ -11,7 +11,8 @@ export type FeelingStatus = { installed: boolean; running: boolean; size_mb: num
   install: { state: string; step: string; done: number; total: number; error: string };
   speakers: { id: string; about: string }[]; narrator: { id?: string; speaker?: string; style?: string }; on: boolean };
 export type Book = { id: string; state: "working" | "done" | "error" | "cancelled"; status: string; done: number; total: number;
-  error: string; minutes?: number; file: string };
+  error: string; minutes?: number; file: string; title?: string; chapters?: { title: string; at: number }[]; position?: number;
+  voices?: Record<string, string> };
 
 async function json<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -34,7 +35,8 @@ export const voiceApi = {
     if (!r.ok) { const m = typeof d.detail === "string" ? d.detail : `Error ${r.status}`; noteError(m, "voice clip"); throw new ApiError(m); }
     return d;
   },
-  startBook: (kind: "conversations" | "projects", id: string, feeling: boolean) => json<Book>("POST", "/api/audiobooks", { kind, id, feeling }),
+  startBook: (kind: "conversations" | "projects", id: string, feeling: boolean, voices = false) =>
+    json<Book>("POST", "/api/audiobooks", { kind, id, feeling, voices }),
   book: (id: string) => json<Book>("GET", `/api/audiobooks/${id}`),
   cancelBook: (id: string) => json<{ ok: boolean }>("POST", `/api/audiobooks/${id}/cancel`),
 };

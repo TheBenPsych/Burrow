@@ -15,6 +15,7 @@ import { NovelDialog } from "../components/VisualNovel";
 import { ErrorNote } from "../components/CopyForClaude";
 import { FolderCard } from "../components/FolderCard";
 import { ProjectGoalCard } from "../components/WorkCards";
+import { toast } from "../components/Toast";
 
 const TEXT_FILES = ".txt,.md,.markdown,.text,.html,.htm";
 
@@ -35,7 +36,19 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"recent" | "name">("recent");
+  const [opening, setOpening] = useState(false);
   const load = () => api.projects().then(setList).catch((e) => setErr(e.message));
+  const openStory = async (f: File | undefined) => {  // v0.50: a whole story someone shared
+    if (!f) return;
+    setErr(""); setOpening(true);
+    try {
+      const r = await fetch("/api/storypack", { method: "POST", body: f });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.detail || "Couldn't open that story file");
+      toast(`Added ${j.project.name}: ${j.chats} chat${j.chats === 1 ? "" : "s"}, ${j.characters} character${j.characters === 1 ? "" : "s"}, ${j.pictures} picture${j.pictures === 1 ? "" : "s"}`);
+      onChanged(); go("project", j.project.id);
+    } catch (e) { setErr((e as Error).message); } finally { setOpening(false); }
+  };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const star = async (e: MouseEvent, p: Project) => {
     e.stopPropagation();
@@ -65,7 +78,11 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
     <div className="page calm-page">
       <div className="calm-inner wide">
         <div className="calm-head"><h1>Projects</h1>
-          <button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> New project</button></div>
+          <div className="row" style={{ gap: 8 }}>
+            <label className="btn" title="Open a .burrowstory file someone shared: the whole story, its characters, lore and pictures">
+              <IconUpload /> {opening ? "Opening…" : "Open a story file"}
+              <input type="file" hidden accept=".burrowstory" disabled={opening} onChange={(e) => { openStory(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> New project</button></div></div>
         <p className="calm-lead">A project keeps related chats together, like one story world. Its instructions, cast and knowledge are
           shared by every chat in it.</p>
         {err && <ErrorNote>{err}</ErrorNote>}

@@ -26,6 +26,19 @@ docs/DECISIONS.md). Built in this order:
 | Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Done (v0.47.0) |
 | Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Done (v0.49.0) |
 
+## Improvements to what's built (v0.50.0)
+Ben said yes to all 15 on 2026-12-04:
+
+| What | Status |
+|---|---|
+| Test everything button, pinned sidebar favourites, cool-down mode, pick up a stopped coding job | Done (v0.50.0) |
+| Browser in any chat, browser that sees the page, save its finds to a project | Done (v0.50.0) |
+| Texture sets, pixel editor, any picture to a texture, 3D preview, animated textures | Done (v0.50.0) |
+| Test the mod in Minecraft, with crash fixing | Done (v0.50.0), needs a first try on Ben's PC |
+| Linked folder that stays up to date, sources that open at the spot | Done (v0.50.0) |
+| Audiobook chapters, pick up where you stopped, a voice per person | Done (v0.50.0) |
+| Share a whole story in one file | Done (v0.50.0) |
+
 ## Seven new features (from v0.34.0)
 Ben picked all seven on 2026-12-03 from a look at what's new in local AI (December 2026):
 
@@ -156,7 +169,7 @@ Ben said yes to full support on 2026-12-04.
 | Fit checks skip Qwen4's on-disk word table; experts borrow RAM when tight | Done (v0.48.0) |
 | Qwen4 as the 24 GB All-rounder and Coding pick, with its picture reader | Done (v0.48.0) |
 | Qwen3.5 2B as the recommended helper | Done (v0.48.0) |
-| Real measured fit after each load, up to 64K memory for experts models, 128K choice | Done (v0.49.1) |
+| Real measured fit after each load, up to 64K memory for experts models, 128K choice | Done (v0.50.1) |
 | Uncensored Qwen4 for story setups (waits for a community release) | Next |
 | Think levels (low / high / extra high) in the Think switch | Idea |
 
