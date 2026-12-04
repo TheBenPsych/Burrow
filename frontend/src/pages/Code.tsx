@@ -212,6 +212,12 @@ function HelperSettings() {
           onChange={(e) => save({ code_web_default: e.target.checked })} /> Let new tasks use the web from the start (you can switch it per task)</label>
         <label className="row" style={{ marginBottom: 14 }}><input type="checkbox" checked={s.code_think}
           onChange={(e) => save({ code_think: e.target.checked })} /> Think before each step (slower, usually better)</label>
+        <label className="row" style={{ marginBottom: 8 }}><input type="checkbox" checked={s.code_auto_build}
+          onChange={(e) => save({ code_auto_build: e.target.checked })} /> Run plain builds and tests without asking (offline, in the locked sandbox)</label>
+        <label className="row" style={{ marginBottom: 8 }}><input type="checkbox" checked={s.coding_mode}
+          onChange={(e) => save({ coding_mode: e.target.checked })} /> Coding mode in chats: coding questions get calm settings and the coding model, never a story character</label>
+        <label className="row" style={{ marginBottom: 14 }}><input type="checkbox" checked={s.code_self_check}
+          onChange={(e) => save({ code_self_check: e.target.checked })} /> Check code in chat replies for mistakes before it's final (a little slower)</label>
         <label className="field"><span className="lbl">Standing instructions (it reads these every step)</span>
           <textarea rows={3} defaultValue={s.code_instructions} maxLength={4000} placeholder="For example: My mods use the mod id rubymod."
             onBlur={(e) => e.target.value !== s.code_instructions && save({ code_instructions: e.target.value })} /></label>

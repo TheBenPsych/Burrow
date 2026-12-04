@@ -135,6 +135,21 @@ over the still (video autoplay loop muted). `comic.gaps` = assistant replies of 
 `/api/comic/plan` writes every missing panel with `pictures.ai_prompt` first (the chat model only), then starts all
 the drawings (one swap), as "Draw this" pictures (idx >= 100), which `panels_for` now places after the reply's text.
 
+## Code that works (v0.41.0)
+
+Ben's test (a Fabric mod asked in a story project) came back with misspelled names, Minecraft 1.19 code, Forge files
+and an item that was never registered. Ben approved all four fixes:
+
+| # | Fix | Status |
+|---|-----|--------|
+| 1 | Build and fix: "Build and check" under a reply; the helper builds, reads errors, fixes until it compiles | Done (v0.41.0) |
+| 2 | Self-check before code is shown (quick checker + the model's own review) | Done (v0.41.0) |
+| 3 | Official starters for Minecraft mods, fetched fresh (Fabric example mod + Fabric docs code, NeoForge MDK) | Done (v0.41.0) |
+| 4 | Coding mode: spotted by its words, calm settings, the Coding model, never through the Storyteller | Done (v0.41.0) |
+
+Next ideas: test which local model builds a mod best on Ben's PC; the same starter notes for Paper/Spigot plugins
+and datapacks.
+
 ## Desktop app, no Docker (from v0.32.0)
 Ben asked on 2026-12-03 for Burrow to become a normal Windows app with no Docker. The plan (with his picks from the
 ideas list) is in the "Burrow desktop app plan" doc. It only runs while its window is open; "start with Windows" is

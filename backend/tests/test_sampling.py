@@ -128,9 +128,12 @@ def test_mtp_model_loads_with_look_ahead_and_story_settings(client, monkeypatch,
     client.post(f"/api/conversations/{plain['id']}/chat", json={"content": "hello"})
     body = json.loads(bodies.read_text().splitlines()[-1])
     assert body["chat_template_kwargs"]["enable_thinking"] is False  # automatic: small talk is answered fast
-    client.post(f"/api/conversations/{plain['id']}/chat", json={"content": "Why does my Python code crash?"})
+    client.post(f"/api/conversations/{plain['id']}/chat", json={"content": "Why is the sky blue? Explain it step by step."})
     body = json.loads(bodies.read_text().splitlines()[-1])
     assert "dry_multiplier" not in body and body["temperature"] == 0.6  # a hard question thinks: Qwen's thinking settings
+    client.post(f"/api/conversations/{plain['id']}/chat", json={"content": "Why does my Python code crash?"})
+    body = [json.loads(x) for x in bodies.read_text().splitlines()][-1]
+    assert body["temperature"] == 0.3 and "chat_template_kwargs" not in body  # v0.41.0 coding mode: thinks, calm
 
     s = client.get("/api/settings").json()
     assert s["sampling_mode"] == "model" and s["sampling_now"]["label"].startswith("Qwen")

@@ -67,6 +67,10 @@ backend/burrow/      FastAPI app (Python 3.12)
                      ZIP in/out, HTML preview inlining, /api/code/*. llm.complete_tools streams tool calls
   websearch.py       v0.10.1 web: the private SearXNG container (burrow-search), search(), read() (public addresses
                      only), and research() for chats with the Web switch on
+  coding.py          v0.41.0 coding mode: wants() spots coding messages, tune() calm sampling (no DRY), starter() /
+                     note_from() official Minecraft starters fetched from raw.githubusercontent.com (cached a day in
+                     code-meta/starters.json, never when going online is off), lint() + review() the self-check
+                     (FIND/replace edits), safe_build / error_digest / BUILD_FIRST for coder.py's build-and-fix loop
   sandbox.py         the sandbox: builds burrow-sandbox:1 on request, runs each command in a fresh locked-down
                      container (container_spec) that only mounts the project's sub-folder of the data volume
   autoupdate.py      Stage 7: bundled change list (/api/changelog), the browser's time zone, opt-in night-time installs

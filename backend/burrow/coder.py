@@ -41,7 +41,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from . import config, db, hold, jobswitch, llm, sandbox, websearch
+from . import coding, config, db, hold, jobswitch, llm, sandbox, websearch
 from .vram import swapper
 
 router = APIRouter()
@@ -427,8 +427,10 @@ How to work (small, checked steps):
 1. Call update_plan first with 2-8 short steps. Mark steps done as you go.
 2. Look before you change: list_files, read_file, search. Never guess what a file says.
 3. Change files with edit_file (small exact pieces) or write_file (new files). Ben sees and approves each change.
-4. After changes, check them: run the build or tests with run. If it fails, read the error, fix the cause, run again.
-5. When it works, call finish with a short summary and how Ben can try it. If you are stuck or need a choice, call ask.
+4. After changes, check them: run the build or tests with run. If it fails, read the MAIN ERRORS list, fix the
+   cause (one error at a time, top first), and run the build again. Repeat until it passes.
+5. Only when the build passes, call finish with a short summary and how Ben can try it. Burrow will not let you
+   finish while there are changes the build hasn't checked yet. If you are stuck or need a choice, call ask.
 
 Rules:
 - Paths are relative to the project folder. You cannot see or change anything outside it.
@@ -440,6 +442,8 @@ Rules:
   builds can add --offline.
 - Never start servers, game clients or anything that keeps running: every command has a time limit.
 - Never pretend a command worked. Use the real output.
+- Plain build and test commands (./gradlew build --console=plain --offline, npm run build, python3 -m py_compile …)
+  run straight away without waiting for Ben, as long as nothing else is chained on with ; && or |.
 - Web: web_search and read_page look things up (current versions, docs, examples). Prefer official sources. Ben may
   have to allow each one. To download files into the project, use run with internet=true (git clone, curl).
 - A new empty project: set it up yourself (for a Fabric mod: git clone --depth 1
@@ -471,8 +475,40 @@ def _system(t: dict[str, Any], root: Path) -> str:
     base = (TALK if t.get("mode") == "talk" else SYSTEM) + web
     plan = "\n".join(f"[{'x' if s.get('done') else ' '}] {s.get('text', '')}" for s in t.get("plan") or []) or "(none yet)"
     extra = (db.get_setting("code_instructions", "") or "").strip()
-    return (base + ("\n\nBen's standing instructions:\n" + extra if extra else "")
+    api = _api_note(root)
+    return (base + ("\n\nBen's standing instructions:\n" + extra if extra else "") + ("\n\n" + api if api else "")
             + f"\n\nYour plan right now:\n{plan}\n\nProject folder (top levels):\n{_project_snapshot(root)}")
+
+
+def _loader(root: Path) -> str:
+    if (root / "src/main/resources/fabric.mod.json").is_file():
+        return "fabric"
+    if (root / "src/main/templates/META-INF/neoforge.mods.toml").is_file() or (root / "src/main/resources/META-INF/neoforge.mods.toml").is_file():
+        return "neoforge"
+    return ""
+
+
+def _api_note(root: Path) -> str:
+    """v0.41.0: for a Minecraft mod, the current registration code from the official docs (fetched at most once a
+    day, see coding.starter), so the model copies today's API instead of one from its memory."""
+    loader = _loader(root)
+    s = coding.cached(loader) if loader else None
+    if not s:
+        return ""
+    parts = ["CURRENT API (from the official " + s.get("label", loader) + " sources, read recently; trust it over memory)"]
+    if s.get("mojang_names"):
+        parts.append("This version uses Mojang's official names (net.minecraft.world.level.block.Block, "
+                     "net.minecraft.world.item.Item, net.minecraft.core.registries.BuiltInRegistries, "
+                     "net.minecraft.resources.Identifier), NOT Yarn names (net.minecraft.block.Block, net.minecraft.util.Identifier).")
+    if s.get("snippets"):
+        parts.append("How blocks and items are registered in this version:\n" + s["snippets"][:4500])
+    parts.append(coding.LAYOUT.get(loader, ""))
+    return "\n\n".join(p for p in parts if p)
+
+
+def _has_build(root: Path) -> bool:
+    return any((root / f).is_file() for f in ("gradlew", "build.gradle", "build.gradle.kts", "pom.xml", "package.json",
+                                              "Cargo.toml", "go.mod", "tsconfig.json"))
 
 
 def _short_output(text: str) -> str:
@@ -722,6 +758,7 @@ async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) 
                 t["allow_edits"] = True
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(new)
+        t["dirty"] = True  # v0.41.0: changed since the last passing build
         save_task(t)
         return f"Saved {rel}.", "ok"
 
@@ -730,7 +767,8 @@ async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) 
         if not command:
             return "Error: the command is empty.", "fail"
         internet = bool(args.get("internet"))
-        auto = t.get("allow_runs") and not internet
+        auto = (t.get("allow_runs") or (db.get_setting("code_auto_build", True) and coding.safe_build(command))) \
+            and not internet
         e = event(t, "run", command=command[:4000], why=str(args.get("why") or "")[:300], internet=internet,
                   state="running" if auto else "pending", output="", exit=None, seconds=0)
         if not auto:
@@ -790,6 +828,10 @@ async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) 
         return "Your question is shown to Ben. Wait for his answer.", "stop"
 
     if name == "finish":
+        if t.get("dirty") and t.get("mode") != "talk" and _has_build(root) and int(t.get("gate", 0)) < 2:
+            t["gate"] = int(t.get("gate", 0)) + 1  # v0.41.0: build before finishing (asked twice at most)
+            event(t, "look", text="It wanted to finish before building, so Burrow asked it to run the build first")
+            return coding.BUILD_FIRST, "ok"
         event(t, "done", text=str(args.get("summary") or "Done.").strip()[:3000])
         return "Finished.", "end"
 
@@ -829,6 +871,15 @@ async def _run_command(t: dict[str, Any], e: dict[str, Any], command: str, inter
     elif res["oom"]:
         note = "\nThe command ran out of memory (the sandbox's memory cap) and was stopped."
     ok = res["exit"] == 0 and not res["timed_out"]
+    if coding.is_build(command):
+        if ok:
+            t["dirty"], t["gate"] = False, 0  # v0.41.0: the build passed, so finishing is allowed
+            e["built"] = True
+        else:
+            digest = coding.error_digest(text)
+            if digest:
+                e["errors"] = digest.count("\n- ") + 1
+                return f"Exit code: {res['exit']}{note}\n{digest}\n\nOutput:\n{_short_output(text)}", "fail"
     return f"Exit code: {res['exit']}{note}\nOutput:\n{_short_output(text)}", "ok" if ok else "fail"
 
 
@@ -859,6 +910,11 @@ async def work(t: dict[str, Any]) -> None:
     try:
         await ensure_model(t)
         t["model"] = llm.manager.status().get("model_name") or ""
+        if _loader(root) and t.get("mode") != "talk":
+            try:  # v0.41.0: today's API for this kind of mod (cached for a day; skipped when offline)
+                await asyncio.wait_for(coding.starter(_loader(root)), 30)
+            except Exception:  # noqa: BLE001
+                pass
         for step in range(MAX_STEPS):
             ctx = llm.manager.status().get("ctx") or 16384
             msgs = [{"role": "system", "content": _system(t, root)}] + _trim(t["messages"], ctx)
@@ -926,6 +982,12 @@ async def work(t: dict[str, Any]) -> None:
             repeats = (repeats + [key])[-REPEAT_LIMIT:]
             fails = fails + 1 if outcome == "fail" and c["name"] in ("run", "edit_file", "write_file") else \
                 (0 if outcome == "ok" and c["name"] == "run" else fails)
+            if outcome == "fail" and c["name"] == "run" and "MAIN ERRORS" in result:
+                # v0.41.0: a build that fails with DIFFERENT errors is progress (fix, build, next error...), not a loop
+                sig = result.split("\n\nOutput:", 1)[0]
+                if sig != t.get("last_errors"):
+                    fails = 1
+                t["last_errors"] = sig
             if len(repeats) == REPEAT_LIMIT and len(set(repeats)) == 1:
                 event(t, "stuck", text=f"It did the same thing {REPEAT_LIMIT} times in a row, so I stopped it. "
                                        "Tell it what to try instead, or type “carry on”.")
@@ -1093,6 +1155,7 @@ class StartTalk(BaseModel):
 
 
 class FromChat(BaseModel):
+    build: bool = False  # v0.41.0: "Build and check": set up, write the files, build and fix until it compiles
     conversation_id: str = Field(..., max_length=64)
     message_id: str | None = Field(None, max_length=64)
 
@@ -1285,11 +1348,59 @@ async def code_from_chat(body: FromChat) -> dict[str, Any]:
     else:
         context, before = "", msgs[-4:]
     lines = [f"{'Me' if m['role'] == 'user' else 'AI'}: {m['content'][:1500]}" for m in before]
+    if body.build:
+        return await _build_from_chat(conv, context or "\n\n".join(lines), lines)
     text = (f"I'd like to build this. It comes from my chat “{conv['title']}”.\n\n"
             + ("Earlier in the chat:\n" + "\n\n".join(lines) + "\n\n" if lines else "")
             + (f"The part to build:\n{context[:8000]}\n\n" if context else "")
             + "Let's talk it through first: what do you need to know?")
     return _talk(text, conv["title"][:60], conv.get("project_id"), None)
+
+
+BUILD_ASK = """Build this for real and make sure it compiles. It comes from my chat “{title}”.
+{setup}
+1. Look at the project first (list_files, read the main files). Keep the starter's versions and build setup.
+2. Write the code from the answer below into the project, fixed to fit it: ONE id and ONE Java package used
+   everywhere (rename the starter's example id, package and class to the mod's own), today's API (see CURRENT API in
+   your instructions), every file in the right folder, everything registered. Make simple 16x16 textures with a
+   python3 Pillow script if the answer needs textures.
+3. Run the build, read the errors, fix them, and repeat until the build passes.
+4. Then finish: say in plain words what you made and where the built file is.
+{earlier}The answer to build:
+{answer}"""
+
+
+async def _build_from_chat(conv: dict[str, Any], answer: str, lines: list[str]) -> dict[str, Any]:
+    """"Build and check" under a chat reply (v0.41.0): a new code project from the right starter, then the helper
+    writes the reply's files, runs the real build and fixes the errors until it compiles."""
+    if busy():
+        raise HTTPException(409, "The coding helper is already working on a task. Stop it or wait for it to finish.")
+    starter = coding.minecraft(answer + " " + " ".join(lines))
+    st = await sandbox.status()
+    if not st["ready"]:
+        raise HTTPException(409, st["note"] or "The sandbox isn't ready yet. Open the Code page and press Set up.")
+    meta = new_project(conv["title"][:60] or "From chat", starter or "empty", conv.get("project_id"))
+    t = new_task(meta["id"], "Build and check", "build")
+    setup = (f"The project folder has the official {STARTERS[starter]['label']} starter in it." if starter else
+             "The project folder is empty: set it up first (the official starter for this kind of project if there is one).")
+    text = BUILD_ASK.format(title=conv["title"], setup=setup, answer=answer[:12000],
+                            earlier=("Earlier in the chat:\n" + "\n\n".join(lines) + "\n\n") if lines else "")
+    _live[t["id"]] = t
+    _jobs[t["id"]] = asyncio.create_task(_starter_then_build(t, starter, text))
+    return {"project": meta, "task": t["id"]}
+
+
+async def _starter_then_build(t: dict[str, Any], starter: str, text: str) -> None:
+    if starter:
+        await setup_starter(t, starter)
+        if t.get("state") in ("error", "stopped"):
+            return
+    _close_open_calls(t, "No result.")
+    t["mode"] = "build"
+    t["messages"].append({"role": "user", "content": text})
+    event(t, "you", text="Build the answer from the chat and fix it until it compiles.")
+    _live[t["id"]] = t
+    await work(t)
 
 
 @router.post("/api/code/tasks/{tid}/build")
@@ -1361,7 +1472,7 @@ async def code_delete_task(tid: str) -> dict[str, bool]:
 
 SETTINGS = {"code_model": "auto", "code_ctx": 32768, "code_mem_mb": 0, "code_timeout_min": 20,
             "code_fail_limit": FAIL_LIMIT, "code_think": True, "code_instructions": "",
-            "code_web_default": False}
+            "code_web_default": False, "coding_mode": True, "code_self_check": True, "code_auto_build": True}
 
 
 class CodeSettings(BaseModel):
@@ -1372,6 +1483,9 @@ class CodeSettings(BaseModel):
     code_fail_limit: int | None = Field(None, ge=1, le=20)
     code_think: bool | None = None
     code_web_default: bool | None = None
+    coding_mode: bool | None = None       # v0.41.0: coding mode in chats
+    code_self_check: bool | None = None   # v0.41.0: re-read code before it's shown
+    code_auto_build: bool | None = None   # v0.41.0: plain build commands run without asking
     code_instructions: str | None = Field(None, max_length=4000)
 
 

@@ -62,6 +62,13 @@ const PROMPTS_ROW = (onClick: () => void) => ({ key: "prompts", icon: <IconBook 
 const RESEARCH_ROW = (on: boolean, onClick: () => void) => ({ key: "research", icon: <IconSearch />, label: "Research", on, onClick,
   hint: on ? "On: each message gets a full report with sources (a few minutes)" : "Many searches and pages, then a report with sources" });
 
+/** v0.41.0: a reply with real code in it (a fenced block of a few lines) gets a "Build and check" button. */
+function hasCode(text: string): boolean {
+  let lines = 0;
+  for (const m of (text || "").matchAll(/```[^\n]*\n([\s\S]*?)```/g)) lines += m[1].split("\n").length - 1;
+  return lines >= 6;
+}
+
 function greeting() {
   const h = new Date().getHours();
   return h < 5 ? "Burning the midnight oil" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -426,6 +433,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       if (ev.type === "speaker") setLive((l) => l && { ...l, speaker: { name: ev.name, avatar: ev.avatar } });
       else if (ev.type === "user") setConv((x) => x && { ...x, messages: [...(x.messages || []), ev.message] });
       else if (ev.type === "content") setLive((l) => l && { ...l, content: l.content + ev.text, thinkEnd: l.thinkStart && !l.thinkEnd ? Date.now() : l.thinkEnd });
+      else if (ev.type === "replace") setLive((l) => l && { ...l, content: ev.text }); // v0.41.0: the self-checked code
       else if (ev.type === "reasoning") setLive((l) => l && { ...l, reasoning: l.reasoning + ev.text, thinkStart: l.thinkStart ?? Date.now() });
       else if (ev.type === "step") setLive((l) => l && { ...l, steps: [...l.steps.filter((x) => x.id !== ev.id), { id: ev.id, text: ev.text, state: ev.state }],
         // Burrow cut the thinking short: stop the "Thinking… Ns" timer there.
@@ -596,9 +604,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setConv({ ...conv, pinned: c.pinned }); onConvsChanged();
   };
 
-  const buildInCode = async (m: Message) => {
+  const buildInCode = async (m: Message, build = false) => {
     if (!conv) return;
-    try { const r = await api.codeFromChat(conv.id, m.id); go("code", r.project.id); }
+    try { const r = await api.codeFromChat(conv.id, m.id, build); go("code", r.project.id); }
     catch (e) { setError((e as Error).message); }
   };
 
@@ -808,7 +816,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   pictures: pics?.items.filter((p) => p.message_id === m.id),
                   picHandlers: { ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) },
                   onDraw: m.role === "assistant" && !streaming ? () => drawThis(m) : undefined,
-                  onCode: m.role === "assistant" && !streaming ? () => buildInCode(m) : undefined };
+                  onCode: m.role === "assistant" && !streaming ? () => buildInCode(m) : undefined,
+                  onBuild: m.role === "assistant" && !streaming && hasCode(m.content) ? () => buildInCode(m, true) : undefined };
               rowProps.current.set(m.id, rp);
               return (
               <div key={m.id} style={{ display: "contents" }}>
@@ -997,7 +1006,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 
 type MessageViewProps = {
   last?: boolean; onRetryWith?: (modelId: string) => void;
-  pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void; onCode?: () => void;
+  pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void; onCode?: () => void; onBuild?: () => void;
   m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
   versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
   onPick?: (t: string) => void; openId?: string | null;
@@ -1046,7 +1055,7 @@ const MessageRow = memo(function MessageRow({ store, epoch: _epoch, ...props }: 
 });
 
 function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
-  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, last, onRetryWith }: MessageViewProps) {
+  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, onBuild, last, onRetryWith }: MessageViewProps) {
   const [draft, setDraft] = useState(m.content);
   useEffect(() => { if (editing) setDraft(m.content); }, [editing, m.content]);
   const isUser = m.role === "user";
@@ -1087,6 +1096,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
             {onDraw && <button className="icon-btn" title="Draw this: make a picture of this part of the story" onClick={onDraw}><IconImage /></button>}
             {onCode && <button className="icon-btn" title="Build this in Code: talk it through with the coding helper, then build it" onClick={onCode}><IconCode /></button>}
+            {onBuild && <button className="btn small" title="Burrow writes these files into a real project, runs the build and fixes the errors until it compiles" onClick={onBuild}><IconCode className="ico" /> Build and check</button>}
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}
             {onRegenerate && onRetryWith && <RetryWith onPick={onRetryWith} />}
             {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}

@@ -115,6 +115,13 @@ class H(BaseHTTPRequestHandler):
         if "<picture who=" in system and any(w in last.lower() for w in ("show me", "draw")):
             reply = ('Here she is.\n<picture who="Mika">smiling, holding a cup, cozy cafe</picture>\nAnd outside:\n'
                      '<picture shape="wide">scenery, rainy street, night, neon signs</picture>\nWhat next?')
+        if system.startswith("You are a strict code reviewer"):  # v0.40.0 self-check: fix one misspelt name
+            reply = ("<<<<<<< FIND\npackage com.example.glowcat;\n=======\npackage com.example.glowcap;\n>>>>>>> END\n"
+                     "SUMMARY: Fixed the package name.") if "glowcat" in last else "NO_CHANGES"
+        elif "fake mod code" in last:  # a coding answer with a misspelt package name
+            reply = ("Here is the mod.\n\n`src/main/java/com/example/glowcap/GlowcapMod.java`\n\n```java\n"
+                     "package com.example.glowcat;\n\npublic class GlowcapMod {\n    // glowcap glowcap glowcap\n"
+                     "    public static final String MOD_ID = \"glowcap\";\n    int a = 1;\n    int b = 2;\n}\n```\nDone.")
         if system.startswith("You turn a passage"):
             reply = '<picture who="Mika">waving, sunny park</picture>'
         if last.startswith("Character idea:"):
