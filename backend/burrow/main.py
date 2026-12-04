@@ -3144,6 +3144,13 @@ async def shutdown(force: bool = False) -> dict[str, bool]:
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")  # v0.29.0: Burrow as an app
 
+def page_file(f: Path) -> FileResponse:
+    """v0.51.2: the page itself is always asked for again, so an update is seen at once (the desktop window and
+    browsers kept an old page from before the update, with old menus). The /assets files get new names each build,
+    so those may stay cached."""
+    return FileResponse(f, headers={"Cache-Control": "no-cache"})
+
+
 if (config.STATIC_DIR / "index.html").exists():
     app.mount("/assets", StaticFiles(directory=config.STATIC_DIR / "assets"), name="assets")
 
@@ -3153,8 +3160,8 @@ if (config.STATIC_DIR / "index.html").exists():
             raise _404()
         f = config.STATIC_DIR / path
         if path and f.is_file() and config.STATIC_DIR.resolve() in f.resolve().parents:  # (a relative or linked folder too)
-            return FileResponse(f)
-        return FileResponse(config.STATIC_DIR / "index.html")
+            return page_file(f)
+        return page_file(config.STATIC_DIR / "index.html")
 
 
 def run() -> None:
