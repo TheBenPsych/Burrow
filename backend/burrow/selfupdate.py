@@ -77,7 +77,7 @@ def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None) 
     If Burrow hasn't closed after a minute (something hung while closing), it is ended for sure first: otherwise the
     installer can't replace it and the new copy finds the old one still "open". Each step goes to `log`.
 
-    v0.50.1: Ben saw "Burrow is already open" after every update. Now every Burrow.exe from the program folder is
+    v0.51.1: Ben saw "Burrow is already open" after every update. Now every Burrow.exe from the program folder is
     waited for (and ended after the minute) before installing, the installer is told not to restart anything itself,
     and Burrow is opened exactly once: only if no copy is running when the installer is done."""
     def q(p: object) -> str:

@@ -85,7 +85,7 @@ MEASURED_KEY = "fit_measured"
 
 
 def measured_offset_mb(model_id: str, vision: bool) -> int:
-    """v0.50.1: how far Burrow's sums were off for this model on this PC, from its last real load (graphics card memory
+    """v0.51.1: how far Burrow's sums were off for this model on this PC, from its last real load (graphics card memory
     really used minus the estimate). Negative = the sums were too careful. 0 before the first load."""
     got = db.get_setting(MEASURED_KEY, {}) or {}
     rec = got.get(f"{model_id}|{int(bool(vision))}") or got.get(f"{model_id}|{int(not vision)}")
@@ -385,7 +385,7 @@ class LlamaManager:
             self.vision = bool(mmproj)
             if mmproj:
                 args += ["--mmproj", str(mmproj)]
-            # v0.50.1: what the card holds before the engine starts, to measure what this model really uses
+            # v0.51.1: what the card holds before the engine starts, to measure what this model really uses
             g0 = await asyncio.to_thread(gpu.status, 0)
             used_before = int(g0.get("used_mb") or 0) if g0.get("available") else -1
             log = open(self._log_path, "w")  # noqa: SIM115 - handed to the child process
@@ -435,7 +435,7 @@ class LlamaManager:
         return self.status()
 
     async def _measure(self, model: dict[str, Any], used_before: int, ctx: int, kv_cache: str, asked_ctx: int) -> None:
-        """v0.50.1: Burrow's sums are careful guesses. After a load, read what the model really takes on the graphics
+        """v0.51.1: Burrow's sums are careful guesses. After a load, read what the model really takes on the graphics
         card, so the next fit check (and the chat memory size) uses the real number instead. Never raises."""
         try:
             await asyncio.sleep(1.0)  # let the engine finish setting up its working memory

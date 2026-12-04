@@ -398,7 +398,7 @@ def _main() -> int:
                 Path(os.environ["BURROW_SELFTEST_OUT"] + ".crash.txt").write_text(traceback.format_exc())
             return 2
     lock = single_instance()
-    for _ in range(30):  # v0.50.1: an old copy that is still closing (after Update now) gets 15 seconds, quietly
+    for _ in range(30):  # v0.51.1: an old copy that is still closing (after Update now) gets 15 seconds, quietly
         if lock is not None:
             break
         time.sleep(0.5)

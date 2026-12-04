@@ -71,7 +71,7 @@ def tune(model: dict[str, Any], g: dict[str, Any] | None = None) -> dict[str, An
     for ctx in CTX_STEPS:
         if ctx > longest:
             continue
-        # v0.50.1: the real size measured on this PC when there is one, and the 8-bit chat memory Burrow fits with
+        # v0.51.1: the real size measured on this PC when there is one, and the 8-bit chat memory Burrow fits with
         need = fit.estimate_mb(llm.fit_bytes(model), ctx, kv, "q8_0")
         if not alone and need <= budget:
             alone = ctx
@@ -96,7 +96,7 @@ def tuned_ctx(model_id: str) -> int:
     usual = int(db.get_setting("default_ctx", 8192) or 8192)
     if not rec.get("ctx"):
         return usual
-    # v0.50.1: experts models (Qwen4) read long chats quickly and their chat memory is small: allow up to 64K
+    # v0.51.1: experts models (Qwen4) read long chats quickly and their chat memory is small: allow up to 64K
     m = db.get_model(model_id)
     cap = 65536 if m and m.get("kind") == "llm" and llm.model_info(m).get("experts") else 32768
     return max(usual, min(int(rec["ctx"]), cap))

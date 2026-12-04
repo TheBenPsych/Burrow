@@ -40,7 +40,7 @@ def test_installer_script_ends_a_stuck_burrow_and_logs():
 
 
 def test_update_opens_burrow_exactly_once():
-    # v0.50.1: every Burrow.exe from the program folder is waited for, and Burrow is only opened if none is running
+    # v0.51.1: every Burrow.exe from the program folder is waited for, and Burrow is only opened if none is running
     from pathlib import PureWindowsPath as P
 
     from burrow import selfupdate

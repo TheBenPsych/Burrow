@@ -57,6 +57,9 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
               {FIT_TEXT[p.fit] && <span className={"badge " + p.fit}>
                 {s.own_card || p.fit === "soon" ? FIT_TEXT[p.fit] : FIT_TEXT[p.fit].replace("your card", "this size")}</span>}
               {p.installed && <span className="badge fits"><IconCheck className="ico" /> Downloaded</span>}
+              {p.trained_fit !== undefined && (p.trained_fit > 0
+                ? <span className="badge fits" title="Your trained character looks work on this model">Fits your trained looks</span>
+                : <span className="badge too_big" title="Your trained character looks were made on a different family of models">Your trained looks won't show here</span>)}
             </div>
             <div className="sub">{p.why}</div>
           </div>

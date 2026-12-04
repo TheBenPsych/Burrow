@@ -116,7 +116,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   Both run on the processor, so the graphics card stays free.
 - 🔒 **Safe and private**: one-click backup and restore (trained looks included) into a folder you choose, an optional PIN lock, blurred pictures, and use from your
   phone on your home Wi-Fi over a secure (https) connection. Something broken? Every error has a **Copy for Claude** button.
-- 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away.
+- 🧩 **LoRAs**: stack as many as you like, each with a strength slider. Trigger words are one click away. Each LoRA
+  says how well it fits the picked model (LoRAs only work well on models from their own family, like Illustrious or Pony).
 - 🌸 **Anime style**: one-click JANKU v7, tuned settings, quality tags added for you, adult-only safety tags always on.
 - 🧑‍🎨 **Locked looks**: make test pictures of a character, lock the best one, and every later picture reuses its
   model, style, LoRAs and settings so they keep looking the same.
