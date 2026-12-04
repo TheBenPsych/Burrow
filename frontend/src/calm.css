@@ -608,3 +608,14 @@ details.browse-step { display: block; }
 .pixel-pal button { width: 22px; height: 22px; border-radius: 5px; border: 2px solid var(--line); cursor: pointer; padding: 0; }
 .pixel-pal button.on { border-color: var(--accent); transform: scale(1.12); }
 .preview3d { max-width: 100%; height: auto; border-radius: 12px; background: radial-gradient(circle at 50% 40%, var(--panel-2), var(--panel)); }
+
+/* v0.48 folder sources */
+.folder-sources { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.folder-sources .chip { cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+.folder-view { width: min(860px, 100%); }
+.folder-text { white-space: pre-wrap; font: 13px/1.55 var(--mono); max-height: 65vh; overflow: auto; background: var(--panel-2); padding: 12px; border-radius: 10px; }
+.folder-text mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 3px; }
+
+/* v0.48 audiobook chapters */
+.book-chapters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 140px; overflow: auto; }
+.book-chapters .chip { cursor: pointer; }

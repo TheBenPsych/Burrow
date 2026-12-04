@@ -37,6 +37,7 @@ import { Markdown } from "../components/Markdown";
 import { ModelMenu, describe } from "../components/ModelMenu";
 import { PlusMenu, Tri, triOf, withMode } from "../components/Plus";
 import { ErrorNote } from "../components/CopyForClaude";
+import { FolderSources } from "../components/FolderSources";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
 type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
@@ -841,7 +842,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   picHandlers: { ...picHandlers, onDrawTag: streaming ? undefined : (i) => drawThis(m, i) },
                   onDraw: m.role === "assistant" && !streaming ? () => drawThis(m) : undefined,
                   onCode: m.role === "assistant" && !streaming ? () => buildInCode(m) : undefined,
-                  onBuild: m.role === "assistant" && !streaming && hasCode(m.content) ? () => buildInCode(m, true) : undefined };
+                  onBuild: m.role === "assistant" && !streaming && hasCode(m.content) ? () => buildInCode(m, true) : undefined,
+                  folderPid: m.role === "assistant" && conv.project_id ? conv.project_id : undefined };
               rowProps.current.set(m.id, rp);
               return (
               <div key={m.id} style={{ display: "contents" }}>
@@ -1030,7 +1032,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
 }
 
 type MessageViewProps = {
-  last?: boolean; onRetryWith?: (modelId: string) => void;
+  last?: boolean; onRetryWith?: (modelId: string) => void; folderPid?: string;
   pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void; onCode?: () => void; onBuild?: () => void;
   m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
   versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
@@ -1080,7 +1082,7 @@ const MessageRow = memo(function MessageRow({ store, epoch: _epoch, ...props }: 
 });
 
 function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
-  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, onBuild, last, onRetryWith }: MessageViewProps) {
+  versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, onBuild, last, onRetryWith, folderPid }: MessageViewProps) {
   const [draft, setDraft] = useState(m.content);
   useEffect(() => { if (editing) setDraft(m.content); }, [editing, m.content]);
   const isUser = m.role === "user";
@@ -1105,6 +1107,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
               versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId}
               pictures={pictures} picHandlers={picHandlers} convId={m.conversation_id} messageId={m.id} />
+            {folderPid && extra === undefined && <FolderSources pid={folderPid} text={m.content} />}
             {m.truncated && onContinue ? (
               <div className="row" style={{ marginTop: 10 }}>
                 <span className="hint">This reply hit the length limit.</span>
@@ -1307,6 +1310,10 @@ export function ExportOptions({ kind, id, onPick, onWrite, onAudio, onComic, onN
       {onNovel && <button className="menu-item" onClick={onNovel}><strong>Visual novel (.html)</strong><span>Play the story like a game: pictures, characters, choices. One file, works offline.</span></button>}
       {onComic && <button className="menu-item" onClick={onComic}><strong>Comic pages (.pdf)</strong><span>The story's pictures as comic pages, with narration boxes.</span></button>}
       {onAudio && <button className="menu-item" onClick={onAudio}><strong>Audiobook (.mp3)</strong><span>The story read out loud, as one file to listen to anywhere.</span></button>}
+      <a className="menu-item" href={`/api/${kind}/${id}/storypack/file`} download="" onClick={onPick}>
+        <strong>Share the whole story (.burrowstory)</strong><span>Everything in one file: the chats, characters, lore and pictures. Open it in Burrow on another PC.</span></a>
+      <a className="menu-item" href={`/api/${kind}/${id}/storypack/file?loras=true`} download="" onClick={onPick}>
+        <strong>…with trained looks</strong><span>Also packs the characters' LoRA files, so their pictures match there too (a bigger file).</span></a>
       {onWrite && <button className="menu-item" onClick={onWrite}><strong>Open in Write</strong><span>Turns the story into a manuscript you can edit, with the AI's help.</span></button>}
     </div>
   );

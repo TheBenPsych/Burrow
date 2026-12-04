@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import os
 import re
 import time
 import uuid
 from typing import Any
+
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -48,6 +51,11 @@ def _tx():  # type: ignore[no-untyped-def]
         with db.tx() as conn:
             conn.executescript(SCHEMA)
         _ready = True
+        try:  # v0.48: when each file last changed, for a linked folder that stays up to date
+            with db.tx() as conn:
+                conn.execute("ALTER TABLE folder_files ADD COLUMN mtime REAL NOT NULL DEFAULT 0")
+        except Exception:  # noqa: BLE001 - already there
+            pass
     return db.tx()
 
 
@@ -208,7 +216,8 @@ async def add_files(pid: str, body: AddIn) -> dict[str, Any]:
 @router.get("/api/projects/{pid}/folder")
 def list_files(pid: str) -> dict[str, Any]:
     fs = files_of(pid)
-    return {"files": fs, "total_chars": sum(f["chars"] for f in fs), "meaning": meaning.embedder.on()}
+    return {"files": fs, "total_chars": sum(f["chars"] for f in fs), "meaning": meaning.embedder.on(),
+            "linked": link_of(pid)}
 
 
 @router.delete("/api/projects/{pid}/folder/{fid}")
@@ -225,3 +234,171 @@ def clear(pid: str) -> dict[str, bool]:
         conn.execute("DELETE FROM folder_files WHERE project_id = ?", (pid,))
     _changed(pid)
     return {"ok": True}
+
+
+# ---------------- v0.48: a linked folder that stays up to date ----------------
+
+SYNC_EVERY = 30.0  # seconds between looks at a linked folder (it's only checked when it's used)
+_last_sync: dict[str, float] = {}
+_sync_lock = asyncio.Lock()
+
+
+def link_of(pid: str) -> str:
+    return str(db.get_setting(f"folder_link:{pid}", "") or "")
+
+
+def _walk(root: Path) -> dict[str, tuple[Path, int, float]]:
+    """rel path -> (full path, size, mtime) of every readable file under root."""
+    out: dict[str, tuple[Path, int, float]] = {}
+    for dirpath, dirs, names in os.walk(root):
+        rel_dir = Path(dirpath).relative_to(root).as_posix()
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not SKIP_DIRS.search(f"{rel_dir}/{d}/"))
+        for n in sorted(names):
+            rel = n if rel_dir == "." else f"{rel_dir}/{n}"
+            if attachments.ext_of(rel) not in READABLE:
+                continue
+            full = Path(dirpath) / n
+            try:
+                st = full.stat()
+            except OSError:
+                continue
+            if st.st_size <= MAX_FILE:
+                out[rel] = (full, st.st_size, st.st_mtime)
+            if len(out) >= MAX_FILES:
+                return out
+    return out
+
+
+def sync_now(pid: str) -> dict[str, Any]:
+    """Read new and changed files of the linked folder again, and forget the ones that are gone."""
+    where = link_of(pid)
+    if not where:
+        return {"linked": False}
+    root = Path(where)
+    if not root.is_dir():
+        return {"linked": True, "path": where, "missing": True, "added": 0, "changed": 0, "removed": 0}
+    found = _walk(root)
+    with _tx() as conn:
+        have = {r["path"]: (r["size"], r["mtime"]) for r in
+                conn.execute("SELECT path, size, mtime FROM folder_files WHERE project_id = ?", (pid,))}
+    added = changed = 0
+    rows = []
+    for rel, (full, size, mtime) in found.items():
+        old = have.get(rel)
+        if old and old[0] == size and abs(old[1] - mtime) < 1:
+            continue
+        try:
+            text, _ = attachments.extract_text(rel, full.read_bytes())
+        except Exception:  # noqa: BLE001 - a file that can't be read is skipped
+            continue
+        text = (text or "")[:attachments.MAX_TEXT_CHARS]
+        if not text.strip():
+            continue
+        rows.append((rel, text, size, mtime))
+        added += old is None
+        changed += old is not None
+    gone = [p for p in have if p not in found]
+    with _tx() as conn:
+        for rel, text, size, mtime in rows:
+            conn.execute("DELETE FROM folder_files WHERE project_id = ? AND path = ?", (pid, rel))
+            conn.execute("INSERT INTO folder_files (id, project_id, path, text, size, added_at, mtime) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?)", (uuid.uuid4().hex[:16], pid, rel, text, size, time.time(), mtime))
+        for rel in gone:
+            conn.execute("DELETE FROM folder_files WHERE project_id = ? AND path = ?", (pid, rel))
+    _last_sync[pid] = time.time()
+    if rows or gone:
+        _changed(pid)
+    return {"linked": True, "path": where, "missing": False, "added": added, "changed": changed, "removed": len(gone)}
+
+
+async def maybe_sync(pid: str) -> dict[str, Any] | None:
+    """Before a chat searches the folder: look for changes if it's been a while."""
+    if not link_of(pid) or time.time() - _last_sync.get(pid, 0) < SYNC_EVERY:
+        return None
+    async with _sync_lock:
+        r = await asyncio.to_thread(sync_now, pid)
+    if r.get("added") or r.get("changed"):
+        config.background(warm(pid))
+    return r
+
+
+class LinkIn(BaseModel):
+    path: str = Field(min_length=1, max_length=1000)
+
+
+@router.put("/api/projects/{pid}/folder/link")
+async def link(pid: str, body: LinkIn) -> dict[str, Any]:
+    """Link a folder on this PC: Burrow reads it now and again whenever it changes (desktop app)."""
+    if not db.get_project(pid):
+        raise HTTPException(404, "Project not found")
+    root = Path(body.path.strip()).expanduser()
+    if not root.is_absolute() or not root.is_dir():
+        raise HTTPException(400, "Burrow can't find that folder on this PC.")
+    if root == Path(root.anchor):
+        raise HTTPException(400, "Pick a folder, not a whole drive.")
+    db.set_setting(f"folder_link:{pid}", str(root))
+    async with _sync_lock:
+        r = await asyncio.to_thread(sync_now, pid)
+    config.background(warm(pid))
+    return r
+
+
+@router.post("/api/projects/{pid}/folder/unlink")
+def unlink(pid: str) -> dict[str, bool]:
+    """Stop following the folder (the files read so far stay until you remove them)."""
+    db.set_setting(f"folder_link:{pid}", "")
+    _last_sync.pop(pid, None)
+    return {"ok": True}
+
+
+@router.post("/api/projects/{pid}/folder/sync")
+async def sync(pid: str) -> dict[str, Any]:
+    if not link_of(pid):
+        raise HTTPException(409, "This project's folder isn't linked.")
+    async with _sync_lock:
+        r = await asyncio.to_thread(sync_now, pid)
+    config.background(warm(pid))
+    return r
+
+
+def spot(text: str, near: str) -> tuple[int, int]:
+    """Where in a file's text the part that best matches `near` is: (start, end), or (0, 0)."""
+    pieces_ = meaning._pieces_of(text, PIECE)
+    if not pieces_ or not near.strip():
+        return 0, 0
+    qw = set(meaning.words(near))
+    best, at = -1.0, 0
+    for i, p in enumerate(pieces_):
+        pw = meaning.words(p)
+        hits = len(qw & set(pw))
+        score = hits / (1 + len(qw) ** 0.5) + hits / (10 + len(pw) ** 0.5)
+        if score > best:
+            best, at = score, i
+    if best <= 0:
+        return 0, 0
+    cursor, start = 0, -1
+    for i, p in enumerate(pieces_[:at + 1]):  # walk in order: the same words can appear in more than one place
+        found = text.find(p.strip()[:60], cursor)
+        if found < 0:
+            return 0, 0
+        start, cursor = found, found + max(1, len(p.strip()) - 40)
+    piece = pieces_[at]
+    return start, min(len(text), start + len(piece))
+
+
+@router.get("/api/projects/{pid}/folder/open")
+def open_file(pid: str, path: str, near: str = "") -> dict[str, Any]:
+    """A folder file's text, with the part that matches `near` (the sentence that named it) marked."""
+    path = _clean_path(path)
+    with _tx() as conn:
+        row = conn.execute("SELECT path, text FROM folder_files WHERE project_id = ? AND path = ?", (pid, path)).fetchone()
+        if not row:  # the AI often says only the file's name
+            row = conn.execute("SELECT path, text FROM folder_files WHERE project_id = ? AND (path = ? OR path LIKE ?) "
+                               "ORDER BY length(path) LIMIT 1", (pid, path, "%/" + path)).fetchone()
+    if not row:
+        raise HTTPException(404, "That file isn't in this project's folder.")
+    start, end = spot(row["text"], near[:2000])
+    where = link_of(pid)
+    full = str(Path(where) / row["path"]) if where else ""
+    return {"path": row["path"], "text": row["text"], "start": start, "end": end, "full_path": full,
+            "on_disk": bool(full and Path(full).is_file())}

@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
+from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
@@ -147,6 +147,7 @@ app.include_router(mctest.router)
 app.include_router(gameart.router)
 app.include_router(browse.router)
 app.include_router(sharepack.router)
+app.include_router(storypack.router)
 app.include_router(folder.router)
 app.include_router(autolog.router)
 app.include_router(healthcheck.router)
@@ -1766,6 +1767,13 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         system = (system + "\n\n" if system else "") + text_
             if ask_text and not cont_msg and folder.has_files(conv.get("project_id")):  # v0.45.0 ask your folder
                 yield step("folder", "Looking through your folder")
+                try:
+                    synced = await asyncio.wait_for(folder.maybe_sync(conv["project_id"]), 30)  # v0.48 linked folder
+                    if synced and (synced.get("added") or synced.get("changed") or synced.get("removed")):
+                        yield step("folder", f"Read {synced['added'] + synced['changed']} new or changed files, "
+                                             f"{synced['removed']} gone")
+                except Exception:  # noqa: BLE001 - the copy Burrow already has still works
+                    pass
                 try:
                     hits = await asyncio.wait_for(asyncio.to_thread(
                         folder.search, conv["project_id"], ask_text, int(ctx * folder.SHARE)), 20)
