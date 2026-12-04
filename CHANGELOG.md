@@ -3,6 +3,44 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.52.0] – 2026-12-04 · Build, test and watch it happen in the chat
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Action cards under code**: a reply with code in it now ends with big cards you click, like the choice cards:
+  **Build and check**, **Build, then test in Minecraft** (for mods, desktop app) and **Talk it through in Code**.
+- **Builds stay in the chat**: pressing Build and check no longer takes you to the Code page. A card under the reply
+  shows a ticked checklist of what the coding helper is doing (its plan, the files it writes, each build), asks for
+  your OK when it needs one, and says where the finished file is. **Open in Code** is there if you want to look.
+- **Build, then test in Minecraft**: after the build passes, Minecraft opens with the mod. If the game crashes,
+  Burrow reads the crash and fixes it, then you press **Test again**.
+- **Typing it works too**: "build and check", "compile it" or "build and test it" as a message now does the build
+  instead of the AI writing the code again.
+- **How long it took**: under each reply, "Took 42 s · 38 tokens a second".
+- **Steps you can read later**: the steps Burrow took for a reply (web search, the official mod starter, the code
+  check…) stay under it. Click "3 steps" to see them.
+- **Textures from the chat**: asking for a Minecraft texture ("make a texture for a grass block") now goes to the
+  Game art texture maker. It paints 4 real pictures and turns each into a 16×16 texture; they show under the reply
+  with a Download button for each, and Open in Game art to edit the pixels or put one into a mod.
+
+### Changes
+- The coding rules now ask the AI to check its own code once more before it finishes, and not to leave textures for
+  you to draw (Build and check makes simple ones).
+- File changes in a project made by Build and check need no OK (it's a new project just for this).
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- The self-check now finds a class that doesn't exist (like using `ModBlocks` when the block is in another class)
+  and stray or missing `}` in Java files, and fixes them before you see the code.
+- The Build and check button was easy to miss: it only showed while pointing at the reply. It is now a card.
+- A web page with a JavaScript mistake that brackets don't show (like a line missing its quotes) stayed blank with no
+  message. The check before you see the page now finds it, and the preview's error bar with Fix it always shows it.
+- A model that writes its thinking into the answer itself: the thinking now goes into "Thought process". A long
+  Thought process scrolls inside its own box instead of filling the chat.
+
 ## [0.51.2] – 2026-12-04 · Menus that match your version, and a tidier message box
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

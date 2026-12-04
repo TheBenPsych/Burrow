@@ -245,6 +245,7 @@ and an item that was never registered. Ben approved all four fixes:
 | 4 | Coding mode: spotted by its words, calm settings, the Coding model, never through the Storyteller | Done (v0.41.0) |
 | 5 | Pages that finish and run: Continue resumes inside the same page, self-check reads HTML/JS, built-in Three.js, error bar with Fix it | Done (v0.45.1) |
 | 6 | Chats know what you want: projects default to "Burrow decides", story only when the first message asks for one | Done (v0.45.1) |
+| 7 | Build in the chat: action cards, live build checklist, build then test in Minecraft, reply timing and saved steps | Done (v0.52.0) |
 
 Next ideas: test which local model builds a mod best on Ben's PC; the same starter notes for Paper/Spigot plugins
 and datapacks.

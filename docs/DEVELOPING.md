@@ -79,6 +79,12 @@ backend/burrow/      FastAPI app (Python 3.12)
                      ("" = before v0.45.1, story; "auto"; "story"; "assistant"); modes.is_story_chat() is the one
                      story test, and main._pick_kind sets settings.kind on an auto project chat's first message
                      (modes.story_request)
+                     v0.52.0: _unknown_classes (Class.MEMBER where Class isn't imported or declared, answers with 2+
+                     Java files) and js_balance on Java files. coder._build_from_chat stores settings.builds[mid] =
+                     {task, project, test} on the chat; components/BuildCard.tsx draws ActionCards / BuildCard (the
+                     plan or, without one, lines from change/run events) / ReplyStats. test_after: _test_in_game
+                     starts mctest once the job has ended. messages.stats JSON {secs, tokens, tps, steps}: main's
+                     pump() keeps each step's last event (steps_log), stamp() saves it with the reply.
   sandbox.py         the sandbox: builds burrow-sandbox:1 on request, runs each command in a fresh locked-down
                      container (container_spec) that only mounts the project's sub-folder of the data volume
   autoupdate.py      Stage 7: bundled change list (/api/changelog), the browser's time zone, opt-in night-time installs
