@@ -25,14 +25,14 @@ export const TUTORIALS: Tutorial[] = [
   },
   {
     id: "chat", icon: "chat", title: "Chatting", about: "Sending, regenerating, Continue, Think, Pictures and the memory ring.", page: "chat", steps: [
-      { icon: "keyboard", title: "Type and send", text: "Type in the box and press Enter. Shift+Enter makes a new line." },
+      { icon: "keyboard", title: "Type and send", text: "Type in the box and press Enter. Shift+Enter makes a new line. Press + to add files or pictures for the AI to look at; the cog next to it holds the modes (Think, Web, Pictures), the reply style, Research, Browser and your saved prompts." },
       { icon: "refresh", title: "Don't like a reply?", text: "Hover a reply and press the circle arrow to write a new one. Arrows under it switch between versions." },
       { icon: "play", title: "Cut off?", text: "If a long reply stops mid-sentence, press Continue and it carries on." },
-      { icon: "bulb", title: "Think", text: "Burrow decides by itself when to think first (harder questions) and when to answer fast. To choose yourself, click + in the message box → Think first → Always or Off." },
-      { icon: "image", title: "Pictures", text: "With a picture model, the AI can draw scenes (+ menu → Pictures to change that). Ask \"show me…\" or \"draw…\", or press the picture button under any reply to draw that moment." },
+      { icon: "bulb", title: "Think", text: "Burrow decides by itself when to think first (harder questions) and when to answer fast. To choose yourself, click the cog in the message box → Think first → Always or Off." },
+      { icon: "image", title: "Pictures", text: "With a picture model, the AI can draw scenes (cog in the message box → Pictures to change that). Ask \"show me…\" or \"draw…\", or press the picture button under any reply to draw that moment." },
       { icon: "ring", title: "The memory ring", text: "The ring shows how full the AI's memory is. When it fills up, Burrow summarizes older messages by itself so the story can go on." },
       { icon: "chart", title: "Charts", text: "Attach a spreadsheet or CSV (or just type some numbers) and ask for a chart. The AI works the numbers out and draws a real chart in the reply. Copy data and Save picture are above each chart." },
-      { icon: "search", title: "Research and past chats", text: "Pick Research in the + menu for a report with sources; press Word or PDF under it to keep it. With meaning search on (Settings → Chat), the AI also looks in your past chats by itself when they clearly fit." },
+      { icon: "search", title: "Research and past chats", text: "Pick Research behind the cog in the message box for a report with sources; press Word or PDF under it to keep it. With meaning search on (Settings → Chat), the AI also looks in your past chats by itself when they clearly fit." },
     ],
   },
   {
@@ -100,7 +100,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "window", title: "Watch it work", text: "Each step shows up as it happens: what it opened, clicked or typed, with a picture of the page. Press see the page on any step for a big picture. Stop any time." },
       { icon: "lock", title: "It's locked", text: "Every job gets a brand-new browser with none of your logins or passwords. It only opens public websites, can't download anything, and never types passwords or card numbers." },
       { icon: "hand", title: "You decide the big clicks", text: "Before it buys, pays, signs in, sends, posts or deletes anything it asks you. Press Allow or Skip. When it's done, read its answer with the pages it used, or press Talk about it in a chat." },
-      { icon: "chat", title: "In any chat", text: "In a chat, click + in the message box → Browser. The AI uses the browser to find the answer, and skips risky clicks by itself. With a model that reads pictures, tick Let the AI see a picture of each page on the Browser page. Press Save to a project to keep what it found in a project's notes." },
+      { icon: "chat", title: "In any chat", text: "In a chat, click the cog in the message box → Browser. The AI uses the browser to find the answer, and skips risky clicks by itself. With a model that reads pictures, tick Let the AI see a picture of each page on the Browser page. Press Save to a project to keep what it found in a project's notes." },
     ],
   },
   {

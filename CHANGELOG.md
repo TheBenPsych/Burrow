@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.51.2] – 2026-12-04 · Faster chat model loading
+## [0.51.3] – 2026-12-04 · Faster chat model loading
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -22,6 +22,27 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Bug fixes
 - When RAM gets low, Burrow first takes back the chat engine's unused model pages before letting go of a picture
   model it was keeping warm.
+
+## [0.51.2] – 2026-12-04 · Menus that match your version, and a tidier message box
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- Files and pictures can be added on the home screen too, before the chat starts.
+
+### Changes
+- **+ adds files, the cog holds the settings**: like Claude, the **+** in the message box now only adds files and
+  pictures for the AI to look at. The modes (Think, Web, Pictures), reply style, Research, Browser and the prompt
+  library moved behind the new **cog** next to it.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- **Missing pages under More** (Music & sounds, Game art, Browser) in the desktop app: the window kept showing the
+  page from an older version after updates. Burrow now always loads the page of the version you have, removes old
+  page files when it updates, empties the window's saved copies of pages after each update, and reloads by itself if
+  it ever finds an older page.
 
 ## [0.51.1] – 2026-12-04 · More chat memory for Qwen4, and updates that reopen once
 

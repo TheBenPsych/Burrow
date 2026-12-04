@@ -457,7 +457,7 @@ class LlamaManager:
         return self.status()
 
     async def _trim_while_loading(self, proc: asyncio.subprocess.Process) -> None:
-        """v0.51.2: while a mapped model loads on Windows, give the pages already copied to the graphics card back every
+        """v0.51.3: while a mapped model loads on Windows, give the pages already copied to the graphics card back every
         couple of seconds. Without this, Qwen4 filled almost all 32 GB of RAM while loading and took 47 s."""
         while self.proc is proc and proc.returncode is None:
             await asyncio.sleep(TRIM_EVERY)
