@@ -8,6 +8,19 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 10 (2026-12-04)
+
+Speed and performance. Every idea keeps the fit checks. Picked on the Burrow idea picker cards.
+- **Yes:** 1 "why was that slow?" (each step timed, Fix it), 2 instant return to long chats, 3 skip repeated work while
+  drawing (step caching), 4 faster maths for the 3090 (SageAttention), 5 compiled once, faster after, 6 draw several
+  at once (when it fits), 7 swap while you type, 8 you always go first, 9 models on your fastest drive, 10 Windows
+  speed check, 11 real speed on every model, 12 slowdown alarm, 13 snappy pages, 14 re-rolls start faster,
+  15 finishing steps in one go, 18 fresh engines, 19 read aloud starts at once, 20 instant search
+- **No:** 16 opens in a second, 17 fast on your phone
+- Ben's note on 19: make sure read aloud is a toggle.
+
+---
+
 ## Idea batches, batch 9 (2026-12-04)
 
 Tidying, saving time and smarter threads. Picked on the Burrow idea picker cards.
