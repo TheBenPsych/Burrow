@@ -10,6 +10,7 @@ p = argparse.ArgumentParser()
 p.add_argument("-m")
 p.add_argument("--host", default="127.0.0.1")
 p.add_argument("--port", type=int, default=8081)
+p.add_argument("--slot-save-path", default="")  # v0.57.0: save and load what was read
 args, _ = p.parse_known_args()
 import sys  # noqa: E402
 if os.environ.get("FAKE_LLAMA_ARGS"):  # tests read the command line the engine was started with
@@ -79,6 +80,21 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path.startswith("/slots/"):  # v0.57.0: ?action=save|restore {"filename"}
+            name = os.path.basename(body.get("filename", ""))
+            path = os.path.join(args.slot_save_path, name) if args.slot_save_path and name else ""
+            ok = bool(path) and ("action=save" in self.path or os.path.exists(path))
+            if ok and "action=save" in self.path:
+                with open(path, "wb") as f:
+                    f.write(b"kv" * 1024)
+            if ok and os.environ.get("FAKE_LLAMA_SLOTS"):
+                with open(os.environ["FAKE_LLAMA_SLOTS"], "a") as f:
+                    f.write(self.path.split("action=")[-1] + " " + name + "\n")
+            self.send_response(200 if ok else 400)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"ok":true}' if ok else b'{"error":"no"}')
+            return
         if os.environ.get("FAKE_LLAMA_BODIES"):  # tests check the sampling settings Burrow sent
             with open(os.environ["FAKE_LLAMA_BODIES"], "a") as _f:
                 _f.write(json.dumps(body) + "\n")

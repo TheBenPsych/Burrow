@@ -30,7 +30,7 @@ from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
-from . import ahead, feel, notify, speedup
+from . import ahead, faster, feel, notify, speedup
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -94,6 +94,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await comfy.manager.shutdown()
     await helper.helper.stop()
     await llm.manager.shutdown()
+    await asyncio.to_thread(faster.put_power_plan_back)  # v0.57.0: the Windows power plan you had before
     await downloads.manager.shutdown()
     db.close()
 
@@ -107,6 +108,7 @@ app.include_router(skills.router)
 app.include_router(connectors.router)
 app.include_router(meaning.router)
 app.include_router(speedup.router)
+app.include_router(faster.router)
 app.include_router(docmake.router)
 app.include_router(miniapp.router)
 app.include_router(importer.router)
@@ -1515,6 +1517,14 @@ async def _self_check(content: list[str], notes: str, about: str, gen: dict[str,
         yield step("Checked the code: no mistakes found", "done")
 
 
+async def _fresh_later() -> None:
+    """v0.57.0 fresh engines: the chat engine slowed down; restart it once nothing is running (checks for 10 min)."""
+    for _ in range(60):
+        await asyncio.sleep(10)
+        if await faster.refresh_if_slow() or not faster.speed.restart_due:
+            return
+
+
 @app.post("/api/jobswitch/back")
 async def job_switch_back() -> dict[str, Any]:
     """The "Switch back now" button."""
@@ -1973,6 +1983,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             ahead.cancel_all()
             if draft:  # v0.49.0: written while you were reading
                 yield step("ahead", "Already written while you were reading", "done")
+            elif await faster.before_reply(cid, llm.manager.base_url, status.get("model_id"), int(status.get("ctx") or 0),
+                                           str(status.get("kv_cache") or "f16")):
+                yield step("kv", "Picked up where this chat left off (no need to read it all again)", "done")
             while True:
                 cut: int | None = None
                 agen = ahead.replay(draft) if draft else llm.manager.chat_stream(stream_msgs, stream_gen)
@@ -2000,6 +2013,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             continue
                         elif ev["type"] == "timings":  # v0.44.0: how fast this model really writes on this PC
                             autopilot.note_speed(status.get("model_id"), ev["timings"])
+                            faster.note_reply(cid, ev["timings"])  # v0.57.0: which chat the engine holds now
+                            if faster.note_speed(status.get("model_id"), ev["timings"], llm.manager.started_at):
+                                config.background(_fresh_later())
                             speed["n"] += int(ev["timings"].get("predicted_n") or 0)
                             speed["ms"] += float(ev["timings"].get("predicted_ms") or 0)
                         yield _sse(ev)
@@ -2173,6 +2189,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     q: asyncio.Queue[str | None] = asyncio.Queue()
 
     async def pump() -> None:
+        turn = faster.start_turn()  # v0.57.0: you go first: other writing waits until this reply is done
         try:
             async for chunk in stream():
                 if chunk.startswith('data: {"type": "step"'):  # v0.52.0: remember each step's last word
@@ -2183,6 +2200,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         pass
                 q.put_nowait(chunk)
         finally:
+            faster.end_turn(turn)
             if _chat_tasks.get(cid) is asyncio.current_task():
                 _chat_tasks.pop(cid, None)
             q.put_nowait(None)

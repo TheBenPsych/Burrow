@@ -3,6 +3,35 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.57.0] – 2026-12-04 · Faster swaps, loading and app
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Instant return to long chats**: when the chat model is put away for pictures, what it had already read of a long
+  chat is saved. The first reply after it comes back starts in about a second instead of reading the whole chat
+  again. Uses at most 6 GB of drive space and clears old saves by itself.
+- **Swap while you type**: typing in a chat while the chat model is resting brings it back straight away, and words
+  about a picture get the picture model ready in spare RAM.
+- **Windows speed check** (Settings → Graphics card and memory → Loading and swaps): power plan, GPU scheduling,
+  graphics driver, page file and the NVIDIA memory fallback setting, each explained. The power plan can be switched
+  to High performance with one click while Burrow is open; your own plan comes back when Burrow closes.
+- **Fastest drive for models**: measures your drives and, in the desktop app, moves your models to the fastest one
+  with one click. Every copy is checked, and the old copy stays until you delete it.
+- **Fresh engines**: if the chat engine gets slower after hours of use, it is restarted quietly when nothing is running.
+
+### Changes
+- **You always go first**: background writing (summaries, the story keeper, titles, drafts) waits while a reply you
+  asked for is being written.
+- **Job line that saves swaps**: queued pictures for the model that is already loaded go first, so the graphics card
+  swaps models less. Pictures you asked for come before ones Burrow makes by itself, and nothing waits for ever.
+
+### Performance fixes
+- Pages you opened lately (Images, Models, Characters, Chats, Artifacts, Setups, Sounds) stay ready, so going back
+  is instant.
+- Very long chats only draw the messages on screen.
+- Search shows results sooner as you type.
+
 ## [0.56.0] – 2026-12-04 · Faster pictures and clips
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

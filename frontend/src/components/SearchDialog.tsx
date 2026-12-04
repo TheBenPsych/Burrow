@@ -19,7 +19,7 @@ export function SearchDialog({ projects, onClose, onOpen }: {
   useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => {
     if (!q.trim()) { setHits(null); return; }
-    const t = setTimeout(() => { api.search(q).then((h) => { setHits(h); setSel(0); }).catch(() => setHits([])); }, 200);
+    const t = setTimeout(() => { api.search(q).then((h) => { setHits(h); setSel(0); }).catch(() => setHits([])); }, 80);
     return () => clearTimeout(t);
   }, [q]);
   const key = (e: React.KeyboardEvent) => {

@@ -32,6 +32,7 @@ docs/DECISIONS.md). Built in this order:
 | One Burrow for every Windows account | shared app, updates, engines and models; private chats and settings; moves existing copies in | Done (v0.54.0) |
 | Uncensored Qwen4 | uncensored Qwen4 as the 24 GB uncensored chat pick, Get button for other chat picks | Done (v0.55.0) |
 | Faster pictures and clips | speed test that keeps only what is faster and looks the same, step caching, faster maths add-on, models built for your card, no lost pictures when memory runs short | Done (v0.56.0) |
+| Faster swaps, loading and app | instant return to long chats, swap while you type, you go first, job line that saves swaps, Windows speed check, fastest drive, fresh engines, snappy pages | Done (v0.57.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)
