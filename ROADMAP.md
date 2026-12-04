@@ -29,6 +29,7 @@ docs/DECISIONS.md). Built in this order:
 | Faster chat model loading | Qwen4 gives RAM back to Windows while and after loading, no engine trial fit, load time shown on Ready | Done (v0.52.1) |
 | Civitai Red and LoRA finder | adult models from Civitai Red, LoRA search by the model family, strength tester, more picks in setups, Pony styles, v-prediction models | Done (v0.53.0) |
 | Deeper trained looks | train from your own pictures, family-wide training, pick the best save, one character in two styles | Done (v0.53.0) |
+| One Burrow for every Windows account | shared app, updates, engines and models; private chats and settings; moves existing copies in | Done (v0.54.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

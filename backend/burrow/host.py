@@ -33,6 +33,84 @@ def home() -> Path:
     return Path.home() / ".burrow"
 
 
+# ---------- v0.54.0: one Burrow for every Windows account ----------
+# Installed "for everyone on this PC", the installer writes this note next to Burrow.exe, naming the shared folder
+# (C:\ProgramData\Burrow) that every Windows account may save into. The app, its updates, the engines and (unless you
+# picked your own folder) the models live there once; chats, projects, characters and settings stay in each
+# account's own %LOCALAPPDATA%\Burrow.
+INSTALL_NOTE = "burrow-install.ini"
+APP_ID = "{6B7E1A52-3C0B-4E7C-9C3E-8F1D2B5A9B11}"  # the installer's AppId (desktop/installer.iss)
+
+
+def install_dir() -> Path | None:
+    """The folder Burrow.exe runs from (the installed desktop app only)."""
+    import sys
+    return Path(sys.executable).parent if getattr(sys, "frozen", False) else None
+
+
+def shared_note(folder: Path | None) -> Path | None:
+    """The shared folder named by the installer's note in `folder`, or None (installed for one account only)."""
+    if folder is None:
+        return None
+    import configparser
+    cp = configparser.ConfigParser()
+    try:
+        cp.read(folder / INSTALL_NOTE, encoding="utf-8")
+        got = cp.get("install", "shared", fallback="").strip()
+    except (OSError, configparser.Error):
+        return None
+    return Path(got) if got else None
+
+
+_shared: list[Path | None] = []
+
+
+def shared_home() -> Path | None:
+    """The folder every Windows account shares, or None. BURROW_SHARED_HOME (tests) wins; "" turns it off.
+    A shared folder this account can't save into counts as none, so Burrow keeps working the old way."""
+    if _shared:
+        return _shared[0]
+    if "BURROW_SHARED_HOME" in os.environ:
+        got = Path(os.environ["BURROW_SHARED_HOME"]) if os.environ["BURROW_SHARED_HOME"] else None
+    else:
+        got = shared_note(install_dir()) if WINDOWS else None
+    if got is not None:
+        try:
+            got.mkdir(parents=True, exist_ok=True)
+            probe = got / f".write-test-{os.getpid()}"
+            probe.write_text("ok")
+            probe.unlink()
+        except OSError:
+            got = None
+    _shared.append(got)
+    return got
+
+
+def forget_shared() -> None:
+    """Tests: read the shared folder again."""
+    _shared.clear()
+
+
+ENGINE_MARKS = (("llama", "llama-server"), ("comfy-portable", "python_embeded/python"))
+
+
+def has_engines(folder: Path) -> bool:
+    """`folder` (an engines folder) holds at least one usable engine."""
+    return any((folder / sub / exe(name)).exists()
+               for sub, name in ENGINE_MARKS)
+
+
+def engines_dir() -> Path:
+    """Where the engines live: the shared folder when Burrow is installed for everyone, unless moving this account's
+    own engines there didn't work (then this account keeps using its own, so nothing breaks)."""
+    shared = shared_home()
+    if shared is None:
+        return home() / "engines"
+    if not has_engines(shared / "engines") and has_engines(home() / "engines"):
+        return home() / "engines"
+    return shared / "engines"
+
+
 FOLDERS_FILE = "folders.json"
 FOLDER_KEYS = ("data", "models", "pictures", "files")
 
@@ -59,7 +137,11 @@ def default_dir(env: str, key: str, linux: str, windows_sub: str) -> str:
     if os.environ.get(env):
         return os.environ[env]
     if DESKTOP or WINDOWS:
-        return chosen_folders().get(key) or str(home() / windows_sub)
+        if chosen_folders().get(key):
+            return chosen_folders()[key]
+        if key == "models" and shared_home() is not None:  # v0.54.0: models are downloaded once for everyone
+            return str(shared_home() / windows_sub)
+        return str(home() / windows_sub)
     return linux
 
 

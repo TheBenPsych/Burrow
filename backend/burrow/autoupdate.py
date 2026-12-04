@@ -146,6 +146,9 @@ async def look_once(now: datetime | None = None) -> str:
         info = await selfupdate.check()
         if not info.get("available") or not info.get("can_update"):
             return "up to date" if not info.get("error") else info["error"]
+        if host.shared_home() is not None:
+            # v0.54.0: installed for everyone, an update needs Windows' "Allow changes?" Yes: nobody is there at night
+            return "installed for everyone: Update now needs you to click Yes, so it waits for you"
         try:
             await selfupdate.apply()
         except RuntimeError as e:

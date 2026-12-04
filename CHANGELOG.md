@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.54.0] – 2026-12-04 · One Burrow for every Windows account
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **One Burrow for everyone on the PC**: install Burrow once for every Windows account. The app, its updates, the
+  engines and the models are downloaded once and shared. Chats, projects, characters, settings and pictures stay
+  private to each account.
+- **Share Burrow with every Windows account** button in Settings → Storage switches an existing install over by itself
+  (Windows asks to allow changes once).
+- On its first start in each account, the shared Burrow moves that account's engines and models into the shared folder,
+  removes duplicates it already has, and uninstalls the old "for me only" copy. Chats and settings are never touched.
+- Models downloaded in one account show up in the other with all their details (family, trained words, update check).
+- Settings → Storage shows when Burrow is also open in another account (you share one graphics card).
+
+### Changes
+- The installer asks "for all users" or "for me only". Updates keep the way Burrow was installed.
+- Updates wait while Burrow is open in another account, and night-time updates skip a shared install (Windows needs
+  your Yes).
+
 ## [0.53.0] – 2026-12-04 · Deeper trained looks and Civitai Red
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

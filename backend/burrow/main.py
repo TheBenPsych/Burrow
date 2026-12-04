@@ -28,7 +28,7 @@ from . import desktop, host, lineage, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
-from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal, selftest
+from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
 from . import ahead, feel, notify
 from . import health as healthcheck
@@ -42,8 +42,10 @@ CONTINUE_PROMPT = ("[Continue your last reply exactly where it stopped, mid-sent
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     db.connect()
+    catalog.adopt()  # v0.54.0: models another Windows account downloaded into the shared folder, with their details
     scan_local_models()
     scan_image_models()
+    catalog.note_all()
     swapper.start_watchdog()
     backup.cleanup_tmp()
     styles.clear_incognito()  # v0.22.0: incognito chats never outlive a restart

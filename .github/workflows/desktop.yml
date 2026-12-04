@@ -55,6 +55,31 @@ jobs:
           $v = (Select-String -Path backend/burrow/config.py -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
           "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
           & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" "/DAppVersion=$v" desktop\installer.iss
+      - name: Check installing for everyone and for one account
+        # v0.54.0: "for everyone" goes to Program Files with a shared folder every account can save into; "for me
+        # only" stays where it always was, without the shared folder note
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $p = Start-Process dist\Burrow-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/ALLUSERS","/LOG=$PWD\everyone.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content everyone.log -Tail 60; throw "installing for everyone failed: $($p.ExitCode)" }
+          $exe = "$env:ProgramFiles\Burrow\Burrow.exe"
+          if (-not (Test-Path $exe)) { throw "not installed in Program Files" }
+          Get-Content "$env:ProgramFiles\Burrow\burrow-install.ini"
+          $acl = (icacls "$env:ProgramData\Burrow") -join "`n"; Write-Output $acl
+          if ($acl -notmatch "Users:.*\(M\)") { throw "the shared folder isn't open to every Windows account" }
+          $env:BURROW_SELFTEST_OUT = "$PWD\shared-selftest.json"
+          $env:BURROW_HOME = "$PWD\shared-home"
+          $q = Start-Process $exe -ArgumentList "--self-test","--offline" -PassThru
+          if (-not $q.WaitForExit(300000)) { Stop-Process -Id $q.Id -Force }
+          Get-Content shared-selftest.json
+          $j = Get-Content shared-selftest.json | ConvertFrom-Json
+          if ($j.shared -notlike "*ProgramData*Burrow*") { throw "Burrow didn't find its shared folder" }
+          Start-Process "$env:ProgramFiles\Burrow\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          $p = Start-Process dist\Burrow-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER" -Wait -PassThru
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Burrow\Burrow.exe")) { throw "not installed for one account" }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Burrow\burrow-install.ini") { throw "a one-account install says it is shared" }
+          Start-Process "$env:LOCALAPPDATA\Programs\Burrow\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
       - uses: actions/upload-artifact@v4
         with:
           name: Burrow-Setup

@@ -32,7 +32,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from . import config, host
+from . import config, host, sharing
 
 router = APIRouter()
 
@@ -165,7 +165,8 @@ def status() -> dict[str, Any]:
         engines[name] = {**j, "label": e["label"], "about_gb": e["about_gb"]}
     return {"desktop": host.DESKTOP, "windows": host.WINDOWS, "setup_done": setup_done(), "folders": folders,
             "chosen": host.chosen_folders(), "engines": engines, "docker": docker_status(),
-            "import": dict(_job("import")), "restart_needed": (host.home() / "restart-needed").exists()}
+            "import": dict(_job("import")), "restart_needed": (host.home() / "restart-needed").exists(),
+            "sharing": sharing.status()}
 
 
 # ---------- engine downloads ----------
@@ -624,6 +625,20 @@ def setup_again() -> dict[str, Any]:
     _needs_desktop()
     (host.home() / "setup-done").unlink(missing_ok=True)
     return status()
+
+
+@router.post("/api/desktop/share")
+async def share_with_everyone() -> dict[str, Any]:
+    """v0.54.0: install Burrow for every Windows account on this PC (one app, engines and models for all)."""
+    _needs_desktop()
+    from . import busy, comfy, llm, selfupdate
+    busy.check(False, what="update")
+    await comfy.manager.stop()
+    await llm.manager.unload()
+    try:
+        return await selfupdate.share_with_everyone()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
 
 
 @router.post("/api/desktop/restart")

@@ -22,6 +22,14 @@ backend/burrow/      FastAPI app (Python 3.12)
   warm.py            keeps models warm in RAM (parked image engine, preloading into the page cache, RAM floor checks)
   storage.py         Settings → Storage: locations, drive type, sizes, speed test
   host.py            Linux vs Windows (v0.32): starting/stopping engines, RAM and drives, desktop folder choices
+                     v0.54.0: shared_home() (C:\ProgramData\Burrow, named by burrow-install.ini next to Burrow.exe when
+                     installed "for all users"), engines_dir(), shared default models folder
+  sharing.py         v0.54.0 one Burrow for every Windows account: prepare() (launcher, before config) moves this account's
+                     engines/models into the shared folder (dedupe by name+size, never overwrites, icacls /reset), uninstalls
+                     the old per-user copy (HKCU uninstall key), hands an old per-user copy over to the shared one (HKLM),
+                     running/<user>.json = who else has Burrow open (updates wait). Data folder is never touched
+  catalog.py         v0.54.0 .burrow-models.json in the models folder: db.upsert/delete_model note models there; on start
+                     adopt() gives another account's downloads their full details
   cleanup.py         Settings → Space used and clean up: total breakdown, "safe to clear" (Docker build cache and old
                      burrow.app=1 images via the Docker socket, download leftovers, ComfyUI temp, in-container caches)
                      and "your things" (models, pictures, backup copies, voice files: only with confirm="delete")
