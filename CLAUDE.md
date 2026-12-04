@@ -7,3 +7,5 @@
 - End goal: uncensored story writer + image generator with persistent characters. Ben can't use node graphs.
 - See docs/DEVELOPING.md for layout and how to run tests (`pytest -q backend/tests`, `npm run build` in frontend).
 - Keep README (beginner install), CHANGELOG, ROADMAP current with every stage.
+- docs/DECISIONS.md records every list Ben was shown and his yes/no picks. Add to it whenever Ben answers a
+  list, and check it before pitching ideas (never re-pitch a "No" as-is).

@@ -14,6 +14,17 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Burrow runs itself (automation list, from 2026-12-04)
+Ben said yes to all 26 automation ideas on 2026-12-04 (the full list is in docs/DECISIONS.md). Planned in this order:
+
+| Group | What | Status |
+|---|---|---|
+| Fixes itself | crash recovery, out-of-memory retry, health check on open, downloads that fix themselves, self-test and roll back after updates, safety copy before updates, plain errors with Fix it, auto tidy | Planned |
+| Models on autopilot | better model swaps, blind taste test, fit tuner, unused model reminder, learns your habits | Planned |
+| The AI does the work | big-goal mode, one assistant for every button, how much to ask you, while-I'm-away jobs, memory that fills itself, skills it writes itself | Planned |
+| Stories on autopilot | auto character cards, auto look training offer, keep writing mode | Planned |
+| Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends | Planned |
+
 ## Seven new features (from v0.34.0)
 Ben picked all seven on 2026-12-03 from a look at what's new in local AI (December 2026):
 
