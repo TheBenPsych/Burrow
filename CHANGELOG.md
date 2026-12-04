@@ -24,6 +24,21 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   page files when it updates, empties the window's saved copies of pages after each update, and reloads by itself if
   it ever finds an older page.
 
+## [0.51.1] – 2026-12-04 · More chat memory for Qwen4, and updates that reopen once
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- After a chat model loads, Burrow measures how much graphics card memory it really uses and uses that real number
+  from then on, instead of its careful guess. Models that used to be shrunk "to be safe" now get their full chat memory.
+- "Experts" models like Qwen4 can start with up to 64K of chat memory, and 128K is now in the memory menu.
+- Burrow's measurement of how much chat memory fits now counts the 8-bit memory it uses when space is tight.
+
+### Bug fixes
+- **Update now** no longer ends with "Burrow is already open". The updater now waits for every Burrow program to close
+  (and ends any that hang), the installer no longer starts Burrow by itself, and Burrow is opened exactly once. If an
+  old copy is still closing when Burrow opens, it now waits quietly for a few seconds instead of asking.
+
 ## [0.51.0] – 2026-12-04 · Trained looks on the right models
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
@@ -47,6 +62,7 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Bug fixes
 - A LoRA from another model type (for example a Flux LoRA on an SDXL model) is left out with a note, instead of
   going into the picture and doing nothing or failing.
+
 
 ## [0.50.0] – 2026-12-04 · Better at what it already does
 
@@ -94,6 +110,7 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 
 ### Bug fixes
 - None in this version.
+
 
 ## [0.49.0] – 2026-12-04 · Feels like Claude
 

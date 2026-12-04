@@ -2156,7 +2156,7 @@ def scan_local_models() -> int:
 
 def _model_out(m: dict[str, Any], ctx: int) -> dict[str, Any]:
     info = llm.model_info(m)
-    weights = llm.card_bytes(m)  # v0.48.0: tables that stay on the disk (Qwen4) don't count
+    weights = llm.fit_bytes(m)  # v0.48.0: tables that stay on the disk (Qwen4) don't count; v0.51.1: measured size
     need = fit.estimate_mb(weights, ctx, info.get("kv_bytes_per_token") or None)
     budget = fit.total_budget_mb(gpu.status())
     level = fit.classify(need, budget)
