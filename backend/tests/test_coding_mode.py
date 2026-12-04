@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from conftest import write_gguf
 
 HERE = Path(__file__).parent
-GLOWCAP = (HERE / "data" / "glowcap_reply.md").read_text()
+GLOWCAP = (HERE / "fixtures" / "glowcap_reply.md").read_text()
 
 
 def sse(resp):
