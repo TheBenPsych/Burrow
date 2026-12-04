@@ -96,7 +96,8 @@ Being built in the "Find more feature ideas" thread.
 - **No:** scheduled tasks, quick-ask hotkey.
 - Shipped: deep research, charts in chat and past-chat lookup in v0.42.0 (Research and the asked-for past-chat
   lookup already existed from v0.23.0 / v0.28.0, so these were upgrades). Texture maker, crash log fixer, sprite
-  sheets (new Game art page), ask your folder, listen to anything, share packs and GPU watcher in v0.45.0.
+  sheets (new Game art page), ask your folder, listen to anything, share packs, GPU watcher, long coding job plans
+  and browser use (new Browser page) in v0.45.0. All 12 picks are built.
 
 ## Code that works (2026-12-04) — Yes to all 4
 Coding mode, official Minecraft starters, self-check before code is shown, Build and check. Shipped v0.41.0.

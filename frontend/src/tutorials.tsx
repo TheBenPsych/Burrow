@@ -92,6 +92,14 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "browser", icon: "globe", title: "Browser use", about: "The AI clicks through web pages for you in a safe, locked browser.", page: "browser", steps: [
+      { icon: "globe", title: "Give it a job", text: "Open More → Browser. Type what you want done on the web (\"find the newest Fabric version for 1.21 and what changed\") and press Start." },
+      { icon: "window", title: "Watch it work", text: "Each step shows up as it happens: what it opened, clicked or typed, with a picture of the page. Press see the page on any step for a big picture. Stop any time." },
+      { icon: "lock", title: "It's locked", text: "Every job gets a brand-new browser with none of your logins or passwords. It only opens public websites, can't download anything, and never types passwords or card numbers." },
+      { icon: "hand", title: "You decide the big clicks", text: "Before it buys, pays, signs in, sends, posts or deletes anything it asks you. Press Allow or Skip. When it's done, read its answer with the pages it used, or press Talk about it in a chat." },
+    ],
+  },
+  {
     id: "training", icon: "sparkles", title: "LoRA training", about: "Teach Burrow one character's face for good.", page: "training", steps: [
       { icon: "lock", title: "Lock their look first", text: "Open the character in Characters, make 4 pictures and lock the one that looks right. Training copies that look." },
       { icon: "camera", title: "Practice pictures", text: "Open LoRA training, pick the character and press \"Make 24 practice pictures\". Burrow draws them in different poses and places." },

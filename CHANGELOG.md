@@ -3,11 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.45.0] – 2026-12-04 · Game art, ask your folder, listen to anything, share packs and a graphics card watcher
+## [0.45.0] – 2026-12-04 · Browser use, game art, ask your folder, listen to anything, share packs and more
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
 
 ### Additions
+- **Browser use** (More → Browser): give the AI a job on the web and it clicks through the pages for you, step by
+  step, while you watch with a picture of each page. It uses a fresh, locked browser every time: none of your logins
+  or passwords, only public websites, no downloads, and it never types passwords or card numbers. Before it buys,
+  pays, signs in, sends, posts or deletes anything, it asks you first. It answers with the pages it used.
 - **Game art** (More → Game art), a new page with three tools:
   - **Minecraft textures**: say what an item or block is and Burrow draws 4 tries with your picture model, then
     turns each into real 16×16 (or 32×32) pixel art with a see-through background for items. Pick one and press
@@ -32,6 +36,10 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 
 ### Changes
 - Characters → **Import** now takes share packs as well as character cards.
+- **Long coding jobs**: the coding helper keeps its plan as a checklist you can see (with the step it's on and a
+  progress bar), is reminded of the plan as it works, checks that every step is done before it says it's finished,
+  and keeps going on big jobs for as long as the plan keeps moving forward. Turn it off under Code → Settings →
+  Long jobs.
 
 ### Bug fixes
 - The text boxes on the Music & sounds page now look like the rest of Burrow.

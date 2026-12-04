@@ -99,6 +99,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🎧 **Listen to anything**: turn a PDF, Word file, web page or any text into an MP3 (More → Music & sounds).
 - 📦 **Character share packs**: one file with a character's look, trained look, outfits and voice, to share or keep.
 - 🌡️ **Graphics card watcher**: live heat, power and memory graphs, and a warning when the card runs hot.
+- 🌐 **Browser use**: More → **Browser** gives the AI a job on the web; it clicks through pages for you in a fresh,
+  locked browser (no logins, no downloads) and asks before anything that buys, signs in, sends or deletes.
 - 🔍 **Automatic look check**: after a picture of one person with a saved look, Burrow checks their hair and eye
   colours; the drawing that matches best comes first, and if none match it draws once more by itself.
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.

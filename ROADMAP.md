@@ -154,8 +154,8 @@ Ben picked these on 2026-12-04 (he said no to scheduled tasks and to a quick-ask
 | 1 | Deep research (Research mode existed since v0.23.0; now deeper, faster, saved as Word or PDF) | Done (v0.42.0) |
 | 3 | Data in chat: analysis with code (since v0.28.0) plus real charts in replies | Done (v0.42.0) |
 | 4 | The AI looks up past chats by itself (asked-for lookup since v0.28.0) | Done (v0.42.0) |
-| 5 | Plan and checklist for long coding jobs | Planned |
-| 6 | Browser use (a safe, locked browser) | Planned |
+| 5 | Plan and checklist for long coding jobs (update_plan existed since v0.10.0; now with the current step, reminders and long jobs) | Done (v0.45.0) |
+| 6 | Browser use (a safe, locked browser) | Done (v0.45.0) |
 | 7 | Minecraft texture maker (16×16 pixel art into the mod) | Done (v0.45.0) |
 | 8 | Crash log fixer | Done (v0.45.0) |
 | 9 | Game sprite sheets | Done (v0.45.0) |
@@ -186,6 +186,17 @@ attachments.extract_text), `clean_for_listening`. `sharepack.py`: .burrowchar ZI
 portrait.png, loras/*.safetensors stored, voice/<sample>.wav); import copies LoRAs (same name and size = reuse),
 rescans, maps ids, picks the base model by file name. `gpu.py`: power, fan and clock fields (falls back to the base
 query on old drivers), `history` deque, `HOT_C` 83, `/api/gpu/watch`; the app toasts at most every 10 minutes when hot.
+`browse.py` (browser use): Playwright, `chromium --only-shell` baked into the Docker image (PLAYWRIGHT_BROWSERS_PATH
+/opt/pw-browsers), Microsoft Edge (`channel=msedge`) in the desktop app. One fresh context per job (no storage,
+no downloads, service workers blocked, `--disable-gpu`), every request routed through `websearch._public` (no
+localhost / LAN / file:). The AI sees `_snapshot_text` (numbered elements from SNAPSHOT_JS `data-bid`, plus 5000-char
+parts of the words); tools open/search/click/type/choose/scroll/read/back/ask_ben/finish. `_secret_box` refuses
+typing into password/card boxes; `_risky_click` (buy, pay, sign in, send, delete...) and Enter in a non-search form
+wait for Allow (`allow_all` per job). Uses the loaded chat model (no swap), else `jobswitch.builder()` at 16K.
+Jobs in DATA_DIR/browse/<id> (task.json + page JPEGs), last 30 kept; browser closes after 15 idle minutes.
+Long coding jobs (coder.py): plan steps may be `doing`; `plan_nudge` every 10 calls without a plan update; finish
+with open steps is pushed back once (`plan_gate`); MAX_STEPS rounds continue up to LONG_ROUNDS=4 while the plan
+moved (setting `code_long_jobs`).
 
 ## Code that works (v0.41.0)
 
