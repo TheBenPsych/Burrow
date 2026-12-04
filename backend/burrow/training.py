@@ -512,7 +512,7 @@ class Trainer:
             except Exception:  # noqa: BLE001 - no tags: the caption is the trigger word and look
                 pass
         else:
-            tagger.fetch_in_background()
+            tagger.fetch_auto()  # tests turn the download off
         if tagger.NUDE_RE.search(shows) and minor_coded(c.get("look") or ""):
             raise HTTPException(400, f"{c['name']}'s appearance tags read as underage, so Burrow won't train on "
                                      "uncensored pictures of them.")
