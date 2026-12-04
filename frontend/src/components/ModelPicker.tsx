@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB } from "../api";
 import { sortModels } from "../pages/Models";
 
-const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536];
+const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536, 131072];
 
 export function ModelPicker({ sys, refresh, onGoModels }: {
   sys: SystemInfo | null; refresh: () => void; onGoModels: () => void;
