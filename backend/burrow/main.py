@@ -26,6 +26,8 @@ from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, folder, gameart, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal
+from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -45,6 +47,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     secure = asyncio.create_task(tls.on_start())  # the https address for phones (only while phone access is on)
     night = asyncio.create_task(autoupdate.night_watch())  # does nothing unless automatic installs are on
     ready = asyncio.create_task(startup.auto_load())  # v0.31.0: the chat model loads by itself, so it's ready on open
+    checked = asyncio.create_task(safeupdate.on_start())  # v0.43.0: a new version tests itself (and can go back)
+    healthy = asyncio.create_task(healthcheck.watch())  # v0.43.0: health check on open + auto tidy while open
+    piloted = asyncio.create_task(autopilot.watch())  # v0.44.0: models on autopilot (only while you're away)
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if db.get_setting("look_check", True) and pictures.image_models():
@@ -63,6 +68,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     reapply.cancel()
     ready.cancel()
+    checked.cancel()
+    healthy.cancel()
+    piloted.cancel()
     secure.cancel()
     await tls.front.stop()
     night.cancel()
@@ -135,6 +143,12 @@ app.include_router(gameart.router)
 app.include_router(browse.router)
 app.include_router(sharepack.router)
 app.include_router(folder.router)
+app.include_router(autolog.router)
+app.include_router(healthcheck.router)
+app.include_router(fixit.router)
+app.include_router(doctor.router)
+app.include_router(safeupdate.router)
+app.include_router(autopilot.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -250,6 +264,8 @@ class SettingsIn(BaseModel):
     auto_swap: bool | None = None
     auto_compact: bool | None = None
     auto_continue: bool | None = None
+    self_heal: bool | None = None
+    auto_tidy: bool | None = None
     auto_load_on_start: bool | None = None
     keep_warm: bool | None = None
     artifacts: bool | None = None
@@ -339,6 +355,8 @@ def _settings() -> dict[str, Any]:
         "sampling_now": _sampling_now(),
         "no_repeat": db.get_setting("no_repeat", "stories"),
         "fast_replies": bool(db.get_setting("fast_replies", True)),
+        "self_heal": bool(db.get_setting("self_heal", True)),
+        "auto_tidy": bool(db.get_setting("auto_tidy", True)),
         "online_checks": online_checks(),
         "auto_update": autoupdate.status(),
     }
@@ -384,6 +402,10 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("auto_compact", s.auto_compact)
     if s.auto_continue is not None:
         db.set_setting("auto_continue", s.auto_continue)
+    if s.self_heal is not None:
+        db.set_setting("self_heal", s.self_heal)
+    if s.auto_tidy is not None:
+        db.set_setting("auto_tidy", s.auto_tidy)
     if s.auto_load_on_start is not None:
         db.set_setting("auto_load_on_start", s.auto_load_on_start)
     if s.keep_warm is not None:
@@ -1745,38 +1767,87 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             extra = system[fixed_len:].strip()
             system = system[:fixed_len]
             late_text = "\n\n".join([*late, extra] if extra else late).strip()
-            messages = build_prompt(conv, ctxm.label_turns(conv, recent), ctx,
-                                    ctxm.reply_reserve(max_tokens, ctx) + _approx_tokens(late_text), system, see=see)
-            if cont_msg:
-                messages.append({"role": "user", "content": CONTINUE_PROMPT})
-            elif body.nudge and speaker:
-                messages.append({"role": "user", "content": f"[Carry on the scene. {speaker['name']} speaks next.]"})
-            if late_text:
-                messages = with_late_notes(messages, late_text)
+            def make_messages(room: int) -> list[dict[str, Any]]:
+                msgs = build_prompt(conv, ctxm.label_turns(conv, recent), room,
+                                    ctxm.reply_reserve(max_tokens, room) + _approx_tokens(late_text), system, see=see)
+                if cont_msg:
+                    msgs.append({"role": "user", "content": CONTINUE_PROMPT})
+                elif body.nudge and speaker:
+                    msgs.append({"role": "user", "content": f"[Carry on the scene. {speaker['name']} speaks next.]"})
+                return with_late_notes(msgs, late_text) if late_text else msgs
+
+            messages = make_messages(ctx)
             # "Think first" shares the reply length with the reply itself. A model that keeps planning could use all
             # of it and write nothing, so thinking gets a budget: past it, Burrow stops the planning and asks for the
             # reply itself, handing the notes so far back to the model.
             think_room = _think_budget(max_tokens) * 3  # in characters (about 3 per token)
             thought = 0
             ran_long = False
-            agen = llm.manager.chat_stream(messages, gen)
-            try:
-                async for ev in agen:
-                    if ev["type"] == "content":
-                        content.append(ev["text"])
-                    elif ev["type"] == "reasoning":
-                        reasoning.append(ev["text"])
-                        thought += len(ev["text"])
-                        if not content and thought > think_room:
-                            ran_long = True
-                            yield _sse(ev)
-                            break
-                    elif ev["type"] == "finish":
-                        finish["reason"] = ev["reason"]
-                        continue
-                    yield _sse(ev)
-            finally:
-                await agen.aclose()
+            # v0.43.0: Burrow fixes itself. A chat engine that stops mid-reply is restarted with safer settings and
+            # carries on; a reply that starts repeating itself is cut and the rest written again with anti-repeat on.
+            heal = selfheal.setting_on()
+            catch_loops = heal and not code_mode and not cont_msg
+            healed, looped, checked = False, 0, 0
+            stream_msgs, stream_gen = messages, gen
+            while True:
+                cut: int | None = None
+                agen = llm.manager.chat_stream(stream_msgs, stream_gen)
+                try:
+                    async for ev in agen:
+                        if ev["type"] == "content":
+                            content.append(ev["text"])
+                            if catch_loops and looped < 2:
+                                size = sum(len(c) for c in content)
+                                if size - checked >= 300:
+                                    checked = size
+                                    cut = selfheal.loop_cut("".join(content))
+                                    if cut is not None:
+                                        break
+                        elif ev["type"] == "reasoning":
+                            reasoning.append(ev["text"])
+                            thought += len(ev["text"])
+                            if not content and thought > think_room:
+                                ran_long = True
+                                yield _sse(ev)
+                                break
+                        elif ev["type"] == "finish":
+                            finish["reason"] = ev["reason"]
+                            continue
+                        elif ev["type"] == "timings":  # v0.44.0: how fast this model really writes on this PC
+                            autopilot.note_speed(status.get("model_id"), ev["timings"])
+                        yield _sse(ev)
+                except llm.LoadError as e:
+                    if e.code != "engine_crashed" or healed or not heal or not status.get("model_id"):
+                        raise
+                    healed = True
+                    yield step("heal", "The chat engine stopped. Burrow is starting it again with safer settings")
+                    status.update(await selfheal.recover_chat(status["model_id"], ctx, "mid-reply"))
+                    ctx = status.get("ctx") or selfheal.MIN_CTX
+                    messages = make_messages(ctx)
+                    so_far = "".join(content)
+                    stream_msgs = [*messages, {"role": "assistant", "content": so_far},
+                                   {"role": "user", "content": CONTINUE_PROMPT}] if so_far.strip() else messages
+                    stream_gen = {**gen, "think": False} if so_far.strip() else gen
+                    finish["reason"] = ""
+                    yield step("heal", f"Chat engine restarted with {ctx // 1024}K memory, carrying on", "done")
+                    continue
+                finally:
+                    await agen.aclose()
+                if cut is None:
+                    break
+                looped += 1
+                kept = "".join(content)[:cut].rstrip()
+                content.clear()
+                content.append(kept)
+                yield _sse({"type": "replace", "text": kept})
+                yield step(f"loop{looped}", "The reply started repeating itself, so Burrow cut the repeat and is "
+                           "writing the rest again", "done")
+                autolog.record("heal", "A reply started repeating itself; Burrow cut the repeat and wrote the rest again.")
+                checked = len(kept)
+                finish["reason"] = ""
+                stream_msgs = [*messages, {"role": "assistant", "content": kept},
+                               {"role": "user", "content": CONTINUE_PROMPT}]
+                stream_gen = selfheal.loop_params(gen)
             if reasoning and not "".join(content).strip() and (ran_long or finish["reason"] == "length"):
                 yield step("thinklong", "The thinking ran long, so Burrow moved on to writing the reply")
                 finish["reason"] = ""
@@ -1860,6 +1931,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if keeper.enabled(conv) and not code_mode:  # v0.34: the story keeper catches up quietly every few replies
                 config.background(keeper.after_reply(cid, llm.manager.chat_stream))
             config.background(_early_compact(cid))  # v0.39.1: fold older messages early with the helper model
+            try:  # v0.44.0: learns your habits (the picture model is readied in spare RAM after "picture" chats)
+                autopilot.after_reply(conv)
+            except Exception:  # noqa: BLE001
+                pass
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
                 config.background(_better_title(cid, *auto_title))
@@ -2887,6 +2962,7 @@ async def update_apply(force: bool = False) -> dict[str, Any]:
             return await selfupdate.apply()
         except RuntimeError as e:
             raise HTTPException(409, str(e)) from e
+    safeupdate.safety_copy("update")  # v0.43.0
     try:
         return await updater.apply()
     except RuntimeError as e:

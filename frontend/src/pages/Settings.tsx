@@ -1,5 +1,7 @@
 import { ImportHistoryCard } from "../components/ImportHistory";
 import { DesktopCard } from "../components/DesktopCard";
+import { AutoTimeline, SafeUpdatesCard, SelfCareCard } from "../components/AutoCards";
+import { AutopilotCard } from "../components/Autopilot";
 
 import { AppWindowCard } from "../components/AppWindow";
 
@@ -389,6 +391,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               picture and press "Add words" to type what each person says. Burrow writes it in a clean comic font.</p>
           </div>
           </Item>
+          <Item k="memory"><AutopilotCard /></Item>
           <Item k="memory">
           <div className="card">
             <h2>Graphics card sharing</h2>
@@ -501,6 +504,9 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             </div>
           </div>
           </Item>
+          <Item k="updates"><SelfCareCard /></Item>
+          <Item k="updates"><SafeUpdatesCard /></Item>
+          <Item k="updates"><AutoTimeline /></Item>
           <Item k="updates"><ProblemCard /></Item>
           <Item k="updates">
           <div className="card">

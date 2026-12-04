@@ -371,14 +371,38 @@ def test_unload_while_loading_is_not_an_error(client):
 
 def test_engine_crash_mid_reply_is_explained(client):
     import json as _json
+    client.put("/api/settings", json={"self_heal": False})  # with fixing itself off, the crash is explained
+    try:
+        model = next(m for m in client.get("/api/models").json() if m["repo"] == "someone/Test-GGUF")
+        assert client.post(f"/api/models/{model['id']}/load", json={"ctx": 2048}).json()["state"] == "ready"
+        conv = client.post("/api/conversations", json={}).json()
+        r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "please crash now"})
+        events = [_json.loads(line[5:]) for line in r.text.splitlines() if line.startswith("data:")]
+        err = events[-1]
+        assert err["type"] == "error" and "ran out of memory" in err["detail"], err
+        assert client.get("/api/system").json()["llm"]["state"] == "error"
+    finally:
+        client.put("/api/settings", json={"self_heal": True})
+        client.post("/api/models/unload")
+
+
+def test_engine_crash_mid_reply_fixes_itself(client):
+    """v0.42.0: the chat engine is restarted with safer settings and the reply carries on where it stopped."""
+    import json as _json
     model = next(m for m in client.get("/api/models").json() if m["repo"] == "someone/Test-GGUF")
-    assert client.post(f"/api/models/{model['id']}/load", json={"ctx": 2048}).json()["state"] == "ready"
+    assert client.post(f"/api/models/{model['id']}/load", json={"ctx": 8192}).json()["state"] == "ready"
     conv = client.post("/api/conversations", json={}).json()
     r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "please crash now"})
     events = [_json.loads(line[5:]) for line in r.text.splitlines() if line.startswith("data:")]
-    err = events[-1]
-    assert err["type"] == "error" and "ran out of memory" in err["detail"], err
-    assert client.get("/api/system").json()["llm"]["state"] == "error"
+    assert events[-1]["type"] == "done", events[-1]
+    steps = [e for e in events if e["type"] == "step" and e["id"] == "heal"]
+    assert steps and steps[-1]["state"] == "done" and "4K" in steps[-1]["text"]
+    reply = events[-1]["message"]["content"]
+    assert reply.startswith("You said:") and reply.strip().endswith("how the story ends.")
+    st = client.get("/api/system").json()["llm"]
+    assert st["state"] == "ready" and st["ctx"] == 4096
+    log = client.get("/api/auto/log").json()["items"]
+    assert any("restarted" in a["text"] for a in log)
     client.post("/api/models/unload")
 
 

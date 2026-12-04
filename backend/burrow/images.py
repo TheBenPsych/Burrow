@@ -16,7 +16,8 @@ from pathlib import Path
 from collections.abc import Callable
 from typing import Any
 
-from . import comfy, config, db, faces, families, hold, known, lettering, pose
+from . import autolog, comfy, config, db, faces, families, hold, known, lettering, pose
+from . import selfheal
 from .vram import RoomError, swapper
 
 KEEP_FINISHED = 40  # finished jobs remembered for the "recent" list
@@ -290,6 +291,11 @@ class ImageJobs:
         if p.get("mask_image") and not (config.COMFY_WORK_DIR / "input" / p["mask_image"]).exists():
             raise ImageError("The painted area is missing. Paint it again.", "missing_mask")
         jid = uuid.uuid4().hex[:16]
+        try:  # v0.44.0: learns which chats are usually followed by pictures
+            from . import autopilot
+            autopilot.after_picture_started()
+        except Exception:  # noqa: BLE001
+            pass
         job = {
             "id": jid, "state": "queued", "status": "Waiting…", "params": p, "model_name": plan["model"]["name"],
             "need_mb": plan["need_mb"], "step": 0, "steps": 0, "images": [], "error": "", "code": "",
@@ -332,7 +338,20 @@ class ImageJobs:
             if not job or job["state"] == "cancelled":
                 continue
             try:
-                await self._run(job)
+                try:
+                    await self._run(job)
+                except (ImageError, comfy.ComfyError, RuntimeError) as e:
+                    # v0.43.0: out of graphics memory, or the engine stopped: restart it and try once more (smaller)
+                    again = None if isinstance(e, RoomError) or jid in self._cancel else \
+                        selfheal.picture_retry(job["params"], str(e))
+                    if not again:
+                        raise
+                    job["params"], why = again
+                    job.update(state="running", status="Fixing a problem and trying again…", error="", code="")
+                    await comfy.manager.stop()
+                    await self._run(job)
+                    job["healed"] = why
+                    autolog.record("heal", f"A picture {why}.")
             except RoomError as e:
                 job.update(state="error", status="Not enough VRAM", error=str(e), code=e.code, details=e.details)
             except (ImageError, comfy.ComfyError, ValueError) as e:
