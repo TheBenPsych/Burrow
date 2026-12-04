@@ -1,4 +1,4 @@
-"""v0.40.0: coding mode, starter templates, the self-check and the build-and-fix rules."""
+"""v0.41.0: coding mode, starter templates, the self-check and the build-and-fix rules."""
 import asyncio
 import json
 from pathlib import Path

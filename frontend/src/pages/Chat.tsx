@@ -61,7 +61,7 @@ const PROMPTS_ROW = (onClick: () => void) => ({ key: "prompts", icon: <IconBook 
 const RESEARCH_ROW = (on: boolean, onClick: () => void) => ({ key: "research", icon: <IconSearch />, label: "Research", on, onClick,
   hint: on ? "On: each message gets a full report with sources (a few minutes)" : "Many searches and pages, then a report with sources" });
 
-/** v0.40.0: a reply with real code in it (a fenced block of a few lines) gets a "Build and check" button. */
+/** v0.41.0: a reply with real code in it (a fenced block of a few lines) gets a "Build and check" button. */
 function hasCode(text: string): boolean {
   let lines = 0;
   for (const m of (text || "").matchAll(/```[^\n]*\n([\s\S]*?)```/g)) lines += m[1].split("\n").length - 1;
@@ -422,7 +422,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       if (ev.type === "speaker") setLive((l) => l && { ...l, speaker: { name: ev.name, avatar: ev.avatar } });
       else if (ev.type === "user") setConv((x) => x && { ...x, messages: [...(x.messages || []), ev.message] });
       else if (ev.type === "content") setLive((l) => l && { ...l, content: l.content + ev.text, thinkEnd: l.thinkStart && !l.thinkEnd ? Date.now() : l.thinkEnd });
-      else if (ev.type === "replace") setLive((l) => l && { ...l, content: ev.text }); // v0.40.0: the self-checked code
+      else if (ev.type === "replace") setLive((l) => l && { ...l, content: ev.text }); // v0.41.0: the self-checked code
       else if (ev.type === "reasoning") setLive((l) => l && { ...l, reasoning: l.reasoning + ev.text, thinkStart: l.thinkStart ?? Date.now() });
       else if (ev.type === "step") setLive((l) => l && { ...l, steps: [...l.steps.filter((x) => x.id !== ev.id), { id: ev.id, text: ev.text, state: ev.state }],
         // Burrow cut the thinking short: stop the "Thinking… Ns" timer there.

@@ -1,4 +1,4 @@
-"""Coding mode (v0.40.0): code that works, not code that only looks right.
+"""Coding mode (v0.41.0): code that works, not code that only looks right.
 
 A local model writing a Minecraft mod from memory mixes up versions, misspells its own names and puts files in the
 wrong folders. Four things help, and all four live here:

@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.40.0] – 2026-12-04 · Code that works: coding mode, self-check and build and check
+## [0.41.0] – 2026-12-04 · Code that works: coding mode, self-check and build and check
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
 

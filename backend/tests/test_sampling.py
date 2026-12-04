@@ -133,7 +133,7 @@ def test_mtp_model_loads_with_look_ahead_and_story_settings(client, monkeypatch,
     assert "dry_multiplier" not in body and body["temperature"] == 0.6  # a hard question thinks: Qwen's thinking settings
     client.post(f"/api/conversations/{plain['id']}/chat", json={"content": "Why does my Python code crash?"})
     body = [json.loads(x) for x in bodies.read_text().splitlines()][-1]
-    assert body["temperature"] == 0.3 and "chat_template_kwargs" not in body  # v0.40.0 coding mode: thinks, calm
+    assert body["temperature"] == 0.3 and "chat_template_kwargs" not in body  # v0.41.0 coding mode: thinks, calm
 
     s = client.get("/api/settings").json()
     assert s["sampling_mode"] == "model" and s["sampling_now"]["label"].startswith("Qwen")

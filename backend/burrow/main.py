@@ -1281,7 +1281,7 @@ async def _better_title(cid: str, stand_in: str, first: str) -> None:
 
 
 async def _role_switch(conv: dict[str, Any], status: dict[str, Any], code: bool = False) -> AsyncIterator[str]:
-    """v0.27.0 roles: with "switch by itself" on, stories use the Writer and other chats use Smart (v0.40.0: and a
+    """v0.27.0 roles: with "switch by itself" on, stories use the Writer and other chats use Smart (v0.41.0: and a
     coding question in a story uses Smart too)."""
     story = _is_story(conv) and not code
     want = helper.wanted_model(story)
@@ -1312,7 +1312,7 @@ async def _role_switch(conv: dict[str, Any], status: dict[str, Any], code: bool 
 
 
 async def _self_check(content: list[str], notes: str, about: str, gen: dict[str, Any]) -> AsyncIterator[str]:
-    """v0.40.0: before a coding reply is final, a quick checker and then the model re-read the code and fix mismatched
+    """v0.41.0: before a coding reply is final, a quick checker and then the model re-read the code and fix mismatched
     names, wrong folders, old APIs and things never registered. The fixed answer replaces the draft on screen."""
     def step(text: str, state: str = "active") -> str:
         return _sse({"type": "step", "id": "check", "text": text, "state": state})
@@ -1443,7 +1443,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     said = user_msg["content"] if user_msg else next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
     gen = _gen(conv, "" if cont_msg else said)
     last_reply = next((m["content"] for m in reversed(history) if m["role"] == "assistant"), "")
-    # v0.40.0 coding mode: a coding question gets calm settings, the coding model and a self-check, and never goes
+    # v0.41.0 coding mode: a coding question gets calm settings, the coding model and a self-check, and never goes
     # through a story character
     code_mode = bool(said) and not cont_msg and not body.nudge and coding.wants_in(conv, said, last_reply)
     if code_mode:
@@ -1544,7 +1544,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             done, recent, _ = ctxm.split_history(conv, history)
             late: list[str] = []  # v0.37.1: what changes per message goes next to the newest message, not up here
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
-            if code_mode and _is_story(conv):  # v0.40.0: the story character steps aside for a coding question
+            if code_mode and _is_story(conv):  # v0.41.0: the story character steps aside for a coding question
                 system = coding.system_for_story(f"Today's date is {websearch.today()}.")
                 late = []
                 recent = recent[-coding.STORY_KEEP:]
@@ -1616,7 +1616,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 if docmake.wants_file(ask_text):  # v0.28.0: Word, Excel, PowerPoint and PDF files
                     system = (system + "\n\n" if system else "") + docmake.RULES
             code_notes = ""
-            if code_mode:  # v0.40.0: the official starter for Minecraft mods, fresh (cached for a day)
+            if code_mode:  # v0.41.0: the official starter for Minecraft mods, fresh (cached for a day)
                 about = " ".join([ask_text, *(m["content"] for m in recent[-6:] if m["role"] == "user")])
                 if coding.minecraft(about):
                     yield step("starter", "Reading the official starter for this kind of mod")

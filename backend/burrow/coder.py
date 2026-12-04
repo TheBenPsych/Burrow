@@ -489,7 +489,7 @@ def _loader(root: Path) -> str:
 
 
 def _api_note(root: Path) -> str:
-    """v0.40.0: for a Minecraft mod, the current registration code from the official docs (fetched at most once a
+    """v0.41.0: for a Minecraft mod, the current registration code from the official docs (fetched at most once a
     day, see coding.starter), so the model copies today's API instead of one from its memory."""
     loader = _loader(root)
     s = coding.cached(loader) if loader else None
@@ -758,7 +758,7 @@ async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) 
                 t["allow_edits"] = True
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(new)
-        t["dirty"] = True  # v0.40.0: changed since the last passing build
+        t["dirty"] = True  # v0.41.0: changed since the last passing build
         save_task(t)
         return f"Saved {rel}.", "ok"
 
@@ -829,7 +829,7 @@ async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) 
 
     if name == "finish":
         if t.get("dirty") and t.get("mode") != "talk" and _has_build(root) and int(t.get("gate", 0)) < 2:
-            t["gate"] = int(t.get("gate", 0)) + 1  # v0.40.0: build before finishing (asked twice at most)
+            t["gate"] = int(t.get("gate", 0)) + 1  # v0.41.0: build before finishing (asked twice at most)
             event(t, "look", text="It wanted to finish before building, so Burrow asked it to run the build first")
             return coding.BUILD_FIRST, "ok"
         event(t, "done", text=str(args.get("summary") or "Done.").strip()[:3000])
@@ -873,7 +873,7 @@ async def _run_command(t: dict[str, Any], e: dict[str, Any], command: str, inter
     ok = res["exit"] == 0 and not res["timed_out"]
     if coding.is_build(command):
         if ok:
-            t["dirty"], t["gate"] = False, 0  # v0.40.0: the build passed, so finishing is allowed
+            t["dirty"], t["gate"] = False, 0  # v0.41.0: the build passed, so finishing is allowed
             e["built"] = True
         else:
             digest = coding.error_digest(text)
@@ -911,7 +911,7 @@ async def work(t: dict[str, Any]) -> None:
         await ensure_model(t)
         t["model"] = llm.manager.status().get("model_name") or ""
         if _loader(root) and t.get("mode") != "talk":
-            try:  # v0.40.0: today's API for this kind of mod (cached for a day; skipped when offline)
+            try:  # v0.41.0: today's API for this kind of mod (cached for a day; skipped when offline)
                 await asyncio.wait_for(coding.starter(_loader(root)), 30)
             except Exception:  # noqa: BLE001
                 pass
@@ -983,7 +983,7 @@ async def work(t: dict[str, Any]) -> None:
             fails = fails + 1 if outcome == "fail" and c["name"] in ("run", "edit_file", "write_file") else \
                 (0 if outcome == "ok" and c["name"] == "run" else fails)
             if outcome == "fail" and c["name"] == "run" and "MAIN ERRORS" in result:
-                # v0.40.0: a build that fails with DIFFERENT errors is progress (fix, build, next error...), not a loop
+                # v0.41.0: a build that fails with DIFFERENT errors is progress (fix, build, next error...), not a loop
                 sig = result.split("\n\nOutput:", 1)[0]
                 if sig != t.get("last_errors"):
                     fails = 1
@@ -1155,7 +1155,7 @@ class StartTalk(BaseModel):
 
 
 class FromChat(BaseModel):
-    build: bool = False  # v0.40.0: "Build and check": set up, write the files, build and fix until it compiles
+    build: bool = False  # v0.41.0: "Build and check": set up, write the files, build and fix until it compiles
     conversation_id: str = Field(..., max_length=64)
     message_id: str | None = Field(None, max_length=64)
 
@@ -1371,7 +1371,7 @@ BUILD_ASK = """Build this for real and make sure it compiles. It comes from my c
 
 
 async def _build_from_chat(conv: dict[str, Any], answer: str, lines: list[str]) -> dict[str, Any]:
-    """"Build and check" under a chat reply (v0.40.0): a new code project from the right starter, then the helper
+    """"Build and check" under a chat reply (v0.41.0): a new code project from the right starter, then the helper
     writes the reply's files, runs the real build and fixes the errors until it compiles."""
     if busy():
         raise HTTPException(409, "The coding helper is already working on a task. Stop it or wait for it to finish.")
@@ -1483,9 +1483,9 @@ class CodeSettings(BaseModel):
     code_fail_limit: int | None = Field(None, ge=1, le=20)
     code_think: bool | None = None
     code_web_default: bool | None = None
-    coding_mode: bool | None = None       # v0.40.0: coding mode in chats
-    code_self_check: bool | None = None   # v0.40.0: re-read code before it's shown
-    code_auto_build: bool | None = None   # v0.40.0: plain build commands run without asking
+    coding_mode: bool | None = None       # v0.41.0: coding mode in chats
+    code_self_check: bool | None = None   # v0.41.0: re-read code before it's shown
+    code_auto_build: bool | None = None   # v0.41.0: plain build commands run without asking
     code_instructions: str | None = Field(None, max_length=4000)
 
 

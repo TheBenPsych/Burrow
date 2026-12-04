@@ -73,7 +73,7 @@ class JobSwitch:
             return None if still else {"do": "back", **self.active["back"]}
         if not enabled() or not text:
             return None
-        code = coding.wants_in(conv, text, last_reply)  # v0.40.0: any coding question, any chat
+        code = coding.wants_in(conv, text, last_reply)  # v0.41.0: any coding question, any chat
         if not code:
             if not artifacts.setting_on(conv) or not artifacts.wants_builder(text):
                 return None
