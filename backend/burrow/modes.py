@@ -67,10 +67,18 @@ _NO_WEB_TASK = re.compile(
     r"continue|draw|paint|make (it|this) (shorter|longer|funnier|better))\b", re.I)
 
 
-def asked_for_web(text: str) -> bool:
-    """You asked for it outright: "check online", "look it up", "google", a link."""
+# In a story, "they search the ruins" or "look it up in the old book" is part of the story: only these count.
+_ASKED_FOR_WEB_STORY = re.compile(
+    r"\b(check (it |this |that )?online|(search|look (it |this |that |them )?up|find( out)?|check) (\w+ ){0,4}?"
+    r"(online|on the (web|internet))|search the (web|internet)|web search|google (it|this|that|for)|"
+    r"use the (web|internet))\b", re.I)
+
+
+def asked_for_web(text: str, story: bool = False) -> bool:
+    """You asked for it outright: "check online", "look it up", "google", a link. In stories only the clear asks
+    ("check online", "search the web", a link) count (v0.39.1)."""
     t = text or ""
-    return bool(_ASKED_FOR_WEB.search(t) or _URL.search(t))
+    return bool((_ASKED_FOR_WEB_STORY if story else _ASKED_FOR_WEB).search(t) or _URL.search(t))
 
 
 def might_need_web(text: str, story: bool) -> bool:
@@ -80,7 +88,7 @@ def might_need_web(text: str, story: bool) -> bool:
     t = (text or "").strip()
     if not t:
         return False
-    if asked_for_web(t):
+    if asked_for_web(t, story):
         return True
     if story:
         return False
@@ -94,8 +102,9 @@ def web_note(conv: dict[str, Any] | None, web: str) -> str:
     can search, and explains how to turn searching on when it can't."""
     if web != "off" or (mode_of(conv, "web") is not False and web_auto_allowed()):
         return ("WEB SEARCH: Burrow searches the web for you before you reply whenever it helps, and puts what it found "
-                "in a WEB RESULTS section of these instructions. Never say you can't browse or have no web access. If "
-                "the user asked you to look something up and there are no WEB RESULTS here, say the search didn't find "
+                "in a WEB RESULTS section of Burrow's notes for this reply. Never say you can't browse, can't check "
+                "online or have no web access. If the user asked you to look something up and there are no WEB RESULTS "
+                "in the notes, say the search didn't find "
                 "anything useful and ask them to try other words or switch Web to Always for this chat.")
     if not online_allowed():
         return ("WEB SEARCH: off, because going online is switched off in Settings → Privacy. If the user asks you to "
@@ -104,8 +113,26 @@ def web_note(conv: dict[str, Any] | None, web: str) -> str:
         return ("WEB SEARCH: switched off for this chat. If the user asks you to look something up, tell them to "
                 "switch the Web pill under the message box to Auto or Always.")
     return ("WEB SEARCH: only when the user asks for it (searching by itself is off in Settings → Privacy). If the "
-            "user asks you to look something up, Burrow searches and puts WEB RESULTS here; never say you can't "
-            "browse.")
+            "user asks you to look something up, Burrow searches and puts WEB RESULTS in its notes for that reply; "
+            "never say you can't browse or check online.")
+
+
+_REAL_TASK = re.compile(
+    r"\b(minecraft|fabric (1\.|mod|api|loader)|neoforge|forge mod|modding|gradle|java|python|javascript|typescript|"
+    r"html|css|svg|coding|source code|json|sql|regex|debug|documentation|loot table|item model|block ?states?|"
+    r"(folder|file) paths?)\b", re.I)
+
+
+def real_task(text: str) -> bool:
+    """v0.39.1: a real-world job (code, a mod, a lookup) asked in a story or character chat."""
+    t = text or ""
+    return bool(asked_for_web(t, story=True) or _REAL_TASK.search(t))
+
+
+REAL_TASK_NOTE = ("THIS MESSAGE IS A REAL-WORLD TASK, not part of the story: the user wants working, accurate "
+                  "results (code, files, facts). Step out of your story or character voice for this reply and answer "
+                  "it fully and directly like an expert assistant, with every file or step they asked for. Go back "
+                  "to the story only when they do.")
 
 
 def online_allowed() -> bool:
@@ -130,7 +157,7 @@ def web_now(conv: dict[str, Any] | None, text: str, story: bool) -> str:
     """"must" = you asked for a search outright, "on" = search (the model still decides the words), "maybe" = the
     model decides whether to search, "off" = don't."""
     m = mode_of(conv, "web")
-    if m is not False and online_allowed() and asked_for_web(text):
+    if m is not False and online_allowed() and asked_for_web(text, story):
         return "must"
     if m is True:
         return "on"

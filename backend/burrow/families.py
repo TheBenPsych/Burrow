@@ -72,8 +72,39 @@ def defaults_for(model: dict[str, Any]) -> dict[str, Any]:
         if any(n in base_model for n in names.split("|")):
             d.update(override)
     d.update((fam.get("variants") or {}).get(meta.get("variant") or "", {}))
+    # v0.39.1: a few-step model (Lightning, Hyper, DMD2, Turbo, LCM) gives burnt pictures at 28 steps and a guidance of
+    # 6, so it gets the few-step settings it was made for.
+    if meta.get("family") in ("sd15", "sdxl"):
+        words = " ".join(str(x) for x in (model.get("name"), *(model.get("files") or []), meta.get("version_name"),
+                                          meta.get("base_model")) if x).lower()
+        m = FAST_WORDS.search(words)
+        if m:
+            d.update(FAST_LCM if m.group(0) in ("lcm", "dmd", "dmd2") else FAST)
+    # The model maker's own settings (from the example pictures on its Civitai page) win over the general ones.
+    d.update(maker_ok(meta.get("maker_settings")))
     d["width"] = d["height"] = fam["base"]
     return d
+
+
+FAST_WORDS = re.compile(r"(?<![a-z])(?:lightning|hyper(?:sd)?|dmd2?|turbo|lcm|\d{1,2}[ _-]?steps?)(?![a-z])")
+FAST = {"steps": 8, "cfg": 1.5, "sampler": "euler", "scheduler": "sgm_uniform"}
+FAST_LCM = {"steps": 8, "cfg": 1.0, "sampler": "lcm", "scheduler": "exponential"}
+
+
+def maker_ok(ms: Any) -> dict[str, Any]:
+    """Only sensible, known values from a model page are used, so a strange example can't break pictures."""
+    if not isinstance(ms, dict):
+        return {}
+    out: dict[str, Any] = {}
+    if isinstance(ms.get("steps"), (int, float)) and 1 <= ms["steps"] <= 80:
+        out["steps"] = int(ms["steps"])
+    if isinstance(ms.get("cfg"), (int, float)) and 0.5 <= ms["cfg"] <= 15:
+        out["cfg"] = round(float(ms["cfg"]), 1)
+    if ms.get("sampler") in SAMPLERS:
+        out["sampler"] = ms["sampler"]
+        if ms.get("scheduler") in SCHEDULERS:
+            out["scheduler"] = ms["scheduler"]
+    return out
 
 
 def size_presets(family: str) -> list[dict[str, Any]]:

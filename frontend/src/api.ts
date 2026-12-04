@@ -55,7 +55,7 @@ export type Wardrobe = { outfits?: WardrobeItem[]; expressions?: WardrobeItem[] 
 export type TaggerStatus = { ready: boolean; downloading: boolean; done_mb: number; total_mb: number; error: string };
 export type PictureLook = { look: string; dropped: string[]; known_tag: string; name: string; image_id: string };
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
-export type Message = { id: string; role: "user" | "assistant" | "system"; content: string;
+export type Message = { id: string; role: "user" | "assistant" | "system"; content: string; conversation_id?: string;
   reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string; attachments?: string };
 export type Attachment = { id: string; kind: "image" | "file"; name: string; bytes: number; width?: number; height?: number;
   chars?: number; pages?: number; tokens?: number };
