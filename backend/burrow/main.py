@@ -901,15 +901,26 @@ def _gen(conv: dict[str, Any], text: str | None = None) -> dict[str, Any]:
     global_gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})}
     chat_gen = sampling.old_chat_custom(conv["settings"].get("generation") or {})
     gen = {**global_gen, **{k: v for k, v in chat_gen.items() if k in ("max_tokens",)}}
-    story = _is_story(conv)
+    # v0.39.1: code, a mod or a lookup asked in a story chat is answered like any assistant chat: no "warmed up"
+    # story temperature and no "stop repeating phrases" (it made names in code come out misspelled, because code
+    # has to repeat the same names), and careful settings for exact work.
+    technical = bool(text) and modes.real_task(text or "")
+    story = _is_story(conv) and not technical
     gen["think"] = _think(conv, text, story)
     model = db.get_model(llm.manager.model_id) if llm.manager.model_id else None
+    no_repeat = False if technical else _no_repeat(conv, story)
     picked = sampling.resolve(
         model_name=(model or {}).get("name", ""), info=llm.model_info(model) if model else {},
         think=gen["think"], story=story, mode=_sampling_mode(), global_gen=global_gen, chat_gen=chat_gen,
-        no_repeat=_no_repeat(conv, story))
+        no_repeat=no_repeat)
     gen.update(picked)
+    if technical and picked.get("source") != "chat" and float(gen.get("temperature") or 0.8) > TECH_TEMP:
+        gen["temperature"] = TECH_TEMP
+        gen["label"] = f"{gen.get('label', '')} (steadier for exact work)".strip()
     return gen
+
+
+TECH_TEMP = 0.6  # code and facts: the makers' own "precise" setting for most current models
 
 
 def _is_story(conv: dict[str, Any]) -> bool:
@@ -1566,6 +1577,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 web = "off"
             if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
+            if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
+                system = (system + "\n\n" if system else "") + music.chat_note()
             if _is_story(conv) and ask_text and not cont_msg and modes.real_task(ask_text):
                 # v0.39.1: "check online … build this mod" in a Storyteller chat gets a real answer, not a scene
                 system = (system + "\n\n" if system else "") + modes.REAL_TASK_NOTE
@@ -1735,6 +1748,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 pics = pictures.start_for_message(conv, msg or (db.get_message(cont_msg["id"]) if cont_msg else None))
                 if pics:
                     yield _sse({"type": "pictures", "items": pics})
+            try:  # v0.39.1: <sound> tags become real sound effects
+                if music.start_for_message(conv, msg or (db.get_message(cont_msg["id"]) if cont_msg else None)):
+                    yield _sse({"type": "sounds"})
+            except Exception:  # noqa: BLE001 - a sound that can't start never breaks the reply
+                pass
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
             if keeper.enabled(conv):  # v0.34: the story keeper catches up quietly every few replies
                 config.background(keeper.after_reply(cid, llm.manager.chat_stream))

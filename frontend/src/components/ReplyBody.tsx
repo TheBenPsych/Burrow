@@ -4,6 +4,8 @@ import { toast } from "./Toast";
 import { Artifact, TYPE_LABEL, parse } from "../artifacts";
 import { ChatPicture, PicPart, splitPictures } from "../pictures";
 import { PictureCard, RedoOpts } from "./ChatPicture";
+import { SoundCard } from "./SoundCard";
+import { splitSounds } from "../sounds";
 import { Markdown } from "./Markdown";
 import { GlyphName, GlyphSvg } from "./glyphs";
 
@@ -56,14 +58,16 @@ function FileCard({ name, content, writing }: { name: string; content: string; w
 
 /** An AI reply: ordinary text, plus cards for artifacts (they open in the side panel), pictures the model asked for
  * (drawn where the <picture> tag was) and pick-list buttons. */
-export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable, openId, pictures, picHandlers }: {
+export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable, openId, pictures, picHandlers, convId, messageId }: {
   text: string; streaming?: boolean;
   versionOf: (a: Artifact, occurrence: number) => { n: number; total: number };
   onOpen: (a: Artifact, occurrence: number) => void;
   onPick?: (option: string) => void; pickable: boolean; openId?: string | null;
-  pictures?: ChatPicture[]; picHandlers?: PictureHandlers;
+  pictures?: ChatPicture[]; picHandlers?: PictureHandlers; convId?: string; messageId?: string;
 }) {
-  const parts: (PicPart | FilePart)[] = splitPictures(text).flatMap((p): (PicPart | FilePart)[] => p.kind === "text" ? splitFiles(p.text) : [p]);
+  const parts = splitSounds<PicPart | FilePart>(
+    splitPictures(text).flatMap((p): (PicPart | FilePart)[] => p.kind === "text" ? splitFiles(p.text) : [p]),
+    (p) => (p.kind === "text" ? p.text : null), (t) => ({ kind: "text", text: t }));
   const seen = new Map<string, number>();
   const lastTextPart = [...parts].reverse().find((x) => x.kind === "text");
   const out: ReactNode[] = [];
@@ -75,6 +79,11 @@ export function ReplyBody({ text, streaming, versionOf, onOpen, onPick, pickable
         writing={streaming} onRedo={picHandlers?.onRedo} onCancel={picHandlers?.onCancel}
         onGoImages={picHandlers?.onGoImages} onChoose={picHandlers?.onChoose} onLetter={picHandlers?.onLetter} onTalk={picHandlers?.onTalk}
         onDrawTag={picHandlers?.onDrawTag && part.complete ? () => picHandlers.onDrawTag?.(part.index) : undefined} />);
+      return;
+    }
+    if (part.kind === "sound") {
+      out.push(<SoundCard key={`snd${pi}`} convId={convId} messageId={messageId} index={part.index} title={part.title}
+        prompt={part.prompt} writing={!!streaming} />);
       return;
     }
     if (part.kind === "file") {

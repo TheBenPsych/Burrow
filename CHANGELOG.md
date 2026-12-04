@@ -8,6 +8,9 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
 
 ### Additions
+- Ask for a sound effect in any chat (for example "and a short glowing hum for when it's placed") and Burrow makes
+  the real sound with its Sound effects engine, with a player and .mp3 / .ogg (Minecraft) downloads right in the
+  reply. Before, the AI wrote a script for you to run.
 - Long chats are summarized early, in the background, by your small helper model on the processor (when you have
   one picked in Settings → Chat → Model teamwork). The newest messages stay word for word, and the character, the
   project's notes and the story keeper's sheet are always kept. The chat engine then reads much less each message.
@@ -15,6 +18,8 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 ### Changes
 - A real-world request in a story, character or project chat (code, a mod, "check online …") now gets a full, direct
   answer instead of a story scene.
+- Code and mod requests in story chats use steadier settings, and the story buttons (Keep going, Plot twist…) stay
+  hidden after them.
 - The graphics card temperature now says **Core**: it's the chip's own temperature (the driver doesn't share the
   memory chips' temperature).
 - Picture models downloaded from Civitai now start with the settings their maker used for the example pictures
@@ -28,6 +33,8 @@ This update takes about 3 to 6 minutes for the Docker version. Everything you ma
 ### Bug fixes
 - "Check online" in a project or character chat could get the answer "I can't check online". The AI is now told
   where its web results are, and that it can search.
+- Code written in a story or character chat could come out with misspelled names. "Stop repeating phrases" was
+  pushing the AI away from names it had to repeat; it's now off for code and technical answers.
 - In stories, words like "they search the ruins" no longer start a web search. Only clear asks do ("check online",
   "search the web", a link).
 

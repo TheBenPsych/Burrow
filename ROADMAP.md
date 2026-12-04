@@ -78,6 +78,9 @@ majority sampler of the version's example pictures, saved in meta at download, c
 Chat sampling was already per model (`sampling.py`: GGUF file → makers' family settings → standard).
 Early fold: `main._early_compact` after each reply (helper only, `context.EARLY_AT` 0.55, summary at the helper's
 4K context, skipped if the chat changed meanwhile; the 80% inline fold skips while `_folding`). Stories:
+Sounds in chat: `<sound seconds title>` tags (`music.sound_tags/start_for_message`, `music.chat_note` added to
+the notes when `music.asks_for_sound`), frontend `sounds.ts` + `SoundCard` (track found by params.message_id/idx).
+Technical asks (`modes.real_task`) in `_gen`: not story, DRY off, temperature ≤ `TECH_TEMP`.
 `modes.asked_for_web(text, story=True)` uses a stricter pattern; `modes.real_task` adds `REAL_TASK_NOTE` to the notes.
 
 ## Eight more features (from v0.37.0)

@@ -117,3 +117,28 @@ def test_helper_folds_long_chats_early_in_the_background(monkeypatch):
         assert asked
         recent = context.split_history(conv, db.list_messages(c["id"]))[1]
         assert len([m for m in recent if m["role"] in ("user", "assistant")]) >= context.MIN_RECENT
+
+
+def test_sound_effects_in_chat_replies(monkeypatch):
+    from burrow import main, modes, music
+    assert music.asks_for_sound('and a short "glowing hum" sound effect for when it\'s placed')
+    assert not music.asks_for_sound("the room was full of sound and light")
+    tags = music.sound_tags('Here: <sound seconds="3" title="Glowing hum">a soft, low magical hum that fades</sound> and '
+                            '<sound>  </sound><sound seconds="99">a door creaks</sound>')
+    assert [t["prompt"] for t in tags] == ["a soft, low magical hum that fades", "a door creaks"]
+    assert tags[0]["seconds"] == 3 and tags[0]["title"] == "Glowing hum" and tags[1]["seconds"] == 30
+    started = []
+    monkeypatch.setattr(music.SFX, "status", lambda: {"ready": True})
+    monkeypatch.setattr(music, "start", lambda kind, s: started.append((kind, s)) or {"id": "j"})
+    out = music.start_for_message({"id": "c1"}, {"id": "m1", "content": '<sound title="Hum">a hum</sound>'})
+    assert out and started[0][0] == "sfx" and started[0][1]["message_id"] == "m1" and started[0][1]["idx"] == 0
+    assert "<sound" in music.chat_note() and "Never write code" in music.chat_note()
+    monkeypatch.setattr(music.SFX, "status", lambda: {"ready": False})
+    assert "Music & sounds" in music.chat_note() and not music.start_for_message({"id": "c1"}, {"id": "m", "content": "<sound>x</sound>"})
+    from burrow import pictures
+    assert pictures.strip_tags('Hi <sound title="a">a hum</sound> there') == "Hi  there"
+    # code in a story chat: no "stop repeating phrases" (it misspells names in code) and steadier settings
+    conv = {"id": "x", "character_id": "story", "settings": {}}
+    g = main._gen(conv, "Write the Fabric 1.21 GlowcapBlock.java and its loot table json")
+    assert "extra" not in g and g["temperature"] <= main.TECH_TEMP
+    assert modes.real_task("Write the Fabric 1.21 GlowcapBlock.java")
