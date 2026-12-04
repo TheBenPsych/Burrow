@@ -1,0 +1,145 @@
+# Ben's choices
+
+Every feature list Claude has shown Ben, and what he picked. Newest first. Every thread adds to this file when Ben
+answers a list, so it is the one place to check before suggesting something again.
+
+How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
+hasn't answered yet.
+
+---
+
+## List 2 of more automation (2026-12-04) — Waiting
+
+Sent to Ben 2026-12-04, after he said yes to all of the first automation list.
+
+**A. Smarter on its own**
+1. Second opinion: a second model checks important answers (facts, code) before you see them.
+2. Inbox for questions: when a job running while you're away gets stuck, the AI leaves you a question and keeps
+   going with the rest instead of stopping.
+3. One timeline of everything Burrow did by itself, with an Undo button on each item.
+4. "While you were away" note: when you open Burrow, a short note says what it did (jobs, fixes, downloads).
+5. Projects remember their goal: each project keeps its goal and progress and suggests the next step when you open it.
+6. Makes its own tools: when the AI needs a tool it doesn't have, it writes a small one in the locked sandbox, you
+   approve it once, and it is saved for next time.
+7. Quick answers while the GPU is busy: a small model on the processor answers simple questions instantly while a
+   picture or video is being made.
+
+**B. Better stories and pictures, automatically**
+8. Learns your writing taste from your edits on the Write page and turns it into a Style by itself.
+9. Learns your picture taste from the pictures you keep and delete, and tunes prompts and settings to match.
+10. Picks the best of the 4 pictures by itself (you can still change it).
+11. Bad-hands and bad-face check: spots broken hands, faces or eyes and fixes them by itself.
+12. Finds the right add-on (LoRA) for a style or character, checks that it fits your PC, and offers it.
+13. Tests a new LoRA at a few strengths and saves the one that looks best.
+14. Lore book fills itself: places, people and rules from the story are added as they come up (you can edit).
+15. Book covers and chapter titles made by themselves when a story reaches a new chapter.
+16. Repeat catcher: replies that start looping or turn into nonsense are stopped and redone by themselves.
+17. Next reply drafted ahead: while you read, Burrow quietly writes a draft of the likely next reply so it appears
+    instantly (only uses the model that is already loaded).
+
+**C. Looks after your PC and itself**
+18. Windows memory check: checks Docker/WSL memory limits and offers a one-click fix when they are wrong.
+19. Problem report ready to paste: when something breaks, Burrow writes a cleaned-up report (no private text) you
+    can paste to Claude, with a "copy" button.
+20. Settings doctor: spots settings that slow Burrow down or waste memory and offers to fix them.
+21. Home dashboard: running jobs, stories in progress and suggestions on one calm page.
+22. Talk in any language: replies and the app's words in your language, translated automatically.
+
+---
+
+## Automation list (2026-12-04) — Yes to all 26
+
+A. The AI does the work for you
+1. Big-goal mode (plans, works, checks itself, stops when done) — **Yes**
+2. One assistant, every button (chat uses any Burrow tool by itself) — **Yes**
+3. How much to ask you (ask every time / big things only / just do it; deleting always asks) — **Yes**
+4. While-I'm-away jobs (only while Burrow is open and idle; not a timer) — **Yes**
+5. Memory that fills itself (Claude-style memory you can review) — **Yes**
+6. Skills it writes itself after the same correction twice — **Yes**
+
+B. Fixes itself
+7. Crash recovery with safer retry — **Yes**
+8. Out-of-memory retry at a smaller size, then upscale — **Yes**
+9. Health check on open — **Yes**
+10. Downloads that resume and re-download damaged files — **Yes**
+11. Self-test after updates, roll back by itself — **Yes**
+12. Safety copy before updates (only at update time, not a timer) — **Yes**
+13. Plain-words errors with a Fix it button — **Yes**
+14. Auto tidy of temp files when disk is low (never pictures or chats) — **Yes**
+
+C. Models on autopilot
+15. Better model swaps offered, old model kept until you say so — **Yes**
+16. Blind taste test of new models on your own messages — **Yes**
+17. Fit tuner: measure each new model on the 3090, save best settings — **Yes**
+18. Unused model reminder after 30 days — **Yes**
+19. Learns your habits and readies the next model in spare RAM — **Yes**
+
+D. Stories and characters on autopilot
+20. Auto character cards (card, look, reference picture) for new people in a story — **Yes**
+21. Auto look (LoRA) training offer once a character has ~15 good pictures — **Yes**
+22. Keep writing mode with Story keeper checks — **Yes**
+
+E. Feels like Claude
+23. Next-step buttons under replies — **Yes**
+24. Artifacts update in place as new versions — **Yes**
+25. Chats file themselves into the right project (undo possible) — **Yes**
+26. Windows pop-up when a long job finishes (only while Burrow is open) — **Yes**
+
+---
+
+## More Claude-like abilities (2026-12-04)
+
+Being built in the "Find more feature ideas" thread.
+- **Yes:** deep research, data and charts in chat, AI looks up past chats, plan + checklist for long coding jobs,
+  browser use, Minecraft texture maker, crash log fixer, game sprite sheets, ask your folder, listen to anything
+  (documents as audio), character share packs, GPU watcher.
+- **No:** scheduled tasks, quick-ask hotkey.
+
+## Code that works (2026-12-04) — Yes to all 4
+Coding mode, official Minecraft starters, self-check before code is shown, Build and check. Shipped v0.41.0.
+
+## Eight more features (2026-12-03) — Yes to all 8
+Music and sound effects, talking characters, visual novel export, Make it move on chat pictures, AI draws missing
+comic panels, story map, world map, Minecraft skin and 3D figure. Shipped v0.37.0 to v0.40.0.
+
+## Seven new features + picture suite (2026-12-03) — Yes to all 8
+Story keeper, EPUB export, Change with words, look check, voices with feeling and audiobooks, longer clips, comic
+pages PDF, and (Ben's own idea) an anime model plus a realistic model picked automatically. Shipped v0.34.0 to v0.36.0.
+- **No:** live voice mode.
+
+## Desktop app plan (2026-12-03)
+- **Yes:** ideas 1 to 9, 11 to 16, 19, 20 (game mode, whole-PC graphics check, quick chat key, notifications,
+  taskbar progress, screenshot to chat, model folders on any drive, saving to your folders, Minecraft mods on the
+  real PC, start with Windows as an option that is off by default, instant first reply in long chats).
+- **No:** 10 tray icon, 17 Explorer right-click "Ask Burrow", 18 scheduled backups.
+
+## Feel like the Claude app (2026-12-02) — Yes to all
+Calm sidebar, "+" menu, Claude-style replies, artifacts panel, projects, settings polish, Incognito chats, reply
+Styles, automatic modes, import ChatGPT/Claude history, prompt library, research mode, Skills, Connectors, quick-open,
+CPU helper model + meaning search + Smart/Fast/Writer roles, search past chats, run code for answers, make real
+files, smart mini-apps, never cut off, background replies, own app window. Shipped v0.17.0 to v0.31.0.
+- **No:** voice mode. **Font:** AI replies in a book-style serif, the rest in Lexend.
+
+## Ideas from other local AI apps (2026-12-01) — Yes to all
+Recommended settings per model, anti-repeat, faster replies, picture reading, file attachments, About you, Write
+page, compare two models, optional OpenAI-style API, https phone address. Shipped v0.11.0 to v0.16.0.
+
+## Coding helper (2026-11-29) — Yes
+A local coding agent after Stage 7, first test case: Minecraft mods end to end. Shipped v0.10.0.
+
+## 24-idea list (2026-11-29) — Yes to all
+Character cards, lore book, chapters, group scenes, picture tools, backups, PIN lock, phone access, read aloud and
+talk to type, tutorials for every feature (Ben's own idea), and more. Shipped v0.5.1 to v0.5.8.
+
+---
+
+## Standing rules Ben set
+- Burrow never starts with Windows. It only runs when Ben opens it (2026-12-03).
+- Models swap one at a time so each gets the full 24 GB, with a visible loading status. Nothing may freeze the PC.
+- Characters must always look the same in every picture.
+- Story pictures: text first with placeholders, then one model swap draws them all.
+- Change notes group each version into Additions, Changes, Performance fixes, Bug fixes.
+- Change notes, PR text and commits stay plain headlines with no adult-content details.
+- No node graphs. Claude does all code, git, merges and releases; Ben gets numbered click-by-click steps.
+- Stay on Docker while building features, then move to a Windows app (in progress).
+- Look: "Hearth" UI, default Ember Night, Tunnel logo, Lexend font.
