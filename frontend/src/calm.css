@@ -527,6 +527,38 @@ details.think { border: 0 !important; padding: 0 !important; background: none !i
   color: var(--text); font: inherit; outline: none; }
 .prompt-search:focus { border-color: var(--line-strong); }
 
+/* v0.43.0 game art */
+img.pix { image-rendering: pixelated; }
+.checker { background: repeating-conic-gradient(var(--panel-2) 0% 25%, transparent 0% 50%) 50% / 16px 16px; border-radius: 8px; }
+.pix-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; border: 2px solid var(--line);
+  background: repeating-conic-gradient(var(--panel-2) 0% 25%, transparent 0% 50%) 50% / 12px 12px; cursor: pointer; }
+.pix-pick.on { border-color: var(--accent); }
+
+/* v0.45.0 graphics card watcher */
+.gw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.gw-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.gw-tile strong { font-size: 22px; }
+.gw-graph { width: 100%; height: 90px; display: block; border: 1px solid var(--line); border-radius: 10px; }
+.gw-line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.gw-hot { stroke: #d0607a; stroke-dasharray: 6 5; stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+/* v0.45.0 Browser use */
+.browse-item { display: flex; gap: 10px; align-items: center; padding: 10px 14px; text-align: left; width: 100%; cursor: pointer; color: inherit; font: inherit; }
+.browse-item:hover { border-color: var(--accent); }
+.browse-view { margin: 0 0 12px; }
+.browse-view img { width: 100%; max-height: 46vh; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid var(--line); display: block; cursor: zoom-in; background: #fff; }
+.browse-view figcaption { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browse-steps { display: flex; flex-direction: column; gap: 6px; }
+.browse-step { padding: 8px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.browse-step.you { background: var(--accent-soft); font-weight: 500; }
+.browse-step.failed { border-color: var(--bad); }
+.browse-step.ask { display: block; }
+.browse-step.ask.pending { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.browse-step.answer { display: block; }
+details.browse-step { display: block; }
+.browse-step .link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; margin-left: auto; }
+.browse-big { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: grid; place-items: center; z-index: 200; cursor: zoom-out; padding: 16px; }
+.browse-big img { max-width: 100%; max-height: 100%; border-radius: 8px; }
 /* v0.42.0 Burrow looks after itself */
 .ok-note { color: var(--good, #6fae6f); margin: 6px 0; }
 .auto-timeline { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }

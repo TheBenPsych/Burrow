@@ -79,6 +79,13 @@ RUN set -e; ok=""; \
     fi
 
 RUN python3 -m venv /opt/venv
+# ---- 5. the locked browser for "Browser use" (v0.45.0): Chromium's small headless browser. Rarely changes, so it
+# has its own layer. If it can't be installed, Burrow still builds and works; the Browser page then says so.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+RUN /opt/venv/bin/pip install --no-cache-dir playwright==1.63.0 \
+    && (/opt/venv/bin/playwright install --with-deps --only-shell chromium \
+        || echo "The browser couldn't be installed. Burrow works without it.") \
+    && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements.txt /tmp/requirements.txt
 RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
 

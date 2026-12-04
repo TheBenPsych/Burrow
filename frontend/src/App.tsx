@@ -16,6 +16,8 @@ import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
 import { VideoPage } from "./pages/Video";
 import { SoundsPage } from "./pages/Sounds";
+import { GameArtPage } from "./pages/GameArt";
+import { BrowserPage } from "./pages/Browser";
 import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
@@ -136,6 +138,14 @@ export function App() {
   // Tell Burrow this computer's time zone (Docker's clock is UTC), so night-time updates happen at night.
   useEffect(() => { api.setClock(-new Date().getTimezoneOffset()).catch(() => {}); }, []);
   const [whatsNew, closeWhatsNew] = useWhatsNew(sys?.version);
+  // v0.45.0: say so (at most every 10 minutes) when the graphics card runs hot
+  const hotSaid = useRef(0);
+  useEffect(() => {
+    if (sys?.gpu.hot && Date.now() - hotSaid.current > 600_000) {
+      hotSaid.current = Date.now();
+      toast(`Your graphics card is running hot (${sys.gpu.temp_c}°C). It slows itself down to cool off. Check the fans and airflow.`, { ms: 12000 });
+    }
+  }, [sys?.gpu.hot, sys?.gpu.temp_c]);
   useEffect(() => {
     refreshSys();
     // A tab nobody is looking at doesn't need live numbers; catch up the moment it's shown again.
@@ -204,6 +214,8 @@ export function App() {
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
     case "sounds": body = <SoundsPage />; break;
+    case "gameart": body = <GameArtPage go={go} />; break;
+    case "browser": body = <BrowserPage go={go} />; break;
     case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
     case "compare": body = <ComparePage go={go} />; break;
     case "write": body = <WritePage key={route.id || "all"} id={route.id} go={go} />; break;

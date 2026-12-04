@@ -1,6 +1,7 @@
 import { KnownCharacterFinder, KnownNote, TagBox } from "../components/TagBox";
 import { useEffect, useRef, useState } from "react";
 import { CharacterFigureButton } from "../components/Figure";
+import { SharePackButton } from "../components/SharePack";
 import { Character, GalleryImage, ImageModel, ImageOptions, Wardrobe, WardrobeItem, api, imageUrl, thumbUrl, portraitUrl } from "../api";
 import { IconLock, IconPlus, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
@@ -68,6 +69,19 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
   const importCard = async (f: File | undefined) => {
     if (!f) return;
     setErr(""); setNote("");
+    if (f.name.toLowerCase().endsWith(".burrowchar")) {  // v0.45.0 share pack
+      try {
+        setNote(`Adding ${f.name}…`);
+        const r = await fetch("/api/characters/pack", { method: "POST", body: f });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.detail || "Couldn't add that pack");
+        setNote(`Added ${j.character.name}${j.loras ? ` with ${j.loras} LoRA${j.loras === 1 ? "" : "s"}` : ""}${j.voice_clip ? " and their voice" : ""}.`
+          + (j.base_model_missing ? ` Their locked look was made with ${j.base_model_missing}, which isn't installed here; pictures use another model until you get it.` : ""));
+        reload(); setEdit({ ...j.character });
+      } catch (e) { setErr((e as Error).message); setNote(""); }
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
     try {
       const c = await api.importCharacter(f.name, await readFile(f));
       setNote(`Imported ${c.name}.`);
@@ -81,8 +95,8 @@ export function CharactersPage({ onChat }: { onChat: (characterId: string) => vo
     <>
       <div className="topbar"><h1>Characters</h1>
         <div className="row">
-          <input ref={fileRef} type="file" accept=".png,.json,image/png,application/json" hidden onChange={(e) => importCard(e.target.files?.[0])} />
-          <button className="btn" onClick={() => fileRef.current?.click()} title="Import a SillyTavern / Chub character card (.png or .json)"><IconUpload /> Import card</button>
+          <input ref={fileRef} type="file" accept=".png,.json,.burrowchar,image/png,application/json" hidden onChange={(e) => importCard(e.target.files?.[0])} />
+          <button className="btn" onClick={() => fileRef.current?.click()} title="Import a Burrow share pack (.burrowchar) or a SillyTavern / Chub character card (.png or .json)"><IconUpload /> Import</button>
           <button className="btn primary" onClick={() => { setNewPortrait(""); setEdit({ ...EMPTY }); }}><IconPlus /> New character</button>
         </div></div>
       <div className="page narrow">
@@ -294,6 +308,7 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
               {jobId ? <><span className="spinner" /> Working…</> : locked ? "Make 4 new pictures" : "Make 4 pictures"}</button>
             {locked && <button className="btn ghost" onClick={unlock}>Unlock</button>}
             {locked && <CharacterFigureButton characterId={c.id} disabled={!!jobId} />}
+            {c.id && <SharePackButton characterId={c.id} name={c.name} />}
           </div>
           {jobId && status && <div className="hint" style={{ marginTop: 6 }}>{status}</div>}
           {err && <ErrorNote>{err}</ErrorNote>}

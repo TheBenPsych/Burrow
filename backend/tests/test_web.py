@@ -128,7 +128,8 @@ def test_talk_first_then_start_building(client, fake_model, fake_web):
     t = wait_state(client, tid, ("idle",))
     assert not (coder.project_root(pid) / "a.txt").exists()
     assert "Start building" in t["events"][-1]["text"]
-    s3 = fake_model([("write_file", {"path": "a.txt", "content": "x"}), ("finish", {"summary": "Built."})])
+    s3 = fake_model([("write_file", {"path": "a.txt", "content": "x"}), ("finish", {"summary": "Built."}),
+                     ("finish", {"summary": "Built."})])  # the plan's steps are still open: asked once
     client.post(f"/api/code/tasks/{tid}/trust", json={"allow_edits": True})
     assert client.post(f"/api/code/tasks/{tid}/build").json()["ok"]
     t = wait_state(client, tid, ("done",))

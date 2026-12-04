@@ -3,6 +3,47 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.45.0] – 2026-12-04 · Browser use, game art, ask your folder, listen to anything, share packs and more
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- **Browser use** (More → Browser): give the AI a job on the web and it clicks through the pages for you, step by
+  step, while you watch with a picture of each page. It uses a fresh, locked browser every time: none of your logins
+  or passwords, only public websites, no downloads, and it never types passwords or card numbers. Before it buys,
+  pays, signs in, sends, posts or deletes anything, it asks you first. It answers with the pages it used.
+- **Game art** (More → Game art), a new page with three tools:
+  - **Minecraft textures**: say what an item or block is and Burrow draws 4 tries with your picture model, then
+    turns each into real 16×16 (or 32×32) pixel art with a see-through background for items. Pick one and press
+    **Put it in**: it goes into your Code project's own textures folder, named the way the mod expects.
+  - **Sprite sheets**: one character in many poses (idle, walking, jumping, attacking...), all drawn in one go with
+    the same settings. A saved character keeps their look in every frame. Burrow cuts the frames out, lines them up
+    on the feet and packs them into one PNG, with a frame list (.json) for game engines and a moving preview.
+  - **Fix a crash**: paste a Minecraft crash report or latest.log (or pick the file) to see what crashed, which mod
+    is most likely to blame and well-known fixes, then let the AI explain it step by step.
+- **Crash logs in any chat**: paste or attach a crash log and Burrow reads it first (missing mods, the wrong Java,
+  out of memory, mods for another Minecraft version...), so the AI names the right cause and gives numbered steps.
+- **Ask your folder**: a project can now hold a whole folder of your files (documents, PDFs, notes, code,
+  spreadsheets). Pick it on the project page under **Your folder**, and the AI answers from those files in the
+  project's chats, saying which file each answer came from. Only the matching parts are used, so big folders are fine.
+- **Listen to anything**: More → Music & sounds → **Listen to anything** turns a PDF, Word file, e-book, web page or
+  pasted text into an MP3 to listen to anywhere (with the expressive voice if you like).
+- **Character share packs**: a character's **Share pack** button saves everything that makes them themselves in one
+  .burrowchar file: personality, look, locked look, portrait, outfits, trained look and look LoRAs, and voice.
+  Characters → **Import** adds them on another PC, looking and sounding the same.
+- **Graphics card watcher**: **Watch the card** (in the memory panel at the bottom left) shows the card's heat,
+  power, memory and how busy it is, live, with graphs of the last minutes. Burrow also warns you when it runs hot.
+
+### Changes
+- Characters → **Import** now takes share packs as well as character cards.
+- **Long coding jobs**: the coding helper keeps its plan as a checklist you can see (with the step it's on and a
+  progress bar), is reminded of the plan as it works, checks that every step is done before it says it's finished,
+  and keeps going on big jobs for as long as the plan keeps moving forward. Turn it off under Code → Settings →
+  Long jobs.
+
+### Bug fixes
+- The text boxes on the Music & sounds page now look like the rest of Burrow.
+
 ## [0.44.0] – 2026-12-04 · Models on autopilot
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

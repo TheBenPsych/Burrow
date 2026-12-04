@@ -117,3 +117,19 @@ def test_deep_research_reads_pages_together_and_looks_twice(monkeypatch):
     block = out[-1][2]
     assert out[-1][0] == "found" and "# title" in block and "5 searches" in block
 
+
+def test_crash_log_in_chat_gets_a_digest(client, monkeypatch, tmp_path):
+    """v0.43.0 crash log fixer: a pasted log gets Burrow's own reading next to it."""
+    bodies = tmp_path / "b.jsonl"
+    monkeypatch.setenv("FAKE_LLAMA_BODIES", str(bodies))
+    _load(client)
+    conv = client.post("/api/conversations", json={}).json()
+    log = ("[main/ERROR]: Incompatible mods found!\n"
+           "\t - Mod 'Glowcap' (glowcap) 1.0.0 requires any version of fabric-api, which is missing!\n"
+           "\tat net.fabricmc.loader.impl.FabricLoaderImpl.load(FabricLoaderImpl.java:190)\n"
+           "\tat net.fabricmc.loader.impl.launch.knot.Knot.init(Knot.java:146)\n")
+    r = client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "My game crashed:\n" + log})
+    assert "Read the crash log" in r.text
+    assert "CRASH LOG CHECK" in _last_system(bodies) and "Install fabric-api" in _last_system(bodies)
+    client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "Thanks, what should I build next?"})
+    assert "CRASH LOG CHECK" not in _last_system(bodies)

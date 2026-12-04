@@ -52,6 +52,8 @@ TASK_DIR = META_DIR / "tasks"
 TASK_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_STEPS = 60          # model calls in one go before it stops and asks "carry on?"
+LONG_ROUNDS = 4         # v0.45.0 long jobs: with the plan moving forward it keeps going up to 4 × MAX_STEPS
+PLAN_NUDGE = 10         # v0.45.0: tool calls without a plan update before it's reminded of the plan
 FAIL_LIMIT = 4          # failed commands in a row before it stops and asks you
 REPEAT_LIMIT = 3        # the exact same call this many times in a row = stuck
 READ_LINES = 400        # most lines one read_file returns
@@ -377,9 +379,10 @@ def _fn(name: str, about: str, props: dict[str, Any], required: list[str]) -> di
 
 S = {"type": "string"}
 TOOLS = [
-    _fn("update_plan", "Write or update your step-by-step plan. Call it first, and again whenever a step is done.",
-        {"steps": {"type": "array", "items": {"type": "object", "properties": {"text": S, "done": {"type": "boolean"}},
-                                               "required": ["text"]}}}, ["steps"]),
+    _fn("update_plan", "Write or update your step-by-step plan (the whole list each time). Call it first, and again "
+                       "whenever a step is done. Mark the step you are working on now with doing=true.",
+        {"steps": {"type": "array", "items": {"type": "object", "properties": {
+            "text": S, "done": {"type": "boolean"}, "doing": {"type": "boolean"}}, "required": ["text"]}}}, ["steps"]),
     _fn("list_files", "List files and folders (build output and caches are skipped).",
         {"path": {**S, "description": "Folder, relative to the project. Default: the whole project."}}, []),
     _fn("read_file", f"Read a text file with line numbers (at most {READ_LINES} lines at a time).",
@@ -467,13 +470,40 @@ def _project_snapshot(root: Path) -> str:
     return "\n".join(lines[:80]) + ("\n…" if len(lines) > 80 else "")
 
 
+def current_step(plan: list[dict[str, Any]]) -> int:
+    """Index of the step being worked on: the one marked doing, else the first one not done (-1: all done)."""
+    for i, st in enumerate(plan):
+        if st.get("doing") and not st.get("done"):
+            return i
+    return next((i for i, st in enumerate(plan) if not st.get("done")), -1)
+
+
+def plan_text(t: dict[str, Any]) -> str:
+    plan = t.get("plan") or []
+    cur = current_step(plan)
+    return "\n".join(f"[{'x' if st.get('done') else '>' if i == cur else ' '}] {i + 1}. {st.get('text', '')}"
+                     for i, st in enumerate(plan))
+
+
+def plan_nudge(t: dict[str, Any]) -> str:
+    """A short reminder of the plan for long jobs (small models lose track of where they are)."""
+    plan = t.get("plan") or []
+    if not plan:
+        return ("\n\n(Reminder from Burrow: this is a long job. Write your plan with update_plan, 2-8 steps, so you "
+                "don't lose track.)")
+    cur = current_step(plan)
+    where = f"You should be on step {cur + 1}: {plan[cur]['text']}" if cur >= 0 else "Every step is marked done"
+    return (f"\n\n(Reminder from Burrow: your plan is\n{plan_text(t)}\n{where}. When a step is finished, call "
+            "update_plan to mark it done and the next one doing.)")
+
+
 def _system(t: dict[str, Any], root: Path) -> str:
     when = f"\n\nToday's date is {websearch.today()}. Your knowledge is older than that: check current versions on the web "\
         "instead of trusting memory, and never put an old year in a search."
     web = when + "\n\nThe web is ON for this task." if t.get("allow_web") else \
         "\n\nThe web is OFF for this task: web_search / read_page will ask Ben first."
     base = (TALK if t.get("mode") == "talk" else SYSTEM) + web
-    plan = "\n".join(f"[{'x' if s.get('done') else ' '}] {s.get('text', '')}" for s in t.get("plan") or []) or "(none yet)"
+    plan = plan_text(t) or "(none yet)"
     extra = (db.get_setting("code_instructions", "") or "").strip()
     api = _api_note(root)
     return (base + ("\n\nBen's standing instructions:\n" + extra if extra else "") + ("\n\n" + api if api else "")
@@ -640,11 +670,18 @@ async def _wait_ok(t: dict[str, Any], e: dict[str, Any]) -> dict[str, Any]:
 async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) -> tuple[str, str]:
     """Do one tool call. Returns (result for the model, outcome: ok / fail / stop / end)."""
     if name == "update_plan":
-        steps = [{"text": str(s.get("text", ""))[:200], "done": bool(s.get("done"))}
-                 for s in (args.get("steps") or []) if isinstance(s, dict)][:15]
+        steps = [{"text": str(s.get("text", ""))[:200], "done": bool(s.get("done")),
+                  "doing": bool(s.get("doing")) and not bool(s.get("done"))}
+                 for s in (args.get("steps") or []) if isinstance(s, dict) and str(s.get("text", "")).strip()][:20]
+        before = sum(1 for x in t.get("plan") or [] if x.get("done"))
         t["plan"] = steps
+        t["since_plan"] = 0
+        if sum(1 for x in steps if x["done"]) > before:
+            t["plan_moved"] = True  # v0.45.0: progress, so a long job may keep going past MAX_STEPS
         event(t, "plan", steps=steps)
-        return "Plan saved.", "ok"
+        cur = current_step(steps)
+        return ("Plan saved." + (f" Now on step {cur + 1}: {steps[cur]['text']}" if cur >= 0 else
+                                 " Every step is done: check the build passes, then call finish.")), "ok"
 
     if name == "list_files":
         p = safe_path(root, args.get("path") or ".")
@@ -832,6 +869,13 @@ async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) 
             t["gate"] = int(t.get("gate", 0)) + 1  # v0.41.0: build before finishing (asked twice at most)
             event(t, "look", text="It wanted to finish before building, so Burrow asked it to run the build first")
             return coding.BUILD_FIRST, "ok"
+        left = [st["text"] for st in t.get("plan") or [] if not st.get("done")]
+        if left and t.get("mode") != "talk" and not t.get("plan_gate"):
+            t["plan_gate"] = True  # v0.45.0: asked once; a second finish goes through (it may have a good reason)
+            event(t, "look", text=f"Its plan still had {len(left)} step{'s' if len(left) > 1 else ''} open, so Burrow asked about them")
+            return ("Your plan still has steps that aren't marked done:\n" + "\n".join(f"- {x}" for x in left)
+                    + "\nDo them now. If a step isn't needed any more, call update_plan without it (or marked done), "
+                    "then call finish again."), "ok"
         event(t, "done", text=str(args.get("summary") or "Done.").strip()[:3000])
         return "Finished.", "end"
 
@@ -915,7 +959,22 @@ async def work(t: dict[str, Any]) -> None:
                 await asyncio.wait_for(coding.starter(_loader(root)), 30)
             except Exception:  # noqa: BLE001
                 pass
-        for step in range(MAX_STEPS):
+        t["plan_moved"] = False
+        rounds = 1
+        step = 0
+        while True:
+            if step >= MAX_STEPS * rounds:
+                # v0.45.0 long jobs: the plan moved forward in this round, so it isn't going in circles: keep going
+                if t.get("plan_moved") and rounds < LONG_ROUNDS and db.get_setting("code_long_jobs", True):
+                    rounds += 1
+                    t["plan_moved"] = False
+                    plan = t.get("plan") or []
+                    cur = current_step(plan)
+                    event(t, "look", text=(f"Long job: still going, on step {cur + 1} of {len(plan)}" if cur >= 0
+                                           else "Long job: still going"))
+                else:
+                    break
+            step += 1
             ctx = llm.manager.status().get("ctx") or 16384
             msgs = [{"role": "system", "content": _system(t, root)}] + _trim(t["messages"], ctx)
             thinking = event(t, "thinking", text="Thinking…", chars=0)
@@ -968,6 +1027,11 @@ async def work(t: dict[str, Any]) -> None:
                     result, outcome = f"Error: {err}", "fail"
                 except OSError as err:
                     result, outcome = f"Error: {err}", "fail"
+            if c["name"] != "update_plan" and t.get("mode") != "talk":
+                t["since_plan"] = int(t.get("since_plan", 0)) + 1
+                if t["since_plan"] >= PLAN_NUDGE:  # v0.45.0: remind it where it is in the plan
+                    t["since_plan"] = 0
+                    result += plan_nudge(t)
             t["messages"].append({"role": "tool", "tool_call_id": c["id"], "content": result})
             save_task(t)
             if outcome == "end":
@@ -1000,7 +1064,8 @@ async def work(t: dict[str, Any]) -> None:
                 t["state"] = "idle"
                 save_task(t)
                 return
-        event(t, "stuck", text=f"It has taken {MAX_STEPS} steps without finishing. Type “carry on” to let it continue.")
+        event(t, "stuck", text=f"It has taken {step} steps without finishing" + (" and its plan stopped moving forward"
+                               if rounds < LONG_ROUNDS else "") + ". Type “carry on” to let it continue.")
         t["state"] = "idle"
         save_task(t)
     except asyncio.CancelledError:
@@ -1054,6 +1119,7 @@ def start(t: dict[str, Any], text: str) -> None:
     if not text:
         raise HTTPException(400, "Type what you want first.")
     _close_open_calls(t, "No result.")
+    t["plan_gate"] = False  # v0.45.0: a new message may ask about open plan steps again
     t["messages"].append({"role": "user", "content": text[:20000]})
     event(t, "you", text=text[:20000])
     _live[t["id"]] = t
@@ -1472,7 +1538,8 @@ async def code_delete_task(tid: str) -> dict[str, bool]:
 
 SETTINGS = {"code_model": "auto", "code_ctx": 32768, "code_mem_mb": 0, "code_timeout_min": 20,
             "code_fail_limit": FAIL_LIMIT, "code_think": True, "code_instructions": "",
-            "code_web_default": False, "coding_mode": True, "code_self_check": True, "code_auto_build": True}
+            "code_web_default": False, "coding_mode": True, "code_self_check": True, "code_auto_build": True,
+            "code_long_jobs": True}
 
 
 class CodeSettings(BaseModel):
@@ -1486,6 +1553,7 @@ class CodeSettings(BaseModel):
     coding_mode: bool | None = None       # v0.41.0: coding mode in chats
     code_self_check: bool | None = None   # v0.41.0: re-read code before it's shown
     code_auto_build: bool | None = None   # v0.41.0: plain build commands run without asking
+    code_long_jobs: bool | None = None    # v0.45.0: keep going past the step limit while the plan moves forward
     code_instructions: str | None = Field(None, max_length=4000)
 
 

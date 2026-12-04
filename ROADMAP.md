@@ -155,21 +155,49 @@ Ben picked these on 2026-12-04 (he said no to scheduled tasks and to a quick-ask
 | 1 | Deep research (Research mode existed since v0.23.0; now deeper, faster, saved as Word or PDF) | Done (v0.42.0) |
 | 3 | Data in chat: analysis with code (since v0.28.0) plus real charts in replies | Done (v0.42.0) |
 | 4 | The AI looks up past chats by itself (asked-for lookup since v0.28.0) | Done (v0.42.0) |
-| 5 | Plan and checklist for long coding jobs | Planned |
-| 6 | Browser use (a safe, locked browser) | Planned |
-| 7 | Minecraft texture maker (16×16 pixel art into the mod) | Planned |
-| 8 | Crash log fixer | Planned |
-| 9 | Game sprite sheets | Planned |
-| 10 | Ask your folder (answers from your own files, with sources) | Planned |
-| 11 | Listen to anything (article or PDF to an audiobook) | Planned |
-| 13 | Character share packs (look, trained look, voice, outfits in one file) | Planned |
-| 14 | Graphics card watcher (heat, power, memory graph, hot warning) | Planned |
+| 5 | Plan and checklist for long coding jobs (update_plan existed since v0.10.0; now with the current step, reminders and long jobs) | Done (v0.45.0) |
+| 6 | Browser use (a safe, locked browser) | Done (v0.45.0) |
+| 7 | Minecraft texture maker (16×16 pixel art into the mod) | Done (v0.45.0) |
+| 8 | Crash log fixer | Done (v0.45.0) |
+| 9 | Game sprite sheets | Done (v0.45.0) |
+| 10 | Ask your folder (answers from your own files, with sources) | Done (v0.45.0) |
+| 11 | Listen to anything (article or PDF to an audiobook) | Done (v0.45.0) |
+| 13 | Character share packs (look, trained look, voice, outfits in one file) | Done (v0.45.0) |
+| 14 | Graphics card watcher (heat, power, memory graph, hot warning) | Done (v0.45.0) |
 
 v0.42.0 notes: charts are ```` ```chart ```` blocks with JSON (`type`, `title`, `x`, `y`, `labels`, `series`), drawn as
 SVG by `frontend/src/chart.ts` inside `Markdown.tsx` (no library); `calc.CHART_RULES` is added to the per-message
 notes when `calc.wants_chart`. Quiet recall: `meaning.auto_search` (meaning model only, 4+ words, score >= 0.74, at
 most 2 hits, 6 s cap) when the message didn't ask; setting `recall_auto`. Research: up to 2 gap rounds when
 room >= 20000 chars, pages read 3 at a time with `asyncio.gather`, up to 10 pages.
+v0.45.0 notes: `gameart.py` (table `game_art`, files in DATA_DIR/gameart/<id>). Textures: one image job (batch 4,
+quick), then on the processor `clear_background` (flood fill from the edges) + `pixelate` (box shrink, hard alpha,
+median-cut colours). Sprites: one job per pose with one shared seed (a saved character keeps look_recipe settings
+and locked/trained LoRAs, and gets the face touch-up), `person_cutout` (BiRefNet when downloaded) and `pack_sheet`
+(same scale, feet on one line, rows of 4, sheet.json). "Put it in" writes to
+`src/main/resources/assets/<modid>/textures/{block,item,entity}/` (`mod_id` reads fabric.mod.json, mods.toml or
+gradle.properties). `crashlog.py`: `looks_like`, `read` (culprit by "from mod", Suspected Mods, missing dependencies,
+stack-frame packages), `note` goes into the per-message notes; `/api/crashlog/read` for the Game art tab.
+`folder.py`: table `folder_files` (project_id, path, extracted text; never the originals), pieces of 1100 chars
+cached per project, `search` = meaning rank (top 8 near MIN_COSINE) plus word rank (exact names), within 25% of the
+context; `block` labels each part `[File: path]`; vectors made ahead in the background after an upload; the page
+sends a folder (`webkitdirectory`, works in Firefox) in batches of 40 files / 20 MB. `voice_plus`: kind "text" books
+from `docs` (session only), `/api/audiobooks/listen` (text, URL via websearch.read, or a file via
+attachments.extract_text), `clean_for_listening`. `sharepack.py`: .burrowchar ZIP (character.json format 1,
+portrait.png, loras/*.safetensors stored, voice/<sample>.wav); import copies LoRAs (same name and size = reuse),
+rescans, maps ids, picks the base model by file name. `gpu.py`: power, fan and clock fields (falls back to the base
+query on old drivers), `history` deque, `HOT_C` 83, `/api/gpu/watch`; the app toasts at most every 10 minutes when hot.
+`browse.py` (browser use): Playwright, `chromium --only-shell` baked into the Docker image (PLAYWRIGHT_BROWSERS_PATH
+/opt/pw-browsers), Microsoft Edge (`channel=msedge`) in the desktop app. One fresh context per job (no storage,
+no downloads, service workers blocked, `--disable-gpu`), every request routed through `websearch._public` (no
+localhost / LAN / file:). The AI sees `_snapshot_text` (numbered elements from SNAPSHOT_JS `data-bid`, plus 5000-char
+parts of the words); tools open/search/click/type/choose/scroll/read/back/ask_ben/finish. `_secret_box` refuses
+typing into password/card boxes; `_risky_click` (buy, pay, sign in, send, delete...) and Enter in a non-search form
+wait for Allow (`allow_all` per job). Uses the loaded chat model (no swap), else `jobswitch.builder()` at 16K.
+Jobs in DATA_DIR/browse/<id> (task.json + page JPEGs), last 30 kept; browser closes after 15 idle minutes.
+Long coding jobs (coder.py): plan steps may be `doing`; `plan_nudge` every 10 calls without a plan update; finish
+with open steps is pushed back once (`plan_gate`); MAX_STEPS rounds continue up to LONG_ROUNDS=4 while the plan
+moved (setting `code_long_jobs`).
 
 ## Code that works (v0.41.0)
 

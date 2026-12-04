@@ -97,3 +97,9 @@
 .code-approve-more { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .code-approve-more input:not([type]) { width: 100%; }
 .code-approve-more label { display: flex; align-items: center; gap: 6px; }
+
+/* v0.45.0 long jobs: the step being worked on, and a progress bar */
+.code-plan-step.doing { color: var(--text); font-weight: 600; }
+.code-plan-bar { width: 120px; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.code-plan-bar i { display: block; height: 100%; background: var(--accent); }
+.code-plan-step .spinner { width: 12px; height: 12px; border-width: 2px; flex: none; }

@@ -58,8 +58,9 @@ export const TUTORIALS: Tutorial[] = [
     id: "characters", icon: "smile", title: "Characters", about: "Make, import and edit characters.", page: "characters", steps: [
       { icon: "sparkles", title: "One sentence is enough", text: "Press \"New character\", type an idea like \"a shy vampire librarian\" and press \"Write it for me\". A chat model must be loaded." },
       { icon: "note", title: "Check and change", text: "Burrow fills in the name, personality, first message and appearance. Change anything you like, then press Save." },
-      { icon: "upload", title: "Bring your own", text: "Press \"Import card\" and choose a character card (.png or .json) from SillyTavern, Chub or similar sites. The card art becomes their portrait." },
+      { icon: "upload", title: "Bring your own", text: "Press \"Import\" and choose a character card (.png or .json) from SillyTavern, Chub or similar sites. The card art becomes their portrait." },
       { icon: "chat", title: "Chat with them", text: "Press Chat on a character, or pick them under the box on the home screen." },
+      { icon: "box", title: "Share a character", text: "Open a character and press Share pack, then Download. The .burrowchar file holds their personality, look, outfits, trained look and voice. On another PC press Import and pick it: they look and sound the same there." },
     ],
   },
   {
@@ -79,6 +80,23 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "book", title: "Music for a story", text: "In a story chat, click the chat's name → Music for this story. The AI reads the story and writes a theme. It plays when you export the story as a visual novel." },
       { icon: "mic", title: "Make a character talk", text: "Under any picture in a chat, press Talk. The character says their line from the story in their own voice, lips in time. Pick Two people talking for a picture with two people, or Sing one of my songs. The first time, press Get it (a big one-time download)." },
       { icon: "shirt", title: "Minecraft skins and 3D figures", text: "Open a character with a locked look and press Minecraft skin / 3D figure (or press Skin / 3D on any picture in Images). Download the .png skin and add it in the Minecraft Launcher, or make a 3D figure and download it for Blender or a 3D printer." },
+      { icon: "speaker", title: "Listen to anything", text: "On the Listen to anything tab, pick a PDF, Word file or e-book, paste a web link, or paste text, then press Make the MP3. Download it to listen on a walk or in the car." },
+    ],
+  },
+  {
+    id: "gameart", icon: "palette", title: "Game art and crash fixes", about: "Minecraft textures, sprite sheets for games, and finding out why Minecraft crashed.", page: "gameart", steps: [
+      { icon: "palette", title: "A texture for your mod", text: "Open More → Game art. Pick Item or Block, type what it is (\"ruby ore in stone\") and press Make 4 tries. Burrow draws it with your picture model and turns it into real 16×16 pixel art." },
+      { icon: "folder", title: "Put it in the mod", text: "Click the try you like. Pick your Code project and a file name, then press Put it in. It lands in the mod's own textures folder. Or press Download PNG." },
+      { icon: "users", title: "Sprite sheets", text: "On the Sprite sheets tab, pick a saved character (they keep their look) or describe someone, list the poses, and press Make the sprite sheet. You get one PNG with every pose lined up, plus a frame list for game engines." },
+      { icon: "lifebuoy", title: "Minecraft crashed?", text: "Open the crash-reports folder (or logs → latest.log) in your Minecraft folder. Paste the file into any chat, or into Game art → Fix a crash. Burrow names the mod to blame and gives numbered steps to fix it." },
+    ],
+  },
+  {
+    id: "browser", icon: "globe", title: "Browser use", about: "The AI clicks through web pages for you in a safe, locked browser.", page: "browser", steps: [
+      { icon: "globe", title: "Give it a job", text: "Open More → Browser. Type what you want done on the web (\"find the newest Fabric version for 1.21 and what changed\") and press Start." },
+      { icon: "window", title: "Watch it work", text: "Each step shows up as it happens: what it opened, clicked or typed, with a picture of the page. Press see the page on any step for a big picture. Stop any time." },
+      { icon: "lock", title: "It's locked", text: "Every job gets a brand-new browser with none of your logins or passwords. It only opens public websites, can't download anything, and never types passwords or card numbers." },
+      { icon: "hand", title: "You decide the big clicks", text: "Before it buys, pays, signs in, sends, posts or deletes anything it asks you. Press Allow or Skip. When it's done, read its answer with the pages it used, or press Talk about it in a chat." },
     ],
   },
   {
@@ -96,6 +114,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "folder", title: "Make a project", text: "Open Projects and press \"New project\". Give it a name and instructions like \"Dark fantasy, slow burn\"." },
       { icon: "users", title: "Add the cast", text: "Add characters to the project. Every chat inside it knows who they are and how they look." },
       { icon: "note", title: "Notes", text: "Notes hold places, rules and facts. Switch one off to hide it from the AI without deleting it." },
+      { icon: "folder", title: "Ask your folder", text: "On the project page, under Your folder, press Folder and pick a folder of your files (documents, PDFs, notes, code). In the project's chats the AI answers from them and says which file it found the answer in." },
       { icon: "books", title: "Chats are chapters", text: "Each chat in a project is a chapter. In a chat, click the chat's name at the top → \"Next chapter\": Burrow writes a recap into the notes and opens the next chapter." },
       { icon: "key", title: "Lore book", text: "Give a note keywords (like \"Vell, harbor\") and it's only sent to the AI when one of them comes up. Great for big worlds." },
       { icon: "users", title: "Story keeper", text: "In a story chat, click the chat's name at the top → \"Story keeper\". It lists what everyone is wearing, how they are and what has happened. Burrow updates it by itself every couple of replies so the AI doesn't forget." },

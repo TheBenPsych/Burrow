@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { SystemInfo, api, fmtGB } from "../api";
+import { GpuWatch } from "./GpuWatch";
 
 /** Always-on memory bar in the sidebar: graphics memory (VRAM) and normal memory (RAM), plus a button that unloads
  * everything Burrow is holding so a game or another app gets the whole PC back. */
 export function GpuMeter({ sys, refresh }: { sys: SystemInfo | null; refresh?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [watch, setWatch] = useState(false);
   if (!sys) return <div className="gpu">Connecting…</div>;
   const g = sys.gpu;
   const holding = ["ready", "loading", "error"].includes(sys.llm.state) || ["ready", "starting"].includes(sys.image?.state || "");
@@ -44,8 +46,11 @@ export function GpuMeter({ sys, refresh }: { sys: SystemInfo | null; refresh?: (
         <span><i className="dot" style={{ background: "var(--meter-other)" }} />Other apps</span>
         <span style={{ marginLeft: "auto" }}
           title="The graphics chip's own (core) temperature. The memory chips run hotter, but the driver doesn't share that number.">
-          {g.temp_c ? `Core ${g.temp_c}°C` : ""}</span>
+          <span className={g.hot ? "warn-text" : ""}>{g.temp_c ? `Core ${g.temp_c}°C` : ""}</span></span>
       </div>
+      <button className="btn small ghost" style={{ marginTop: 6 }} onClick={() => setWatch(true)}
+        title="Live heat, power and memory graphs, with a warning when the card runs hot">Watch the card</button>
+      {watch && <GpuWatch onClose={() => setWatch(false)} />}
     </>;
   }
   return (
