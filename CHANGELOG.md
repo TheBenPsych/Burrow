@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.52.1] – 2026-12-04 · Faster chat model loading
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- The green **Ready** badge next to the chat model now shows how long the last load took (for example "Ready · 9.4s").
+
+### Performance fixes
+- **Qwen4 loads much faster and leaves your PC its RAM.** Windows kept counting Qwen4's whole model file as "in use"
+  while it loaded and afterwards, which left under half a GB of 32 GB free and made the load crawl (about 47 seconds
+  after making a picture). Burrow now hands those pages back to Windows while the model loads and whenever RAM runs
+  low. They stay in Windows' file cache, so the next load is faster too.
+- Every chat model loads a little faster: Burrow skips the chat engine's own trial fit, because Burrow's fit check
+  already decided the size.
+- Reading the chat model ahead after pictures skips Qwen4's large word table, which never needs to be in RAM.
+
+### Bug fixes
+- When RAM gets low, Burrow first takes back the chat engine's unused model pages before letting go of a picture
+  model it was keeping warm.
+
 ## [0.52.0] – 2026-12-04 · Build, test and watch it happen in the chat
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

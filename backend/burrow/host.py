@@ -221,6 +221,27 @@ def rss_mb(pid: int) -> int:
         return 0
 
 
+def trim_memory(pid: int | None) -> bool:
+    """Windows only: hand a process's memory pages back to Windows (EmptyWorkingSet). For an engine that maps its
+    model file (Qwen4's lazy word table needs that), the pages it already copied to the graphics card stay counted as
+    "in use" until this runs, because Windows can't let go of parts of a mapping the way Linux does. Trimmed file
+    pages stay in Windows' file cache, so anything the engine still needs comes straight back without the disk."""
+    if not WINDOWS or not pid:
+        return False
+    try:
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        h = k32.OpenProcess(0x0400 | 0x0100, False, int(pid))  # QUERY_INFORMATION | SET_QUOTA
+        if not h:
+            return False
+        try:
+            return bool(k32.K32EmptyWorkingSet(h))
+        finally:
+            k32.CloseHandle(h)
+    except Exception:  # noqa: BLE001 - only a speed-up: never break loading over it
+        return False
+
+
 def disks() -> list[tuple[str, str, str]]:
     """(device, mount point, file system) for each drive, like the lines of /proc/mounts."""
     try:
