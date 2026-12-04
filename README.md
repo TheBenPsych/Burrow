@@ -137,6 +137,13 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   Settings → Privacy, or per chat in the **+** menu.
 - ✨ **Automatic modes**: like Claude, the AI decides per message whether to think first, search the web or draw a
   picture. The **+** menu in the message box can set each one to Always or Off.
+- 🧱 **Minecraft art kit**: whole texture sets in one style, a pixel editor, a 3D preview, animated textures, and
+  **Test in Minecraft**, which opens the game with your mod and fixes a crash by itself (desktop app).
+- 📂 **A folder that stays up to date**: link a folder to a project and the AI always reads the newest version of
+  your files. Click a file under an answer to see the exact part it used.
+- 🎧 **Audiobooks with chapters**, a voice for each character, and pick up where you stopped.
+- 📦 **Share a whole story** (chats, characters, lore and pictures) as one file.
+- 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.
 

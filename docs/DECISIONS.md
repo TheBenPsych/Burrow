@@ -8,6 +8,29 @@ hasn't answered yet.
 
 ---
 
+## Improvements to what's built (2026-12-04) — Yes to all 15
+
+Sent after v0.45.0. Ben said yes to every one and "Build".
+1. Test everything button (runs each big feature once on the real graphics card, report to paste to Claude) — **Yes**
+2. Tidier More menu (pin favorites, the rest folds away) — **Yes**
+3. Browser inside any chat (a Browser switch) — **Yes**
+4. Browser that can see the page picture — **Yes**
+5. Save the browser's finds into a project's notes — **Yes**
+6. Matching texture sets (ore, raw, ingot, block, tools in one style) — **Yes**
+7. Tiny pixel editor, and any picture to a texture — **Yes**
+8. 3D preview of a texture on a block or held item — **Yes**
+9. Animated textures — **Yes**
+10. Test the mod in Minecraft (start it, read the log, fix a crash) — **Yes**
+11. Folder stays up to date, and a source opens the file at the right spot — **Yes**
+12. Better listening (chapters, pick up where you stopped, a voice per speaker) — **Yes**
+13. Share a whole story in one file — **Yes**
+14. Cool-down mode when the card runs hot — **Yes**
+15. Pick up a stopped coding job from its checklist — **Yes**
+
+Shipped: all 15 in v0.50.0. Test in Minecraft runs on the desktop app only (it opens the game on Ben's screen).
+
+---
+
 ## Qwen4 (2026-12-04) — Yes, full support
 
 Ben shared the Qwen4 release. Options shown: full support / coding pick only / wait for an uncensored version.
@@ -15,6 +38,8 @@ Ben shared the Qwen4 release. Options shown: full support / coding pick only / w
   and picture reading. Uncensored stories stay on Qwen3.8 27B abliterated until an uncensored Qwen4 exists.
 - Ben also asked for borrowing RAM when a model doesn't fit (added safety: only when RAM has room).
 - Not adopted: an unofficial "Qwen3.8 2B" as the helper (made by a stranger). The helper became Qwen3.5 2B instead.
+
+---
 
 ## List 2 of more automation (2026-12-04)
 

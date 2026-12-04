@@ -247,7 +247,7 @@ def trained_trees() -> dict[str, list[str]]:
 
 
 def _trained_notes(picks: list[dict[str, Any]], trees: dict[str, list[str]]) -> list[str]:
-    """v0.50: the pairing matters. Says which picture models of a setup work with your trained character looks."""
+    """v0.51: the pairing matters. Says which picture models of a setup work with your trained character looks."""
     from . import lineage
     if not trees:
         return []

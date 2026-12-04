@@ -24,9 +24,9 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, lineage, startup
 from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import browse, crashlog, folder, gameart, sharepack
+from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
-from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal
+from . import autolog, autopilot, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
 from . import ahead, feel, notify
 from . import health as healthcheck
@@ -144,9 +144,12 @@ app.include_router(talk.router)
 app.include_router(figure.router)
 app.include_router(story_clips.router)
 app.include_router(crashlog.router)
+app.include_router(gameart_more.router)
+app.include_router(mctest.router)
 app.include_router(gameart.router)
 app.include_router(browse.router)
 app.include_router(sharepack.router)
+app.include_router(storypack.router)
 app.include_router(folder.router)
 app.include_router(autolog.router)
 app.include_router(healthcheck.router)
@@ -154,6 +157,7 @@ app.include_router(fixit.router)
 app.include_router(doctor.router)
 app.include_router(safeupdate.router)
 app.include_router(autopilot.router)
+app.include_router(selftest.router)
 app.include_router(inbox.router)
 app.include_router(agent.router)
 app.include_router(goals.router)
@@ -278,6 +282,7 @@ class SettingsIn(BaseModel):
     auto_continue: bool | None = None
     self_heal: bool | None = None
     auto_tidy: bool | None = None
+    gpu_cooldown: bool | None = None
     auto_memory: bool | None = None
     cpu_quick_answers: bool | None = None
     auto_load_on_start: bool | None = None
@@ -371,6 +376,7 @@ def _settings() -> dict[str, Any]:
         "fast_replies": bool(db.get_setting("fast_replies", True)),
         "self_heal": bool(db.get_setting("self_heal", True)),
         "auto_tidy": bool(db.get_setting("auto_tidy", True)),
+        "gpu_cooldown": bool(db.get_setting("gpu_cooldown", True)),
         "auto_memory": bool(db.get_setting("auto_memory", True)),
         "cpu_quick_answers": bool(db.get_setting("cpu_quick_answers", True)),
         "online_checks": online_checks(),
@@ -422,6 +428,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("self_heal", s.self_heal)
     if s.auto_tidy is not None:
         db.set_setting("auto_tidy", s.auto_tidy)
+    if s.gpu_cooldown is not None:
+        db.set_setting("gpu_cooldown", s.gpu_cooldown)
     if s.auto_memory is not None:
         db.set_setting("auto_memory", s.auto_memory)
     if s.cpu_quick_answers is not None:
@@ -819,6 +827,7 @@ class ChatIn(BaseModel):
     speaker: str | None = None  # group scenes: which character answers (None = Burrow picks)
     nudge: bool = False  # group scenes: the next character talks without a new message from you
     research: bool = False  # v0.23.0 Research mode: many searches and pages, then a report with sources
+    browser: bool = False  # v0.50 Browser in chat: the locked browser does the job first
     attachments: list[str] = Field(default_factory=list, max_length=20)  # uploaded pictures / files to send with it
 
 
@@ -1725,6 +1734,16 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     if found:
                         system = (system + "\n\n" if system else "") + found
                 web = "off"
+            if body.browser and ask_text and not cont_msg and not body.research:
+                found = ""
+                async for kind, sid, text_, state in browse.in_chat(ask_text, cid):
+                    if kind == "step":
+                        yield step(sid, text_, state)
+                    else:
+                        found = text_
+                if found:
+                    system = (system + "\n\n" if system else "") + found
+                web = "off"
             if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
@@ -1756,6 +1775,13 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         system = (system + "\n\n" if system else "") + text_
             if ask_text and not cont_msg and folder.has_files(conv.get("project_id")):  # v0.45.0 ask your folder
                 yield step("folder", "Looking through your folder")
+                try:
+                    synced = await asyncio.wait_for(folder.maybe_sync(conv["project_id"]), 30)  # v0.50 linked folder
+                    if synced and (synced.get("added") or synced.get("changed") or synced.get("removed")):
+                        yield step("folder", f"Read {synced['added'] + synced['changed']} new or changed files, "
+                                             f"{synced['removed']} gone")
+                except Exception:  # noqa: BLE001 - the copy Burrow already has still works
+                    pass
                 try:
                     hits = await asyncio.wait_for(asyncio.to_thread(
                         folder.search, conv["project_id"], ask_text, int(ctx * folder.SHARE)), 20)
@@ -2290,7 +2316,7 @@ def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
     t = lineage.tree(m)
     out = {**m, "family": meta.get("family", ""), "family_label": fam["label"] if fam else "Unknown type",
            "supported": bool(fam), "tree": t, "tree_label": lineage.label(t)}
-    if m["kind"] == "lora":  # v0.50: the model a trained look was made on, so the Images page can say how well it fits
+    if m["kind"] == "lora":  # v0.51: the model a trained look was made on, so the Images page can say how well it fits
         base = lineage.trained_base(m)
         out["base_id"] = base["id"] if base else ""
     if m["kind"] in ("checkpoint", "diffusion_model") and fam:

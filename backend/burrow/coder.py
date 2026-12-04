@@ -329,7 +329,7 @@ def load_task(tid: str) -> dict[str, Any]:
             if e.get("state") in ("pending", "running"):
                 e["state"] = "stopped"
         t["events"].append({"n": len(t["events"]), "t": _now(), "kind": "error",
-                            "text": "Burrow was restarted, so this task stopped. Type below to carry on."})
+                            "text": "Burrow was restarted, so this task stopped. Press Pick up where it left off, or type below."})
         _write_json(p, t)
     return t
 
@@ -1497,6 +1497,43 @@ async def code_say(tid: str, body: Say) -> dict[str, Any]:
     start(t, body.text)
     touch_project(t["project_id"])
     return {"ok": True}
+
+
+def resume_text(t: dict[str, Any]) -> str:
+    """v0.50: the message that picks a stopped job up from its checklist (after a restart, Stop, or running out of
+    steps). The files are the truth, so it looks again instead of trusting what it remembers."""
+    plan = t.get("plan") or []
+    cur = current_step(plan)
+    changed = list(dict.fromkeys(e["path"] for e in t.get("events") or [] if e.get("kind") == "change" and e.get("path")
+                                 and e.get("state") in ("allowed", "auto", "done")))[-15:]
+    lines = ["Pick up where you left off. This job was stopped before it was finished.", "", "Your plan:", plan_text(t)]
+    if changed:
+        lines += ["", "Files you already changed: " + ", ".join(changed)]
+    if cur >= 0:
+        lines += ["", f"Carry on from step {cur + 1}: {plan[cur]['text']}. Don't redo the steps marked done. Look at the "
+                  "files you need again first (they are the truth, your memory of them may be out of date), then keep "
+                  "going and mark each step done with update_plan."]
+    else:
+        lines += ["", "Every step is marked done. Check that the work really is finished (build it if it can be built), "
+                  "then call finish."]
+    return "\n".join(lines)
+
+
+@router.post("/api/code/tasks/{tid}/resume")
+async def code_resume(tid: str) -> dict[str, Any]:
+    t = load_task(tid)
+    if t["state"] in ("running", "waiting_ok") and tid in _live:
+        raise HTTPException(409, "It's still working.")
+    if not t.get("plan"):
+        raise HTTPException(409, "This job has no checklist to pick up from. Type what to do next instead.")
+    if t.get("mode") == "talk":
+        raise HTTPException(409, "This is still a talk. Press Start building first.")
+    cur = current_step(t["plan"])
+    for i, st in enumerate(t["plan"]):
+        st["doing"] = i == cur
+    start(t, resume_text(t))
+    touch_project(t["project_id"])
+    return {"ok": True, "step": cur + 1}
 
 
 @router.post("/api/code/tasks/{tid}/answer")

@@ -218,7 +218,7 @@ def trained_lora(c: dict[str, Any], model_id: str | None = None) -> dict[str, An
         m = db.get_model(model_id)
         if m:
             level = lineage.fit(lo, m)
-            # v0.50: a look trained on an Illustrious model isn't put on a Pony or realistic model any more (it barely
+            # v0.51: a look trained on an Illustrious model isn't put on a Pony or realistic model any more (it barely
             # shows there and only muddies the picture); pictures of this character are sent to a model it fits
             if not lineage.usable(level):
                 return None

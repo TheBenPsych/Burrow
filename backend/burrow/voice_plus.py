@@ -321,14 +321,31 @@ def book_on_gpu() -> bool:
 docs: dict[str, tuple[str, str]] = {}  # v0.45.0 listen to anything: {id: (title, text)} for this session
 
 
-def _story_text(kind: str, oid: str) -> tuple[str, str, str | None]:
-    """(title, story text, the chat's character) for a chat or a whole project, without picture tags."""
+CHAPTER_LINE = re.compile(r"^\s*(?:#{1,3}\s*)?((?:chapter|part|book|prologue|epilogue|interlude)\b[^\n]{0,80})\s*$", re.I | re.M)
+
+
+def _split_chapters(text: str) -> list[tuple[str, str]]:
+    """A document's own chapter headings ("Chapter 3", "Part Two", "Prologue") as chapters; else one chapter."""
+    marks = list(CHAPTER_LINE.finditer(text))
+    if len(marks) < 2:
+        return [("", text)]
+    out = []
+    if text[:marks[0].start()].strip():
+        out.append(("Start", text[:marks[0].start()]))
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        out.append((m.group(1).strip().rstrip(".:"), text[m.end():end]))
+    return out
+
+
+def _story_parts(kind: str, oid: str) -> tuple[str, list[tuple[str, str]], str | None, dict[str, str]]:
+    """(title, [(chapter name, text)], the chat's character, {character name: id} of the people in it)."""
     from . import main as m
     if kind == "text":
         if oid not in docs:
             raise HTTPException(404, "That text is gone. Add it again.")
         title, text = docs[oid]
-        return title, text, None
+        return title, _split_chapters(text), None, {}
     if kind == "conversations":
         conv = db.get_conversation(oid)
         if not conv:
@@ -340,68 +357,188 @@ def _story_text(kind: str, oid: str) -> tuple[str, str, str | None]:
             raise HTTPException(404, "Project not found")
         convs = sorted(db.list_conversations(oid), key=lambda c: c["created_at"])
         title, who = p["name"], None
-    parts = []
+    cast: dict[str, str] = {}
+    for c in convs:
+        for cid in [c.get("character_id"), *(((c.get("settings") or {}).get("group")) or [])]:
+            ch = db.get_character(cid) if cid else None
+            if ch and ch.get("name"):
+                cast[ch["name"].strip()] = cid
+    chapters = []
     for name, ps in m._export_chapters(convs, "story", "txt"):
+        body = "\n\n".join(ps)
         if len(convs) > 1:
-            parts.append(name + ".")
-        parts.extend(ps)
-    return title, "\n\n".join(parts), who
+            body = name + ".\n\n" + body
+        chapters.append((name if len(convs) > 1 else "", body))
+    return title, chapters, who, cast
 
 
-async def _make_book(bid: str, kind: str, oid: str, feeling: bool) -> None:
+def _story_text(kind: str, oid: str) -> tuple[str, str, str | None]:
+    """(title, story text, the chat's character) for a chat or a whole project, without picture tags."""
+    title, chapters, who, _ = _story_parts(kind, oid)
+    return title, "\n\n".join(t for _, t in chapters), who
+
+
+QUOTE = re.compile(r"[\"“”]([^\"“”]{1,600})[\"“”]")
+
+
+def speakers_in(piece: str, names: list[str]) -> list[tuple[str | None, str]]:
+    """A piece split into narration (None) and lines spoken by a named person, found from who is named next to the
+    quote ("…," Mara said / Mara whispered, "…"). A quote with nobody named stays with the narrator."""
+    if not names or not QUOTE.search(piece):
+        return [(None, piece)]
+    name_re = re.compile(r"\b(" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True)) + r")\b", re.I)
+    by_low = {n.lower(): n for n in names}
+    out: list[tuple[str | None, str]] = []
+    pos = 0
+    quotes = list(QUOTE.finditer(piece))
+    last_speaker: str | None = None
+    for i, q in enumerate(quotes):
+        before = piece[pos:q.start()]
+        if before.strip():
+            out.append((None, before.strip()))
+        after_end = quotes[i + 1].start() if i + 1 < len(quotes) else len(piece)
+        after = piece[q.end():min(after_end, q.end() + 90)]
+        near_before = before[-90:]
+        m = name_re.search(after) or (list(name_re.finditer(near_before)) or [None])[-1]
+        who = by_low[m.group(1).lower()] if m else (last_speaker if not before.strip() else None)
+        last_speaker = who
+        out.append((who, q.group(1).strip()))
+        pos = q.end()
+    if piece[pos:].strip():
+        out.append((None, piece[pos:].strip()))
+    merged: list[tuple[str | None, str]] = []
+    for who, t in out:
+        if merged and merged[-1][0] == who:
+            merged[-1] = (who, merged[-1][1] + " " + t)
+        else:
+            merged.append((who, t))
+    return [x for x in merged if re.search(r"\w", x[1])]
+
+
+KOKORO_POOL = ["am_michael", "af_bella", "bm_george", "af_nicole", "am_fenrir", "bf_emma", "am_puck", "af_sky"]
+
+
+def cast_voices(cast: dict[str, str], feeling: bool, narrator: Any) -> dict[str, Any]:
+    """A different voice for each person: their own if they have one, else the next free one."""
+    used = {narrator.get("speaker") if feeling else narrator.get("id")}
+    out: dict[str, Any] = {}
+    pool = [x for x in (list(SPEAKERS) if feeling else KOKORO_POOL)]
+    for name, cid in cast.items():
+        mine = voice_of(cid) if feeling else None
+        if not feeling:
+            ch = db.get_character(cid) or {}
+            if (ch.get("voice") or {}).get("id"):
+                mine = voice.voice_for(cid)
+        if not mine:
+            free = [x for x in pool if x not in used] or pool
+            pick = free[0]
+            mine = {"model": "custom", "speaker": pick, "style": ""} if feeling else (pick, 1.0)
+        used.add(mine.get("speaker") if isinstance(mine, dict) else mine[0])
+        out[name] = mine
+    return out
+
+
+def _meta_path(bid: str) -> Path:
+    return BOOKS_DIR / f"{bid}.json"
+
+
+def _save_meta(b: dict[str, Any]) -> None:
+    try:
+        keep = {k: b.get(k) for k in ("id", "title", "state", "status", "done", "total", "error", "feeling", "created_at",
+                                      "file", "minutes", "chapters", "position", "voices")}
+        _meta_path(b["id"]).write_text(json.dumps(keep), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _load_saved() -> None:
+    """Finished recordings from before a restart (v0.50: they stay, with chapters and where you stopped)."""
+    if not BOOKS_DIR.exists():
+        return
+    for f in BOOKS_DIR.glob("*.json"):
+        bid = f.stem
+        if bid in books or not re.fullmatch(r"[0-9a-f]{16}", bid):
+            continue
+        try:
+            b = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if b.get("state") == "done" and (BOOKS_DIR / str(b.get("file") or "")).exists():
+            books[bid] = b
+
+
+async def _make_book(bid: str, kind: str, oid: str, feeling: bool, voices: bool = False) -> None:
     import numpy as np
     import soundfile as sf
     b = books[bid]
     try:
-        title, text, who = _story_text(kind, oid)
-        pieces = chunks(text)
-        if not pieces:
+        title, chapters, who, cast = _story_parts(kind, oid)
+        plan = [(ci, piece) for ci, (_, text) in enumerate(chapters) for piece in chunks(text)]
+        if not plan:
             raise RuntimeError("There's no story text to read yet.")
-        b.update(total=len(pieces), title=title)
+        b.update(total=len(plan), title=title, chapters=[])
         narrator = (db.get_setting("narrator", {}) or {})
         v = voice_of(who) if feeling else None
         if feeling and not v:
             sp = narrator.get("speaker") if narrator.get("speaker") in SPEAKERS else "Ryan"
             v = {"model": "custom", "speaker": sp, "style": narrator.get("style") or "A calm, warm storyteller."}
+        kid, speed = voice.voice_for(who)
+        kid = narrator.get("id") if narrator.get("id") and not who else kid
+        # v0.50: a voice for each person (the story's character keeps theirs when they're the narrator's voice too)
+        people = cast_voices({n: c for n, c in cast.items() if c != who}, feeling,
+                             v if feeling else {"id": kid}) if voices and cast else {}
+        b["voices"] = {n: (x.get("speaker") or "their own voice") if isinstance(x, dict) else x[0] for n, x in people.items()}
         BOOKS_DIR.mkdir(parents=True, exist_ok=True)
         path = BOOKS_DIR / f"{bid}.mp3"
         # v0.36.1: each part is written to the MP3 as soon as it is read, instead of holding the whole book in RAM
         # (a long project read aloud was several GB of audio before it was saved)
         out_file: Any = None
         samples, rate, finished = 0, 24000, False
+        last_chapter = -1
+
+        async def read(text: str, speaker: str | None, tmp: str, i: int) -> tuple[Any, int]:
+            sv = people.get(speaker) if speaker else None
+            if feeling:
+                use = sv if isinstance(sv, dict) else v
+                out = Path(tmp) / f"{i}.wav"
+                try:
+                    await engine.say(request_for(use, text, out), swap=True)
+                except RuntimeError:  # the engine was stopped for a picture: start it again once
+                    await engine.say(request_for(use, text, out), swap=True)
+                data, got = await asyncio.to_thread(sf.read, str(out), dtype="float32")
+                out.unlink(missing_ok=True)
+                return data, got
+            k_id, k_speed = sv if isinstance(sv, tuple) else (kid, speed)
+            k = await asyncio.to_thread(voice._kokoro)
+            return await asyncio.to_thread(k.create, text, voice=k_id, speed=k_speed,
+                                           lang="en-gb" if k_id.startswith("b") else "en-us")
         try:
             with tempfile.TemporaryDirectory() as tmp:
-                for i, piece in enumerate(pieces):
+                for i, (ci, piece) in enumerate(plan):
                     if b.get("cancel"):
                         b.update(state="cancelled", status="Stopped")
                         return
-                    b.update(done=i, status=f"Reading part {i + 1} of {len(pieces)}…")
-                    if v:
-                        out = Path(tmp) / f"{i}.wav"
-                        try:
-                            await engine.say(request_for(v, piece, out), swap=True)
-                        except RuntimeError:  # the engine was stopped for a picture: start it again once
-                            await engine.say(request_for(v, piece, out), swap=True)
-                        data, got_rate = await asyncio.to_thread(sf.read, str(out), dtype="float32")
-                        out.unlink(missing_ok=True)
-                    else:
-                        kid, speed = voice.voice_for(who)
-                        kid = narrator.get("id") if narrator.get("id") and not who else kid
-                        k = await asyncio.to_thread(voice._kokoro)
-                        data, got_rate = await asyncio.to_thread(
-                            k.create, piece, voice=kid, speed=speed, lang="en-gb" if kid.startswith("b") else "en-us")
-                    data = np.asarray(data, dtype="float32")
-                    if data.ndim > 1:
-                        data = data.mean(axis=1)
-                    if out_file is None:
-                        rate = int(got_rate)
-                        out_file = sf.SoundFile(str(path), "w", samplerate=rate, channels=1, format="MP3")
-                    elif int(got_rate) != rate:  # never expected (both voices are 24 kHz): stretch to match
-                        idx = np.linspace(0, len(data) - 1, max(1, round(len(data) * rate / int(got_rate))))
-                        data = np.interp(idx, np.arange(len(data)), data).astype("float32")
-                    pause = np.zeros(int(rate * 0.45), dtype="float32")  # a short breath between parts
-                    await asyncio.to_thread(out_file.write, np.concatenate([data, pause]))
-                    samples += len(data) + len(pause)
+                    b.update(done=i, status=f"Reading part {i + 1} of {len(plan)}…")
+                    if ci != last_chapter:
+                        last_chapter = ci
+                        b["chapters"].append({"title": chapters[ci][0] or (title if ci == 0 else f"Part {ci + 1}"),
+                                              "at": round(samples / rate, 2)})
+                    segs = speakers_in(piece, list(people)) if people else [(None, piece)]
+                    for si, (speaker, seg) in enumerate(segs):
+                        data, got_rate = await read(seg, speaker, tmp, i * 100 + si)
+                        data = np.asarray(data, dtype="float32")
+                        if data.ndim > 1:
+                            data = data.mean(axis=1)
+                        if out_file is None:
+                            rate = int(got_rate)
+                            out_file = sf.SoundFile(str(path), "w", samplerate=rate, channels=1, format="MP3")
+                        elif int(got_rate) != rate:  # never expected (both voices are 24 kHz): stretch to match
+                            idx = np.linspace(0, len(data) - 1, max(1, round(len(data) * rate / int(got_rate))))
+                            data = np.interp(idx, np.arange(len(data)), data).astype("float32")
+                        gap = 0.45 if si == len(segs) - 1 else 0.2  # a short breath between parts
+                        pause = np.zeros(int(rate * gap), dtype="float32")
+                        await asyncio.to_thread(out_file.write, np.concatenate([data, pause]))
+                        samples += len(data) + len(pause)
             b["status"] = "Saving the MP3…"
             finished = True
         finally:
@@ -409,7 +546,11 @@ async def _make_book(bid: str, kind: str, oid: str, feeling: bool) -> None:
                 await asyncio.to_thread(out_file.close)
             if not finished:
                 path.unlink(missing_ok=True)
-        b.update(state="done", status="Ready", done=len(pieces), file=path.name, minutes=round(samples / rate / 60, 1))
+        if len(b["chapters"]) < 2:
+            b["chapters"] = []
+        b.update(state="done", status="Ready", done=len(plan), file=path.name, minutes=round(samples / rate / 60, 1),
+                 position=0)
+        _save_meta(b)
     except NoRoom as e:
         b.update(state="error", status="Failed", error=str(e))
     except HTTPException as e:
@@ -428,6 +569,7 @@ class BookIn(BaseModel):
     kind: str = Field(..., pattern="^(conversations|projects|text)$")
     id: str
     feeling: bool = False
+    voices: bool = False  # v0.50: a voice for each person in the story
 
 
 @router.post("/api/audiobooks")
@@ -442,7 +584,7 @@ async def start_book(body: BookIn) -> dict[str, Any]:
     bid = uuid.uuid4().hex[:16]
     books[bid] = {"id": bid, "state": "working", "status": "Starting…", "done": 0, "total": 0, "error": "",
                   "feeling": body.feeling, "created_at": time.time(), "file": ""}
-    config.background(_make_book(bid, body.kind, body.id, body.feeling))
+    config.background(_make_book(bid, body.kind, body.id, body.feeling, body.voices))
     return books[bid]
 
 
@@ -503,14 +645,44 @@ async def listen(body: ListenIn) -> dict[str, Any]:
 
 @router.get("/api/audiobooks")
 def list_books() -> list[dict[str, Any]]:
+    _load_saved()
     return sorted(books.values(), key=lambda b: -b["created_at"])
 
 
 @router.get("/api/audiobooks/{bid}")
 def get_book(bid: str) -> dict[str, Any]:
+    _load_saved()
     if bid not in books:
         raise HTTPException(404, "Not found")
     return books[bid]
+
+
+class PositionIn(BaseModel):
+    seconds: float = Field(ge=0, le=60 * 60 * 200)
+
+
+@router.put("/api/audiobooks/{bid}/position")
+def save_position(bid: str, body: PositionIn) -> dict[str, Any]:
+    """Where you stopped listening, so it picks up there next time (on any device)."""
+    _load_saved()
+    b = books.get(bid)
+    if not b or b.get("state") != "done":
+        raise HTTPException(404, "Not found")
+    b["position"] = round(body.seconds, 1)
+    _save_meta(b)
+    return {"ok": True, "position": b["position"]}
+
+
+@router.delete("/api/audiobooks/{bid}")
+def delete_book(bid: str) -> dict[str, bool]:
+    _load_saved()
+    b = books.get(bid)
+    if not b or b.get("state") == "working":
+        raise HTTPException(404, "Not found")
+    for f in (BOOKS_DIR / f"{bid}.mp3", _meta_path(bid)):
+        f.unlink(missing_ok=True)
+    books.pop(bid, None)
+    return {"ok": True}
 
 
 @router.post("/api/audiobooks/{bid}/cancel")
@@ -522,6 +694,7 @@ def cancel_book(bid: str) -> dict[str, Any]:
 
 @router.get("/api/audiobooks/{bid}/file")
 def book_file(bid: str) -> FileResponse:
+    _load_saved()
     b = books.get(bid)
     if not b or not b.get("file") or not (BOOKS_DIR / b["file"]).exists():
         raise HTTPException(404, "Not ready")

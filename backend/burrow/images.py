@@ -238,7 +238,7 @@ class ImageJobs:
             lm = db.get_model(item.get("id") or "")
             if not lm or lm["kind"] != "lora":
                 raise ImageError("One of the LoRAs isn't installed any more.", "missing_lora")
-            # v0.50: a LoRA from another family tree (a Flux LoRA on an SDXL model) is left out with a note, and one
+            # v0.51: a LoRA from another family tree (a Flux LoRA on an SDXL model) is left out with a note, and one
             # that only works weakly here (an Illustrious LoRA on a Pony model) gets a note
             level = lineage.fit(lm, model)
             msg = lineage.note(lm, model, level)
@@ -404,6 +404,8 @@ class ImageJobs:
             job["status"] = "Waiting for the picture change to finish…"
             await asyncio.sleep(0.5)
             waited += 0.5
+        from . import gpu  # v0.50: cool-down mode
+        await gpu.cool_down(lambda m: job.update(status=m), lambda: job["id"] in self._cancel)
         job.update(state="preparing", status="Checking your graphics card…")
         plan = self.plan(p)  # again: files may have changed while it waited
         model = plan["model"]

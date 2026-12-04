@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { req } from "../api";
+import { pickFolder, req } from "../api";
 import { ErrorNote } from "./CopyForClaude";
 import { IconFolder, IconTrash, IconUpload } from "./icons";
 
@@ -21,8 +21,28 @@ export function FolderCard({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [open, setOpen] = useState(false);
-  const load = useCallback(() => req<{ files: FFile[]; meaning: boolean }>("GET", `/api/projects/${projectId}/folder`)
-    .then((r) => { setFiles(r.files); setMeaningOn(r.meaning); }).catch(() => {}), [projectId]);
+  const [linked, setLinked] = useState("");
+  const [typing, setTyping] = useState<string | null>(null);
+  const load = useCallback(() => req<{ files: FFile[]; meaning: boolean; linked: string }>("GET", `/api/projects/${projectId}/folder`)
+    .then((r) => { setFiles(r.files); setMeaningOn(r.meaning); setLinked(r.linked || ""); }).catch(() => {}), [projectId]);
+  type Sync = { path?: string; missing?: boolean; added: number; changed: number; removed: number };
+  const said = (r: Sync) => setErr(r.missing ? "Burrow can't find the linked folder any more. Link it again." :
+    `Up to date: ${r.added} new, ${r.changed} changed, ${r.removed} gone.`);
+  const linkTo = async (path: string) => {
+    setErr(""); setBusy("Reading the folder…");
+    try { said(await req<Sync>("PUT", `/api/projects/${projectId}/folder/link`, { path })); setTyping(null); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(""); load(); }
+  };
+  const linkFolder = async () => {
+    const picked = await pickFolder(linked);
+    if (picked === null) setTyping(linked);  // not in the desktop app: type the path
+    else if (picked) linkTo(picked);
+  };
+  const syncNow = async () => {
+    setBusy("Looking for changes…");
+    try { said(await req<Sync>("POST", `/api/projects/${projectId}/folder/sync`)); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(""); load(); }
+  };
   useEffect(() => { load(); }, [load]);
   const add = async (list: FileList | null) => {
     if (!list?.length) return;
@@ -60,6 +80,18 @@ export function FolderCard({ projectId }: { projectId: string }) {
       <p className="hint">Add a folder of your own files and the AI answers from them in this project's chats, saying which file each
         answer came from. Only the parts that match each message are used, so big folders are fine.
         {!meaningOn && " Tip: turn on Search by meaning (Settings → Chat) so it finds things by what they mean, not only by matching words."}</p>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+        {linked ? <>
+          <span className="hint grow" title={linked}>Linked to <b>{linked}</b>. Changes are read by themselves before each answer.</span>
+          <button className="btn small ghost" onClick={syncNow}>Check now</button>
+          <button className="btn small ghost" onClick={async () => { await req("POST", `/api/projects/${projectId}/folder/unlink`); load(); }}>Unlink</button>
+        </> : <button className="btn small ghost" onClick={linkFolder}
+          title="Burrow follows a folder on this PC: new and changed files are read again by themselves">Link a folder that stays up to date</button>}
+      </div>
+      {typing !== null && <div className="row" style={{ gap: 6, marginBottom: 6 }}>
+        <input type="text" className="grow" value={typing} onChange={(e) => setTyping(e.target.value)} placeholder="C:\Users\Ben\Documents\My notes" />
+        <button className="btn small primary" disabled={!typing.trim()} onClick={() => linkTo(typing)}>Link</button>
+        <button className="btn small ghost" onClick={() => setTyping(null)}>Cancel</button></div>}
       {busy && <div className="row" style={{ gap: 8 }}><span className="spinner" /><span className="hint">{busy}</span></div>}
       {err && <ErrorNote>{err}</ErrorNote>}
       {files.length === 0 ? <div className="hint">No files yet.</div> : <>

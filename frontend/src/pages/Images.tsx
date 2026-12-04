@@ -366,7 +366,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
                 })}
               </div>}
             {picked.map((c) => {
-              // v0.50: a trained look only really works on a model from its own family tree
+              // v0.51: a trained look only really works on a model from its own family tree
               const lo = c.trained?.lora_id && !c.trained?.off ? loras.find((l) => l.id === c.trained!.lora_id) : undefined;
               const f = lo ? loraFit(lo, model) : "unknown";
               if (!lo || (f !== "weak" && f !== "no")) return null;

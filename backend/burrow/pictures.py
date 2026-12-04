@@ -213,7 +213,7 @@ def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None, text: st
                              for c in chars if (c.get("trained") or {}).get("lora_id")
                              and not (c.get("trained") or {}).get("off")) if lo]
     choice = str((conv.get("settings") or {}).get("picture_model") or "")
-    # v0.50: the chat's own pick wins, unless a pictured character's trained look can't work on it (then they'd be
+    # v0.51: the chat's own pick wins, unless a pictured character's trained look can't work on it (then they'd be
     # drawn as someone else, so the picture goes to a model their trained look fits)
     if choice in ok and all(lineage.usable(lineage.fit(lo, ok[choice])) for lo in trained):
         return ok[choice]

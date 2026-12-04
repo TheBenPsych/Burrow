@@ -1,4 +1,4 @@
-"""v0.50: LoRAs and image models are matched by family tree (Illustrious / Pony / regular SDXL / other families)."""
+"""v0.51: LoRAs and image models are matched by family tree (Illustrious / Pony / regular SDXL / other families)."""
 import uuid
 
 

@@ -64,7 +64,7 @@ def trained_base(lora: dict[str, Any]) -> dict[str, Any] | None:
         m = db.get_model(meta["base_model_id"])
         if m:
             return m
-    if meta.get("source") == "trained" and meta.get("base_model"):  # looks trained before v0.50 kept only the name
+    if meta.get("source") == "trained" and meta.get("base_model"):  # looks trained before v0.51 kept only the name
         for m in db.list_models():
             if m["kind"] in ("checkpoint", "diffusion_model") and m["name"] == meta["base_model"]:
                 return m

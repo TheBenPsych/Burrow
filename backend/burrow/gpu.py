@@ -97,3 +97,34 @@ def watch() -> dict[str, Any]:
 def invalidate() -> None:
     global _cache
     _cache = None
+
+
+COOL_TO = HOT_C - 6   # wait until the card is this cool again
+COOL_MAX = 240        # seconds: never wait longer than this for one job
+
+
+async def cool_down(set_status, should_stop=lambda: False) -> float:  # noqa: ANN001 - small callbacks
+    """Cool-down mode (on by default): when the card is hot, wait a little before the next picture or clip, so it
+    doesn't run hot for hours. Returns the seconds waited."""
+    import asyncio
+    from . import db
+    if not db.get_setting("gpu_cooldown", True):
+        return 0.0
+    s = await asyncio.to_thread(status, 0)
+    if not s.get("available") or s.get("temp_c", 0) < HOT_C:
+        return 0.0
+    t0 = time.monotonic()
+    first = s.get("temp_c", 0)
+    while time.monotonic() - t0 < COOL_MAX and not should_stop():
+        set_status(f"Letting the graphics card cool down ({s.get('temp_c', 0)}°C)…")
+        await asyncio.sleep(2)
+        s = await asyncio.to_thread(status, 0)
+        if s.get("temp_c", 0) <= COOL_TO or not s.get("available"):
+            break
+    waited = time.monotonic() - t0
+    try:
+        from . import autolog
+        autolog.record("cooldown", f"Let the graphics card cool down for {waited:.0f} s ({first}°C → {s.get('temp_c', 0)}°C)")
+    except Exception:  # noqa: BLE001 - the timeline is a nice-to-have
+        pass
+    return waited
