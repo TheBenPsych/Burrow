@@ -1,6 +1,8 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { Sidebar } from "./components/Sidebar";
+import { InboxPage } from "./pages/Inbox";
+import { work } from "./work";
 import { ShortcutsDialog } from "./components/Shortcuts";
 import { Toasts, toast, isHidden, onHiddenChange, setOpenChat } from "./components/Toast";
 import { auto } from "./auto";
@@ -159,6 +161,14 @@ export function App() {
   const [modelUpdates, setModelUpdates] = useState(0);
   // Burrow checks the recommended-setups list on GitHub daily; show a count when a better model is recommended.
   const [newerSetups, setNewerSetups] = useState(0);
+  // v0.46.0: questions and OKs waiting in the Inbox show as a count on "Inbox".
+  const [inboxOpen, setInboxOpen] = useState(0);
+  useEffect(() => {
+    const check = () => work.inbox().then((b) => setInboxOpen(b.open)).catch(() => {});
+    check();
+    const t = setInterval(check, 30000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => {
     const check = () => recApi.overview().then((r) => setNewerSetups(r.newer.length)).catch(() => {});
     const first = setTimeout(check, 20000);
@@ -209,6 +219,7 @@ export function App() {
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
       onUpdate={() => setDialog("update")} updateFail={updateFail} section={route.id} />; break;
     case "artifacts": body = <ArtifactsPage go={go} />; break;
+    case "inbox": body = <InboxPage go={go} onCount={setInboxOpen} />; break;
     case "chats": body = <ChatsPage convs={convs} projects={projects} go={go} refreshConvs={refreshConvs} />; break;
     case "help": body = <HelpPage />; break;
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
@@ -234,7 +245,7 @@ export function App() {
       <Sidebar route={route} go={go} collapsed={collapsed} toggleSide={toggleSide} convs={convs} projects={projects}
         refreshConvs={refreshConvs} sys={sys} refreshSys={refreshSys} update={update} onUpdate={() => setDialog("update")}
         onShutdown={() => setDialog("shutdown")} pinSet={pinSet} onLock={() => api.lockNow().finally(() => setLocked(true))}
-        onSearch={() => setSearching(true)} modelUpdates={modelUpdates} newerSetups={newerSetups} />
+        onSearch={() => setSearching(true)} modelUpdates={modelUpdates} newerSetups={newerSetups} inboxOpen={inboxOpen} />
       <main className="main">
         {collapsed && <button className="icon-btn side-open" onClick={toggleSide} aria-label="Open sidebar" title="Open sidebar"><IconSidebar /></button>}
         <SwapBanner sys={sys} />

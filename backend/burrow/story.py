@@ -75,7 +75,16 @@ async def next_chapter(cid: str, body: NextChapterIn) -> dict[str, Any]:
     if settings:
         new = db.update_conversation(new["id"], {"settings": settings}) or new
     db.touch_project(conv["project_id"])
-    return {"conversation": {**new, "messages": []}, "recap": recap_note, "number": n + 1}
+    extras: dict[str, Any] = {}
+    if recap_note:  # v0.47.0: a chapter title from the recap (when you didn't give one) and a cover picture
+        from . import storypilot
+        try:
+            extras = await storypilot.chapter_extras(conv, new, recap_note["content"], n + 1, bool(body.title.strip()))
+        except Exception:  # noqa: BLE001
+            extras = {}
+        if extras.get("title"):
+            new = db.get_conversation(new["id"]) or new
+    return {"conversation": {**new, "messages": []}, "recap": recap_note, "number": n + 1, **extras}
 
 
 class GroupIn(BaseModel):

@@ -170,6 +170,24 @@ class H(BaseHTTPRequestHandler):
     def agent(self, body):
         """A pretend coding model (Stage 8): a fixed little task, sent as streamed tool calls like llama-server does."""
         done = sum(1 for m in body["messages"] if m["role"] == "tool")
+        names = {t["function"]["name"] for t in body.get("tools") or []}
+        if "write_part" in names:  # v0.46.0: a big goal, worked through step by step
+            return self.script(done, [
+                ("update_plan", {"steps": [{"text": "Write part one"}, {"text": "Ask about the ending"}, {"text": "Save a note"}]}),
+                ("write_part", {"title": "Part one", "text": "The lighthouse keeper woke early."}),
+                ("ask_user", {"question": "Happy or sad ending?", "options": ["Happy", "Sad"]}),
+                ("remember", {"fact": "The user likes lighthouse stories"}),
+                ("finish", {"summary": "Wrote part one and asked about the ending."}),
+            ])
+        if "make_character" in names:  # v0.46.0: the AI uses Burrow's own tools in a chat
+            last = body["messages"][-1]["content"] if isinstance(body["messages"][-1]["content"], str) else ""
+            if "character" in last.lower():
+                return self.script(done, [("make_character", {"name": "Captain Gull", "description": "An old sea captain",
+                                                              "avatar": "⚓"})])
+            if "tool" in last.lower():
+                return self.script(done, [("make_tool", {"name": "Dice", "description": "Rolls a die",
+                                                         "code": "print('rolled ' + INPUT)"})])
+            return self.script(done, [])
         script = [
             ("update_plan", {"steps": [{"text": "Look at the page"}, {"text": "Change the heading"}, {"text": "Check the files"}]}),
             ("read_file", {"path": "index.html"}),
@@ -178,6 +196,9 @@ class H(BaseHTTPRequestHandler):
             ("finish", {"summary": "I changed the heading. Open index.html to see it."}),
             ("finish", {"summary": "I changed the heading. Open index.html to see it."}),  # plan steps still open: asked once
         ]
+        return self.script(done, script)
+
+    def script(self, done, script):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()

@@ -1,0 +1,412 @@
+"""v0.46.0 Big-goal mode and while-I'm-away jobs.
+
+Give Burrow one goal ("a 10-chapter story with pictures", "five characters for my fantasy world"). It plans the steps,
+works through them one by one, writes each part into the goal's chat, checks its own plan as it goes, and stops when
+it's done. Pictures are drawn at the end in one go (text first, then one model swap draws them all), like stories.
+
+- Stuck on a question, it leaves it in the Inbox and carries on with the rest; your answer reaches it at its next step.
+- A goal can be set to "only while I'm away": it waits until Burrow is open and untouched for 10 minutes, and pauses
+  the moment you come back. That's not a timer: nothing runs while Burrow is closed.
+- Changes it makes through Burrow's tools follow your "how much to ask you" setting, like in chats.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from . import agent, autolog, db, inbox, llm
+
+router = APIRouter()
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS goals (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL DEFAULT '',
+    goal TEXT NOT NULL,
+    plan TEXT NOT NULL DEFAULT '[]',
+    state TEXT NOT NULL DEFAULT 'queued',
+    when_away INTEGER NOT NULL DEFAULT 0,
+    log TEXT NOT NULL DEFAULT '[]',
+    parts TEXT NOT NULL DEFAULT '[]',
+    summary TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+"""
+MAX_STEPS = 40
+_ready = False
+_lock = asyncio.Lock()
+_stop: set[str] = set()
+_runner: asyncio.Task[None] | None = None
+
+RULES = """You are working on a goal for the user, on your own, step by step, until it's done.
+1. First call update_plan with the steps (3 to 15 short steps).
+2. Do the steps in order. Long writing goes into the user's chat with write_part (one chapter or section at a time;
+   picture tags like <picture who="Name">what happens</picture> are welcome in the text and are drawn at the end).
+3. You may use the user's Burrow tools (characters, memory, projects, Write page, songs, web search).
+4. If you truly can't go on without the user, call ask_user with one short question, then carry on with anything that
+   doesn't depend on the answer. Answers arrive as notes.
+5. After each step, call update_plan again with that step marked done.
+6. When every step is done, call finish with a two-sentence summary. Don't stop early and don't add extra steps."""
+
+GOAL_TOOLS = {
+    "update_plan": {"desc": "Set the plan: every step with done true/false.",
+                    "schema": {"type": "object", "properties": {"steps": {"type": "array", "items": {
+                        "type": "object", "properties": {"text": {"type": "string"}, "done": {"type": "boolean"}},
+                        "required": ["text"]}}}, "required": ["steps"]}},
+    "write_part": {"desc": "Write the next part (a chapter, a section, a character sheet) into the goal's chat.",
+                   "schema": {"type": "object", "properties": {"title": {"type": "string"}, "text": {"type": "string"}},
+                              "required": ["text"]}},
+    "ask_user": {"desc": "Ask the user one short question (it waits in their Inbox; carry on meanwhile).",
+                 "schema": {"type": "object", "properties": {"question": {"type": "string"},
+                                                             "options": {"type": "array", "items": {"type": "string"}}},
+                            "required": ["question"]}},
+    "finish": {"desc": "The goal is done.", "schema": {"type": "object", "properties": {"summary": {"type": "string"}},
+                                                        "required": ["summary"]}},
+}
+
+
+def _db() -> None:
+    global _ready
+    if not _ready:
+        with db.tx() as conn:
+            conn.executescript(SCHEMA)
+        _ready = True
+
+
+def _row(r: Any) -> dict[str, Any]:
+    d = dict(r)
+    for k in ("plan", "log", "parts"):
+        d[k] = json.loads(d[k] or "[]")
+    d["when_away"] = bool(d["when_away"])
+    return d
+
+
+def get(gid: str) -> dict[str, Any] | None:
+    _db()
+    with db.tx() as conn:
+        r = conn.execute("SELECT * FROM goals WHERE id = ?", (gid,)).fetchone()
+    return _row(r) if r else None
+
+
+def all_goals(limit: int = 50) -> list[dict[str, Any]]:
+    _db()
+    with db.tx() as conn:
+        rows = conn.execute("SELECT * FROM goals ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+    return [_row(r) for r in rows]
+
+
+def _save(gid: str, **kw: Any) -> None:
+    kw["updated_at"] = time.time()
+    for k in ("plan", "log", "parts"):
+        if k in kw:
+            kw[k] = json.dumps(kw[k])
+    if "when_away" in kw:
+        kw["when_away"] = int(kw["when_away"])
+    cols = ", ".join(f"{k} = ?" for k in kw)
+    with db.tx() as conn:
+        conn.execute(f"UPDATE goals SET {cols} WHERE id = ?", (*kw.values(), gid))
+
+
+def _log(g: dict[str, Any], text: str) -> None:
+    g["log"] = [*g["log"], {"at": time.time(), "text": text[:300]}][-200:]
+    _save(g["id"], log=g["log"])
+
+
+def create(goal: str, cid: str = "", when_away: bool = False) -> dict[str, Any]:
+    goal = goal.strip()
+    if not goal:
+        raise HTTPException(400, "Write the goal first.")
+    _db()
+    if not cid or not db.get_conversation(cid):
+        conv = db.create_conversation(goal[:60] or "Big goal", None, "")
+        cid = conv["id"]
+    gid, now = db.new_id(), time.time()
+    with db.tx() as conn:
+        conn.execute("INSERT INTO goals (id, conversation_id, goal, when_away, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+                     (gid, cid, goal[:4000], int(when_away), now, now))
+    autolog.record("agent", f"Started a big goal{' (only while you are away)' if when_away else ''}: {goal[:140]}")
+    kick()
+    return get(gid) or {}
+
+
+def kick() -> None:
+    """Make sure the runner is going (it works through queued goals one at a time)."""
+    global _runner
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    if _runner is None or _runner.done():
+        _runner = loop.create_task(_run_all())
+
+
+def _may_run(g: dict[str, Any]) -> bool:
+    if not g["when_away"]:
+        return True
+    from . import autopilot  # late import
+    return autopilot.away()
+
+
+async def _run_all() -> None:
+    while True:
+        queued = [g for g in all_goals(200) if g["state"] in ("queued", "paused")]
+        ready = [g for g in reversed(queued) if _may_run(g)]
+        if not ready:
+            if not queued:
+                return
+            await asyncio.sleep(30)  # waiting for you to be away
+            continue
+        async with _lock:
+            await run(ready[0]["id"])
+
+
+def _specs() -> list[dict[str, Any]]:
+    out = [{"type": "function", "function": {"name": n, "description": t["desc"], "parameters": t["schema"]}}
+           for n, t in GOAL_TOOLS.items()]
+    return out + agent.specs([n for n in agent.ACTIONS if n not in ("start_goal",)])
+
+
+def _answers(g: dict[str, Any], seen: set[str]) -> list[str]:
+    out = []
+    for it in inbox.answered("goal", g["id"]):
+        if it["id"] not in seen:
+            seen.add(it["id"])
+            out.append(f"The user answered \"{it['title']}\": {it['answer']}")
+    return out
+
+
+async def _ensure_model() -> None:
+    from . import startup  # late import
+    from .vram import swapper
+    if llm.manager.status()["state"] == "ready":
+        return
+    if swapper.swapped_out:
+        from . import images
+        await swapper.ensure_chat(images_busy=images.manager.busy)
+        return
+    if startup.can_auto_load():
+        await startup.auto_load(delay=0)
+    if llm.manager.status()["state"] != "ready":
+        raise llm.LoadError("No chat model could be loaded for the goal.", code="not_loaded")
+
+
+async def run(gid: str) -> dict[str, Any]:
+    g = get(gid)
+    if not g or g["state"] in ("done", "stopped"):
+        return g or {}
+    conv = db.get_conversation(g["conversation_id"]) or {}
+    _save(gid, state="running", error="")
+    g["state"] = "running"
+    _log(g, "Working on it")
+    msgs: list[dict[str, Any]] = [{"role": "system", "content": RULES},
+                                  {"role": "user", "content": f"The goal: {g['goal']}"}]
+    if g["plan"]:  # picking up after a pause: say where it was
+        msgs.append({"role": "user", "content": "You already planned this (continue from the first step not done):\n"
+                     + "\n".join(f"- [{'x' if s.get('done') else ' '}] {s['text']}" for s in g["plan"])})
+    seen: set[str] = set()
+    ctx = {"cid": g["conversation_id"], "conv": conv, "goal": gid}
+    try:
+        for step in range(MAX_STEPS):
+            if gid in _stop:
+                _stop.discard(gid)
+                _save(gid, state="stopped")
+                _log(g, "Stopped")
+                return get(gid) or {}
+            if g["when_away"] and not _may_run(g):
+                _save(gid, state="paused")
+                _log(g, "Paused: you're back. It carries on next time you're away.")
+                return get(gid) or {}
+            await _ensure_model()
+            notes = _answers(g, seen)
+            if notes:
+                msgs.append({"role": "user", "content": "\n".join(notes)})
+            if len(msgs) > 24:  # keep the start (rules, goal) and the most recent steps
+                msgs = msgs[:2] + msgs[-20:]
+                while msgs[2]["role"] == "tool":
+                    msgs.pop(2)
+            reply = await llm.manager.complete_tools(msgs, _specs(), {"think": False, "max_tokens": 3000,
+                                                                      "temperature": 0.7})
+            calls = reply.get("tool_calls") or []
+            if not calls:
+                msgs.append({"role": "assistant", "content": reply.get("content") or ""})
+                msgs.append({"role": "user", "content": "Carry on with the next step using the tools, or call finish."})
+                if step and not reply.get("content"):
+                    break
+                continue
+            msgs.append({"role": "assistant", "content": reply.get("content") or "",
+                         "tool_calls": [{"id": c["id"], "type": "function",
+                                         "function": {"name": c["name"], "arguments": c.get("arguments") or "{}"}}
+                                        for c in calls]})
+            for c in calls:
+                try:
+                    args = json.loads(c.get("arguments") or "{}")
+                    args = args if isinstance(args, dict) else {}
+                except json.JSONDecodeError:
+                    args = {}
+                result = await _tool(g, c["name"], args, ctx)
+                msgs.append({"role": "tool", "tool_call_id": c["id"], "content": result})
+                if c["name"] == "finish":
+                    await _finish(g, str(args.get("summary") or ""))
+                    return get(gid) or {}
+        _save(gid, state="done", summary="Stopped after the most steps a goal may take.")
+        await _draw(g)
+        _log(g, "Stopped after the most steps a goal may take")
+    except Exception as e:  # noqa: BLE001
+        _save(gid, state="error", error=str(e)[:500])
+        _log(g, f"Stopped: {str(e)[:200]}")
+        autolog.record("agent", f"A big goal stopped: {str(e)[:160]}")
+    return get(gid) or {}
+
+
+async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[str, Any]) -> str:
+    if name == "update_plan":
+        steps = [{"text": str(s.get("text") or "")[:200], "done": bool(s.get("done"))}
+                 for s in (args.get("steps") or []) if isinstance(s, dict) and s.get("text")][:20]
+        if steps:
+            g["plan"] = steps
+            _save(g["id"], plan=steps)
+            done = sum(s["done"] for s in steps)
+            _log(g, f"Plan: {done} of {len(steps)} steps done")
+        return "Plan saved."
+    if name == "write_part":
+        text = str(args.get("text") or "").strip()
+        if not text:
+            return "Nothing to write."
+        title = str(args.get("title") or "").strip()
+        msg = db.add_message(g["conversation_id"], "assistant", (f"## {title}\n\n" if title else "") + text)
+        g["parts"] = [*g["parts"], msg["id"]]
+        _save(g["id"], parts=g["parts"])
+        _log(g, f"Wrote {title or 'a part'} ({len(text.split())} words)")
+        return f"Written (part {len(g['parts'])})."
+    if name == "ask_user":
+        q = str(args.get("question") or "").strip()[:300]
+        opts = [str(o)[:80] for o in (args.get("options") or [])][:5]
+        inbox.add("question", q, f"From the goal: {g['goal'][:200]}", opts, ref={"handler": "goal_answer", "goal": g["id"]})
+        _log(g, f"Asked you: {q}")
+        return "Asked. Carry on with what doesn't depend on the answer."
+    if name == "finish":
+        return "Finished."
+    if name in agent.ACTIONS:
+        a = agent.ACTIONS[name]
+        out = await agent.do(name, args, ctx)
+        _log(g, f"{a['say']}: {out[:150]}")
+        return out
+    return "No such tool."
+
+
+async def _draw(g: dict[str, Any]) -> int:
+    """Text first, then the pictures of every part in one go."""
+    from . import pictures  # late import
+    conv = db.get_conversation(g["conversation_id"])
+    if not conv or not pictures.setting_on(conv):
+        return 0
+    n = 0
+    for mid in get(g["id"])["parts"]:  # type: ignore[index]
+        try:
+            n += len(pictures.start_for_message(conv, db.get_message(mid)))
+        except Exception:  # noqa: BLE001
+            pass
+    return n
+
+
+async def _finish(g: dict[str, Any], summary: str) -> None:
+    pics = await _draw(g)
+    _save(g["id"], state="done", summary=summary[:1000])
+    _log(g, "Done" + (f"; drawing {pics} pictures" if pics else ""))
+    if summary:
+        db.add_message(g["conversation_id"], "assistant", f"**Goal done.** {summary}")
+    autolog.record("agent", f"Finished a big goal: {g['goal'][:140]}")
+    _notify(g, summary)
+
+
+def _notify(g: dict[str, Any], summary: str) -> None:
+    try:
+        from . import notify  # late import (Windows pop-ups, once that part is built)
+        notify.send("Burrow finished a goal", (summary or g["goal"])[:200])
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _on_answer(item: dict[str, Any], text: str) -> str:
+    g = get(item["ref"].get("goal", ""))
+    if g and g["state"] in ("done", "error", "stopped"):
+        return "The goal had already finished; the answer is noted."
+    return "Passed to the goal."
+
+
+inbox.on_answer("goal_answer", _on_answer)
+
+
+async def resume_waiting() -> None:
+    """At start: goals that were running when Burrow closed carry on (or wait for you to be away)."""
+    await asyncio.sleep(30)
+    for g in all_goals(200):
+        if g["state"] == "running":
+            _save(g["id"], state="queued")
+    kick()
+
+
+# ---------------- API ----------------
+
+class GoalIn(BaseModel):
+    goal: str = Field(..., min_length=3, max_length=4000)
+    conversation_id: str = Field("", max_length=64)
+    when_away: bool = False
+
+
+@router.get("/api/goals")
+def list_goals() -> dict[str, Any]:
+    return {"goals": all_goals()}
+
+
+@router.post("/api/goals")
+async def new_goal(body: GoalIn) -> dict[str, Any]:
+    return create(body.goal, body.conversation_id, body.when_away)
+
+
+@router.get("/api/goals/{gid}")
+def one(gid: str) -> dict[str, Any]:
+    g = get(gid)
+    if not g:
+        raise HTTPException(404, "Goal not found")
+    return g
+
+
+@router.post("/api/goals/{gid}/stop")
+def stop(gid: str) -> dict[str, Any]:
+    g = get(gid)
+    if not g:
+        raise HTTPException(404, "Goal not found")
+    if g["state"] == "running":
+        _stop.add(gid)
+    elif g["state"] in ("queued", "paused"):
+        _save(gid, state="stopped")
+    return get(gid) or {}
+
+
+@router.post("/api/goals/{gid}/resume")
+def resume(gid: str) -> dict[str, Any]:
+    g = get(gid)
+    if not g:
+        raise HTTPException(404, "Goal not found")
+    if g["state"] in ("stopped", "error", "paused"):
+        _save(gid, state="queued", error="")
+        kick()
+    return get(gid) or {}
+
+
+@router.delete("/api/goals/{gid}")
+def delete(gid: str) -> dict[str, Any]:
+    _db()
+    _stop.add(gid)
+    with db.tx() as conn:
+        conn.execute("DELETE FROM goals WHERE id = ?", (gid,))
+    return {"ok": True}

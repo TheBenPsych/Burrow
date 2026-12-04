@@ -99,6 +99,22 @@ backend/burrow/      FastAPI app (Python 3.12)
                      tune() (fit sums, no loading) + tuned_ctx (startup.pick), note_speed from reply timings,
                      unused(), habits (after_reply / after_picture_started -> swapper.preload_images), blind taste
                      tests (run_taste_test, vote), better-model offers (recommend.newer_available -> install while away)
+  inbox.py           v0.46.0 Inbox: add(kind, title, body, options, ref) + on_answer(handler, fn); answering calls
+                     the handler named in ref["handler"] (agent_action, goal_answer, learn_skill)
+  agent.py           v0.46.0 Burrow's own tools for the chat model: ACTIONS (make_character, remember, new_project,
+                     write_document, make_song, search_web, search_my_chats, start_goal, make_tool, run_my_tool),
+                     ask levels (always / big / never -> Inbox approval), gather() before the reply (main.py), Undo
+                     for every change through autolog
+  goals.py           v0.46.0 big goals: one runner, one goal at a time, complete_tools loop with update_plan /
+                     write_part / ask_user / finish + agent ACTIONS; when_away goals wait for autopilot.away();
+                     pictures drawn at the end (pictures.start_for_message on every part)
+  learn.py           v0.46.0 after_reply (main.py): memory fills itself every 4 messages (helper model), repeated
+                     corrections -> Inbox skill offer, project goals (progress + next step, /api/projects/{id}/goal)
+  storypilot.py      v0.47.0 stories and pictures on autopilot: after_story_reply (cards from chat_looks, lore notes,
+                     training and Civitai add-on offers -> Inbox), chapter_extras (story.next_chapter), keep_writing
+                     (a when-away goal in the chat), best_first (images._draw, tagger flaw tags), picture taste
+                     (note_picture from favourite/delete, apply_taste in images.start), writing taste (writing save),
+                     test_lora (3 strengths, images.manager.listeners). Switches: sp_<key> settings
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
                      usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)
   markdown_lite.py   tiny Markdown → HTML for the "book page" story export

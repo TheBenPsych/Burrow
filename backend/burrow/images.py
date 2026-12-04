@@ -285,6 +285,11 @@ class ImageJobs:
     # ---------- queue ----------
 
     def start(self, p: dict[str, Any]) -> dict[str, Any]:
+        try:  # v0.47.0: your picture taste (only once you said yes to it in the Inbox)
+            from . import storypilot
+            p = storypilot.apply_taste(p)
+        except Exception:  # noqa: BLE001
+            pass
         plan = self.plan(p)
         if p.get("init_image") and not (config.COMFY_WORK_DIR / "input" / p["init_image"]).exists():
             raise ImageError("The starting picture is missing. Add it again.", "missing_init")
@@ -506,6 +511,11 @@ class ImageJobs:
             outputs = [outputs[i] for i in sorted(range(len(outputs)), key=lambda i: (-undressed[i], i))]
         if not people and outputs and not init_image and not self._cancelled(job):
             outputs = await self._look_check(job, p, model, settings, outputs, progress)
+            try:  # v0.47.0: drawings with broken hands or faces go last; a single one is drawn once more
+                from . import storypilot
+                outputs = await storypilot.best_first(self, job, p, settings, outputs, progress)
+            except Exception:  # noqa: BLE001 - a check that fails never loses the picture
+                pass
         if people and outputs:
             # several scenes were drawn at once: keep the one with the right number of people in it
             if not plan.get("tries") and len(outputs) > 1 and pose.have_model():

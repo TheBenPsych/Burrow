@@ -14,6 +14,7 @@ import { ComicDialog } from "../components/ComicPages";
 import { NovelDialog } from "../components/VisualNovel";
 import { ErrorNote } from "../components/CopyForClaude";
 import { FolderCard } from "../components/FolderCard";
+import { ProjectGoalCard } from "../components/WorkCards";
 
 const TEXT_FILES = ".txt,.md,.markdown,.text,.html,.htm";
 
@@ -307,6 +308,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
             </div>
 
             <FolderCard projectId={p.id} />
+            <ProjectGoalCard pid={p.id} go={go} />
 
             <div className="card">
               <h2>Instructions</h2>
