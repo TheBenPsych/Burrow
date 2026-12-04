@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import backup, backupfolder, comic, editor, keeper, novel, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -70,6 +70,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await training.trainer.shutdown()
     await video.manager.shutdown()
     await editor.manager.shutdown()
+    await engine_jobs.manager.shutdown()
     await voice_plus.engine.stop()
     await images.manager.shutdown()
     await comfy.manager.shutdown()
@@ -124,6 +125,9 @@ app.include_router(voice_plus.router)
 app.include_router(comic.router)
 app.include_router(storymap.router)
 app.include_router(novel.router)
+app.include_router(music.router)
+app.include_router(talk.router)
+app.include_router(figure.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -1941,7 +1945,7 @@ def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
 def list_image_models() -> list[dict[str, Any]]:
     # video models and video LoRAs live on the Video page (they can't draw pictures)
     return [_image_model_out(m) for kind in config.IMAGE_KINDS for m in db.list_models(kind)
-            if not video.is_video_model(m) and not editor.is_edit_model(m)]
+            if not video.is_video_model(m) and not editor.is_edit_model(m) and not engine_jobs.is_kit_file(m)]
 
 
 @app.post("/api/image-models/scan")

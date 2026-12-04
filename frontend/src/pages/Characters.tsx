@@ -1,5 +1,6 @@
 import { KnownCharacterFinder, KnownNote, TagBox } from "../components/TagBox";
 import { useEffect, useRef, useState } from "react";
+import { CharacterFigureButton } from "../components/Figure";
 import { Character, GalleryImage, ImageModel, ImageOptions, Wardrobe, WardrobeItem, api, imageUrl, thumbUrl, portraitUrl } from "../api";
 import { IconLock, IconPlus, IconUpload } from "../components/icons";
 import { Modal } from "../components/Modal";
@@ -292,6 +293,7 @@ function LockedLook({ c, onChanged, needsSave, onSave }: { c: Character; onChang
             <button className="btn primary" disabled={!!jobId || !c.look?.trim() || (!locked && !modelId)} onClick={() => make(locked)}>
               {jobId ? <><span className="spinner" /> Working…</> : locked ? "Make 4 new pictures" : "Make 4 pictures"}</button>
             {locked && <button className="btn ghost" onClick={unlock}>Unlock</button>}
+            {locked && <CharacterFigureButton characterId={c.id} disabled={!!jobId} />}
           </div>
           {jobId && status && <div className="hint" style={{ marginTop: 6 }}>{status}</div>}
           {err && <ErrorNote>{err}</ErrorNote>}

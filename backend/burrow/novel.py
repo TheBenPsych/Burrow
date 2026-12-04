@@ -371,11 +371,8 @@ def fill(data: dict[str, Any], extras: dict[str, Any], job: dict[str, Any], voic
                 key = f"s{n}"
                 data["images"][key] = url
                 data["cast"][name].update(sprite=key, framed=not cut)
-    try:
-        from . import music  # Story music (v0.39.0): plays under its chapter
-        music.add_to_novel(data)
-    except ImportError:
-        pass
+    from . import music
+    music.add_to_novel(data)
     if voices:
         add_voices(data, extras, job)
 

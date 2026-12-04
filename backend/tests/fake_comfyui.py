@@ -66,15 +66,47 @@ NODES = {
     # picture editor (v0.35.0), as the ComfyUI Qwen-Image-2.1 templates use it; reference pictures are a growing list
     "TextEncodeQwenImage21": {"clip", "prompt"},
     "ConditioningZeroOut": {"conditioning"},
+    # music and sound effects (v0.39.0), as in comfy_extras/nodes_ace.py and nodes_audio.py
+    "TextEncodeAceStepAudio1.5": {"clip", "tags", "lyrics", "seed", "bpm", "duration", "timesignature", "language",
+                                  "keyscale"},
+    "EmptyAceStep1.5LatentAudio": {"seconds", "batch_size"},
+    "EmptyLatentAudio": {"seconds", "batch_size"},
+    "VAEDecodeAudio": {"samples", "vae"},
+    "SaveAudioMP3": {"audio", "filename_prefix", "quality"},
+    "LoadAudio": {"audio"},
+    # talking characters (v0.39.0), as in comfy_extras/nodes_wan.py, nodes_model_patch.py, nodes_audio_encoder.py
+    "ModelPatchLoader": {"name"},
+    "AudioEncoderLoader": {"audio_encoder_name"},
+    "AudioEncoderEncode": {"audio_encoder", "audio"},
+    "WanInfiniteTalkToVideo": {"mode", "model", "model_patch", "positive", "negative", "vae", "width", "height",
+                               "length", "audio_encoder_output_1", "motion_frame_count", "audio_scale"},
+    "KSamplerSelect": {"sampler_name"},
+    "CFGGuider": {"model", "positive", "negative", "cfg"},
+    "BasicScheduler": {"model", "scheduler", "steps", "denoise"},
+    "RandomNoise": {"noise_seed"},
+    "SamplerCustomAdvanced": {"noise", "guider", "sampler", "sigmas", "latent_image"},
+    "CLIPVisionLoader": {"clip_name"},
+    # 3D figures (v0.39.0), as in comfy_extras/nodes_hunyuan3d.py and nodes_save_3d.py
+    "ImageOnlyCheckpointLoader": {"ckpt_name"},
+    "CLIPVisionEncode": {"clip_vision", "image", "crop"},
+    "Hunyuan3Dv2Conditioning": {"clip_vision_output"},
+    "EmptyLatentHunyuan3Dv2": {"resolution", "batch_size"},
+    "VAEDecodeHunyuan3D": {"samples", "vae", "num_chunks", "octree_resolution"},
+    "VoxelToMesh": {"voxel", "algorithm", "threshold"},
+    "SaveGLB": {"mesh", "filename_prefix"},
 }
 # optional inputs (may be given or left out)
-OPTIONAL = {"CreateVideo": {"audio"}, "WanImageToVideo": {"start_image", "clip_vision_output", "ref_pad_image"},
+OPTIONAL = {"TextEncodeAceStepAudio1.5": {"generate_audio_codes", "cfg_scale", "temperature", "top_p", "top_k", "min_p"},
+            "WanInfiniteTalkToVideo": {"clip_vision_output", "start_image", "previous_frames", "audio_encoder_output_2",
+                                       "mask_1", "mask_2", "mode.audio_encoder_output_2", "mode.mask_1", "mode.mask_2"},
+            "ModelSamplingAuraFlow": {"sampling"},
+            "CreateVideo": {"audio"}, "WanImageToVideo": {"start_image", "clip_vision_output", "ref_pad_image"},
             "Wan22ImageToVideoLatent": {"start_image"}, "CLIPLoader": {"device"},
             "TextEncodeQwenImage21": {"vae", "negative_prompt", "resolution", *(f"images.image_{i}" for i in range(1, 11))}}
 FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "clip_name": "text_encoders",
            "clip_name1": "text_encoders", "clip_name2": "text_encoders", "vae_name": "vae", "lora_name": "loras",
-           "control_net_name": "controlnet"}
-CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan", "qwen_image"}}
+           "control_net_name": "controlnet", "name": "model_patches", "audio_encoder_name": "audio_encoders"}
+CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan", "qwen_image", "stable_audio"}}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=8188)
@@ -135,6 +167,8 @@ def validate(prompt):
                 errors.append(f"{nid}: {FOLDERS[k]}/{v} not found")
             if k in ("image", "file") and cls in ("LoadImage", "LoadImageMask", "LoadVideo") and not (INP / v).exists():
                 errors.append(f"{nid}: input {v} not found")
+            if k == "audio" and cls == "LoadAudio" and not (INP / v).exists():
+                errors.append(f"{nid}: input {v} not found")
         if cls in CLIP_TYPES and inputs.get("type") not in CLIP_TYPES[cls]:
             errors.append(f"{nid}: bad clip type {inputs.get('type')}")
     return errors
@@ -142,10 +176,23 @@ def validate(prompt):
 
 def run(pid, prompt):
     time.sleep(0.2)
-    save = next(n for n in prompt.values() if n["class_type"] in ("SaveImage", "SaveWEBM", "SaveVideo"))
+    save = next(n for n in prompt.values() if n["class_type"] in ("SaveImage", "SaveWEBM", "SaveVideo", "SaveAudioMP3",
+                                                                   "SaveGLB"))
     edit = next((n for n in prompt.values() if n["class_type"] == "TextEncodeQwenImage21"), None)
     if edit and not edit["inputs"].get("prompt", "").strip():
         history[pid] = {"outputs": {}, "status": {"status_str": "error", "completed": False, "messages": []}}
+        return
+    if save["class_type"] in ("SaveAudioMP3", "SaveGLB"):  # one sound or one 3D file
+        audio = save["class_type"] == "SaveAudioMP3"
+        prefix = save["inputs"]["filename_prefix"]
+        sub, stem = (prefix.rsplit("/", 1) if "/" in prefix else ("", prefix))
+        (OUT / sub).mkdir(parents=True, exist_ok=True)
+        name = f"{stem}_00001_.mp3" if audio else f"{stem}_00001_.glb"
+        (OUT / sub / name).write_bytes(b"ID3fake-mp3" if audio else b"glTF\x02\x00\x00\x00fake-glb")
+        (OUT.parent / "last_prompt.json").write_text(json.dumps(prompt))
+        history[pid] = {"outputs": {"9": {"audio" if audio else "3d": [{"filename": name, "subfolder": sub,
+                                                                         "type": "output"}]}},
+                        "status": {"status_str": "success", "completed": True, "messages": []}}
         return
     video = save["class_type"] in ("SaveWEBM", "SaveVideo")
     ext = ".mp4" if save["class_type"] == "SaveVideo" else ".webm"

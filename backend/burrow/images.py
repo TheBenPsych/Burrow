@@ -356,9 +356,10 @@ class ImageJobs:
         p = job["params"]
         if hold.busy():  # a character's look is training: it has the whole graphics card
             raise ImageError(hold.message("pictures"), "training")
-        from . import editor  # late import: editor imports this module
+        from . import editor, engine_jobs  # late import: editor imports this module
         waited = 0.0
-        while editor.manager.in_engine() and waited < 900 and job["id"] not in self._cancel:
+        while (editor.manager.in_engine() or engine_jobs.manager.in_engine()) and waited < 900 \
+                and job["id"] not in self._cancel:
             # v0.36.1: one picture job at a time in the engine, so each one's VRAM check is right
             job["status"] = "Waiting for the picture change to finish…"
             await asyncio.sleep(0.5)

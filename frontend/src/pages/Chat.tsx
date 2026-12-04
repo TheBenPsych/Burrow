@@ -23,7 +23,9 @@ import { speak, voiceStatus } from "../voice";
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
 import { ReadyNote } from "../components/ReadyNote";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch, IconMusic } from "../components/icons";
+import { StoryMusicDialog } from "../components/StoryMusic";
+import { TalkDialog } from "../components/Talk";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
 import { RenameInput } from "../components/Sidebar";
@@ -273,6 +275,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [factsOpen, setFactsOpen] = useState(false);
   const [keeperOpen, setKeeperOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
+  const [talking, setTalking] = useState<{ pic: ChatPicture; imageId: string } | null>(null);
   const [novelOpen, setNovelOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [comicOpen, setComicOpen] = useState(false);
@@ -657,6 +661,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     },
     onCancel: async (p: ChatPicture) => { await api.cancelPicture(p.id).catch(() => {}); refreshPics(); },
     onLetter: (p: ChatPicture) => setLettering(p),
+    onTalk: (p: ChatPicture, imageId: string) => setTalking({ pic: p, imageId }),
     onGoImages: () => go("models", "get-image"),
   };
 
@@ -708,6 +713,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
                     <MenuItem icon={<IconUsers />} onClick={() => { close(); setKeeperOpen(true); }} hint="What everyone is wearing, how they are, and what has happened">Story keeper</MenuItem>}
                   <MenuItem icon={<IconGlobe />} onClick={() => { close(); setMapOpen(true); }} hint="Paths, timeline, who feels what, and a map of the world">Story map</MenuItem>
+                  <MenuItem icon={<IconMusic />} onClick={() => { close(); setMusicOpen(true); }} hint="The AI writes a theme that fits the story">Music for this story</MenuItem>
                   {conv.project_id && <>
                     <MenuLine />
                     <MenuItem icon={<IconBook />} disabled={chapterBusy || streaming} onClick={() => { close(); nextChapter(); }}
@@ -729,6 +735,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       {audioOpen && <AudiobookDialog kind="conversations" id={conv.id} onClose={() => setAudioOpen(false)} />}
       {comicOpen && <ComicDialog kind="conversations" id={conv.id} onClose={() => setComicOpen(false)} />}
       {novelOpen && <NovelDialog kind="conversations" id={conv.id} onClose={() => setNovelOpen(false)} />}
+      {talking && <TalkDialog imageId={talking.imageId} who={talking.pic.who} messageId={talking.pic.message_id}
+        conversationId={conv.id} onClose={() => setTalking(null)} />}
+      {musicOpen && <StoryMusicDialog convId={conv.id} onClose={() => setMusicOpen(false)} />}
       {mapOpen && <StoryMapDialog convId={conv.id} onClose={() => setMapOpen(false)}
         onChanged={() => { api.conversation(conv.id).then(setConv).catch(() => {}); refreshCtx(); refreshPics(); onConvsChanged(); }}
         onOpenMessage={(mid) => {

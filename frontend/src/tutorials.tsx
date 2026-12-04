@@ -69,6 +69,17 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: "sounds", icon: "music", title: "Music, talking, skins and 3D", about: "Songs, sound effects, characters who talk, Minecraft skins and 3D figures.", page: "sounds", steps: [
+      { icon: "download", title: "Get the engine once", text: "Open More → Music & sounds and press Get it. Songs and sound effects each have their own engine (about 10 GB each). You can keep using Burrow while it downloads." },
+      { icon: "music", title: "Describe it", text: "Type an idea like \"a sad folk song about a fox, sung by a woman\" and press Make it. The AI writes the style and the lyrics for you. Untick Let the AI write it to type your own." },
+      { icon: "timer", title: "It takes a minute", text: "A song is usually ready in under a minute. The chat model steps aside while it works and comes back after, so your PC never freezes." },
+      { icon: "speaker", title: "Sound effects", text: "On the Sound effects tab, describe a sound (\"a heavy door creaking open\"). Each one has a .ogg for Minecraft button, the sound format Minecraft mods use." },
+      { icon: "book", title: "Music for a story", text: "In a story chat, click the chat's name → Music for this story. The AI reads the story and writes a theme. It plays when you export the story as a visual novel." },
+      { icon: "mic", title: "Make a character talk", text: "Under any picture in a chat, press Talk. The character says their line from the story in their own voice, lips in time. Pick Two people talking for a picture with two people, or Sing one of my songs. The first time, press Get it (a big one-time download)." },
+      { icon: "shirt", title: "Minecraft skins and 3D figures", text: "Open a character with a locked look and press Minecraft skin / 3D figure (or press Skin / 3D on any picture in Images). Download the .png skin and add it in the Minecraft Launcher, or make a 3D figure and download it for Blender or a 3D printer." },
+    ],
+  },
+  {
     id: "training", icon: "sparkles", title: "LoRA training", about: "Teach Burrow one character's face for good.", page: "training", steps: [
       { icon: "lock", title: "Lock their look first", text: "Open the character in Characters, make 4 pictures and lock the one that looks right. Training copies that look." },
       { icon: "camera", title: "Practice pictures", text: "Open LoRA training, pick the character and press \"Make 24 practice pictures\". Burrow draws them in different poses and places." },
