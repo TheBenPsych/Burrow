@@ -43,7 +43,7 @@ def _png() -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def test_own_pictures_base_model_saves_and_two_styles(client):
+def test_own_pictures_base_model_saves_and_two_styles(client, monkeypatch):
     from burrow import db, lineage, training
     ch = client.post("/api/characters", json={"name": "Tove", "look": "adult, young woman, red hair, green eyes"}).json()
     info = client.get(f"/api/characters/{ch['id']}/training").json()
@@ -78,7 +78,11 @@ def test_own_pictures_base_model_saves_and_two_styles(client):
     assert [x["step"] for x in s["saves"]] == [100, 200, 300]
     listed = {m["id"] for m in client.get("/api/image-models").json()}
     assert s["saves"][0]["lora_id"] not in listed and lora["id"] in listed
+    from burrow import images
+    drawn = []  # the comparison only queues pictures; don't really draw them (a slow runner would still be busy later)
+    monkeypatch.setattr(images.manager, "start", lambda p: drawn.append(p) or {"id": f"cmp{len(drawn)}", "state": "queued"})
     s = client.post(f"/api/characters/{ch['id']}/training/compare").json()
+    assert len(drawn) == 3 and len({p["seed"] for p in drawn}) == 1
     assert all(x.get("job_id") for x in s["saves"])
     s = client.post(f"/api/characters/{ch['id']}/training/use-save", json={"lora_id": s["saves"][0]["lora_id"]}).json()
     assert db.get_character(ch["id"])["trained"]["lora_id"] == s["saves"][0]["lora_id"]
