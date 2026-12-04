@@ -1,4 +1,4 @@
-"""Test the mod in Minecraft (v0.48, desktop app): start the real game with the mod, read its log, and when it
+"""Test the mod in Minecraft (v0.49, desktop app): start the real game with the mod, read its log, and when it
 crashes let the coding helper fix it.
 
 It runs the mod project's own Gradle "runClient" (the way mod makers test their mods), so Minecraft opens on your PC
@@ -207,11 +207,9 @@ async def _run(pid: str, root: Path) -> None:
         if sys.platform != "win32":
             wrapper.chmod(wrapper.stat().st_mode | 0o111)
         cmd = [str(wrapper), "runClient", "--console=plain"]
-        kw = host.spawn_kwargs()
-        if sys.platform == "win32":
-            kw = {"creationflags": getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x8000000)}
+        # no console window (the game's own window still opens), and Stop ends Gradle and the game together
         proc = await asyncio.create_subprocess_exec(*cmd, cwd=str(root), env=env, stdout=asyncio.subprocess.PIPE,
-                                                    stderr=asyncio.subprocess.STDOUT, **kw)
+                                                    stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs())
         _procs[pid] = proc
         lines: list[str] = run["lines"]
         build_failed = crashed = False

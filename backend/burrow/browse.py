@@ -467,7 +467,7 @@ async def _ask(t: dict[str, Any], text: str) -> bool:
     if t.get("allow_all"):
         event(t, "ok", text=text, state="auto")
         return True
-    if t.get("chat"):  # v0.48 from a chat: nothing waits for an Allow there, so the big clicks are skipped
+    if t.get("chat"):  # v0.49 from a chat: nothing waits for an Allow there, so the big clicks are skipped
         event(t, "ok", text=text + " (skipped: from a chat it never buys, signs in, sends or deletes; do it on the "
                                    "Browser page to allow it)", state="skipped")
         return False
@@ -644,7 +644,7 @@ VISION_NOTE = ("- After each step you also get a picture of the page. Use it for
 
 
 def _sees(t: dict[str, Any]) -> bool:
-    """v0.48 the browser can see: the page picture goes to the AI when the loaded chat model can read pictures."""
+    """v0.49 the browser can see: the page picture goes to the AI when the loaded chat model can read pictures."""
     return bool(db.get_setting("browse_vision", True)) and llm.manager.can_see()
 
 
@@ -856,7 +856,7 @@ CHAT_ASK = ("{text}\n\n(This job comes from a chat. Do what it asks on the web, 
 
 
 async def in_chat(text: str, chat_id: str):  # noqa: ANN201 - an async generator of (kind, id, text, state)
-    """v0.48 Browser in a chat: the job runs here (it shows on the Browser page too), each step becomes a step line
+    """v0.49 Browser in a chat: the job runs here (it shows on the Browser page too), each step becomes a step line
     in the reply, and what it found goes to the chat model. Nothing that buys, signs in, sends or deletes happens."""
     if busy():
         yield "step", "browser", "Another browser job is running. Try again when it's done.", "error"
@@ -901,7 +901,7 @@ class ToProjectIn(BaseModel):
 
 @router.post("/api/browse/tasks/{tid}/to-project")
 def browse_to_project(tid: str, body: ToProjectIn) -> dict[str, Any]:
-    """v0.48: keep what the browser found as a note in a project (its chats then know it)."""
+    """v0.49: keep what the browser found as a note in a project (its chats then know it)."""
     t = load(tid)
     if not db.get_project(body.project_id):
         raise HTTPException(404, "Project not found")

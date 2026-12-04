@@ -6,7 +6,7 @@ import { PixelEditor, Preview3D, saveEdit } from "../components/PixelTools";
 import { toast } from "../components/Toast";
 import { Art, LIVE, fileUrl } from "./GameArt";
 
-// v0.48 Game art: matching texture sets (ore, raw, ingot or gem, block, tools) in one style.
+// v0.49 Game art: matching texture sets (ore, raw, ingot or gem, block, tools) in one style.
 
 const PART_NAMES: Record<string, string> = {
   ore: "Ore", deepslate_ore: "Deepslate ore", raw: "Raw", ingot: "Ingot", gem: "Gem", nugget: "Nugget", block: "Block",

@@ -823,7 +823,7 @@ class ChatIn(BaseModel):
     speaker: str | None = None  # group scenes: which character answers (None = Burrow picks)
     nudge: bool = False  # group scenes: the next character talks without a new message from you
     research: bool = False  # v0.23.0 Research mode: many searches and pages, then a report with sources
-    browser: bool = False  # v0.48 Browser in chat: the locked browser does the job first
+    browser: bool = False  # v0.49 Browser in chat: the locked browser does the job first
     attachments: list[str] = Field(default_factory=list, max_length=20)  # uploaded pictures / files to send with it
 
 
@@ -1768,7 +1768,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if ask_text and not cont_msg and folder.has_files(conv.get("project_id")):  # v0.45.0 ask your folder
                 yield step("folder", "Looking through your folder")
                 try:
-                    synced = await asyncio.wait_for(folder.maybe_sync(conv["project_id"]), 30)  # v0.48 linked folder
+                    synced = await asyncio.wait_for(folder.maybe_sync(conv["project_id"]), 30)  # v0.49 linked folder
                     if synced and (synced.get("added") or synced.get("changed") or synced.get("removed")):
                         yield step("folder", f"Read {synced['added'] + synced['changed']} new or changed files, "
                                              f"{synced['removed']} gone")

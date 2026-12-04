@@ -7,7 +7,7 @@ type Step = { key: string; name: string; state: "waiting" | "running" | "ok" | "
 type State = { running: boolean; steps: Step[]; report: string; finished_at: number; parts: { key: string; name: string }[] };
 const MARK: Record<string, string> = { ok: "✓", failed: "✗", skipped: "–", waiting: "·", running: "" };
 
-/** v0.48 Settings → Updates and help: run each big part of Burrow once and copy a report for Claude. */
+/** v0.49 Settings → Updates and help: run each big part of Burrow once and copy a report for Claude. */
 export function SelfTestCard() {
   const [st, setSt] = useState<State | null>(null);
   const [err, setErr] = useState("");

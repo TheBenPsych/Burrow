@@ -38,7 +38,7 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
   const [sort, setSort] = useState<"recent" | "name">("recent");
   const [opening, setOpening] = useState(false);
   const load = () => api.projects().then(setList).catch((e) => setErr(e.message));
-  const openStory = async (f: File | undefined) => {  // v0.48: a whole story someone shared
+  const openStory = async (f: File | undefined) => {  // v0.49: a whole story someone shared
     if (!f) return;
     setErr(""); setOpening(true);
     try {

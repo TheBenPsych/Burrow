@@ -1500,7 +1500,7 @@ async def code_say(tid: str, body: Say) -> dict[str, Any]:
 
 
 def resume_text(t: dict[str, Any]) -> str:
-    """v0.48: the message that picks a stopped job up from its checklist (after a restart, Stop, or running out of
+    """v0.49: the message that picks a stopped job up from its checklist (after a restart, Stop, or running out of
     steps). The files are the truth, so it looks again instead of trusting what it remembers."""
     plan = t.get("plan") or []
     cur = current_step(plan)

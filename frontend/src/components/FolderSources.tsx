@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { req } from "../api";
 import { IconFolder, IconX } from "./icons";
 
-// v0.48: the files of a project's folder that an answer names, as buttons that open the file at the matching part.
+// v0.49: the files of a project's folder that an answer names, as buttons that open the file at the matching part.
 
 type FFile = { path: string };
 const lists = new Map<string, Promise<string[]>>();

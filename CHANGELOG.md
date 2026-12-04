@@ -3,6 +3,53 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.49.0] – 2026-12-04 · Better at what it already does
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Test everything**: Settings → Updates → Test everything runs each big part of Burrow once on your graphics card
+  (chat, pictures, read aloud, talk to type, meaning search, web search, the browser) and gives a short report to
+  copy for Claude.
+- **Pin favourites in the sidebar**: press the pin next to any page under More to keep it at the top.
+- **Browser in any chat**: a Browser switch in the **+** menu. The AI clicks through web pages for the answer and
+  skips anything risky by itself (paying, signing in, sending).
+- **Browser that sees**: with a model that can read pictures, the browser looks at the page picture and can click by
+  looking. Switch it on the Browser page.
+- **Save what the browser found** into a project's notes, with its sources.
+- **Matching texture sets**: Game art → Texture sets. Name a material (ruby, mythril) and get its ore, deepslate
+  ore, raw piece or gem, ingot, nugget, block, tools and armour, all in one shared palette, with the right Minecraft
+  file names. Put the whole set in a mod in one click.
+- **Pixel editor**: Edit pixels on any texture (pencil, eraser, fill, colour picker, undo, back to the original).
+- **Any picture to a texture**: From a picture… on the Textures tab turns your own picture into pixel art.
+- **3D preview**: See it in 3D spins a block or shows a held item.
+- **Animated textures**: Make it move (glow, shine, flow, sparkle) makes a real Minecraft animated texture with its
+  .mcmeta file, and it goes into the mod with it.
+- **Test in Minecraft**: on a mod project in Code, Test in Minecraft builds the mod and opens the game with it on
+  your PC. If it crashes, Burrow reads the crash and the coding helper fixes it by itself. The right Java comes by
+  itself (desktop app only).
+- **Linked folder that stays up to date**: on a project, Link a folder that stays up to date. New and changed files
+  are read again by themselves before each answer.
+- **Sources that open at the spot**: under an answer that used your folder, click a file to open it with the part
+  the answer used highlighted.
+- **Better listening**: audiobooks have chapters you can jump to, pick up where you stopped (also on the phone),
+  stay after Burrow restarts, and can give each character their own voice.
+- **Share a whole story in one file**: Export → Share the whole story (.burrowstory) packs the chats, characters,
+  lore and pictures. Projects → Open a story file adds it on another PC.
+- **Cool-down mode**: when the graphics card runs hot, Burrow waits for it to cool a little before the next
+  picture, clip or edit (Settings → Automatic help).
+- **Pick up a stopped coding job**: when a coding job stops partway, Pick up where it left off carries on from the
+  next step of its checklist.
+
+### Changes
+- The Recordings list on the Sounds page keeps finished recordings, with a Delete button.
+
+### Performance fixes
+- Testing in Minecraft gives the graphics card memory back first, so the game and Burrow never fight over it.
+
+### Bug fixes
+- None in this version.
+
 ## [0.48.0] – 2026-12-04 · Qwen4 support
 
 Burrow updates its chat engine by itself the first time it opens after this update (about a minute, needs the

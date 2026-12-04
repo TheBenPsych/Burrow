@@ -295,7 +295,7 @@ type McRun = { state: string; status?: string; possible: boolean; autofix: boole
   crash?: { title?: string; error?: string; caused_by?: string; fixes?: string[] } };
 const MC_LIVE = ["starting", "building", "running"];
 
-/** v0.48: start the mod in Minecraft on this computer, watch the log, and let the coding helper fix a crash. */
+/** v0.49: start the mod in Minecraft on this computer, watch the log, and let the coding helper fix a crash. */
 function McTest({ pid, onFixTask }: { pid: string; onFixTask: (tid: string) => void }) {
   const [r, setR] = useState<McRun | null>(null);
   const [open, setOpen] = useState(false);

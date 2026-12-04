@@ -452,7 +452,7 @@ def _save_meta(b: dict[str, Any]) -> None:
 
 
 def _load_saved() -> None:
-    """Finished recordings from before a restart (v0.48: they stay, with chapters and where you stopped)."""
+    """Finished recordings from before a restart (v0.49: they stay, with chapters and where you stopped)."""
     if not BOOKS_DIR.exists():
         return
     for f in BOOKS_DIR.glob("*.json"):
@@ -484,7 +484,7 @@ async def _make_book(bid: str, kind: str, oid: str, feeling: bool, voices: bool 
             v = {"model": "custom", "speaker": sp, "style": narrator.get("style") or "A calm, warm storyteller."}
         kid, speed = voice.voice_for(who)
         kid = narrator.get("id") if narrator.get("id") and not who else kid
-        # v0.48: a voice for each person (the story's character keeps theirs when they're the narrator's voice too)
+        # v0.49: a voice for each person (the story's character keeps theirs when they're the narrator's voice too)
         people = cast_voices({n: c for n, c in cast.items() if c != who}, feeling,
                              v if feeling else {"id": kid}) if voices and cast else {}
         b["voices"] = {n: (x.get("speaker") or "their own voice") if isinstance(x, dict) else x[0] for n, x in people.items()}
@@ -569,7 +569,7 @@ class BookIn(BaseModel):
     kind: str = Field(..., pattern="^(conversations|projects|text)$")
     id: str
     feeling: bool = False
-    voices: bool = False  # v0.48: a voice for each person in the story
+    voices: bool = False  # v0.49: a voice for each person in the story
 
 
 @router.post("/api/audiobooks")

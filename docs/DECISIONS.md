@@ -27,7 +27,10 @@ Sent after v0.45.0. Ben said yes to every one and "Build".
 14. Cool-down mode when the card runs hot — **Yes**
 15. Pick up a stopped coding job from its checklist — **Yes**
 
+Shipped: all 15 in v0.49.0. Test in Minecraft runs on the desktop app only (it opens the game on Ben's screen).
+
 ---
+
 ## Qwen4 (2026-12-04) — Yes, full support
 
 Ben shared the Qwen4 release. Options shown: full support / coding pick only / wait for an uncensored version.

@@ -60,7 +60,7 @@ const clock = (s: number) => {
   return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(x).padStart(2, "0")}`;
 };
 
-/** v0.48: a player with chapters that picks up where you stopped (saved in Burrow, so it works on the phone too). */
+/** v0.49: a player with chapters that picks up where you stopped (saved in Burrow, so it works on the phone too). */
 export function BookPlayer({ book }: { book: Pick<Book, "id" | "chapters" | "position" | "voices"> }) {
   const audio = useRef<HTMLAudioElement>(null);
   const saved = useRef(book.position || 0);
