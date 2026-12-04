@@ -535,6 +535,7 @@ class ProjectIn(BaseModel):
     character_id: str | None = None  # who new chats in this project talk to (e.g. the Storyteller)
     character_ids: list[str] | None = None  # the shared cast
     pinned: bool | None = None
+    kind: str | None = Field(None, pattern="^(auto|story|assistant)$")  # v0.45.1: what its chats are
 
 
 class NoteIn(BaseModel):
@@ -683,7 +684,7 @@ def get_conversation(cid: str) -> dict[str, Any]:
         raise _404("Conversation not found")
     task = _chat_tasks.get(cid)
     return {**conv, "messages": db.list_messages(cid), "versions": db.list_versions(cid),
-            "busy": bool(task and not task.done())}
+            "busy": bool(task and not task.done()), "story": _is_story(conv)}
 
 
 @app.patch("/api/conversations/{cid}")
@@ -959,9 +960,26 @@ def _gen(conv: dict[str, Any], text: str | None = None) -> dict[str, Any]:
 TECH_TEMP = 0.6  # code and facts: the makers' own "precise" setting for most current models
 
 
+def _pick_kind(conv: dict[str, Any], user_msg: dict[str, Any] | None, history: list[dict[str, Any]]) -> dict[str, Any]:
+    """v0.45.1: in a project where Burrow decides, the first message picks the chat: a clear story or role-play ask
+    gets the Storyteller, anything else the normal assistant. Decided once per chat."""
+    s = conv.get("settings") or {}
+    if (not user_msg or s.get("kind") or conv.get("character_id") or (s.get("group") or [])
+            or db.project_kind(conv["project_id"]) != "auto"
+            or sum(1 for m in history if m["role"] == "user") != 1):
+        return conv
+    kind = "story" if modes.story_request(user_msg["content"]) else "assistant"
+    data: dict[str, Any] = {"settings": {**s, "kind": kind}}
+    if kind == "story":
+        teller = next((c for c in db.list_characters() if c["name"] == "Storyteller"), None)
+        if teller:
+            data.update(character_id=teller["id"], system_prompt=teller.get("system_prompt", ""))
+    return db.update_conversation(conv["id"], data) or conv
+
+
 def _is_story(conv: dict[str, Any]) -> bool:
-    """Story or character chats (anything but a plain Assistant chat outside a project)."""
-    return bool(conv.get("character_id") or conv.get("project_id") or (conv["settings"].get("group") or []))
+    """Story or character chats (v0.45.1: not assistant projects, or project chats Burrow decided aren't stories)."""
+    return modes.is_story_chat(conv)
 
 
 def _sampling_mode() -> str:
@@ -1526,6 +1544,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 auto_title = (first, body.content.strip())
     if conv.get("project_id"):
         db.touch_project(conv["project_id"])
+        conv = _pick_kind(conv, user_msg, history)
 
     project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
     said = user_msg["content"] if user_msg else next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
@@ -1562,8 +1581,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 if not text:
                     return db.set_truncated(cont_msg["id"], truncated)
                 old = cont_msg["content"]
-                joiner = "" if (not old or old[-1].isspace() or text[0].isspace() or text[0] in ".,;:!?'\"") else " "
-                return db.update_message(cont_msg["id"], old + joiner + text, truncated)
+                # v0.45.1: inside a page or code block the rest is glued on exactly (no space, no repeated lines)
+                return db.update_message(cont_msg["id"], coding.join_continuation(old, text), truncated)
             if not text and not reasoning:
                 return None
             if speaker:
@@ -1602,6 +1621,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield step("swap", "Chat model is back", "done")
             ctx = status["ctx"] or swap_ctx or 4096
             max_tokens = int(gen.get("max_tokens") or 1024)
+            if code_mode:  # v0.45.1: a whole page in one go, but never more than a third of the memory
+                max_tokens = gen["max_tokens"] = min(max_tokens, max(2048, ctx // 3))
             if project:  # v0.28.0: knowledge too big for the AI's memory → the parts that match this message
                 project, cut = await asyncio.to_thread(meaning.fit_project, project, said, int(ctx * PROJECT_SHARE))
                 if cut:
@@ -1742,6 +1763,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 if docmake.wants_file(ask_text):  # v0.28.0: Word, Excel, PowerPoint and PDF files
                     system = (system + "\n\n" if system else "") + docmake.RULES
             code_notes = ""
+            about = said
+            if code_mode and _is_story(conv):
+                yield step("code", "Coding question: answering as a coding assistant, not as the story's character", "done")
             if code_mode:  # v0.41.0: the official starter for Minecraft mods, fresh (cached for a day)
                 about = " ".join([ask_text, *(m["content"] for m in recent[-6:] if m["role"] == "user")])
                 if coding.minecraft(about):
@@ -1770,8 +1794,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             def make_messages(room: int) -> list[dict[str, Any]]:
                 msgs = build_prompt(conv, ctxm.label_turns(conv, recent), room,
                                     ctxm.reply_reserve(max_tokens, room) + _approx_tokens(late_text), system, see=see)
-                if cont_msg:
-                    msgs.append({"role": "user", "content": CONTINUE_PROMPT})
+                if cont_msg:  # v0.45.1: a cut-off page is carried on from its last characters, inside the same file
+                    msgs.append({"role": "user", "content": coding.continue_prompt(cont_msg["content"], CONTINUE_PROMPT)})
                 elif body.nudge and speaker:
                     msgs.append({"role": "user", "content": f"[Carry on the scene. {speaker['name']} speaks next.]"})
                 return with_late_notes(msgs, late_text) if late_text else msgs
@@ -1879,18 +1903,22 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             # v0.29.0: replies never cut off. A long answer that hit the length limit keeps going by itself (a few
             # times, while the chat's memory has room). Stories keep their set length: "Continue" is there for them.
             more = 0
-            while (finish["reason"] == "length" and more < AUTO_CONTINUE and not _is_story(conv)
+            # v0.45.1: a page or code cut off mid-file keeps going in story chats too (a half page is no use)
+            while (finish["reason"] == "length" and more < AUTO_CONTINUE
+                   and (not _is_story(conv) or code_mode or coding.open_block("".join(content)))
                    and db.get_setting("auto_continue", True) and "".join(content).strip()):
                 so_far = "".join(content)
                 used = sum(ctxm.approx_tokens(m["content"] if isinstance(m["content"], str) else json.dumps(m["content"]))
                            for m in messages) + ctxm.approx_tokens(so_far)
-                if used + max_tokens + 200 > ctx:
+                if used + min(max_tokens, 2000) + 200 > ctx:
                     break  # no room left: the Continue button stays for this one
                 more += 1
                 yield step("more", "Long answer: Burrow is letting it keep going")
                 finish["reason"] = ""
-                again = [*messages, {"role": "assistant", "content": so_far}, {"role": "user", "content": CONTINUE_PROMPT}]
-                first_bit = True
+                in_code = bool(coding.open_block(so_far))
+                again = [*messages, {"role": "assistant", "content": so_far},
+                         {"role": "user", "content": coding.continue_prompt(so_far, CONTINUE_PROMPT)}]
+                first_bit = not in_code
                 agen = llm.manager.chat_stream(again, {**gen, "think": False})
                 try:
                     async for ev in agen:
@@ -1907,9 +1935,14 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             finish["reason"] = ev["reason"]
                 finally:
                     await agen.aclose()
+                if in_code:  # glue the rest of the file on exactly, and show the joined version
+                    joined = coding.join_continuation(so_far, "".join(content)[len(so_far):])
+                    content[:] = [joined]
+                    yield _sse({"type": "replace", "text": joined})
                 yield step("more", "Kept going so the answer isn't cut off", "done")
-            if code_mode and coding.self_check_on() and coding.has_code("".join(content)):
-                async for ev in _self_check(content, code_notes, about, gen):
+            page = not code_mode and not cont_msg and bool(re.search(r'<artifact\b[^>]*type\s*=\s*["\']?html', "".join(content), re.I))
+            if (code_mode or page) and coding.self_check_on() and coding.has_code("".join(content)):
+                async for ev in _self_check(content, code_notes, about if code_mode else said, gen):
                     yield ev
             if not "".join(content).strip() and not cont_msg:
                 save()

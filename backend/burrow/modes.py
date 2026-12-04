@@ -135,6 +135,39 @@ REAL_TASK_NOTE = ("THIS MESSAGE IS A REAL-WORLD TASK, not part of the story: the
                   "to the story only when they do.")
 
 
+# ---------------------------------------------------------------- story or assistant (v0.45.1)
+
+_STORY_ASK = re.compile(
+    r"^\s*once upon a time|"
+    r"\b(write|tell|start|begin|continue|narrate|let'?s (do|play|write|start|begin)|can we (do|play|start))\b.{0,50}?"
+    r"\b(story|stories|tale|fanfic|fan ?fiction|role-?play|rp|adventure|scene|chapter|novel|saga|fable|campaign|"
+    r"visual novel|text adventure)\b|"
+    r"\b(role-?play|rp) (as|with|where)\b|\b(you are|you're|play) (now )?(a|an|my) [\w -]{2,40}\b(and i am|and i'm|i'll be)\b",
+    re.I)
+
+
+def story_request(text: str) -> bool:
+    """Is a chat's first message clearly asking for a story or role-play? (Not "write a story-telling app".)"""
+    t = text or ""
+    if not _STORY_ASK.search(t):
+        return False
+    from . import coding  # (coding imports db only)
+    return not coding.wants(t)
+
+
+def is_story_chat(conv: dict[str, Any]) -> bool:
+    """Story or character chats. A plain chat, and (v0.45.1) a chat in a project that is an assistant project or
+    that Burrow decided is an assistant chat, are not."""
+    s = conv.get("settings") or {}
+    if conv.get("character_id") or (s.get("group") or []):
+        return True
+    if not conv.get("project_id"):
+        return False
+    if s.get("kind") in ("assistant", "story"):
+        return s["kind"] == "story"
+    return db.project_kind(conv["project_id"]) not in ("auto", "assistant")
+
+
 def online_allowed() -> bool:
     """Research mode and Web "Always" still respect Settings → Privacy → Going online: Off."""
     return db.get_setting("online_checks", "updates") != "off"

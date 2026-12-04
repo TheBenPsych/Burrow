@@ -74,7 +74,7 @@ export const attachmentUrl = (cid: string, aid: string) => `/api/conversations/$
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
   settings: Record<string, unknown>; updated_at: number; messages?: Message[]; project_id?: string | null;
   summary?: string; summary_upto?: string; pinned?: boolean; created_at?: number; versions?: Versions; facts_upto?: string;
-  busy?: boolean };
+  busy?: boolean; story?: boolean };
 export type VersionInfo = { id: string; first_at: number; preview: string };
 export type Versions = Record<string, VersionInfo[]>;
 export type ArtifactItem = { id: string; title: string; type: "html" | "svg" | "mermaid" | "markdown" | "code"; language: string;
@@ -87,8 +87,10 @@ export type ProjectNote = { id: string; project_id: string; title: string; conte
   keys?: string };
 export type Project = { id: string; name: string; icon: string; description: string; instructions: string;
   character_id: string | null; character_ids: string[]; notes: ProjectNote[]; chat_count: number; pinned?: boolean;
-  created_at: number; updated_at: number; conversations?: Conversation[] };
-export type ProjectIn = Partial<Pick<Project, "name" | "icon" | "description" | "instructions" | "character_id" | "character_ids" | "pinned">>;
+  kind?: ProjectKind; created_at: number; updated_at: number; conversations?: Conversation[] };
+export type ProjectIn = Partial<Pick<Project, "name" | "icon" | "description" | "instructions" | "character_id" | "character_ids" | "pinned" | "kind">>;
+/** v0.45.1: what a project's chats are. "" = made before 0.45.1 (stories). */
+export type ProjectKind = "" | "auto" | "story" | "assistant";
 export type ContextInfo = { ctx: number; ctx_source: "loaded" | "resting" | "default"; reserve: number;
   parts: { instructions: number; project: number; summary: number; messages: number }; used: number; percent: number;
   messages_total: number; messages_summarized: number; messages_left_out: number; room_for_messages: number;

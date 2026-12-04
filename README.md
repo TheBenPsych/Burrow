@@ -25,8 +25,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - ⚖️ **Compare two models**: one message, two replies side by side, with a blind test and a scoreboard.
 - 🔌 **Other apps can use Burrow** (off by default): apps on this PC that speak "OpenAI-compatible", like SillyTavern,
   can use the loaded chat model with a private key.
-- 📁 **Projects**: keep a story world's chats together, with shared instructions, a cast of characters and notes that
-  every chat in it knows about.
+- 📁 **Projects**: keep related chats together (a story world, or any other job), with shared instructions, a cast of
+  characters and notes that every chat in it knows about. Burrow decides from your first message whether a chat is a
+  story or a normal assistant chat (or pick one for the whole project).
 - 🧠 **Long-chat memory**: when a chat gets long, Burrow summarizes the oldest messages so the AI never loses the
   thread. A small ring in the message box shows how full the AI's memory is.
 - ✍️ **Story tools**: flip between versions of a reply, search all chats (Ctrl+K), pin favorites, let the AI add new
@@ -281,7 +282,7 @@ Burrow's **Settings → Civitai API key**.
 | Add a place or fact the AI only needs sometimes | Project → Notes → **Add** → fill in **Keywords** |
 | Have several characters in one scene | On the start screen click **Group**, click two or more characters under the box, then type how the scene starts. In a chat that's already open: **Group** under the message box, tick the characters, **Start group scene** |
 | Steer where the story goes | Click **Director** under the message box, write a few words, **Save note** |
-| See a web page, app or diagram the AI made | It opens by itself on the right. Click its card in the chat to open it again; **‹ ›** at the top flips between versions |
+| See a web page, app or diagram the AI made | It opens by itself on the right. Click its card in the chat to open it again; **‹ ›** at the top flips between versions. 3D pages (Three.js) work too. If a red bar says the page has an error, press **Fix it** |
 | Turn off artifacts or model switching | **Settings → Artifacts and building** (or one chat only: the sliders button at the top of the chat) |
 | Fix a face, hands or anything in a picture | Click the picture → **Fix an area** → paint over it → **Redraw painted area** |
 | Make a picture bigger and sharper | Click the picture → **Upscale 2×** |
