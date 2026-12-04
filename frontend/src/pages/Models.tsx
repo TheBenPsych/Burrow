@@ -1,3 +1,4 @@
+import { AutopilotNotes } from "../components/Autopilot";
 import { useCallback, useEffect, useState } from "react";
 import { Download, HubRepo, HubResult, InstalledModel, ModelUpdate, SystemInfo, api, fmtBytes, fmtGB, fmtNum } from "../api";
 import { ImageBrowse, ImageInstalled } from "./ImageModels";
@@ -58,6 +59,7 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
       <div className="page narrow">
         <div>
           <FirstTime id="memory" />
+          <AutopilotNotes />
           <Downloads dls={dls} onChange={() => api.downloads().then(setDls)} />
           <div className="tabs">
             <button className={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>

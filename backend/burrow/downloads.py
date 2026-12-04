@@ -40,6 +40,13 @@ class TransientError(hf.HubError):
     """A hiccup worth trying again (server busy, connection cut short)."""
 
 
+class DamagedFile(ValueError):
+    """The file that arrived isn't the one the website lists (damaged on the way)."""
+
+
+AUTO_TRIES = 3
+
+
 def backoff(attempt: int) -> float:
     return min(3.0 * 2 ** attempt, 30.0)
 
@@ -138,6 +145,24 @@ class DownloadManager:
                 f"{free / 1024 ** 3:.1f} GB is free{waiting}."
             )
 
+    def _heal(self, job: dict[str, Any], note: str) -> None:
+        """v0.42.0: downloads fix themselves. A dropped connection or a damaged file is tried again by itself, up to
+        AUTO_TRIES times with a growing pause (whatever already arrived is kept); after that it waits for Try again."""
+        from . import autolog, selfheal  # late import: selfheal imports llm
+        tries = int(job.get("auto_tries") or 0)
+        if tries >= AUTO_TRIES or not selfheal.setting_on():
+            return
+        job["auto_tries"] = tries + 1
+        job["error"] += f" Burrow will try again by itself in {int(backoff(tries + 1))} seconds."
+
+        async def later() -> None:
+            await asyncio.sleep(backoff(tries + 1))
+            if self.jobs.get(job["id"]) is job and job["state"] == "error":
+                autolog.record("download", note + f" ({job.get('name') or job.get('repo') or 'download'})")
+                self._add(job, keep_order=True)
+
+        self._tasks[job["id"]] = asyncio.get_running_loop().create_task(later())
+
     def retry(self, job_id: str) -> dict[str, Any] | None:
         """Start a failed, cancelled or paused download again. Whatever was already downloaded is kept and reused."""
         job = self.jobs.get(job_id)
@@ -223,7 +248,7 @@ class DownloadManager:
                 for item, want in zip(job["items"], expected_hashes(job)):
                     if want and not await asyncio.to_thread(hash_ok, root / item["dest"], want):
                         (root / item["dest"]).unlink(missing_ok=True)
-                        raise ValueError("The downloaded file didn't match the one on the website (it was damaged or "
+                        raise DamagedFile("The downloaded file didn't match the one on the website (it was damaged or "
                                          "changed on the way), so Burrow deleted it. Press Try again.")
                 job.pop("status", None)
                 if job["kind"] == "llm" and not job["files"]:  # only a helper file for an installed model
@@ -248,6 +273,10 @@ class DownloadManager:
             # A paused download stays paused; one already resumed (a newer task) is left alone.
             if job["state"] != "paused" and self._tasks.get(job["id"]) is asyncio.current_task():
                 job["state"] = "cancelled"
+        except DamagedFile as e:
+            job["state"] = "error"
+            job["error"] = str(e)
+            self._heal(job, "A download arrived damaged, so Burrow deleted it and downloaded it again.")
         except OSError as e:
             job["state"] = "error"
             job["error"] = DISK_FULL if e.errno in (errno.ENOSPC, errno.EDQUOT) else f"Couldn't save the file: {e}"
@@ -255,6 +284,7 @@ class DownloadManager:
             job["state"] = "error"
             job["error"] = (f"The connection kept dropping ({e.__class__.__name__}), so the download paused. "
                             "Check your internet, then press Try again: it carries on where it stopped.")
+            self._heal(job, "A download lost its connection, so Burrow picked it up again where it stopped.")
         except Exception as e:  # noqa: BLE001
             job["state"] = "error"
             job["error"] = str(e) or e.__class__.__name__

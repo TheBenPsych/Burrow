@@ -21,7 +21,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import busy, config, db, updater
+from . import busy, config, db, updater, host
 
 router = APIRouter()
 
@@ -31,7 +31,7 @@ LOOK_EVERY_S = 10 * 60    # how often the night watch looks
 _last_touch = time.time()  # when someone last changed something in Burrow (any non-GET API request)
 
 # GET requests the page makes by itself all the time don't count as "someone is using Burrow".
-_QUIET_PREFIXES = ("/api/update", "/api/settings/clock")
+_QUIET_PREFIXES = ("/api/update", "/api/settings/clock", "/api/fixit/suggest")
 
 
 def touch() -> None:
@@ -141,10 +141,23 @@ async def look_once(now: datetime | None = None) -> str:
     if reason:
         return reason
     db.set_setting("auto_update_tried", local_now(now).date().isoformat())
+    if host.DESKTOP:  # v0.42.0: the desktop app installs its own new version (this used to ask Docker)
+        from . import selfupdate
+        info = await selfupdate.check()
+        if not info.get("available") or not info.get("can_update"):
+            return "up to date" if not info.get("error") else info["error"]
+        try:
+            await selfupdate.apply()
+        except RuntimeError as e:
+            return str(e)
+        db.set_setting("auto_update_last", {"from": config.VERSION, "to": info.get("latest"), "at": time.time()})
+        return f"installing {info.get('latest')}"
     info = await updater.check()
     if not info.get("available"):
         return "up to date" if not info.get("error") else info["error"]
     try:
+        from . import safeupdate
+        safeupdate.safety_copy("update")
         await updater.apply()
     except RuntimeError as e:
         return str(e)

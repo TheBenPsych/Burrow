@@ -2,7 +2,8 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { ShortcutsDialog } from "./components/Shortcuts";
-import { Toasts, isHidden, onHiddenChange, setOpenChat } from "./components/Toast";
+import { Toasts, toast, isHidden, onHiddenChange, setOpenChat } from "./components/Toast";
+import { auto } from "./auto";
 import { ChatsPage } from "./pages/Chats";
 import { ArtifactsPage } from "./pages/Artifacts";
 import { SwapBanner } from "./components/SwapBanner";
@@ -80,6 +81,13 @@ export function App() {
     const ask = () => desktopApi.status().then((d) => { if (!stop) setDesk(d); }).catch(() => { if (!stop) setTimeout(ask, 1500); });
     ask();
     return () => { stop = true; };
+  }, []);
+  useEffect(() => {  // v0.42.0: the health check runs when Burrow opens; a real problem gets one quiet note
+    const t = setTimeout(() => auto.checkup().then((c) => {
+      const bad = c.problems.find((p) => p.level === "bad");
+      if (bad) toast(`Burrow found a problem: ${bad.title}`, { action: { label: "See it", run: () => { window.location.hash = "#/settings/updates"; } }, ms: 12000 });
+    }).catch(() => {}), 45000);
+    return () => clearTimeout(t);
   }, []);
   const [pinSet, setPinSet] = useState(false);
   useEffect(() => {

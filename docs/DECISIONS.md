@@ -8,9 +8,16 @@ hasn't answered yet.
 
 ---
 
-## List 2 of more automation (2026-12-04) — Waiting
+## List 2 of more automation (2026-12-04)
 
-Sent to Ben 2026-12-04, after he said yes to all of the first automation list.
+Sent to Ben 2026-12-04, after he said yes to all of the first automation list. Ben answered the same day and
+said "build all now".
+
+- **Yes:** 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 22
+- **No:** 1 second opinion, 4 "while you were away" note, 21 home dashboard
+- **Dropped:** 18 Windows/Docker memory check. Ben: "we are not using Docker anymore" (Burrow is a Windows app now).
+
+The list as sent:
 
 **A. Smarter on its own**
 1. Second opinion: a second model checks important answers (facts, code) before you see them.

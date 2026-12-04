@@ -1,4 +1,5 @@
-import { CSSProperties, ReactNode, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useState } from "react";
+import { FixHint, auto } from "../auto";
 import { api } from "../api";
 import { IconCheck } from "./icons";
 
@@ -42,12 +43,44 @@ export function CopyForClaude({ error = "", label = "Copy for Claude", className
   </>;
 }
 
-/** A red error box with a "Copy for Claude" button. */
+const hints = new Map<string, FixHint>();
+
+/** v0.42.0: errors Burrow recognises get one plain sentence and a button that fixes them. */
+function FixIt({ text }: { text: string }) {
+  const [hint, setHint] = useState<FixHint | null>(hints.get(text) ?? null);
+  const [state, setState] = useState<"" | "busy" | "done">("");
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    if (!text || hints.has(text)) { setHint(hints.get(text) ?? null); return; }
+    let live = true;
+    auto.suggest(text).then((h) => { hints.set(text, h); if (live) setHint(h); }).catch(() => {});
+    return () => { live = false; };
+  }, [text]);
+  if (!hint?.plain) return null;
+  const go = async () => {
+    if (!hint.action) return;
+    if (hint.action.startsWith("go:")) { window.location.hash = hint.action.slice(3); return; }
+    setState("busy"); setMsg("");
+    try { setMsg((await auto.fix(hint.action)).message); setState("done"); }
+    catch (e) { setMsg((e as Error).message); setState(""); }
+  };
+  return (
+    <div className="fixit">
+      <p className="plain">{hint.plain}</p>
+      {hint.action && state !== "done" && <button className="btn small" onClick={go} disabled={state === "busy"}>
+        {state === "busy" ? "Fixing…" : hint.label}</button>}
+      {msg && <p className="hint" style={{ margin: "6px 0 0" }}>{msg}</p>}
+    </div>
+  );
+}
+
+/** A red error box with a "Copy for Claude" button (and a Fix it button when Burrow knows the fix). */
 export function ErrorNote({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   const text = typeof children === "string" ? children : Array.isArray(children) ? children.filter((c) => typeof c === "string").join(" ") : "";
   return (
     <div className="notice bad error-note" style={style}>
       <div>{children}</div>
+      <FixIt text={text} />
       <div className="row" style={{ marginTop: 8 }}><CopyForClaude error={text} /></div>
     </div>
   );

@@ -101,6 +101,20 @@ def report(body: ReportIn) -> str:
         "Recent picture jobs: " + ("; ".join(jobs) if jobs else "none"),
         f"Settings: {settings}",
     ]
+    try:  # v0.42.0: what the health check found, what Burrow fixed by itself, and settings worth changing
+        from . import autolog, doctor, health
+        probs = health.last.get("problems") or []
+        parts += ["", "## Health check", *(f"- {p['level']}: {p['title']}" for p in probs)] if probs else \
+            ["", "## Health check", "- nothing wrong found" if health.last.get("checked_at") else "- not run yet"]
+        acts = autolog.recent(10)
+        if acts:
+            parts += ["", "## What Burrow did by itself (newest first)",
+                      *(f"- {time.strftime('%m-%d %H:%M', time.localtime(a['at']))} {a['text']}" for a in acts)]
+        tips = doctor.findings()
+        if tips:
+            parts += ["", "## Settings doctor", *(f"- {t['title']}" for t in tips)]
+    except Exception:  # noqa: BLE001 - the report is still useful without these
+        pass
     if body.client_errors:
         parts += ["", "## Recent errors on the page", *body.client_errors[-10:]]
     if _recent:
