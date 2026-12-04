@@ -8,6 +8,22 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 6 (2026-12-04)
+
+New areas. Picked on the Burrow idea picker cards. Voice mode was left out (already No twice).
+- **Yes:** 5 calendar and to-dos (shown when Burrow is open), 7 fridge to meals, 8 language tutor, 12 share your own
+  add-ons, 15 read aloud anywhere, 17 receipts and spending, 18 forms and letters, 19 3D printing helper, 20 photo
+  memories (never moves or deletes), 21 make and train a look from one chat
+- **No:** 1 game sidekick, 2 build guides for survival, 3 offline Wikipedia, 4 offline docs for games and code,
+  6 private journal, 9 flashcards that come back, 10 smart home, 11 add-on store for Burrow, 13 helper PC, 14 reading
+  comfort, 16 keyboard-only use
+- Ben's note on 21: it asks at each stage if all looks good, with the same choices as the picture and LoRA pages, but
+  it all happens inside that chat or thread.
+- Ben (after batch 6): next batches go deeper, like idea 21 (features that join existing tools into one flow), plus
+  brand-new features and UI changes. No game ideas for now.
+
+---
+
 ## Idea batches, batch 5 (2026-12-04)
 
 New mechanics, no story features. Picked on the Burrow idea picker cards.
