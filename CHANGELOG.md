@@ -3,6 +3,31 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.40.0] – 2026-12-04 · Code that works: coding mode, self-check and build and check
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- **Coding mode**: when you ask for code in any chat (a script, a Minecraft mod, an error to fix), Burrow notices.
+  The story character steps aside for that answer, the settings get calm and exact, and the recommended Coding model
+  is used if you have it.
+- **Official starters for Minecraft mods**: for a Fabric or NeoForge mod, Burrow reads the official starter and the
+  Fabric docs' example code fresh from GitHub (at most once a day). The AI gets today's versions, the right class
+  names and real registration code to copy, instead of guessing from memory.
+- **Self-check**: before a code answer is final, Burrow checks it for mistakes like misspelled names, files in the
+  wrong folder, old commands and things that were never registered. The AI fixes what it finds, and the answer on
+  screen updates. You see "Checked the code and fixed 3 things" (or "no mistakes found") above the answer.
+- **Build and check**: a new button under any reply with code. Burrow puts the files into a real project (from the
+  official starter for mods), runs the real build, reads the errors and fixes them until it compiles.
+
+### Changes
+- The coding helper now runs plain builds and tests without asking (they run offline in the locked sandbox). Anything
+  else still waits for your OK. You can turn this off in Code → Helper settings.
+- The coding helper can't say "done" any more while its last changes haven't passed a build.
+- The coding helper gets a short list of the build's main errors, so it fixes the real cause first. A build that
+  fails with new errors counts as progress, so it doesn't stop too early while it works through them.
+- Code → Helper settings has three new switches: coding mode in chats, the self-check, and builds without asking.
+
 ## [0.39.0] – 2026-12-04 · Music, talking characters, 3D figures and Minecraft skins
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

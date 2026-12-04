@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
-from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, calc, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -1280,9 +1280,11 @@ async def _better_title(cid: str, stand_in: str, first: str) -> None:
         db.update_conversation(cid, {"title": t})
 
 
-async def _role_switch(conv: dict[str, Any], status: dict[str, Any]) -> AsyncIterator[str]:
-    """v0.27.0 roles: with "switch by itself" on, stories use the Writer and other chats use Smart."""
-    want = helper.wanted_model(_is_story(conv))
+async def _role_switch(conv: dict[str, Any], status: dict[str, Any], code: bool = False) -> AsyncIterator[str]:
+    """v0.27.0 roles: with "switch by itself" on, stories use the Writer and other chats use Smart (v0.40.0: and a
+    coding question in a story uses Smart too)."""
+    story = _is_story(conv) and not code
+    want = helper.wanted_model(story)
     if not want or jobswitch.switch.active or status.get("model_id") == want or status.get("state") not in ("ready", "idle"):
         return
     if status.get("model_id") and status.get("model_id") == db.get_setting("hand_pick"):
@@ -1290,7 +1292,7 @@ async def _role_switch(conv: dict[str, Any], status: dict[str, Any]) -> AsyncIte
     m = db.get_model(want)
     if not m:
         return
-    role = "Writer" if _is_story(conv) else "Smart"
+    role = "Writer" if story else "Smart"
     yield _sse({"type": "step", "id": "role", "text": f"Switching to {m['name']} (your {role} model)", "state": "active"})
     swapper.say(f"Switching to {m['name']}, your {role} model…")
     back = db.get_setting("last_model") or {}
@@ -1307,6 +1309,35 @@ async def _role_switch(conv: dict[str, Any], status: dict[str, Any]) -> AsyncIte
     finally:
         swapper.done()
     status.update(llm.manager.status())
+
+
+async def _self_check(content: list[str], notes: str, about: str, gen: dict[str, Any]) -> AsyncIterator[str]:
+    """v0.40.0: before a coding reply is final, a quick checker and then the model re-read the code and fix mismatched
+    names, wrong folders, old APIs and things never registered. The fixed answer replaces the draft on screen."""
+    def step(text: str, state: str = "active") -> str:
+        return _sse({"type": "step", "id": "check", "text": text, "state": state})
+
+    text = "".join(content)
+    loader = coding.minecraft(about)
+    info = coding.cached(loader) if loader else None
+    problems = coding.lint(text, info)
+    yield step("Checking the code for mistakes" + (f" ({len(problems)} to look at)" if problems else ""))
+    try:
+        fixed, n, summary = await coding.review(text, problems, notes, llm.manager.chat_stream, gen)
+    except Exception as e:  # noqa: BLE001 - the draft stays; never lose the answer over the check
+        yield step(f"Couldn't finish checking the code ({str(e)[:120]})", "error")
+        return
+    left = coding.lint(fixed, info) if problems else []
+    if n:
+        content[:] = [fixed]
+        yield _sse({"type": "replace", "text": fixed})
+    if n and not left:
+        yield step(f"Checked the code and fixed {n} {'thing' if n == 1 else 'things'}" + (f": {summary}" if summary else ""), "done")
+    elif left:
+        yield step((f"Fixed {n}, but " if n else "") + f"{len(left)} possible {'problem' if len(left) == 1 else 'problems'} "
+                   f"left, for example: {left[0]}. “Build and check” under the reply tests it for real.", "error")
+    else:
+        yield step("Checked the code: no mistakes found", "done")
 
 
 @app.post("/api/jobswitch/back")
@@ -1411,8 +1442,16 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
     said = user_msg["content"] if user_msg else next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
     gen = _gen(conv, "" if cont_msg else said)
+    last_reply = next((m["content"] for m in reversed(history) if m["role"] == "assistant"), "")
+    # v0.40.0 coding mode: a coding question gets calm settings, the coding model and a self-check, and never goes
+    # through a story character
+    code_mode = bool(said) and not cont_msg and not body.nudge and coding.wants_in(conv, said, last_reply)
+    if code_mode:
+        gen = coding.tune(gen, sampling.old_chat_custom(conv["settings"].get("generation") or {}))
+        if conv["settings"].get("think") is not False:
+            gen["think"] = True
     speaker = None
-    if members:
+    if members and not code_mode:
         if cont_msg:
             wanted = cont_msg.get("speaker") or wanted
         speaker = ctxm.pick_speaker(members, history, wanted)
@@ -1465,7 +1504,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             async for ev in _job_switch(conv, user_msg["content"] if user_msg else "", history, status):
                 yield ev
             if not needs_swap:
-                async for ev in _role_switch(conv, status):
+                async for ev in _role_switch(conv, status, code_mode):
                     yield ev
             if needs_swap and llm.manager.status()["state"] != "ready":
                 name = (db.get_model((swapper.swapped_out or {}).get("model_id") or "") or {}).get("name", "")
@@ -1505,6 +1544,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             done, recent, _ = ctxm.split_history(conv, history)
             late: list[str] = []  # v0.37.1: what changes per message goes next to the newest message, not up here
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
+            if code_mode and _is_story(conv):  # v0.40.0: the story character steps aside for a coding question
+                system = coding.system_for_story(f"Today's date is {websearch.today()}.")
+                late = []
+                recent = recent[-coding.STORY_KEEP:]
+            elif code_mode:
+                late.append(coding.RULES)
             fixed_len = len(system)
             ask_text = user_msg["content"] if user_msg else (
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
@@ -1570,6 +1615,14 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             system = (system + "\n\n" if system else "") + text_
                 if docmake.wants_file(ask_text):  # v0.28.0: Word, Excel, PowerPoint and PDF files
                     system = (system + "\n\n" if system else "") + docmake.RULES
+            code_notes = ""
+            if code_mode:  # v0.40.0: the official starter for Minecraft mods, fresh (cached for a day)
+                about = " ".join([ask_text, *(m["content"] for m in recent[-6:] if m["role"] == "user")])
+                if coding.minecraft(about):
+                    yield step("starter", "Reading the official starter for this kind of mod")
+                    st_text, code_notes = await coding.starter_note(about)
+                    yield step("starter", st_text, "done" if "Couldn't" not in st_text else "error")
+                    system = (system + "\n\n" if system else "") + code_notes
             see = False
             if any(a.get("kind") == "image" for m in recent[-12:] for a in attachments.of(m)):
                 async for ev in _picture_reader():
@@ -1680,6 +1733,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 finally:
                     await agen.aclose()
                 yield step("more", "Kept going so the answer isn't cut off", "done")
+            if code_mode and coding.self_check_on() and coding.has_code("".join(content)):
+                async for ev in _self_check(content, code_notes, about, gen):
+                    yield ev
             if not "".join(content).strip() and not cont_msg:
                 save()
                 yield _sse({"type": "error", "detail": "The chat model answered with nothing. Press \"Get a reply\" "
@@ -1692,7 +1748,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 if pics:
                     yield _sse({"type": "pictures", "items": pics})
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
-            if keeper.enabled(conv):  # v0.34: the story keeper catches up quietly every few replies
+            if keeper.enabled(conv) and not code_mode:  # v0.34: the story keeper catches up quietly every few replies
                 config.background(keeper.after_reply(cid, llm.manager.chat_stream))
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):

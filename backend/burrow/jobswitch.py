@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import artifacts, db, gpu, llm, recommend
+from . import artifacts, coding, db, gpu, llm, recommend
 
 
 def enabled() -> bool:
@@ -68,14 +68,17 @@ class JobSwitch:
                 self.active = None
                 return None
             still = self.active["cid"] == conv["id"] and (
-                not text or artifacts.wants_builder(text) or artifacts.has_artifact(last_reply))
+                not text or artifacts.wants_builder(text) or artifacts.has_artifact(last_reply)
+                or coding.wants_in(conv, text, last_reply))
             return None if still else {"do": "back", **self.active["back"]}
-        if not enabled() or not artifacts.setting_on(conv) or not text:
+        if not enabled() or not text:
             return None
-        if not artifacts.wants_builder(text):
-            return None
-        if ai_name == "Storyteller" and not artifacts._STRONG.search(text):
-            return None  # "show the next page of the story" is not a building job
+        code = coding.wants_in(conv, text, last_reply)  # v0.40.0: any coding question, any chat
+        if not code:
+            if not artifacts.setting_on(conv) or not artifacts.wants_builder(text):
+                return None
+            if ai_name == "Storyteller" and not artifacts._STRONG.search(text):
+                return None  # "show the next page of the story" is not a building job
         b = builder()
         if not b or b["id"] == current:
             return None

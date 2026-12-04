@@ -280,6 +280,8 @@ Burrow's **Settings → Civitai API key**.
 | Let a chat look things up online | Just ask: it searches by itself when a question needs it. To force it, click **+** in the message box → Web search → **Always**. The first time, Burrow downloads its private search box (about 200 MB) |
 | Plan a coding project by talking first | Code → type your idea in **What do you want to make?** → **Start talking**. Ask questions; when the plan looks right, press **Start building** |
 | Turn a chat idea into code | Press the **</>** button under the reply → talk it through → **Start building** |
+| Make code from a chat actually build | Press **Build and check** under a reply that has code. Burrow opens it in Code, sets up the project, runs the real build and fixes the errors until it compiles. Press **Allow** if it asks for internet (the first build of a mod downloads Minecraft's files) |
+| Ask for code in any chat | Just ask (for example "make a Fabric mod with a glowing mushroom block"). Burrow switches to coding mode by itself and checks the code before it's final. Switch it off in Code → **Helper settings** |
 | Stop the coding helper | Press **Stop** next to the message box |
 | Learn how something works | Click the **?** at the bottom left for step-by-step guides |
 | Get the newest Burrow | When an orange **Update** button appears at the bottom left, click it. That's it. |

@@ -301,7 +301,8 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
 
 // ---------- coding helper (Stage 8) ----------
 export type CodeSettings = { code_model: string; code_ctx: number; code_mem_mb: number; code_timeout_min: number;
-  code_fail_limit: number; code_think: boolean; code_instructions: string; code_web_default: boolean; models: { id: string; name: string }[]; auto_name: string };
+  code_fail_limit: number; code_think: boolean; code_instructions: string; code_web_default: boolean;
+  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; models: { id: string; name: string }[]; auto_name: string };
 export type CodeProject = { id: string; name: string; starter: string; created_at: number; updated_at: number; burrow_project?: string | null };
 export type CodeFile = { path: string; dir: boolean; depth: number; size?: number; heavy?: boolean };
 export type CodeTaskInfo = { id: string; title: string; state: string; created_at: number; updated_at: number };
@@ -325,7 +326,7 @@ export const api = {
   codeSetup: () => req<unknown>("POST", "/api/code/sandbox/setup"),
   codeProjects: (burrowProject = "") => req<CodeProject[]>("GET", `/api/code/projects${burrowProject ? `?burrow_project=${burrowProject}` : ""}`),
   codeStart: (text: string, web: boolean, burrow_project?: string) => req<{ project: CodeProject; task: string }>("POST", "/api/code/start", { text, web, burrow_project }),
-  codeFromChat: (conversation_id: string, message_id?: string) => req<{ project: CodeProject; task: string }>("POST", "/api/code/from-chat", { conversation_id, message_id }),
+  codeFromChat: (conversation_id: string, message_id?: string, build = false) => req<{ project: CodeProject; task: string }>("POST", "/api/code/from-chat", { conversation_id, message_id, build }),
   codeBuild: (tid: string) => req<unknown>("POST", `/api/code/tasks/${tid}/build`),
   codeNewProject: (name: string, starter: string) => req<{ project: CodeProject; task: string | null }>("POST", "/api/code/projects", { name, starter }),
   codeProject: (id: string) => req<CodeProjectFull>("GET", `/api/code/projects/${id}`),
@@ -623,6 +624,7 @@ export type ChatEvent =
   | { type: "user"; message: Message }
   | { type: "speaker"; id: string; name: string; avatar: string }
   | { type: "content"; text: string }
+  | { type: "replace"; text: string }
   | { type: "reasoning"; text: string }
   | { type: "timings"; timings: Record<string, number> }
   | { type: "done"; message: Message | null; truncated?: boolean }

@@ -119,6 +119,21 @@ Skins need no AI: `skin_from` finds the neck (narrowest row in 8–30% of the he
 1/2 body, 1/4 arm, legs below the hip, and shrinks each part to Minecraft's classic 64×64 layout (sides from edge
 columns, hair colour on the back and top of the head). Previews: skinview3d and three.js, loaded only when opened.
 
+## Code that works (v0.40.0)
+
+Ben's test (a Fabric mod asked in a story project) came back with misspelled names, Minecraft 1.19 code, Forge files
+and an item that was never registered. Ben approved all four fixes:
+
+| # | Fix | Status |
+|---|-----|--------|
+| 1 | Build and fix: "Build and check" under a reply; the helper builds, reads errors, fixes until it compiles | Done (v0.40.0) |
+| 2 | Self-check before code is shown (quick checker + the model's own review) | Done (v0.40.0) |
+| 3 | Official starters for Minecraft mods, fetched fresh (Fabric example mod + Fabric docs code, NeoForge MDK) | Done (v0.40.0) |
+| 4 | Coding mode: spotted by its words, calm settings, the Coding model, never through the Storyteller | Done (v0.40.0) |
+
+Next ideas: test which local model builds a mod best on Ben's PC; the same starter notes for Paper/Spigot plugins
+and datapacks.
+
 ## Desktop app, no Docker (from v0.32.0)
 Ben asked on 2026-12-03 for Burrow to become a normal Windows app with no Docker. The plan (with his picks from the
 ideas list) is in the "Burrow desktop app plan" doc. It only runs while its window is open; "start with Windows" is
