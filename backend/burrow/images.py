@@ -142,7 +142,7 @@ def missing_helpers(family: str, model: dict[str, Any]) -> list[str]:
     fam = families.FAMILIES[family]
     if model["kind"] == "checkpoint" and (model.get("meta") or {}).get("has_vae", True):
         return []
-    # v0.52.0: an SDXL-type file (some Pony and Illustrious ones) without its own VAE needs the SDXL VAE, not Flux's
+    # v0.53.0: an SDXL-type file (some Pony and Illustrious ones) without its own VAE needs the SDXL VAE, not Flux's
     need = fam["helpers"] if model["kind"] == "diffusion_model" else (["sdxl_vae"] if family == "sdxl" else ["ae"])
     return [k for k in need if not find_helper(k)]
 

@@ -2338,7 +2338,7 @@ def list_image_models() -> list[dict[str, Any]]:
     # video models and video LoRAs live on the Video page (they can't draw pictures)
     return [_image_model_out(m) for kind in config.IMAGE_KINDS for m in db.list_models(kind)
             if not video.is_video_model(m) and not editor.is_edit_model(m) and not engine_jobs.is_kit_file(m)
-            and not (m.get("meta") or {}).get("save_of")]  # v0.52.0: a training run's saves show on its own page
+            and not (m.get("meta") or {}).get("save_of")]  # v0.53.0: a training run's saves show on its own page
 
 
 @app.post("/api/image-models/scan")
@@ -2659,7 +2659,7 @@ class StrengthTestIn(BaseModel):
 
 @app.post("/api/images/strength-test")
 async def strength_test(t: StrengthTestIn) -> dict[str, Any]:
-    """v0.52.0 strength tester: the same picture (same seed) with one LoRA at a few strengths, side by side."""
+    """v0.53.0 strength tester: the same picture (same seed) with one LoRA at a few strengths, side by side."""
     lora = db.get_model(t.lora_id)
     if not lora or lora["kind"] != "lora":
         raise HTTPException(404, "That LoRA isn't installed.")

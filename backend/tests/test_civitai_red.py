@@ -1,4 +1,4 @@
-"""v0.52.0: adult models are searched and downloaded from Civitai Red, with civitai.com as the fallback."""
+"""v0.53.0: adult models are searched and downloaded from Civitai Red, with civitai.com as the fallback."""
 import asyncio
 
 import httpx

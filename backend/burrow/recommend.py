@@ -289,7 +289,7 @@ def describe_setup(s: dict[str, Any], data: dict[str, Any], budget_mb: int) -> d
     real = [p for p in picks if not p["soon"]]
     trees = trained_trees()
     tips = [*s.get("tips", []), *_trained_notes(picks, trees)]
-    # v0.52.0: other strong picks for the same job (another family or look), with the same family check
+    # v0.53.0: other strong picks for the same job (another family or look), with the same family check
     alternatives = [{**_model_out(k, data["models"][k], ctx, budget_mb), "slot": "image"}
                     for k in s.get("alternatives", []) if k in data["models"]]
     _trained_notes(alternatives, trees)

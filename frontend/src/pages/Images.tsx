@@ -217,7 +217,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
     return () => { alive = false; clearInterval(t); };
   }, [active, reloadGallery]);
 
-  // v0.52.0 strength tester: one LoRA at four strengths, same seed, side by side
+  // v0.53.0 strength tester: one LoRA at four strengths, same seed, side by side
   const [test, setTest] = useState<{ lora_id: string; name: string; jobs: { id: string; strength: number }[] } | null>(null);
   const runTest = async (loraId: string) => {
     if (!p.model_id || !p.prompt.trim()) { setErr({ msg: "Describe the picture first, then test the strengths." }); return; }

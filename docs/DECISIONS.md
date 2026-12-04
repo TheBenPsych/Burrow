@@ -138,7 +138,7 @@ Asked in the "Make character LoRAs work better" thread, after the family-matchin
   uncensored models are), 9 best uncensored model per job, 10 body and hands touch-up plus upscale, 11 heat level per
   chat (Ben: only shown with uncensored models), 12 private vault.
 - **No:** 8 scene kits.
-- Shipped: 1, 2, 3, 4, 5, 7 and 9 in v0.52.0 (plus Pony source tags, more Pony names and v-prediction models, found while checking). 6, 10, 11 and 12 come next.
+- Shipped: 1, 2, 3, 4, 5, 7 and 9 in v0.53.0 (plus Pony source tags, more Pony names and v-prediction models, found while checking). 6, 10, 11 and 12 come next.
 
 ## More Claude-like abilities (2026-12-04)
 

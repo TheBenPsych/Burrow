@@ -96,7 +96,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
   const outfits: TrainOutfits = !otherClothes ? "same" : uncensored ? "varied_nsfw" : "varied";
   const savesPending = !!s?.saves?.some((x) => x.job_id && !["done", "error", "cancelled", ""].includes(x.job_state || ""));
   const live = !!s && (["collecting", "preparing", "training"].includes(s.state) || savesPending);
-  // v0.52.0: models to draw practice pictures with / to train on
+  // v0.53.0: models to draw practice pictures with / to train on
   const models = o.train_models || [];
   const lockedId = c.look_recipe?.model_id || "";
   const [drawWith, setDrawWith] = useState(info.session?.draw_model_id || lockedId || models[0]?.id || "");

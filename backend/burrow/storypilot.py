@@ -499,7 +499,7 @@ async def find_loras(conv: dict[str, Any]) -> list[dict[str, Any]]:
         if ((c.get("look_recipe") or {}).get("loras")) or _offered(f"lora:{c['id']}"):
             continue
         _mark(f"lora:{c['id']}")
-        from . import lineage  # v0.52.0: only add-ons from the picture model's own family (Illustrious, Pony ...)
+        from . import lineage  # v0.53.0: only add-ons from the picture model's own family (Illustrious, Pony ...)
         tree = lineage.tree(model) if model else ""
         found = (await civitai.search(c["name"], kind="lora", sort="popular", limit=6,
                                       base=lineage.CIVITAI_BASES.get(tree, ""))).get("items") or []

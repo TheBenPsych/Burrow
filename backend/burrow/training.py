@@ -212,7 +212,7 @@ def with_trigger(look: str, trigger: str) -> str:
 
 def trained_looks(c: dict[str, Any]) -> list[dict[str, Any]]:
     """Every trained look of a character that's switched on and installed: the main one first, then the ones for
-    other model families (v0.52.0 "one character, two styles", kept in trained["styles"])."""
+    other model families (v0.53.0 "one character, two styles", kept in trained["styles"])."""
     t = (c or {}).get("trained") or {}
     if t.get("off"):
         return []
@@ -252,7 +252,7 @@ def look_model(c: dict[str, Any]) -> dict[str, Any] | None:
     mid = ((c or {}).get("look_recipe") or {}).get("model_id")
     locked = db.get_model(mid) if mid else None
     looks = trained_looks(c)
-    # v0.52.0: a look trained on the family's base model (or any model) also fits the locked look's model: that one
+    # v0.53.0: a look trained on the family's base model (or any model) also fits the locked look's model: that one
     # draws, since it's the model they were made to look right on
     if locked and (not looks or any(lineage.usable(lineage.fit(lk["lora"], locked)) for lk in looks)):
         return locked
@@ -421,7 +421,7 @@ class Trainer:
             p = cards.picture_params(c, cards.PictureIn(prompt=idea, batch=batch, new_seed=True,
                                                         model_id=model["id"] if model_id else None))
             if model_id and model_id != r.get("model_id"):
-                # practice pictures for another style (v0.52.0): only add-ons that fit this model, and its own style
+                # practice pictures for another style (v0.53.0): only add-ons that fit this model, and its own style
                 p["loras"] = [lo for lo in p.get("loras") or []
                               if db.get_model(lo["id"]) and lineage.usable(lineage.fit(db.get_model(lo["id"]), model))]
                 p["style"] = None
@@ -575,7 +575,7 @@ class Trainer:
         if not installed():
             raise HTTPException(409, "The trainer isn't installed in this copy of Burrow yet. Update Burrow (Settings → "
                                      "Update) and try again.")
-        # v0.52.0: train on any installed SDXL-type model: the family's base model makes a look that works on every
+        # v0.53.0: train on any installed SDXL-type model: the family's base model makes a look that works on every
         # model of that family; else the model the practice pictures were drawn with, else the locked look's model
         want = settings.get("base_model_id") or s.get("draw_model_id") or (c.get("look_recipe") or {}).get("model_id") or ""
         model = db.get_model(want)
@@ -732,9 +732,9 @@ class Trainer:
         ]
         if not st.get("fast"):
             cmd.append("--gradient_checkpointing")
-        if s.get("vpred"):  # v0.52.0: a v-prediction base (most NoobAI merges) has to be trained the same way
+        if s.get("vpred"):  # v0.53.0: a v-prediction base (most NoobAI merges) has to be trained the same way
             cmd += ["--v_parameterization", "--zero_terminal_snr"]
-        if int(st["steps"]) >= 300:  # v0.52.0: two saves along the way, so you can pick the one that looks most like them
+        if int(st["steps"]) >= 300:  # v0.53.0: two saves along the way, so you can pick the one that looks most like them
             cmd.append(f"--save_every_n_steps={int(st['steps']) // SAVES}")
         if st["optimizer"] == "Prodigy":
             cmd += ["--optimizer_type=Prodigy", "--learning_rate=1", "--unet_lr=1",
@@ -942,7 +942,7 @@ class Trainer:
         new_tree = lineage.tree(model)
         old_lora = db.get_model(old) if old else None
         if old_lora and lineage.tree(old_lora) and new_tree and lineage.tree(old_lora) != new_tree:
-            # v0.52.0 one character, two styles: a look for another model family is kept next to the new one
+            # v0.53.0 one character, two styles: a look for another model family is kept next to the new one
             styles = [x for x in styles if x.get("tree") != lineage.tree(old_lora)]
             styles.append({"lora_id": old, "trigger": t_old.get("trigger", s["trigger"]),
                            "strength": t_old.get("strength", st["strength"]), "tree": lineage.tree(old_lora)})
@@ -1123,7 +1123,7 @@ def overview_for(c: dict[str, Any]) -> dict[str, Any]:
     elif fam not in TRAINABLE:
         reason = "wrong_family"
     if reason and has_pictures:
-        reason = ""  # v0.52.0: your own pictures and a model to train on are enough
+        reason = ""  # v0.53.0: your own pictures and a model to train on are enough
     return {"character_id": c["id"], "name": c["name"], "session": trainer.view(s), "ready": not reason,
             "not_ready": reason, "model_name": (model or {}).get("name", ""),
             "trained": {**t, "lora_name": lora["name"], "installed": True} if lora else ({**t, "installed": False} if t else {}),
@@ -1163,7 +1163,7 @@ async def char_training(cid: str) -> dict[str, Any]:
 class CollectIn(BaseModel):
     count: int = Field(24, ge=2, le=40)
     outfits: str = Field("same", pattern="^(same|varied|varied_nsfw)$")  # learn the outfit too, or just the person
-    model_id: str = Field("", max_length=300)  # v0.52.0: draw them with another model (a second style)
+    model_id: str = Field("", max_length=300)  # v0.53.0: draw them with another model (a second style)
 
 
 @router.post("/api/characters/{cid}/training/collect")
@@ -1177,7 +1177,7 @@ class UploadIn(BaseModel):
 
 @router.post("/api/characters/{cid}/training/upload")
 async def upload_picture(cid: str, body: UploadIn) -> dict[str, Any]:
-    """v0.52.0 train from your own pictures: one picture from anywhere, tagged automatically, added to the set."""
+    """v0.53.0 train from your own pictures: one picture from anywhere, tagged automatically, added to the set."""
     c = _char(cid)
     s = trainer.get(cid) or trainer.new(c)
     if s["state"] in ("training", "preparing"):
@@ -1237,7 +1237,7 @@ class StartIn(BaseModel):
     resolution: int | None = Field(None, ge=512, le=1024)
     strength: float | None = Field(None, ge=0.1, le=1.5)
     optimizer: str | None = None
-    base_model_id: str | None = Field(None, max_length=300)  # v0.52.0: the model to train on
+    base_model_id: str | None = Field(None, max_length=300)  # v0.53.0: the model to train on
 
 
 @router.post("/api/characters/{cid}/training/start")

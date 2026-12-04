@@ -214,7 +214,7 @@ def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None, text: st
     trained = [x[0] for x in looks]
     choice = str((conv.get("settings") or {}).get("picture_model") or "")
     # v0.51: the chat's own pick wins, unless a pictured character's trained look can't work on it (then they'd be
-    # drawn as someone else, so the picture goes to a model their trained look fits). v0.52.0: a character with a
+    # drawn as someone else, so the picture goes to a model their trained look fits). v0.53.0: a character with a
     # look for each style (anime and realistic) fits either kind of model.
     if choice in ok and all(any(lineage.usable(lineage.fit(lo, ok[choice])) for lo in x) for x in looks):
         return ok[choice]
@@ -256,7 +256,7 @@ def pick_style(model: dict[str, Any]) -> str | None:
     fam = (model.get("meta") or {}).get("family", "")
     from . import lineage  # late import
     tree = lineage.tree(model) if fam == "sdxl" else ""
-    if tree == "pony":  # v0.52.0: Pony models want their own score and source tags
+    if tree == "pony":  # v0.53.0: Pony models want their own score and source tags
         real = re.search(r"realis|photo|real[-_ ]?pony|\breal\b", f"{model['name']} {(model.get('files') or [''])[0]}", re.I)
         return "pony_real" if real else "pony"
     if tree == "illustrious" or (fam == "sdxl" and re.search(r"illustrious|noob|janku|il[-_ ]?xl", model["name"], re.I)):

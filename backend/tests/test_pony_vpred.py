@@ -1,4 +1,4 @@
-"""v0.52.0: Pony and v-prediction models work without any setup (no node graphs)."""
+"""v0.53.0: Pony and v-prediction models work without any setup (no node graphs)."""
 import json
 import struct
 import uuid

@@ -1,4 +1,4 @@
-"""v0.52.0: train from your own pictures, train on any model (the family's base), pick the best save, two styles."""
+"""v0.53.0: train from your own pictures, train on any model (the family's base), pick the best save, two styles."""
 import base64
 import io
 import json

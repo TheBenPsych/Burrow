@@ -44,7 +44,7 @@ def tree_from_base(base_model: str) -> str:
     return families.family_for_base_model(base_model) if families.family_for_base_model(base_model) != "sdxl" else ""
 
 
-# v0.52.0 the base model of each family: a look trained on it works about equally well on every model of the family
+# v0.53.0 the base model of each family: a look trained on it works about equally well on every model of the family
 FAMILY_BASES = {
     "illustrious": {"name": "Illustrious XL", "civitai_model": 1252206, "size_gb": 6.5},
     "pony": {"name": "Pony Diffusion V6 XL", "civitai_model": 257749, "size_gb": 6.5},

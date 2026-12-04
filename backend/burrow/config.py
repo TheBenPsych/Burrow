@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.52.0"
+VERSION = "0.53.0"
 
 
 def _path(name: str, default: str) -> Path:
@@ -84,7 +84,7 @@ COMFY_PORT = int(os.environ.get("BURROW_COMFY_PORT") or (host.free_port(8188) if
 COMFY_MAIN = os.environ.get("BURROW_COMFY_MAIN", str(COMFY_DIR / "main.py"))
 
 CIVITAI_ENDPOINT = os.environ.get("BURROW_CIVITAI_ENDPOINT", "https://civitai.com").rstrip("/")
-# Since April 2026 adult models live on Civitai Red, and civitai.com's API leaves them out (v0.52.0)
+# Since April 2026 adult models live on Civitai Red, and civitai.com's API leaves them out (v0.53.0)
 CIVITAI_RED_ENDPOINT = os.environ.get("BURROW_CIVITAI_RED_ENDPOINT", "https://civitai.red").rstrip("/")
 HF_ENDPOINT = os.environ.get("BURROW_HF_ENDPOINT", "https://huggingface.co").rstrip("/")
 

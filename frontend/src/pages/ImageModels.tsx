@@ -105,7 +105,7 @@ export function ImageInstalled({ reloadKey, onGet, onStarted }: { reloadKey: num
 // ---------------- browse ----------------
 
 const BASES = ["", "Illustrious", "NoobAI", "Pony", "SDXL 1.0", "SD 1.5", "Flux.1 D", "Flux.1 S", "Chroma", "ZImageTurbo"];
-// v0.52.0: a model family -> the Civitai base models that make LoRAs for it (the LoRA finder that knows your model)
+// v0.53.0: a model family -> the Civitai base models that make LoRAs for it (the LoRA finder that knows your model)
 const TREE_BASES: Record<string, string> = { illustrious: "Illustrious,NoobAI", pony: "Pony", sdxl: "SDXL 1.0", sd15: "SD 1.5",
   flux: "Flux.1 D,Flux.1 S", chroma: "Chroma", zimage: "ZImageTurbo" };
 const civitaiPage = (id: number, adult: boolean) => `https://${adult ? "civitai.red" : "civitai.com"}/models/${id}`;
