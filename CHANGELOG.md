@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.51.0] – 2026-12-04 · Build, test and watch it happen in the chat
+## [0.52.0] – 2026-12-04 · Build, test and watch it happen in the chat
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -20,6 +20,9 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **How long it took**: under each reply, "Took 42 s · 38 tokens a second".
 - **Steps you can read later**: the steps Burrow took for a reply (web search, the official mod starter, the code
   check…) stay under it. Click "3 steps" to see them.
+- **Textures from the chat**: asking for a Minecraft texture ("make a texture for a grass block") now goes to the
+  Game art texture maker. It paints 4 real pictures and turns each into a 16×16 texture; they show under the reply
+  with a Download button for each, and Open in Game art to edit the pixels or put one into a mod.
 
 ### Changes
 - The coding rules now ask the AI to check its own code once more before it finishes, and not to leave textures for
@@ -30,6 +33,10 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - The self-check now finds a class that doesn't exist (like using `ModBlocks` when the block is in another class)
   and stray or missing `}` in Java files, and fixes them before you see the code.
 - The Build and check button was easy to miss: it only showed while pointing at the reply. It is now a card.
+- A web page with a JavaScript mistake that brackets don't show (like a line missing its quotes) stayed blank with no
+  message. The check before you see the page now finds it, and the preview's error bar with Fix it always shows it.
+- A model that writes its thinking into the answer itself: the thinking now goes into "Thought process". A long
+  Thought process scrolls inside its own box instead of filling the chat.
 
 ## [0.50.0] – 2026-12-04 · Better at what it already does
 

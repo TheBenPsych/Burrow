@@ -82,7 +82,7 @@
   border: 1px solid var(--danger, #d9534f); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); z-index: 2; font-size: 13px; }
 .art-error-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
-/* v0.51.0: action cards under a code reply (like the choice cards), the build's live checklist, reply timing */
+/* v0.52.0: action cards under a code reply (like the choice cards), the build's live checklist, reply timing */
 .action-cards { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; max-width: 640px; }
 .action-card { display: flex; gap: 12px; align-items: flex-start; text-align: left; font: inherit; color: var(--text);
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; cursor: pointer; }
@@ -114,3 +114,8 @@
 .reply-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; font-size: 12.5px; color: var(--faint); }
 .reply-stats .build-steps { width: 100%; margin-top: 4px; font-size: 13px; }
 @media (max-width: 700px) { .action-cards, .build-card { margin-left: 0; } }
+.art-tries { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.art-try { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--muted); font-size: 12.5px; }
+.art-try img { width: 96px; height: 96px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.art-try:hover img { border-color: var(--accent); }
+.art-try:hover span { color: var(--text); }

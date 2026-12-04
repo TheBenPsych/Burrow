@@ -1,4 +1,4 @@
-"""v0.51.0: Build and check stays in the chat (with a test in Minecraft after it), the self-check finds missing
+"""v0.52.0: Build and check stays in the chat (with a test in Minecraft after it), the self-check finds missing
 classes and stray braces, and replies remember how long they took and the steps Burrow took."""
 import asyncio
 import json
@@ -112,3 +112,65 @@ def test_passing_build_opens_minecraft(monkeypatch):
     t2 = {"id": "t2", "project_id": "p2", "events": [], "state": "done"}
     asyncio.run(coder._test_in_game(t2))
     assert calls == ["p1"] and "Windows" in t2["events"][-1]["text"]
+
+
+# ---------------------------------------------------------------- Ben's texture page
+
+def test_js_check_finds_a_row_without_quotes():
+    from burrow import coding
+    page = ('<html><body><script>\nconst v=[{dirt:[\n  "8b6b",\n  8b6b4a9b7b5a7b5b3a\n  "7b5b"\n]}];\n'
+            '</script></body></html>')
+    probs = coding.js_problems(page, "html")
+    assert probs and "missing comma" in probs[0] or "follows another value" in probs[0], probs
+    assert coding.js_balance('const a = ["x", "y"]; f(a, b); for (const k of o) {}; x = /a/gi.test(s);') == ""
+    assert coding.js_balance('f("a" "b")') != ""
+
+
+@pytest.mark.parametrize("text,what,kind", [
+    ("Make me a texture for a new grass block in Minecraft, four variants", "grass block", "block"),
+    ("can you make a minecraft texture for a ruby sword", "ruby sword", "item"),
+])
+def test_texture_requests(text, what, kind):
+    from burrow import coding
+    assert coding.texture_request(text) == {"what": what, "kind": kind}
+
+
+@pytest.mark.parametrize("text", ["why does my minecraft texture show purple and black",
+                                  "add the texture to my mod code in java", "make a texture for my story cover"])
+def test_not_texture_requests(text):
+    from burrow import coding
+    assert coding.texture_request(text) is None
+
+
+def test_texture_in_chat_goes_to_game_art(client, monkeypatch):
+    from burrow import db, gameart
+    asked = {}
+
+    async def fake_start(body):
+        asked.update(what=body.what, kind=body.kind)
+        return {"id": "art123"}
+    monkeypatch.setattr(gameart, "start_texture", fake_start)
+    conv = client.post("/api/conversations", json={}).json()
+    evs = sse(client.post(f"/api/conversations/{conv['id']}/chat",
+                          json={"content": "Make me a texture for a new grass block in Minecraft"}))
+    assert asked == {"what": "grass block", "kind": "block"}
+    assert [e["type"] for e in evs] == ["user", "step", "content", "done"]
+    c = db.get_conversation(conv["id"])
+    msg = db.list_messages(conv["id"])[-1]
+    assert c["settings"]["art"] == {msg["id"]: "art123"} and "Game art" in msg["content"]
+
+
+def test_thinking_written_into_the_reply_moves_to_thought_process(client, monkeypatch):
+    from burrow import db, llm
+    orig = llm.manager.chat_stream
+
+    async def thinking_in_text(messages, gen):
+        for t in ["Let me draft the rows. Row0: ccdc", "</think>", "Here is the answer."]:
+            yield {"type": "content", "text": t}
+        yield {"type": "finish", "reason": "stop"}
+    monkeypatch.setattr(llm.manager, "chat_stream", thinking_in_text)
+    conv = client.post("/api/conversations", json={}).json()
+    sse(client.post(f"/api/conversations/{conv['id']}/chat", json={"content": "hello there"}))
+    msg = db.list_messages(conv["id"])[-1]
+    assert msg["content"] == "Here is the answer." and "draft the rows" in msg["reasoning"]
+    assert orig

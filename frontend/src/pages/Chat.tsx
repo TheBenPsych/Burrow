@@ -38,7 +38,7 @@ import { ModelMenu, describe } from "../components/ModelMenu";
 import { PlusMenu, Tri, triOf, withMode } from "../components/Plus";
 import { ErrorNote } from "../components/CopyForClaude";
 import { FolderSources } from "../components/FolderSources";
-import { ActionCards, BuildCard, BuildRef, ReplyStats } from "../components/BuildCard";
+import { ActionCards, ArtCard, BuildCard, BuildRef, ReplyStats } from "../components/BuildCard";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
 type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
@@ -73,17 +73,17 @@ const RESEARCH_ROW = (on: boolean, onClick: () => void) => ({ key: "research", i
 function hasCode(text: string): boolean {
   let lines = 0;
   for (const m of (text || "").matchAll(/```[^\n]*\n([\s\S]*?)```/g)) lines += m[1].split("\n").length - 1;
-  // v0.51.0: code written inside a code artifact counts too (not pages: those run in the preview)
+  // v0.52.0: code written inside a code artifact counts too (not pages: those run in the preview)
   for (const m of (text || "").matchAll(/<artifact\b[^>]*type=["']?code[^>]*>([\s\S]*?)<\/artifact>/gi)) lines += m[1].split("\n").length - 1;
   return lines >= 6;
 }
 
-/** v0.51.0: a Minecraft mod (a test in the game makes sense). */
+/** v0.52.0: a Minecraft mod (a test in the game makes sense). */
 function isMod(text: string): boolean {
   return /fabric\.mod\.json|neoforge\.mods\.toml|mods\.toml|net\.fabricmc|net\.neoforged|net\.minecraft/.test(text || "");
 }
 
-/** v0.51.0: "build and check", "compile it", "build and test it" typed as a message: press the button instead. */
+/** v0.52.0: "build and check", "compile it", "build and test it" typed as a message: press the button instead. */
 const BUILD_ASK = /^\s*(?:(?:please|can you|could you|now)\s+)*(?:build|compile)(?:\s+(?:it|this|the mod|that))?(?:\s+(?:and|then|&)\s+(check|test|run)(?:\s+(?:it|this|in minecraft|in game|in the game))*)?\s*(?:please)?[.!?]*\s*$/i;
 
 function greeting() {
@@ -515,7 +515,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const send = () => {
     const t = text.trim();
     const lastA = [...(conv?.messages || [])].reverse().find((m) => m.role === "assistant");
-    if (lastA && BUILD_ASK.test(t) && hasCode(lastA.content) && !streaming) {  // v0.51.0: do it, don't rewrite the code
+    if (lastA && BUILD_ASK.test(t) && hasCode(lastA.content) && !streaming) {  // v0.52.0: do it, don't rewrite the code
       const m = BUILD_ASK.exec(t);
       setText("");
       buildInCode(lastA, true, !!m?.[1] && /test|run/i.test(m[1]) && isMod(lastA.content) && canTest);
@@ -642,7 +642,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     try {
       const r = await api.codeFromChat(conv.id, m.id, build, test);
       if (!build) { go("code", r.project.id); return; }
-      // v0.51.0: the build stays in the chat: its card shows up under the reply
+      // v0.52.0: the build stays in the chat: its card shows up under the reply
       const builds = { ...((conv.settings.builds as Record<string, BuildRef>) || {}), [m.id]: { task: r.task, project: r.project.id, test } };
       setConv((c) => c && { ...c, settings: { ...c.settings, builds } });
     }
@@ -878,6 +878,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               return (
               <div key={m.id} style={{ display: "contents" }}>
                 <MessageRow store={rowProps} epoch={verEpoch} {...rp} />
+                {m.role === "assistant" && (conv.settings.art as Record<string, string> | undefined)?.[m.id] &&
+                  <ArtCard aid={(conv.settings.art as Record<string, string>)[m.id]} onOpen={() => go("gameart")} />}
                 {m.role === "assistant" && (conv.settings.builds as Record<string, BuildRef> | undefined)?.[m.id]
                   ? <BuildCard build={(conv.settings.builds as Record<string, BuildRef>)[m.id]} onOpen={(pid) => go("code", pid)} />
                   : m.role === "assistant" && i === msgs.length - 1 && !streaming && hasCode(m.content) &&

@@ -1224,7 +1224,7 @@ class FromChat(BaseModel):
     build: bool = False  # v0.41.0: "Build and check": set up, write the files, build and fix until it compiles
     conversation_id: str = Field(..., max_length=64)
     message_id: str | None = Field(None, max_length=64)
-    test: bool = False  # v0.51.0: after a passing build, test the mod in Minecraft (desktop app)
+    test: bool = False  # v0.52.0: after a passing build, test the mod in Minecraft (desktop app)
 
 
 class Answer(BaseModel):
@@ -1441,7 +1441,7 @@ BUILD_ASK = """Build this for real and make sure it compiles. It comes from my c
 async def _build_from_chat(conv: dict[str, Any], answer: str, lines: list[str], mid: str = "",
                            test: bool = False) -> dict[str, Any]:
     """"Build and check" under a chat reply (v0.41.0): a new code project from the right starter, then the helper
-    writes the reply's files, runs the real build and fixes the errors until it compiles. v0.51.0: it stays in the
+    writes the reply's files, runs the real build and fixes the errors until it compiles. v0.52.0: it stays in the
     chat (a card under the reply shows its checklist), file changes in the new project need no OK, and with `test`
     a Minecraft mod is opened in the game after it builds."""
     if busy():
@@ -1488,7 +1488,7 @@ _after: dict[str, asyncio.Task] = {}
 
 
 async def _test_in_game(t: dict[str, Any]) -> None:
-    """v0.51.0: the build passed, so open Minecraft with the mod (mctest reads the log and fixes a crash)."""
+    """v0.52.0: the build passed, so open Minecraft with the mod (mctest reads the log and fixes a crash)."""
     from . import mctest
     ok, why = mctest.allowed()
     if not ok:
@@ -1638,7 +1638,7 @@ def code_settings() -> dict[str, Any]:
     b = jobswitch.builder()
     out["auto_name"] = b["name"] if b else ""
     from . import mctest
-    out["test_in_game"] = mctest.allowed()[0]  # v0.51.0: Minecraft can be opened on this computer
+    out["test_in_game"] = mctest.allowed()[0]  # v0.52.0: Minecraft can be opened on this computer
     return out
 
 

@@ -58,7 +58,7 @@ export type PictureLook = { look: string; dropped: string[]; known_tag: string; 
 export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" | "system_prompt" | "greeting" | "look">;
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string; conversation_id?: string;
   reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string; attachments?: string;
-  stats?: string };  // v0.51.0: JSON {secs, tokens, tps, steps}
+  stats?: string };  // v0.52.0: JSON {secs, tokens, tps, steps}
 export type Attachment = { id: string; kind: "image" | "file"; name: string; bytes: number; width?: number; height?: number;
   chars?: number; pages?: number; tokens?: number };
 /** The pictures and files sent with a message (stored as JSON text). */

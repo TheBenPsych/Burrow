@@ -1,5 +1,5 @@
 /**
- * v0.51.0: building code from a chat, without leaving the chat.
+ * v0.52.0: building code from a chat, without leaving the chat.
  *
  * ActionCards: big clickable cards under a reply with code in it ("Build and check", "Build and test in Minecraft",
  * "Talk it through in Code"), in the same style as the choice cards.
@@ -153,7 +153,7 @@ export function BuildCard({ build, onOpen }: { build: BuildRef; onOpen: (pid: st
   );
 }
 
-/** v0.51.0: "Took 42 s · 38 tokens a second" and the steps Burrow took, under a reply. */
+/** v0.52.0: "Took 42 s · 38 tokens a second" and the steps Burrow took, under a reply. */
 export function ReplyStats({ stats }: { stats?: string }) {
   const [open, setOpen] = useState(false);
   if (!stats) return null;
@@ -171,6 +171,43 @@ export function ReplyStats({ stats }: { stats?: string }) {
       {open && <ul className="build-steps">{steps.map((st, i) => (
         <li key={i} className={st.state === "error" ? "error" : "done"}><span className="tick">{st.state === "error" ? "!" : "✓"}</span>{st.text}</li>
       ))}</ul>}
+    </div>
+  );
+}
+
+type Art = { id: string; state: string; status?: string; error?: string; files: string[]; title: string };
+
+/** v0.52.0: a texture asked for in the chat, drawn by the Game art texture maker: its 4 versions under the reply. */
+export function ArtCard({ aid, onOpen }: { aid: string; onOpen: () => void }) {
+  const [a, setA] = useState<Art | null>(null);
+  const load = useCallback(() => req<Art>("GET", `/api/gameart/${aid}`).then(setA).catch(() => {}), [aid]);
+  useEffect(() => { load(); }, [load]);
+  const drawing = !a || a.state === "drawing" || a.state === "making";
+  useEffect(() => {
+    if (!drawing) return;
+    const h = window.setInterval(load, 2000);
+    return () => window.clearInterval(h);
+  }, [drawing, load]);
+  const pics = (a?.files || []).filter((f) => /^try\d+\.png$/.test(f));
+  return (
+    <div className={"build-card" + (a?.state === "done" ? " ok" : "")} role="status" aria-live="polite">
+      <div className="build-head">
+        {drawing ? <span className="spinner" /> : a?.state === "done" ? <IconCheck className="ico good" /> : <IconX className="ico" />}
+        <b className="grow">{drawing ? "Drawing the textures…" : a?.state === "done" ? "Pick the one you like" : "It didn't work"}</b>
+        <button className="btn small ghost" onClick={onOpen}>Open in Game art</button>
+      </div>
+      {drawing && a?.status && <div className="build-now hint">{a.status}</div>}
+      {a?.error && <div className="build-done hint">{a.error}</div>}
+      {pics.length > 0 && (
+        <div className="art-tries">
+          {pics.map((f) => (
+            <a key={f} className="art-try" href={`/api/gameart/${aid}/file/${f}?download=true`} download title="Download this texture">
+              <img src={`/api/gameart/${aid}/file/${f}`} alt={f} />
+              <span>Download</span>
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
