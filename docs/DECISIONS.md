@@ -8,6 +8,15 @@ hasn't answered yet.
 
 ---
 
+## Message box + and cog (2026-12-04) — Ben's own ask
+
+Ben: the + looked like "add an image" but opened a settings menu, which was confusing. He asked for it to work like
+Claude: **+ only uploads files or pictures**, and the settings go behind a **cog** in the message box.
+- **Yes (built, v0.51.2):** + opens the file picker (also on the home screen); the cog holds modes, style,
+  Research, Browser and the prompt library.
+
+---
+
 ## Improvements to what's built (2026-12-04) — Yes to all 15
 
 Sent after v0.45.0. Ben said yes to every one and "Build".

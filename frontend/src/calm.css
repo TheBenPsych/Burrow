@@ -315,7 +315,8 @@ details.think summary::-webkit-details-marker { display: none; }
 details.think summary:hover { color: var(--text); border-color: var(--line-strong); }
 details.think summary .ico { width: 14px; height: 14px; color: var(--accent); }
 details.think[open] summary { margin-bottom: 8px; }
-details.think > div { font-family: var(--font); font-size: 13.5px; line-height: 1.6; color: var(--muted); border-left: 2px solid var(--line); padding-left: 12px; }
+details.think > div { font-family: var(--font); font-size: 13.5px; line-height: 1.6; color: var(--muted); border-left: 2px solid var(--line); padding-left: 12px;
+  max-height: 360px; overflow-y: auto; white-space: pre-wrap; }  /* v0.52.0: long thinking scrolls inside its box */
 /* writing: the logo breathes instead of a blinking block */
 .cursor::after { content: none; }
 .writing { margin-top: 6px; height: 22px; }

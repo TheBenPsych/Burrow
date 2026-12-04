@@ -93,6 +93,32 @@ def wants_in(conv: dict[str, Any], text: str, last_reply: str = "") -> bool:
     return enabled() and wants(text, last_reply, story)
 
 
+_TEXTURE = re.compile(r"\b(texture|textures|sprite|pixel ?art|block art|item icon)\b", re.I)
+_GAME = re.compile(r"\b(minecraft|16 ?x ?16|32 ?x ?32|mod|block|item|ore|pixel)\b", re.I)
+_NOT_ART = re.compile(r"\b(java|code|json|model file|blockstate|register|registry|class|script|load|loading|"
+                      r"pack\.mcmeta|resource ?pack format|how (do|to|can)|why|error|crash|fix)\b", re.I)
+
+
+def texture_request(text: str) -> dict[str, str] | None:
+    """v0.52.0: "make a Minecraft texture for a grass block" → {"what": "grass block", "kind": "block"}. Such a picture
+    is drawn by the Game art texture maker (a real picture made into pixel art), not typed out as a grid of letters by
+    the chat model. Questions about textures, and code that uses them, stay with the chat model."""
+    t = (text or "").strip()
+    if len(t) > 400 or not _TEXTURE.search(t) or not _GAME.search(t) or _NOT_ART.search(t):
+        return None
+    if not re.search(r"\b(make|create|draw|design|paint|generate|give me|i need|i want|can you)\b", t, re.I):
+        return None
+    what = re.sub(r"(?i)\b(please|can you|could you|make|create|draw|design|paint|generate|give me|i need|i want|me|"
+                  r"an?|the|some|new|custom|minecraft|mod|16 ?x ?16|32 ?x ?32|pixel ?art|textures?|sprites?|"
+                  r"for|of|in|with|and|style|variants?|versions?|kinds?|types?|one|two|three|four|five|six|\d+)\b",
+                  " ", t)
+    what = re.sub(r"[^\w' -]+", " ", what)
+    what = re.sub(r"\s+", " ", what).strip(" -") or "a block"
+    kind = "block" if re.search(r"\b(block|ore|grass|stone|dirt|planks?|log|wood|brick|tile|glass|wall|floor|leaves|"
+                                r"sand|gravel|wool|bricks)\b", t, re.I) else "item"
+    return {"what": what[:120], "kind": kind}
+
+
 def minecraft(text: str) -> str:
     """"fabric" / "neoforge" when the message is about a Minecraft mod (Fabric when it doesn't say)."""
     t = text or ""
@@ -115,8 +141,13 @@ RULES = """CODING MODE: this message asks for code. Answer like a careful senior
   NeoForge mod).
 - Everything you declare must be registered or used (items, blocks, sounds, entrypoints).
 - Don't invent methods. If you are not sure an API exists in that version, say so in one line.
-- If the user wants a whole project that has to build, say in one line at the end that the "Build and check" button
-  under the reply makes Burrow write the files, run the real build and fix the errors until it compiles."""
+- Before you finish, read your code once more: every class you use is defined in one of your files or imported,
+  every { ( [ is closed exactly once, and each name is the same everywhere.
+- Don't leave work for the user that Burrow can do: for pictures a mod needs (textures, icons) list their paths and
+  say "Build and check" makes simple ones; don't tell the user to draw them.
+- If the user wants a whole project that has to build, say in one line at the end that the "Build and check" card
+  under the reply makes Burrow write the files, run the real build and fix the errors until it compiles. Never
+  say you built or ran anything yourself."""
 
 
 def system_for_story(today: str) -> str:
@@ -453,6 +484,59 @@ _YARN = re.compile(r"\bimport net\.minecraft\.(block\.Block|item\.Item|util\.Ide
                    r"util\.math\.BlockPos|world\.World|item\.ItemGroup|sound\.SoundEvent)\s*;")
 
 
+_JAVA_LANG = set("""String Math StrictMath Integer Long Double Float Boolean Character Byte Short Number System Object
+Thread Runtime StringBuilder StringBuffer Class Enum Record Override Deprecated SuppressWarnings FunctionalInterface
+SafeVarargs Exception RuntimeException IllegalArgumentException IllegalStateException Throwable Error Iterable
+Comparable Void CharSequence Process ProcessBuilder ThreadLocal Runnable AutoCloseable Cloneable InterruptedException
+NullPointerException UnsupportedOperationException IndexOutOfBoundsException ArrayIndexOutOfBoundsException
+ClassCastException NumberFormatException ArithmeticException SecurityException Module Package""".split())
+
+
+def _unknown_classes(java: list[dict[str, Any]]) -> list[str]:
+    """v0.52.0: `ModBlocks.GLOWCAP` in a file where ModBlocks is never imported, and no file in the answer declares
+    it: the build fails with "cannot find symbol". Says where the member really is when another class has it.
+    Only for answers with several Java files (a whole project): one file on its own may lean on the user's others."""
+    if len(java) < 2:
+        return []
+    declared: dict[str, str] = {}  # simple class name -> its package
+    members: dict[str, list[str]] = {}  # FIELD/method name -> classes that declare it
+    for b in java:
+        pkg = (re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", b["body"]) or [None, ""])[1]
+        for c in re.findall(r"\b(?:class|interface|record|enum)\s+([A-Z]\w*)", b["body"]):
+            declared.setdefault(c, pkg)
+        owner = (re.search(r"\b(?:class|interface|record|enum)\s+([A-Z]\w*)", b["body"]) or [None, ""])[1]
+        for f in re.findall(r"\bstatic\s+(?:final\s+)?[\w<>,.? \[\]]+?\s+([A-Z_][A-Z0-9_]*)\s*=", b["body"]):
+            members.setdefault(f, []).append(owner)
+    out: list[str] = []
+    for b in java:
+        body = re.sub(r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"", " ", b["body"], flags=re.S)
+        if re.search(r"(?m)^\s*import\s+[\w.]+\.\*\s*;", body):
+            continue  # a wildcard import could bring in anything
+        pkg = (re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", body) or [None, ""])[1]
+        imported = set(re.findall(r"(?m)^\s*import\s+(?:static\s+)?[\w.]*?\.([A-Z]\w*)(?:\.\w+)?\s*;", body))
+        local = set(re.findall(r"\b(?:class|interface|record|enum)\s+([A-Z]\w*)", body))
+        local |= set(re.findall(r"<\s*([A-Z])\s*(?:extends\b[^>]*)?>", body))  # type parameters
+        code = re.sub(r"(?m)^\s*(?:package|import)\b[^;]*;", "", body)
+        extends = bool(re.search(r"\b(extends|implements)\b", code))
+        for m in re.finditer(r"(?<![\w.@])([A-Z][A-Za-z0-9]+)\s*\.\s*([A-Za-z_]\w*)", code):
+            cls, member = m.group(1), m.group(2)
+            if not re.search(r"[a-z]", cls) or re.search(r"\b" + cls + r"\s*[=;,)]", code):
+                continue  # CONSTANTS and local variables
+            if extends and len(re.findall(r"[A-Z]", cls)) < 2:
+                continue  # Properties, Settings…: a nested class the file may get from the class it extends
+            if cls in imported or cls in local or cls in _JAVA_LANG or (cls in declared and declared[cls] == pkg):
+                continue
+            if cls in declared:
+                where = f"{cls} is in package {declared[cls] or '(none)'}: import it"
+            elif member in members and members[member]:
+                where = f"no class {cls} exists in the answer; {member} is declared in {members[member][0]}"
+            else:
+                where = f"{cls} is never imported and no file in the answer declares it"
+            out.append(f"{b['name'] or 'a Java file'} uses `{cls}.{member}`, but {where} (cannot find symbol)")
+            break  # one per file is enough to point the reviewer at it
+    return out
+
+
 def lint(text: str, starter_info: dict[str, Any] | None = None) -> list[str]:
     """Problems a quick read can prove, without any AI. Each is one plain sentence for the reviewing model."""
     blocks = code_blocks(text)
@@ -532,6 +616,13 @@ def lint(text: str, starter_info: dict[str, Any] | None = None) -> list[str]:
             probs.append(f"{p}: since Minecraft 1.21 the folder is data/<modid>/loot_table/blocks/")
         if re.search(r"/tags/blocks/", p):
             probs.append(f"{p}: since Minecraft 1.21 the folder is tags/block/ (singular)")
+    for b in java:  # v0.52.0: a stray or missing } breaks the whole file
+        if '"""' not in b["body"]:
+            why = js_balance(b["body"], adjacent=False)  # (Java has `String name` inside ( ))
+            if why:
+                probs.append(f"{b['name'] or 'a Java file'}: " + why.replace(" of the script", "").replace(
+                    "the script is cut off", "the file is cut off"))
+    probs += _unknown_classes(java)
     for b in blocks:  # v0.45.1: pages and scripts
         if b["lang"] in ("html", "javascript", "js", "svg") or b.get("artifact"):
             probs += js_problems(b["body"], b["lang"])
@@ -555,7 +646,12 @@ def _scripts(body: str, lang: str) -> list[tuple[str, int]]:
     return out
 
 
-def js_balance(code: str) -> str:
+_JS_KEYWORDS = set("""break case catch class const continue debugger default delete do else export extends finally for
+function if import in instanceof let new return super switch this throw try typeof var void while with yield async
+await of static get set true false null undefined from as""".split())
+
+
+def js_balance(code: str, adjacent: bool = True) -> str:
     """The first bracket that doesn't match in some JavaScript, as one sentence, or "". Strings, template text,
     comments and regex literals are skipped, so only real code counts. Catches `Math.PI * 2),` style slips that
     turn a whole page black."""
@@ -563,6 +659,7 @@ def js_balance(code: str) -> str:
     stack: list[tuple[str, int]] = []
     i, n, line = 0, len(code), 1
     prev = ""  # last significant character, to tell a regex from a division
+    prev_value, prev_word = False, ""  # v0.52.0: did a whole value just end (a string, a name, a number, a ) ] })
     tmpl: list[int] = []  # stack depths where a template literal's ${ } started
     while i < n:
         c = code[i]
@@ -579,6 +676,24 @@ def js_balance(code: str) -> str:
             j = code.find("*/", i + 2)
             line += code[i:(n if j < 0 else j)].count("\n")
             i = n if j < 0 else j + 2
+            continue
+        if adjacent and c in "'\"" and stack and stack[-1][0] in "([" and prev_value:  # v0.52.0: "a" "b" with no comma
+            return (f"a missing comma (or a value without quotes) before line {line} of the script: two values "
+                    "follow each other inside ( ) or [ ]")
+        if c.isalnum() or c in "_$":  # v0.52.0: a whole word or number at once
+            j = i
+            while j < n and (code[j].isalnum() or code[j] in "_$" or (code[j] == "." and code[j - 1].isdigit())):
+                j += 1
+            word = code[i:j]
+            kw = word in _JS_KEYWORDS
+            if (adjacent and not kw and stack and stack[-1][0] in "([" and prev_value
+                    and not (prev_word in _JS_KEYWORDS)):
+                return (f"`{word[:40]}` on line {line} of the script follows another value with no comma or "
+                        "operator between them (a missing comma, or text that should be in quotes)")
+            prev_value = not kw or word in ("this", "true", "false", "null", "undefined", "super")
+            prev_word = word
+            prev = "a" if prev_value else ";"
+            i = j
             continue
         if c in "'\"" or c == "`" or (c == "/" and (not prev or prev in "(,=:[!&|?{};+-*%<>~^")):
             quote = c
@@ -606,10 +721,17 @@ def js_balance(code: str) -> str:
                     break
                 i += 1
             i += 1
+            if quote == "/":  # a regex's flags (/x/gi) belong to it
+                while i < n and code[i].isalpha():
+                    i += 1
             prev = "a"
+            prev_value, prev_word = quote != "`", ""
             if quote == "`" and code[i - 2:i] == "${":
                 prev = "{"
+                prev_value = False
             continue
+        prev_value = c in ")]}"
+        prev_word = ""
         if c in "([{":
             stack.append((c, line))
         elif c in ")]}":

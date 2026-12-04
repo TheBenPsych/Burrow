@@ -40,6 +40,80 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - Picture models that come without their own VAE file now get the right one for their family.
 - V-prediction models no longer draw grey, washed-out pictures.
 
+## [0.52.0] – 2026-12-04 · Build, test and watch it happen in the chat
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Action cards under code**: a reply with code in it now ends with big cards you click, like the choice cards:
+  **Build and check**, **Build, then test in Minecraft** (for mods, desktop app) and **Talk it through in Code**.
+- **Builds stay in the chat**: pressing Build and check no longer takes you to the Code page. A card under the reply
+  shows a ticked checklist of what the coding helper is doing (its plan, the files it writes, each build), asks for
+  your OK when it needs one, and says where the finished file is. **Open in Code** is there if you want to look.
+- **Build, then test in Minecraft**: after the build passes, Minecraft opens with the mod. If the game crashes,
+  Burrow reads the crash and fixes it, then you press **Test again**.
+- **Typing it works too**: "build and check", "compile it" or "build and test it" as a message now does the build
+  instead of the AI writing the code again.
+- **How long it took**: under each reply, "Took 42 s · 38 tokens a second".
+- **Steps you can read later**: the steps Burrow took for a reply (web search, the official mod starter, the code
+  check…) stay under it. Click "3 steps" to see them.
+- **Textures from the chat**: asking for a Minecraft texture ("make a texture for a grass block") now goes to the
+  Game art texture maker. It paints 4 real pictures and turns each into a 16×16 texture; they show under the reply
+  with a Download button for each, and Open in Game art to edit the pixels or put one into a mod.
+
+### Changes
+- The coding rules now ask the AI to check its own code once more before it finishes, and not to leave textures for
+  you to draw (Build and check makes simple ones).
+- File changes in a project made by Build and check need no OK (it's a new project just for this).
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- The self-check now finds a class that doesn't exist (like using `ModBlocks` when the block is in another class)
+  and stray or missing `}` in Java files, and fixes them before you see the code.
+- The Build and check button was easy to miss: it only showed while pointing at the reply. It is now a card.
+- A web page with a JavaScript mistake that brackets don't show (like a line missing its quotes) stayed blank with no
+  message. The check before you see the page now finds it, and the preview's error bar with Fix it always shows it.
+- A model that writes its thinking into the answer itself: the thinking now goes into "Thought process". A long
+  Thought process scrolls inside its own box instead of filling the chat.
+
+## [0.51.2] – 2026-12-04 · Menus that match your version, and a tidier message box
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- Files and pictures can be added on the home screen too, before the chat starts.
+
+### Changes
+- **+ adds files, the cog holds the settings**: like Claude, the **+** in the message box now only adds files and
+  pictures for the AI to look at. The modes (Think, Web, Pictures), reply style, Research, Browser and the prompt
+  library moved behind the new **cog** next to it.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- **Missing pages under More** (Music & sounds, Game art, Browser) in the desktop app: the window kept showing the
+  page from an older version after updates. Burrow now always loads the page of the version you have, removes old
+  page files when it updates, empties the window's saved copies of pages after each update, and reloads by itself if
+  it ever finds an older page.
+
+## [0.51.1] – 2026-12-04 · More chat memory for Qwen4, and updates that reopen once
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- After a chat model loads, Burrow measures how much graphics card memory it really uses and uses that real number
+  from then on, instead of its careful guess. Models that used to be shrunk "to be safe" now get their full chat memory.
+- "Experts" models like Qwen4 can start with up to 64K of chat memory, and 128K is now in the memory menu.
+- Burrow's measurement of how much chat memory fits now counts the 8-bit memory it uses when space is tight.
+
+### Bug fixes
+- **Update now** no longer ends with "Burrow is already open". The updater now waits for every Burrow program to close
+  (and ends any that hang), the installer no longer starts Burrow by itself, and Burrow is opened exactly once. If an
+  old copy is still closing when Burrow opens, it now waits quietly for a few seconds instead of asking.
+
 ## [0.51.0] – 2026-12-04 · Trained looks on the right models
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
@@ -63,6 +137,7 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Bug fixes
 - A LoRA from another model type (for example a Flux LoRA on an SDXL model) is left out with a note, instead of
   going into the picture and doing nothing or failing.
+
 
 ## [0.50.0] – 2026-12-04 · Better at what it already does
 
@@ -110,6 +185,7 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 
 ### Bug fixes
 - None in this version.
+
 
 ## [0.49.0] – 2026-12-04 · Feels like Claude
 
