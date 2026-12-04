@@ -117,7 +117,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
 
-  // v0.36.2: the whole app redraws only when the numbers really changed
+  // v0.37.1: the whole app redraws only when the numbers really changed
   const sysKey = useRef("");
   const refreshSys = useCallback(() => {
     api.system().then((s) => { const k = JSON.stringify(s); if (k !== sysKey.current) { sysKey.current = k; setSys(s); } }).catch(() => {});

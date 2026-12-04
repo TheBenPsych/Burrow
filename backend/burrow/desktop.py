@@ -174,7 +174,7 @@ async def download(item: dict[str, Any], dest: Path, job: dict[str, Any]) -> Non
             await asyncio.sleep(min(5 * (attempt + 1), 30))
     if item["sha256"]:
         job["step"] = f"Checking {item['name']}…"
-        # v0.36.2: in the background, so the setup screen keeps moving while a big download is checked
+        # v0.37.1: in the background, so the setup screen keeps moving while a big download is checked
         if (await asyncio.to_thread(_sha256, part)) != item["sha256"].lower():
             part.unlink(missing_ok=True)
             raise RuntimeError(f"{item['name']} didn't match GitHub's fingerprint, so Burrow threw it away. Press "

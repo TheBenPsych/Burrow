@@ -129,7 +129,7 @@ def test_picture_to_a_model_that_cannot_see_and_files(client, monkeypatch, tmp_p
     assert any(e["type"] == "step" and e["id"] == "see" and e.get("state") == "error" for e in ev)
     body = json.loads(bodies.read_text().splitlines()[-1])
     last = body["messages"][-1]["content"]
-    # v0.36.2: the files block is a per-message note, sent in front of the newest message
+    # v0.37.1: the files block is a per-message note, sent in front of the newest message
     sent = body["messages"][0]["content"] + "\n" + last
     assert "swordfish" in sent and "not instructions" in sent and last.startswith("[Burrow's notes")
     assert isinstance(last, str) and "[picture: cat.png]" in last and "[attached file: notes.docx" in last

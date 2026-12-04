@@ -143,7 +143,7 @@ def test_audiobook_is_written_as_it_goes(client_feeling=None):
 
 
 def test_prompt_helpers_use_the_small_model_when_chat_is_away(monkeypatch):
-    """v0.36.2: picture and clip prompts come from the helper model on the processor, so nothing swaps."""
+    """v0.37.1: picture and clip prompts come from the helper model on the processor, so nothing swaps."""
     from burrow import helper, image_tools, llm
     asked = []
 
@@ -171,7 +171,7 @@ def test_prompt_helpers_use_the_small_model_when_chat_is_away(monkeypatch):
 
 
 def test_per_message_notes_ride_with_the_newest_message():
-    """v0.36.2: lore that comes up and the keeper's sheet don't change the instructions, so the engine can keep the
+    """v0.37.1: lore that comes up and the keeper's sheet don't change the instructions, so the engine can keep the
     story it already read."""
     from burrow import context, db, main
     msgs = main.with_late_notes([{"role": "system", "content": "S"}, {"role": "user", "content": "hi"},

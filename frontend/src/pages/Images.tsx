@@ -197,7 +197,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
     let alive = true;
     let last = "";
     const tick = async () => {
-      if (document.hidden && !active) return;  // v0.36.2: no polling in a hidden tab with nothing running
+      if (document.hidden && !active) return;  // v0.37.1: no polling in a hidden tab with nothing running
       try {
         const js = await api.imageJobs();
         if (!alive) return;

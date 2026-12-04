@@ -226,7 +226,7 @@ HELPER_MOTION = (
 
 
 async def write_with_small_job_model(msgs: list[dict[str, Any]], max_tokens: int) -> tuple[str, str]:
-    """(text, by) for a quick writing job, without swapping models when it can be helped (v0.36.2):
+    """(text, by) for a quick writing job, without swapping models when it can be helped (v0.37.1):
     1. the chat model, when it's already on the graphics card (fastest, best words);
     2. else the helper model on the processor, so the picture model stays loaded (no swap);
     3. else bring the chat model back, as before."""

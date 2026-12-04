@@ -67,7 +67,7 @@ def scan_text(history: list[dict[str, Any]] | None) -> str:
 
 def project_text(project: dict[str, Any] | None, scan: str | None = None, late: list[str] | None = None) -> str:
     """The project block. `scan` is the recent chat text that decides which lore entries (keyed notes) are sent;
-    None sends none of the keyed ones. With `late` (v0.36.2), the keyed entries that came up go there instead
+    None sends none of the keyed ones. With `late` (v0.37.1), the keyed entries that came up go there instead
     (they change from message to message; see compose_system)."""
     if not project:
         return ""
@@ -190,7 +190,7 @@ def today_text(conv: dict[str, Any], members: list[Any]) -> str:
 def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary: str | None = None,
                    recent: list[dict[str, Any]] | None = None, speaker: dict[str, Any] | None = None,
                    late: list[str] | None = None) -> str:
-    """The AI's instructions. With `late` (a list to fill, v0.36.2), the parts that change from message to message
+    """The AI's instructions. With `late` (a list to fill, v0.37.1), the parts that change from message to message
     (lore entries that came up, the story keeper's sheet, memories picked for this message, known characters just
     named) go there instead, and the chat puts them next to the newest message. The engine keeps everything before
     the first change in memory, so a long story is no longer read again from the start before each reply."""

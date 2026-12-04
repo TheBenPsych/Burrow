@@ -66,11 +66,33 @@ Keeper on the chat model: every `EVERY_MAIN` (6) replies (each run evicts the st
 Audiobooks stream into the MP3 with `soundfile.SoundFile`. Editor and picture jobs take turns (`editor.in_engine`).
 Still open: a helper model is the real fix for the keeper's cost; a second llama-server slot could keep the story
 cached, but needs testing on the GPU first.
-v0.36.2: `context.compose_system(..., late=[])` keeps the instructions the same from message to message; keyed lore,
+v0.37.1: `context.compose_system(..., late=[])` keeps the instructions the same from message to message; keyed lore,
 the keeper sheet, query-picked memories, named known characters and everything main.py added per message (web,
 skills, recall, files, calc) go in front of the newest user message (`main.with_late_notes`, `LATE_HEAD`), so
 llama-server's prompt cache reuses the chat. Prompt helpers (`image_tools.write_with_small_job_model`): chat model if
 loaded, else helper, else swap back. Chat.tsx `MessageRow` (memo + newest handlers in a ref). SQLite synchronous=NORMAL.
+
+## Eight more features (from v0.37.0)
+Ben picked all eight on 2026-12-03 ("the more it's like a full Claude chat, the better"):
+
+| # | Feature | Status |
+| --- | --- | --- |
+| 1 | Story music and sound effects (also for Minecraft mods) | Planned |
+| 2 | Talking characters (a portrait speaks a line, lips in time) | Planned |
+| 3 | Play a story as a visual novel (one file, double-click to play) | Planned |
+| 4 | Video clips inside stories | Planned |
+| 5 | The AI plans comic pages and draws the missing panels | Planned |
+| 6 | Story map: paths, timeline, who feels what | Done (v0.37.0) |
+| 7 | Characters as a 3D figure and a Minecraft skin | Planned |
+| 8 | World map with the story's places pinned on it | Done (v0.37.0) |
+
+v0.37.0 notes: `storymap.py` (router). Paths come from `message_versions` (a version hangs on its anchor message;
+`jump` opens an outer version first when the anchor sits inside another saved version). Reading: numbered messages
+(`#n`) in ~2400-token pieces to the helper (else chat model) → `EVENTS` (`#n | event | place`), `FEELINGS`
+(`A -> B | feeling | -2..2`), `PLACES` (`name | about | where`), merged and saved after every piece in the chat's
+settings (`storymap`). The world map: one more call (`STYLE:` + `name | x | y`), then an ordinary picture job
+(`map_params`, wide, no-text negative) whose result is linked by `on_job_finished` (images.manager listener). Pins are
+HTML over the picture, draggable, saved with PUT.
 
 ## Desktop app, no Docker (from v0.32.0)
 Ben asked on 2026-12-03 for Burrow to become a normal Windows app with no Docker. The plan (with his picks from the

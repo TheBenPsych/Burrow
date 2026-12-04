@@ -219,7 +219,7 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
     r.readAsDataURL(f);
   };
 
-  const writeMotion = async () => {  // v0.36.2: the small helper model writes it when there is one (no model swap)
+  const writeMotion = async () => {  // v0.37.1: the small helper model writes it when there is one (no model swap)
     setWriting(true); setErr("");
     try { const r = await api.motionHelper(motion); setBeforeMotion(motion); setMotion(r.prompt); }
     catch (e: any) { setErr(e.message); } finally { setWriting(false); }

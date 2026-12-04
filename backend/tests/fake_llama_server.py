@@ -89,7 +89,7 @@ class H(BaseHTTPRequestHandler):
             pics = sum(1 for p in last if p.get("type") == "image_url")
             last = " ".join(p.get("text", "") for p in last if p.get("type") == "text") + f" [saw {pics} picture(s)]"
         system = next((m["content"] for m in body["messages"] if m["role"] == "system"), "")
-        # v0.36.2: Burrow's per-message notes ride in front of the newest user message; echo only the user's words
+        # v0.37.1: Burrow's per-message notes ride in front of the newest user message; echo only the user's words
         if last.startswith("[Burrow's notes for this reply") and "[End of notes]" in last:
             notes, _, last = last.partition("[End of notes]")
             last = last.lstrip()

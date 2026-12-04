@@ -24,7 +24,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, startup
 from . import attachments, autoupdate, calc, coder, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import backup, backupfolder, comic, editor, keeper, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, comic, editor, keeper, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import context as ctxm
 from .vram import RoomError, swapper
 
@@ -122,6 +122,7 @@ app.include_router(keeper.router)
 app.include_router(editor.router)
 app.include_router(voice_plus.router)
 app.include_router(comic.router)
+app.include_router(storymap.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -181,7 +182,7 @@ async def system() -> dict[str, Any]:
                   "jobs_busy": busy.gpu_jobs()},
         **swapper.status(),
         "chat_autoload": startup.can_auto_load(),  # Send loads your chat model by itself
-        "helper_picked": bool(helper.picked_id()),  # v0.36.2: picture and clip prompts are written by it, no swap
+        "helper_picked": bool(helper.picked_id()),  # v0.37.1: picture and clip prompts are written by it, no swap
         "job_switch": jobswitch.switch.status(),
         "training": training.trainer.status(),
         "safety_mb": config.VRAM_SAFETY_MB,
@@ -1497,7 +1498,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 status.update(llm.manager.status())
                 yield step("swap", "Chat model is back", "done")
             done, recent, _ = ctxm.split_history(conv, history)
-            late: list[str] = []  # v0.36.2: what changes per message goes next to the newest message, not up here
+            late: list[str] = []  # v0.37.1: what changes per message goes next to the newest message, not up here
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
             fixed_len = len(system)
             ask_text = user_msg["content"] if user_msg else (

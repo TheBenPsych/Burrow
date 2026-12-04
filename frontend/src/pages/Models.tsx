@@ -33,7 +33,7 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
         const d = await api.downloads();
         if (!alive) return;
         const key = JSON.stringify(d);
-        if (key !== lastKey) { lastKey = key; setDls(d); }  // v0.36.2: only redraw the page when something changed
+        if (key !== lastKey) { lastKey = key; setDls(d); }  // v0.37.1: only redraw the page when something changed
         const done = d.filter((x) => x.state === "done").length;
         if (doneCount >= 0 && done !== doneCount) { loadInstalled(); setImageReload((n) => n + 1); }
         doneCount = done;

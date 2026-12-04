@@ -13,7 +13,7 @@ export type Activity = { text: string; kind: "swap" | "image"; since: number } |
 export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatus; safety_mb: number;
   disk: { free: number; total: number }; image: ImageEngine; activity: Activity;
   chat_swapped_out: { model_id: string; ctx: number } | null; last_swap: LastSwap | null;
-  helper_picked?: boolean;  // v0.36.2: the small helper model writes picture / clip prompts
+  helper_picked?: boolean;  // v0.37.1: the small helper model writes picture / clip prompts
   chat_autoload?: boolean;  // v0.33.6: nothing loaded, but Send loads your chat model by itself
   ram: { total_mb: number; available_mb: number }; ram_floor_mb: number;
   warm: { enabled: boolean; image_parked: boolean; image_engine_kept?: boolean; note: string;
@@ -242,6 +242,16 @@ export type EditorStatus = { ready: boolean; downloading: boolean; size_mb: numb
 export type EditJob = { id: string; state: string; status: string; error: string; step: number; steps: number;
   has_preview: boolean; preview_n?: number; image: GalleryImage | null };
 export type KeeperPerson = { name: string; wearing?: string; condition?: string; feelings?: string };
+export type MapStep = { id: string; role: string; text: string; forks: MapBranch[] };
+export type MapBranch = { id: string; steps: MapStep[]; size: number };
+export type MapPlace = { name: string; about?: string; where?: string; x?: number | null; y?: number | null };
+export type StoryMap = {
+  events: { msg: string; text: string; place: string }[]; relations: { a: string; b: string; feeling: string; score: number }[];
+  places: MapPlace[]; upto: string; style: string; updated_at: number; unread: number;
+  map: { job_id?: string; state?: string; status?: string; image_id?: string; error?: string };
+  job: { state: string; step?: number; steps?: number; status?: string; error?: string };
+  paths: { current: MapBranch; start_forks: MapBranch[]; count: number };
+};
 export type KeeperSheet = { on: boolean | null; enabled: boolean; story: boolean; people: KeeperPerson[]; events: string[]; upto: string; updated_at: number };
 
 export async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -414,6 +424,12 @@ export const api = {
   cancelEdit: (id: string) => req<{ cancelled: boolean }>("POST", `/api/editor/jobs/${id}/cancel`),
   keeper: (cid: string) => req<KeeperSheet>("GET", `/api/conversations/${cid}/keeper`),
   saveKeeper: (cid: string, body: Partial<Pick<KeeperSheet, "on" | "people" | "events">>) => req<KeeperSheet>("PUT", `/api/conversations/${cid}/keeper`, body),
+  storyMap: (cid: string) => req<StoryMap>("GET", `/api/conversations/${cid}/storymap`),
+  readStory: (cid: string, body: { fresh?: boolean; world?: boolean }) => req<StoryMap>("POST", `/api/conversations/${cid}/storymap/read`, body),
+  planWorld: (cid: string) => req<StoryMap>("POST", `/api/conversations/${cid}/storymap/world`),
+  redrawWorld: (cid: string) => req<StoryMap>("POST", `/api/conversations/${cid}/storymap/redraw`),
+  jumpPath: (cid: string, version: string) => req<StoryMap>("POST", `/api/conversations/${cid}/storymap/jump`, { version }),
+  editStoryMap: (cid: string, body: { places?: MapPlace[]; style?: string }) => req<StoryMap>("PUT", `/api/conversations/${cid}/storymap`, body),
   updateKeeper: (cid: string) => req<KeeperSheet>("POST", `/api/conversations/${cid}/keeper/update`),
   editMessage: (cid: string, mid: string, content: string) =>
     req<{ messages: Message[] }>("PATCH", `/api/conversations/${cid}/messages/${mid}`, { content }),
