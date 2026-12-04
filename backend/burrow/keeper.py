@@ -55,8 +55,8 @@ def sheet(conv: dict[str, Any]) -> dict[str, Any]:
 
 
 def is_story(conv: dict[str, Any]) -> bool:
-    return bool(conv.get("character_id") or conv.get("project_id") or ((conv.get("settings") or {}).get("group") or [])
-                or conv.get("kind") in ("story", "roleplay"))
+    from . import modes
+    return modes.is_story_chat(conv) or conv.get("kind") in ("story", "roleplay")
 
 
 def enabled(conv: dict[str, Any]) -> bool:

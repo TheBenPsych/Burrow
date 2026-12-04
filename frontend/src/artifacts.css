@@ -11,7 +11,7 @@
 .art-bar { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .art-bar .seg { margin-bottom: 0; }
 .art-bar .btn .ico { width: 15px; height: 15px; }
-.art-body { flex: 1; min-height: 0; display: flex; }
+.art-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .art-frame { flex: 1; border: 0; width: 100%; height: 100%; background: #fff; }
 .art-code { flex: 1; margin: 0; overflow: auto; padding: 14px 16px; background: var(--code-bg); font: 12.5px/1.55 var(--mono);
   white-space: pre-wrap; word-break: break-word; color: var(--text); }
@@ -75,3 +75,9 @@
 .look-edit textarea { width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: 13px; }
 .look-err { color: var(--danger, #e5484d); font-size: 13px; margin-top: 6px; }
 .art-panel .art-building { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+
+/* v0.45.1: a page with an error says so, with "Fix it" */
+.art-error { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 8px; align-items: center;
+  padding: 10px 12px; border-radius: 10px; background: var(--panel, #2a2623); color: var(--text, #eee);
+  border: 1px solid var(--danger, #d9534f); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); z-index: 2; font-size: 13px; }
+.art-error-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }

@@ -51,7 +51,10 @@ _STRONG = re.compile(
     r"\b(minecraft|fabric|neoforge|forge|spigot|paper|bukkit) ?(1\.\d+|2\d\.\d+|mods?|plugins?|api|loader|mdk)\b|"
     r"\bmod ?(id|loader|pack)\b|\b(gradle|gradlew|maven|npm|pip|cargo|webpack|vite|docker ?file|dockerfile)\b|"
     r"\b(datapack|data pack|resource ?pack|texture ?pack|loot ?tables?|block ?states?|item models?|recipe json)\b|"
-    r"\b[\w-]+\.(py|js|ts|tsx|jsx|java|kt|json|toml|gradle|cs|cpp|rs|go|lua|sh|ps1|html|css|yml|yaml|mcmeta)\b",
+    r"\b[\w-]+\.(py|js|ts|tsx|jsx|java|kt|json|toml|gradle|cs|cpp|rs|go|lua|sh|ps1|html|css|yml|yaml|mcmeta)\b|"
+    # v0.45.1: pages, 3D scenes and little games are code too ("HTML document to 3D model a cave")
+    r"\bthree\.?js\b|\bwebgl\b|\bp5\.?js\b|\b(web ?page|website|web app|html (page|document|file))\b|"
+    r"\b(3d|interactive|playable) (model|scene|page|map|viewer|game|demo|simulation|visuali[sz]ation)\b",
     re.I)
 _BUILD_ASK = (r"(make|build|create|write|code|fix|program|add)( me)? (an? |the |my |this |some )?([\w-]+ ){0,3}?"
               r"(mods?|apps?|plugins?|bots?|extensions?|websites?|programs?|add-?ons?|scripts?|functions?)\b")
@@ -85,7 +88,8 @@ def wants(text: str, last_reply: str = "", story: bool = False) -> bool:
 
 def wants_in(conv: dict[str, Any], text: str, last_reply: str = "") -> bool:
     """wants(), stricter in story, character and project chats (the same test as the chat's own "is this a story")."""
-    story = bool(conv.get("character_id") or conv.get("project_id") or ((conv.get("settings") or {}).get("group") or []))
+    from . import modes  # (modes imports this module lazily too)
+    story = modes.is_story_chat(conv)
     return enabled() and wants(text, last_reply, story)
 
 
@@ -124,6 +128,9 @@ def system_for_story(today: str) -> str:
 
 STORY_KEEP = 10  # a coding question in a story chat sees only this many recent messages (the code talk, not the story)
 
+# v0.45.1: room for a whole page or several files in one go (main.py keeps it under a third of the memory)
+CODE_MAX_TOKENS = 8000
+
 # temperature for code: low but not zero (Qwen's makers warn that greedy decoding makes thinking models loop)
 CODE_TEMP = 0.3
 
@@ -140,7 +147,7 @@ def tune(gen: dict[str, Any], chat_gen: dict[str, Any] | None = None) -> dict[st
         out["top_p"] = min(float(out.get("top_p") or 0.95), 0.95)
         out["min_p"] = 0.0
         out["label"] = "coding mode (calm settings for exact code)"
-    out["max_tokens"] = max(int(out.get("max_tokens") or 1024), 3000)  # a mod is several files
+    out["max_tokens"] = max(int(out.get("max_tokens") or 1024), CODE_MAX_TOKENS)  # a mod is several files
     return out
 
 
@@ -359,9 +366,21 @@ _FENCE = re.compile(r"(?ms)^[ \t]*```([\w+#.-]*)[^\n]*\n(.*?)^[ \t]*```")
 _PATHLIKE = re.compile(r"[\w./<>{}-]*[\w}>]\.(java|json|toml|gradle|properties|kt|py|js|ts|mcmeta|ogg|png)\b")
 
 
+_ART = re.compile(r"<artifact\b([^>]*)>(.*?)(?:</artifact\s*>|$)", re.I | re.S)
+
+
 def code_blocks(text: str) -> list[dict[str, Any]]:
-    """Fenced code blocks with their language and the file name written just above them (if any)."""
+    """Fenced code blocks with their language and the file name written just above them (if any), and (v0.45.1) the
+    pages and code inside <artifact> tags."""
     out = []
+    for m in _ART.finditer(text or ""):
+        attrs = m.group(1)
+        kind = (re.search(r'type\s*=\s*["\']?([\w-]+)', attrs) or [None, ""])[1].lower()
+        lang = (re.search(r'language\s*=\s*["\']?([\w+#-]+)', attrs) or [None, ""])[1].lower()
+        body = re.sub(r"^\s*```[\w-]*\n|\n```\s*$", "", m.group(2))
+        if kind in ("html", "svg", "code"):
+            out.append({"lang": lang or kind, "body": body, "name": "", "start": m.start(), "artifact": True})
+    text = _ART.sub("", text or "")
     for m in _FENCE.finditer(text or ""):
         lang, body = m.group(1).lower(), m.group(2)
         before = (text[:m.start()].rstrip().split("\n") or [""])[-3:]
@@ -513,8 +532,133 @@ def lint(text: str, starter_info: dict[str, Any] | None = None) -> list[str]:
             probs.append(f"{p}: since Minecraft 1.21 the folder is data/<modid>/loot_table/blocks/")
         if re.search(r"/tags/blocks/", p):
             probs.append(f"{p}: since Minecraft 1.21 the folder is tags/block/ (singular)")
+    for b in blocks:  # v0.45.1: pages and scripts
+        if b["lang"] in ("html", "javascript", "js", "svg") or b.get("artifact"):
+            probs += js_problems(b["body"], b["lang"])
     probs = _typos(whole) + probs  # misspelt names first: they are the surest to break the build
     return list(dict.fromkeys(probs))[:20]
+
+
+_CDN = re.compile(r"https?://(?:unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|cdn\.skypack\.dev|esm\.sh|"
+                  r"code\.jquery\.com|cdn\.tailwindcss\.com|fonts\.googleapis\.com)/[^\s\"')]*", re.I)
+
+
+def _scripts(body: str, lang: str) -> list[tuple[str, int]]:
+    """(JavaScript, line where it starts) for each inline script of a page, or the whole block for plain JS."""
+    if lang in ("javascript", "js", "typescript", "ts"):
+        return [(body, 1)]
+    out = []
+    for m in re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", body, re.I | re.S):
+        if re.search(r"type\s*=\s*[\"']?(importmap|application/json|text/template|x-shader)", m.group(1), re.I):
+            continue
+        out.append((m.group(2), body[:m.start(2)].count("\n") + 1))
+    return out
+
+
+def js_balance(code: str) -> str:
+    """The first bracket that doesn't match in some JavaScript, as one sentence, or "". Strings, template text,
+    comments and regex literals are skipped, so only real code counts. Catches `Math.PI * 2),` style slips that
+    turn a whole page black."""
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack: list[tuple[str, int]] = []
+    i, n, line = 0, len(code), 1
+    prev = ""  # last significant character, to tell a regex from a division
+    tmpl: list[int] = []  # stack depths where a template literal's ${ } started
+    while i < n:
+        c = code[i]
+        if c == "\n":
+            line += 1
+        if c in " \t\r\n":
+            i += 1
+            continue
+        if code.startswith("//", i):
+            j = code.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if code.startswith("/*", i):
+            j = code.find("*/", i + 2)
+            line += code[i:(n if j < 0 else j)].count("\n")
+            i = n if j < 0 else j + 2
+            continue
+        if c in "'\"" or c == "`" or (c == "/" and (not prev or prev in "(,=:[!&|?{};+-*%<>~^")):
+            quote = c
+            i += 1
+            in_class = False
+            while i < n:
+                d = code[i]
+                if d == "\\":
+                    i += 2
+                    continue
+                if d == "\n":
+                    line += 1
+                    if quote in "'\"/":
+                        break  # an unclosed string: stop here, don't guess further
+                if quote == "/" and d == "[":
+                    in_class = True
+                elif quote == "/" and d == "]":
+                    in_class = False
+                elif quote == "`" and code.startswith("${", i):
+                    tmpl.append(len(stack))
+                    stack.append(("{", line))
+                    i += 2
+                    break
+                elif d == quote and not in_class:
+                    break
+                i += 1
+            i += 1
+            prev = "a"
+            if quote == "`" and code[i - 2:i] == "${":
+                prev = "{"
+            continue
+        if c in "([{":
+            stack.append((c, line))
+        elif c in ")]}":
+            if not stack or stack[-1][0] != pairs[c]:
+                return f"an extra or wrong `{c}` on line {line} of the script (it doesn't close anything)"
+            stack.pop()
+            if c == "}" and tmpl and tmpl[-1] == len(stack):
+                tmpl.pop()  # back inside the template text: skip to its closing backtick or next ${
+                while i + 1 < n:
+                    i += 1
+                    if code[i] == "\\":
+                        i += 1
+                        continue
+                    if code[i] == "\n":
+                        line += 1
+                    if code[i] == "`":
+                        break
+                    if code.startswith("${", i):
+                        tmpl.append(len(stack))
+                        stack.append(("{", line))
+                        i += 1
+                        break
+        prev = c
+        i += 1
+    if stack:
+        c, at = stack[-1]
+        return f"a `{c}` opened on line {at} of the script is never closed (the script is cut off or a bracket is missing)"
+    return ""
+
+
+def js_problems(body: str, lang: str) -> list[str]:
+    out = []
+    for code, start in _scripts(body, lang):
+        why = js_balance(code)
+        if why:
+            out.append("JavaScript syntax error, the page would stay blank: " + why.replace(
+                "on line ", "on page line ").replace(" of the script", "") if lang not in ("javascript", "js") else
+                "JavaScript syntax error: " + why)
+            if lang not in ("javascript", "js") and start > 1:
+                out[-1] = re.sub(r"page line (\d+)", lambda m: f"page line {int(m.group(1)) + start - 1}", out[-1])
+    if lang in ("html", "svg"):
+        for url in sorted(set(_CDN.findall(body)))[:3]:
+            if "three" in url:
+                continue  # Burrow serves Three.js itself (the preview swaps these links for its own copy)
+            out.append(f"the page loads {url} from the internet, but previews have no internet: put that code in "
+                       "the page itself or do without it")
+        if re.search(r"<html\b", body, re.I) and not re.search(r"</html\s*>", body, re.I):
+            out.append("the page is cut off before </html>: finish it")
+    return out
 
 
 def _java_for(s: dict[str, Any] | None) -> int:
@@ -652,3 +796,55 @@ BUILD_FIRST = ("You changed files after the last successful build, so it isn't c
                "(for a Gradle project: ./gradlew build --console=plain, add --offline after the first build), read "
                "the errors, fix them, and only call finish once the build passes. If the build truly can't run here, "
                "say why in finish.")
+
+
+# ---------------------------------------------------------------- long answers (v0.45.1)
+
+def open_block(text: str) -> str:
+    """"artifact" when the answer stops inside an <artifact> tag, "fence" inside a ``` block, else ""."""
+    t = text or ""
+    last_open = max((m.start() for m in re.finditer(r"<artifact\b", t, re.I)), default=-1)
+    if last_open >= 0 and not re.search(r"</artifact\s*>", t[last_open:], re.I):
+        return "artifact"
+    if len(re.findall(r"(?m)^[ \t]*```", t)) % 2 == 1:
+        return "fence"
+    return ""
+
+
+def continue_prompt(text: str, plain: str) -> str:
+    """What to ask for when a long answer stopped. Inside a page or code block, the model gets the exact last
+    lines and is told to carry on from the very next character, so the page isn't restarted or left cut off."""
+    where = open_block(text)
+    if not where:
+        return plain
+    tail = text[-500:]
+    end = "then close it with </artifact>" if where == "artifact" else "then close the code block with ```"
+    return ("[Your last reply stopped in the middle of " + ("a page/file inside an <artifact> tag" if where == "artifact"
+            else "a code block") + ". It ends with exactly this:\n" + tail + "\n[Continue from the very next "
+            "character, inside the same file: do NOT repeat those lines, do NOT start a new <artifact> tag or code "
+            "block, and add no words before the code. Write the rest of the file, " + end + ", then one short sentence.]")
+
+
+def join_continuation(old: str, new: str) -> str:
+    """Glue a continuation onto a cut-off answer. Inside code: no added space, a repeated <artifact>/``` opener
+    dropped, and lines the model wrote again (the overlap) taken out."""
+    if not new:
+        return old
+    where = open_block(old)
+    if not where:
+        joiner = "" if (not old or old[-1].isspace() or new[0].isspace() or new[0] in ".,;:!?'\")") else " "
+        return old + joiner + new
+    n = new.lstrip("\n") if old.endswith("\n") else new
+    n = re.sub(r"^\s*<artifact\b[^>]*>\s*\n?", "", n, flags=re.I)
+    n = re.sub(r"^\s*```[\w-]*[ \t]*\n", "", n)
+    # the model often repeats the last line or two: find the longest start of `n` that the old text already ends with
+    best = 0
+    for k in range(min(len(n), 800), 7, -1):
+        if old.endswith(n[:k]):
+            best = k
+            break
+    if not best:  # or it repeats the whole last (partial) line
+        last = old.rsplit("\n", 1)[-1]
+        if last.strip() and n.lstrip().startswith(last.strip()) and len(last.strip()) >= 6:
+            n = n.lstrip()[len(last.strip()):]
+    return old + n[best:]

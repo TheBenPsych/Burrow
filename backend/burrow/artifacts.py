@@ -43,6 +43,10 @@ Rules:
 - type is one of: html, svg, mermaid, markdown, code (for code also add language="python" or similar).
 - HTML must be one complete file with the CSS in <style> and the JavaScript in <script>. It runs with no internet: \
 no CDN links, web fonts, fetch calls or online images. Make it look polished.
+- 3D: Three.js is built into Burrow. In a <script type="module"> write import * as THREE from 'three'; and add-ons \
+like import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; (no import map or CDN link needed). \
+Other libraries are not available: write the code yourself.
+- Check the JavaScript before you finish: every ( [ { is closed, no stray brackets, nothing cut off.
 - To change an artifact, write the whole thing again with the same id. Never write only the changed part.
 - Write one short sentence outside the tag to say what it is. Don't repeat the content outside the tag.
 - Short code snippets and quick answers don't need an artifact.

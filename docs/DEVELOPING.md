@@ -71,6 +71,14 @@ backend/burrow/      FastAPI app (Python 3.12)
                      note_from() official Minecraft starters fetched from raw.githubusercontent.com (cached a day in
                      code-meta/starters.json, never when going online is off), lint() + review() the self-check
                      (FIND/replace edits), safe_build / error_digest / BUILD_FIRST for coder.py's build-and-fix loop
+                     v0.45.1: js_balance/js_problems (bracket check for HTML/JS and <artifact> pages, CDN and
+                     cut-off warnings), open_block / continue_prompt / join_continuation (Continue and auto-continue
+                     resume inside the same page and drop repeated lines). Three.js is vendored by vite.config.ts
+                     (threeVendor) under /vendor/three/; frontend/src/libraries.ts swaps CDN links for it as data:
+                     URLs through an import map, so previews keep their no-network CSP. Projects have a `kind`
+                     ("" = before v0.45.1, story; "auto"; "story"; "assistant"); modes.is_story_chat() is the one
+                     story test, and main._pick_kind sets settings.kind on an auto project chat's first message
+                     (modes.story_request)
   sandbox.py         the sandbox: builds burrow-sandbox:1 on request, runs each command in a fresh locked-down
                      container (container_spec) that only mounts the project's sub-folder of the data volume
   autoupdate.py      Stage 7: bundled change list (/api/changelog), the browser's time zone, opt-in night-time installs
