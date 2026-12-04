@@ -42,6 +42,13 @@ def _engine_help() -> str:
     return _help_cache[key]
 
 
+def fit_off_args(help_text: str | None = None) -> list[str]:
+    """Newer engines run their own fit check before loading: a trial run that opens the model to measure memory and then gives up,
+    because Burrow always sets the layers and context itself (its own fit check already ran). Skip it to save time."""
+    text = _engine_help() if help_text is None else help_text
+    return ["--fit", "off"] if re.search(r"(^|[\s,])--fit\b(?!-)", text, re.M) else []
+
+
 def no_mmap_args(help_text: str | None = None) -> list[str]:
     """Switches that read the model into memory once instead of mapping the file. Older engines call it
     --no-mmap, newer ones --load-mode none. If the engine knows neither, add nothing: loading must still work."""
@@ -90,6 +97,7 @@ def card_bytes(model: dict[str, Any]) -> int:
 MOE_EXPERT_SHARE = 0.85
 # Normal RAM to leave for Windows and the rest of Burrow when experts move into RAM.
 MOE_RAM_FLOOR_MB = 6 * 1024
+TRIM_EVERY = 2.0  # seconds between memory trims while a mapped model loads on Windows
 
 
 def ram_for_layers(weights_mb: float, layers: int, gpu_layers: int) -> int:
@@ -185,6 +193,8 @@ class LlamaManager:
         self.fit_note = ""  # e.g. "Loaded with 12K memory instead of 16K so it fits"
         self.error = ""
         self.started_at = 0.0
+        self.mapped = False  # the engine maps its model file (Qwen4): Windows needs its memory trimmed now and then
+        self.load_seconds = 0.0  # how long the last load took, start to ready (shown next to "Ready")
         self._lock = asyncio.Lock()
         self._log_path = config.LOG_DIR / "llama-server.log"
         self.base_url = f"http://127.0.0.1:{config.LLAMA_PORT}"
@@ -208,6 +218,7 @@ class LlamaManager:
             "speed_up": self.spec if self.state in ("loading", "ready") else "",
             "vision": self.vision if self.state in ("loading", "ready") else False,
             "can_see": self.can_see(),
+            "load_seconds": self.load_seconds if self.state == "ready" else 0,
         }
 
     def can_see(self) -> bool:
@@ -273,6 +284,7 @@ class LlamaManager:
         """Load a chat model. If it doesn't quite fit and `shrink` is on, Burrow fits it by itself (8-bit KV cache,
         then a smaller context) instead of refusing. Callers that can free VRAM another way (closing the image
         engine) pass shrink=False first so they get the chance to do that before anything is cut."""
+        t0 = time.time()
         if hold.busy():  # a character's look is training: it has the whole graphics card
             raise LoadError(hold.message("the chat model"), code="training")
         model = db.get_model(model_id)
@@ -335,7 +347,9 @@ class LlamaManager:
                 "--parallel", "1", "--jinja", "--no-webui",
                 "--cache-ram", "2048",  # cap the prompt cache in system RAM so Windows stays snappy
             ]
+            args += await asyncio.to_thread(fit_off_args)
             lazy = int(model_info(model).get("lazy_bytes") or 0)
+            self.mapped = bool(lazy) and host.WINDOWS
             if lazy:
                 # v0.48.0 Qwen4: the n-gram table stays on the disk and is read a few rows at a time. That needs the
                 # file mapped, so the read-it-all-in switch below is skipped for these models.
@@ -373,7 +387,14 @@ class LlamaManager:
             self.started_at = time.time()
             proc = self.proc
 
-        ok = await self._wait_ready(proc, timeout=900)
+        trimmer = asyncio.create_task(self._trim_while_loading(proc)) if self.mapped else None
+        try:
+            ok = await self._wait_ready(proc, timeout=900)
+        finally:
+            if trimmer:
+                trimmer.cancel()
+        if ok and self.mapped:
+            await asyncio.to_thread(host.trim_memory, proc.pid)
         gpu.invalidate()
         if self.proc is not proc:
             # Another model was picked, or Unload was pressed, while this one was still loading. Leave that alone.
@@ -397,9 +418,23 @@ class LlamaManager:
                               + tail)
             raise LoadError(self.error)
         self.state = "ready"
+        self.load_seconds = round(time.time() - t0, 1)  # includes closing the old model
         # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
         db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
         return self.status()
+
+    async def _trim_while_loading(self, proc: asyncio.subprocess.Process) -> None:
+        """v0.51.2: while a mapped model loads on Windows, give the pages already copied to the graphics card back every
+        couple of seconds. Without this, Qwen4 filled almost all 32 GB of RAM while loading and took 47 s."""
+        while self.proc is proc and proc.returncode is None:
+            await asyncio.sleep(TRIM_EVERY)
+            await asyncio.to_thread(host.trim_memory, proc.pid)
+
+    def trim_ram(self) -> bool:
+        """The RAM watchdog calls this when free RAM runs low: give back the mapped model pages nothing is using."""
+        if not self.mapped or not self.proc or self.proc.returncode is not None or self.state not in ("loading", "ready"):
+            return False
+        return host.trim_memory(self.proc.pid)
 
     async def _wait_ready(self, proc: asyncio.subprocess.Process | None, timeout: float) -> bool:
         deadline = time.monotonic() + timeout
@@ -422,7 +457,7 @@ class LlamaManager:
             await host.stop_tree(proc, 10)
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
         self.kv_cache, self.fit_note = "f16", ""
-        self.spec, self.vision = "", False
+        self.spec, self.vision, self.mapped = "", False, False
         gpu.invalidate()
 
     async def unload(self) -> dict[str, Any]:

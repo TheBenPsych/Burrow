@@ -26,6 +26,7 @@ docs/DECISIONS.md). Built in this order:
 | Stories on autopilot | auto character cards, auto look training offer, keep writing mode, learns your writing and picture taste, picks the best of 4, hands and faces check, finds and tests LoRAs, lore book that fills itself, covers and chapter titles | Done (v0.47.0) |
 | Feels like Claude | next-step buttons, artifacts update in place, chats file themselves, Windows pop-up when a job ends, next reply ready early, any language | Done (v0.49.0) |
 | Trained looks on the right models | model families for LoRAs and picture models, characters sent to a model their trained look fits, fit notes and warnings, setups show which models fit your trained looks | Done (v0.51.0) |
+| Faster chat model loading | Qwen4 gives RAM back to Windows while and after loading, no engine trial fit, load time shown on Ready | Done (v0.51.2) |
 
 ## Improvements to what's built (v0.50.0)
 Ben said yes to all 15 on 2026-12-04:
