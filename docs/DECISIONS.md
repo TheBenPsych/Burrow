@@ -8,6 +8,14 @@ hasn't answered yet.
 
 ---
 
+## Qwen4 (2026-12-04) — Yes, full support
+
+Ben shared the Qwen4 release. Options shown: full support / coding pick only / wait for an uncensored version.
+- **Yes:** full support. Qwen4 becomes the All-rounder and Coding pick, with the new engine, fit checks, fast mode
+  and picture reading. Uncensored stories stay on Qwen3.8 27B abliterated until an uncensored Qwen4 exists.
+- Ben also asked for borrowing RAM when a model doesn't fit (added safety: only when RAM has room).
+- Not adopted: an unofficial "Qwen3.8 2B" as the helper (made by a stranger). The helper became Qwen3.5 2B instead.
+
 ## List 2 of more automation (2026-12-04)
 
 Sent to Ben 2026-12-04, after he said yes to all of the first automation list. Ben answered the same day and

@@ -80,6 +80,57 @@ def read_metadata(path: str | Path) -> dict[str, Any]:
         return meta
 
 
+def tensor_sizes(path: str | Path) -> dict[str, int]:
+    """Bytes of each tensor in a .gguf file, from its header (the weights themselves are not read)."""
+    with open(path, "rb") as f:
+        if f.read(4) != b"GGUF":
+            raise GGUFError("Not a GGUF file")
+        version = _read(f, "<I")
+        if version < 2:
+            raise GGUFError("Old GGUF version")
+        n_tensors = _read(f, "<Q")
+        kv_count = _read(f, "<Q")
+        align = 32
+        for _ in range(kv_count):
+            key = _read_str(f)
+            val = _read_value(f, _read(f, "<I"), keep_arrays=False)
+            if key == "general.alignment" and isinstance(val, int) and val > 0:
+                align = val
+        if n_tensors > 1 << 20:
+            raise GGUFError("Too many tensors")
+        infos = []
+        for _ in range(n_tensors):
+            name = _read_str(f)
+            n_dims = _read(f, "<I")
+            f.seek(8 * n_dims, 1)
+            _read(f, "<I")  # type
+            infos.append((_read(f, "<Q"), name))
+        data_start = -(-f.tell() // align) * align
+        f.seek(0, 2)
+        end = f.tell()
+    infos.sort()
+    out: dict[str, int] = {}
+    for i, (off, name) in enumerate(infos):
+        nxt = infos[i + 1][0] if i + 1 < len(infos) else end - data_start
+        out[name] = max(nxt - off, 0)
+    return out
+
+
+# Tensors llama.cpp can leave on the disk and read a few rows at a time (Qwen4's 14-22 GB "n-gram embedding" table).
+# They never go on the graphics card, so the fit check must not count them.
+LAZY_TENSORS = ("per_layer_token_embd",)
+
+
+def lazy_bytes(paths: list[Path]) -> int:
+    total = 0
+    for p in paths:
+        try:
+            total += sum(n for name, n in tensor_sizes(p).items() if name.startswith(LAZY_TENSORS))
+        except (OSError, GGUFError, struct.error):
+            continue
+    return total
+
+
 def _num(v: Any) -> float | None:
     if isinstance(v, list):
         vals = [x for x in v if isinstance(x, (int, float))]
@@ -130,6 +181,8 @@ def summarize(meta: dict[str, Any]) -> dict[str, Any]:
                      if k.startswith(SAMPLING_PREFIX) and isinstance(v, (int, float)) and not isinstance(v, bool)},
         # Built-in "predict the next few words" layers (MTP / NextN): llama.cpp can use them to write faster.
         "mtp_layers": int(_num(g("nextn_predict_layers")) or 0),
+        # Mixture-of-experts models (only a few "experts" work per word): their experts can sit in normal RAM.
+        "experts": int(_num(g("expert_count")) or 0),
         "tokenizer": meta.get("tokenizer.ggml.model", "") or "",
         "tokenizer_pre": meta.get("tokenizer.ggml.pre", "") or "",
         "vocab_size": int(meta.get("__len__.tokenizer.ggml.tokens") or 0),

@@ -86,6 +86,10 @@ async def auto_load(delay: float = 1.0) -> None:
     """Started by the app at launch. Never raises."""
     try:
         await asyncio.sleep(delay)  # let the page and the other start-up jobs go first
+        from . import desktop
+        if desktop.engine_outdated():  # v0.46.0: a newer chat engine first (Qwen4 needs it); the old one stays on failure
+            swapper.say("Updating the chat engine so newer models (like Qwen4) can run…")
+            await desktop.update_chat_engine()
         if not enabled():
             _set("off")
             return

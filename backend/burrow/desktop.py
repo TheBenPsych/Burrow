@@ -37,7 +37,7 @@ from . import config, host
 router = APIRouter()
 
 GITHUB_API = os.environ.get("BURROW_GITHUB_API", "https://api.github.com").rstrip("/")
-LLAMA_BUILD = "b12843"  # keep in step with docker/Dockerfile (LLAMA_IMAGE)
+LLAMA_BUILD = "b12973"  # keep in step with docker/Dockerfile (LLAMA_IMAGE). b12973: first builds that run Qwen4
 COMFY_VERSION = "0.46.0"  # keep in step with docker/Dockerfile (COMFY_VERSION)
 
 ENGINES: dict[str, dict[str, Any]] = {
@@ -68,6 +68,70 @@ def llama_dir() -> Path:
 def comfy_root() -> Path:
     """The folder that holds python_embeded and ComfyUI (the portable package)."""
     return config.ENGINES_DIR / "comfy-portable"
+
+
+ENGINE_MARK = "burrow-engine.txt"  # which llama.cpp build sits in the chat engine folder
+
+
+def engine_tag(folder: Path | None = None) -> str:
+    """The llama.cpp build in the chat engine folder. Folders from before v0.46.0 have no note: they hold b12843."""
+    try:
+        return ((folder or llama_dir()) / ENGINE_MARK).read_text().strip() or "b12843"
+    except OSError:
+        return "b12843"
+
+
+def engine_outdated() -> bool:
+    """The desktop app's chat engine is older than the one this version of Burrow needs (new model families)."""
+    return host.DESKTOP and installed("chat") and engine_tag() != LLAMA_BUILD
+
+
+_engine_update_tried = False
+
+
+def _new_llama_dir() -> Path:
+    return llama_dir().with_name(llama_dir().name + ".new")
+
+
+def swap_in_new_engine() -> bool:
+    """Put a downloaded newer chat engine in place. Only works while no engine program runs (Windows keeps a running
+    program's folder locked), so callers try it just before starting one. False = nothing swapped (old one stays)."""
+    new, cur = _new_llama_dir(), llama_dir()
+    if not (new / host.exe("llama-server")).exists() or engine_tag(new) != LLAMA_BUILD:
+        return False
+    old = cur.with_name(cur.name + ".old")
+    try:
+        remove_tree(old)
+        if cur.exists():
+            os.replace(cur, old)
+        try:
+            os.replace(new, cur)
+        except OSError:
+            if old.exists() and not cur.exists():
+                os.replace(old, cur)  # put the old one back: a working engine beats a half-swapped one
+            return False
+    except OSError:
+        return False
+    remove_tree(old)
+    return True
+
+
+async def update_chat_engine() -> bool:
+    """v0.46.0: bring an existing desktop install's chat engine up to LLAMA_BUILD (needed for Qwen4). Downloads next to
+    the old engine and swaps it in when nothing is running. Never raises: on any problem the old engine keeps working
+    and the next start tries again."""
+    global _engine_update_tried
+    if not engine_outdated() or _engine_update_tried:
+        return False
+    _engine_update_tried = True  # once per start: no internet shouldn't slow every Send
+    job = _job("chat")
+    if job["state"] == "working":
+        return False
+    if not (_new_llama_dir() / host.exe("llama-server")).exists() or engine_tag(_new_llama_dir()) != LLAMA_BUILD:
+        await install_engine("chat", dest=_new_llama_dir())
+        if job["state"] != "done":
+            return False
+    return swap_in_new_engine()
 
 
 def installed(name: str) -> bool:
@@ -320,7 +384,7 @@ async def get_tool(name: str, job: dict[str, Any]) -> str | None:
         return None
 
 
-async def install_engine(name: str) -> None:
+async def install_engine(name: str, dest: Path | None = None) -> None:
     job = _job(name)
     job.update(state="working", step="Finding the download…", done_mb=0, total_mb=0, error="")
     try:
@@ -332,10 +396,15 @@ async def install_engine(name: str) -> None:
             await download(item, cache / item["name"], job)
         job["step"] = "Unpacking…"
         if name == "chat":
-            dest = llama_dir()
+            dest = dest or llama_dir()
+            if dest != llama_dir():
+                await asyncio.to_thread(remove_tree, dest)  # a half-unpacked earlier try
             for item in items:
                 await asyncio.to_thread(unpack, cache / item["name"], dest)
             await asyncio.to_thread(_flatten, dest, host.exe("llama-server"))
+            if not (dest / host.exe("llama-server")).exists():
+                raise RuntimeError("The chat engine was unpacked but its program wasn't found.")
+            (dest / ENGINE_MARK).write_text(LLAMA_BUILD)
         else:
             tmp = config.ENGINES_DIR / ".unpack-pictures"
             await asyncio.to_thread(remove_tree, tmp)

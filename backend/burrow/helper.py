@@ -29,7 +29,7 @@ PORT = int(os.environ.get("BURROW_HELPER_PORT", str(config.LLAMA_PORT + 1)))
 CTX = 4096
 MAX_HELPER_MB = 4096  # bigger models are too slow on a processor for quick jobs
 IDLE_STOP_S = 20 * 60  # give the RAM back after 20 quiet minutes
-RECOMMENDED = {"repo": "unsloth/Qwen3-1.7B-GGUF", "name": "Qwen3 1.7B", "size_gb": 1.1}
+RECOMMENDED = {"repo": "unsloth/Qwen3.5-2B-GGUF", "name": "Qwen3.5 2B", "size_gb": 1.3}  # v0.46.0 (was Qwen3 1.7B)
 
 
 class HelperError(RuntimeError):

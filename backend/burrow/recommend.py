@@ -204,10 +204,16 @@ def _fit(model: dict[str, Any], ctx: int, budget_mb: int) -> str:
         return "soon"
     if model["role"] == "chat":
         kv = model.get("kv_kb_per_token")
-        size, kvb = int(model.get("size_gb", 0) * 1024 ** 3), int(kv * 1024) if kv else None
+        # v0.46.0: gpu_gb = what goes on the graphics card when part of the download stays on the disk (Qwen4)
+        size, kvb = int(model.get("gpu_gb", model.get("size_gb", 0)) * 1024 ** 3), int(kv * 1024) if kv else None
         need = fit.estimate_mb(size, ctx, kvb)
         if fit.classify(need, budget_mb) == "too_big" and fit.auto_fit(size, ctx, kvb, budget_mb):
             return "tight"  # Burrow fits it on load (8-bit KV cache / smaller context), so never call it too big
+        if fit.classify(need, budget_mb) == "too_big" and model.get("experts"):
+            from . import llm, warm  # a mixture-of-experts model can keep some experts in normal RAM
+            info = {"experts": model["experts"], "layers": model.get("layers", 40)}
+            if llm.moe_spill(info, size, ctx, kvb, budget_mb, warm.ram().get("available_mb", 0)):
+                return "tight"
     else:
         need = int(model.get("vram_gb", model.get("size_gb", 0) + 1.5) * 1024)
     return fit.classify(need, budget_mb)
@@ -303,11 +309,13 @@ def newer_available() -> list[dict[str, Any]]:
 
 async def _start_chat(key: str, m: dict[str, Any], ctx: int) -> dict[str, Any]:
     info = await hf.repo_files(m["repo"], ctx)
+    vision = info.get("vision") if m.get("vision") else None  # v0.46.0: its picture reader comes along
     for q in m["quants"]:
         grp = next((g for g in info["files"] if g["quant"].upper() == q.upper()), None)
         if grp:
+            more = {"extras": [vision["path"]]} if vision else {}
             job = downloads.manager.start(m["repo"], grp["key"], grp["files"], grp["size_bytes"], grp["oids"],
-                                          grp["quant"])
+                                          grp["quant"], **more)
             return {"state": "started", "job_id": job["id"], "detail": f"{grp['quant']}"}
     raise RecError(f"none of the sizes {', '.join(m['quants'])} are in {m['repo']} any more")
 
@@ -363,7 +371,7 @@ def _helpers_for(m: dict[str, Any]) -> list[str]:
 
 # The small helper that comes with every recommended chat setup (Model teamwork): runs on the processor, never the
 # graphics card, and does chat titles, web search wording and research planning.
-HELPER = {"repo": "unsloth/Qwen3-1.7B-GGUF", "quants": ["Q4_K_M", "Q4_K_S", "Q5_K_M"], "name": "Qwen3 1.7B"}
+HELPER = {"repo": "unsloth/Qwen3.5-2B-GGUF", "quants": ["Q4_K_M", "Q4_K_S", "Q5_K_M"], "name": "Qwen3.5 2B"}
 
 
 async def start_helper() -> dict[str, Any] | None:

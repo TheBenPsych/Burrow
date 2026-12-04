@@ -388,7 +388,7 @@ On a 32 GB PC this lets Docker use 23 GB and leaves 9 GB for Windows. To undo it
 
 | Part | What it is | Why |
 | --- | --- | --- |
-| Chat engine | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server`, build b12843 (CUDA 12) | The engine Ollama and LM Studio are built on. Burrow starts and stops it directly, so unloading really frees the GPU. |
+| Chat engine | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server`, build b12973 (CUDA 12) | The engine Ollama and LM Studio are built on. Burrow starts and stops it directly, so unloading really frees the GPU. |
 | Image engine | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) 0.46, hidden, with PyTorch (CUDA 12.8) | The best open engine for SDXL, Flux and video. Burrow builds the workflows for you, so you never see a node. Burrow only starts it when you make a picture. |
 | Image recipes | `backend/burrow/recipes.json` | Settings, helper files and styles per model type, as data, so new model types can be added easily. |
 | App | Python (FastAPI) + a React web page | Small, fast, easy to keep updated. |
