@@ -285,6 +285,11 @@ class ImageJobs:
     # ---------- queue ----------
 
     def start(self, p: dict[str, Any]) -> dict[str, Any]:
+        try:  # v0.49.0: a story draft written ahead gives the graphics card back at once
+            from . import ahead
+            ahead.cancel_all()
+        except Exception:  # noqa: BLE001
+            pass
         try:  # v0.47.0: your picture taste (only once you said yes to it in the Inbox)
             from . import storypilot
             p = storypilot.apply_taste(p)

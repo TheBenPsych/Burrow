@@ -11,6 +11,7 @@ export type Goal = { id: string; conversation_id: string; goal: string; plan: Go
 export type MyTool = { name: string; description: string; code: string };
 export type Assistant = { ask_level: "always" | "big" | "never"; on: boolean; tools: MyTool[];
   actions: { name: string; say: string; changes: boolean; big: boolean }[] };
+export type Feel = { next_steps: boolean; auto_file: boolean; artifact_edits: boolean; draft_ahead: boolean; popups: boolean; language: string };
 export type StoryPilot = { settings: { key: string; on: boolean; label: string }[]; taste: { add: string[]; avoid: string[] } };
 export type ProjectGoal = { project_id?: string; goal?: string; progress?: string; next_step?: string };
 
@@ -30,6 +31,11 @@ export const work = {
   projectGoal: (pid: string) => req<ProjectGoal>("GET", `/api/projects/${encodeURIComponent(pid)}/goal`),
   setProjectGoal: (pid: string, goal: string) => req<ProjectGoal>("PUT", `/api/projects/${encodeURIComponent(pid)}/goal`, { goal }),
   doNext: (pid: string) => req<Goal>("POST", `/api/projects/${encodeURIComponent(pid)}/goal/do`),
+  nextSteps: (cid: string) => req<{ steps: string[] }>("GET", `/api/conversations/${encodeURIComponent(cid)}/next-steps`),
+  feel: () => req<Feel>("GET", "/api/feel"),
+  setFeel: (b: Partial<Feel>) => req<Feel>("PUT", "/api/feel", b),
+  notes: (after: number) => req<{ on: boolean; notes: { id: string; at: number; title: string; body: string; link: string }[]; now: number }>("GET", `/api/notify?after=${after}`),
+  translate: (texts: string[]) => req<{ lang: string; done: Record<string, string>; waiting: number }>("POST", "/api/translate", { texts }),
   keepWriting: (cid: string, on: boolean, scenes = 3) => req<{ on: boolean; goal?: Goal }>("PUT", `/api/conversations/${encodeURIComponent(cid)}/keep-writing`, { on, scenes }),
   storyPilot: () => req<StoryPilot>("GET", "/api/storypilot"),
   setStoryPilot: (b: Record<string, boolean>) => req<StoryPilot>("PUT", "/api/storypilot", b),

@@ -115,6 +115,12 @@ backend/burrow/      FastAPI app (Python 3.12)
                      (a when-away goal in the chat), best_first (images._draw, tagger flaw tags), picture taste
                      (note_picture from favourite/delete, apply_taste in images.start), writing taste (writing save),
                      test_lora (3 strengths, images.manager.listeners). Switches: sp_<key> settings
+  feel.py            v0.49.0 feels like Claude: <artifact-edit> applied in main's save() (apply_edits), next-step
+                     buttons (/api/conversations/{id}/next-steps, helper only), chats file themselves (file_chat after
+                     the first reply, helper only, undo "chat_filed"), language (late note + /api/translate cache)
+  ahead.py           v0.49.0 story "keep writing" drafted while you read (start after a story reply, take/replay in
+                     main's stream loop); cancel_all on any chat, picture start; stop_all before freeing memory
+  notify.py          v0.49.0 pop-up notes (/api/notify polled by App.tsx, shown with the browser's Notification)
   context.py         what goes into the model's context (chat prompt + project + summary + recent messages),
                      usage numbers for the memory ring, and auto-compaction (folds old messages into a summary)
   markdown_lite.py   tiny Markdown → HTML for the "book page" story export

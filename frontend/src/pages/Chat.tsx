@@ -844,6 +844,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 )}
               </div>
             ); })}
+            {!streaming && !live && msgs[msgs.length - 1]?.role === "assistant" &&
+              <NextSteps cid={conv.id} after={msgs[msgs.length - 1].id} onPick={sendText} />}
             {live && liveSteps.length > 0 && (
               <div className="steps" role="status" aria-live="polite">
                 {liveSteps.map((st) => (
@@ -1369,6 +1371,24 @@ function MessageAttachments({ m }: { m: Message }) {
           <span className="hint">{a.pages ? `${a.pages} pages` : fmtBytes(a.bytes)}</span></a>
       ))}
       {big && <div className="att-big" onClick={() => setBig(null)}><img src={big} alt="" /></div>}
+    </div>
+  );
+}
+
+
+/** v0.49.0 next-step buttons: two or three short next messages, suggested by the small helper model. */
+function NextSteps({ cid, after, onPick }: { cid: string; after: string; onPick: (t: string) => void }) {
+  const [steps, setSteps] = useState<string[]>([]);
+  useEffect(() => {
+    let gone = false;
+    setSteps([]);
+    work.nextSteps(cid).then((r) => { if (!gone) setSteps(r.steps); }).catch(() => {});
+    return () => { gone = true; };
+  }, [cid, after]);
+  if (!steps.length) return null;
+  return (
+    <div className="picks next-steps" role="group" aria-label="Suggested next steps">
+      {steps.map((t) => <button key={t} className="pick" onClick={() => onPick(t)}>{t}</button>)}
     </div>
   );
 }
