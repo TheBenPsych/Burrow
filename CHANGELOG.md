@@ -3,6 +3,39 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.46.0] – 2026-12-04 · The AI does the work
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **The AI uses Burrow's own buttons**: ask in plain words ("make a character for my story", "remember I'm
+  vegetarian", "start a project for my novel", "put this on the Write page", "make a song about rain") and the AI does
+  it. Every change it makes shows in "What Burrow did by itself" with Undo. Not in story chats.
+- **How much should it ask you?**: always, only for big steps (the default), or never. Steps that need an OK wait in
+  the new Inbox.
+- **Inbox**: one place for questions and OKs from work the AI does on its own, with a count in the sidebar.
+- **Big goals**: give the AI one goal ("a 10-chapter story with pictures", "five characters for my world"). It plans
+  the steps, works through them in its own chat, ticks them off, and draws all the pictures at the end in one go.
+  Stuck on a question, it asks in the Inbox and carries on with the rest.
+- **While-I'm-away goals**: a goal can wait until Burrow is open and untouched for 10 minutes, and pauses when you're
+  back. Nothing runs while Burrow is closed.
+- **Memory fills itself**: every few messages in ordinary chats, lasting facts about you are saved to your memory
+  (never from stories or incognito chats). Switch it off in Settings.
+- **Skills it writes itself**: correct the AI the same way twice and it offers to save that as a skill.
+- **Tools it writes itself**: "make me a dice roller" gives you a small reusable tool (Settings, The AI does the work).
+- **Projects that remember their goal**: a project can have a goal; Burrow keeps its progress and next step up to date,
+  and a "Do it" button hands the next step to a big goal.
+- **Quick answers while pictures are drawn**: a short question while pictures are being made is answered by the small
+  helper model on the processor, so the pictures aren't stopped.
+
+### Changes
+- The Settings memory section has a new "The AI does the work" card.
+
+### Performance fixes
+- None in this version.
+
+### Bug fixes
+- None in this version.
 ## [0.45.0] – 2026-12-04 · Browser use, game art, ask your folder, listen to anything, share packs and more
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.

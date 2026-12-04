@@ -1,0 +1,112 @@
+import { useEffect, useState } from "react";
+import { auto } from "../auto";
+import { Assistant, ProjectGoal, work } from "../work";
+import { toast } from "./Toast";
+
+// v0.46.0 The AI does the work: settings for Burrow's own tools, and a project's goal.
+
+const LEVELS: { key: Assistant["ask_level"]; label: string; hint: string }[] = [
+  { key: "always", label: "Ask me before every change", hint: "Anything that makes or saves something waits in your Inbox for an OK." },
+  { key: "big", label: "Only ask about big steps (recommended)", hint: "Characters, memory notes and drafts happen straight away (each with Undo). New tools wait for an OK." },
+  { key: "never", label: "Never ask", hint: "Everything happens straight away. Every change still shows in \"What Burrow did by itself\" with Undo." },
+];
+
+export function AssistantCard() {
+  const [a, setA] = useState<Assistant | null>(null);
+  const [s, setS] = useState<{ auto_memory: boolean; cpu_quick_answers: boolean } | null>(null);
+  const [input, setInput] = useState<Record<string, string>>({});
+  const [out, setOut] = useState<Record<string, string>>({});
+  useEffect(() => {
+    work.assistant().then(setA).catch(() => {});
+    auto.setting({}).then((x) => setS({ auto_memory: x.auto_memory !== false, cpu_quick_answers: x.cpu_quick_answers !== false })).catch(() => {});
+  }, []);
+  if (!a) return null;
+  const set = async (b: { ask_level?: string; on?: boolean }) => { setA(await work.setAssistant(b)); toast("Saved"); };
+  const flip = async (k: "auto_memory" | "cpu_quick_answers", v: boolean) => {
+    const x = await auto.setting({ [k]: v });
+    setS({ auto_memory: x.auto_memory !== false, cpu_quick_answers: x.cpu_quick_answers !== false });
+    toast("Saved");
+  };
+  const run = async (name: string) => {
+    try { const r = await work.runTool(name, input[name] || ""); setOut({ ...out, [name]: r.output }); }
+    catch (e) { setOut({ ...out, [name]: (e as Error).message }); }
+  };
+  return (
+    <div className="card">
+      <h2>The AI does the work</h2>
+      <label className="toggle"><input type="checkbox" checked={a.on} onChange={(e) => set({ on: e.target.checked })} />
+        Let the AI use Burrow's own tools in chats</label>
+      <p className="hint">Ask in plain words, like "make a character for my story", "remember I'm vegetarian", "start a project for my
+        novel" or "make me a dice roller", and the AI does it. Not in story chats.</p>
+      <h3 style={{ marginTop: 12 }}>How much should it ask you?</h3>
+      {LEVELS.map((l) => <label key={l.key} className="radio-row" style={{ display: "block", marginBottom: 6 }}>
+        <input type="radio" name="ask_level" checked={a.ask_level === l.key} disabled={!a.on} onChange={() => set({ ask_level: l.key })} />
+        {" "}<b>{l.label}</b><br /><span className="hint">{l.hint}</span></label>)}
+      {s && <>
+        <label className="toggle" style={{ marginTop: 12 }}><input type="checkbox" checked={s.auto_memory}
+          onChange={(e) => flip("auto_memory", e.target.checked)} />Memory fills itself</label>
+        <p className="hint">Every few messages in ordinary chats, the AI saves lasting facts about you (never from stories or incognito
+          chats). Each one shows in "What Burrow did by itself" with Undo.</p>
+        <label className="toggle" style={{ marginTop: 8 }}><input type="checkbox" checked={s.cpu_quick_answers}
+          onChange={(e) => flip("cpu_quick_answers", e.target.checked)} />Quick answers while pictures are drawn</label>
+        <p className="hint">When pictures are being made and you ask a short question, the small helper model answers on the processor
+          instead of stopping the pictures. Needs a helper model (Settings, Models working together).</p>
+      </>}
+      <h3 style={{ marginTop: 16 }}>Tools the AI made for you</h3>
+      {!a.tools.length ? <p className="hint" style={{ marginTop: 0 }}>None yet. Ask in a chat: "make me a tool that rolls dice".</p>
+        : a.tools.map((t) => <div key={t.name} style={{ marginBottom: 10 }}>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span><b>{t.name}</b>{t.description && ` · ${t.description}`}</span>
+            <button className="btn small ghost" onClick={async () => { setA(await work.deleteTool(t.name)); toast("Removed"); }}>Remove</button>
+          </div>
+          <div className="row" style={{ marginTop: 4 }}>
+            <input type="text" value={input[t.name] || ""} placeholder="Input (optional)"
+              onChange={(e) => setInput({ ...input, [t.name]: e.target.value })} />
+            <button className="btn small" onClick={() => run(t.name)}>Run</button>
+          </div>
+          {out[t.name] && <pre className="tool-out">{out[t.name]}</pre>}
+        </div>)}
+    </div>
+  );
+}
+
+/** A project's goal: Burrow keeps its progress and next step up to date, and "Do it" hands the step to big-goal mode. */
+export function ProjectGoalCard({ pid, go }: { pid: string; go: (page: string, id?: string) => void }) {
+  const [g, setG] = useState<ProjectGoal | null>(null);
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { work.projectGoal(pid).then((x) => { setG(x); setText(x.goal || ""); }).catch(() => setG({})); }, [pid]);
+  if (!g) return null;
+  const save = async () => {
+    setErr("");
+    try { const x = await work.setProjectGoal(pid, text.trim()); setG(x); setEditing(false); toast("Saved"); }
+    catch (e) { setErr((e as Error).message); }
+  };
+  const doIt = async () => {
+    setErr("");
+    try { const x = await work.doNext(pid); toast("Working on it"); go("chat", x.conversation_id); }
+    catch (e) { setErr((e as Error).message); }
+  };
+  return (
+    <div className="card">
+      <h2>Project goal</h2>
+      {editing || !g.goal ? <>
+        <p className="hint">What is this project for? Burrow keeps track of how far it has come and what to do next.</p>
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="For example: finish a 10-chapter fantasy novel" />
+        <div className="row" style={{ marginTop: 6 }}>
+          <button className="btn small primary" onClick={save}>Save</button>
+          {editing && <button className="btn small ghost" onClick={() => { setEditing(false); setText(g.goal || ""); }}>Cancel</button>}
+        </div>
+      </> : <>
+        <p><b>{g.goal}</b> <button className="btn small ghost" onClick={() => setEditing(true)}>Change</button></p>
+        <p className="hint">{g.progress || "Progress shows here after a few chats in the project."}</p>
+        {g.next_step && <div className="row" style={{ justifyContent: "space-between" }}>
+          <span>Next: {g.next_step}</span>
+          <button className="btn small primary" onClick={doIt}>Do it</button>
+        </div>}
+      </>}
+      {err && <div className="notice bad">{err}</div>}
+    </div>
+  );
+}

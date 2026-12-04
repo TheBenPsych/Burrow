@@ -6,7 +6,7 @@ import { deleteChatsWithUndo } from "./Toast";
 import { Glyph } from "./glyphs";
 import {
   IconBook, IconBox, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
-  IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
+  IconCheck, IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
   IconUsers, IconVideo, IconWand, IconShapes, IconMusic, IconPixels, IconGlobe, Logo,
 } from "./icons";
 
@@ -24,7 +24,7 @@ export type SidebarProps = {
   sys: SystemInfo | null; refreshSys: () => void;
   update: UpdateInfo | null; onUpdate: () => void; onShutdown: () => void;
   pinSet: boolean; onLock: () => void; onSearch: () => void;
-  modelUpdates: number; newerSetups: number;
+  modelUpdates: number; newerSetups: number; inboxOpen?: number;
 };
 
 export function Sidebar(p: SidebarProps) {
@@ -46,6 +46,7 @@ export function Sidebar(p: SidebarProps) {
     { key: "chats", label: "Chats", icon: <IconChat /> },
     { key: "projects", label: "Projects", icon: <IconFolder /> },
     { key: "artifacts", label: "Artifacts", icon: <IconShapes /> },
+    { key: "inbox", label: "Inbox", icon: <IconCheck />, badge: p.inboxOpen },
     { key: "characters", label: "Characters", icon: <IconUsers /> },
     { key: "write", label: "Write", icon: <IconBook /> },
     { key: "image", label: "Images", icon: <IconImage /> },
@@ -68,7 +69,7 @@ export function Sidebar(p: SidebarProps) {
   const link = (n: Nav) => (
     <button key={n.key} className={isOn(n.key) ? "on" : ""} onClick={() => go(n.key)} title={n.label} aria-current={isOn(n.key) ? "page" : undefined}>
       {n.icon}<span className="lbl">{n.label}</span>
-      {!!n.badge && <span className="dot-count" title={n.key === "models" ? "Model updates available" : "Better models are recommended"}>{n.badge}</span>}
+      {!!n.badge && <span className="dot-count" title={n.key === "models" ? "Model updates available" : n.key === "inbox" ? "Waiting for your answer" : "Better models are recommended"}>{n.badge}</span>}
     </button>
   );
   const starred = convs.filter((c) => c.pinned);
