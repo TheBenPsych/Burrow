@@ -8,6 +8,17 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 9 (2026-12-04)
+
+Tidying, saving time and smarter threads. Picked on the Burrow idea picker cards.
+- **Yes:** 1 tidy now, 3 finished threads shrink to one line, 4 drafts fold away, 7 storage per project, 8 clear file
+  names, 11 project decision list, 12 try two ways, 13 threads ask each other, 14 ask the project, 18 project from a
+  folder, 19 continue in another AI, 20 undo a whole thread
+- **No:** 2 memory checks itself, 5 stuck and forgotten threads, 6 shorter project instructions, 9 reuse before
+  redoing, 10 cheap drafts first, 15 quick reply from the list, 16 thread map, 17 project report and export
+
+---
+
 ## Idea batches, batch 8 (2026-12-04)
 
 Project coordinator and threads (batch 2 idea 21 designed in full). Picked on the Burrow idea picker cards.
