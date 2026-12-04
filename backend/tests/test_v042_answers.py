@@ -14,6 +14,12 @@ def client(_env):
     write_gguf(config.LLM_DIR / "ap__Test-GGUF" / "ap-Q4_K_M.gguf")
     with TestClient(main.app) as c:
         yield c
+        import time
+
+        from burrow import config, llm  # let background jobs (chat titles) finish before the next test file
+        deadline = time.time() + 60
+        while (llm.manager.active > 0 or any(not t.done() for t in config._background)) and time.time() < deadline:
+            time.sleep(0.2)
 
 
 def _load(client):
@@ -110,3 +116,4 @@ def test_deep_research_reads_pages_together_and_looks_twice(monkeypatch):
     assert any(o[1] == "gaps1" for o in steps)
     block = out[-1][2]
     assert out[-1][0] == "found" and "# title" in block and "5 searches" in block
+

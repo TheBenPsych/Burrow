@@ -90,7 +90,7 @@ def test_transcribe(client, engines):
 
 def test_free_memory_unloads_voice(client, engines):
     r = client.post("/api/memory/free")
-    assert r.status_code == 200 and "voice" in r.json()["freed"]
+    assert r.status_code == 200 and "voice" in r.json()["freed"], r.text
 
 
 def test_speakable_strips_markdown():
