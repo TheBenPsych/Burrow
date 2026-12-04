@@ -137,9 +137,11 @@ def _existing(mid: str) -> set[int]:
 # ---------------- settings ----------------
 
 def image_models() -> list[dict[str, Any]]:
+    from . import engine_jobs
     from .editor import is_edit_model  # the picture editor's model only works through its own workflow
     return [m for m in db.list_models() if m["kind"] in ("checkpoint", "diffusion_model")
-            and ((m.get("meta") or {}).get("family") in families.FAMILIES) and not is_edit_model(m)]
+            and ((m.get("meta") or {}).get("family") in families.FAMILIES) and not is_edit_model(m)
+            and not engine_jobs.is_kit_file(m)]
 
 
 def _last_image() -> dict[str, Any] | None:

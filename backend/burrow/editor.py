@@ -280,7 +280,8 @@ class EditJobs:
         if hold.busy():
             raise EditError(hold.message("pictures"), "busy")
         waited = 0.0
-        while images.manager.busy() and waited < 900 and job["id"] not in self._cancel:
+        from . import engine_jobs
+        while (images.manager.busy() or engine_jobs.manager.in_engine()) and waited < 900 and job["id"] not in self._cancel:
             # v0.36.1: one picture job at a time in the engine, so each one's VRAM check is right
             job["status"] = "Waiting for the pictures being made to finish…"
             await asyncio.sleep(0.5)

@@ -762,6 +762,12 @@ class VideoJobs:
         quality = p.get("quality") if p.get("quality") in QUALITY else "fast"
         if hold.busy():
             raise VideoError(hold.message("video"), "busy")
+        from . import engine_jobs
+        waited = 0.0
+        while engine_jobs.manager.in_engine() and waited < 1800 and not self._cancelled(job):
+            job["status"] = "Waiting for the music or talking clip being made to finish…"
+            await asyncio.sleep(0.5)
+            waited += 0.5
         image_id = p.get("image_id") or ""
         if p.get("picture") and not image_id:
             image_id = await self._first_picture(job)

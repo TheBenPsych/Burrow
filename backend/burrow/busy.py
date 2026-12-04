@@ -17,9 +17,9 @@ def gpu_jobs() -> bool:
     """Is a job using the picture engine (pictures, a changed picture, a video clip, an audiobook read with feeling)?
     Anything that would stop the picture engine or bring the chat model back waits for these (v0.36.1): before, a
     chat message sent during a clip or an edit closed the engine and lost the job."""
-    from . import comfy, editor, video, voice_plus  # late imports: they import this module's neighbours
+    from . import comfy, editor, engine_jobs, video, voice_plus  # late imports: they import this module's neighbours
     return (images.manager.busy() or editor.manager.busy() or video.manager.busy() or comfy.manager.busy
-            or voice_plus.book_on_gpu())
+            or voice_plus.book_on_gpu() or engine_jobs.manager.busy())
 
 
 def reasons(*, with_downloads: bool = True) -> list[str]:
@@ -35,6 +35,11 @@ def reasons(*, with_downloads: bool = True) -> list[str]:
     from . import voice_plus
     if any(b["state"] == "working" for b in voice_plus.books.values()):
         out.append("An audiobook is being recorded.")
+    from . import engine_jobs
+    for j in engine_jobs.manager.jobs.values():
+        if j["state"] in ("queued", "preparing", "running"):
+            out.append(f"{j['label']} is being made.")
+            break
     from . import video  # late import: video imports this module's neighbours
     if video.manager.busy() and not hold.busy():
         out.append("A video clip is being made.")

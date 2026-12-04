@@ -5,6 +5,8 @@ import {
   imageUrl, inputUrl, thumbUrl,
 } from "../api";
 import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconVideo, IconX } from "../components/icons";
+import { TalkDialog } from "../components/Talk";
+import { FigureDialog } from "../components/Figure";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphSvg } from "../components/glyphs";
 import { PaintMask } from "../components/PaintMask";
@@ -807,6 +809,8 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
 }) {
   const q = img.params || {};
   const [sure, setSure] = useState(false);
+  const [talk, setTalk] = useState(false);
+  const [figure, setFigure] = useState(false);
   const [paint, setPaint] = useState(false);
   const [words, setWords] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -862,6 +866,8 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
           <button className="btn small" onClick={onReuse} title="Put this picture's settings back in the form">Use these settings</button>
           <button className="btn small" onClick={onStart} title="Make new versions of this picture">Use as starting picture</button>
           <a className="btn small" href={`#/video/${img.id}`} title="Turn this picture into a short moving clip"><IconVideo /> Animate</a>
+          <button className="btn small" onClick={() => setTalk(true)} title="They say a line in their own voice, lips in time">Talk</button>
+          <button className="btn small" onClick={() => setFigure(true)} title="Make a Minecraft skin or a 3D figure from this picture">Skin / 3D</button>
           <span className="grow" />
           {lockedFor ? <span className="lock-badge" title={`To delete this picture, open Characters, open ${lockedFor} and press Unlock first.`}><IconLock className="ico" /> {lockedFor}'s locked look</span>
             : sure ? <button className="btn small danger" onClick={onDelete}>Really delete</button>
@@ -886,6 +892,8 @@ function Lightbox({ img, lockedFor, onClose, onChange, onDelete, onReuse, onStar
             .filter(Boolean).join(" · ")}
         </div>
       </div>
+      {talk && <TalkDialog imageId={img.id} onClose={() => setTalk(false)} />}
+      {figure && <FigureDialog imageId={img.id} onClose={() => setFigure(false)} />}
     </Modal>
   );
 }
