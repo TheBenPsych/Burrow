@@ -76,6 +76,47 @@ def _preview(images: list[dict[str, Any]]) -> dict[str, Any] | None:
     return None
 
 
+# Civitai's sampler names (as A1111/Forge write them) → ComfyUI sampler + scheduler.
+_SAMPLERS = {"euler a": ("euler_ancestral", "normal"), "euler": ("euler", "normal"), "lcm": ("lcm", "normal"),
+             "dpm++ 2m": ("dpmpp_2m", "normal"), "dpm++ 2m karras": ("dpmpp_2m", "karras"),
+             "dpm++ 2m sde": ("dpmpp_2m_sde", "normal"), "dpm++ 2m sde karras": ("dpmpp_2m_sde", "karras"),
+             "dpm++ sde": ("dpmpp_sde", "normal"), "dpm++ sde karras": ("dpmpp_sde", "karras"),
+             "dpm++ 3m sde": ("dpmpp_3m_sde", "normal"), "dpm++ 3m sde karras": ("dpmpp_3m_sde", "karras"),
+             "dpm++ 3m sde exponential": ("dpmpp_3m_sde", "exponential"), "heun": ("heun", "normal"),
+             "ddim": ("ddim", "ddim_uniform"), "unipc": ("uni_pc", "normal")}
+
+
+def maker_settings(images: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The settings the model's maker used for the example pictures (v0.37.2): the middle steps and guidance, and the
+    sampler most of them used. Needs at least two examples that say, so one odd picture can't decide."""
+    steps, cfgs, samplers = [], [], []
+    for im in images or []:
+        m = im.get("meta") if isinstance(im, dict) else None
+        if not isinstance(m, dict):
+            continue
+        try:
+            if m.get("steps") is not None:
+                steps.append(int(float(m["steps"])))
+            if m.get("cfgScale") is not None:
+                cfgs.append(float(m["cfgScale"]))
+        except (TypeError, ValueError):
+            continue
+        name = str(m.get("sampler") or "").strip().lower()
+        sched = str(m.get("Schedule type") or m.get("scheduler") or "").strip().lower()
+        if sched in ("karras", "exponential") and not name.endswith(sched):
+            name = f"{name} {sched}"
+        if name in _SAMPLERS:
+            samplers.append(_SAMPLERS[name])
+    if len(steps) < 2 or len(cfgs) < 2:
+        return None
+    out: dict[str, Any] = {"steps": sorted(steps)[len(steps) // 2], "cfg": sorted(cfgs)[len(cfgs) // 2]}
+    if len(samplers) >= 2:
+        top = max(set(samplers), key=samplers.count)
+        if samplers.count(top) * 2 > len(samplers):  # most of them agree
+            out["sampler"], out["scheduler"] = top
+    return out
+
+
 def _version(v: dict[str, Any], model_type: str) -> dict[str, Any]:
     files = []
     for f in v.get("files") or []:
@@ -98,6 +139,7 @@ def _version(v: dict[str, Any], model_type: str) -> dict[str, Any]:
         "trained_words": [w for w in (v.get("trainedWords") or []) if isinstance(w, str)][:20],
         "published": v.get("publishedAt") or v.get("createdAt"), "files": files,
         "preview": _preview(v.get("images") or []), "type": model_type,
+        "maker_settings": maker_settings(v.get("images") or []),
     }
 
 

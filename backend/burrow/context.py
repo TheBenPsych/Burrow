@@ -20,6 +20,9 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 from . import artifacts, db, pictures
 
 COMPACT_AT = 0.80
+# v0.37.2: with a helper model, older messages are folded in the background (on the processor) from this point,
+# so the chat engine reads less each message and the 80% fold before a reply rarely has to happen.
+EARLY_AT = 0.55
 KEEP_AFTER = 0.45
 MIN_RECENT = 4
 
@@ -276,7 +279,7 @@ def usage(conv: dict[str, Any], project: dict[str, Any] | None, history: list[di
 # ---------- compaction ----------
 
 def plan_fold(conv: dict[str, Any], project: dict[str, Any] | None, history: list[dict[str, Any]],
-              ctx: int, max_tokens: int, force: bool = False) -> list[dict[str, Any]]:
+              ctx: int, max_tokens: int, force: bool = False, early: bool = False) -> list[dict[str, Any]]:
     """Which recent messages to fold into the summary now (oldest first). Empty list = nothing to do."""
     done, recent, _ = split_history(conv, history)
     summary = conv.get("summary", "") if done else ""
@@ -284,7 +287,7 @@ def plan_fold(conv: dict[str, Any], project: dict[str, Any] | None, history: lis
     room = max(ctx - reply_reserve(max_tokens, ctx) - fixed, 256)
     tokens = [approx_tokens(m["content"]) if m["role"] in ("user", "assistant") else 0 for m in recent]
     total = sum(tokens)
-    if len(_chat_turns(recent)) <= MIN_RECENT or (not force and total <= COMPACT_AT * room):
+    if len(_chat_turns(recent)) <= MIN_RECENT or (not force and total <= (EARLY_AT if early else COMPACT_AT) * room):
         return []
     target = KEEP_AFTER * room if not force else min(KEEP_AFTER * room, total * 0.5)
     cut = 0
@@ -324,9 +327,11 @@ StreamFn = Callable[[list[dict[str, str]], dict[str, Any]], AsyncIterator[dict[s
 
 
 async def summarize(old_summary: str, msgs: list[dict[str, Any]], ctx: int, stream: StreamFn,
-                    ai_name: str = "Assistant", on_progress: Callable[[int, int], Awaitable[None]] | None = None) -> str:
-    """Fold messages into the summary with the loaded chat model. Raises RuntimeError if it writes nothing."""
-    out_max = min(1200, max(300, ctx // 8))
+                    ai_name: str = "Assistant", on_progress: Callable[[int, int], Awaitable[None]] | None = None,
+                    out_max: int | None = None) -> str:
+    """Fold messages into the summary with the loaded chat model (or the helper, with its small `ctx` and the
+    summary length `out_max` the chat model would use). Raises RuntimeError if it writes nothing."""
+    out_max = out_max or min(1200, max(300, ctx // 8))
     words = int(out_max * 0.6)
     summary = (old_summary or "").strip()
     pieces = _chunks(msgs, max(ctx - out_max - approx_tokens(SUMMARY_SYSTEM) - approx_tokens(summary) - 600, 400))

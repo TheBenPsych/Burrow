@@ -72,6 +72,14 @@ skills, recall, files, calc) go in front of the newest user message (`main.with_
 llama-server's prompt cache reuses the chat. Prompt helpers (`image_tools.write_with_small_job_model`): chat model if
 loaded, else helper, else swap back. Chat.tsx `MessageRow` (memo + newest handlers in a ref). SQLite synchronous=NORMAL.
 
+v0.37.2: picture defaults per model, in this order: family → base-model variant → few-step words in the name
+(`families.FAST_WORDS`, SD 1.5/SDXL only) → the maker's settings (`civitai.maker_settings`: median steps/cfg and the
+majority sampler of the version's example pictures, saved in meta at download, checked by `families.maker_ok`).
+Chat sampling was already per model (`sampling.py`: GGUF file → makers' family settings → standard).
+Early fold: `main._early_compact` after each reply (helper only, `context.EARLY_AT` 0.55, summary at the helper's
+4K context, skipped if the chat changed meanwhile; the 80% inline fold skips while `_folding`). Stories:
+`modes.asked_for_web(text, story=True)` uses a stricter pattern; `modes.real_task` adds `REAL_TASK_NOTE` to the notes.
+
 ## Eight more features (from v0.37.0)
 Ben picked all eight on 2026-12-03 ("the more it's like a full Claude chat, the better"):
 

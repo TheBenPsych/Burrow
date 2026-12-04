@@ -979,6 +979,8 @@ async def _compact(conv: dict[str, Any], project: dict[str, Any] | None, history
                    ctx: int, max_tokens: int, force: bool,
                    on_progress: Any = None) -> int:
     """Fold old messages into the summary. Returns how many messages were folded (0 = nothing to do)."""
+    if conv["id"] in _folding and not force:
+        return 0  # the helper is already folding these in the background; the chat still fits meanwhile
     fold = ctxm.plan_fold(conv, project, history, ctx, max_tokens, force)
     if not fold:
         return 0
@@ -988,6 +990,45 @@ async def _compact(conv: dict[str, Any], project: dict[str, Any] | None, history
     db.set_summary(conv["id"], summary, fold[-1]["id"])
     conv["summary"], conv["summary_upto"] = summary, fold[-1]["id"]
     return len([m for m in fold if m["role"] in ("user", "assistant")])
+
+
+_folding: set[str] = set()  # chats whose older messages are being summarized in the background right now
+
+
+async def _early_compact(cid: str) -> None:
+    """v0.37.2: after a reply, when the chat has passed EARLY_AT of its memory and a helper model is picked, the helper
+    summarizes the older messages on the processor in the background. The newest messages stay word for word; the
+    character, the project's notes and the story keeper's sheet are separate and always kept. Without a helper,
+    nothing happens here (the chat model still folds at 80%, just before a reply, as before)."""
+    from . import helper as helper_mod
+    if cid in _folding or not db.get_setting("auto_compact", True):
+        return
+    conv = db.get_conversation(cid)
+    if not conv or (conv.get("settings") or {}).get("incognito"):
+        return
+    project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
+    history = db.list_messages(cid)
+    ctx, _ = _ctx_now()
+    max_tokens = int(_gen(conv).get("max_tokens") or 1024)
+    fold = ctxm.plan_fold(conv, project, history, ctx, max_tokens, early=True)
+    if not fold or not await helper_mod.helper.ensure():
+        return
+    _folding.add(cid)
+    try:
+        done, _recent, _ = ctxm.split_history(conv, history)
+        upto = conv.get("summary_upto", "")
+        old = conv.get("summary", "") if done else ""
+        out_max = min(900, max(300, ctx // 8), helper_mod.CTX // 4)
+        summary = await ctxm.summarize(old, fold, helper_mod.CTX, helper_mod.helper.stream, _ai_name(conv),
+                                       out_max=out_max)
+        now = db.get_conversation(cid)
+        if not now or now.get("summary_upto", "") != upto or not db.get_message(fold[-1]["id"]):
+            return  # the chat changed meanwhile (summary edited, messages deleted): try again after the next reply
+        db.set_summary(cid, summary, fold[-1]["id"])
+    except Exception:  # noqa: BLE001 - a background tidy-up never bothers the chat
+        return
+    finally:
+        _folding.discard(cid)
 
 
 @app.post("/api/conversations/{cid}/compact")
@@ -1520,6 +1561,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 web = "off"
             if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
+            if _is_story(conv) and ask_text and not cont_msg and modes.real_task(ask_text):
+                # v0.37.2: "check online … build this mod" in a Storyteller chat gets a real answer, not a scene
+                system = (system + "\n\n" if system else "") + modes.REAL_TASK_NOTE
             if web != "off":
                 found = ""
                 async for kind, sid, text_, state in websearch.research(ask_text, recent, helper.quick(llm.manager.chat_stream),
@@ -1689,6 +1733,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
             if keeper.enabled(conv):  # v0.34: the story keeper catches up quietly every few replies
                 config.background(keeper.after_reply(cid, llm.manager.chat_stream))
+            config.background(_early_compact(cid))  # v0.37.2: fold older messages early with the helper model
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
                 config.background(_better_title(cid, *auto_title))
@@ -2157,7 +2202,7 @@ async def start_image_download(d: ImageDownloadIn) -> dict[str, Any]:
         meta = {"source": "civitai", "civitai_model": item["id"], "civitai_version": v["id"],
                 "version_name": v["name"], "base_model": v["base_model"], "family": v["family"],
                 "trained_words": v["trained_words"], "preview": v["preview"] or item["preview"], "sha256": f["sha256"],
-                "replaces": d.replaces}
+                "replaces": d.replaces, "maker_settings": v.get("maker_settings")}
         name = item["name"] if len(item["versions"]) < 2 else f"{item['name']} · {v['name']}"
         return downloads.manager.start_image(
             model_id=_civitai_model_id(item["id"], v["id"], f["id"]), source="civitai",

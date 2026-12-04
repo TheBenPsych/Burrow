@@ -3,6 +3,34 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.37.2] – 2026-12-04 · Smarter settings per model, lighter long chats, web search in every chat
+
+This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
+
+### Additions
+- Long chats are summarized early, in the background, by your small helper model on the processor (when you have
+  one picked in Settings → Chat → Model teamwork). The newest messages stay word for word, and the character, the
+  project's notes and the story keeper's sheet are always kept. The chat engine then reads much less each message.
+
+### Changes
+- A real-world request in a story, character or project chat (code, a mod, "check online …") now gets a full, direct
+  answer instead of a story scene.
+- The graphics card temperature now says **Core**: it's the chip's own temperature (the driver doesn't share the
+  memory chips' temperature).
+- Picture models downloaded from Civitai now start with the settings their maker used for the example pictures
+  (steps, guidance and sampler), when most of the examples agree. You can still change them on the Images page.
+- Fast few-step models (Lightning, Hyper, DMD2, Turbo, LCM and "4 step" / "8 step" models) now start with few-step
+  settings. Before, they used the normal 28 steps and came out burnt or over-sharp.
+
+### Performance fixes
+- The early summaries above cost no graphics card time, and the bigger summary just before a reply is rarely needed.
+
+### Bug fixes
+- "Check online" in a project or character chat could get the answer "I can't check online". The AI is now told
+  where its web results are, and that it can search.
+- In stories, words like "they search the ruins" no longer start a web search. Only clear asks do ("check online",
+  "search the web", a link).
+
 ## [0.37.1] – 2026-12-04 · Faster long stories, prompts without swapping
 
 This update takes about 3 to 6 minutes for the Docker version. Everything you made is kept.
