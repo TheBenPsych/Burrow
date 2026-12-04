@@ -902,15 +902,26 @@ def _gen(conv: dict[str, Any], text: str | None = None) -> dict[str, Any]:
     global_gen = {**DEFAULT_GEN, **(db.get_setting("generation", {}) or {})}
     chat_gen = sampling.old_chat_custom(conv["settings"].get("generation") or {})
     gen = {**global_gen, **{k: v for k, v in chat_gen.items() if k in ("max_tokens",)}}
-    story = _is_story(conv)
+    # v0.39.1: code, a mod or a lookup asked in a story chat is answered like any assistant chat: no "warmed up"
+    # story temperature and no "stop repeating phrases" (it made names in code come out misspelled, because code
+    # has to repeat the same names), and careful settings for exact work.
+    technical = bool(text) and modes.real_task(text or "")
+    story = _is_story(conv) and not technical
     gen["think"] = _think(conv, text, story)
     model = db.get_model(llm.manager.model_id) if llm.manager.model_id else None
+    no_repeat = False if technical else _no_repeat(conv, story)
     picked = sampling.resolve(
         model_name=(model or {}).get("name", ""), info=llm.model_info(model) if model else {},
         think=gen["think"], story=story, mode=_sampling_mode(), global_gen=global_gen, chat_gen=chat_gen,
-        no_repeat=_no_repeat(conv, story))
+        no_repeat=no_repeat)
     gen.update(picked)
+    if technical and picked.get("source") != "chat" and float(gen.get("temperature") or 0.8) > TECH_TEMP:
+        gen["temperature"] = TECH_TEMP
+        gen["label"] = f"{gen.get('label', '')} (steadier for exact work)".strip()
     return gen
+
+
+TECH_TEMP = 0.6  # code and facts: the makers' own "precise" setting for most current models
 
 
 def _is_story(conv: dict[str, Any]) -> bool:
@@ -985,6 +996,8 @@ async def _compact(conv: dict[str, Any], project: dict[str, Any] | None, history
                    ctx: int, max_tokens: int, force: bool,
                    on_progress: Any = None) -> int:
     """Fold old messages into the summary. Returns how many messages were folded (0 = nothing to do)."""
+    if conv["id"] in _folding and not force:
+        return 0  # the helper is already folding these in the background; the chat still fits meanwhile
     fold = ctxm.plan_fold(conv, project, history, ctx, max_tokens, force)
     if not fold:
         return 0
@@ -994,6 +1007,45 @@ async def _compact(conv: dict[str, Any], project: dict[str, Any] | None, history
     db.set_summary(conv["id"], summary, fold[-1]["id"])
     conv["summary"], conv["summary_upto"] = summary, fold[-1]["id"]
     return len([m for m in fold if m["role"] in ("user", "assistant")])
+
+
+_folding: set[str] = set()  # chats whose older messages are being summarized in the background right now
+
+
+async def _early_compact(cid: str) -> None:
+    """v0.39.1: after a reply, when the chat has passed EARLY_AT of its memory and a helper model is picked, the helper
+    summarizes the older messages on the processor in the background. The newest messages stay word for word; the
+    character, the project's notes and the story keeper's sheet are separate and always kept. Without a helper,
+    nothing happens here (the chat model still folds at 80%, just before a reply, as before)."""
+    from . import helper as helper_mod
+    if cid in _folding or not db.get_setting("auto_compact", True):
+        return
+    conv = db.get_conversation(cid)
+    if not conv or (conv.get("settings") or {}).get("incognito"):
+        return
+    project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
+    history = db.list_messages(cid)
+    ctx, _ = _ctx_now()
+    max_tokens = int(_gen(conv).get("max_tokens") or 1024)
+    fold = ctxm.plan_fold(conv, project, history, ctx, max_tokens, early=True)
+    if not fold or not await helper_mod.helper.ensure():
+        return
+    _folding.add(cid)
+    try:
+        done, _recent, _ = ctxm.split_history(conv, history)
+        upto = conv.get("summary_upto", "")
+        old = conv.get("summary", "") if done else ""
+        out_max = min(900, max(300, ctx // 8), helper_mod.CTX // 4)
+        summary = await ctxm.summarize(old, fold, helper_mod.CTX, helper_mod.helper.stream, _ai_name(conv),
+                                       out_max=out_max)
+        now = db.get_conversation(cid)
+        if not now or now.get("summary_upto", "") != upto or not db.get_message(fold[-1]["id"]):
+            return  # the chat changed meanwhile (summary edited, messages deleted): try again after the next reply
+        db.set_summary(cid, summary, fold[-1]["id"])
+    except Exception:  # noqa: BLE001 - a background tidy-up never bothers the chat
+        return
+    finally:
+        _folding.discard(cid)
 
 
 @app.post("/api/conversations/{cid}/compact")
@@ -1526,6 +1578,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 web = "off"
             if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
+            if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
+                system = (system + "\n\n" if system else "") + music.chat_note()
+            if _is_story(conv) and ask_text and not cont_msg and modes.real_task(ask_text):
+                # v0.39.1: "check online … build this mod" in a Storyteller chat gets a real answer, not a scene
+                system = (system + "\n\n" if system else "") + modes.REAL_TASK_NOTE
             if web != "off":
                 found = ""
                 async for kind, sid, text_, state in websearch.research(ask_text, recent, helper.quick(llm.manager.chat_stream),
@@ -1692,9 +1749,15 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 pics = pictures.start_for_message(conv, msg or (db.get_message(cont_msg["id"]) if cont_msg else None))
                 if pics:
                     yield _sse({"type": "pictures", "items": pics})
+            try:  # v0.39.1: <sound> tags become real sound effects
+                if music.start_for_message(conv, msg or (db.get_message(cont_msg["id"]) if cont_msg else None)):
+                    yield _sse({"type": "sounds"})
+            except Exception:  # noqa: BLE001 - a sound that can't start never breaks the reply
+                pass
             yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
             if keeper.enabled(conv):  # v0.34: the story keeper catches up quietly every few replies
                 config.background(keeper.after_reply(cid, llm.manager.chat_stream))
+            config.background(_early_compact(cid))  # v0.39.1: fold older messages early with the helper model
             if auto_title and db.get_setting("nice_titles", os.environ.get("BURROW_NICE_TITLES", "1") != "0") \
                     and not (conv.get("settings") or {}).get("incognito"):
                 config.background(_better_title(cid, *auto_title))
@@ -2163,7 +2226,7 @@ async def start_image_download(d: ImageDownloadIn) -> dict[str, Any]:
         meta = {"source": "civitai", "civitai_model": item["id"], "civitai_version": v["id"],
                 "version_name": v["name"], "base_model": v["base_model"], "family": v["family"],
                 "trained_words": v["trained_words"], "preview": v["preview"] or item["preview"], "sha256": f["sha256"],
-                "replaces": d.replaces}
+                "replaces": d.replaces, "maker_settings": v.get("maker_settings")}
         name = item["name"] if len(item["versions"]) < 2 else f"{item['name']} · {v['name']}"
         return downloads.manager.start_image(
             model_id=_civitai_model_id(item["id"], v["id"], f["id"]), source="civitai",

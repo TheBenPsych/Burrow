@@ -474,7 +474,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     catch (e) { setError((e as Error).message); } finally { setLineBusy(false); }
   };
   const storyChat = !!(conv?.character_id || conv?.project_id || groupIds(conv).length);
-  const quickShown = you && you.quick_replies.length > 0 && (you.quick_on === "all" || (you.quick_on === "stories" && storyChat));
+  // v0.39.1: story buttons (Keep going, Plot twist…) stay away after a code or mod request
+  const lastAsk = [...(conv?.messages || [])].reverse().find((m) => m.role === "user")?.content || "";
+  const techAsk = /\b(minecraft|fabric|neoforge|modding|gradle|java|python|javascript|typescript|html|css|svg|json|sql|coding|source code|loot table|item model|check online|search the web)\b/i.test(lastAsk);
+  const quickShown = you && you.quick_replies.length > 0 && !(techAsk && you.quick_on === "stories")
+    && (you.quick_on === "all" || (you.quick_on === "stories" && storyChat));
 
   const send = () => {
     const t = text.trim();
@@ -1066,7 +1070,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {m.reasoning && <details className="think"><summary><IconBulb className="ico" />Thought process</summary><div>{m.reasoning}</div></details>}
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
               versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId}
-              pictures={pictures} picHandlers={picHandlers} />
+              pictures={pictures} picHandlers={picHandlers} convId={m.conversation_id} messageId={m.id} />
             {m.truncated && onContinue ? (
               <div className="row" style={{ marginTop: 10 }}>
                 <span className="hint">This reply hit the length limit.</span>

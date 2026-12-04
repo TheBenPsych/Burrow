@@ -42,7 +42,9 @@ export function GpuMeter({ sys, refresh }: { sys: SystemInfo | null; refresh?: (
       <div className="legend">
         <span><i className="dot" style={{ background: "var(--accent)" }} />Burrow</span>
         <span><i className="dot" style={{ background: "var(--meter-other)" }} />Other apps</span>
-        <span style={{ marginLeft: "auto" }}>{g.temp_c ? `${g.temp_c}°C` : ""}</span>
+        <span style={{ marginLeft: "auto" }}
+          title="The graphics chip's own (core) temperature. The memory chips run hotter, but the driver doesn't share that number.">
+          {g.temp_c ? `Core ${g.temp_c}°C` : ""}</span>
       </div>
     </>;
   }

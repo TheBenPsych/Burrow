@@ -204,7 +204,8 @@ def _runner(kind: str, s: dict[str, Any]):  # type: ignore[no-untyped-def]
         ogg = ogg_copy(AUDIO_DIR / name) if kind == "sfx" else ""
         track = add_track(kind, s["title"], s.get("tags") or s.get("prompt") or "", s.get("lyrics") or "",
                           s["seconds"], name, s.get("conversation_id") or "",
-                          {"seed": s["seed"], "bpm": s.get("bpm"), "ogg": ogg, "idea": s.get("idea", "")})
+                          {"seed": s["seed"], "bpm": s.get("bpm"), "ogg": ogg, "idea": s.get("idea", ""),
+                           "message_id": s.get("message_id") or "", "idx": s.get("idx")})
         job["result"] = track
     return run
 
@@ -223,6 +224,62 @@ def start(kind: str, s: dict[str, Any]) -> dict[str, Any]:
     label = ("Song" if (s.get("lyrics") or "").strip() and "[Instrumental]" not in s.get("lyrics", "")
              else "Music") if kind == "music" else "Sound effect"
     return manager.start(kit, dict(s), _runner(kind, s), label)
+
+
+# ---------------- sound effects asked for in a chat (v0.39.1) ----------------
+
+SOUND_TAG = re.compile(r"<sound\b([^>]*)>([\s\S]*?)</sound\s*>", re.I)
+_ATTR = re.compile(r'(\w+)\s*=\s*"([^"]*)"')
+_ASKS_SOUND = re.compile(r"\b(sound ?effects?|sfx|\.ogg|sound (for|when|of)|(make|create|generate) (a |the )?"
+                         r"(short )?sound|audio (clip|file) (for|of))\b", re.I)
+
+
+def asks_for_sound(text: str) -> bool:
+    return bool(_ASKS_SOUND.search(text or ""))
+
+
+def chat_note() -> str:
+    """For the AI's notes when the message asks for a sound effect: Burrow makes real ones."""
+    if SFX.status()["ready"]:
+        return ("SOUND EFFECTS: Burrow can make real sound effects on this PC. For each sound the user wants, write "
+                "<sound seconds=\"4\" title=\"Short name\">one precise sentence describing only the sound: its "
+                "source, material, space and how it changes</sound> where it belongs in your reply. Burrow makes "
+                "it after your reply, with a player and .mp3 / .ogg (Minecraft) downloads. Never write code or "
+                "scripts to synthesize sounds, and never say you can't make audio.")
+    return ("SOUND EFFECTS: Burrow can make real sound effects once its Sound effects engine is downloaded (sidebar "
+            "→ More → Music & sounds). Tell the user that in one line. Never write code or scripts to synthesize "
+            "sounds, and never say audio is impossible.")
+
+
+def sound_tags(text: str) -> list[dict[str, Any]]:
+    out = []
+    for i, m in enumerate(SOUND_TAG.finditer(text or "")):
+        attrs = dict(_ATTR.findall(m.group(1)))
+        prompt = re.sub(r"\s+", " ", m.group(2)).strip()[:600]
+        if not prompt:
+            continue
+        try:
+            secs = float(attrs.get("seconds") or 5)
+        except ValueError:
+            secs = 5.0
+        out.append({"idx": i, "prompt": prompt, "seconds": max(1.0, min(secs, 30.0)),
+                    "title": (attrs.get("title") or prompt)[:80]})
+    return out
+
+
+def start_for_message(conv: dict[str, Any], msg: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Start the sound effects a saved reply asked for (one engine job each; they queue like everything else)."""
+    if not msg or not SFX.status()["ready"]:
+        return []
+    started = []
+    for t in sound_tags(msg.get("content") or "")[:6]:
+        try:
+            started.append(start("sfx", {"kind": "sfx", "prompt": t["prompt"], "seconds": t["seconds"],
+                                         "title": t["title"], "conversation_id": conv["id"],
+                                         "message_id": msg["id"], "idx": t["idx"]}))
+        except JobError:
+            continue
+    return started
 
 
 # ---------------- the AI writes the prompts ----------------
@@ -395,6 +452,8 @@ class MakeIn(BaseModel):
     seed: int = -1
     bpm: int = 0
     keyscale: str = ""
+    message_id: str = ""   # a sound asked for in a chat reply (v0.39.1)
+    idx: int | None = None
 
 
 @router.post("/api/music/make")
