@@ -343,6 +343,13 @@ Burrow's **Settings → Civitai API key**.
 | Start fresh but keep the gist of a long chat | Chat title menu → **Continue in a new chat** |
 | See every file, picture and page in a chat | Chat title menu → **Files in this chat** |
 | Start from a ready-made idea | **Artifacts** → **Ideas** → **Remix** on the one you like |
+| Tell the AI what was wrong with a reply | Press the **thumbs down** under the last reply, pick what went wrong, then **Write it again** |
+| Switch the AI's skills, pictures, web search, memory or the done sound on and off | **Settings → Capabilities** |
+| Bring what ChatGPT or another AI knows about you | **Settings → Memory about you → Bring your memory from another AI** |
+| See how full your graphics card, RAM and drive are, and what Burrow did today | **Settings → Usage** |
+| Skills, connectors, styles, prompts and characters in one place | Your name (bottom left) → **Customize** |
+| Move a chat into a project | Drag it from the sidebar onto a project in the **Drop into a project** box |
+| Find old chats | **Chats** page: filter by project, date or **Has pictures**. Double-click a name to rename it |
 | Make a small app that uses the AI and remembers things | Ask for one in a chat ("make me a flashcard app that keeps my score"). It opens in the side panel |
 | Bring your old ChatGPT or Claude chats | **Settings → Storage and backups → Bring your chats from ChatGPT or Claude** |
 | Save messages you use often | The **cog** in the message box → **Prompt library** |

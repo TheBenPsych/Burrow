@@ -2,7 +2,7 @@ import { FromFolderDialog } from "../components/Bridges";
 import { MouseEvent, useEffect, useMemo, useState } from "react";
 import { ReadyNote } from "../components/ReadyNote";
 import { Storage, threadsApi, tidyApi } from "../threads";
-import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo, fmtBytes } from "../api";
+import { Character, CodeProject, InstalledModel, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo, fmtBytes } from "../api";
 import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
 import { IconChat, IconChevronRight, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPlus, IconSearch, IconStar, IconTrash, IconUpload, IconUsers } from "../components/icons";
@@ -286,6 +286,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
               placeholder={ready ? `Start a new chat in ${p.name}…` : "Pick a chat model to start (next to Send)"} />
             <ReadyNote sys={sys} />
+            <ProjectModelNote p={p} sys={sys} refreshSys={refreshSys} />
             {err && <ErrorNote style={{ marginTop: 12 }}>{err}</ErrorNote>}
             <div style={{ marginTop: 14 }}><FirstTime id="projects" /></div>
             <button className="proj-coord" onClick={async () => {
@@ -464,4 +465,23 @@ function ProjectCode({ projectId, go }: { projectId: string; go: (page: string, 
       {err && <ErrorNote style={{ marginTop: 8 }}>{err}</ErrorNote>}
     </div>
   );
+}
+
+/** v0.77.0 the project remembers its model: offer to switch back to it (loading goes through the usual fit checks). */
+function ProjectModelNote({ p, sys, refreshSys }: { p: Project; sys: SystemInfo | null; refreshSys: () => void }) {
+  const [models, setModels] = useState<InstalledModel[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.models().then(setModels).catch(() => {}); }, []);
+  const want = p.defaults?.model_id;
+  const m = models.find((x) => x.id === want);
+  if (!m || (sys?.llm.model_id === want && sys?.llm.state !== "idle")) return null;
+  return <div className="proj-model-note">
+    <span>This project's chats used <b>{m.name.replace(/-GGUF$/i, "").replace(/[-_.]?(Q\d[_A-Z0-9]*|IQ\d[_A-Z0-9]*)$/i, "")}</b> last time.</span>
+    <button className="btn small" disabled={busy || sys?.llm.state === "loading"} onClick={async () => {
+      setBusy(true); setErr("");
+      try { await api.load(m.id, sys?.llm.ctx || 8192); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); refreshSys(); }
+    }}>{busy ? <><span className="spinner" /> Switching…</> : "Switch to it"}</button>
+    {err && <span className="err small">{err}</span>}
+  </div>;
 }

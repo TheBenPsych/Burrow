@@ -12,7 +12,12 @@ export function AboutYouCards() {
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [confirmForget, setConfirmForget] = useState(false);
-  useEffect(() => { api.you().then(setY).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => {
+    const load = () => api.you().then(setY).catch((e) => setErr(e.message));
+    load();
+    window.addEventListener("burrow-you-changed", load);  // v0.77.0 the Capabilities switch changes it too
+    return () => window.removeEventListener("burrow-you-changed", load);
+  }, []);
   if (!y) return err ? <ErrorNote>{err}</ErrorNote> : null;
   const save = async (p: Parameters<typeof api.saveYou>[0]) => {
     setErr(""); try { setY(await api.saveYou(p)); } catch (e) { setErr((e as Error).message); }
@@ -116,6 +121,55 @@ export function AboutYouCards() {
           onClick={() => setQuick([...y.quick_replies, { label: "", text: "", send: true }])}><IconPlus /> Add a button</button>
       </div>
       {err && <ErrorNote>{err}</ErrorNote>}
+    </div>
+  );
+}
+
+/** v0.77.0 what to paste into ChatGPT, Claude or another AI, so it lists what it knows about you. */
+export const HANDOFF_PROMPT = `I'm moving to another assistant and want to bring what you know about me. List every fact you remember about me \
+or have learned from our chats: my name, work, hobbies, likes and dislikes, how I like answers written, ongoing projects, and \
+anything else useful. Write one short fact per line, in plain sentences that start with "I" (for example: "I like short \
+answers."). No numbering, no headings, nothing else.`;
+
+/** v0.77.0 import memory from other AIs: paste their list, pick what to keep. */
+export function ImportMemoryCard() {
+  const [text, setText] = useState("");
+  const [picked, setPicked] = useState<{ t: string; on: boolean }[] | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [msg, setMsg] = useState("");
+  const read = () => setPicked(text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .filter((l) => l.length > 2 && !/^#+\s/.test(l)).slice(0, 200).map((t) => ({ t: t.slice(0, 400), on: true })));
+  const keep = async () => {
+    const list = (picked || []).filter((x) => x.on).map((x) => x.t);
+    try {
+      for (let i = 0; i < list.length; i += 50) await api.addMemories(list.slice(i, i + 50), "import");
+      window.dispatchEvent(new Event("burrow-you-changed"));
+      setMsg(`Added ${list.length} ${list.length === 1 ? "thing" : "things"} to what Burrow remembers.`);
+      setPicked(null); setText("");
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  return (
+    <div className="card">
+      <h2>Bring your memory from another AI</h2>
+      <ol className="plain-steps">
+        <li>Copy this message: <button className="btn small" onClick={() => { navigator.clipboard?.writeText(HANDOFF_PROMPT).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }}>
+          {copied ? "Copied" : "Copy the message"}</button></li>
+        <li>Paste it into ChatGPT, Claude, Gemini or another AI you use, and send it.</li>
+        <li>Copy its whole answer and paste it below, then press <b>Read it</b>. Untick anything you don't want kept.</li>
+      </ol>
+      <details className="tm-details"><summary>See the message</summary><p className="hint" style={{ whiteSpace: "pre-wrap" }}>{HANDOFF_PROMPT}</p></details>
+      {!picked ? <>
+        <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the other AI's answer here" aria-label="The other AI's answer" style={{ width: "100%", marginTop: 8 }} />
+        <button className="btn small primary" style={{ marginTop: 8 }} disabled={!text.trim()} onClick={read}>Read it</button>
+      </> : <>
+        <p className="hint">{picked.length} things found. Untick any you don't want Burrow to remember.</p>
+        <div className="list import-list">{picked.map((x, i) => <label key={i} className="toggle item"><input type="checkbox" checked={x.on}
+          onChange={(e) => setPicked(picked.map((y, j) => j === i ? { ...y, on: e.target.checked } : y))} /> {x.t}</label>)}</div>
+        <div className="row" style={{ marginTop: 8, gap: 6 }}>
+          <button className="btn small primary" disabled={!picked.some((x) => x.on)} onClick={keep}>Keep {picked.filter((x) => x.on).length}</button>
+          <button className="btn small ghost" onClick={() => setPicked(null)}>Back</button></div>
+      </>}
+      {msg && <p className="hint" role="status">{msg}</p>}
     </div>
   );
 }

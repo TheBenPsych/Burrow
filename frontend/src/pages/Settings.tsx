@@ -14,7 +14,7 @@ import { SkillsCard } from "../components/Skills";
 import { ProfileCard } from "../components/Styles";
 import { toast } from "../components/Toast";
 import React, { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AboutYouCards } from "../components/AboutYou";
+import { AboutYouCards, ImportMemoryCard } from "../components/AboutYou";
 import { InstalledModel, NoRepeat, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 import { StorageCard } from "../components/StorageCard";
 import { SpeedCard } from "../components/SpeedCard";
@@ -24,7 +24,9 @@ import { DupesCard, TidyFolderCard } from "../components/TidyCards";
 import { VoiceCard } from "../components/VoiceCard";
 import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
 import { ChangeList } from "../components/WhatsNew";
-import { IconChat, IconChip, IconDrive, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconWand, IconX } from "../components/icons";
+import { IconChart, IconChat, IconChip, IconDrive, IconHeart, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconSpark, IconWand, IconX } from "../components/icons";
+import { UsageCard } from "../components/Usage";
+import { getDoneSound, playChime, setDoneSound } from "../components/Done";
 import { TutorialModal } from "../tutorials";
 import { ThemeMaker } from "../components/ThemeMaker";
 import { ChatWidth, TEXT_SIZES, THEMES, ThemeId, getCustom, getBookText, getChatWidth, getLessMotion, getTextSize, getTheme,
@@ -35,10 +37,13 @@ import { ChatWidth, TEXT_SIZES, THEMES, ThemeId, getCustom, getBookText, getChat
 // through every section at once. The last section you opened is remembered in this browser.
 const SECTIONS = [
   { id: "look", name: "Look and feel", icon: IconPalette, blurb: "Colors, text size and how the chat looks. Saved in this browser." },
+  { id: "capabilities", name: "Capabilities", icon: IconSpark, blurb: "What the AI can do in your chats. Each switch works right away." },
   { id: "chat", name: "Chat", icon: IconChat, blurb: "How the AI writes, remembers long chats, builds pages and reads aloud." },
+  { id: "you", name: "Memory about you", icon: IconHeart, blurb: "Who you are, what Burrow remembers about you, and bringing memory over from another AI." },
   { id: "skills", name: "Skills and connectors", icon: IconWand, blurb: "Instructions and tools the AI picks up by itself when a message needs them." },
   { id: "pictures", name: "Pictures", icon: IconImage, blurb: "How pictures in chats and stories are drawn." },
   { id: "memory", name: "Graphics card and memory", icon: IconChip, blurb: "How Burrow shares your graphics card and RAM so the PC never freezes." },
+  { id: "usage", name: "Usage", icon: IconChart, blurb: "How full your graphics card, RAM and drive are, and what Burrow did today and this week." },
   { id: "storage", name: "Storage and backups", icon: IconDrive, blurb: "Where things are kept, what takes space, and backups." },
   { id: "privacy", name: "Privacy and online", icon: IconShield, blurb: "PIN lock, what goes online, phone access and website keys." },
   { id: "updates", name: "Updates and help", icon: IconLifebuoy, blurb: "New versions, what changed, and help when something breaks." },
@@ -265,7 +270,10 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               Turn this off if you often start your PC for games and want the graphics card left free.</p>
           </div>
           </Item>
-          <Item k="chat"><AboutYouCards /></Item>
+          <Item k="capabilities"><CapabilitiesCard s={s} save={save} go={(id) => open(id)} /></Item>
+          <Item k="you"><AboutYouCards /></Item>
+          <Item k="you"><ImportMemoryCard /></Item>
+          <Item k="usage"><UsageCard sys={sys} /></Item>
           <Item k="chat"><ProfileCard /></Item>
           <Item k="chat"><TeamCard /></Item>
           <Item k="chat"><MeaningCard /></Item>
@@ -652,3 +660,28 @@ function UiStyleCard() {
   );
 }
 
+
+/** v0.77.0 Capabilities, like Claude's settings: one switch for each thing the AI can do in chats. */
+function CapabilitiesCard({ s, save, go }: { s: Settings; save: (p: Parameters<typeof api.saveSettings>[0]) => Promise<void>; go: (id: SectionId) => void }) {
+  const [mem, setMem] = useState<boolean | null>(null);
+  const [sound, setSound] = useState(getDoneSound);
+  useEffect(() => { api.you().then((y) => setMem(y.memory_on)).catch(() => {}); }, []);
+  const rows: { name: string; about: string; on: boolean; set: (v: boolean) => void; more?: SectionId }[] = [
+    { name: "Pages and apps", about: "The AI can build web pages, small apps, diagrams and documents that open beside the chat.", on: s.artifacts, set: (v) => save({ artifacts: v }), more: "chat" },
+    { name: "Pictures in chats", about: "The AI can draw pictures in new chats when a picture helps.", on: s.pictures, set: (v) => save({ pictures: v }), more: "pictures" },
+    { name: "Web search by itself", about: "When a chat's web search is on Auto, the AI looks things up when it needs to. Every search is shown.", on: s.web_auto !== false, set: (v) => save({ web_auto: v }), more: "privacy" },
+    { name: "Memory about you", about: "The AI uses what you asked Burrow to remember about you, in every chat.", on: !!mem,
+      set: async (v) => { setMem(v); try { setMem((await api.saveYou({ memory_on: v })).memory_on); } catch { setMem(!v); } }, more: "you" },
+    { name: "Done sound", about: "A soft sound when a reply is done, so you can look away while it writes.", on: sound,
+      set: (v) => { setDoneSound(v); setSound(v); if (v) playChime(); } },
+  ];
+  return (
+    <div className="card caps-card">
+      {rows.map((r) => <div key={r.name} className="cap-row">
+        <div className="grow"><b>{r.name}</b><small>{r.about}{r.more && <> <button className="link-btn" onClick={() => go(r.more!)}>More settings</button></>}</small></div>
+        <label className="switch"><input type="checkbox" role="switch" aria-label={r.name} checked={r.on} disabled={r.name === "Memory about you" && mem === null}
+          onChange={(e) => r.set(e.target.checked)} /><span /></label>
+      </div>)}
+    </div>
+  );
+}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB, req } from "../api";
 import { sortModels } from "../pages/Models";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
-import { IconBox, IconCheck, IconChevronDown, IconPower } from "./icons";
+import { IconBox, IconCheck, IconChevronDown, IconChevronRight, IconPower } from "./icons";
 
 const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536, 131072];
 
@@ -30,7 +30,21 @@ export function describe(m: InstalledModel): string {
 const short = (name: string) => name.replace(/-GGUF$/i, "").replace(/[-_.]?(Q\d[_A-Z0-9]*|IQ\d[_A-Z0-9]*)$/i, "");
 
 /** Claude-style model button next to Send: the loaded model's name, a menu to switch, and memory size. */
-export function ModelMenu({ sys, refresh, onGoModels }: { sys: SystemInfo | null; refresh: () => void; onGoModels: () => void }) {
+/** v0.77.0 a plain fit tag from the model's size and this PC's graphics card. Loading still goes through the fit checks. */
+export function fitTag(m: InstalledModel, sys: SystemInfo | null): { t: string; cls: string } | null {
+  const total = sys?.gpu?.available ? sys.gpu.total_mb || 0 : 0;
+  if (!total || !m.need_mb) return null;
+  const room = total - (sys?.safety_mb || 0);
+  if (m.need_mb <= room * 0.85) return { t: "Fits", cls: "ok" };
+  if (m.need_mb <= room) return { t: "Tight fit", cls: "warn" };
+  return { t: "Needs RAM too", cls: "bad" };
+}
+
+const TOP = 4;  // models shown before "More models" (like Claude's menu)
+
+export function ModelMenu({ sys, refresh, onGoModels, think, onThink }: { sys: SystemInfo | null; refresh: () => void; onGoModels: () => void;
+  /** v0.77.0 Think longer, inside the model menu like Claude's. Only in a chat. */ think?: "auto" | "on" | "off"; onThink?: (on: boolean) => void }) {
+  const [moreOpen, setMoreOpen] = useState(false);
   const [models, setModels] = useState<InstalledModel[] | null>(null);
   const [ctx, setCtx] = useState(8192);
   const [busy, setBusy] = useState("");
@@ -68,7 +82,7 @@ export function ModelMenu({ sys, refresh, onGoModels }: { sys: SystemInfo | null
   return (
     <>
       <Dropdown up align="right" className="model-dd" btnClass={"model-btn" + (llm?.state === "ready" ? "" : " none")}
-        title="Choose the chat model" onOpenChange={(o) => { if (o) reload(); }}
+        title="Choose the chat model" onOpenChange={(o) => { if (o) reload(); else setMoreOpen(false); }}
         trigger={<>{loading && <span className="spinner" />}<span className="mb-name">{label}</span><IconChevronDown className="ico" /></>}>
         {(close) => <div className="model-menu">
           {Object.values(roles).some(Boolean) && <><div className="mm-roles" role="group" aria-label="Roles">
@@ -80,17 +94,36 @@ export function ModelMenu({ sys, refresh, onGoModels }: { sys: SystemInfo | null
                 onClick={() => { if (!on) load(id); close(); }}><b>{name}</b><small>{short(nm)}</small></button>;
             })}
           </div><MenuLine /></>}
-          {(models || []).map((m) => {
-            const on = m.id === llm?.model_id && llm?.state === "ready";
-            return (
-              <button key={m.id} className={"mi model-item" + (on ? " picked" : "")} disabled={loading}
-                onClick={() => { if (!on) { load(m.id); } close(); }}>
-                <span className="mi-txt"><span className="mm-name">{m.meta?.favorite ? "★ " : ""}{short(m.name)}</span>
-                  <small>{describe(m)}{speedNote(real[m.id], m.meta?.speed?.tok_s)} · {fmtGB(m.need_mb)}</small></span>
-                {on ? <IconCheck className="ico mm-check" /> : busy === m.id ? <span className="spinner" /> : null}
-              </button>
-            );
-          })}
+          {(() => {
+            const all = models || [];
+            const onId = llm?.state === "ready" ? llm.model_id : "";
+            const top = all.filter((m) => m.id === onId || m.meta?.favorite).concat(all).filter((m, i, a) => a.indexOf(m) === i).slice(0, TOP);
+            const rest = all.filter((m) => !top.includes(m));
+            const row = (m: InstalledModel) => {
+              const on = m.id === onId;
+              const fit = fitTag(m, sys);
+              return (
+                <button key={m.id} className={"mi model-item" + (on ? " picked" : "")} disabled={loading}
+                  onClick={() => { if (!on) { load(m.id); } close(); }}>
+                  <span className="mi-txt"><span className="mm-name">{m.meta?.favorite ? "★ " : ""}{short(m.name)}
+                    {fit && <span className={"fit-tag " + fit.cls} title="How it fits your graphics card. Burrow checks again before loading.">{fit.t}</span>}</span>
+                    <small>{describe(m)}{speedNote(real[m.id], m.meta?.speed?.tok_s)} · {fmtGB(m.need_mb)}</small></span>
+                  {on ? <IconCheck className="ico mm-check" /> : busy === m.id ? <span className="spinner" /> : null}
+                </button>
+              );
+            };
+            return <>
+              {top.map(row)}
+              {rest.length > 0 && <button className={"mi mm-more" + (moreOpen ? " open" : "")} aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+                <span className="mi-txt">More models<small>{rest.length} more on this PC</small></span><IconChevronRight className="ico chev" /></button>}
+              {moreOpen && <div className="mm-rest">{rest.map(row)}</div>}
+            </>;
+          })()}
+          {onThink && <><MenuLine />
+            <label className="mi mm-think" title="The AI thinks it through before answering. Slower, better for hard questions.">
+              <span className="mi-txt">Think longer<small>{think === "auto" ? "Now: decides by itself" : "Slower, better for hard questions"}</small></span>
+              <span className="switch"><input type="checkbox" role="switch" aria-label="Think longer" checked={think === "on"} onChange={(e) => onThink(e.target.checked)} /><span /></span>
+            </label></>}
           <MenuLine />
           <div className="mm-ctx">
             <span>Memory size</span>
