@@ -1,3 +1,4 @@
+import { RecipesCard } from "../components/Bridges";
 import { KnownNote, TagBox } from "../components/TagBox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -53,6 +54,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
   const [beforeHelper, setBeforeHelper] = useState<string | null>(null);
   const [open, setOpen] = useState<GalleryImage | null>(null);
   const [scene, setScene] = useState(false);
+  const [recipesOpen, setRecipesOpen] = useState(false);
   // Select mode: pick many pictures, then delete / favorite / save / tag them together
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -331,6 +333,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
         <h1>Images</h1>
         <button className="btn small" onClick={() => setScene(true)} title="Draw your characters somewhere new, keeping their faces from their portraits">
           <GlyphSvg name="users" /> Characters in a new scene</button>
+        <button className="btn small ghost" onClick={() => setRecipesOpen(true)} title="Run a ComfyUI workflow file as a simple form">Workflows</button>
         {sys?.image.state === "ready" && !sys.image.busy &&
           <button className="btn small ghost" onClick={() => api.stopImageEngine().then(refreshSys)} title="Free your GPU">
             Unload image model</button>}
@@ -597,6 +600,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
           </Modal>
         );
       })()}
+      {recipesOpen && <Modal title="Workflows" onClose={() => { setRecipesOpen(false); reloadGallery(); }} wide><RecipesCard /></Modal>}
       {scene && <EditWithWords onClose={() => setScene(false)} onDone={(g) => { setScene(false); reloadGallery(); setOpen(g); }} />}
       {open && <Lightbox img={open} lockedFor={lockedFor.get(open.id) || ""} onClose={() => setOpen(null)}
         onJob={(j) => { setJobs((js) => [j, ...js]); refreshSys(); setOpen(null); }}

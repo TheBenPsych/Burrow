@@ -159,6 +159,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   so you keep the better one. The Library tab collects everything they made.
 - 🧹 **Tidy**: one button tidies a project (with Undo all), every choice made lands on a decision list, a duplicate
   finder spots pictures you have twice, and **Tidy any folder** sorts a messy folder like Downloads (nothing deleted).
+- 🔌 **Works with other tools**: make a project from a folder, carry a chat over to another AI, share your skills
+  and tools as one file, try a GitHub project in the sandbox, run ComfyUI workflow files as a simple form, send
+  things from your phone, and every model download is checked for hidden programs.
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.

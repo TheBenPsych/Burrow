@@ -1,3 +1,4 @@
+import { AddonsCard, SafetyCard } from "../components/Bridges";
 import { SelfTestCard } from "../components/SelfTest";
 import { ImportHistoryCard } from "../components/ImportHistory";
 import { DesktopCard } from "../components/DesktopCard";
@@ -267,6 +268,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item k="chat"><TeamCard /></Item>
           <Item k="chat"><MeaningCard /></Item>
           <Item k="skills"><SkillsCard /></Item>
+          <Item k="skills"><AddonsCard /></Item>
           <Item k="skills"><ConnectorsCard /></Item>
           <Item k="chat">
           <div className="card">
@@ -494,6 +496,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item k="storage"><DesktopCard /></Item>
           <Item k="storage"><ImportHistoryCard /></Item>
           <Item k="privacy"><PrivacyCard /></Item>
+          <Item k="privacy"><SafetyCard /></Item>
           <Item k="privacy"><OnlineCard /></Item>
           <Item k="privacy"><PhoneCard /></Item>
           <Item k="privacy"><AppsCard /></Item>

@@ -1,3 +1,4 @@
+import { FromFolderDialog } from "../components/Bridges";
 import { MouseEvent, useEffect, useMemo, useState } from "react";
 import { ReadyNote } from "../components/ReadyNote";
 import { Storage, threadsApi, tidyApi } from "../threads";
@@ -34,6 +35,7 @@ async function readNoteFile(f: File): Promise<string> {
 export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string) => void; onChanged: () => void }) {
   const [list, setList] = useState<Project[] | null>(null);
   const [making, setMaking] = useState(false);
+  const [fromFolder, setFromFolder] = useState(false);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"recent" | "name">("recent");
@@ -83,6 +85,7 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
             <label className="btn" title="Open a .burrowstory file someone shared: the whole story, its characters, lore and pictures">
               <IconUpload /> {opening ? "Opening…" : "Open a story file"}
               <input type="file" hidden accept=".burrowstory" disabled={opening} onChange={(e) => { openStory(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <button className="btn" onClick={() => setFromFolder(true)} title="A project that answers from the files in a folder on your PC">From a folder</button>
             <button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> New project</button></div></div>
         <p className="calm-lead">A project keeps related chats together, like one story world. Its instructions, cast and knowledge are
           shared by every chat in it.</p>
@@ -104,6 +107,7 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
           {rest.length > 0 && <>{starred.length > 0 && <div className="calm-sub"><span>All projects</span></div>}<div className="proj-grid">{rest.map(card)}</div></>}
         </>}
       </div>
+      {fromFolder && <FromFolderDialog onClose={() => setFromFolder(false)} onMade={(id) => { onChanged(); go("project", id); }} />}
       {making && <NewProjectDialog onClose={() => setMaking(false)} onMade={(p) => { onChanged(); go("project", p.id); }} />}
     </div>
   );

@@ -40,6 +40,10 @@ class TransientError(hf.HubError):
     """A hiccup worth trying again (server busy, connection cut short)."""
 
 
+class UnsafeFile(RuntimeError):
+    """v0.64.0 the safety scanner refused it (deleted, never retried by itself)."""
+
+
 class DamagedFile(ValueError):
     """The file that arrived isn't the one the website lists (damaged on the way)."""
 
@@ -250,6 +254,12 @@ class DownloadManager:
                         (root / item["dest"]).unlink(missing_ok=True)
                         raise DamagedFile("The downloaded file didn't match the one on the website (it was damaged or "
                                          "changed on the way), so Burrow deleted it. Press Try again.")
+                from . import scanner  # v0.64.0 download safety scanner
+                refused = await asyncio.to_thread(scanner.check_download, [root / i["dest"] for i in job["items"]])
+                if refused:
+                    for i in job["items"]:
+                        (root / i["dest"]).unlink(missing_ok=True)
+                    raise UnsafeFile(refused)
                 job.pop("status", None)
                 if job["kind"] == "llm" and not job["files"]:  # only a helper file for an installed model
                     size = sum((config.LLM_DIR / i["dest"]).stat().st_size for i in job["items"])
@@ -273,6 +283,9 @@ class DownloadManager:
             # A paused download stays paused; one already resumed (a newer task) is left alone.
             if job["state"] != "paused" and self._tasks.get(job["id"]) is asyncio.current_task():
                 job["state"] = "cancelled"
+        except UnsafeFile as e:
+            job["state"] = "error"
+            job["error"] = str(e)
         except DamagedFile as e:
             job["state"] = "error"
             job["error"] = str(e)

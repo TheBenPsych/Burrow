@@ -1,3 +1,4 @@
+import { GithubCard } from "../components/Bridges";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CodeEvent, CodeFile, CodeProject, CodeProjectFull, CodeSettings, CodeStatus, CodeTask, api, req, uploadCodeZip,
@@ -43,6 +44,7 @@ export function CodePage({ id, go }: { id: string | null; go: Go }) {
           {st && <SandboxCard st={st} onSetup={() => api.codeSetup().then(loadStatus).catch((e) => setErr(e.message))} />}
           <NewProject st={st} go={go} />
           <ProjectList go={go} />
+          <GithubCard go={go} />
           <HelperSettings />
         </div>
       </div>

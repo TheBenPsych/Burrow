@@ -1,3 +1,4 @@
+import { HandoffDialog } from "../components/Bridges";
 import { PromptsDialog, fillComposer } from "../components/Prompts";
 import { FlowCard } from "../components/FlowCard";
 import { ChatOutline } from "../components/ChatOutline";
@@ -358,6 +359,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   };
   const [directorOpen, setDirectorOpen] = useState(false);
   const [outline, setOutline] = useState(false);
+  const [handoffOpen, setHandoffOpen] = useState(false);
   const [sideHidden, setSideHidden] = useState(false);  // v0.61.0 threads / checklist panel
   const [groupOpen, setGroupOpen] = useState(false);
   const [nextSpeaker, setNextSpeaker] = useState("");
@@ -891,6 +893,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <MenuItem icon={<IconSliders />} onClick={() => { close(); setDrawer(!drawer); }}>{drawer ? "Hide chat settings" : "Chat settings"}</MenuItem>
                   {sideHidden && (conv.settings?.coordinator === true || typeof conv.settings?.thread === "string") &&
                     <MenuItem icon={<IconUsers />} onClick={() => { close(); setSideHidden(false); }}>{conv.settings?.coordinator ? "Show threads" : "Show the checklist"}</MenuItem>}
+                  <MenuItem icon={<IconCopy />} onClick={() => { close(); setHandoffOpen(true); }} hint="The whole chat as one message to paste into another AI">Continue in another AI</MenuItem>
                   <MenuItem icon={<IconBook />} onClick={() => { close(); setOutline(!outline); }} hint="Jump to any question in this chat">{outline ? "Hide outline" : "Outline"}</MenuItem>
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
@@ -1044,6 +1047,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             {sys?.llm.state === "error" && sys.llm.error && <ErrorNote>{sys.llm.error}</ErrorNote>}
           </div>
         </div>
+        {handoffOpen && <HandoffDialog cid={conv.id} onClose={() => setHandoffOpen(false)} />}
         {outline && <ChatOutline msgs={msgs} onClose={() => setOutline(false)} />}
         {sel && <div className="ask-about sel-bar" role="toolbar" aria-label="Do something with the highlighted words" style={{ left: sel.x, top: sel.y }}
           onMouseDown={(e) => e.preventDefault()}>

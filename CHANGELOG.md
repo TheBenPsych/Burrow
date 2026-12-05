@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.64.0] – 2026-12-05 · Work with other tools
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Project from a folder**: Projects → **From a folder**. Point it at a folder of notes, documents or code; every
+  chat in the project answers from those files, says which file, and keeps up when they change.
+- **Continue in another AI**: chat title menu → **Continue in another AI** squeezes the whole chat into one message
+  (short, medium or long) to paste into another AI or another Burrow.
+- **Share your add-ons** (Settings → Skills): save the skills, prompts, tools and picture styles you made into one
+  file, or add someone else's. You tick what comes in, and shared tools wait in your Inbox for your OK.
+- **Try a project from GitHub** (Code page): paste a link, get a plain-words "what it is and how to try it", then
+  **Try it in the sandbox** downloads and sets it up inside the locked sandbox.
+- **ComfyUI workflows without nodes** (Images → **Workflows**): add a workflow file and it becomes a simple form
+  (words, size, steps, strengths, starting picture). It runs with the usual graphics card checks, and tells you which
+  model files to get first.
+- **Send to Burrow from your phone**: open Burrow's address on your phone and add **#send** to the end. Text, links
+  and photos land in the Inbox, with **Start a chat with it**.
+- **Download safety check** (Settings → Privacy): every model download is checked for hidden programs before it's
+  used, and a bad one is deleted with the reason. **Check the model files I have** checks what's already there.
+
+### Changes
+- Model downloads now pass the safety check after the file check.
+
 ## [0.63.0] – 2026-12-05 · Tidy
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
