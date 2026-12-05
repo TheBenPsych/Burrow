@@ -12,6 +12,8 @@ import "./threads.css";
 import "./everyday.css";
 import "./learning.css";
 import "./studio.css";
+import "./avstudio.css";
+import "./design.css";
 import { applyAppearance, watchSystemTheme } from "./theme";
 
 applyAppearance();

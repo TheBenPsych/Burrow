@@ -171,6 +171,13 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 📷 **Studio**: fix and restore your own photos, a library that sorts itself, "on this day" memories and collages,
   batch edits, pictures split into layers, sketch to picture (even live), blend two models into your own, and
   print-ready files for posters, t-shirts, stickers and mugs.
+- 🎞️ **Video & audio**: put clips together with titles and music, remove a video's background, subtitles and
+  dubbing into another language, clean up sound, change a voice, split a song into parts, turn a tune into sheet
+  music, smoother and sharper clips, copy the movement from a phone video onto your character, GIFs and memes, and
+  clips that come with matching sound (you can turn that off).
+- ✏️ **Design**: logos that turn into clean vectors (SVG) and a full icon pack, your handwriting as a real font,
+  animated video intros, a stream kit for OBS and Twitch, and sticker and emote packs (with new expressions of
+  your characters).
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.

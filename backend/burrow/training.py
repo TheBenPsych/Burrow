@@ -329,6 +329,16 @@ def parse_line(line: str) -> dict[str, Any]:
 
 # ---------------- sessions ----------------
 
+
+def _wipe(path: Path) -> None:
+    """Delete a folder; Windows can hold a file open for a moment after a process ends, so try a few times."""
+    for _ in range(10):
+        shutil.rmtree(path, ignore_errors=True)
+        if not path.exists():
+            return
+        time.sleep(0.3)
+
+
 class Trainer:
     """One training session per character (kept in data/training/<character>/session.json so reloads keep it)."""
 
@@ -832,7 +842,7 @@ class Trainer:
             swapper.preload_chat()
             # Last (a cancel can land while it waits): cached latents can be big; the gallery keeps the pictures.
             # In the background, so the app stays responsive while it deletes.
-            await asyncio.shield(asyncio.to_thread(shutil.rmtree, run, True))
+            await asyncio.shield(asyncio.to_thread(_wipe, run))
 
     async def _launch(self, s: dict[str, Any], cmd: list[str], run: Path, log: Any) -> tuple[int, list[str]]:
         self.proc = await asyncio.create_subprocess_exec(

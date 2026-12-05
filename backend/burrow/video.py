@@ -68,6 +68,10 @@ FILES: dict[str, dict[str, Any]] = {
                       "path": "split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors"},
     "t2v_fast_low": {"kind": "lora", "size_mb": 1227, "label": "4-step speed-up (detail half)",
                      "path": "split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors"},
+    "fun_high": {"kind": "diffusion_model", "size_mb": 14300, "label": "Wan 2.2 Fun Control, motion half",
+                 "path": "split_files/diffusion_models/wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors"},
+    "fun_low": {"kind": "diffusion_model", "size_mb": 14300, "label": "Wan 2.2 Fun Control, detail half",
+                "path": "split_files/diffusion_models/wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors"},
     "ti2v_5b": {"kind": "diffusion_model", "size_mb": 10000, "label": "Wan 2.2 5B (text or picture to video)",
                 "path": "split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors"},
 }
@@ -117,6 +121,14 @@ ENGINES: dict[str, dict[str, Any]] = {
         "high": "t2v_high", "low": "t2v_low", "fast": ["t2v_fast_high", "t2v_fast_low"], "vae": "vae21",
         "fps": 16, "latent": "wan21",
         "civitai_base": ["Wan Video 2.2 T2V-A14B", "Wan Video 14B t2v"],
+    },
+    "wan22_motion": {
+        "label": "Wan 2.2 Copy motion (14B)", "short": "Motion from a video",
+        "about": "Copies the movement from a phone video onto your picture: the person in your video dances, "
+                 "waves or walks, and your character does the same. Used by Video & audio → Motion from a video.",
+        "modes": ["motion"], "files": ["umt5", "vae21", "fun_high", "fun_low", "i2v_fast_high", "i2v_fast_low"],
+        "high": "fun_high", "low": "fun_low", "fast": ["i2v_fast_high", "i2v_fast_low"], "vae": "vae21",
+        "fps": 16, "latent": "wan21", "civitai_base": ["Wan Video 2.2 I2V-A14B"],
     },
     "wan22_5b": {
         "label": "Wan 2.2 Light (5B)", "short": "Smaller download",
@@ -525,7 +537,14 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
             return g.add("KSampler", model=model, seed=seed, steps=steps, cfg=float(s["cfg"]), sampler_name="uni_pc",
                          scheduler="simple", positive=pos, negative=neg, latent_image=latent, denoise=1.0)
         p_, n_ = pos, neg
-        if start:
+        if control is not None:  # v0.68.0 copy motion: the picture is the look, the stick-figure video the movement
+            fc_in = {"positive": pos, "negative": neg, "vae": vae, "width": w, "height": h, "length": n,
+                     "batch_size": 1, "control_video": control}
+            if start:
+                fc_in["ref_image"] = start
+            fc = g.add("Wan22FunControlToVideo", **fc_in)
+            p_, n_, latent = [fc[0], 0], [fc[0], 1], [fc[0], 2]
+        elif start:
             i2v = g.add("WanImageToVideo", positive=pos, negative=neg, vae=vae, width=w, height=h, length=n,
                         batch_size=1, start_image=start)
             p_, n_, latent = [i2v[0], 0], [i2v[0], 1], [i2v[0], 2]
@@ -550,6 +569,9 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
 
     seed = int(s["seed"])
     frames: Any = None
+    control = None
+    if s.get("control_video"):
+        control = [g.add("GetVideoComponents", video=g.add("LoadVideo", file=s["control_video"]))[0], 0]
     if s.get("extend_video"):
         got = g.add("GetVideoComponents", video=g.add("LoadVideo", file=s["extend_video"]))
         frames = [got[0], 0]
@@ -670,7 +692,16 @@ class VideoJobs:
                 raise VideoError("Keep going needs the same video model the clip was made with. Pick it at the top "
                                  "of the Video page and try again.", "wrong_engine")
         has_start = bool(p.get("image_id") or p.get("start_image") or p.get("picture") or p.get("extend_of"))
-        if has_start and "image" not in e["modes"]:
+        if "motion" in e["modes"] or p.get("control_video"):  # v0.68.0 copy motion from a video
+            if "motion" not in e["modes"] or not p.get("control_video"):
+                raise VideoError("Copying motion needs the Copy motion model and a movement video (Video & audio "
+                                 "page → Motion from a video).", "wrong_engine")
+            if not (config.COMFY_WORK_DIR / "input" / p["control_video"]).exists():
+                raise VideoError("The movement video is missing. Make it again.", "missing_video")
+            if p.get("extend_of") or not has_start:
+                raise VideoError("Copying motion needs a picture of your character.", "needs_picture")
+            p["seconds"] = 5
+        elif has_start and "image" not in e["modes"]:
             raise VideoError(f"{e['label']} makes clips from words only. Pick Wan 2.2 Animate to start from a picture.",
                              "wrong_engine")
         if not has_start and "text" not in e["modes"]:
@@ -811,6 +842,8 @@ class VideoJobs:
         finally:
             if start_image:
                 (config.COMFY_WORK_DIR / "input" / start_image).unlink(missing_ok=True)
+            if p.get("control_video"):
+                (config.COMFY_WORK_DIR / "input" / p["control_video"]).unlink(missing_ok=True)
 
     async def _animate(self, job: dict[str, Any], p: dict[str, Any], e: dict[str, Any], engine: str, quality: str,
                        start_image: str, src_w: int, src_h: int, picture: dict[str, Any] | None) -> None:
@@ -905,6 +938,8 @@ class VideoJobs:
                     "parts": parts if clips > 1 else [], "save": shape.get("save") or {}, "batch": shape.get("batch")}
         if extend:
             settings.update(extend_video=start_image, extend_frames=extend["frames"])
+        if p.get("control_video"):
+            settings.update(control_video=p["control_video"], lively_steps=0, parts=[])
         settings["easycache"] = clip_cache(steps)  # v0.56.0: skip near-identical steps on the slower HD clips
         workflow = build_workflow(settings)
         sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
@@ -983,6 +1018,9 @@ class VideoJobs:
                       clips=clips, then=then[:clips - 1], extend_of=p.get("extend_of") or "")
         video = add_video(name, job.get("image_id") or image_id_of(p), prompt, record, width, height, all_frames, e["fps"])
         job.update(state="done", status="Done", video=video, seed=seed)
+        if not p.get("hd_of"):
+            from . import avstudio
+            avstudio.queue_clip_sound(video)  # v0.68.0 clips with sound (has an off switch)
         self.previews.pop(job["id"], None)
 
     async def shutdown(self) -> None:
@@ -1051,6 +1089,10 @@ class VideoJobIn(BaseModel):
     shift: float | None = Field(None, ge=0, le=20)
     long_side: int | None = Field(None, ge=256, le=1600)
     hd_of: str = ""
+    control_video: str = ""  # v0.68.0: a stick-figure movement video made by Video & audio
+
+
+CONTROL_NAME_RE = re.compile(r"^burrow_ctrl_[0-9a-f]{16}\.mp4$")
 
 
 @router.get("/api/video/engines")
@@ -1123,6 +1165,8 @@ async def api_start(j: VideoJobIn) -> dict[str, Any]:
         raise HTTPException(400, "Unknown quality")
     if j.start_image and not images.INPUT_NAME_RE.match(j.start_image):
         raise HTTPException(400, "Bad starting picture")
+    if j.control_video and not CONTROL_NAME_RE.match(j.control_video):
+        raise HTTPException(400, "Bad movement video")
     if j.picture and not (j.picture.prompt.strip() or j.picture.character_ids):
         raise HTTPException(400, "Describe the first picture first.")
     p = j.model_dump()

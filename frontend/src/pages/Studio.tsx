@@ -32,7 +32,7 @@ export function StudioPage({ id, go }: { id: string | null; go: Go }) {
 }
 
 /** Pick pictures from the gallery (newest first), or bring in photos. */
-function Picker({ many, picked, onPick }: { many?: boolean; picked: string[]; onPick: (ids: string[]) => void }) {
+export function Picker({ many, picked, onPick }: { many?: boolean; picked: string[]; onPick: (ids: string[]) => void }) {
   const [list, setList] = useState<GalleryImage[]>([]);
   const [busy, setBusy] = useState(false);
   const load = () => api.gallery().then(setList).catch(() => {});
