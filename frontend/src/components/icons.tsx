@@ -79,3 +79,6 @@ export const IconCube = P("M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M3 10l4 2
 export const IconPad = P("M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4ZM7 10v4M5 12h4M15.5 11.5h.01M17.5 13.5h.01");
 export const IconMusic = P("M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z");
 export const IconFilm = P("M4 3h16v18H4zM8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4");
+export const IconThumbDown = P("M17 14V3M7 3h10v11l-4 7a2 2 0 0 1-2.8-1.6L11 15H5a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 6.2 4H7");
+export const IconThumbUp = P("M7 10v11M17 21H7V10l4-7a2 2 0 0 1 2.8 1.6L13 9h6a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H17");
+export const IconChart = P("M4 20V10M10 20V4M16 20v-7M22 20H2");

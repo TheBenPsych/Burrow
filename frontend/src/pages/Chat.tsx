@@ -19,6 +19,7 @@ import { Composer, SlashItem } from "../components/Composer";
 import { FileCard, openSide } from "../components/Viewers";
 import { CopyMenu, ErrorCard, FoldLong, draftKey, loadDraft, saveDraft } from "../components/ChatKit";
 import { RememberDialog } from "../components/AboutYou";
+import { replyDone } from "../components/Done";
 import { ChatLooks } from "../components/ChatLooks";
 import { StoryKeeperDialog } from "../components/StoryKeeper";
 import { AudiobookDialog } from "../components/Audiobook";
@@ -35,7 +36,7 @@ import { speak, speakLive, stopSpeaking, voiceApi, voiceStatus } from "../voice"
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
 import { ReadyNote } from "../components/ReadyNote";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch, IconMusic, IconSpeaker } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch, IconMusic, IconSpeaker, IconThumbDown, IconPlus } from "../components/icons";
 import { StoryMusicDialog } from "../components/StoryMusic";
 import { TalkDialog } from "../components/Talk";
 import { ConfirmDialog, Modal } from "../components/Modal";
@@ -133,6 +134,16 @@ const IDEAS: { key: string; label: string; glyph: GlyphName; prompts: string[] }
     "Write a Python script that ", "Explain this error and how to fix it: ",
     "Help me plan a Minecraft mod that adds ", "Make a small web page that "] },
 ];
+
+// v0.77.0 what you said you'd use Burrow for (in the welcome) puts those ideas first
+const USE_TO_IDEA: Record<string, string> = { "Stories and role-play": "story", "Pictures": "picture", "Writing": "write", "Work and school": "write",
+  "Coding": "code", "Learning": "learn", "Everyday questions": "learn" };
+function ideasInOrder() {
+  let uses: string[] = [];
+  try { uses = JSON.parse(localStorage.getItem("burrow.uses") || "[]"); } catch { /* none */ }
+  const first = uses.map((u) => USE_TO_IDEA[u]).filter(Boolean);
+  return [...IDEAS].sort((a, b) => (first.includes(a.key) ? first.indexOf(a.key) : 99) - (first.includes(b.key) ? first.indexOf(b.key) : 99));
+}
 
 /** Home screen: Claude-style blank chat, ready to type, with your name, idea buttons, and an optional character. */
 export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
@@ -233,7 +244,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                 ))}
               </div>
             )}
-            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
+            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} think={thinkMode} onThink={(on) => setThinkMode(on ? "on" : "auto")} />}
             left={<>
               <PlusMenu add={{ onClick: () => homePick.current?.click(), hint: "Add files or pictures for the AI to look at" }}
                 actions={[PROMPTS_ROW(() => setPromptsOpen(true))]}
@@ -275,7 +286,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
               : chosen ? `Message ${chosen.name}…` : "How can I help today?"} />
           <ReadyNote sys={sys} center />
           <div className="ideas">
-            {IDEAS.map((i) => <button key={i.key} className={"idea" + (idea === i.key ? " on" : "")} aria-expanded={idea === i.key}
+            {ideasInOrder().map((i) => <button key={i.key} className={"idea" + (idea === i.key ? " on" : "")} aria-expanded={idea === i.key}
               onClick={() => setIdea(idea === i.key ? null : i.key)}><GlyphSvg name={i.glyph} /> {i.label}</button>)}
           </div>
           {ideaNow && <div className="idea-list">
@@ -475,10 +486,23 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     else setProject(null);
   }, [conv?.project_id]);
 
+  // v0.77.0 a project remembers the model its chats used last
+  useEffect(() => {
+    const mid = sys?.llm.state === "ready" ? sys.llm.model_id : "";
+    if (project && mid && project.defaults?.model_id !== mid && !conv?.settings?.incognito) {
+      api.patchProject(project.id, { defaults: { model_id: mid } }).then((p) => setProject((x) => x && x.id === p.id ? { ...x, defaults: p.defaults } : x)).catch(() => {});
+    }
+  }, [sys?.llm.model_id, sys?.llm.state, project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const restored = useRef(false);
   useEffect(() => {
     const el = scroller.current;
+    if (el && !restored.current && conv?.messages?.length) {  // v0.77.0 back where you left off in this chat
+      restored.current = true;
+      const y = readScroll(conv.id);
+      if (y != null && y < el.scrollHeight - el.clientHeight - 80) { stick.current = false; el.scrollTop = y; setAtBottom(false); return; }
+    }
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [conv?.messages, live]);
+  }, [conv?.messages, live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A reply that is still being written although this page isn't following it (the page was reloaded, or the
   // connection dropped): show that, and pick the reply up when it's done.
@@ -538,7 +562,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     }
   };
 
-  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean; browser?: boolean; retry?: string }, continuing?: string, c = conv) => {
+  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean; browser?: boolean; retry?: string; feedback?: string }, continuing?: string, c = conv) => {
     if (!c) return;
     setContId(continuing ?? null);
     setError("");
@@ -595,6 +619,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         } else if (vs?.auto_read && vs.tts.installed && last && last.content) speak(last.id, last.content, last.speaker || fresh.character_id || "");
       } catch { /* ignore */ }
       (reader as ReturnType<typeof speakLive> | null)?.end(soFar);
+      if (!back) replyDone(c.id);  // v0.77.0 soft done sound (if it's on)
       setLive(null);
       setContId(null);
       refreshCtx();
@@ -720,7 +745,15 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const rowProps = useRef(new Map<string, MessageViewProps>());
   const verEpoch = `${versions.size}:${[...versions.values()].reduce((n, l) => n + l.length, 0)}`;
 
-  const regenerate = (retry?: string) => { if (ready && !streaming) run({ regenerate: true, speaker: nextSpeaker || null, retry }); };
+  const regenerate = async (retry?: string, feedback?: string, remember?: boolean) => {
+    if (!ready || streaming) return;
+    let c = conv;
+    if (c && feedback && remember) {  // v0.77.0 thumbs down teaches: kept for the rest of this chat
+      const lessons = [...((c.settings.lessons as string[] | undefined) || []), feedback].slice(-5);
+      try { c = { ...c, ...(await api.patchConversation(c.id, { settings: { ...c.settings, lessons } })), messages: c.messages }; setConv(c); } catch { /* still retry */ }
+    }
+    run({ regenerate: true, speaker: nextSpeaker || null, retry, feedback }, undefined, c);
+  };
   // v0.75.0 continue in a new chat: a fresh chat that starts with a short summary of this one
   const [contBusy, setContBusy] = useState(false);
   const continueNew = async () => {
@@ -728,6 +761,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setContBusy(true); setError("");
     try { const r = await req<{ conversation: Conversation }>("POST", `/api/conversations/${conv.id}/continue-new`, {}); onConvsChanged(); go("chat", r.conversation.id); }
     catch (e) { setError((e as Error).message); } finally { setContBusy(false); }
+  };
+  // v0.77.0 a new chat from inside a project
+  const newInProject = async () => {
+    if (!conv?.project_id) return;
+    try { const c = await api.createConversation(null, conv.project_id); onConvsChanged(); go("chat", c.id); } catch (e) { setError((e as Error).message); }
   };
   // Retry with another model: load it (Burrow swaps models safely), then write the reply again.
   const retryWith = async (modelId: string) => {
@@ -940,7 +978,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       <div className={"topbar chat-top" + (incog ? " incog" : "")}>
         {incog && <span className="incog-tag" title="This chat isn't saved: it's not in your chat list or search, uses no memories, and is deleted when you leave it."><IconGhost className="ico" />Incognito</span>}
         <h1 title={conv.title}>
-          {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button><span className="crumb-sep">/</span></>}
+          {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button>
+            <button className="icon-btn crumb-new" title={`New chat in ${project.name}`} aria-label={`New chat in ${project.name}`} onClick={newInProject}><IconPlus /></button>
+            <span className="crumb-sep">/</span></>}
           {renaming
             ? <RenameInput className="rename title-rename" value={conv.title} onDone={async (t) => {
                 setRenaming(false);
@@ -948,7 +988,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               }} />
             : <Dropdown className="title-dd" btnClass="title-btn" title="Chat options" onOpenChange={(o) => { if (!o) setExporting(false); }} trigger={<>
                 {character && <span className="title-glyph"><Glyph v={character.avatar} label={character.name} /></span>}
-                <span className="title-t">{conv.title}</span>{conv.pinned && <IconStar className="ico star" />}<IconChevronDown className="ico chev" /></>}>
+                <span className="title-t" onDoubleClick={() => setRenaming(true)} title="Double-click to rename">{conv.title}</span>{conv.pinned && <IconStar className="ico star" />}<IconChevronDown className="ico chev" /></>}>
               {(close) => exporting
                 ? <ExportOptions kind="conversations" id={conv.id} onPick={() => { setExporting(false); close(); }}
                     onWrite={async () => { close(); setExporting(false); const m = await api.newManuscript({ from_chat: conv.id }); go("write", m.id); }}
@@ -971,6 +1011,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   }} hint="Turn what this chat taught into flashcards">Make flashcards</MenuItem>
                   <MenuItem icon={<IconBook />} onClick={() => { close(); setOutline(!outline); }} hint="Jump to any question in this chat">{outline ? "Hide outline" : "Outline"}</MenuItem>
                   <MenuItem icon={<IconFile />} onClick={() => { close(); setFilesOpen(true); }} hint="Every file, picture and page in this chat">Files in this chat</MenuItem>
+                  {project && <MenuItem icon={<IconPlus />} onClick={() => { close(); newInProject(); }} hint="Starts with the project's instructions, notes and cast">New chat in {project.name}</MenuItem>}
                   <MenuItem icon={<IconChat />} onClick={() => { close(); continueNew(); }} hint="A fresh chat that starts with a short summary of this one">Continue in a new chat</MenuItem>
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
@@ -1032,7 +1073,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       <div className={"chat-split" + (artList?.length ? " with-art" : "")}>
       <div className="chat">
         <div className="msgs" ref={scroller} onMouseUp={onSelectEnd} onKeyUp={onSelectEnd}
-          onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAtBottom(stick.current); if (sel) setSel(null); }}>
+          onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAtBottom(stick.current); if (sel) setSel(null);
+            if (restored.current) keepScroll(conv.id, stick.current ? null : Math.round(el.scrollTop)); }}>
           <div className="msgs-inner">
             {msgs.length === 0 && !live && (
               <div className="empty"><div className="big">{character ? <Glyph v={character.avatar} label={character.name} /> : <GlyphSvg name="chat" />}</div>Say hello to start.</div>
@@ -1232,7 +1274,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               : members.length >= 2 ? (nextSpeaker ? `Message ${members.find((c) => c.id === nextSpeaker)?.name ?? "the group"}…`
                 : `Message the group (${members.map((c) => c.name).join(", ")})…`)
               : character ? `Message ${character.name}…` : "Reply…"}
-            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
+            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} think={triOf(conv.settings.think)} onThink={(on) => setMode("think", on ? "on" : "auto")} />}
             left={<>
               <PlusMenu
                 add={{ onClick: () => attPick.current?.click(),
@@ -1308,7 +1350,7 @@ type MessageViewProps = {
   onPick?: (t: string) => void; openId?: string | null;
   versions?: VersionInfo[] | null; onSwitch?: (vid: string) => void;
   editing: boolean; onEdit: () => void; onCancelEdit: () => void;
-  onSaveEdit: (t: string) => void; onRegenerate?: (retry?: string) => void; onDelete?: () => void; onRewind?: () => void;
+  onSaveEdit: (t: string) => void; onRegenerate?: (retry?: string, feedback?: string, remember?: boolean) => void; onDelete?: () => void; onRewind?: () => void;
 };
 
 /** Same value for redrawing: functions only need to be there or not (they're called through the newest props, below),
@@ -1400,6 +1442,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {onDraw && <button className="icon-btn" title="Draw this: make a picture of this part of the story" onClick={onDraw}><IconImage /></button>}
             {onCode && <button className="icon-btn" title="Build this in Code: talk it through with the coding helper, then build it" onClick={onCode}><IconCode /></button>}
             {onBuild && <button className="btn small" title="Burrow writes these files into a real project, runs the build and fixes the errors until it compiles" onClick={onBuild}><IconCode className="ico" /> Build and check</button>}
+            {onRegenerate && <ThumbsDown onSend={(fb, remember) => onRegenerate(undefined, fb, remember)} />}
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={() => onRegenerate()}><IconRefresh /></button>}
             {onRegenerate && onRetryWith && <RetryWith onPick={onRetryWith} onRetry={onRegenerate} />}
             {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}
@@ -1602,6 +1645,53 @@ const RETRY_KINDS: [string, string, string][] = [
   ["longer", "Longer", "A fuller reply"], ["detail", "More detail", "Add specifics, examples and steps"],
   ["simpler", "Simpler words", "Explained like you're new to it"],
 ];
+/** v0.77.0 back where you left off: where you were reading in each chat (the last 30 chats), kept in this browser. */
+const SCROLL_KEY = "burrow.scrollAt";
+function readScroll(id: string): number | null {
+  try { const v = (JSON.parse(localStorage.getItem(SCROLL_KEY) || "{}") as Record<string, number>)[id]; return typeof v === "number" ? v : null; } catch { return null; }
+}
+let scrollSave = 0;
+function keepScroll(id: string, y: number | null) {
+  clearTimeout(scrollSave);
+  scrollSave = window.setTimeout(() => {
+    try {
+      const m = JSON.parse(localStorage.getItem(SCROLL_KEY) || "{}") as Record<string, number>;
+      delete m[id];
+      if (y != null) m[id] = y;
+      const keys = Object.keys(m);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 30))) delete m[k];
+      localStorage.setItem(SCROLL_KEY, JSON.stringify(m));
+    } catch { /* private window */ }
+  }, 400);
+}
+
+/** v0.77.0 thumbs down teaches: say what went wrong (chips or your own words) and the reply is written again with
+ * that fixed. "Keep this in mind" remembers it for the rest of the chat. */
+const WRONG = ["Too long", "Too short", "Not what I asked", "Made things up", "Wrong tone", "Ignored my instructions", "Repeats itself", "Out of character"];
+function ThumbsDown({ onSend }: { onSend: (feedback: string, remember: boolean) => void }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [more, setMore] = useState("");
+  const [remember, setRemember] = useState(false);
+  const text = [...picked, more.trim()].filter(Boolean).join(", ");
+  return (
+    <Dropdown up align="left" className="thumbs-dd" title="Bad reply: say what went wrong" label="Bad reply" trigger={<IconThumbDown />}
+      onOpenChange={(o) => { if (!o) { setPicked([]); setMore(""); setRemember(false); } }}>
+      {(close) => <div className="thumbs-pop">
+        <div className="plus-head">What went wrong?</div>
+        <div className="thumbs-chips">{WRONG.map((w) => <button key={w} className={"chip" + (picked.includes(w) ? " on" : "")} aria-pressed={picked.includes(w)}
+          onClick={() => setPicked((x) => x.includes(w) ? x.filter((y) => y !== w) : [...x, w])}>{w}</button>)}</div>
+        <textarea rows={2} value={more} maxLength={300} placeholder="Or say it in your own words (optional)" aria-label="What went wrong"
+          onChange={(e) => setMore(e.target.value)} />
+        <label className="toggle small"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Keep this in mind for the rest of this chat</label>
+        <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
+          <button className="btn small ghost" onClick={close}>Cancel</button>
+          <button className="btn small primary" disabled={!text} onClick={() => { close(); onSend(text, remember); }}>Write it again</button>
+        </div>
+      </div>}
+    </Dropdown>
+  );
+}
+
 function RetryWith({ onPick, onRetry }: { onPick: (id: string) => void; onRetry?: (retry?: string) => void }) {
   const [models, setModels] = useState<InstalledModel[] | null>(null);
   return (

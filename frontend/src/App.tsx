@@ -13,7 +13,8 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { JobWindow } from "./components/JobWindow";
 import { playingId, speak, stopSpeaking } from "./voice";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
-import { Sidebar } from "./components/Sidebar";
+import { ChatPeekHost, Sidebar } from "./components/Sidebar";
+import { CustomizePage } from "./pages/Customize";
 import { InboxPage } from "./pages/Inbox";
 import { work } from "./work";
 import { initLanguage } from "./i18n";
@@ -48,10 +49,18 @@ import { CodePage } from "./pages/Code";
 import { WritePage } from "./pages/Write";
 import { ComparePage } from "./pages/Compare";
 import { recApi } from "./recommend";
-import { HelpPage, TutorialModal, seen } from "./tutorials";
+import { HelpPage, TutorialModal, markSeen as markTutSeen, seen } from "./tutorials";
+import { Welcome } from "./components/Welcome";
 import { LockScreen } from "./components/LockScreen";
 import { DesktopSetup } from "./components/DesktopSetup";
 import { DesktopStatus, desktopApi } from "./api";
+import { markSeen, markUnseen, replyDone } from "./components/Done";
+
+// v0.77.0 back where you left off: opening Burrow with no page in the address goes back to the last page
+const LAST_KEY = "burrow.lastRoute";
+if (!window.location.hash.replace(/^#\/?/, "")) {
+  try { const last = localStorage.getItem(LAST_KEY); if (last && last.startsWith("#/")) window.history.replaceState(null, "", last); } catch { /* private window */ }
+}
 
 function parseHash(): { page: string; id: string | null } {
   const [, page = "chat", id = null] = window.location.hash.replace(/^#/, "").split("/");
@@ -139,6 +148,8 @@ export function App() {
   const [phase, setPhase] = useState<"running" | "updating" | "off">("running");
   const [updateFail, setUpdateFail] = useState("");
   const [tour, setTour] = useState(() => !seen("welcome"));
+  // v0.77.0 the Claude-style welcome comes first, on a brand-new Burrow only (then the tour, as before)
+  const [hello, setHello] = useState(() => !seen("welcome") && !seen("hello"));
   const [locked, setLocked] = useState(false);
   const [desk, setDesk] = useState<DesktopStatus | null>(null);  // v0.33.0: the desktop app's first start
   useEffect(() => {  // keep asking until Burrow answers (it can still be starting when the page opens)
@@ -186,7 +197,10 @@ export function App() {
   }, [autoCheckUpdate]);
 
   useEffect(() => {
-    const on = () => setRoute(parseHash());
+    const on = () => {
+      setRoute(parseHash());
+      try { localStorage.setItem(LAST_KEY, window.location.hash || "#/chat"); } catch { /* private window */ }
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
@@ -266,6 +280,26 @@ export function App() {
     api.projects().then(setProjects).catch(() => {});
   }, []);
   useEffect(() => { refreshConvs(); return onHiddenChange(refreshConvs); }, [refreshConvs]);
+  // v0.77.0 chats still replying: keep the list fresh while any is busy; a chat that finishes while you're elsewhere
+  // gets a dot (and the done sound, if it's on)
+  const wasBusy = useRef<Set<string>>(new Set());
+  const anyBusy = convs.some((c) => c.busy);
+  useEffect(() => {
+    const now = new Set(convs.filter((c) => c.busy).map((c) => c.id));
+    wasBusy.current.forEach((id) => {
+      if (!now.has(id) && convs.some((c) => c.id === id)) {
+        replyDone(id);
+        if (!(route.page === "chat" && route.id === id)) markUnseen(id);
+      }
+    });
+    wasBusy.current = now;
+  }, [convs]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!anyBusy) return;
+    const t = setInterval(() => { if (!document.hidden) refreshConvs(); }, 3000);
+    return () => clearInterval(t);
+  }, [anyBusy, refreshConvs]);
+  useEffect(() => { if (route.page === "chat" && route.id) markSeen(route.id); }, [route.page, route.id]);
   useEffect(() => {  // v0.30.0: chats added from elsewhere (an import)
     window.addEventListener("burrow-chats-changed", refreshConvs);
     return () => window.removeEventListener("burrow-chats-changed", refreshConvs);
@@ -296,6 +330,7 @@ export function App() {
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
       onUpdate={() => setDialog("update")} updateFail={updateFail} section={route.id} />; break;
     case "artifacts": body = <ArtifactsPage go={go} />; break;
+    case "customize": body = <CustomizePage tab={route.id} go={go} onChat={(id) => newChatWith(id)} />; break;
     case "inbox": body = <InboxPage go={go} onCount={setInboxOpen} />; break;
     case "chats": body = <ChatsPage convs={convs} projects={projects} go={go} refreshConvs={refreshConvs} />; break;
     case "help": body = <HelpPage />; break;
@@ -360,11 +395,13 @@ export function App() {
       <AskHost />
       <TipHost />
       <CodePanelHost />
+      <ChatPeekHost />
       <PictureViewerHost />
       <SidePanelHost />
       {zoomNote && <div className="zoom-note" role="status">{zoomNote}</div>}
       {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
-      {tour && desk && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}
+      {hello && desk && phase === "running" && <Welcome onDone={() => { markTutSeen("hello"); setHello(false); }} />}
+      {tour && !hello && desk && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}
     </div>
   );
 }

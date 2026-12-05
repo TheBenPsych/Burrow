@@ -207,6 +207,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE projects ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
     if "kind" not in cols:  # v0.45.1: "" (older projects: story), "auto" (decided per chat), "story", "assistant"
         conn.execute("ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+    if "defaults" not in cols:  # v0.77.0: the model, style and modes the project's chats used last
+        conn.execute("ALTER TABLE projects ADD COLUMN defaults TEXT NOT NULL DEFAULT '{}'")
     # v0.37.1: a project's chats and the chat list (newest first) are found without reading every chat
     conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_project ON conversations(project_id, updated_at)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_updated ON conversations(updated_at)")
@@ -393,6 +395,10 @@ def _project(conn: sqlite3.Connection, r: sqlite3.Row | None) -> dict[str, Any] 
         return None
     d = dict(r)
     d["pinned"] = bool(d.get("pinned"))
+    try:
+        d["defaults"] = json.loads(d.get("defaults") or "{}")
+    except ValueError:
+        d["defaults"] = {}
     d["character_ids"] = [x[0] for x in conn.execute(
         "SELECT pc.character_id FROM project_characters pc JOIN characters c ON c.id = pc.character_id"
         " WHERE pc.project_id = ? ORDER BY c.created_at", (d["id"],))]
@@ -421,6 +427,7 @@ def _set_cast(conn: sqlite3.Connection, pid: str, character_ids: list[str]) -> N
 
 
 PROJECT_FIELDS = ("name", "icon", "description", "instructions", "character_id", "kind")
+PROJECT_DEFAULTS = ("model_id", "style", "think", "web")  # v0.77.0
 
 
 def project_kind(pid: str) -> str:
@@ -449,6 +456,15 @@ def update_project(pid: str, p: dict[str, Any]) -> dict[str, Any] | None:
     if "pinned" in p:  # pinning doesn't count as an edit
         with tx() as conn:
             conn.execute("UPDATE projects SET pinned = ? WHERE id = ?", (int(bool(p["pinned"])), pid))
+    if isinstance(p.get("defaults"), dict):  # v0.77.0 remembered model / style / modes (not an edit either)
+        with tx() as conn:
+            r = conn.execute("SELECT defaults FROM projects WHERE id = ?", (pid,)).fetchone()
+            try:
+                cur = json.loads((r[0] if r else "") or "{}")
+            except ValueError:
+                cur = {}
+            cur.update({k: v for k, v in p["defaults"].items() if k in PROJECT_DEFAULTS})
+            conn.execute("UPDATE projects SET defaults = ? WHERE id = ?", (json.dumps(cur), pid))
     with tx() as conn:
         if fields:
             fields["updated_at"] = time.time()

@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.77.0] – 2026-12-05 · Claude style, part 4: settings and projects
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Thumbs down teaches**: under the last reply, say what went wrong (too long, wrong tone, made things up and more,
+  or your own words) and it's written again with that fixed. Tick "Keep this in mind" to keep it for the whole chat.
+- **Think longer** and **More models** in the model menu, with a tag that says how each model fits your graphics card.
+- **Settings → Capabilities**: one switch each for pages and apps, pictures, web search, memory and the done sound.
+- **Settings → Memory about you**, with **Bring your memory from another AI**: copy one message into ChatGPT or another
+  AI, paste its answer back, and pick what Burrow keeps.
+- **Settings → Usage**: how full the graphics card, RAM and drive are, and what Burrow did today and this week.
+- **Customize page** (your name, bottom left): skills, connectors, styles, prompts and characters in tabs.
+- **Welcome** for brand-new installs: your name, what you'll use Burrow for, and light or dark.
+- **Projects remember** the model, reply style and Think and Web settings their chats used last.
+- **New chat from inside a project**: the + next to the project's name at the top of a chat.
+- **Drag chats into projects** from the sidebar.
+- **Chat filters** on the Chats page: project, date and "Has pictures".
+- **Double-click to rename** a chat in the sidebar, the Chats page or the chat's title.
+- **Peek at a chat**: rest the mouse on a chat in the sidebar to see how it ends.
+- **Spinner on chats still replying** and a dot on chats that finished while you were elsewhere.
+- **Back where you left off**: Burrow opens on the page you were on, at the spot you were reading.
+- **Soft done sound** when a reply finishes (off until you switch it on in Settings → Capabilities).
+
 ## [0.76.0] – 2026-12-05 · Claude style, part 3: panels and files
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

@@ -32,6 +32,7 @@ from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, n
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
+from . import usage
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -122,6 +123,7 @@ app.include_router(dupes.router)
 app.include_router(recipes.router)
 app.include_router(scanner.router)
 app.include_router(bridges.router)
+app.include_router(usage.router)  # v0.77.0
 app.include_router(everyday.router)
 app.include_router(learning.router)
 app.include_router(studio.router)
@@ -610,6 +612,7 @@ class ProjectIn(BaseModel):
     character_ids: list[str] | None = None  # the shared cast
     pinned: bool | None = None
     kind: str | None = Field(None, pattern="^(auto|story|assistant)$")  # v0.45.1: what its chats are
+    defaults: dict[str, str | bool | None] | None = None  # v0.77.0 model / style / modes its chats used last
 
 
 class NoteIn(BaseModel):
@@ -704,7 +707,14 @@ class ConversationPatch(BaseModel):
 
 @app.get("/api/conversations")
 def list_conversations(project_id: str | None = None) -> list[dict[str, Any]]:
-    return db.list_conversations(project_id)
+    convs = db.list_conversations(project_id)
+    with db.tx() as conn:  # v0.77.0 filter chats with pictures
+        pics = {r[0] for r in conn.execute("SELECT DISTINCT conversation_id FROM message_pictures")}
+    for c in convs:  # v0.77.0 a spinner on chats still replying
+        task = _chat_tasks.get(c["id"])
+        c["busy"] = bool(task and not task.done())
+        c["has_pictures"] = c["id"] in pics
+    return convs
 
 
 PREVIEW_MAX = 150_000  # characters: bigger pages show an icon instead of a little preview
@@ -749,7 +759,25 @@ def create_conversation(c: ConversationIn) -> dict[str, Any]:
         db.touch_project(project["id"])
     if c.incognito:  # v0.22.0: not listed, not searched, no memories, deleted when you leave it
         conv = db.update_conversation(conv["id"], {"settings": {**(conv.get("settings") or {}), "incognito": True}}) or conv
+    elif project and project.get("defaults"):  # v0.77.0 a project remembers its style and modes
+        conv = db.update_conversation(conv["id"], {"settings": project_settings(conv.get("settings") or {}, project["defaults"])}) or conv
     return {**conv, "messages": db.list_messages(conv["id"])}
+
+
+def project_settings(settings: dict[str, Any], d: dict[str, Any]) -> dict[str, Any]:
+    """v0.77.0 a new chat in a project starts with the style and modes the project's chats used last."""
+    out = dict(settings)
+    for k in ("think", "web"):
+        v = d.get(k)
+        if v in ("on", "off"):
+            out[k] = v == "on"
+    if d.get("style"):
+        out["style"] = d["style"]
+    return out
+
+
+def _tri(v: Any) -> str:
+    return "auto" if v is None else "on" if v else "off"
 
 
 @app.get("/api/conversations/{cid}")
@@ -773,6 +801,10 @@ def patch_conversation(cid: str, p: ConversationPatch) -> dict[str, Any]:
     out = db.update_conversation(cid, data)
     if not out:
         raise _404("Conversation not found")
+    if "settings" in data and out.get("project_id") and not (out.get("settings") or {}).get("incognito"):
+        st = out.get("settings") or {}  # v0.77.0 the project remembers this chat's style and modes
+        db.update_project(out["project_id"], {"defaults": {"think": _tri(st.get("think")), "web": _tri(st.get("web")),
+                                                           "style": str(st.get("style") or "")}})
     return out
 
 
@@ -899,6 +931,7 @@ class ChatIn(BaseModel):
     browser: bool = False  # v0.50 Browser in chat: the locked browser does the job first
     attachments: list[str] = Field(default_factory=list, max_length=20)  # uploaded pictures / files to send with it
     retry: str = ""  # v0.75.0 retry with options: "shorter" | "longer" | "detail" | "simpler" (with regenerate)
+    feedback: str = Field("", max_length=400)  # v0.77.0 thumbs down: what went wrong (with regenerate)
 
 
 
@@ -912,6 +945,18 @@ RETRY_NOTES = {
     "detail": "Write this reply again with more detail: add specifics, examples and steps.",
     "simpler": "Write this reply again in simpler words, as if for a beginner.",
 }
+
+def feedback_note(text: str) -> str:
+    """v0.77.0 the user marked the last version of this reply as bad and said why."""
+    return ("The user didn't like the last version of this reply. What was wrong: "
+            f"{' '.join(text.split())[:400]}. Write it again and fix exactly that.")
+
+
+def lessons_note(conv: dict[str, Any]) -> str:
+    """v0.77.0 what the user asked to be remembered from thumbs-down notes in this chat."""
+    ls = [str(x).strip()[:200] for x in ((conv.get("settings") or {}).get("lessons") or []) if str(x).strip()][-5:]
+    return ("In this chat the user asked you to keep these in mind: " + "; ".join(ls) + ".") if ls else ""
+
 
 LATE_HEAD = "[Burrow's notes for this reply (the user doesn't see them; don't mention them)]"
 
@@ -1955,6 +2000,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 late.append(feel.reply_note())
             if body.regenerate and RETRY_NOTES.get(body.retry):  # v0.75.0 retry with options
                 late.append(RETRY_NOTES[body.retry])
+            if body.regenerate and body.feedback.strip():  # v0.77.0 thumbs down teaches
+                late.append(feedback_note(body.feedback))
+            if lessons_note(conv):
+                late.append(lessons_note(conv))
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
             if code_mode and _is_story(conv):  # v0.41.0: the story character steps aside for a coding question
                 system = coding.system_for_story(f"Today's date is {websearch.today()}.")
