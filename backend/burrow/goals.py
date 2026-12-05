@@ -229,9 +229,13 @@ async def _run_all() -> None:
             await run(ready[0]["id"])
 
 
-def _specs() -> list[dict[str, Any]]:
+def _specs(in_thread: bool = False) -> list[dict[str, Any]]:
+    tools = dict(GOAL_TOOLS)
+    if in_thread:  # v0.62.0 shared project memory, ask other threads, ask the project
+        from . import threads
+        tools.update(threads.GOAL_TOOLS)
     out = [{"type": "function", "function": {"name": n, "description": t["desc"], "parameters": t["schema"]}}
-           for n, t in GOAL_TOOLS.items()]
+           for n, t in tools.items()]
     return out + agent.specs([n for n in agent.ACTIONS if n not in ("start_goal",)])
 
 
@@ -295,6 +299,12 @@ async def run(gid: str) -> dict[str, Any]:
     elif g["plan"]:  # picking up after a pause: say where it was
         msgs.append({"role": "user", "content": "You already planned this (continue from the first step not done):\n"
                      + "\n".join(f"- [{'x' if s.get('done') else ' '}] {s['text']}" for s in g["plan"])})
+    from . import threads  # late import
+    in_thread = bool(threads.by_goal(gid))
+    if in_thread and conv.get("project_id"):  # v0.62.0 every thread reads the shared project memory
+        shared = threads.project_context(conv["project_id"])
+        if shared:
+            msgs.insert(1, {"role": "system", "content": shared})
     seen: set[str] = set()
     ctx = {"cid": g["conversation_id"], "conv": conv, "goal": gid}
     try:
@@ -312,11 +322,12 @@ async def run(gid: str) -> dict[str, Any]:
             notes = _answers(g, seen)
             if notes:
                 msgs.append({"role": "user", "content": "\n".join(notes)})
-            if len(msgs) > 24:  # keep the start (rules, goal) and the most recent steps
-                msgs = msgs[:2] + msgs[-20:]
-                while msgs[2]["role"] == "tool":
-                    msgs.pop(2)
-            reply = await llm.manager.complete_tools(msgs, _specs(), {"think": False, "max_tokens": 3000,
+            if len(msgs) > 24:  # keep the start (rules, shared memory, goal) and the most recent steps
+                head = 3 if msgs[1]["role"] == "system" else 2
+                msgs = msgs[:head] + msgs[-20:]
+                while msgs[head]["role"] == "tool":
+                    msgs.pop(head)
+            reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {"think": False, "max_tokens": 3000,
                                                                       "temperature": 0.7})
             calls = reply.get("tool_calls") or []
             if not calls:
@@ -378,6 +389,11 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         return "Asked. Carry on with what doesn't depend on the answer."
     if name == "finish":
         return "Finished."
+    if name in ("save_to_project", "ask_thread", "ask_project"):
+        from . import threads  # late import
+        out = await threads.goal_tool(name, args, g)
+        _log(g, f"{name.replace('_', ' ').capitalize()}: {out[:150]}")
+        return out
     if name in agent.ACTIONS:
         a = agent.ACTIONS[name]
         out = await agent.do(name, args, ctx)

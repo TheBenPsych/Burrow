@@ -267,6 +267,8 @@ def _spec(name: str, a: dict[str, Any]) -> dict[str, Any]:
     for k, t in a["params"].items():
         base = t.split(" ", 1)[0]
         props[k] = {"type": base, **({"description": t.split(" ", 1)[1].strip("()")} if " " in t else {})}
+        if base == "array":  # v0.62.0 a list of {title, ask} (split into threads)
+            props[k]["items"] = {"type": "object", "properties": {"title": {"type": "string"}, "ask": {"type": "string"}}}
     desc = a["desc"]
     if name == "run_my_tool" and my_tools():
         desc += " Saved tools: " + "; ".join(f"{t['name']} ({t['description'][:80]})" for t in my_tools()[:12])

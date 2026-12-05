@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Thread, Waiting, isActive, threadsApi } from "../threads";
+import { thumbUrl } from "../api";
+import { CardLine, LibItem, Thread, Waiting, isActive, threadsApi } from "../threads";
 import { IconX } from "./icons";
 
 /** v0.61.0 the right side of a coordinator chat: "Waiting on you", running threads with progress, and result cards. */
@@ -10,28 +11,59 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
   const [err, setErr] = useState("");
   const [ask, setAsk] = useState("");
   const [adding, setAdding] = useState(false);
-  const load = useCallback(() => threadsApi.list(pid).then((r) => { setThreads(r.threads); setWaiting(r.waiting); setErr(""); })
+  const [tab, setTab] = useState<"threads" | "library" | "ask">("threads");
+  const [line, setLine] = useState<CardLine | null>(null);
+  const [after, setAfter] = useState("");
+  const [two, setTwo] = useState(false);
+  const [ways, setWays] = useState(["", ""]);
+  const load = useCallback(() => threadsApi.list(pid).then((r) => { setThreads(r.threads); setWaiting(r.waiting); setLine(r.line); setErr(""); })
     .catch((e) => setErr(e.message)), [pid]);
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
-  const act = async (t: Thread, a: "pause" | "resume" | "stop") => {
-    try { await threadsApi.act(t.id, a); load(); } catch (e) { setErr((e as Error).message); }
+  const act = async (t: Thread, a: "pause" | "resume" | "stop" | "aside" | "keep", days = 0) => {
+    try { await threadsApi.act(t.id, a, "", undefined, days); load(); } catch (e) { setErr((e as Error).message); }
   };
   const newThread = async () => {
     if (!ask.trim()) return;
-    try { await threadsApi.start(pid, ask.trim()); setAsk(""); setAdding(false); load(); } catch (e) { setErr((e as Error).message); }
+    try {
+      if (two && ways[0].trim() && ways[1].trim()) await threadsApi.twoWays(pid, ask.trim(), ways[0].trim(), ways[1].trim());
+      else await threadsApi.start(pid, ask.trim(), "", "", after);
+      setAsk(""); setAdding(false); setAfter(""); setTwo(false); setWays(["", ""]); load();
+    } catch (e) { setErr((e as Error).message); }
   };
-  const running = (threads || []).filter((t) => t.state !== "done");
-  const results = (threads || []).filter((t) => t.state === "done");
+  const all = threads || [];
+  const running = all.filter((t) => !["done", "aside"].includes(t.state));
+  const results = all.filter((t) => t.state === "done");
+  const aside = all.filter((t) => t.state === "aside");
+  const nameOf = (id: string) => all.find((x) => x.id === id)?.title || "another thread";
   return (
     <aside className="thr-panel" aria-label="Threads">
       <div className="thr-head"><strong className="grow">Threads</strong>
         <button className="btn small" onClick={() => setAdding(!adding)}>New thread</button>
         <button className="icon-btn" onClick={onClose} aria-label="Hide threads" title="Hide threads"><IconX className="ico" /></button></div>
+      <div className="seg thr-tabs" role="tablist">
+        {(["threads", "library", "ask"] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""}
+          onClick={() => setTab(k)}>{k === "threads" ? "Threads" : k === "library" ? "Library" : "Ask the project"}</button>)}
+      </div>
+      {tab === "library" && <Library pid={pid} go={go} />}
+      {tab === "ask" && <AskProject pid={pid} threads={all} />}
+      {tab === "threads" && <>
       {adding && <div className="thr-new">
         <textarea rows={3} value={ask} placeholder="What should this thread do?" onChange={(e) => setAsk(e.target.value)} autoFocus />
-        <div className="row" style={{ gap: 6 }}><button className="btn small primary" disabled={!ask.trim()} onClick={newThread}>Start</button>
+        {all.length > 0 && !two && <label className="thr-opt">Start after
+          <select value={after} onChange={(e) => setAfter(e.target.value)}>
+            <option value="">nothing (start now)</option>
+            {all.filter((t) => t.state !== "done").map((t) => <option key={t.id} value={t.id}>{t.title} is done (gets what it made)</option>)}
+          </select></label>}
+        <label className="toggle thr-opt"><input type="checkbox" checked={two} onChange={(e) => setTwo(e.target.checked)} /> Try two ways and keep the better one</label>
+        {two && <div className="thr-ways">
+          <input value={ways[0]} placeholder="Way A, e.g. funny and light" onChange={(e) => setWays([e.target.value, ways[1]])} />
+          <input value={ways[1]} placeholder="Way B, e.g. dark and serious" onChange={(e) => setWays([ways[0], e.target.value])} /></div>}
+        <div className="row" style={{ gap: 6 }}><button className="btn small primary" disabled={!ask.trim() || (two && !(ways[0].trim() && ways[1].trim()))} onClick={newThread}>Start</button>
           <button className="btn small ghost" onClick={() => setAdding(false)}>Cancel</button></div></div>}
       {err && <p className="warn-text">{err}</p>}
+      {line && (line.now || line.next.length > 0) && <div className="thr-line" title="Threads take turns on the graphics card, one at a time, so your PC never runs out of memory.">
+        <span className="dot" />{line.now ? <>Graphics card: <b>{line.now}</b></> : "Graphics card is free"}
+        {line.next.length > 0 && <span className="faint"> · next: {line.next.join(", ")}</span>}</div>}
       {waiting.length > 0 && <div className="thr-wait">
         <div className="thr-sub">Waiting on you ({waiting.length})</div>
         {waiting.map((w) => <WaitCard key={w.id} w={w} onDone={load} onOpen={() => { const t = threads?.find((x) => x.id === w.thread_id); if (t) go("chat", t.conversation_id); }} />)}
@@ -39,7 +71,7 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
       {threads === null && <div className="empty"><span className="spinner" /></div>}
       {threads && threads.length === 0 && <p className="hint">No threads yet. Ask the coordinator for something that takes a while,
         like "write chapters 1 to 3" or "make the cast", and it starts threads for it here. Or press New thread.</p>}
-      {running.map((t) => <ThreadCard key={t.id} t={t} onOpen={() => go("chat", t.conversation_id)} act={(a) => act(t, a)} />)}
+      {running.map((t) => <ThreadCard key={t.id} t={t} afterName={t.after_id ? nameOf(t.after_id) : ""} onOpen={() => go("chat", t.conversation_id)} act={(a, d) => act(t, a, d)} />)}
       {results.length > 0 && <><div className="thr-sub">Results</div>
         {results.map((t) => (
           <button key={t.id} className="thr-card thr-result" onClick={() => go("chat", t.conversation_id)}>
@@ -47,18 +79,71 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
             {t.summary && <span className="thr-last">{t.summary}</span>}
           </button>
         ))}</>}
+      {aside.length > 0 && <details className="thr-aside"><summary className="thr-sub">Set aside ({aside.length})</summary>
+        {aside.map((t) => <div key={t.id} className="thr-card">
+          <button className="thr-open" onClick={() => go("chat", t.conversation_id)}><span className="thr-title">{t.title}</span>
+            <span className="thr-last">{t.aside_until ? `Comes back ${new Date(t.aside_until * 1000).toLocaleDateString()}` : "Until you bring it back"}</span></button>
+          <div className="thr-btns"><button className="btn small ghost" onClick={() => act(t, "resume")}>Bring it back</button></div></div>)}
+      </details>}
+      </>}
     </aside>
   );
 }
 
-function ThreadCard({ t, onOpen, act }: { t: Thread; onOpen: () => void; act: (a: "pause" | "resume" | "stop") => void }) {
+function Library({ pid, go }: { pid: string; go: (page: string, id?: string) => void }) {
+  const [items, setItems] = useState<LibItem[] | null>(null);
+  const [notes, setNotes] = useState<{ id: string; title: string }[]>([]);
+  useEffect(() => { threadsApi.library(pid).then((r) => { setItems(r.items); setNotes(r.notes); }).catch(() => setItems([])); }, [pid]);
+  if (items === null) return <div className="empty"><span className="spinner" /></div>;
+  const pics = items.filter((i) => i.kind === "picture");
+  const writing = items.filter((i) => i.kind === "writing");
+  return <div className="thr-lib">
+    {items.length === 0 && notes.length === 0 && <p className="hint">Everything the threads make lands here: writing, pictures and notes.</p>}
+    {pics.length > 0 && <><div className="thr-sub">Pictures ({pics.length})</div>
+      <div className="thr-pics">{pics.slice(0, 60).map((i) => <button key={i.image_id} title={`${i.thread}: ${i.title}`} onClick={() => go("chat", i.conversation_id)}>
+        <img src={thumbUrl(i.image_id!)} alt={i.title} loading="lazy" /></button>)}</div></>}
+    {writing.length > 0 && <><div className="thr-sub">Writing ({writing.length})</div>
+      {writing.map((i) => <button key={i.message_id} className="thr-card thr-result" onClick={() => go("chat", i.conversation_id)}>
+        <span className="thr-title">{i.title}</span><span className="thr-last">{i.thread} · {i.words?.toLocaleString()} words</span></button>)}</>}
+    {notes.length > 0 && <><div className="thr-sub">Shared project memory ({notes.length} notes)</div>
+      <p className="hint">Every thread reads these. Threads add to them as they decide things. Edit them on the project page.</p>
+      <ul className="thr-notes">{notes.slice(0, 30).map((n) => <li key={n.id}>{n.title}</li>)}</ul></>}
+  </div>;
+}
+
+function AskProject({ pid, threads }: { pid: string; threads: Thread[] }) {
+  const [q, setQ] = useState("");
+  const [who, setWho] = useState("");
+  const [a, setA] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!q.trim()) return;
+    setBusy(true); setA("");
+    try { setA((await threadsApi.ask(pid, q.trim(), who)).answer); } catch (e) { setA((e as Error).message); } finally { setBusy(false); }
+  };
+  return <div className="thr-askbox">
+    <p className="hint">Ask anything about the project. It answers from the notes and what the threads made, and says where it found it.</p>
+    <select value={who} onChange={(e) => setWho(e.target.value)}>
+      <option value="">The whole project</option>
+      {threads.map((t) => <option key={t.id} value={t.title}>Only: {t.title}</option>)}
+    </select>
+    <textarea rows={2} value={q} placeholder="e.g. What did we name the captain?" onChange={(e) => setQ(e.target.value)}
+      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }} />
+    <button className="btn small primary" disabled={busy || !q.trim()} onClick={go}>{busy ? "Reading…" : "Ask"}</button>
+    {a && <div className="explain-pop">{a}</div>}
+  </div>;
+}
+
+function ThreadCard({ t, onOpen, act, afterName }: { t: Thread; onOpen: () => void; afterName: string; act: (a: "pause" | "resume" | "stop" | "aside" | "keep", days?: number) => void }) {
   const pct = t.total ? Math.round((100 * t.done) / t.total) : 0;
   return (
     <div className={"thr-card" + (t.waiting ? " wait" : "")}>
       <button className="thr-open" onClick={onOpen}>
         <span className="thr-title">{t.title}</span>
         <span className={"thr-state s-" + t.state}>{isActive(t) && t.state === "running" && <span className="spinner sm" />}{t.state_label}
-          {t.total > 0 && ` · ${t.done} of ${t.total}`}</span>
+          {t.total > 0 && ` · ${t.done} of ${t.total}`}{t.line > 1 && ` · ${t.line}${["", "st", "nd", "rd"][t.line] || "th"} in line`}</span>
+        {t.state === "after" && <span className="thr-last">Starts when {afterName} is done, with what it made.</span>}
+        {t.way && <span className="thr-last">Way: {t.way}</span>}
         {t.total > 0 && <span className="thr-bar"><i style={{ width: pct + "%" }} /></span>}
         {t.last && <span className="thr-last">{t.last}</span>}
       </button>
@@ -66,6 +151,10 @@ function ThreadCard({ t, onOpen, act }: { t: Thread; onOpen: () => void; act: (a
         {["running", "queued"].includes(t.state) && <button className="btn small ghost" onClick={() => act("pause")}>Pause</button>}
         {["paused", "stopped", "error"].includes(t.state) && <button className="btn small ghost" onClick={() => act("resume")}>Carry on</button>}
         {!["stopped", "done"].includes(t.state) && <button className="btn small ghost" onClick={() => act("stop")}>Stop</button>}
+        {t.pair && <button className="btn small" onClick={() => act("keep")} title="Keep this way; the other is set aside">Keep this one</button>}
+        <select className="thr-aside-pick" value="" aria-label="Set this thread aside" onChange={(e) => { if (e.target.value) act("aside", Number(e.target.value)); }}>
+          <option value="">Set aside…</option><option value="1">for a day</option><option value="3">for 3 days</option>
+          <option value="7">for a week</option><option value="0">until I bring it back</option></select>
       </div>
     </div>
   );

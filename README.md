@@ -155,6 +155,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   it, and **Make your own theme** checks your colours stay easy to read.
 - 🧵 **Coordinator and threads**: in a project, talk to a coordinator that starts threads for bigger pieces of work.
   Each thread works on its own with a live checklist; questions wait for you at the top, results land on the right.
+  Threads take turns on the graphics card, hand work to each other, share the project's notes, and can try two ways
+  so you keep the better one. The Library tab collects everything they made.
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.

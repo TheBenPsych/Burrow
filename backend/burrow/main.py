@@ -1778,15 +1778,19 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if not needs_swap:
                 async for ev in _role_switch(conv, status, code_mode):
                     yield ev
-            if (needs_swap and llm.manager.status()["state"] != "ready" and user_msg and not code_mode
+            coord_cpu = (threads.is_coordinator(conv) and needs_swap and llm.manager.status()["state"] != "ready"
+                         and user_msg and helper.picked_id())  # v0.62.0 the coordinator never waits for the card
+            if coord_cpu or (needs_swap and llm.manager.status()["state"] != "ready" and user_msg and not code_mode
                     and images.manager.busy() and db.get_setting("cpu_quick_answers", True) and helper.picked_id()
                     and not _is_story(conv) and len(user_msg["content"]) <= 300):
                 # v0.46.0: pictures are being drawn, so a short question is answered by the small helper model on the
                 # processor instead of swapping the big model back (the pictures keep the graphics card)
                 quick_text = []
                 if await helper.helper.ensure():
-                    yield step("cpu", "Answering on the processor while your pictures finish")
-                    msgs_q = [{"role": "system", "content": "Answer briefly, plainly and kindly."}] + [
+                    yield step("cpu", "The coordinator answers on the processor while the graphics card is busy"
+                               if coord_cpu else "Answering on the processor while your pictures finish")
+                    msgs_q = [{"role": "system", "content": threads.cpu_rules(conv["project_id"]) if coord_cpu
+                               else "Answer briefly, plainly and kindly."}] + [
                         {"role": m["role"], "content": m["content"]} for m in history[-6:]
                         if m["role"] in ("user", "assistant") and isinstance(m.get("content"), str)]
                     try:
@@ -1798,7 +1802,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     except helper.HelperError:
                         pass
                 if quick_text:
-                    qmsg = db.add_message(cid, "assistant", "".join(quick_text), "", "Helper (processor)")
+                    said_q = "".join(quick_text)
+                    if coord_cpu:  # START THREAD lines become real threads
+                        said_q = threads.apply_cpu_reply(conv["project_id"], said_q)
+                    qmsg = db.add_message(cid, "assistant", said_q, "", "Helper (processor)")
                     yield step("cpu", "Answered on the processor", "done")
                     yield _sse({"type": "done", "message": qmsg, "truncated": False})
                     return

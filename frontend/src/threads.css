@@ -24,3 +24,20 @@
   background: var(--surface); width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
 .proj-coord:hover { border-color: var(--accent); }
 @media (max-width: 1000px) { .thr-panel { position: fixed; right: 0; top: 0; bottom: 0; z-index: 40; box-shadow: var(--shadow-pop); } }
+/* v0.62.0 */
+.thr-tabs { display: flex; gap: 2px; }
+.thr-tabs button { flex: 1; font-size: 12.5px; }
+.thr-opt { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); margin: 6px 0; flex-wrap: wrap; }
+.thr-opt select { flex: 1; min-width: 0; }
+.thr-ways { display: grid; gap: 6px; margin-bottom: 6px; }
+.thr-line { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px;
+  border-radius: 10px; background: var(--panel-2); }
+.thr-line .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.thr-aside-pick { font-size: 12px; padding: 3px 6px; max-width: 120px; }
+.thr-aside summary { cursor: pointer; }
+.thr-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.thr-pics button { border: 0; padding: 0; background: none; cursor: pointer; border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
+.thr-pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thr-notes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.thr-askbox { display: grid; gap: 8px; }
+.thr-lib { display: grid; gap: 8px; }

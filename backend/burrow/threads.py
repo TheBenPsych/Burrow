@@ -50,6 +50,11 @@ def _db() -> None:
     if not _ready:
         with db.tx() as conn:
             conn.executescript(SCHEMA)
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(threads)")}
+            for col, kind in (("after_id", "TEXT NOT NULL DEFAULT ''"), ("aside_until", "REAL NOT NULL DEFAULT 0"),
+                              ("pair", "TEXT NOT NULL DEFAULT ''"), ("way", "TEXT NOT NULL DEFAULT ''")):
+                if col not in cols:  # v0.62.0 handoffs, set aside, try two ways
+                    conn.execute(f"ALTER TABLE threads ADD COLUMN {col} {kind}")
         _ready = True
 
 
@@ -116,9 +121,35 @@ def coordinator_note(pid: str) -> str:
     return COORD_RULES + "\n\nThreads in this project:\n" + ("\n".join(lines) if lines else "(none yet)")
 
 
+def cpu_rules(pid: str) -> str:
+    """v0.62.0 the coordinator on the small helper model (the graphics card is busy): no tool calls, so it starts
+    threads with plain lines that Burrow turns into real ones."""
+    return (coordinator_note(pid) + "\n\nTo start a thread, end your reply with one line per thread, exactly like:\n"
+            "START THREAD: short title | what the thread should do, in full\nOnly start threads the user asked for.")
+
+
+def apply_cpu_reply(pid: str, text: str) -> str:
+    import re
+    keep, made = [], []
+    for line in text.splitlines():
+        m = re.match(r"\s*START THREAD:\s*(.+?)\s*\|\s*(.+)$", line, re.I)
+        if m:
+            try:
+                made.append(start(pid, m.group(1), m.group(2), from_ref="coordinator-cpu")["title"])
+            except HTTPException:
+                pass
+        else:
+            keep.append(line)
+    out = "\n".join(keep).strip()
+    if made:
+        goals.kick()
+        out += "\n\nStarted: " + ", ".join(f"**{t}**" for t in made)
+    return out
+
+
 # ---------------------------------------------------------------------------------------------- threads
 
-LABELS = {"draft": "Plan ready", "planning": "Planning", "queued": "In line", "running": "Working", "paused": "Paused",
+LABELS = {"after": "Waits for another thread", "aside": "Set aside", "draft": "Plan ready", "planning": "Planning", "queued": "In line", "running": "Working", "paused": "Paused",
           "stopped": "Stopped", "done": "Done", "error": "Stopped by a problem"}
 
 
@@ -130,13 +161,19 @@ def _view(t: dict[str, Any]) -> dict[str, Any]:
         state = "paused"
     elif t["hold"] == "stopped":
         state = "stopped"
+    elif t["hold"] == "aside":
+        state = "aside"
+    elif not t["goal_id"] and t.get("after_id"):
+        state = "after"
     waits = [i for i in inbox.items("open", 200) if (i["ref"] or {}).get("goal") == t["goal_id"] and t["goal_id"]]
     log = (g or {}).get("log") or []
     return {"id": t["id"], "project_id": t["project_id"], "conversation_id": t["conversation_id"], "goal_id": t["goal_id"],
             "title": t["title"], "ask": t["ask"], "state": state, "state_label": "Waiting on you" if waits and state not in ("done", "stopped") else LABELS.get(state, state),
             "plan": plan, "done": sum(1 for s in plan if s.get("done")), "total": len(plan),
             "last": log[-1]["text"] if log else "", "summary": (g or {}).get("summary", ""), "error": (g or {}).get("error", ""),
-            "waiting": len(waits), "created_at": t["created_at"], "updated_at": max(t["updated_at"], (g or {}).get("updated_at", 0))}
+            "waiting": len(waits), "after_id": t.get("after_id", ""), "aside_until": t.get("aside_until", 0),
+            "pair": t.get("pair", ""), "way": t.get("way", ""), "line": _line_pos(t["goal_id"]) if state == "queued" else 0,
+            "created_at": t["created_at"], "updated_at": max(t["updated_at"], (g or {}).get("updated_at", 0))}
 
 
 def get(tid: str) -> dict[str, Any] | None:
@@ -148,7 +185,31 @@ def list_threads(pid: str) -> list[dict[str, Any]]:
     _db()
     with db.tx() as conn:
         rows = [dict(r) for r in conn.execute("SELECT * FROM threads WHERE project_id = ? ORDER BY created_at DESC", (pid,))]
+    now = time.time()
+    for r in rows:  # v0.62.0 a thread set aside comes back when its days are up
+        if r["hold"] == "aside" and r.get("aside_until") and r["aside_until"] <= now:
+            _set(r["id"], hold="paused", aside_until=0)
+            r["hold"], r["aside_until"] = "paused", 0
+            _coord_say(pid, f"**{r['title']}** is back from being set aside. Press Carry on when you want it to go on.")
     return [_view(r) for r in rows]
+
+
+def _line_pos(gid: str) -> int:
+    """Place in the graphics card line: threads take turns on the chat model, one at a time."""
+    if not gid:
+        return 0
+    queued = [g["id"] for g in reversed(goals.all_goals(200)) if g["state"] == "queued"]
+    return queued.index(gid) + 1 if gid in queued else 0
+
+
+def card_line() -> dict[str, Any]:
+    """Who has the graphics card now, and who's next (for the strip at the top of the threads list)."""
+    gs = goals.all_goals(200)
+    run = next((g for g in gs if g["state"] == "running"), None)
+    nxt = [g for g in reversed(gs) if g["state"] == "queued"]
+    name = lambda g: ((by_goal(g["id"]) or {}).get("title") or g["goal"][:50])  # noqa: E731
+    from . import images
+    return {"now": name(run) if run else "", "next": [name(g) for g in nxt[:3]], "pictures": bool(images.manager.busy())}
 
 
 def by_goal(gid: str) -> dict[str, Any] | None:
@@ -165,8 +226,10 @@ def find(pid: str, name: str) -> dict[str, Any] | None:
         next((t for t in rows if name and name in t["title"].lower()), None)
 
 
-def start(pid: str, title: str, ask: str, from_ref: str = "", plan_first: bool | None = None) -> dict[str, Any]:
-    """A new thread: a chat in the project and a goal that works through it."""
+def start(pid: str, title: str, ask: str, from_ref: str = "", plan_first: bool | None = None, after: str = "",
+          pair: str = "", way: str = "") -> dict[str, Any]:
+    """A new thread: a chat in the project and a goal that works through it. after (v0.62.0 handoffs): it waits for
+    that thread to finish, then starts with what it made."""
     if not db.get_project(pid):
         raise HTTPException(404, "Project not found")
     ask = ask.strip()
@@ -178,14 +241,38 @@ def start(pid: str, title: str, ask: str, from_ref: str = "", plan_first: bool |
     tid, now = db.new_id(), time.time()
     db.update_conversation(conv["id"], {"settings": {"thread": tid}})
     with db.tx() as conn:
-        conn.execute("INSERT INTO threads (id, project_id, conversation_id, title, ask, from_ref, created_at, updated_at) "
-                     "VALUES (?,?,?,?,?,?,?,?)", (tid, pid, conv["id"], title, ask[:4000], from_ref[:200], now, now))
-    db.add_message(conv["id"], "user", ask)
+        conn.execute("INSERT INTO threads (id, project_id, conversation_id, title, ask, from_ref, after_id, pair, way, "
+                     "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                     (tid, pid, conv["id"], title, ask[:4000], from_ref[:200], after, pair, way[:400], now, now))
+    db.add_message(conv["id"], "user", ask + (f"\n\n(Way to try: {way})" if way else ""))
     first = bool(db.get_setting("plan_first", True)) if plan_first is None else plan_first
-    g = goals.create(ask, conv["id"], draft=first)
-    _set(tid, goal_id=g["id"])
+    dep = _raw(after) if after else None
+    if dep and ((goals.get(dep["goal_id"]) or {}).get("state") != "done"):
+        _coord_say(pid, f"Started a thread: **{title}**. It starts when **{dep['title']}** is done, with what that made.")
+        _set(tid, hold="")
+        return get(tid) or {}
+    _begin(tid, first)
     _coord_say(pid, f"Started a thread: **{title}**" + (" (its plan is ready to check first)" if first else ""))
     return get(tid) or {}
+
+
+def _begin(tid: str, plan_first: bool, handoff: str = "") -> None:
+    t = _need(tid)
+    ask = t["ask"] + (f"\n\nTry it this way: {t['way']}" if t.get("way") else "")
+    if handoff:
+        ask += "\n\nWhat the thread before this one made (build on it):\n" + handoff
+        db.add_message(t["conversation_id"], "assistant", "**Handed over from the thread before:**\n\n" + handoff[:3000])
+    g = goals.create(ask, t["conversation_id"], draft=plan_first)
+    _set(tid, goal_id=g["id"])
+
+
+def handoff_text(t: dict[str, Any], limit: int = 6000) -> str:
+    """A finished thread's result: its summary and the parts it wrote (newest last), cut to fit."""
+    g = goals.get(t["goal_id"]) or {}
+    parts = [db.get_message(m) for m in g.get("parts") or []]
+    body = "\n\n".join(m["content"] for m in parts if m)
+    text = (g.get("summary") or "") + ("\n\n" + body if body else "")
+    return text[-limit:].strip()
 
 
 def _coord_say(pid: str, text: str) -> None:
@@ -234,6 +321,38 @@ def change(tid: str, text: str) -> dict[str, Any]:
     return get(tid) or {}
 
 
+def set_aside(tid: str, days: int) -> dict[str, Any]:
+    """v0.62.0 set a thread aside: it pauses and folds away; after the days you picked it comes back (0 = until you
+    bring it back)."""
+    t = _need(tid)
+    if t["goal_id"]:
+        goals.stop(t["goal_id"])
+    _set(tid, hold="aside", aside_until=time.time() + days * 86400 if days > 0 else 0)
+    return get(tid) or {}
+
+
+def keep_way(tid: str) -> dict[str, Any]:
+    """v0.62.0 try two ways: keep this one, and the other way is stopped and set aside."""
+    t = _need(tid)
+    if t.get("pair"):
+        _db()
+        with db.tx() as conn:
+            others = [dict(r) for r in conn.execute("SELECT * FROM threads WHERE pair = ? AND id != ?", (t["pair"], tid))]
+        for o in others:
+            if o["goal_id"]:
+                goals.stop(o["goal_id"])
+            _set(o["id"], hold="aside", aside_until=0)
+        _set(tid, pair="")
+        _coord_say(t["project_id"], f"Kept **{t['title']}** ({t.get('way') or 'this way'}). The other way is set aside.")
+    return get(tid) or {}
+
+
+def try_two_ways(pid: str, title: str, ask: str, way_a: str, way_b: str) -> list[dict[str, Any]]:
+    pair = db.new_id()
+    return [start(pid, f"{title} (way {n})", ask, pair=pair, way=w, plan_first=False)
+            for n, w in (("A", way_a), ("B", way_b))]
+
+
 def _need(tid: str) -> dict[str, Any]:
     t = _raw(tid)
     if not t:
@@ -267,6 +386,12 @@ def on_goal_done(g: dict[str, Any], summary: str) -> None:
     if not t:
         return
     _coord_say(t["project_id"], f"**{t['title']}** is done. {summary}".strip())
+    _db()
+    with db.tx() as conn:
+        waiting = [dict(r) for r in conn.execute("SELECT * FROM threads WHERE after_id = ? AND goal_id = ''", (t["id"],))]
+    for w in waiting:  # v0.62.0 handoffs: the next thread starts with what this one made
+        _begin(w["id"], False, handoff_text(t))
+        _coord_say(t["project_id"], f"Handed over to **{w['title']}**, which starts now.")
 
 
 # ---------------------------------------------------------------------------------------------- coordinator tools
@@ -294,11 +419,58 @@ async def _a_list(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     return coordinator_note(pid).split("\n\n", 1)[-1] if pid else "Not in a project."
 
 
+async def _a_split(args: dict[str, Any], ctx: dict[str, Any]) -> str:
+    """Split a big ask into threads; each one can wait for the one before and start with what it made."""
+    pid = (ctx.get("conv") or {}).get("project_id") or ""
+    if not pid:
+        return "This chat isn't in a project."
+    parts = [p for p in (args.get("threads") or []) if isinstance(p, dict) and (p.get("ask") or p.get("title"))][:8]
+    if not parts:
+        return "Give the threads as a list of {title, ask}."
+    chain = bool(args.get("in_order"))
+    made, prev = [], ""
+    for p in parts:
+        t = start(pid, str(p.get("title") or ""), str(p.get("ask") or p.get("title")), from_ref="split", after=prev if chain else "")
+        made.append(t["title"])
+        prev = t["id"]
+    return f"Started {len(made)} threads: " + ", ".join(made) + (" (each starts when the one before is done)" if chain else "")
+
+
+async def _a_two(args: dict[str, Any], ctx: dict[str, Any]) -> str:
+    pid = (ctx.get("conv") or {}).get("project_id") or ""
+    if not pid:
+        return "This chat isn't in a project."
+    ts = try_two_ways(pid, str(args.get("title") or "Two ways"), str(args.get("ask") or ""), str(args.get("way_a") or ""),
+                      str(args.get("way_b") or ""))
+    return f"Started two threads to compare: {ts[0]['title']} and {ts[1]['title']}. The user keeps the one they like."
+
+
+async def _a_ask(args: dict[str, Any], ctx: dict[str, Any]) -> str:
+    pid = (ctx.get("conv") or {}).get("project_id") or ""
+    try:
+        if args.get("thread"):
+            return await ask_thread(pid, str(args["thread"]), str(args.get("question") or ""))
+        return await ask_project(pid, str(args.get("question") or ""))
+    except HTTPException as e:
+        return str(e.detail)
+
+
 ACTIONS = {
     "start_thread": {"fn": _a_start, "changes": False, "coordinator": True, "say": "Starting a thread",
                      "desc": "Start a thread: a piece of work that runs on its own in this project, with a checklist.",
                      "params": {"title": "string (2 to 6 words)", "ask": "string (what the thread should do, in full)"},
                      "required": ["title", "ask"]},
+    "split_into_threads": {"fn": _a_split, "changes": False, "coordinator": True, "say": "Splitting it into threads",
+                           "desc": "Split a big ask into 2 to 8 threads. With in_order true, each thread waits for the one "
+                                   "before and starts with what it made (a handoff), e.g. outline, then chapters.",
+                           "params": {"threads": "array (of {title, ask})", "in_order": "boolean"}, "required": ["threads"]},
+    "try_two_ways": {"fn": _a_two, "changes": False, "coordinator": True, "say": "Trying two ways",
+                     "desc": "Start two threads that do the same ask two different ways, so the user can keep the better one.",
+                     "params": {"title": "string", "ask": "string", "way_a": "string", "way_b": "string"},
+                     "required": ["ask", "way_a", "way_b"]},
+    "ask_project": {"fn": _a_ask, "changes": False, "coordinator": True, "say": "Reading the project",
+                    "desc": "Answer from the project: its notes and what the threads made. Name a thread to ask only that one.",
+                    "params": {"question": "string", "thread": "string (optional thread title)"}, "required": ["question"]},
     "message_thread": {"fn": _a_message, "changes": False, "coordinator": True, "say": "Telling a thread",
                        "desc": "Send a running or finished thread a change or a new instruction.",
                        "params": {"thread": "string (the thread's title)", "message": "string"},
@@ -309,11 +481,135 @@ ACTIONS = {
 }
 
 
+# ---------------------------------------------------------------------------------------------- shared memory, asking
+
+def project_context(pid: str, limit: int = 3000) -> str:
+    """v0.62.0 shared project memory: what every thread in the project reads (instructions and switched-on notes)."""
+    p = db.get_project(pid) or {}
+    notes = [f"- {n['title']}: {n['content'][:400]}" for n in p.get("notes") or [] if n.get("enabled", True) and not (n.get("keys") or "").strip()]
+    text = "\n".join([p.get("instructions") or "", *notes]).strip()
+    return ("Shared project memory (every thread reads this; add to it with save_to_project):\n" + text[:limit]) if text else ""
+
+
+def _gather(pid: str, question: str, limit: int = 9000) -> str:
+    """Everything in the project that may answer a question: notes, then each thread's result, best matches first."""
+    words = {w for w in question.lower().split() if len(w) > 3}
+    chunks: list[tuple[int, str]] = []
+    for n in (db.get_project(pid) or {}).get("notes") or []:
+        body = f"[Note: {n['title']}] {n['content'][:1500]}"
+        chunks.append((sum(w in body.lower() for w in words) + 1, body))
+    for t in list_threads(pid):
+        raw = _raw(t["id"]) or {}
+        body = f"[Thread: {t['title']} ({t['state_label']})] " + (handoff_text(raw, 2500) if raw.get("goal_id") else t["ask"][:500])
+        chunks.append((sum(w in body.lower() for w in words), body))
+    chunks.sort(key=lambda c: -c[0])
+    out, used = [], 0
+    for _, c in chunks:
+        if used + len(c) > limit:
+            continue
+        out.append(c)
+        used += len(c)
+    return "\n\n".join(out)
+
+
+ASK_RULES = ("Answer the question using only what's below from the user's project. Say plainly when it isn't there. "
+             "Keep it short and say which note or thread it came from.")
+
+
+async def _answer(messages: list[dict[str, Any]]) -> str:
+    from . import helper, llm
+    from .you import _ask
+    if llm.manager.status().get("state") == "ready":
+        return await _ask(messages, 600, 0.3)
+    if helper.picked_id() and await helper.helper.ensure():  # the graphics card is busy: the helper on the processor
+        out = []
+        async for ev in helper.helper.stream(messages, {"think": False, "max_tokens": 600, "temperature": 0.3}):
+            if ev.get("type") == "content":
+                out.append(ev["text"])
+        return "".join(out).strip()
+    raise HTTPException(409, "Load a chat model first (or pick a helper model in Settings → Models) so it can read the project.")
+
+
+async def ask_project(pid: str, question: str) -> str:
+    ctx = _gather(pid, question)
+    return await _answer([{"role": "system", "content": ASK_RULES},
+                          {"role": "user", "content": f"{ctx}\n\nQuestion: {question}"}])
+
+
+async def ask_thread(pid: str, name: str, question: str) -> str:
+    t = find(pid, name)
+    if not t:
+        return "No thread by that name in this project."
+    raw = _raw(t["id"]) or {}
+    body = handoff_text(raw, 7000) if raw.get("goal_id") else t["ask"]
+    return await _answer([{"role": "system", "content": "Answer from what this thread made, briefly. Say so if it isn't there."},
+                          {"role": "user", "content": f"Thread \"{t['title']}\" made:\n{body or '(nothing yet)'}\n\nQuestion: {question}"}])
+
+
+GOAL_TOOLS = {  # v0.62.0 extra tools for a goal that runs as a thread
+    "save_to_project": {"desc": "Save a fact or decision to the shared project memory, so every thread and chat in "
+                                "the project knows it (names, places, rules, choices made).",
+                        "schema": {"type": "object", "properties": {"title": {"type": "string"}, "fact": {"type": "string"}},
+                                   "required": ["fact"]}},
+    "ask_thread": {"desc": "Ask another thread in this project about what it made (it answers from its work).",
+                   "schema": {"type": "object", "properties": {"thread": {"type": "string"}, "question": {"type": "string"}},
+                              "required": ["thread", "question"]}},
+    "ask_project": {"desc": "Ask the whole project: its notes and every thread's results.",
+                    "schema": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]}},
+}
+
+
+async def goal_tool(name: str, args: dict[str, Any], g: dict[str, Any]) -> str:
+    t = by_goal(g["id"])
+    if not t:
+        return "This only works inside a project's thread."
+    pid = t["project_id"]
+    if name == "save_to_project":
+        fact = str(args.get("fact") or "").strip()[:1500]
+        if not fact:
+            return "Nothing to save."
+        title = str(args.get("title") or fact[:48]).strip()[:80]
+        db.add_note(pid, title, fact)
+        return "Saved to the project's shared memory."
+    try:
+        if name == "ask_thread":
+            return await ask_thread(pid, str(args.get("thread") or ""), str(args.get("question") or ""))
+        if name == "ask_project":
+            return await ask_project(pid, str(args.get("question") or ""))
+    except HTTPException as e:
+        return str(e.detail)
+    return "No such tool."
+
+
+def library(pid: str) -> dict[str, Any]:
+    """v0.62.0 project library: everything the threads made, in one place."""
+    from . import pictures
+    items: list[dict[str, Any]] = []
+    for t in list_threads(pid):
+        g = goals.get(t["goal_id"]) if t["goal_id"] else None
+        for mid in (g or {}).get("parts") or []:
+            m = db.get_message(mid)
+            if not m:
+                continue
+            first = m["content"].strip().splitlines()[0] if m["content"].strip() else ""
+            items.append({"kind": "writing", "thread": t["title"], "conversation_id": t["conversation_id"], "message_id": mid,
+                          "title": first.lstrip("# ")[:80] or "A part", "words": len(m["content"].split()), "at": m["created_at"]})
+        for pic in pictures.list_for(t["conversation_id"]):
+            for iid in pic.get("image_ids") or []:
+                items.append({"kind": "picture", "thread": t["title"], "conversation_id": t["conversation_id"],
+                              "message_id": pic["message_id"], "image_id": iid, "title": pic.get("prompt", "")[:80], "at": pic["created_at"]})
+    notes = [{"kind": "note", "id": n["id"], "title": n["title"], "at": n.get("created_at", 0)}
+             for n in (db.get_project(pid) or {}).get("notes") or []]
+    items.sort(key=lambda x: -x["at"])
+    return {"items": items, "notes": notes}
+
+
 # ---------------------------------------------------------------------------------------------- API
 
 @router.get("/api/projects/{pid}/threads")
 def api_list(pid: str) -> dict[str, Any]:
-    return {"threads": list_threads(pid), "waiting": waiting_on_you(pid), "coordinator_id": coordinator_id(pid)}
+    return {"threads": list_threads(pid), "waiting": waiting_on_you(pid), "coordinator_id": coordinator_id(pid),
+            "line": card_line()}
 
 
 @router.post("/api/projects/{pid}/coordinator")
@@ -326,13 +622,48 @@ class ThreadIn(BaseModel):
     ask: str = Field(..., min_length=1, max_length=8000)
     from_ref: str = Field("", max_length=200)
     plan_first: bool | None = None
+    after: str = Field("", max_length=64)
 
 
 @router.post("/api/projects/{pid}/threads")
 def api_start(pid: str, body: ThreadIn) -> dict[str, Any]:
-    t = start(pid, body.title, body.ask, body.from_ref, body.plan_first)
+    if body.after and not (_raw(body.after) or {}).get("project_id") == pid:
+        raise HTTPException(400, "That thread isn't in this project.")
+    t = start(pid, body.title, body.ask, body.from_ref, body.plan_first, after=body.after)
     goals.kick()
     return t
+
+
+@router.get("/api/projects/{pid}/library")
+def api_library(pid: str) -> dict[str, Any]:
+    return library(pid)
+
+
+class AskIn(BaseModel):
+    question: str = Field(..., min_length=1, max_length=2000)
+    thread: str = Field("", max_length=120)
+
+
+@router.post("/api/projects/{pid}/ask")
+async def api_ask(pid: str, body: AskIn) -> dict[str, Any]:
+    if not db.get_project(pid):
+        raise HTTPException(404, "Project not found")
+    text = await (ask_thread(pid, body.thread, body.question) if body.thread else ask_project(pid, body.question))
+    return {"answer": text}
+
+
+class TwoIn(BaseModel):
+    title: str = Field("", max_length=120)
+    ask: str = Field(..., min_length=1, max_length=8000)
+    way_a: str = Field(..., min_length=1, max_length=400)
+    way_b: str = Field(..., min_length=1, max_length=400)
+
+
+@router.post("/api/projects/{pid}/threads/two-ways")
+def api_two(pid: str, body: TwoIn) -> dict[str, Any]:
+    ts = try_two_ways(pid, body.title, body.ask, body.way_a, body.way_b)
+    goals.kick()
+    return {"threads": ts}
 
 
 @router.get("/api/threads/{tid}")
@@ -344,8 +675,9 @@ def api_get(tid: str) -> dict[str, Any]:
 
 
 class ActIn(BaseModel):
-    action: str = Field(..., pattern="^(pause|resume|stop|change|plan)$")
+    action: str = Field(..., pattern="^(pause|resume|stop|change|plan|aside|keep)$")
     text: str = Field("", max_length=4000)
+    days: int = Field(0, ge=0, le=30)
     steps: list[str] | None = Field(None, max_length=20)
 
 
@@ -363,6 +695,10 @@ def api_act(tid: str, body: ActIn) -> dict[str, Any]:
     out = {"pause": pause, "resume": resume, "stop": stop}.get(body.action)
     if body.action == "plan":
         t = start_plan(tid, body.steps or [])
+    elif body.action == "aside":
+        t = set_aside(tid, body.days)
+    elif body.action == "keep":
+        t = keep_way(tid)
     else:
         t = out(tid) if out else change(tid, body.text)
     goals.kick()

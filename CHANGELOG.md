@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.62.0] – 2026-12-05 · Threads that work together
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **One at a time on the graphics card**: threads take turns, so they never fight over memory. A strip at the top of
+  the threads list says which thread has the card now and which come next, and each card says its place in line.
+- **Split a big ask into threads**: ask the coordinator for something big and it splits it into a few threads. They
+  can run in order, each one starting with what the one before made.
+- **Handoffs between threads**: New thread → **Start after** another thread. It waits, then starts with that
+  thread's result.
+- **Shared project memory**: every thread reads the project's notes, and saves names, places and decisions it makes
+  there, so all threads (and your chats) stay on the same page.
+- **Project library**: the **Library** tab on the threads list shows every picture, piece of writing and shared note
+  the threads made.
+- **Set a thread aside**: for a day, 3 days, a week, or until you bring it back. It pauses and folds away, then comes
+  back by itself.
+- **The coordinator never waits for the graphics card**: while pictures or training use the card, the coordinator
+  answers on the processor with the small helper model (Settings → Models → Helper) and can still start threads.
+- **Threads ask each other, and ask the project**: a thread can ask another thread about what it made, or ask the
+  whole project. You can too, in the **Ask the project** tab.
+- **Try two ways**: New thread → **Try two ways**. Two threads do the same ask differently; press **Keep this one** on
+  the better one and the other is set aside.
+
 ## [0.61.0] – 2026-12-05 · Projects with a coordinator and threads
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

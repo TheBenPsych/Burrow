@@ -68,3 +68,60 @@ def test_coordinator_tools_only_in_coordinator(client):
     names = lambda s: {x["function"]["name"] for x in s}  # noqa: E731
     assert "start_thread" not in names(agent.specs())
     assert "start_thread" in names(agent.specs(coordinator=True))
+
+
+def test_handoff_waits_then_starts_with_result(client, project, monkeypatch):
+    from burrow import db, goals, threads
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    pid = project["id"]
+    a = threads.start(pid, "Outline", "Write an outline", plan_first=False)
+    b = threads.start(pid, "Chapter 1", "Write chapter 1 from the outline", after=a["id"], plan_first=False)
+    assert b["state"] == "after" and not b["goal_id"]
+    part = db.add_message(a["conversation_id"], "assistant", "## Outline\n\nThe ship leaves at dawn.")
+    goals._save(a["goal_id"], state="done", summary="Outline written.", parts=[part["id"]])
+    threads.on_goal_done(goals.get(a["goal_id"]), "Outline written.")
+    b2 = threads.get(b["id"])
+    assert b2["goal_id"] and "ship leaves at dawn" in goals.get(b2["goal_id"])["goal"]
+    lib = client.get(f"/api/projects/{pid}/library").json()
+    assert any(i["kind"] == "writing" and i["thread"] == "Outline" for i in lib["items"])
+
+
+def test_aside_comes_back_and_two_ways(client, project, monkeypatch):
+    import time
+    from burrow import goals, threads
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    pid = project["id"]
+    t = threads.start(pid, "Side", "Something", plan_first=False)
+    assert client.post(f"/api/threads/{t['id']}/act", json={"action": "aside", "days": 1}).json()["state"] == "aside"
+    threads._set(t["id"], aside_until=time.time() - 1)
+    assert threads.get(t["id"])["state"] == "aside"  # only list_threads wakes it
+    assert next(x for x in threads.list_threads(pid) if x["id"] == t["id"])["state"] == "paused"
+    r = client.post(f"/api/projects/{pid}/threads/two-ways", json={"title": "Logo", "ask": "Draw a logo", "way_a": "round", "way_b": "square"}).json()
+    a, b = r["threads"]
+    assert a["pair"] and a["pair"] == b["pair"] and a["way"] == "round"
+    client.post(f"/api/threads/{a['id']}/act", json={"action": "keep"})
+    assert threads.get(b["id"])["state"] == "aside" and not threads.get(a["id"])["pair"]
+
+
+def test_cpu_coordinator_lines_start_threads(client, project, monkeypatch):
+    from burrow import goals, threads
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    pid = project["id"]
+    out = threads.apply_cpu_reply(pid, "Sure, on it.\nSTART THREAD: Map | Draw a map of the town")
+    assert "START THREAD" not in out and "**Map**" in out
+    assert threads.find(pid, "map")
+    assert "START THREAD:" in threads.cpu_rules(pid)
+
+
+def test_goal_tools_save_to_project(client, project, monkeypatch):
+    import asyncio
+    from burrow import db, goals, threads
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    pid = project["id"]
+    t = threads.start(pid, "Lore", "Make lore", plan_first=False)
+    out = asyncio.new_event_loop().run_until_complete(
+        threads.goal_tool("save_to_project", {"title": "Capital", "fact": "The capital is Vell."}, goals.get(t["goal_id"])))
+    assert "Saved" in out
+    assert any(n["content"] == "The capital is Vell." for n in db.get_project(pid)["notes"])
+    assert "The capital is Vell." in threads.project_context(pid)
+    assert {"save_to_project", "ask_thread", "ask_project"} <= {x["function"]["name"] for x in goals._specs(True)}
