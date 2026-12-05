@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { askYes } from "./Ask";
 import { req } from "../api";
 
 type Check = { key: string; ok: boolean | null; title: string; why: string; fix?: string | null; steps?: string[] };
@@ -36,13 +37,13 @@ export function FasterCard() {
   };
   const d = f.drive_check;
   const doMove = async (to: string) => {
-    if (!window.confirm(`Copy all your models to ${to}?\n\nBurrow checks every copy, then uses the new place after a restart. `
-      + "The old copy stays until you delete it here, so nothing is lost if something goes wrong.")) return;
+    if (!(await askYes(`Copy all your models to ${to}?`, "Burrow checks every copy, then uses the new place after a restart. "
+      + "The old copy stays until you delete it here, so nothing is lost if something goes wrong.", { yes: "Copy them" }))) return;
     setErr("");
     try { setF(await req<Faster>("POST", "/api/faster/move-models", { to })); } catch (e) { setErr((e as Error).message); }
   };
   const delOld = async () => {
-    if (!window.confirm(`Delete the old copy of your models in ${f.old_copy?.folder}? Burrow checked that every file is in the new place.`)) return;
+    if (!(await askYes("Delete the old copy?", `Delete the old copy of your models in ${f.old_copy?.folder}? Burrow checked that every file is in the new place.`, { yes: "Delete", danger: true }))) return;
     try { setF(await req<Faster>("POST", "/api/faster/delete-old-models", {})); } catch (e) { setErr((e as Error).message); }
   };
   return (

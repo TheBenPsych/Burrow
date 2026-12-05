@@ -49,6 +49,11 @@ docs/DECISIONS.md). Built in this order:
 | Minecraft, deeper | whole resource pack, build it in Minecraft, mob maker, custom biomes and dimensions, quest book, Bedrock add-ons, server in one click, modpack maker, mod page, translate your mod | Done (v0.71.0) |
 | Game maker | make a game, mods for other games, level designer, card and board games, game UI kit, effects, Roblox, music that loops, voice lines, tilesets, icon pack, sound pack | Done (v0.72.0) |
 | Apps, bots and websites | Windows apps, Firefox add-ons, Discord bot maker, publish a website (after your OK) | Done (v0.73.0) |
+| Claude style: the look | UI style switch, light/dark, Claude-like font, changing greeting, sidebar peek, chats by date, shortcut labels, zoom, one kind of pop-up, time on hover | Done (v0.74.0) |
+| Claude style: chatting | watch it think, steps fold, retry options, drafts, smart scroll, / menu, copy options, code boxes, maths and more | Next (v0.75.0) |
+| Claude style: panels and files | picture viewer, files in this chat, previews, page versions, research report, ideas gallery | Planned (v0.76.0) |
+| Claude style: settings and projects | Claude-style Settings, memory page, usage page, Customize, welcome, thumbs down teaches, project touches, done sound | Planned (v0.77.0) |
+| Claude style: every tool page | every tool page uses the same Claude layout | Planned (v0.78.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/lexend";
 import "@fontsource-variable/newsreader";
+import "@fontsource-variable/inter";
 import { App } from "./App";
 import "./theme.css";
 import "./styles.css";
@@ -15,6 +16,7 @@ import "./studio.css";
 import "./avstudio.css";
 import "./design.css";
 import "./minecraft.css";
+import "./ui/claude.css";
 import { applyAppearance, watchSystemTheme } from "./theme";
 
 applyAppearance();

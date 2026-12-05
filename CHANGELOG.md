@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.74.0] – 2026-12-05 · Claude style, part 1: the look
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Claude style**: a new UI style that looks and feels like Claude's app, with Burrow's own logo. Turn it on in
+  Settings → Look and feel → UI style. Today's look stays the default and nothing else changes when you switch.
+- **Light, dark or match your computer** for Claude style.
+- **A Claude-like font** (Inter) for buttons and menus, with Lexend kept as the "Easy to read" choice.
+- **A greeting that changes** each time you open a new chat.
+- **Sidebar peeks open**: in Claude style, rest the mouse on the closed sidebar and it slides out over the page.
+- **Recent chats grouped by date** (Today, Yesterday, Previous 7 days and so on) in Claude style.
+- **Buttons show their shortcut** in a small dark label when you hover them (Claude style).
+- **Zoom with Ctrl + and Ctrl −** (Ctrl 0 resets). Burrow remembers your zoom.
+- **Time on hover**: hover a message to see when it was sent.
+
+### Changes
+- Every "are you sure?" question now uses the same Burrow pop-up (Enter says yes, Esc cancels) instead of the
+  browser's grey box.
+- Claude style softens motion: pages and messages fade in gently. Less motion turns it off.
+
 ## [0.73.0] – 2026-12-05 · Apps, bots and websites
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

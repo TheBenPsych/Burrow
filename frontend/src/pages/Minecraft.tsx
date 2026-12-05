@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { askYes } from "../components/Ask";
 
 import { req, thumbUrl } from "../api";
 import { ErrorNote } from "../components/CopyForClaude";
@@ -373,8 +374,8 @@ function Console({ sid, onDeleted }: { sid: string; onDeleted: () => void }) {
   });
   return <div style={{ marginTop: 8 }}>
     {info && <p className="small">{info.open ? <>Friends on your network join with <b>{info.address}</b>.</> : <>Only this PC can join (address <b>localhost</b>).</>}{" "}
-      <button className="btn small" onClick={() => {
-        if (!info.open && !window.confirm("Let other devices on your home network join this server? Restart the server after.")) return;
+      <button className="btn small" onClick={async () => {
+        if (!info.open && !(await askYes("Let friends join?", "Let other devices on your home network join this server? Restart the server after.", { yes: "Let them join" }))) return;
         run(async () => { await req("POST", `/api/mc/server/${sid}/network`, { open: !info.open, confirmed: true }); loadInfo(); });
       }}>{info.open ? "Only this PC" : "Let friends on my network join"}</button>
       {" "}Mods: {info.mods.length || "none"} · Data packs: {info.datapacks.length || "none"}</p>}
@@ -387,7 +388,7 @@ function Console({ sid, onDeleted }: { sid: string; onDeleted: () => void }) {
       <button className="btn small" onClick={() => fileRef.current?.click()}>Add a mod, data pack or .mrpack</button>
       <input ref={fileRef} type="file" accept=".jar,.zip,.mrpack" hidden onChange={(e) => add(e.target.files?.[0])} />
       <a className="btn small" href={`/api/mc/server/${sid}/backup`}>Download the world</a>
-      <button className="btn small danger" onClick={() => { if (window.confirm("Delete this server and its world? This can't be undone.")) run(async () => { await req("DELETE", `/api/mc/server/${sid}`); onDeleted(); }); }}>Delete</button>
+      <button className="btn small danger" onClick={async () => { if (await askYes("Delete this server?", "Delete this server and its world? This can't be undone.", { yes: "Delete", danger: true })) run(async () => { await req("DELETE", `/api/mc/server/${sid}`); onDeleted(); }); }}>Delete</button>
     </div>
     {error && <ErrorNote>{error}</ErrorNote>}
   </div>;

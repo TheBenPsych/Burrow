@@ -1,0 +1,151 @@
+/* v0.74.0 "Claude style": a calm look modelled on Claude's app (no Anthropic marks, Burrow's own logo).
+   Every rule here is scoped to :root[data-ui="claude"], so the default look ("Today's look") never changes.
+   Pick it in Settings → Appearance → UI style. data-mode is "dark" or "light" (Match computer resolves to one). */
+
+/* ---------------------------------------------------------------- colors (beat :root[data-theme=...] on specificity) */
+:root[data-ui="claude"][data-mode="dark"] {
+  --bg: #262624; --panel: #1f1e1d; --panel-2: #30302e; --surface: #30302e; --bubble: #141413;
+  --line: #3a3936; --line-strong: #4d4b45; --code-bg: #1a1918; --meter-other: #6b5a4e;
+  --text: #faf9f5; --muted: #dedcd2; --faint: #c3c0b5;
+  --accent: #d97757; --accent-ink: #1f1209; --clay: #c6613f;
+  --good: #8cc79a; --warn: #e6c46a; --bad: #ee8a72;
+  --raised: #3a3936; --shadow-pop: 0 14px 36px rgba(0, 0, 0, .38), 0 2px 6px rgba(0, 0, 0, .2);
+  color-scheme: dark;
+}
+:root[data-ui="claude"][data-mode="light"] {
+  --bg: #faf9f5; --panel: #f3f1ea; --panel-2: #e9e6dc; --surface: #ffffff; --bubble: #efece3;
+  --line: #e3e0d6; --line-strong: #cfcbbf; --code-bg: #f3f1ea; --meter-other: #cfcbbf;
+  --text: #141413; --muted: #3d3c38; --faint: #55534d;
+  --accent: #b5532f; --accent-ink: #ffffff; --clay: #c6613f;
+  --good: #2f7a3e; --warn: #8a6a0c; --bad: #b0392a;
+  --raised: #ffffff; --shadow-pop: 0 12px 32px rgba(20, 20, 19, .12), 0 2px 6px rgba(20, 20, 19, .06);
+  color-scheme: light;
+}
+:root[data-ui="claude"] {
+  --font: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 40%, transparent);
+  --radius: 14px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+:root[data-ui="claude"][data-uifont="lexend"] { --font: "Lexend Variable", "Lexend", "Segoe UI", system-ui, sans-serif; }
+:root[data-ui="claude"] body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+
+/* ---------------------------------------------------------------- sidebar */
+:root[data-ui="claude"] .side { background: var(--panel); border-right: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+:root[data-ui="claude"] .brand { font-family: var(--serif); font-weight: 500; font-size: 20px; letter-spacing: -.01em; }
+:root[data-ui="claude"] .new-chat { font-weight: 500; color: var(--text); }
+:root[data-ui="claude"] .new-chat .plus { background: var(--clay); color: #fff; width: 26px; height: 26px; }
+:root[data-ui="claude"] .new-chat:hover .plus { transform: rotate(90deg); transition: transform .22s var(--ease); }
+:root[data-ui="claude"] .nav button { color: var(--muted); }
+:root[data-ui="claude"] .nav button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+:root[data-ui="claude"] .nav button.on { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+:root[data-ui="claude"] .nav button.on .ico { color: var(--text); }
+:root[data-ui="claude"] .side-section { color: var(--faint); font-size: 12px; font-weight: 500; }
+:root[data-ui="claude"] .conv:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+:root[data-ui="claude"] .conv.on { background: color-mix(in srgb, var(--text) 10%, transparent); }
+:root[data-ui="claude"] .side-bottom { border-top-color: color-mix(in srgb, var(--line) 60%, transparent); }
+:root[data-ui="claude"] .me-av { background: var(--text); color: var(--bg); }
+
+/* ---------------------------------------------------------------- page titles in the serif, like Claude */
+:root[data-ui="claude"] .page h1, :root[data-ui="claude"] .page-title, :root[data-ui="claude"] .calm-head h1,
+:root[data-ui="claude"] .sec-head, :root[data-ui="claude"] .settings-page h1 {
+  font-family: var(--serif); font-weight: 400; letter-spacing: -.01em;
+}
+:root[data-ui="claude"] .page-title, :root[data-ui="claude"] .calm-head h1 { font-size: 30px; }
+:root[data-ui="claude"] .topbar h1 { font-family: var(--font); font-weight: 500; font-size: 15px; }
+:root[data-ui="claude"] .home-hello { font-weight: 300; color: var(--text); }
+:root[data-ui="claude"] .home-hello .logo-slot svg { color: var(--accent); }
+
+/* ---------------------------------------------------------------- the message box */
+:root[data-ui="claude"] .composer-box {
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent); border-radius: 20px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .12); transition: border-color .15s ease, box-shadow .15s ease;
+}
+:root[data-ui="claude"][data-mode="light"] .composer-box { box-shadow: 0 4px 20px rgba(20, 20, 19, .06); }
+:root[data-ui="claude"] .composer-box:focus-within { border-color: var(--line-strong); box-shadow: 0 6px 26px rgba(0, 0, 0, .18); }
+:root[data-ui="claude"] .send-btn { background: var(--clay); color: #fff; border-radius: 10px; width: 34px; height: 34px; }
+:root[data-ui="claude"] .send-btn:hover:not(:disabled) { filter: brightness(1.08); }
+:root[data-ui="claude"] .send-btn.stop { background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); }
+:root[data-ui="claude"] .plus-btn { border-color: color-mix(in srgb, var(--line-strong) 70%, transparent); border-radius: 10px; }
+:root[data-ui="claude"] .idea { border-radius: 10px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+:root[data-ui="claude"] .idea svg { color: var(--accent); }
+:root[data-ui="claude"] .idea-list { background: var(--surface); box-shadow: var(--shadow-pop); }
+
+/* ---------------------------------------------------------------- messages */
+:root[data-ui="claude"] .msg.user .bubble { background: var(--bubble); color: var(--text); border-radius: 14px; }
+:root[data-ui="claude"][data-mode="light"] .msg.user .bubble { background: #efece3; }
+:root[data-ui="claude"] .md a { color: var(--accent); text-underline-offset: 3px; }
+:root[data-ui="claude"] .md pre, :root[data-ui="claude"] .md .code-block { border-radius: 12px; }
+
+/* ---------------------------------------------------------------- buttons, cards, menus, pop-ups */
+:root[data-ui="claude"] .btn { border-radius: 10px; background: color-mix(in srgb, var(--text) 4%, transparent);
+  border-color: color-mix(in srgb, var(--line-strong) 80%, transparent); font-weight: 500; }
+:root[data-ui="claude"] .btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-ui="claude"] .btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 500; }
+:root[data-ui="claude"] .btn.primary:hover { filter: none; background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+:root[data-ui="claude"] .card { background: color-mix(in srgb, var(--text) 2.5%, var(--bg)); border-color: var(--line); border-radius: 14px; }
+:root[data-ui="claude"] .dd-menu, :root[data-ui="claude"] .modal {
+  background: var(--raised); border: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent); box-shadow: var(--shadow-pop);
+}
+:root[data-ui="claude"][data-mode="dark"] .dd-menu, :root[data-ui="claude"][data-mode="dark"] .modal { background: #30302e; }
+:root[data-ui="claude"] .dd-menu { border-radius: 12px; }
+:root[data-ui="claude"] .modal { border-radius: 18px; }
+:root[data-ui="claude"] .modal h2, :root[data-ui="claude"] .modal h3:first-child { font-family: var(--serif); font-weight: 400; font-size: 22px; }
+:root[data-ui="claude"] .overlay { background: rgba(0, 0, 0, .5); backdrop-filter: blur(2px); }
+:root[data-ui="claude"] .mi:hover, :root[data-ui="claude"] .mi:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); }
+:root[data-ui="claude"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), :root[data-ui="claude"] textarea,
+:root[data-ui="claude"] select { border-radius: 10px; }
+:root[data-ui="claude"] .seg button.on { background: var(--text); color: var(--bg); }
+:root[data-ui="claude"] :focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 80%, transparent); outline-offset: 2px; }
+:root[data-ui="claude"] .composer-box textarea, :root[data-ui="claude"] .composer-box textarea:focus-visible { outline: none; box-shadow: none; border: 0; background: transparent; }
+
+/* ---------------------------------------------------------------- soft motion (off with Less motion) */
+:root[data-ui="claude"][data-motion="full"] .main > * { animation: claude-rise .22s var(--ease) both; }
+:root[data-ui="claude"][data-motion="full"] .msg { animation: claude-rise .2s var(--ease) both; }
+:root[data-ui="claude"][data-motion="full"] .btn, :root[data-ui="claude"][data-motion="full"] .conv,
+:root[data-ui="claude"][data-motion="full"] .nav button { transition: background-color .14s ease, color .14s ease, border-color .14s ease; }
+@keyframes claude-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+:root[data-ui="claude"][data-motion="less"] *, :root[data-ui="claude"][data-motion="less"] *::before,
+:root[data-ui="claude"][data-motion="less"] *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+
+/* ---------------------------------------------------------------- sidebar peek: hover the left edge when it's closed */
+:root[data-ui="claude"] .side-peek-zone { position: fixed; left: 0; top: 0; bottom: 0; width: 14px; z-index: 30; }
+:root[data-ui="claude"] .app.peeking { grid-template-columns: 60px minmax(0, 1fr); }
+:root[data-ui="claude"] .app.peeking .main { grid-column: 2; }
+:root[data-ui="claude"] .app.peeking .side { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; z-index: 31;
+  box-shadow: var(--shadow-pop); border-radius: 0 14px 14px 0; animation: claude-peek .18s var(--ease) both; }
+@keyframes claude-peek { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------------------------------------------------------------- shortcut tooltips */
+.tip-pop { position: fixed; z-index: 80; pointer-events: none; background: var(--text); color: var(--bg); font: 500 12px/1.3 var(--font);
+  padding: 5px 8px; border-radius: 7px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); animation: fade-in .1s ease; }
+.tip-pop kbd { font: inherit; opacity: .7; margin-left: 8px; background: none; border: 0; padding: 0; color: inherit; }
+
+/* ---------------------------------------------------------------- recents grouped by date */
+.conv-day { padding: 12px 8px 4px; font-size: 11.5px; color: var(--faint); font-weight: 500; }
+
+/* ---------------------------------------------------------------- zoom note */
+.zoom-note { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 90; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line-strong); padding: 6px 12px; border-radius: 10px; font-size: 13px; box-shadow: var(--shadow-pop, 0 6px 20px rgba(0,0,0,.3)); }
+
+/* ---------------------------------------------------------------- time on hover */
+.msg-time { font-size: 12px; color: var(--faint); opacity: 0; transition: opacity .15s ease; margin: 0 6px; white-space: nowrap; }
+.msg:hover .msg-time, .msg:focus-within .msg-time { opacity: 1; }
+
+/* ---------------------------------------------------------------- UI style picker in Settings */
+.ui-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.ui-opt { text-align: left; border: 1px solid var(--line); background: none; color: var(--text); border-radius: 14px; padding: 10px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px; font: inherit; }
+.ui-opt:hover { border-color: var(--line-strong); }
+.ui-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ui-opt:disabled { opacity: .55; cursor: default; }
+.ui-opt .nm { font-weight: 600; font-size: 14px; }
+.ui-opt .bl { font-size: 12.5px; color: var(--muted); }
+.ui-thumb { height: 74px; border-radius: 9px; display: grid; grid-template-columns: 28% 1fr; overflow: hidden; border: 1px solid rgba(127,127,127,.25); }
+.ui-thumb .s { display: flex; flex-direction: column; gap: 4px; padding: 7px 6px; }
+.ui-thumb .s i { display: block; height: 4px; border-radius: 3px; opacity: .55; }
+.ui-thumb .m { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; }
+.ui-thumb .m b { display: block; width: 46%; height: 5px; border-radius: 3px; }
+.ui-thumb .m u { display: block; width: 76%; height: 16px; border-radius: 6px; position: relative; }
+.ui-thumb .m u::after { content: ""; position: absolute; right: 3px; top: 3px; width: 10px; height: 10px; border-radius: 3px; background: var(--k, #c6613f); }

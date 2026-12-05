@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 // The six Hearth color schemes (plus "Automatic", which follows the computer's light/dark setting), and the
 // reading options from Stage 7: book-style reply text, reading text size, chat width and less motion.
 // Saved in this browser (localStorage), applied as attributes on <html> so theme.css / styles.css pick them up.
@@ -104,16 +105,46 @@ export function getLessMotion(): boolean {
   try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
 }
 
+// ---------------------------------------------------------------------------------------------- v0.74.0 UI styles
+// "hearth" is today's look. "claude" is the calm Claude-like look (frontend/src/ui/claude.css). "den" is reserved for
+// the unique style. Each style's rules live only in ui/<style>.css under :root[data-ui="..."], so they never clash.
+export type UiStyle = "hearth" | "claude" | "den";
+export type UiMode = "dark" | "light" | "auto";
+export type UiFont = "inter" | "lexend";
+const UI_KEY = "burrow.uiStyle", MODE_KEY = "burrow.claudeMode", FONT_KEY = "burrow.claudeFont", ZOOM_KEY = "burrow.zoom";
+export function getUiStyle(): UiStyle { const v = read(UI_KEY); return v === "claude" ? "claude" : "hearth"; }
+export function setUiStyle(v: UiStyle) { write(UI_KEY, v); applyAppearance(); }
+export function getUiMode(): UiMode { const v = read(MODE_KEY); return v === "light" || v === "auto" ? v : "dark"; }
+export function setUiMode(v: UiMode) { write(MODE_KEY, v); applyAppearance(); }
+export function getUiFont(): UiFont { return read(FONT_KEY) === "lexend" ? "lexend" : "inter"; }
+export function setUiFont(v: UiFont) { write(FONT_KEY, v); applyAppearance(); }
+/** Page zoom (Ctrl + / Ctrl - / Ctrl 0), remembered. 0.7 to 1.6. */
+export function getZoom(): number { const z = parseFloat(read(ZOOM_KEY) || "1"); return z >= 0.7 && z <= 1.6 ? z : 1; }
+export function setZoom(z: number) {
+  const v = Math.round(Math.max(0.7, Math.min(1.6, z)) * 10) / 10;
+  write(ZOOM_KEY, String(v)); applyAppearance(); return v;
+}
+
 export function applyAppearance() {
   const el = document.documentElement;
   el.dataset.theme = shownScheme();
-  const c = el.dataset.theme === "custom" ? getCustom() : null;
+  const ui = getUiStyle();
+  el.dataset.ui = ui;
+  if (ui === "claude") {
+    const m = getUiMode();
+    el.dataset.mode = m === "auto" ? (prefersDark() ? "dark" : "light") : m;
+    el.dataset.uifont = getUiFont();
+  } else { delete el.dataset.mode; delete el.dataset.uifont; }
+  const z = getZoom();
+  (el.style as CSSStyleDeclaration & { zoom: string }).zoom = z === 1 ? "" : String(z);
+  const c = el.dataset.theme === "custom" && ui !== "claude" ? getCustom() : null;
   for (const k of VAR_NAMES) el.style.removeProperty(k);
   if (c) for (const [k, v] of Object.entries(customVars(c))) el.style.setProperty(k, v);
   el.dataset.prose = getBookText() ? "book" : "plain";
   el.dataset.textsize = getTextSize();
   el.dataset.chatwidth = getChatWidth();
   el.dataset.motion = getLessMotion() ? "less" : "full";
+  try { window.dispatchEvent(new Event("burrow-appearance")); } catch { /* ignore */ }
 }
 export function setTheme(t: ThemeId) { write(KEY, t); applyAppearance(); }
 export function setBookText(on: boolean) { write(PROSE_KEY, on ? "1" : "0"); applyAppearance(); }
@@ -125,7 +156,29 @@ export function setLessMotion(on: boolean) { write(MOTION_KEY, on ? "1" : "0"); 
 export function watchSystemTheme() {
   try {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-      if (getTheme() === "auto") applyAppearance();
+      if (getTheme() === "auto" || (getUiStyle() === "claude" && getUiMode() === "auto")) applyAppearance();
     });
   } catch { /* very old browser: picks it up on the next reload */ }
+}
+
+/** Re-renders when the look changes (UI style, light/dark). */
+export function useUiStyle(): UiStyle {
+  const [v, setV] = useState(getUiStyle);
+  useEffect(() => {
+    const f = () => setV(getUiStyle());
+    window.addEventListener("burrow-appearance", f);
+    return () => window.removeEventListener("burrow-appearance", f);
+  }, []);
+  return v;
+}
+
+/** "Today", "Yesterday", "Previous 7 days", "Previous 30 days", then month names (Claude-style date groups). */
+export function dayGroup(sec: number, now = new Date()): string {
+  const d = new Date(sec * 1000), start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const days = Math.floor((start - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return "Previous 7 days";
+  if (days < 30) return "Previous 30 days";
+  return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { month: "long" } : { month: "long", year: "numeric" });
 }

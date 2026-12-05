@@ -1,4 +1,5 @@
 import { GithubCard } from "../components/Bridges";
+import { askYes } from "../components/Ask";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CodeEvent, CodeFile, CodeProject, CodeProjectFull, CodeSettings, CodeStatus, CodeTask, api, req, uploadCodeZip,
@@ -249,8 +250,8 @@ function ProjectView({ id, st, go }: { id: string; st: CodeStatus | null; go: Go
     const name = window.prompt("Project name", p?.name || "");
     if (name && name.trim()) api.codeRename(id, name.trim()).then(reload).catch((e) => setErr(e.message));
   };
-  const remove = () => {
-    if (!window.confirm(`Delete "${p?.name}" and all its files? This can't be undone. (Download a ZIP first if you want to keep it.)`)) return;
+  const remove = async () => {
+    if (!(await askYes(`Delete "${p?.name}"?`, "Delete it and all its files? This can't be undone. (Download a ZIP first if you want to keep it.)", { yes: "Delete", danger: true }))) return;
     api.codeDelete(id).then(() => go("code")).catch((e) => setErr(e.message));
   };
   if (!p) return <><div className="topbar"><h1>Code</h1></div><div className="page">{err ? <ErrorNote>{err}</ErrorNote> : <span className="spinner" />}</div></>;

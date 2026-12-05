@@ -28,7 +28,8 @@ import { IconChat, IconChip, IconDrive, IconImage, IconLifebuoy, IconPalette, Ic
 import { TutorialModal } from "../tutorials";
 import { ThemeMaker } from "../components/ThemeMaker";
 import { ChatWidth, TEXT_SIZES, THEMES, ThemeId, getCustom, getBookText, getChatWidth, getLessMotion, getTextSize, getTheme,
-  setBookText, setChatWidth, setLessMotion, setTextSize, setTheme } from "../theme";
+  setBookText, setChatWidth, setLessMotion, setTextSize, setTheme, getUiStyle, setUiStyle, getUiMode, setUiMode, getUiFont, setUiFont,
+  UiStyle, UiMode, UiFont } from "../theme";
 
 // Stage 7: Settings is split into sections (a list on the left, pills on a phone), with a search box that looks
 // through every section at once. The last section you opened is remembered in this browser.
@@ -165,6 +166,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <Showing.Provider value={{ sec, searching }}>
             <div className="stack" style={{ gap: 16 }}>
 
+          <Item k="look"><UiStyleCard /></Item>
           <Item k="look">
           <div className="card">
             <h2>Color scheme</h2>
@@ -603,3 +605,50 @@ function ramCommand(seenMb: number): string {
     `"Done. Burrow can now use up to ${gb} GB of RAM."`,
   ].join("; ");
 }
+
+const UI_OPTS: { id: UiStyle; name: string; blurb: string; bg: string; side: string; box: string; line: string; k: string; soon?: boolean }[] = [
+  { id: "hearth", name: "Today's look", blurb: "Burrow as you know it, with your color scheme below", bg: "#262421", side: "#1e1c1a", box: "#302d29", line: "#e3a66b", k: "#e3a66b" },
+  { id: "claude", name: "Claude style", blurb: "Calm, roomy and soft, laid out like Claude's app", bg: "#262624", side: "#1f1e1d", box: "#30302e", line: "#dedcd2", k: "#c6613f" },
+  { id: "den", name: "Den", blurb: "Burrow's own new look. Coming later", bg: "#f6f7f9", side: "#e8ebf0", box: "#ffffff", line: "#0f1b2d", k: "#0b7a75", soon: true },
+];
+
+/** v0.74.0: pick the whole look. Claude style has its own light / dark and font choice. */
+function UiStyleCard() {
+  const [ui, setUi] = useState<UiStyle>(getUiStyle);
+  const [mode, setMode] = useState<UiMode>(getUiMode);
+  const [font, setFont] = useState<UiFont>(getUiFont);
+  return (
+    <div className="card">
+      <h2>UI style</h2>
+      <p className="hint" style={{ marginTop: 0 }}>Changes the whole look of Burrow. Everything works the same in every style.</p>
+      <div className="ui-styles" role="radiogroup" aria-label="UI style">
+        {UI_OPTS.map((o) => (
+          <button key={o.id} role="radio" aria-checked={ui === o.id} disabled={o.soon} className={"ui-opt" + (ui === o.id ? " on" : "")}
+            onClick={() => { setUiStyle(o.id); setUi(o.id); }}>
+            <span className="ui-thumb" style={{ background: o.bg }}>
+              <span className="s" style={{ background: o.side }}><i style={{ background: o.line }} /><i style={{ background: o.line }} /><i style={{ background: o.line, width: "70%" }} /></span>
+              <span className="m"><b style={{ background: o.line }} /><u style={{ background: o.box, ["--k" as string]: o.k }} /></span>
+            </span>
+            <span className="nm">{o.name}</span><span className="bl">{o.blurb}</span>
+          </button>
+        ))}
+      </div>
+      {ui === "claude" && <>
+        <div className="field" style={{ marginTop: 14 }}><span>Light or dark</span></div>
+        <div className="seg" role="radiogroup" aria-label="Light or dark">
+          {([["dark", "Dark"], ["light", "Light"], ["auto", "Match computer"]] as [UiMode, string][]).map(([id, name]) =>
+            <button key={id} role="radio" aria-checked={mode === id} className={mode === id ? "on" : ""}
+              onClick={() => { setUiMode(id); setMode(id); }}>{name}</button>)}
+        </div>
+        <div className="field" style={{ marginTop: 12 }}><span>Font for buttons and menus</span></div>
+        <div className="seg" role="radiogroup" aria-label="Font">
+          {([["inter", "Claude-like (Inter)"], ["lexend", "Easy to read (Lexend)"]] as [UiFont, string][]).map(([id, name]) =>
+            <button key={id} role="radio" aria-checked={font === id} className={font === id ? "on" : ""}
+              onClick={() => { setUiFont(id); setFont(id); }}>{name}</button>)}
+        </div>
+        <p className="hint" style={{ marginBottom: 0 }}>In Claude style the color scheme below is not used. Switch back to Today's look any time.</p>
+      </>}
+    </div>
+  );
+}
+
