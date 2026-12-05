@@ -242,6 +242,8 @@ class LlamaManager:
         self.started_at = 0.0
         self.lanes = 1  # 2 = quick side jobs have their own lane in the engine (reuse.py)
         self.bites = 0  # how many tokens the engine reads at a time when Burrow raised it (0 = the engine's own 512)
+        self.draft_n: int | None = None  # how far "faster replies" guesses ahead when the tune-up picked it
+        self.last_load: dict[str, Any] = {}  # how the running model was asked for (the tune-up starts it again)
         self.cache_ram_mb = CACHE_RAM_MB  # normal RAM the engine may use to keep chats it read lately
         self.mapped = False  # the engine maps its model file (Qwen4): Windows needs its memory trimmed now and then
         self.load_seconds = 0.0  # how long the last load took, start to ready (shown next to "Ready")
@@ -396,7 +398,7 @@ class LlamaManager:
 
             # v0.74.1: two extras that cost a little graphics memory, so each is only switched on when the fit check
             # still leaves room after it. A second lane for quick side jobs, and reading in bigger bites.
-            from . import reuse
+            from . import reuse, tuneup
             help_text = await asyncio.to_thread(_engine_help)
             lane: list[str] = []
             self.lanes, self.bites = 1, 0
@@ -414,7 +416,8 @@ class LlamaManager:
                     self.est_mb += lane_mb
                 else:
                     lane = []
-                if db.get_setting("big_bites", True) and room - BITES_MB >= EXTRAS_MARGIN_MB:
+                if (db.get_setting("big_bites", True) and tuneup.bites_wanted(model_id)
+                        and room - BITES_MB >= EXTRAS_MARGIN_MB):
                     self.bites = BITES
                     self.est_mb += BITES_MB
             self.extras_mb = self.est_mb - plan["need_mb"] if gpu_layers is None else 0
@@ -450,6 +453,9 @@ class LlamaManager:
             # Pictures and the speed-up don't mix in every engine build, so a model that reads pictures runs without it.
             self.spec = speed_mode(model) if fast and not mmproj else ""
             args += SPEC_ARGS.get(self.spec, [])
+            draft = tuneup.draft_args(model_id, self.spec, help_text)  # v0.74.2: measured on this PC by the tune-up
+            self.draft_n = int(draft[1]) if draft else None
+            args += draft
             self.vision = bool(mmproj)
             if mmproj:
                 args += ["--mmproj", str(mmproj)]
@@ -487,6 +493,12 @@ class LlamaManager:
             # Another model was picked, or Unload was pressed, while this one was still loading. Leave that alone.
             raise LoadError(f"Stopped loading {model['name']} because something else was asked for.",
                             code="superseded")
+        if not ok and self.draft_n and self.proc is proc:
+            # v0.74.2: the engine didn't start with the tune-up's guess-ahead setting: forget it and start normally.
+            from . import tuneup
+            tuneup.drop_draft(model_id)
+            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=fast, vision=vision,
+                                   extras=extras)
         if not ok and (self.lanes == 2 or self.bites) and self.proc is proc:
             # v0.74.1: the engine didn't start with the second lane or the bigger bites: load it the plain way and
             # remember, so this model doesn't try them again.
@@ -523,6 +535,10 @@ class LlamaManager:
         db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
         reuse.forget_engine()
         reuse.set_model(model_id)
+        self.last_load = {"ctx": asked_ctx, "gpu_layers": gpu_layers, "force": force, "shrink": shrink, "fast": fast,
+                          "vision": vision, "extras": extras}
+        from . import tuneup
+        config.background(tuneup.check_levels(self.base_url, model_id))  # v0.74.2: can this model think a little?
         if used_before >= 0 and gpu_layers is None and not cpu_moe:
             await self._measure(model, used_before, ctx, kv_cache, asked_ctx)
         return self.status()
@@ -591,7 +607,7 @@ class LlamaManager:
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
         self.kv_cache, self.fit_note = "f16", ""
         self.spec, self.vision, self.mapped = "", False, False
-        self.lanes, self.bites = 1, 0
+        self.lanes, self.bites, self.draft_n = 1, 0, None
         from . import reuse
         reuse.forget_engine()
         reuse.set_model(None)
@@ -618,6 +634,10 @@ class LlamaManager:
                     body[key] = params[key]
             if params.get("think") is False:  # "Think first" off: ask the chat template to skip the thinking step
                 body["chat_template_kwargs"] = {"enable_thinking": False}
+            elif params.get("think_level"):  # v0.74.2: think a little or a lot (only models checked as safe)
+                from . import tuneup
+                if tuneup.levels_ok(self.model_id):
+                    body["chat_template_kwargs"] = {"reasoning_effort": params["think_level"]}
             for k, v in (params.get("extra") or {}).items():
                 body[k] = v
             from . import reuse
@@ -667,7 +687,9 @@ class LlamaManager:
                              on_text: Any = None) -> dict[str, Any]:
         """One reply that may call tools (the coding helper). Streams, so Stop cancels it at once; returns
         {"content", "reasoning", "tool_calls": [{"id", "name", "arguments"}], "finish"}."""
-        params = {**params, "extra": {**(params.get("extra") or {}), "tools": tools, "parallel_tool_calls": False}}
+        # v0.74.2: callers that can handle several steps in one reply ask for them with "many"
+        params = {**params, "extra": {**(params.get("extra") or {}), "tools": tools,
+                                      "parallel_tool_calls": bool(params.get("many"))}}
         content: list[str] = []
         reasoning: list[str] = []
         finish = ""

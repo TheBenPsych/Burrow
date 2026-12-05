@@ -30,7 +30,7 @@ from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
-from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy
+from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -196,6 +196,7 @@ app.include_router(storypilot.router)
 app.include_router(feel.router)
 app.include_router(notify.router)
 app.include_router(reuse.router)
+app.include_router(tuneup.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -1037,6 +1038,9 @@ def _gen(conv: dict[str, Any], text: str | None = None) -> dict[str, Any]:
     technical = bool(text) and modes.real_task(text or "")
     story = _is_story(conv) and not technical
     gen["think"] = _think(conv, text, story)
+    # v0.74.2: on automatic, a simple "why" gets a short think and hard work a long one (models with levels only)
+    auto_think = not isinstance(conv["settings"].get("think"), bool)
+    gen["think_level"] = modes.think_level(text, story) if text and gen["think"] and auto_think else None
     model = db.get_model(llm.manager.model_id) if llm.manager.model_id else None
     no_repeat = False if technical else _no_repeat(conv, story)
     picked = sampling.resolve(
@@ -1227,6 +1231,65 @@ async def _early_compact(cid: str) -> None:
         return
     finally:
         _folding.discard(cid)
+    _start_preread(cid)
+
+
+# v0.74.2 Ready before Send. Summarizing older messages changes the start of the chat, so the engine would have to
+# read the whole chat again before the next reply. That reading is done now, in the background, while you read or
+# type. Sending cancels it at once (what was read so far still counts).
+_pre: dict[str, dict[str, Any]] = {}   # per chat: what the last reply's prompt was built with
+_preread_task: dict[str, Any] = {"task": None}
+
+
+def _cancel_preread() -> None:
+    t = _preread_task.get("task")
+    if t and not t.done():
+        t.cancel()
+    _preread_task["task"] = None
+
+
+def _preread_messages(cid: str) -> list[dict[str, Any]] | None:
+    p = _pre.get(cid)
+    conv = db.get_conversation(cid)
+    if not p or not conv:
+        return None
+    done, recent, valid = ctxm.split_history(conv, db.list_messages(cid))
+    if not valid or not recent or recent[-1]["role"] != "assistant":
+        return None
+    system = ctxm.compose_system(conv, p["project"], conv.get("summary", "") if done else "", recent, p["speaker"], [])
+    seen = reuse.with_sent_notes(cid, recent, "") if p["sticky"] else recent
+    return build_prompt(conv, ctxm.label_turns(conv, seen), p["ctx"], ctxm.reply_reserve(p["max_tokens"], p["ctx"]),
+                        system, see=p["see"])
+
+
+def _start_preread(cid: str) -> None:
+    st = llm.manager.status()
+    if (not db.get_setting("read_ahead", True) or st["state"] != "ready" or st["model_id"] != (_pre.get(cid) or {}).get("model")
+            or not reuse.preread_ok(st["model_id"])):
+        return
+    _cancel_preread()
+    _preread_task["task"] = config.background(_preread(cid, st["model_id"]))
+
+
+async def _preread(cid: str, model_id: str) -> None:
+    try:
+        for _ in range(180):  # the story keeper or a draft is writing: wait for the engine to be free
+            if llm.manager.active <= 0:
+                break
+            await asyncio.sleep(1)
+        else:
+            return
+        msgs = _preread_messages(cid)
+        if not msgs or llm.manager.status()["model_id"] != model_id:
+            return
+        read = 0
+        async for ev in llm.manager.chat_stream(msgs, {"max_tokens": 1, "temperature": 0.0, "think": False,
+                                                       "lane": "main"}):
+            if ev["type"] == "timings":
+                read = int(ev["timings"].get("prompt_n") or 0)
+        reuse.note_preread(cid, model_id, read)
+    except Exception:  # noqa: BLE001 - reading ahead is a bonus: it never bothers the chat
+        return
 
 
 @app.post("/api/conversations/{cid}/compact")
@@ -2065,6 +2128,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 return with_late_notes(msgs, late_text) if late_text else msgs
 
             messages = make_messages(ctx)
+            _pre[cid] = {"project": project, "speaker": speaker, "see": see, "max_tokens": max_tokens, "ctx": ctx,
+                         "sticky": sticky, "model": None if code_mode else status.get("model_id")}
             if sticky and newest_id and not cont_msg and not (body.nudge and speaker):
                 reuse.remember_notes(cid, newest_id, late_block(late_text) if late_text else "")
             # "Think first" shares the reply length with the reply itself. A model that keeps planning could use all
@@ -2081,6 +2146,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             stream_msgs, stream_gen = messages, gen
             draft = ahead.take(cid, cont_msg["id"]) if cont_msg and not body.nudge else None
             ahead.cancel_all()
+            _cancel_preread()
             if draft:  # v0.49.0: written while you were reading
                 yield step("ahead", "Already written while you were reading", "done")
             elif await faster.before_reply(cid, llm.manager.base_url, status.get("model_id"), int(status.get("ctx") or 0),

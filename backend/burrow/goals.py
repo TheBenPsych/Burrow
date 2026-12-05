@@ -328,7 +328,7 @@ async def run(gid: str) -> dict[str, Any]:
                 while msgs[head]["role"] == "tool":
                     msgs.pop(head)
             reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {"think": False, "max_tokens": 3000,
-                                                                      "temperature": 0.7})
+                                                                      "temperature": 0.7, "many": True})
             calls = reply.get("tool_calls") or []
             if not calls:
                 msgs.append({"role": "assistant", "content": reply.get("content") or ""})

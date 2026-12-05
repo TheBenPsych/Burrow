@@ -3,6 +3,33 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.74.2] – 2026-12-05 · Tuned to your PC
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Tune-up for your PC.** The best chat engine settings differ per PC and per model, so Burrow now measures them.
+  While you're away (Burrow open, nothing touched for 10 minutes, nothing running) the loaded chat model is timed
+  with a short fixed reply, then started again with each setting worth trying: how far "faster replies" guesses
+  ahead, and reading in bigger or normal bites. The fastest is kept for that model. Every start goes through the
+  normal fit checks, and it stops the moment you touch Burrow. Results are at `http://localhost:7700/api/tuneup`,
+  and a gain shows in the automatic actions log. It runs once per model and again after a chat engine update.
+- **A side worker for digging (Code page).** The coding helper can hand a question like "where is this handled?" to
+  a side worker that reads the files itself and gives back a short answer. The main job's memory no longer fills up
+  with whole files it only needed one line from, so long jobs stay quick for longer.
+
+### Performance fixes
+- **Ready before Send.** When older messages are summarized after a reply, the start of the chat changes and the
+  chat engine would read the whole chat again before your next reply. It now does that reading straight away, in
+  the background, while you read or type. Sending cancels it at once. If it turns out not to help on a model, it
+  switches itself off for that model.
+- **Thinking levels.** On automatic, a simple "why" or "explain" now gets a short think and hard work (code, sums,
+  long requests) a long one, on models that have levels (Qwen4). Burrow first checks with the engine that the level
+  only changes the very end of the prompt, so nothing already read is read again. Other models think as before.
+- **Several steps at once.** When the tool pass, a connector, a big goal or the coding helper needs a few things
+  that don't depend on each other (read three files, look up two things), the model can ask for them in one go
+  instead of one model turn each. The coding helper only does this for look-ups that change nothing.
+
 ## [0.74.1] – 2026-12-05 · Chats that are not read twice
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
