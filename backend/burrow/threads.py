@@ -52,7 +52,8 @@ def _db() -> None:
             conn.executescript(SCHEMA)
             cols = {r[1] for r in conn.execute("PRAGMA table_info(threads)")}
             for col, kind in (("after_id", "TEXT NOT NULL DEFAULT ''"), ("aside_until", "REAL NOT NULL DEFAULT 0"),
-                              ("pair", "TEXT NOT NULL DEFAULT ''"), ("way", "TEXT NOT NULL DEFAULT ''")):
+                              ("pair", "TEXT NOT NULL DEFAULT ''"), ("way", "TEXT NOT NULL DEFAULT ''"),
+                              ("folded", "INTEGER NOT NULL DEFAULT 0"), ("made_notes", "TEXT NOT NULL DEFAULT '[]'")):
                 if col not in cols:  # v0.62.0 handoffs, set aside, try two ways
                     conn.execute(f"ALTER TABLE threads ADD COLUMN {col} {kind}")
         _ready = True
@@ -149,7 +150,7 @@ def apply_cpu_reply(pid: str, text: str) -> str:
 
 # ---------------------------------------------------------------------------------------------- threads
 
-LABELS = {"after": "Waits for another thread", "aside": "Set aside", "draft": "Plan ready", "planning": "Planning", "queued": "In line", "running": "Working", "paused": "Paused",
+LABELS = {"after": "Waits for another thread", "aside": "Set aside", "undone": "Undone", "draft": "Plan ready", "planning": "Planning", "queued": "In line", "running": "Working", "paused": "Paused",
           "stopped": "Stopped", "done": "Done", "error": "Stopped by a problem"}
 
 
@@ -163,6 +164,8 @@ def _view(t: dict[str, Any]) -> dict[str, Any]:
         state = "stopped"
     elif t["hold"] == "aside":
         state = "aside"
+    elif t["hold"] == "undone":
+        state = "undone"
     elif not t["goal_id"] and t.get("after_id"):
         state = "after"
     waits = [i for i in inbox.items("open", 200) if (i["ref"] or {}).get("goal") == t["goal_id"] and t["goal_id"]]
@@ -172,7 +175,7 @@ def _view(t: dict[str, Any]) -> dict[str, Any]:
             "plan": plan, "done": sum(1 for s in plan if s.get("done")), "total": len(plan),
             "last": log[-1]["text"] if log else "", "summary": (g or {}).get("summary", ""), "error": (g or {}).get("error", ""),
             "waiting": len(waits), "after_id": t.get("after_id", ""), "aside_until": t.get("aside_until", 0),
-            "pair": t.get("pair", ""), "way": t.get("way", ""), "line": _line_pos(t["goal_id"]) if state == "queued" else 0,
+            "pair": t.get("pair", ""), "way": t.get("way", ""), "folded": bool(t.get("folded")), "line": _line_pos(t["goal_id"]) if state == "queued" else 0,
             "created_at": t["created_at"], "updated_at": max(t["updated_at"], (g or {}).get("updated_at", 0))}
 
 
@@ -343,6 +346,7 @@ def keep_way(tid: str) -> dict[str, Any]:
                 goals.stop(o["goal_id"])
             _set(o["id"], hold="aside", aside_until=0)
         _set(tid, pair="")
+        _decide(t, f"Kept \"{t['title']}\" ({t.get('way') or 'this way'}) over the other way", "two ways")
         _coord_say(t["project_id"], f"Kept **{t['title']}** ({t.get('way') or 'this way'}). The other way is set aside.")
     return get(tid) or {}
 
@@ -380,6 +384,13 @@ def forget_project(pid: str) -> None:
         conn.execute("DELETE FROM threads WHERE project_id = ?", (pid,))
 
 
+def on_answer(gid: str, question: str, answer: str) -> None:
+    """A thread's question answered: it goes on the project's decision list."""
+    t = by_goal(gid)
+    if t:
+        _decide(t, f"{question} → {answer}", "answer")
+
+
 def on_goal_done(g: dict[str, Any], summary: str) -> None:
     """Result card: the coordinator says what the thread made."""
     t = by_goal(g["id"])
@@ -392,6 +403,11 @@ def on_goal_done(g: dict[str, Any], summary: str) -> None:
     for w in waiting:  # v0.62.0 handoffs: the next thread starts with what this one made
         _begin(w["id"], False, handoff_text(t))
         _coord_say(t["project_id"], f"Handed over to **{w['title']}**, which starts now.")
+    try:  # v0.63.0 the coordinator tidies up
+        from . import tidy
+        tidy.auto_tidy(t["project_id"])
+    except Exception:  # noqa: BLE001
+        pass
 
 
 # ---------------------------------------------------------------------------------------------- coordinator tools
@@ -569,7 +585,10 @@ async def goal_tool(name: str, args: dict[str, Any], g: dict[str, Any]) -> str:
         if not fact:
             return "Nothing to save."
         title = str(args.get("title") or fact[:48]).strip()[:80]
-        db.add_note(pid, title, fact)
+        n = db.add_note(pid, title, fact)
+        from . import tidy  # late import
+        tidy.note_made(t["id"], n["id"])
+        tidy.decide(pid, f"{title}: {fact[:300]}", "thread", t["id"])
         return "Saved to the project's shared memory."
     try:
         if name == "ask_thread":
@@ -687,7 +706,16 @@ def start_plan(tid: str, steps: list[str]) -> dict[str, Any]:
     if t["goal_id"]:
         goals.set_plan(t["goal_id"], steps)
         goals.start_draft(t["goal_id"])
+        _decide(t, f"Started \"{t['title']}\" with a {len([x for x in steps if x.strip()])}-step plan", "plan")
     return get(tid) or {}
+
+
+def _decide(t: dict[str, Any], text: str, source: str) -> None:
+    try:
+        from . import tidy  # late import: v0.63.0 project decision list
+        tidy.decide(t["project_id"], text, source, t["id"])
+    except Exception:  # noqa: BLE001
+        pass
 
 
 @router.post("/api/threads/{tid}/act")

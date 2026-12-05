@@ -441,6 +441,11 @@ def _notify(g: dict[str, Any], summary: str) -> None:
 
 
 def _on_answer(item: dict[str, Any], text: str) -> str:
+    try:  # v0.63.0 project decision list
+        from . import threads
+        threads.on_answer(item["ref"].get("goal", ""), item.get("title", ""), text)
+    except Exception:  # noqa: BLE001
+        pass
     g = get(item["ref"].get("goal", ""))
     if g and g["state"] in ("done", "error", "stopped"):
         return "The goal had already finished; the answer is noted."

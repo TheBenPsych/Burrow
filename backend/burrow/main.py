@@ -30,7 +30,7 @@ from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
-from . import ahead, faster, feel, flows, msgbox, notify, speedup, speedwatch, threads
+from . import ahead, dupes, faster, feel, flows, msgbox, notify, speedup, speedwatch, threads, tidy
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -112,6 +112,8 @@ app.include_router(faster.router)
 app.include_router(speedwatch.router)
 app.include_router(msgbox.router)
 app.include_router(threads.router)
+app.include_router(tidy.router)
+app.include_router(dupes.router)
 app.include_router(flows.router)
 app.include_router(docmake.router)
 app.include_router(miniapp.router)

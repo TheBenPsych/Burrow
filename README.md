@@ -157,6 +157,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   Each thread works on its own with a live checklist; questions wait for you at the top, results land on the right.
   Threads take turns on the graphics card, hand work to each other, share the project's notes, and can try two ways
   so you keep the better one. The Library tab collects everything they made.
+- 🧹 **Tidy**: one button tidies a project (with Undo all), every choice made lands on a decision list, a duplicate
+  finder spots pictures you have twice, and **Tidy any folder** sorts a messy folder like Downloads (nothing deleted).
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.

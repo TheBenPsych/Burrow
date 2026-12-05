@@ -1,7 +1,7 @@
 import { MouseEvent, useEffect, useMemo, useState } from "react";
 import { ReadyNote } from "../components/ReadyNote";
-import { threadsApi } from "../threads";
-import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
+import { Storage, threadsApi, tidyApi } from "../threads";
+import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo, fmtBytes } from "../api";
 import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
 import { IconChat, IconChevronRight, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPlus, IconSearch, IconStar, IconTrash, IconUpload, IconUsers } from "../components/icons";
@@ -183,9 +183,11 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const [comicOpen, setComicOpen] = useState(false);
   const [novelOpen, setNovelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [room, setRoom] = useState<Storage | null>(null);  // v0.63.0 storage per project
   const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
 
   const load = () => api.project(id).then((x) => { setP(x); setInstr(x.instructions); setInstrSaved(true); }).catch((e) => setErr(e.message));
+  useEffect(() => { tidyApi.storage(id).then(setRoom).catch(() => {}); }, [id]);
   useEffect(() => { load(); api.characters().then(setChars).catch(() => {}); api.settings().then((s) => setDefaultCtx(s.default_ctx)).catch(() => {}); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!p) return <><div className="topbar"><h1>Project</h1></div><div className="page narrow">{err ? <ErrorNote>{err}</ErrorNote> : <div className="empty"><span className="spinner" /></div>}</div></>;
@@ -288,6 +290,8 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <IconUsers className="ico" /><span className="grow"><b>Coordinator and threads</b><br />
                 <span className="faint small">Talk to the coordinator on the left; it starts threads that work on their own, shown on the right.</span></span>
               <IconChevronRight className="ico" /></button>
+            {room && <div className="hint proj-room">This project uses {fmtBytes(room.total_bytes)}: {room.chats} chats ({fmtBytes(room.text_bytes)} of text),
+              {" "}{room.pictures} pictures ({fmtBytes(room.picture_bytes)}). <a href={tidyApi.zipUrl(p.id)} download>Download everything as a ZIP</a> (clear file names).</div>}
             <div className="calm-sub" style={{ marginTop: 26 }}><span>Chats in this project</span><span className="faint">Each chat is a chapter</span></div>
             {(p.conversations || []).length === 0 && <div className="hint">No chats yet. Type above to start the first one.</div>}
             <div className="proj-chats">

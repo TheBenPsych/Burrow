@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { thumbUrl } from "../api";
-import { CardLine, LibItem, Thread, Waiting, isActive, threadsApi } from "../threads";
+import { CardLine, Decision, LibItem, Thread, Waiting, isActive, threadsApi, tidyApi } from "../threads";
+import { toast } from "./Toast";
 import { IconX } from "./icons";
 
 /** v0.61.0 the right side of a coordinator chat: "Waiting on you", running threads with progress, and result cards. */
@@ -11,7 +12,8 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
   const [err, setErr] = useState("");
   const [ask, setAsk] = useState("");
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState<"threads" | "library" | "ask">("threads");
+  const [tab, setTab] = useState<"threads" | "library" | "ask" | "decisions">("threads");
+  const [tidyOpen, setTidyOpen] = useState(false);
   const [line, setLine] = useState<CardLine | null>(null);
   const [after, setAfter] = useState("");
   const [two, setTwo] = useState(false);
@@ -31,19 +33,25 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
     } catch (e) { setErr((e as Error).message); }
   };
   const all = threads || [];
-  const running = all.filter((t) => !["done", "aside"].includes(t.state));
-  const results = all.filter((t) => t.state === "done");
+  const running = all.filter((t) => !["done", "aside", "undone", "draft"].includes(t.state));
+  const drafts = all.filter((t) => t.state === "draft");
+  const results = all.filter((t) => t.state === "done" && !t.folded);
+  const older = all.filter((t) => t.state === "done" && t.folded);
   const aside = all.filter((t) => t.state === "aside");
+  const undone = all.filter((t) => t.state === "undone");
   const nameOf = (id: string) => all.find((x) => x.id === id)?.title || "another thread";
   return (
     <aside className="thr-panel" aria-label="Threads">
       <div className="thr-head"><strong className="grow">Threads</strong>
+        <button className="btn small ghost" onClick={() => setTidyOpen(!tidyOpen)} title="Tidy this project (Undo all puts it back)">Tidy</button>
         <button className="btn small" onClick={() => setAdding(!adding)}>New thread</button>
         <button className="icon-btn" onClick={onClose} aria-label="Hide threads" title="Hide threads"><IconX className="ico" /></button></div>
       <div className="seg thr-tabs" role="tablist">
-        {(["threads", "library", "ask"] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""}
-          onClick={() => setTab(k)}>{k === "threads" ? "Threads" : k === "library" ? "Library" : "Ask the project"}</button>)}
+        {(["threads", "library", "decisions", "ask"] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""}
+          onClick={() => setTab(k)}>{{ threads: "Threads", library: "Library", decisions: "Decisions", ask: "Ask" }[k]}</button>)}
       </div>
+      {tidyOpen && <TidyBox pid={pid} onDone={load} />}
+      {tab === "decisions" && <Decisions pid={pid} />}
       {tab === "library" && <Library pid={pid} go={go} />}
       {tab === "ask" && <AskProject pid={pid} threads={all} />}
       {tab === "threads" && <>
@@ -72,6 +80,8 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
       {threads && threads.length === 0 && <p className="hint">No threads yet. Ask the coordinator for something that takes a while,
         like "write chapters 1 to 3" or "make the cast", and it starts threads for it here. Or press New thread.</p>}
       {running.map((t) => <ThreadCard key={t.id} t={t} afterName={t.after_id ? nameOf(t.after_id) : ""} onOpen={() => go("chat", t.conversation_id)} act={(a, d) => act(t, a, d)} />)}
+      {drafts.length > 0 && <details className="thr-aside" open={drafts.length <= 2}><summary className="thr-sub">Plans waiting for Start ({drafts.length})</summary>
+        {drafts.map((t) => <button key={t.id} className="thr-line-item" onClick={() => go("chat", t.conversation_id)}>📝 {t.title}</button>)}</details>}
       {results.length > 0 && <><div className="thr-sub">Results</div>
         {results.map((t) => (
           <button key={t.id} className="thr-card thr-result" onClick={() => go("chat", t.conversation_id)}>
@@ -79,6 +89,11 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
             {t.summary && <span className="thr-last">{t.summary}</span>}
           </button>
         ))}</>}
+      {older.length > 0 && <details className="thr-aside"><summary className="thr-sub">Older results ({older.length})</summary>
+        {older.map((t) => <button key={t.id} className="thr-line-item" onClick={() => go("chat", t.conversation_id)}>✓ {t.title}</button>)}</details>}
+      {undone.length > 0 && <details className="thr-aside"><summary className="thr-sub">Undone ({undone.length})</summary>
+        {undone.map((t) => <div key={t.id} className="thr-line-item">{t.title}
+          <button className="link-btn" onClick={async () => { await tidyApi.redoThread(t.id); load(); }}>Bring back</button></div>)}</details>}
       {aside.length > 0 && <details className="thr-aside"><summary className="thr-sub">Set aside ({aside.length})</summary>
         {aside.map((t) => <div key={t.id} className="thr-card">
           <button className="thr-open" onClick={() => go("chat", t.conversation_id)}><span className="thr-title">{t.title}</span>
@@ -88,6 +103,48 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
       </>}
     </aside>
   );
+}
+
+function TidyBox({ pid, onDone }: { pid: string; onDone: () => void }) {
+  const [plan, setPlan] = useState<string[] | null>(null);
+  const [last, setLast] = useState<{ done: string[]; auto: boolean } | null>(null);
+  const [auto, setAuto] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => tidyApi.plan(pid).then((r) => { setPlan(r.plan); setLast(r.last); setAuto(r.auto); }).catch(() => setPlan([])), [pid]);
+  useEffect(() => { load(); }, [load]);
+  const run = async () => {
+    setBusy(true);
+    try { const r = await tidyApi.apply(pid); toast(r.done.length ? `Tidied ${r.done.length} things` : "Already tidy"); load(); onDone(); }
+    finally { setBusy(false); }
+  };
+  const undo = async () => { await tidyApi.undo(pid); toast("Put back how it was"); load(); onDone(); };
+  return <div className="thr-card">
+    <span className="thr-title">Tidy this project</span>
+    {plan === null ? <span className="spinner sm" /> : plan.length === 0 ? <span className="thr-last">Nothing to tidy right now.</span> :
+      <ul className="thr-notes">{plan.map((p, i) => <li key={i}>{p}</li>)}</ul>}
+    <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+      <button className="btn small primary" disabled={busy || !plan?.length} onClick={run}>Tidy now</button>
+      {last && <button className="btn small" onClick={undo} title={last.done.join("\n")}>Undo tidy ({last.done.length})</button>}
+    </div>
+    <label className="toggle thr-opt"><input type="checkbox" checked={auto} onChange={async (e) => { setAuto(e.target.checked); await tidyApi.auto(e.target.checked); }} />
+      The coordinator tidies up by itself (you can always undo)</label>
+    <span className="thr-last">Nothing is ever deleted: chats get clear names, finished threads fold into one line, old plans and stopped threads are put away, and doubled notes are switched off.</span>
+  </div>;
+}
+
+function Decisions({ pid }: { pid: string }) {
+  const [list, setList] = useState<Decision[] | null>(null);
+  const [text, setText] = useState("");
+  useEffect(() => { tidyApi.decisions(pid).then((r) => setList(r.decisions)).catch(() => setList([])); }, [pid]);
+  const add = async () => { if (!text.trim()) return; setList((await tidyApi.addDecision(pid, text.trim())).decisions); setText(""); };
+  const who: Record<string, string> = { answer: "You answered", plan: "You started", "two ways": "You kept", thread: "A thread decided", undo: "You undid", you: "You noted" };
+  return <div className="thr-lib">
+    <p className="hint">Every choice made in this project, newest first.</p>
+    <div className="row" style={{ gap: 6 }}><input value={text} placeholder="Add a decision, e.g. The town is called Vell" onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => { if (e.key === "Enter") add(); }} /><button className="btn small" disabled={!text.trim()} onClick={add}>Add</button></div>
+    {list === null ? <span className="spinner sm" /> : list.length === 0 ? <p className="hint">No decisions yet.</p> :
+      <ul className="thr-decisions">{list.map((d) => <li key={d.id}><span className="faint small">{who[d.source] || d.source} · {new Date(d.at * 1000).toLocaleDateString()}</span><br />{d.text}</li>)}</ul>}
+  </div>;
 }
 
 function Library({ pid, go }: { pid: string; go: (page: string, id?: string) => void }) {
@@ -219,6 +276,8 @@ export function ThreadSide({ tid, go, onClose }: { tid: string; go: (page: strin
         {["paused", "stopped", "error"].includes(t.state) && <button className="btn small" onClick={() => act("resume")}>Carry on</button>}
         {!["stopped", "done"].includes(t.state) && <button className="btn small ghost" onClick={() => act("stop")}>Stop</button>}
         <button className="btn small ghost" onClick={() => go("project", t.project_id)}>Project</button>
+        <button className="btn small ghost" title="Puts its chat and the notes it saved aside (nothing is deleted). Bring it back from the threads list."
+          onClick={async () => { await tidyApi.undoThread(t.id); toast("Undid this thread. Bring it back from the threads list (Undone)."); go("project", t.project_id); }}>Undo this whole thread</button>
       </div>
       <div className="thr-sub">Change it</div>
       <textarea rows={2} value={change} placeholder="A new instruction. It reads it at its next step." onChange={(e) => setChange(e.target.value)} />

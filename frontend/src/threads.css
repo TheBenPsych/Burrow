@@ -41,3 +41,14 @@
 .thr-notes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .thr-askbox { display: grid; gap: 8px; }
 .thr-lib { display: grid; gap: 8px; }
+/* v0.63.0 */
+.thr-line-item { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--muted);
+  font: inherit; font-size: 13px; padding: 4px 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thr-line-item:hover { color: var(--text); }
+.thr-decisions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; }
+.thr-decisions li { padding: 6px 8px; border-radius: 8px; background: var(--panel-2); }
+.dupe-group { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.dupe-group label { position: relative; width: 92px; cursor: pointer; }
+.dupe-group img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; display: block; }
+.dupe-group input { position: absolute; top: 6px; left: 6px; }
+.dupe-group .keep { position: absolute; bottom: 4px; left: 4px; font-size: 11px; background: var(--panel); padding: 1px 5px; border-radius: 6px; }

@@ -38,6 +38,7 @@ docs/DECISIONS.md). Built in this order:
 | Smarter message box | @ mentions, smart paste, highlight to act, chat outline, explain any setting, theme maker with contrast check, every picture checked against what you asked | Done (v0.60.0) |
 | Projects with a coordinator and threads | coordinator chat with threads on the right, thread cards with progress, live checklist, waiting on you, result cards, new thread from anything, pause, stop or change | Done (v0.61.0) |
 | Threads that work together | one-at-a-time card line, split into threads, handoffs, shared project memory, project library, set aside, coordinator on the processor, threads ask each other, ask the project, try two ways | Done (v0.62.0) |
+| Tidy | tidy now with undo all, coordinator tidies up, one-line finished threads, folded drafts, storage per project, clear file names, decision list, undo a whole thread, duplicate finder, tidy any folder | Done (v0.63.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

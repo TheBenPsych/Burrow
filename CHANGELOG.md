@@ -3,6 +3,31 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.63.0] – 2026-12-05 · Tidy
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Tidy now, with Undo all**: the **Tidy** button on the threads list shows what it would do, then does it in one
+  go: unclear chat names get clear ones, finished threads fold into one line, old unstarted plans and stopped threads
+  are put away, and notes that say the same thing twice are switched off. **Undo tidy** puts everything back.
+  Nothing is ever deleted.
+- **The coordinator tidies up**: once a few things pile up, it tidies by itself and tells you, with Undo (switch it
+  off in the Tidy box).
+- **Finished threads shrink to one line** and **plans waiting for Start fold away**, so the list shows what's going on.
+- **Storage per project**: the project page says how much room its chats and pictures take.
+- **Clear file names**: **Download everything as a ZIP** on the project page, with a folder per chat and names like
+  "Chapter 1 - 03 - harbour at dawn.png".
+- **Project decision list**: the **Decisions** tab lists every choice made in the project: your answers to threads,
+  plans you started, ways you kept, and what threads decided. Add your own too.
+- **Undo a whole thread**: on a thread's checklist, **Undo this whole thread** puts its chat and the notes it saved
+  aside (not deleted). Bring it back from **Undone** in the threads list.
+- **Duplicate finder** (Settings → Storage): finds pictures you have more than once and model files you have twice.
+  You see every group, the best copy is kept, and nothing goes until you tick and press Delete. Locked looks are
+  never offered.
+- **Tidy any folder** (Settings → Storage): sorts the loose files in a folder like Downloads into folders by kind.
+  Files are only moved, and Undo moves them all back. System folders and Burrow's own folders are refused.
+
 ## [0.62.0] – 2026-12-05 · Threads that work together
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

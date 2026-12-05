@@ -19,6 +19,7 @@ import { StorageCard } from "../components/StorageCard";
 import { SpeedCard } from "../components/SpeedCard";
 import { FasterCard } from "../components/FasterCard";
 import { CleanupCard } from "../components/CleanupCard";
+import { DupesCard, TidyFolderCard } from "../components/TidyCards";
 import { VoiceCard } from "../components/VoiceCard";
 import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
 import { ChangeList } from "../components/WhatsNew";
@@ -487,6 +488,8 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           </Item>
           <Item k="storage"><StorageCard /></Item>
           <Item k="storage"><CleanupCard /></Item>
+          <Item k="storage"><DupesCard /></Item>
+          <Item k="storage"><TidyFolderCard /></Item>
           <Item k="storage"><BackupCard /></Item>
           <Item k="storage"><DesktopCard /></Item>
           <Item k="storage"><ImportHistoryCard /></Item>

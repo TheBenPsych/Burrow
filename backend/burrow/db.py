@@ -313,7 +313,9 @@ def _conv(r: sqlite3.Row | None) -> dict[str, Any] | None:
     return d
 
 
-_NOT_INCOGNITO = "COALESCE(json_extract(settings, '$.incognito'), 0) = 0"
+# v0.63.0: a thread you undid is hidden too (Undo brings it back)
+_NOT_INCOGNITO = ("COALESCE(json_extract(settings, '$.incognito'), 0) = 0"
+                  " AND COALESCE(json_extract(settings, '$.undone'), 0) = 0")
 
 
 def list_conversations(project_id: str | None = None, include_incognito: bool = False) -> list[dict[str, Any]]:
@@ -677,6 +679,7 @@ def search(q: str, limit: int = 40) -> list[dict[str, Any]]:
         for r in conn.execute(
             f"SELECT m.id, m.conversation_id, m.content, m.created_at FROM messages m JOIN conversations c ON c.id = m.conversation_id"
             f" WHERE {conds} AND COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0"
+            " AND COALESCE(json_extract(c.settings, '$.undone'), 0) = 0"
             " ORDER BY m.created_at DESC, m.rowid DESC LIMIT 400", args):
             cid = r["conversation_id"]
             if cid not in out:
