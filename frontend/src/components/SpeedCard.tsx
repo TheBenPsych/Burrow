@@ -3,14 +3,14 @@ import { req } from "../api";
 
 type Result = { what: string; seconds?: number; keep?: boolean; why?: string; gain?: number };
 type Speed = {
-  prefs: { cache: boolean; sage: boolean; compile: boolean; finish_upscale: boolean };
+  prefs: { cache: boolean; sage: boolean; compile: boolean; finish_upscale: boolean; quick_draw?: boolean; light_decode?: boolean };
   profiles: Record<string, { cache?: boolean; compile?: boolean; tested_at?: number; results?: Result[] }>;
-  engine: { installed: boolean; sage: boolean | null; error: string; extras_ready: boolean | null; compile_ready: boolean | null };
+  engine: { installed: boolean; sage: boolean | null; ck?: boolean | null; quick_ready?: boolean; error: string; extras_ready: boolean | null; compile_ready: boolean | null };
   install: { state: string; status: string; error: string };
   tune: { state: string; status: string; model: string; results: Result[]; error: string };
 };
 
-const NAMES: Record<string, string> = { normal: "Normal", cache: "Step caching", sage: "Faster maths", compile: "Built for your card" };
+const NAMES: Record<string, string> = { normal: "Normal", cache: "Step caching", sage: "Faster maths", ck: "Newer faster maths (built in)", compile: "Built for your card" };
 
 /** v0.56.0 faster pictures and clips: three speed-ups, each tested on this PC before it's used. */
 export function SpeedCard() {
@@ -41,6 +41,14 @@ export function SpeedCard() {
         Faster maths for the picture engine (needs a small add-on)</label>
       <label className="toggle"><input type="checkbox" checked={sp.prefs.compile} onChange={(e) => set("compile", e.target.checked)} />
         Build each picture model for your card (the first picture after loading takes longer)</label>
+      <label className="toggle"><input type="checkbox" checked={!!sp.prefs.quick_draw} onChange={(e) => set("quick_draw", e.target.checked)} />
+        Quick draw: Illustrious, Pony and other SDXL models draw in 8 steps instead of about 25</label>
+      <p className="hint">About 3 times faster per picture. Needs a 394 MB file, fetched when you switch this on
+        {sp.prefs.quick_draw && !sp.engine.quick_ready ? " (downloading now: see Downloads)" : ""}. Things to avoid in
+        the prompt count for less, and pictures look a little different from the normal way. Steps or a sampler you
+        set yourself always win.</p>
+      <label className="toggle"><input type="checkbox" checked={sp.prefs.light_decode !== false} onChange={(e) => set("light_decode", e.target.checked)} />
+        Light decoder for Fast clips: the last step of a clip takes seconds and far less graphics memory</label>
       <label className="toggle"><input type="checkbox" checked={sp.prefs.finish_upscale} onChange={(e) => set("finish_upscale", e.target.checked)} />
         Make new pictures twice the size straight away</label>
       <p className="hint">Done right after the face touch-up, while the picture model is still loaded, so there's no

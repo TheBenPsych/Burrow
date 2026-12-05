@@ -66,3 +66,11 @@ abliterated). New `chat_alternatives` field on a setup (v0.55.0+; older versions
 shown under "Other strong picks" with a Get button (`POST /api/recommendations/models/{key}/get`). To swap in a better
 uncensored Qwen4 later, edit `models.qwen4-35b-unc` and raise `revision`: every Burrow picks it up within a day.
 
+
+## Revision 7 (2026-12-05): quick INT8 version of Z-Image Turbo
+
+`zimage-turbo-int8` is Comfy-Org's own `z_image_turbo_int8_convrot.safetensors` (6.2 GB, same repo as the full
+file). It loads with the normal loader in ComfyUI 0.27 and newer. Listed under "Other strong picks" next to the full
+version on the 16 GB and 24 GB picture setups; the full version stays the main pick. Speed gain not measured on a
+real card yet: community reports put INT8 ahead of fp8 on RTX 30-series. Wan 2.2 INT8 files exist only from
+community repos (obsxrver, Winnougan) and are not listed until one is tested.

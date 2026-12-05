@@ -1,8 +1,8 @@
 {
  "_about": "Burrow's recommended setups. Burrow downloads this file from GitHub once a day, so it can be improved without an app update. Raise 'revision' with every change. See docs/RECOMMENDATIONS.md.",
  "schema": 1,
- "revision": 6,
- "updated": "2026-12-04",
+ "revision": 7,
+ "updated": "2026-12-05",
  "models": {
   "qwen38-27b-abl": {
    "role": "chat",
@@ -408,6 +408,20 @@
    "uncensored": false,
    "link": "https://huggingface.co/Comfy-Org/z_image_turbo",
    "why": "Very realistic photos in only 8 steps (a few seconds each), and it understands full sentences. Also downloads its text encoder (7.7 GB)."
+  },
+  "zimage-turbo-int8": {
+   "role": "image",
+   "name": "Z-Image Turbo, quick version (INT8)",
+   "source": "hf",
+   "repo": "Comfy-Org/z_image_turbo",
+   "path": "split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
+   "size_gb": 6.2,
+   "vram_gb": 9,
+   "family": "zimage",
+   "kind": "diffusion_model",
+   "uncensored": false,
+   "link": "https://huggingface.co/Comfy-Org/z_image_turbo",
+   "why": "The same model stored in a way RTX 20, 30 and 40-series cards work through faster, at half the size. Made by the picture engine's own team. Pictures can differ very slightly from the full version. Also downloads its text encoder (7.7 GB)."
   },
   "chroma-hd": {
    "role": "image",
@@ -1212,7 +1226,10 @@
     }
    ],
    "summary": "Photo-like pictures. Z-Image understands full sentences.",
-   "tips": []
+   "tips": [],
+   "alternatives": [
+    "zimage-turbo-int8"
+   ]
   },
   {
    "project": "realistic",
@@ -1244,7 +1261,10 @@
     }
    ],
    "summary": "Photo-like pictures. Z-Image understands full sentences.",
-   "tips": []
+   "tips": [],
+   "alternatives": [
+    "zimage-turbo-int8"
+   ]
   },
   {
    "project": "realistic",
@@ -1494,6 +1514,9 @@
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
     "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
+   ],
+   "alternatives": [
+    "zimage-turbo-int8"
    ]
   },
   {
@@ -1538,6 +1561,9 @@
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
     "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
+   ],
+   "alternatives": [
+    "zimage-turbo-int8"
    ]
   },
   {

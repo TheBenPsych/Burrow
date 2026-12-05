@@ -532,6 +532,10 @@ class ImageJobs:
             "prefix": f"burrow/{job['id']}", "control": control,
             "layout_masks": any(r.get("mask_image") for r in regions),
         }
+        quick = speedup.quick_draw(settings, p)  # v0.74.4 Quick draw: SDXL-type models in 8 steps
+        settings.update(quick)
+        quick_loras = settings["loras"][:1] if quick else []
+        job["quick_draw"] = bool(quick)
         # v0.56.0: the speed-ups this PC's speed test kept for this model (or the test's own choice)
         settings.update(speedup.picture_opts(settings["model_file"], settings["steps"], p.get("speed_override")))
         workflow = families.build_workflow(settings)
@@ -539,7 +543,7 @@ class ImageJobs:
         if regions or control:  # if the engine refuses the split drawing, draw it the plain way rather than not at all
             f_prompt, f_negative, _, _ = self._prompts(p, plan, model, split=False, scene=bool(people))
             flat = {**settings, "prompt": f_prompt, "negative": f_negative, "regions": [],
-                    "loras": loras if people else plan["loras"],
+                    "loras": quick_loras + list(loras if people else plan["loras"]),
                     "control": None}
 
         def progress(ev: dict[str, Any]) -> None:
@@ -586,6 +590,17 @@ class ImageJobs:
                        scratch=[str(config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"])
                                 for o in outputs])
             return
+        if outputs and not self._cancelled(job):
+            # v0.74.4: faster maths can go wrong on some models and give a black picture. Then it is switched off
+            # and the picture is drawn once more the normal way.
+            files_out = [config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"] for o in outputs]
+            if all(await asyncio.to_thread(lambda: [speedup.came_out_black(f) for f in files_out])) \
+                    and speedup.note_black_picture():
+                job["status"] = "That came out black with the faster maths, so it's off now. Drawing it again…"
+                await comfy.manager.stop()
+                await comfy.manager.ensure_started()
+                outputs = await comfy.manager.run(families.build_workflow(settings), progress,
+                                                  lambda: job["id"] in self._cancel)
         others: list[dict[str, Any]] = []
         if not people and len(outputs) > 1:
             # one person, several asked for: the ones that match "nude" in the description come first

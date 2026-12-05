@@ -311,7 +311,7 @@ Burrow's **Settings → Civitai API key**.
 | Give a character their own voice | Characters → **Edit** → Voice for reading aloud → **Try it** → Save |
 | Talk instead of typing | Settings → Voice → **Install** next to Talk to type, then press the microphone in the message box |
 | Report a problem | Press **Copy for Claude** on the error and paste it into your chat with Claude |
-| Make pictures draw faster | Settings → Pictures → **Speed** → **Install speed add-ons**, then **Run speed test** |
+| Make pictures draw faster | Settings → Pictures → **Speed** → **Run speed test** (and **Install speed add-ons** for the extra ones). For Illustrious and Pony models, switch on **Quick draw** there too |
 | Check Windows settings that slow AI down | Settings → Graphics card and memory → **Loading and swaps** |
 | Move models to your fastest drive | Settings → Graphics card and memory → Loading and swaps → **Measure my drives** |
 | Hear any text | Select it and press **Alt+R** (again to stop). In a chat: **+** → **Read replies aloud** |

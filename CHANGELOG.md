@@ -3,6 +3,33 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.74.4] – 2026-12-05 · Faster pictures and clips
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Quick draw** (Settings → Pictures → Speed, off by default): Illustrious, Pony and other SDXL-type models draw in
+  8 steps instead of about 25, roughly 3 times faster per picture. It uses the DMD2 speed-up file (394 MB, fetched
+  when you switch it on). Things to avoid in the prompt count for less and pictures look a little different, so it
+  is your choice. Steps or a sampler you set yourself always win, and few-step models are left alone.
+- **A quick version of Z-Image Turbo (INT8)** is listed under "Other strong picks" on the picture setups: the same
+  model stored in a way RTX 20, 30 and 40-series cards work through faster, at half the size (6.2 GB). It is made
+  by the picture engine's own team. The full version stays the main pick.
+
+### Performance fixes
+- **Newer faster maths, nothing to install.** The picture engine now has its own version of the "faster maths"
+  speed-up built in. The speed test tries it first and keeps it only if it is at least 10% faster and the picture
+  looks the same; the older add-on is only tried when this one isn't kept. Press **Run speed test** once to try it.
+- **Light decoder for Fast clips.** The last step of a clip (turning it into frames) used the full decoder, which
+  needs a lot of graphics memory. Fast single clips now use a 45 MB light decoder that takes seconds and far less
+  memory (fetched by itself; on by default, with a switch in Settings → Pictures → Speed). HD clips, longer clips
+  and continued clips keep the full decoder. If the picture engine can't use it, the clip is made again with the
+  full one and the light one stays off.
+
+### Bug fixes
+- **A black picture is no longer the end of it.** If a picture comes out black while faster maths is on (it can
+  happen on some models), Burrow switches faster maths off and draws that picture again the normal way.
+
 ## [0.74.2] – 2026-12-05 · Tuned to your PC
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
