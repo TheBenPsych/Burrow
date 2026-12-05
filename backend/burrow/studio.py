@@ -732,6 +732,10 @@ def _mix_run(body: MixIn) -> None:
         _mix.update(state="done", status=f"Made {name}. It's in your image models now.", progress=1.0, **r)
     except Exception as e:  # noqa: BLE001
         _mix.update(state="error", status=str(e)[:300])
+        try:  # a half-written mix can be many GB: don't leave it on the drive
+            (config.kind_dir(ma["kind"]) / f"{name}.part").unlink(missing_ok=True)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 @router.post("/api/studio/mix")

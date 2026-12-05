@@ -31,7 +31,10 @@ function useOpts() {
 }
 
 function Version({ value, onChange, opts, max }: { value: string; onChange: (v: string) => void; opts: Opts | null; max?: string }) {
-  const list = (opts?.versions || ["1.21.1"]).filter((v) => !max || opts!.versions.indexOf(v) <= opts!.versions.indexOf(max));
+  // Before the options arrive (or if they fail) opts is null: never read from it here, or the whole app goes blank.
+  const all = opts?.versions?.length ? opts.versions : ["1.21.1"];
+  const cap = max ? all.indexOf(max) : -1;
+  const list = all.filter((v) => cap < 0 || all.indexOf(v) <= cap);
   return <label className="row" style={{ gap: 6 }}>Minecraft <select value={value} onChange={(e) => onChange(e.target.value)}>
     {list.map((v) => <option key={v}>{v}</option>)}</select></label>;
 }

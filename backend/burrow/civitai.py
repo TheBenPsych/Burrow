@@ -235,7 +235,7 @@ def _model(m: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def search(query: str = "", kind: str = "checkpoint", sort: str = "popular", base: str = "",
+async def search(query: str = "", kind: str = "checkpoint", sort: str = "popular", base: str | list[str] = "",
                  cursor: str = "", limit: int = 24) -> dict[str, Any]:
     params: dict[str, Any] = {
         "limit": limit, "types": TYPES.get(kind, "Checkpoint"), "sort": SORTS.get(sort, "Most Downloaded"),
@@ -246,7 +246,9 @@ async def search(query: str = "", kind: str = "checkpoint", sort: str = "popular
     if query.strip():
         params["query"] = query.strip()
     if base:  # one base model, or several separated by commas (a model's whole family: "Illustrious,NoobAI")
-        bases = [b.strip() for b in base.split(",") if b.strip()]
+        # v0.74.3: video passes a list (Wan's names): since v0.53.0 that crashed the video LoRA search
+        parts = base if isinstance(base, (list, tuple)) else str(base).split(",")
+        bases = [str(b).strip() for b in parts if str(b).strip()]
         params["baseModels"] = bases if len(bases) > 1 else bases[0]
     if adult_ok():
         params["browsingLevel"] = 31  # every level, the newer way of saying nsfw=true

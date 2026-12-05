@@ -105,7 +105,10 @@ _background: set = set()
 
 def background(coro):  # noqa: ANN001 - any coroutine; returns its Task
     import asyncio
-    task = asyncio.get_running_loop().create_task(coro)
+    import contextvars
+    # A fresh context: work started from inside a reply (titles, filing the chat, story notes) is background work, so
+    # it waits its turn behind your next reply instead of inheriting the reply's "goes first" pass (v0.57.0).
+    task = asyncio.get_running_loop().create_task(coro, context=contextvars.Context())
     _background.add(task)
     task.add_done_callback(_background.discard)
     return task
