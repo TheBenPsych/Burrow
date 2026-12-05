@@ -16,6 +16,8 @@ RAM sizes than his own, and for ideas taken from how Claude itself saves time an
   to your RAM, 5 lighter picture files for smaller cards, 6 helper model on the card when there is room, 7 Quick draw
   for anime models (a switch), 8 side jobs get their own lane, 9 digging in its own memory, 10 several steps at once
 - **No:** 11 short answers to short questions
+- Built: 8 in v0.74.1; 1, 9 and 10 in v0.74.2; 7 in v0.75.1; 2, 3, 5 and 6 in v0.75.2 (4 mostly in v0.74.1). On 2:
+  chat only, pictures and clips still need an NVIDIA card.
 
 ---
 
@@ -29,6 +31,9 @@ Speed and token savings, round 2 (from a code audit). Picked on the Burrow idea 
 - Claude's double-check after the picks: the gains on 2, 3, 6, 8, 9 and 10 were lowered on the cards. 11 does not
   work as described (the clip model can't draw at half its frame rate, and Smoother and sharper already fills in
   frames), so it is **not being built** unless Ben asks for it in another form.
+- Built: 1, 2, 3 and 7 in v0.74.1; 4, 5 and 6 in v0.74.2; 8, 9 and 10 in v0.75.1. On 8: the picture engine now has
+  its own newer faster maths built in, so that is used instead of installing SageAttention 2. On 9: Z-Image Turbo
+  only; INT8 files for the clip model exist only from community makers and wait for a test on a real card.
 
 ---
 

@@ -33,6 +33,7 @@ burrow:
   model_patches: model_patches
   audio_encoders: audio_encoders
   clip_vision: clip_vision
+  vae_approx: vae_approx
 """
 
 

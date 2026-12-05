@@ -32,8 +32,30 @@ IDLE_STOP_S = 20 * 60  # give the RAM back after 20 quiet minutes
 RECOMMENDED = {"repo": "unsloth/Qwen3.5-2B-GGUF", "name": "Qwen3.5 2B", "size_gb": 1.3}  # v0.48.0 (was Qwen3 1.7B)
 
 
+CARD_SPARE_MB = 1024   # v0.75.2: graphics memory that must still be free after the helper moved onto the card
+CARD_EXTRA_MB = 700    # the helper's working space on top of its file
+
+
 class HelperError(RuntimeError):
     pass
+
+
+def card_room(file_mb: int) -> bool:
+    """v0.75.2: may the helper run on the graphics card right now? Only when its whole size fits in memory that is
+    free at this moment with a margin on top of the usual safety margin, and nothing that needs the card (a picture,
+    a clip, training, a chat model still loading) is going on. It gives the card back before any of those start."""
+    if not db.get_setting("helper_on_card", True):
+        return False
+    try:
+        from . import gpu, hold, images, llm, video
+        if hold.busy() or images.manager.busy() or video.manager.busy() or llm.manager.state == "loading":
+            return False
+        g = gpu.status(0)
+        if not g.get("available"):
+            return False
+        return int(g.get("free_mb") or 0) - (file_mb + CARD_EXTRA_MB) >= config.VRAM_SAFETY_MB + CARD_SPARE_MB
+    except Exception:  # noqa: BLE001 - any doubt: the processor, as before
+        return False
 
 
 def threads() -> int:
@@ -52,13 +74,24 @@ class Helper:
         self._log = config.LOG_DIR / "helper-llama.log"
         self.base_url = f"http://127.0.0.1:{PORT}"
         self._idle: asyncio.Task | None = None
+        self.on_card = False  # v0.75.2: running on the graphics card (only while there is clearly room)
+        self.card_mb = 0      # about how much graphics memory it holds there
+
+    async def leave_card(self) -> None:
+        """Something needs the graphics card: a helper that sits on it stops at once (it starts again by itself,
+        on the processor or the card, the next time it's needed)."""
+        if not self.on_card:
+            return
+        async with self._lock:
+            if self.on_card:
+                await self._stop()
 
     def status(self) -> dict[str, Any]:
         if self.state == "ready" and self.proc and self.proc.returncode is not None:
             self.state, self.error = "error", "The helper model stopped."
         m = db.get_model(self.model_id) if self.model_id else None
         return {"state": self.state, "model_id": self.model_id, "model_name": (m or {}).get("name"), "error": self.error,
-                "picked": picked_id()}
+                "picked": picked_id(), "on_card": self.on_card and self.state == "ready"}
 
     async def ensure(self) -> bool:
         """Start the helper if one is picked. False = use the big model instead (no helper, or it can't run)."""
@@ -83,27 +116,35 @@ class Helper:
                 return False
             await self._stop()
             self.state, self.error, self.model_id = "loading", "", mid
-            args = [config.LLAMA_SERVER_BIN, "-m", str(path), "--host", "127.0.0.1", "--port", str(PORT),
-                    "-c", str(CTX), "-ngl", "0", "-t", str(threads()), "--parallel", "1", "--jinja", "--no-webui",
-                    "--cache-ram", "256"]
-            log = open(self._log, "w")  # noqa: SIM115
-            log.write("$ " + " ".join(args) + "\n")
-            log.flush()
-            try:
-                env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}  # processor only: never touch the graphics card
-                self.proc = await asyncio.create_subprocess_exec(*args, stdout=log, stderr=asyncio.subprocess.STDOUT,
-                                                                 **host.spawn_kwargs(), env=env,
-                                                                 cwd=os.path.dirname(config.LLAMA_SERVER_BIN) or None)
-            except OSError as e:
-                self.state, self.error = "error", f"Couldn't start the helper: {e}"
-                return False
-            finally:
-                log.close()
-            if not await self._wait(self.proc, 180):
+            on_card = await asyncio.to_thread(card_room, m["size_bytes"] // (1024 * 1024))
+            for on_card in ([True, False] if on_card else [False]):  # the card first when there's room, else as before
+                args = [config.LLAMA_SERVER_BIN, "-m", str(path), "--host", "127.0.0.1", "--port", str(PORT),
+                        "-c", str(CTX), "-ngl", "99" if on_card else "0", "-t", str(threads()), "--parallel", "1",
+                        "--jinja", "--no-webui", "--cache-ram", "256"]
+                log = open(self._log, "w")  # noqa: SIM115
+                log.write("$ " + " ".join(args) + "\n")
+                log.flush()
+                try:
+                    # on the processor it must never touch the graphics card
+                    env = dict(os.environ) if on_card else {**os.environ, "CUDA_VISIBLE_DEVICES": ""}
+                    self.proc = await asyncio.create_subprocess_exec(
+                        *args, stdout=log, stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(), env=env,
+                        cwd=os.path.dirname(config.LLAMA_SERVER_BIN) or None)
+                except OSError as e:
+                    self.state, self.error = "error", f"Couldn't start the helper: {e}"
+                    return False
+                finally:
+                    log.close()
+                if await self._wait(self.proc, 180):
+                    break
                 await self._stop()
+                self.state = "loading"
+            else:
                 self.state, self.error = "error", "The helper model didn't start, so the main model helps instead."
                 return False
             self.state = "ready"
+            self.on_card = on_card
+            self.card_mb = m["size_bytes"] // (1024 * 1024) + CARD_EXTRA_MB if on_card else 0
             self.last_used = time.monotonic()
             if not self._idle or self._idle.done():
                 self._idle = asyncio.create_task(self._idle_watch())
@@ -136,6 +177,13 @@ class Helper:
         if proc and proc.returncode is None:
             await host.stop_tree(proc, 8)
         self.state = "idle"
+        if self.on_card:
+            self.on_card, self.card_mb = False, 0
+            try:
+                from . import gpu
+                gpu.invalidate()
+            except Exception:  # noqa: BLE001
+                pass
 
     async def stop(self) -> None:
         async with self._lock:

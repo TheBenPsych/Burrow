@@ -26,7 +26,7 @@ def client():
     from burrow import main, video
     put("checkpoints", "anime-test.safetensors", SDXL)
     for key, f in video.FILES.items():
-        if key in ("t2v_high", "t2v_low", "t2v_fast_high", "t2v_fast_low"):
+        if key in ("t2v_high", "t2v_low", "t2v_fast_high", "t2v_fast_low", "tae21"):
             continue  # the text-to-video 14B stays "not downloaded"
         keys = {"diffusion_model": WAN_5B if key == "ti2v_5b" else WAN_I2V, "lora": WAN_LORA,
                 "text_encoder": UMT5, "vae": VAE}[f["kind"]]

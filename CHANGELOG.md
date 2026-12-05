@@ -3,6 +3,59 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.75.2] – 2026-12-05 · Any PC
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Chat on AMD and Intel Arc cards (desktop app).** On a PC without an NVIDIA card, Burrow now fetches the chat
+  engine built for other cards and reads the card's name and free memory through that engine, so the fit checks,
+  the memory meter and the recommended picks work there too. Pictures, clips and training still need an NVIDIA
+  card.
+- **Chat with no graphics card.** A PC with no separate card (or only the graphics built into the processor) gets
+  the processor-only chat engine. Models must fit in free RAM with room left for Windows: a long chat memory is cut
+  down first, and Burrow refuses rather than let the PC crawl. The Models page shows a "No graphics card" set of
+  picks with a small model (Qwen3.5 4B) that a processor runs at a usable speed.
+- **A lighter picture model for 12 GB cards**: the quick INT8 version of Z-Image Turbo (6.2 GB) is listed under
+  "Other strong picks" on the 12 GB picture setups.
+
+### Performance fixes
+- **The helper model uses the graphics card when there is clearly room.** The small helper (titles, summaries,
+  quick checks) ran on the processor only. When its whole size fits in graphics memory that is free right now,
+  with a margin on top of the usual safety margin, it now runs on the card and answers several times faster. It
+  leaves the card the moment a chat model loads or a picture or clip starts, and its memory counts as free in
+  every fit check, so nothing else gets less room. Otherwise it runs on the processor as before.
+
+### Changes
+- Nothing changes on PCs with an NVIDIA card apart from the helper: the new paths are only taken when the NVIDIA
+  tools aren't there.
+
+## [0.75.1] – 2026-12-05 · Faster pictures and clips, round 2
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Quick draw** (Settings → Pictures → Speed, off by default): Illustrious, Pony and other SDXL-type models draw in
+  8 steps instead of about 25, roughly 3 times faster per picture. It uses the DMD2 speed-up file (394 MB, fetched
+  when you switch it on). Things to avoid in the prompt count for less and pictures look a little different, so it
+  is your choice. Steps or a sampler you set yourself always win, and few-step models are left alone.
+- **A quick version of Z-Image Turbo (INT8)** is listed under "Other strong picks" on the picture setups: the same
+  model stored in a way RTX 20, 30 and 40-series cards work through faster, at half the size (6.2 GB). It is made
+  by the picture engine's own team. The full version stays the main pick.
+
+### Performance fixes
+- **Newer faster maths, nothing to install.** The picture engine now has its own version of the "faster maths"
+  speed-up built in. The speed test tries it first and keeps it only if it is at least 10% faster and the picture
+  looks the same; the older add-on is only tried when this one isn't kept. Press **Run speed test** once to try it.
+- **Light decoder for Fast clips.** The last step of a clip (turning it into frames) used the full decoder, which
+  needs a lot of graphics memory. Fast single clips now use a 45 MB light decoder that takes seconds and far less
+  memory (fetched by itself; on by default, with a switch in Settings → Pictures → Speed). HD clips, longer clips
+  and continued clips keep the full decoder. If the picture engine can't use it, the clip is made again with the
+  full one and the light one stays off.
+
+### Bug fixes
+- **A black picture is no longer the end of it.** If a picture comes out black while faster maths is on (it can
+  happen on some models), Burrow switches faster maths off and draws that picture again the normal way.
 ## [0.75.0] – 2026-12-05 · Claude style, part 2: chatting
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

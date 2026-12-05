@@ -344,6 +344,8 @@ class LlamaManager:
         t0 = time.time()
         if hold.busy():  # a character's look is training: it has the whole graphics card
             raise LoadError(hold.message("the chat model"), code="training")
+        from . import helper as helper_mod  # v0.75.2: a helper sitting on the card gives its memory back first
+        await helper_mod.helper.leave_card()
         model = db.get_model(model_id)
         if not model or model["kind"] != "llm":
             raise LoadError("That model isn't installed.", code="not_found")
@@ -382,6 +384,25 @@ class LlamaManager:
                         f"{max(free - MOE_RAM_FLOOR_MB, 0) / 1024:.1f} GB can be spared without slowing Windows to a "
                         "crawl. Burrow stopped to protect your PC. Close other programs or pick a smaller size.",
                         code="ram_short", details=plan)
+            if gpu_layers is None and not force and (await asyncio.to_thread(gpu.status)).get("no_card"):
+                # v0.75.2: no separate graphics card. The model runs on the processor, so it has to fit in the RAM
+                # that is free right now with room left for Windows; a long chat memory is cut down before refusing.
+                info = model_info(model)
+                kvb = info.get("kv_bytes_per_token") or None
+                free = warm.ram().get("available_mb", 0)
+                fits = lambda c: fit.estimate_mb(card_bytes(model), c, kvb) <= free - MOE_RAM_FLOOR_MB  # noqa: E731
+                if free and not fits(ctx):
+                    smaller = next((c for c in (16384, 8192, 4096) if c < ctx and fits(c)), None)
+                    if not smaller:
+                        raise LoadError(
+                            f"{model['name']} needs about {fit.estimate_mb(card_bytes(model), 4096, kvb) / 1024:.1f} GB "
+                            f"of RAM, but only {max(free - MOE_RAM_FLOOR_MB, 0) / 1024:.1f} GB can be spared without "
+                            "slowing Windows to a crawl. Burrow stopped to protect your PC. Close other programs or "
+                            "pick a smaller model.", code="ram_short", details=plan)
+                    note = (f"Loaded with {smaller // 1024}K chat memory instead of {ctx // 1024}K so it fits in "
+                            "your RAM.")
+                    ctx = smaller
+                note = (note + " " if note else "") + "Running on the processor (no graphics card), so replies are slower."
             if gpu_layers is None and plan["level"] == "too_big" and not force:
                 raise LoadError(
                     f"{model['name']} needs about {plan['need_mb'] / 1024:.1f} GB of VRAM at this context size, "
