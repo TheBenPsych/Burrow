@@ -220,6 +220,8 @@ window frees your graphics card and RAM. The Docker version below keeps working,
 3. Windows asks **"Install for all users"** or **"Install for me only"**. Pick **Install for all users** if more than
    one person uses this PC (Windows then asks to allow changes: click **Yes**). Then click **Next** until it says
    **Finish**, leaving **Open Burrow now** ticked.
+   To **update** later, use **Update now** in Burrow, or run a newer Burrow-Setup.exe the same way: it goes over the
+   copy you have (since v0.78.1 it doesn't ask this question again), so never delete Burrow first.
 4. Burrow asks where your things should live. The suggestions are fine; click **Change** to pick another drive.
    Click **Next: get the engines**.
 5. Wait while it downloads the chat and picture engines (about 3 GB, once).

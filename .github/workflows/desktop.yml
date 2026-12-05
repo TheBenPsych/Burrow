@@ -79,7 +79,17 @@ jobs:
           $p = Start-Process dist\Burrow-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER" -Wait -PassThru
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Burrow\Burrow.exe")) { throw "not installed for one account" }
           if (Test-Path "$env:LOCALAPPDATA\Programs\Burrow\burrow-install.ini") { throw "a one-account install says it is shared" }
+          # v0.78.1: running a newer Setup by hand goes over the copy you have, never into a second folder
+          $p = Start-Process dist\Burrow-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$PWD\again.log" -Wait -PassThru
+          if (Test-Path "$env:ProgramFiles\Burrow\Burrow.exe") { Get-Content again.log -Tail 40; throw "an update made a second copy in Program Files" }
           Start-Process "$env:LOCALAPPDATA\Programs\Burrow\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          # v0.78.1: "for me only" while Burrow is installed for everyone updates the shared copy instead
+          $p = Start-Process dist\Burrow-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/ALLUSERS" -Wait -PassThru
+          $p = Start-Process dist\Burrow-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/LOG=$PWD\steer.log" -Wait -PassThru
+          Get-Content steer.log -Tail 15
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Burrow\Burrow.exe") { throw "a second copy was installed for one account next to the shared one" }
+          if (-not (Test-Path "$env:ProgramFiles\Burrow\Burrow.exe")) { throw "the shared copy went missing" }
+          Start-Process "$env:ProgramFiles\Burrow\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
       - uses: actions/upload-artifact@v4
         with:
           name: Burrow-Setup

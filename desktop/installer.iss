@@ -21,8 +21,12 @@ DefaultGroupName=Burrow
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=commandline dialog
-; v0.54.1: always ask when run by hand (it used to reuse "for me only" silently). Updates pass /ALLUSERS or /CURRENTUSER.
-UsePreviousPrivileges=no
+; v0.78.1: an update run by hand goes over the copy you already have (for everyone, or for you only) without asking.
+; v0.54.1 had set this to "no": then the question came back every time, its default "for all users" put a SECOND
+; copy in Program Files next to a "for me only" one, and people had to delete Burrow before each update.
+; Switching a "for me only" copy to everyone is Settings -> Storage -> Share Burrow with every Windows account.
+; Inno only asks when there is no copy yet, or one of each (then [Code] below steers "for me only" to the shared one).
+UsePreviousPrivileges=yes
 OutputDir=..\dist
 OutputBaseFilename=Burrow-Setup
 SetupIconFile=burrow.ico
@@ -91,6 +95,49 @@ begin
     Result := True
   else
     CloseHandle(H);
+end;
+
+// v0.78.1: Burrow is installed for everyone but this run is "for me only" (picked in the question, or an old
+// update passing /CURRENTUSER): that made a second copy, and opening it just went back to the old shared one.
+// Update the shared copy instead: Setup starts again for everyone (Windows asks to allow changes).
+const
+  UNINSTALL_KEY = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B7E1A52-3C0B-4E7C-9C3E-8F1D2B5A9B11}_is1';
+
+function SharedInstallDir(): String;
+begin
+  Result := '';
+  if not RegQueryStringValue(HKLM64, UNINSTALL_KEY, 'InstallLocation', Result) then
+    Result := '';
+  if (Result <> '') and not FileExists(AddBackslash(Result) + 'Burrow.exe') then
+    Result := '';
+end;
+
+function InitializeSetup(): Boolean;
+var
+  Dir, Params: String;
+  Code: Integer;
+begin
+  Result := True;
+  if IsAdminInstallMode then
+    Exit;
+  Dir := SharedInstallDir();
+  if Dir = '' then
+    Exit;
+  Log('Burrow is already installed for everyone in ' + Dir + ': updating that copy instead of adding a second one');
+  if not WizardSilent then
+    if MsgBox('Burrow is already installed for everyone on this PC (' + Dir + ').' + #13#10#13#10 +
+        'Click OK to update that copy (Windows asks to allow changes: click Yes). ' +
+        'Installing a second copy "for me only" would leave two Burrows.', mbInformation, MB_OKCANCEL) <> IDOK then
+    begin
+      Result := False;
+      Exit;
+    end;
+  Params := '/ALLUSERS';
+  if WizardSilent then
+    Params := Params + ' /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS';
+  if not ShellExec('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code) then
+    Log('could not start Setup for everyone: ' + SysErrorMessage(Code));
+  Result := False;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

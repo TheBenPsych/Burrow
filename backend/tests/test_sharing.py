@@ -175,6 +175,38 @@ def test_old_copy_hands_over_and_is_uninstalled(homes, tmp_path, monkeypatch):
     assert sharing.remove_personal_copy() == ""
 
 
+def test_stray_personal_copy_updates_the_shared_one_and_never_opens_an_older_one(homes, tmp_path, monkeypatch):
+    # v0.78.1: updates went into a second copy; the older shared one kept opening instead of the new version
+    from pathlib import PureWindowsPath as P
+
+    from burrow import config, host, selfupdate, sharing
+    pf = tmp_path / "Program Files" / "Burrow"
+    pf.mkdir(parents=True)
+    (pf / "Burrow.exe").write_text("exe")
+    (pf / host.INSTALL_NOTE).write_text("[install]\nshared=C:\\ProgramData\\Burrow\n")
+    keys = {("HKEY_LOCAL_MACHINE", "InstallLocation"): str(pf), ("HKEY_LOCAL_MACHINE", "DisplayVersion"): "0.1.0"}
+    monkeypatch.setattr(sharing, "_read_key", lambda hive, name: keys.get((hive, name), ""))
+    monkeypatch.setattr(host, "WINDOWS", True)
+    monkeypatch.setenv("BURROW_SHARED_HOME", "")
+    host.forget_shared()
+    assert sharing.shared_copy_elsewhere() is None  # the shared copy is older: stay in this newer one
+    keys[("HKEY_LOCAL_MACHINE", "DisplayVersion")] = config.VERSION
+    assert sharing.shared_copy_elsewhere() == pf / "Burrow.exe"
+    s = selfupdate.installer_script(7, P("C:/u/Setup.exe"), P("C:/b/Burrow.exe"), P("C:/l/u.log"))
+    assert "/ALLUSERS" in s and "-Verb RunAs" in s  # the update goes to the shared copy, not a second one
+    keys.clear()
+    s = selfupdate.installer_script(7, P("C:/u/Setup.exe"), P("C:/b/Burrow.exe"), P("C:/l/u.log"))
+    assert "/CURRENTUSER" in s
+
+
+def test_installer_updates_the_copy_you_have():
+    from pathlib import Path
+    iss = (Path(__file__).resolve().parents[2] / "desktop" / "installer.iss").read_text(encoding="utf-8")
+    assert "UsePreviousPrivileges=yes" in iss  # no question, no second copy, when Burrow is already installed
+    assert "function InitializeSetup" in iss and "'/ALLUSERS'" in iss
+    assert "{6B7E1A52-3C0B-4E7C-9C3E-8F1D2B5A9B11}_is1" in iss and "AppId={{6B7E1A52-3C0B-4E7C-9C3E-8F1D2B5A9B11}" in iss
+
+
 def test_models_folder_list_brings_details_to_the_other_account():
     from burrow import catalog, config, db
     f = config.kind_dir("lora") / "shared-look.safetensors"
