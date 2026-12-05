@@ -3,6 +3,35 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.75.0] – 2026-12-05 · Claude style, part 2: chatting
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Watch it think**: while the AI thinks, its newest thought shows next to the timer. Afterwards it says "Thought
+  for N seconds".
+- **Steps fold into one line**: once a reply has used two or more tools, they fold into "Used N tools".
+- **Retry with options**: the arrow next to Retry now offers Try again, Shorter, Longer, More detail and Simpler
+  words, as well as trying another model.
+- **Up arrow edits your last message** when the box is empty.
+- **Unsent text is kept per chat**, so a half-written message is still there when you come back.
+- **Send while it's still replying**: your next message waits and goes as soon as the reply ends (Edit or cancel it).
+- **Stop puts your message back** in the box when you stop before any words were written.
+- **Esc stops a reply**, and **typing anywhere** on the chat page goes straight into the box.
+- **The / menu**: type / in the box for quick actions (new chat, saved prompts, reply styles, files, research,
+  try again, shorter, longer, outline and more).
+- **Copy options** next to Copy: plain text, with formatting (for Word, Docs or email) or Markdown.
+- **Tables** in replies have Copy (pastes into Excel or Sheets) and Save as spreadsheet.
+- **Code boxes** have Wrap, Download (with the right file name), Open (a roomy side panel) and Copy.
+- **Pretty maths**: formulas in replies are drawn properly.
+- **Long messages you sent fold** with Show more.
+- **A bigger box** for long writing: the expand button appears once your text gets long.
+- **Friendly error cards** with Try again, instead of raw error text.
+- **Model loading shows in the box** while the chat model starts.
+- **Continue in a new chat**: starts a fresh chat with a short summary of this one (chat menu, the / menu, and the
+  "getting long" note).
+- **Link cards**: a link on its own line shows as a small card with the site's name and address.
+
 ## [0.74.0] – 2026-12-05 · Claude style, part 1: the look
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

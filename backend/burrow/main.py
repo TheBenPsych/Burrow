@@ -888,12 +888,20 @@ class ChatIn(BaseModel):
     research: bool = False  # v0.23.0 Research mode: many searches and pages, then a report with sources
     browser: bool = False  # v0.50 Browser in chat: the locked browser does the job first
     attachments: list[str] = Field(default_factory=list, max_length=20)  # uploaded pictures / files to send with it
+    retry: str = ""  # v0.75.0 retry with options: "shorter" | "longer" | "detail" | "simpler" (with regenerate)
 
 
 
 def _approx_tokens(text: str) -> int:
     return ctxm.approx_tokens(text)
 
+
+RETRY_NOTES = {
+    "shorter": "Write this reply again, clearly shorter than before: keep only what matters most.",
+    "longer": "Write this reply again, longer and fuller than before.",
+    "detail": "Write this reply again with more detail: add specifics, examples and steps.",
+    "simpler": "Write this reply again in simpler words, as if for a beginner.",
+}
 
 LATE_HEAD = "[Burrow's notes for this reply (the user doesn't see them; don't mention them)]"
 
@@ -1869,6 +1877,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             late: list[str] = []  # v0.37.1: what changes per message goes next to the newest message, not up here
             if feel.reply_note():  # v0.49.0: any language
                 late.append(feel.reply_note())
+            if body.regenerate and RETRY_NOTES.get(body.retry):  # v0.75.0 retry with options
+                late.append(RETRY_NOTES[body.retry])
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
             if code_mode and _is_story(conv):  # v0.41.0: the story character steps aside for a coding question
                 system = coding.system_for_story(f"Today's date is {websearch.today()}.")
