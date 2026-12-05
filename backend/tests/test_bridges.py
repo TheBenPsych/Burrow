@@ -108,3 +108,21 @@ def test_retry_notes():
     from burrow.main import RETRY_NOTES, ChatIn
     assert ChatIn(regenerate=True, retry="shorter").retry == "shorter"
     assert set(RETRY_NOTES) == {"shorter", "longer", "detail", "simpler"}
+
+
+def test_restore_artifact_version(client):
+    from burrow import db
+    c = db.create_conversation("Page", None, "")
+    try:
+        r = client.post(f"/api/conversations/{c['id']}/artifact-restore",
+                        json={"id": "todo", "type": "html", "title": "To-do", "content": "<p>old</p>", "n": 1})
+        last = r.json()["messages"][-1]
+        assert last["role"] == "assistant" and '<artifact id="todo" type="html" title="To-do">' in last["content"]
+        assert "<p>old</p>" in last["content"]
+        bad = client.post(f"/api/conversations/{c['id']}/artifact-restore",
+                          json={"id": "x", "type": "html", "title": "x", "content": "a</artifact>b"})
+        assert bad.status_code == 400
+        assert client.post(f"/api/conversations/{c['id']}/artifact-restore",
+                           json={"id": "bad id", "type": "html", "content": "x"}).status_code == 422
+    finally:
+        client.delete(f"/api/conversations/{c['id']}")

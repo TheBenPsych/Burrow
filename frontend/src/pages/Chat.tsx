@@ -16,6 +16,7 @@ import type { PicClip } from "../components/ChatPicture";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer, SlashItem } from "../components/Composer";
+import { FileCard, openSide } from "../components/Viewers";
 import { CopyMenu, ErrorCard, FoldLong, draftKey, loadDraft, saveDraft } from "../components/ChatKit";
 import { RememberDialog } from "../components/AboutYou";
 import { ChatLooks } from "../components/ChatLooks";
@@ -384,6 +385,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   };
   const [directorOpen, setDirectorOpen] = useState(false);
   const [outline, setOutline] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);  // v0.76.0 files in this chat
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [sideHidden, setSideHidden] = useState(false);  // v0.61.0 threads / checklist panel
   const [groupOpen, setGroupOpen] = useState(false);
@@ -968,6 +970,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                     catch (e) { setError((e as Error).message); }
                   }} hint="Turn what this chat taught into flashcards">Make flashcards</MenuItem>
                   <MenuItem icon={<IconBook />} onClick={() => { close(); setOutline(!outline); }} hint="Jump to any question in this chat">{outline ? "Hide outline" : "Outline"}</MenuItem>
+                  <MenuItem icon={<IconFile />} onClick={() => { close(); setFilesOpen(true); }} hint="Every file, picture and page in this chat">Files in this chat</MenuItem>
                   <MenuItem icon={<IconChat />} onClick={() => { close(); continueNew(); }} hint="A fresh chat that starts with a short summary of this one">Continue in a new chat</MenuItem>
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
@@ -1130,6 +1133,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         </div>
         {handoffOpen && <HandoffDialog cid={conv.id} onClose={() => setHandoffOpen(false)} />}
         {outline && <ChatOutline msgs={msgs} onClose={() => setOutline(false)} />}
+        {filesOpen && <ChatFiles cid={conv.id} msgs={msgs} pics={pics?.items || []} pages={[...versions.values()].map((l) => l[l.length - 1])}
+          onPage={(id) => { setArt({ id, index: null }); setFilesOpen(false); }} onClose={() => setFilesOpen(false)} />}
         {sel && <div className="ask-about sel-bar" role="toolbar" aria-label="Do something with the highlighted words" style={{ left: sel.x, top: sel.y }}
           onMouseDown={(e) => e.preventDefault()}>
           <button onClick={askAbout} title="Quote it in your message"><IconChat className="ico" /> Ask</button>
@@ -1287,7 +1292,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         <ArtifactPanel versions={artList} index={art.index ?? artList.length - 1} streaming={streaming}
           onIndex={(i) => setArt({ id: art.id, index: i >= artList.length - 1 ? null : i })}
           onClose={() => { setArt(null); if (streaming) artClosed.current = true; }}
-          onSend={sendText} onHelp={() => setTut(true)} appId={convId} />
+          onSend={sendText} onHelp={() => setTut(true)} appId={convId}
+          onRestored={(m) => { setConv((c) => c && { ...c, messages: m }); setArt({ id: art.id, index: null }); }} />
       )}
       </div>
     </>
@@ -1388,6 +1394,8 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             <button className={"icon-btn" + (copied ? " done" : "")} title={copied ? "Copied" : "Copy"} onClick={copy}>{copied ? <IconCheck /> : <IconCopy />}</button>
             {!isUser && <CopyMenu text={m.content} mid={m.id} />}
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
+            {!isUser && extra === undefined && looksLikeReport(m.content) && <button className="btn small" title="Read it as a tidy document beside the chat"
+              onClick={() => openSide({ title: reportTitle(m.content), sub: "Research report", kind: "doc", text: m.content })}><IconBook className="ico" /> Open as a document</button>}
             {!isUser && extra === undefined && looksLikeReport(m.content) && <SaveReport text={m.content} />}
             {onDraw && <button className="icon-btn" title="Draw this: make a picture of this part of the story" onClick={onDraw}><IconImage /></button>}
             {onCode && <button className="icon-btn" title="Build this in Code: talk it through with the coding helper, then build it" onClick={onCode}><IconCode /></button>}
@@ -1424,6 +1432,42 @@ function MsgTime({ at }: { at: number }) {
   const same = d.toDateString() === now.toDateString();
   const label = same ? time : d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) }) + ", " + time;
   return <span className="msg-time" title={d.toLocaleString()}>{label}</span>;
+}
+
+/** v0.76.0 files in this chat: every file you added, picture drawn and page made, in one panel. */
+function ChatFiles({ cid, msgs, pics, pages, onPage, onClose }: { cid: string; msgs: Message[]; pics: ChatPicture[]; pages: Version[];
+  onPage: (id: string) => void; onClose: () => void }) {
+  const atts = msgs.flatMap((m) => attachmentsOf(m));
+  const imgs = pics.flatMap((p) => p.image_ids.slice(0, 1));
+  const none = !atts.length && !imgs.length && !pages.length;
+  return (
+    <aside className="code-panel side-panel chat-files" aria-label="Files in this chat">
+      <div className="cp-head"><b>Files in this chat</b>
+        <span className="cp-btns"><button className="icon-btn" aria-label="Close" title="Close" onClick={onClose}><IconX /></button></span></div>
+      <div className="sp-body">
+        {none && <p className="hint">Nothing yet. Files you add, pictures it draws and pages it makes show up here.</p>}
+        {pages.length > 0 && <><h3 className="cf-h">Pages and documents</h3>
+          {pages.map((v) => <button key={v.id} className="cf-row" onClick={() => onPage(v.id)}><IconBook className="ico" />
+            <span className="cf-t">{v.title}</span><span className="hint">{v.n > 1 ? `version ${v.n}` : v.type}</span></button>)}</>}
+        {atts.length > 0 && <><h3 className="cf-h">Files you added</h3>
+          {atts.map((a) => <button key={a.id} className="cf-row" onClick={() => openSide(a.kind === "image"
+            ? { title: a.name, kind: "image", url: attachmentUrl(cid, a.id) }
+            : { title: a.name, sub: a.pages ? `${a.pages} pages` : fmtBytes(a.bytes), kind: "text", url: attachmentUrl(cid, a.id) })}>
+            {a.kind === "image" ? <IconImage className="ico" /> : <IconFile className="ico" />}<span className="cf-t">{a.name}</span>
+            <span className="hint">{a.pages ? `${a.pages} pages` : fmtBytes(a.bytes)}</span></button>)}</>}
+        {imgs.length > 0 && <><h3 className="cf-h">Pictures</h3>
+          <div className="cf-grid">{imgs.map((id) => <button key={id} className="cf-pic" title="Open"
+            onClick={() => openSide({ title: "Picture", kind: "image", url: `/api/images/${id}/file` })}>
+            <img src={`/api/images/${id}/thumb`} alt="" loading="lazy" /></button>)}</div></>}
+      </div>
+    </aside>
+  );
+}
+
+/** v0.76.0 the report's own heading, for the document panel. */
+function reportTitle(t: string): string {
+  const h = /^#{1,3}\s+(.+)$/m.exec(t);
+  return (h ? h[1] : t.split("\n")[0]).replace(/[*_`#]/g, "").trim().slice(0, 90) || "Research report";
 }
 
 /** v0.42.0: a research report (long, with numbered web sources) can be saved as a real Word or PDF document. */
@@ -1666,21 +1710,16 @@ function FactsDialog({ conv, ready, onClose, onSaved }: {
 
 function MessageAttachments({ m }: { m: Message }) {
   const list = attachmentsOf(m);
-  const [big, setBig] = useState<string | null>(null);
   if (!list.length) return null;
   const cid = (m as Message & { conversation_id?: string }).conversation_id || "";
   return (
     <div className="msg-atts">
       {list.map((a) => a.kind === "image" ? (
         <img key={a.id} className="msg-att-img" src={attachmentUrl(cid, a.id)} alt={a.name} title={a.name}
-          onClick={() => setBig(attachmentUrl(cid, a.id))} />
+          onClick={() => openSide({ title: a.name, kind: "image", url: attachmentUrl(cid, a.id) })} />
       ) : (
-        <a key={a.id} className="att-chip" href={attachmentUrl(cid, a.id)} target="_blank" rel="noreferrer"
-          title="See the text Burrow read from this file">
-          <IconFile className="ico" /><span className="att-name">{a.name}</span>
-          <span className="hint">{a.pages ? `${a.pages} pages` : fmtBytes(a.bytes)}</span></a>
+        <FileCard key={a.id} cid={cid} id={a.id} name={a.name} sub={a.pages ? `${a.pages} pages` : fmtBytes(a.bytes)} />
       ))}
-      {big && <div className="att-big" onClick={() => setBig(null)}><img src={big} alt="" /></div>}
     </div>
   );
 }

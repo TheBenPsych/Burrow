@@ -54,8 +54,8 @@ docs/DECISIONS.md). Built in this order:
 | Tuned to your PC | Tune-up that measures the best engine settings per model, reading ahead after summarizing, thinking levels, several steps at once, side worker for digging on the Code page | Done (v0.74.2) |
 | Bug check of v0.48 to v0.74 | Page crash guard, offline messages, safer graphics card sums, two-account swap-back check, background jobs kept safe | Done (v0.74.3) |
 | Claude style: chatting | watch it think, steps fold, retry options, Up arrow edit, drafts, queue, Stop puts it back, Esc, type anywhere, / menu, copy options, tables, code boxes, maths, folding, bigger box, error cards, loading in box, continue in a new chat, link cards | Done (v0.75.0) |
-| Claude style: panels and files | picture viewer, files in this chat, previews, page versions, research report, ideas gallery | Next (v0.76.0) |
-| Claude style: settings and projects | Claude-style Settings, memory page, usage page, Customize, welcome, thumbs down teaches, project touches, done sound | Planned (v0.77.0) |
+| Claude style: panels and files | picture viewer, drag pictures out, files in this chat, file cards, source previews, change a part, restore a version, report as a document, ideas gallery | Done (v0.76.0) |
+| Claude style: settings and projects | Claude-style Settings, memory page, usage page, Customize, welcome, thumbs down teaches, project touches, done sound | Next (v0.77.0) |
 | Claude style: every tool page | every tool page uses the same Claude layout | Planned (v0.78.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 

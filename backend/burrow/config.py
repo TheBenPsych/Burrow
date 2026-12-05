@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.75.0"
+VERSION = "0.76.0"
 
 
 def _path(name: str, default: str) -> Path:

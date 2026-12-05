@@ -3,6 +3,23 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.76.0] – 2026-12-05 · Claude style, part 3: panels and files
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Picture viewer**: click a picture in a chat to see it big, with arrows for the others and Download, Redo, Change
+  with words and Animate.
+- **Drag pictures out** of Burrow onto your desktop or into another app.
+- **Files in this chat** (chat title menu): every file you added, picture drawn and page made, in one panel.
+- **File cards** show the start of each file you added; click one to read it in a panel beside the chat.
+- **Source previews**: hover a numbered source in a reply to see its title and website.
+- **Change a part** of a page: say which part and what should change, and the rest stays the same.
+- **Restore an older version** of a page so it becomes the newest one again, without the AI writing it out.
+- **Research reports open as a tidy document** beside the chat, ready to read or download.
+- **Ideas gallery** on the Artifacts page: ready-made starting points with Remix, which puts the idea in a new chat's
+  box so you can change it before sending.
+
 ## [0.75.0] – 2026-12-05 · Claude style, part 2: chatting
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
