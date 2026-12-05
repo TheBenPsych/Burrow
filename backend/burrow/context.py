@@ -37,8 +37,10 @@ SUMMARY_SYSTEM = (
 
 
 def approx_tokens(text: str) -> int:
-    """A quick, slightly generous estimate (about 3 characters per token)."""
-    return len(text) // 3 + 4
+    """A quick, slightly generous estimate: about 3 characters per token until the loaded chat model has been
+    measured, then its real letters-per-token (v0.74.1, reuse.measure)."""
+    from . import reuse
+    return int(len(text) / reuse.chars_per_token()) + 4
 
 
 def reply_reserve(max_tokens: int, ctx: int) -> int:
@@ -285,7 +287,10 @@ def plan_fold(conv: dict[str, Any], project: dict[str, Any] | None, history: lis
     summary = conv.get("summary", "") if done else ""
     fixed = approx_tokens(compose_system(conv, project, summary, history))
     room = max(ctx - reply_reserve(max_tokens, ctx) - fixed, 256)
-    tokens = [approx_tokens(m["content"]) if m["role"] in ("user", "assistant") else 0 for m in recent]
+    from . import reuse
+    kept = reuse.notes_tokens(conv["id"], recent) if conv.get("id") else {}  # notes that stay with their message
+    tokens = [approx_tokens(m["content"]) + kept.get(m.get("id") or "", 0) if m["role"] in ("user", "assistant") else 0
+              for m in recent]
     total = sum(tokens)
     if len(_chat_turns(recent)) <= MIN_RECENT or (not force and total <= (EARLY_AT if early else COMPACT_AT) * room):
         return []
