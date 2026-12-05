@@ -29,7 +29,12 @@ FIX_PRESETS = {
 
 def params_from_image(image: dict[str, Any]) -> dict[str, Any]:
     """The settings that made a gallery picture, as a new picture-job request."""
-    q = image.get("params") or {}
+    q = dict(image.get("params") or {})
+    if not q.get("model_id") and (q.get("photo") or q.get("edited_from") or q.get("from_phone")):
+        # v0.67.0: your own photos (and studio copies) weren't drawn by a model: use the one you used last
+        from .studio import _default_model
+        q.update(model_id=_default_model(), user_prompt=image.get("prompt") or "a photo",
+                 width=image.get("width"), height=image.get("height"))
     if not q.get("model_id") or not db.get_model(q["model_id"]):
         raise HTTPException(400, "The image model that made this picture isn't installed any more.")
     p: dict[str, Any] = {

@@ -1,3 +1,5 @@
+import { ReadingSide } from "./Learn";
+import { learnApi } from "../learning";
 import { HandoffDialog } from "../components/Bridges";
 import { PromptsDialog, fillComposer } from "../components/Prompts";
 import { FlowCard } from "../components/FlowCard";
@@ -894,6 +896,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   {sideHidden && (conv.settings?.coordinator === true || typeof conv.settings?.thread === "string") &&
                     <MenuItem icon={<IconUsers />} onClick={() => { close(); setSideHidden(false); }}>{conv.settings?.coordinator ? "Show threads" : "Show the checklist"}</MenuItem>}
                   <MenuItem icon={<IconCopy />} onClick={() => { close(); setHandoffOpen(true); }} hint="The whole chat as one message to paste into another AI">Continue in another AI</MenuItem>
+                  {sideHidden && typeof conv.settings?.reading === "string" &&
+                    <MenuItem icon={<IconFile />} onClick={() => { close(); setSideHidden(false); }}>Show the document</MenuItem>}
+                  <MenuItem icon={<IconBulb />} onClick={async () => {
+                    close();
+                    try { const r = await learnApi.cardsFromChat(conv.id); setError(""); toast(`Made ${r.added} flashcards in "${r.deck}" (Learn → Flashcards).`); }
+                    catch (e) { setError((e as Error).message); }
+                  }} hint="Turn what this chat taught into flashcards">Make flashcards</MenuItem>
                   <MenuItem icon={<IconBook />} onClick={() => { close(); setOutline(!outline); }} hint="Jump to any question in this chat">{outline ? "Hide outline" : "Outline"}</MenuItem>
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
@@ -1194,6 +1203,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         <ThreadsPanel pid={conv.project_id} go={go} onClose={() => setSideHidden(true)} />}
       {!(art && artList && artList.length > 0) && !sideHidden && typeof conv.settings?.thread === "string" &&
         <ThreadSide tid={conv.settings.thread as string} go={go} onClose={() => setSideHidden(true)} />}
+      {!(art && artList && artList.length > 0) && !sideHidden && typeof conv.settings?.reading === "string" &&
+        <ReadingSide rid={conv.settings.reading as string} onClose={() => setSideHidden(true)} />}
       {art && artList && artList.length > 0 && (
         <ArtifactPanel versions={artList} index={art.index ?? artList.length - 1} streaming={streaming}
           onIndex={(i) => setArt({ id: art.id, index: i >= artList.length - 1 ? null : i })}

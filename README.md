@@ -165,6 +165,12 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🗓️ **Everyday helpers**: a calendar with reminders and to-do lists, meals from what's in your fridge, receipts and
   spending, letters and forms, a trip planner, a shopping helper, a job application kit, and an email helper that
   never sends anything by itself.
+- 🎓 **Learn**: a language tutor that fixes your mistakes, any topic as a short course, flashcards from any chat,
+  a PDF beside the chat that answers with page numbers, photos of paper to text, summaries of videos and recordings,
+  and a step-by-step PC problem solver.
+- 📷 **Studio**: fix and restore your own photos, a library that sorts itself, "on this day" memories and collages,
+  batch edits, pictures split into layers, sketch to picture (even live), blend two models into your own, and
+  print-ready files for posters, t-shirts, stickers and mugs.
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.
