@@ -1,0 +1,9 @@
+/* v0.71.0 Minecraft page */
+.mc-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; }
+.mc-tile img { width: 64px; height: 64px; image-rendering: pixelated; border-radius: 6px; object-fit: cover; }
+.mc-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.mc-table td, .mc-table th { padding: 3px 4px; text-align: left; font-size: 0.85rem; }
+.mc-table input, .mc-table select { width: 100%; min-width: 50px; }
+.mc-console { max-height: 320px; overflow: auto; background: var(--bg-deep, #111); color: var(--text, #ddd); padding: 8px;
+  border-radius: 8px; font-size: 0.78rem; white-space: pre-wrap; word-break: break-all; }
+.mc-hits { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 420px; overflow: auto; }

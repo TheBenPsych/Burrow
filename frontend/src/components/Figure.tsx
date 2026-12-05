@@ -127,7 +127,8 @@ function SkinView({ url }: { url: string }) {
   return <canvas ref={ref} style={{ borderRadius: 10, background: "var(--panel-2)" }} />;
 }
 
-function ModelView({ url }: { url: string }) {
+/** A GLB that spins (v0.70.0: shows vertex colours and plays an animation by name when it has one). */
+export function ModelView({ url, clip }: { url: string; clip?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let gone = false;
@@ -154,7 +155,15 @@ function ModelView({ url }: { url: string }) {
       const gltf = await new GLTFLoader().loadAsync(url);
       if (gone) { renderer.dispose(); return; }
       const mat = new THREE.MeshStandardMaterial({ color: 0xd8c8b8, roughness: 0.6 });
-      gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = mat; });
+      const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+      gltf.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.material = m.geometry.getAttribute("color") ? painted : mat;
+      });
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      const anim = gltf.animations.find((a) => a.name === clip) || (clip ? undefined : gltf.animations[0]);
+      if (anim) mixer.clipAction(anim).play();
+      const clock = new THREE.Clock();
       const box = new THREE.Box3().setFromObject(gltf.scene);
       const size = box.getSize(new THREE.Vector3()).length() || 1;
       const center = box.getCenter(new THREE.Vector3());
@@ -163,12 +172,12 @@ function ModelView({ url }: { url: string }) {
       camera.position.set(0, size * 0.2, size * 1.6);
       controls.update();
       let raf = 0;
-      const tick = () => { controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(tick); };
+      const tick = () => { mixer.update(clock.getDelta()); controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(tick); };
       tick();
       stop = () => { cancelAnimationFrame(raf); controls.dispose(); renderer.dispose(); renderer.domElement.remove(); };
     })().catch(() => {});
     return () => { gone = true; stop(); };
-  }, [url]);
+  }, [url, clip]);
   return <div ref={ref} style={{ width: "100%", height: 360, borderRadius: 10, background: "var(--panel-2)", overflow: "hidden" }} />;
 }
 

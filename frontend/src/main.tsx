@@ -14,6 +14,7 @@ import "./learning.css";
 import "./studio.css";
 import "./avstudio.css";
 import "./design.css";
+import "./minecraft.css";
 import { applyAppearance, watchSystemTheme } from "./theme";
 
 applyAppearance();
