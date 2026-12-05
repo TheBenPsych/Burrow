@@ -361,3 +361,29 @@ async def continue_new(cid: str) -> dict[str, Any]:
     if keep:
         new = db.update_conversation(new["id"], {"settings": keep}) or new
     return {"conversation": {**new, "messages": []}, "summary": summary}
+
+
+# ---------------------------------------------------------------------------------------------- v0.76.0 restore a page version
+
+class RestoreIn(BaseModel):
+    id: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    type: str = Field(..., pattern=r"^(html|svg|mermaid|markdown|code)$")
+    title: str = Field("", max_length=200)
+    language: str = Field("", max_length=40, pattern=r"^[A-Za-z0-9_+#.-]*$")
+    content: str = Field(..., min_length=1, max_length=2_000_000)
+    n: int = Field(1, ge=1, le=10_000)
+
+
+@router.post("/api/conversations/{cid}/artifact-restore")
+def restore_artifact(cid: str, body: RestoreIn) -> dict[str, Any]:
+    """Makes an older version of a page the newest one again, without asking the AI to write it out."""
+    if not db.get_conversation(cid):
+        raise HTTPException(404, "Conversation not found")
+    if re.search(r"</artifact\s*>", body.content, re.I):
+        raise HTTPException(400, "That version can't be restored.")
+    title = body.title.replace('"', "'").replace("<", "").replace(">", "")
+    lang = f' language="{body.language}"' if body.type == "code" and body.language else ""
+    text = (f"Restored version {body.n} of “{title}”.\n\n"
+            f'<artifact id="{body.id}" type="{body.type}" title="{title}"{lang}>\n{body.content}\n</artifact>')
+    db.add_message(cid, "assistant", text)
+    return {"messages": db.list_messages(cid)}

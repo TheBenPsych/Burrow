@@ -1,4 +1,4 @@
-import { req } from "../api";
+import { Message, req } from "../api";
 
 import { toast } from "./Toast";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -171,10 +171,13 @@ export function SandboxFrame({ doc, title, onSend, app, onFix }: { doc: string; 
   );
 }
 
-export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHelp, streaming, appId }: {
+export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHelp, streaming, appId, onRestored }: {
   versions: Version[]; index: number; onIndex: (i: number) => void; onClose: () => void; appId?: string;
   onSend?: (t: string) => void; onHelp: () => void; streaming: boolean;
+  /** v0.76.0 an older version was made the newest again (the chat's messages after it). */ onRestored?: (messages: Message[]) => void;
 }) {
+  const [part, setPart] = useState<{ which: string; what: string } | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const v = versions[Math.min(index, versions.length - 1)];
   const writing = !v.complete && streaming;
   const [tab, setTab] = useState<"preview" | "code">("preview");
@@ -210,6 +213,22 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
     return "";
   }, [v.type, v.content, svg]);
 
+  const older = index < versions.length - 1;
+  const restore = async () => {
+    if (!appId || restoring) return;
+    setRestoring(true);
+    try {
+      const r = await req<{ messages: Message[] }>("POST", `/api/conversations/${appId}/artifact-restore`,
+        { id: v.id, type: v.type, title: v.title, language: v.language || "", content: v.content, n: v.n });
+      onRestored?.(r.messages); toast(`Version ${v.n} is the newest again`);
+    } catch (e) { toast((e as Error).message); } finally { setRestoring(false); }
+  };
+  const askPart = () => {
+    if (!part || !part.what.trim() || !onSend) return;
+    onSend(`In “${v.title}”, change only this part${part.which.trim() ? `: ${part.which.trim()}` : ""}.\n${part.what.trim()}\n\n`
+      + "Keep everything else exactly the same, then write the whole thing again with the same id.");
+    setPart(null);
+  };
   const copy = () => { navigator.clipboard?.writeText(v.content); setCopied(true); toast("Copied"); setTimeout(() => setCopied(false), 1200); };
   const mime = v.type === "html" ? "text/html" : v.type === "svg" ? "image/svg+xml" : v.type === "markdown" ? "text/markdown" : "text/plain";
 
@@ -235,6 +254,12 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
           </span>
         )}
         <span className="art-tools">
+          {older && appId && onRestored && !streaming && <button className="btn small" disabled={restoring} onClick={restore}
+            title="Make this version the newest one again (the newer ones stay in the list)">{restoring ? "Restoring…" : "Restore"}</button>}
+          {!older && onSend && !streaming && v.type !== "code" && <button className="btn small" onClick={() => {
+            const sel = window.getSelection()?.toString().trim().slice(0, 300) || "";
+            setPart(part ? null : { which: sel, what: "" });
+          }} title="Say which part should change; the rest stays the same">Change a part</button>}
           <button className={"icon-btn" + (copied ? " done" : "")} onClick={copy} title={copied ? "Copied" : "Copy"} aria-label="Copy">{copied ? <IconCheck /> : <IconCopy />}</button>
           <button className="icon-btn" disabled={writing} onClick={() => download(fileName(v), v.content, mime)} title={`Download ${fileName(v)}`} aria-label="Download"><IconDownload /></button>
           {(v.type === "html" || v.type === "svg" || v.type === "mermaid") && (
@@ -246,6 +271,16 @@ export function ArtifactPanel({ versions, index, onIndex, onClose, onSend, onHel
           <button className="icon-btn" onClick={onClose} title="Close panel" aria-label="Close panel"><IconX /></button>
         </span>
       </div>
+      {part && <div className="art-part">
+        <input value={part.which} onChange={(e) => setPart({ ...part, which: e.target.value })}
+          placeholder="Which part? (e.g. the header, the second table, the blue button)" />
+        <textarea rows={2} autoFocus value={part.what} onChange={(e) => setPart({ ...part, what: e.target.value })}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askPart(); } if (e.key === "Escape") setPart(null); }}
+          placeholder="What should change? (e.g. make it green and add a Save button)" />
+        <div className="row"><button className="btn small primary" disabled={!part.what.trim()} onClick={askPart}>Change it</button>
+          <button className="btn small ghost" onClick={() => setPart(null)}>Cancel</button>
+          <span className="hint">Tip: select words in the Code tab first to point at the part.</span></div>
+      </div>}
       <div className="art-body">
         {building ? (
           <div className="empty art-building"><span className="spinner" />

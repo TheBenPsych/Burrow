@@ -56,8 +56,8 @@ docs/DECISIONS.md). Built in this order:
 | Claude style: chatting | watch it think, steps fold, retry options, Up arrow edit, drafts, queue, Stop puts it back, Esc, type anywhere, / menu, copy options, tables, code boxes, maths, folding, bigger box, error cards, loading in box, continue in a new chat, link cards | Done (v0.75.0) |
 | Faster pictures and clips, round 2 | Built-in faster maths tried by the speed test, Quick draw (8 steps) for SDXL-type models, light decoder for Fast clips, quick INT8 version of Z-Image Turbo, black-picture rescue | Done (v0.75.1) |
 | Any PC | Chat on AMD and Intel Arc cards and with no graphics card (engine per card, RAM fit check, small-model picks), helper model on the card when there is room, lighter picture pick for 12 GB cards | Done (v0.75.2) |
-| Claude style: panels and files | picture viewer, files in this chat, previews, page versions, research report, ideas gallery | Next (v0.76.0) |
-| Claude style: settings and projects | Claude-style Settings, memory page, usage page, Customize, welcome, thumbs down teaches, project touches, done sound | Planned (v0.77.0) |
+| Claude style: panels and files | picture viewer, drag pictures out, files in this chat, file cards, source previews, change a part, restore a version, report as a document, ideas gallery | Done (v0.76.0) |
+| Claude style: settings and projects | Claude-style Settings, memory page, usage page, Customize, welcome, thumbs down teaches, project touches, done sound | Next (v0.77.0) |
 | Claude style: every tool page | every tool page uses the same Claude layout | Planned (v0.78.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
