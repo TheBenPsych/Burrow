@@ -29,6 +29,7 @@ import { SearchDialog } from "./components/SearchDialog";
 import { IconSidebar } from "./components/icons";
 import { AskHost } from "./components/Ask";
 import { TipHost } from "./components/Tips";
+import { CodePanelHost } from "./components/CodePanel";
 import { getZoom, setZoom } from "./theme";
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
@@ -357,6 +358,7 @@ export function App() {
       <Toasts />
       <AskHost />
       <TipHost />
+      <CodePanelHost />
       {zoomNote && <div className="zoom-note" role="status">{zoomNote}</div>}
       {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
       {tour && desk && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}

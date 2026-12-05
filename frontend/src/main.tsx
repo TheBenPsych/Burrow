@@ -16,6 +16,7 @@ import "./studio.css";
 import "./avstudio.css";
 import "./design.css";
 import "./minecraft.css";
+import "./chatkit.css";
 import "./ui/claude.css";
 import { applyAppearance, watchSystemTheme } from "./theme";
 

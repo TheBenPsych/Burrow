@@ -329,3 +329,35 @@ def _on_phone_answer(item: dict[str, Any], text: str) -> str:
 
 
 inbox.on_answer("phone_drop", _on_phone_answer)
+
+
+# ---------------------------------------------------------------------------------------------- v0.75.0 continue in a new chat
+
+@router.post("/api/conversations/{cid}/continue-new")
+async def continue_new(cid: str) -> dict[str, Any]:
+    """A fresh chat that starts with a short summary of this one (Claude-style "continue in a new chat")."""
+    from . import context as ctxm
+    from . import llm
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise HTTPException(404, "Conversation not found")
+    history = db.list_messages(cid)
+    done, recent, _ = ctxm.split_history(conv, history)
+    summary = (conv.get("summary") or "").strip() if done else ""
+    turns = [m for m in recent if m["role"] in ("user", "assistant")]
+    if turns and llm.manager.status()["state"] == "ready":
+        ctx = int(llm.manager.status().get("ctx") or 4096)
+        ai = (db.get_character(conv["character_id"]) or {}).get("name", "Assistant") if conv.get("character_id") else "Assistant"
+        try:
+            summary = await ctxm.summarize(summary, turns, ctx, llm.manager.chat_stream, ai)
+        except RuntimeError:
+            pass
+    if not summary:  # no model loaded: the last few messages, trimmed
+        summary = "\n".join(f"{'Me' if m['role'] == 'user' else 'You'}: {m['content'][:400]}" for m in turns[-6:])
+    carry = f"## Where we left off (from the chat \"{conv['title']}\")\n{summary.strip()}"
+    sp = ((conv.get("system_prompt") or "").strip() + "\n\n" + carry).strip()
+    new = db.create_conversation(f"{conv['title']} (continued)"[:120], conv.get("character_id"), sp, "", conv.get("project_id"))
+    keep = {k: conv["settings"][k] for k in ("group", "think", "generation", "style") if k in conv.get("settings", {})}
+    if keep:
+        new = db.update_conversation(new["id"], {"settings": keep}) or new
+    return {"conversation": {**new, "messages": []}, "summary": summary}

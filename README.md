@@ -334,6 +334,8 @@ Burrow's **Settings → Civitai API key**.
 | Use Burrow in its own window, like a desktop app | **Settings → Look and feel → Burrow in its own window** |
 | Make Burrow look like Claude's app | **Settings → Look and feel → UI style → Claude style**, then pick **Dark**, **Light** or **Match computer** |
 | Make everything bigger or smaller | Press **Ctrl** and **+** or **Ctrl** and **−** (Ctrl and 0 goes back). Burrow remembers it |
+| Quick actions while chatting | Type **/** in the message box and pick one (new chat, saved prompts, styles, shorter, longer and more) |
+| Start fresh but keep the gist of a long chat | Chat title menu → **Continue in a new chat** |
 | Make a small app that uses the AI and remembers things | Ask for one in a chat ("make me a flashcard app that keeps my score"). It opens in the side panel |
 | Bring your old ChatGPT or Claude chats | **Settings → Storage and backups → Bring your chats from ChatGPT or Claude** |
 | Save messages you use often | The **cog** in the message box → **Prompt library** |
