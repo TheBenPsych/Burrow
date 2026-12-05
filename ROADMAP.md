@@ -32,6 +32,7 @@ docs/DECISIONS.md). Built in this order:
 | One Burrow for every Windows account | shared app, updates, engines and models; private chats and settings; moves existing copies in | Done (v0.54.0) |
 | Uncensored Qwen4 | uncensored Qwen4 as the 24 GB uncensored chat pick, Get button for other chat picks | Done (v0.55.0) |
 | Faster pictures and clips | speed test that keeps only what is faster and looks the same, step caching, faster maths add-on, models built for your card, no lost pictures when memory runs short | Done (v0.56.0) |
+| Any PC | Chat on AMD and Intel Arc cards and with no graphics card (engine per card, RAM fit check, small-model picks), helper model on the card when there is room, lighter picture pick for 12 GB cards | Done (v0.74.5) |
 | Faster swaps, loading and app | instant return to long chats, swap while you type, you go first, job line that saves swaps, Windows speed check, fastest drive, fresh engines, snappy pages | Done (v0.57.0) |
 | See your speed | why was that slow with Fix it, real speed per model, slowdown alarm after updates, read aloud that starts at once, read aloud switch, Alt+R anywhere | Done (v0.58.0) |
 | The chat does everything | step cards, make and train a look from one chat, edit the plan before a goal starts, rewind to here, mini job window | Done (v0.59.0) |

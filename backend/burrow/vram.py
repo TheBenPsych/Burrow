@@ -209,6 +209,8 @@ class Swapper:
         why = await asyncio.to_thread(sharing.card_guard)
         if why:  # v0.54.1: another Windows account has Burrow open on the same graphics card
             raise RoomError(why, "other_account")
+        from . import helper as helper_mod  # v0.74.5: a helper sitting on the card gives its memory back first
+        await helper_mod.helper.leave_card()
         from . import voice_plus  # late import: voice_plus uses this module
         if label != voice_plus.LABEL and voice_plus.engine.running():
             await voice_plus.engine.stop()  # the voice with feeling gives its VRAM back first

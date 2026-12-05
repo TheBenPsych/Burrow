@@ -74,3 +74,10 @@ file). It loads with the normal loader in ComfyUI 0.27 and newer. Listed under "
 version on the 16 GB and 24 GB picture setups; the full version stays the main pick. Speed gain not measured on a
 real card yet: community reports put INT8 ahead of fp8 on RTX 30-series. Wan 2.2 INT8 files exist only from
 community repos (obsxrver, Winnougan) and are not listed until one is tested.
+
+## Revision 8 (2026-12-05): no graphics card, lighter picture pick
+
+- New chat model `qwen35-4b` (unsloth/Qwen3.5-4B-GGUF, Q4_K_M 2.74 GB). No setup in this file points at it: Burrow
+  v0.74.5 and newer add a "No graphics card" tier in memory (`recommend.plus_no_card`) from the smallest card's
+  chat-only setups, so older versions that read the same file see no change.
+- `zimage-turbo-int8` is now also an alternative on the 12 GB `realistic` and `pictures` setups.

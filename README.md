@@ -201,6 +201,11 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 GB**, 32 GB RAM) and
 **Docker Desktop** using WSL 2.
 
+**Other PCs (desktop app, since v0.74.5).** Chat also works with an **AMD or Intel Arc** graphics card (Burrow
+fetches the chat engine built for it and reads the card's memory through that engine) and on a PC with **no
+graphics card at all** (chat runs on the processor: slower, and the Models page suggests a small model that suits
+it). Pictures, clips and training still need an NVIDIA card.
+
 ---
 
 ## Try the desktop app (preview, no Docker)

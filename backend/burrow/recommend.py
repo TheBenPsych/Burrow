@@ -113,19 +113,47 @@ def bundled() -> dict[str, Any]:
     return data
 
 
+# v0.74.5: PCs with no separate graphics card. The list on GitHub only knows card sizes (older Burrows read the same
+# file), so this tier is added here, in memory: the chat-only setups of the smallest card, with a small model that a
+# processor can run at a usable speed.
+NO_CARD = {"id": "cpu", "label": "No graphics card", "min_gb": 0,
+           "examples": "Laptops and office PCs: chat runs on the processor (pictures and clips need a graphics card)"}
+NO_CARD_MODEL = "qwen35-4b"
+NO_CARD_CTX = 8192
+
+
+def plus_no_card(data: dict[str, Any]) -> dict[str, Any]:
+    if NO_CARD_MODEL not in data.get("models", {}) or any(t.get("id") == "cpu" for t in data["tiers"]):
+        return data
+    smallest = min(data["tiers"], key=lambda t: t["min_gb"])["id"]
+    extra = []
+    for s in data["setups"]:
+        if s.get("tier") != smallest or s.get("mode") != "chat_only" or s.get("variant") != "standard":
+            continue
+        extra.append({**s, "tier": "cpu", "picks": [{"slot": "chat", "model": NO_CARD_MODEL}],
+                      "chat": {**(s.get("chat") or {}), "ctx": NO_CARD_CTX}, "alternatives": [],
+                      "chat_alternatives": [p["model"] for p in s.get("picks", []) if p.get("slot") == "chat"],
+                      "summary": "A small, quick model that runs on the processor. " + s.get("summary", ""),
+                      "tips": ["Without a graphics card replies are slower: a few words a second. Bigger models "
+                               "work too if you have the RAM, only slower still."]})
+    if not extra:
+        return data
+    return {**data, "tiers": [NO_CARD, *data["tiers"]], "setups": [*data["setups"], *extra]}
+
+
 def current() -> dict[str, Any]:
     """The newest valid list we have: the downloaded copy if it's at least as new as the bundled one."""
     if _state["data"] is None:
         base = bundled()
         cached = _read(CACHE_FILE)
         if cached and cached["revision"] >= base["revision"]:
-            _state.update(data=cached, source="downloaded")
+            _state.update(data=plus_no_card(cached), source="downloaded")
             try:
                 _state["checked_at"] = CACHE_FILE.stat().st_mtime
             except OSError:
                 pass
         else:
-            _state.update(data=base, source="built in")
+            _state.update(data=plus_no_card(base), source="built in")
     return _state["data"]
 
 
@@ -153,7 +181,7 @@ async def refresh(force: bool = False) -> dict[str, Any]:
                 raise RecError("the newest list has a problem (" + errs[0] + ")")
             if new["revision"] >= _state["data"]["revision"]:
                 CACHE_FILE.write_text(json.dumps(new, indent=1), encoding="utf-8")
-                _state.update(data=new, source="downloaded")
+                _state.update(data=plus_no_card(new), source="downloaded")
             _state["error"] = ""
         except (httpx.HTTPError, ValueError, RecError, OSError) as e:
             _state["error"] = f"Couldn't get the newest recommendations ({e}). Using the saved list."
@@ -165,10 +193,12 @@ async def refresh(force: bool = False) -> dict[str, Any]:
 def tier_for(gpu_status: dict[str, Any], data: dict[str, Any]) -> dict[str, Any] | None:
     """The biggest tier your card reaches (None if the card couldn't be read)."""
     if not gpu_status.get("available"):
-        return None
+        # v0.74.5: a PC that surely has no separate card gets the "No graphics card" picks
+        return next((t for t in data["tiers"] if t["id"] == "cpu"), None) if gpu_status.get("no_card") else None
     gb = gpu_status.get("total_mb", 0) / 1024
-    ok = [t for t in data["tiers"] if gb + 0.75 >= t["min_gb"]]  # an "8 GB" card reports a little under 8
-    return max(ok, key=lambda t: t["min_gb"]) if ok else min(data["tiers"], key=lambda t: t["min_gb"])
+    cards = [t for t in data["tiers"] if t["id"] != "cpu"]
+    ok = [t for t in cards if gb + 0.75 >= t["min_gb"]]  # an "8 GB" card reports a little under 8
+    return max(ok, key=lambda t: t["min_gb"]) if ok else min(cards, key=lambda t: t["min_gb"])
 
 
 def _installed_civitai(model_id: int) -> dict[str, Any] | None:

@@ -96,3 +96,31 @@ def test_int8_pick_is_listed_as_an_alternative():
     d = json.loads((Path(burrow.__file__).parent / "recommendations.json").read_text(encoding="utf-8"))
     assert d["models"]["zimage-turbo-int8"]["path"].endswith("int8_convrot.safetensors")
     assert any("zimage-turbo-int8" in s.get("alternatives", []) for s in d["setups"])
+
+
+def test_helper_goes_on_the_card_only_with_clear_room(monkeypatch):
+    from burrow import config, gpu, helper, hold, images, video
+    monkeypatch.setattr(hold, "busy", lambda: False)
+    monkeypatch.setattr(images.manager, "busy", lambda: False)
+    monkeypatch.setattr(video.manager, "busy", lambda: False)
+    need = 1300 + helper.CARD_EXTRA_MB + config.VRAM_SAFETY_MB + helper.CARD_SPARE_MB
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "free_mb": need + 10, "used_mb": 100})
+    assert helper.card_room(1300)
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "free_mb": need - 10, "used_mb": 100})
+    assert not helper.card_room(1300)
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "free_mb": 24000, "used_mb": 100})
+    monkeypatch.setattr(images.manager, "busy", lambda: True)
+    assert not helper.card_room(1300)  # a picture is being drawn: the card is theirs
+    monkeypatch.setattr(images.manager, "busy", lambda: False)
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": False})
+    assert not helper.card_room(1300)
+
+
+def test_helper_memory_on_the_card_counts_as_free(monkeypatch):
+    from burrow import gpu, helper
+    raw = {"available": True, "used_mb": 9000, "free_mb": 15000, "total_mb": 24000}
+    assert gpu._lendable(raw) is raw
+    monkeypatch.setattr(helper.helper, "on_card", True)
+    monkeypatch.setattr(helper.helper, "card_mb", 2000)
+    out = gpu._lendable(raw)
+    assert out["free_mb"] == 17000 and out["used_mb"] == 7000 and raw["free_mb"] == 15000

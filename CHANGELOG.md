@@ -3,6 +3,33 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.74.5] – 2026-12-05 · Any PC
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Chat on AMD and Intel Arc cards (desktop app).** On a PC without an NVIDIA card, Burrow now fetches the chat
+  engine built for other cards and reads the card's name and free memory through that engine, so the fit checks,
+  the memory meter and the recommended picks work there too. Pictures, clips and training still need an NVIDIA
+  card.
+- **Chat with no graphics card.** A PC with no separate card (or only the graphics built into the processor) gets
+  the processor-only chat engine. Models must fit in free RAM with room left for Windows: a long chat memory is cut
+  down first, and Burrow refuses rather than let the PC crawl. The Models page shows a "No graphics card" set of
+  picks with a small model (Qwen3.5 4B) that a processor runs at a usable speed.
+- **A lighter picture model for 12 GB cards**: the quick INT8 version of Z-Image Turbo (6.2 GB) is listed under
+  "Other strong picks" on the 12 GB picture setups.
+
+### Performance fixes
+- **The helper model uses the graphics card when there is clearly room.** The small helper (titles, summaries,
+  quick checks) ran on the processor only. When its whole size fits in graphics memory that is free right now,
+  with a margin on top of the usual safety margin, it now runs on the card and answers several times faster. It
+  leaves the card the moment a chat model loads or a picture or clip starts, and its memory counts as free in
+  every fit check, so nothing else gets less room. Otherwise it runs on the processor as before.
+
+### Changes
+- Nothing changes on PCs with an NVIDIA card apart from the helper: the new paths are only taken when the NVIDIA
+  tools aren't there.
+
 ## [0.74.4] – 2026-12-05 · Faster pictures and clips
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

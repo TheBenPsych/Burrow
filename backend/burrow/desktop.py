@@ -72,6 +72,27 @@ def comfy_root() -> Path:
 
 ENGINE_MARK = "burrow-engine.txt"  # which llama.cpp build sits in the chat engine folder
 
+# v0.74.5: the chat engine build for this PC's graphics card. NVIDIA is the CUDA build, as always. AMD and Intel Arc
+# cards get the Vulkan build, and a PC with no separate card gets the processor-only build.
+CHAT_ASSETS: dict[str, list[tuple[str, bool]]] = {
+    "vulkan": [(r"^llama-.*-bin-win-vulkan-x64\.zip$", True)],
+    "cpu": [(r"^llama-.*-bin-win-cpu-x64\.zip$", True)],
+}
+
+
+def card_kind() -> str:
+    from . import gpu
+    try:
+        return gpu.card_kind()
+    except Exception:  # noqa: BLE001
+        return "nvidia"
+
+
+def wanted_tag() -> str:
+    """What the note in the chat engine folder should say for this PC."""
+    kind = card_kind()
+    return LLAMA_BUILD if kind == "nvidia" else f"{LLAMA_BUILD}+{kind}"
+
 
 def engine_tag(folder: Path | None = None) -> str:
     """The llama.cpp build in the chat engine folder. Folders from before v0.48.0 have no note: they hold b12843."""
@@ -83,7 +104,7 @@ def engine_tag(folder: Path | None = None) -> str:
 
 def engine_outdated() -> bool:
     """The desktop app's chat engine is older than the one this version of Burrow needs (new model families)."""
-    return host.DESKTOP and installed("chat") and engine_tag() != LLAMA_BUILD
+    return host.DESKTOP and installed("chat") and engine_tag() != wanted_tag()
 
 
 _engine_update_tried = False
@@ -97,7 +118,7 @@ def swap_in_new_engine() -> bool:
     """Put a downloaded newer chat engine in place. Only works while no engine program runs (Windows keeps a running
     program's folder locked), so callers try it just before starting one. False = nothing swapped (old one stays)."""
     new, cur = _new_llama_dir(), llama_dir()
-    if not (new / host.exe("llama-server")).exists() or engine_tag(new) != LLAMA_BUILD:
+    if not (new / host.exe("llama-server")).exists() or engine_tag(new) != wanted_tag():
         return False
     old = cur.with_name(cur.name + ".old")
     try:
@@ -127,7 +148,7 @@ async def update_chat_engine() -> bool:
     job = _job("chat")
     if job["state"] == "working":
         return False
-    if not (_new_llama_dir() / host.exe("llama-server")).exists() or engine_tag(_new_llama_dir()) != LLAMA_BUILD:
+    if not (_new_llama_dir() / host.exe("llama-server")).exists() or engine_tag(_new_llama_dir()) != wanted_tag():
         await install_engine("chat", dest=_new_llama_dir())
         if job["state"] != "done":
             return False
@@ -198,6 +219,8 @@ def pick_assets(engine: dict[str, Any], assets: list[dict[str, Any]]) -> list[di
 async def resolve(name: str) -> list[dict[str, Any]]:
     """The files to download for an engine: [{name, url, size, sha256}]."""
     e = ENGINES.get(name) or TOOLS[name]
+    if name == "chat" and card_kind() in CHAT_ASSETS:
+        e = {**e, "assets": CHAT_ASSETS[card_kind()]}
     async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
         assets = await release_assets(client, e["repo"], e["tag"])
     picked = pick_assets(e, assets)
@@ -405,7 +428,7 @@ async def install_engine(name: str, dest: Path | None = None) -> None:
             await asyncio.to_thread(_flatten, dest, host.exe("llama-server"))
             if not (dest / host.exe("llama-server")).exists():
                 raise RuntimeError("The chat engine was unpacked but its program wasn't found.")
-            (dest / ENGINE_MARK).write_text(LLAMA_BUILD)
+            (dest / ENGINE_MARK).write_text(wanted_tag())
         else:
             tmp = config.ENGINES_DIR / ".unpack-pictures"
             await asyncio.to_thread(remove_tree, tmp)
