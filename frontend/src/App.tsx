@@ -26,6 +26,9 @@ import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Li
 import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
 import { SearchDialog } from "./components/SearchDialog";
 import { IconSidebar } from "./components/icons";
+import { AskHost } from "./components/Ask";
+import { TipHost } from "./components/Tips";
+import { getZoom, setZoom } from "./theme";
 import { CharactersPage } from "./pages/Characters";
 import { ChatHome, ChatPage } from "./pages/Chat";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
@@ -79,6 +82,24 @@ export function App() {
     if (KEEP_PAGES.includes(route.page)) setKept((k) => [route.page, ...k.filter((x) => x !== route.page)].slice(0, 4));
   }, [route.page]);
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [zoomNote, setZoomNote] = useState("");
+  const zoomTimer = useRef(0);
+  // v0.74.0 sidebar peek (Claude style): rest the mouse on the closed sidebar and it slides open over the page
+  const [peek, setPeek] = useState(false);
+  useEffect(() => {
+    if (!collapsed) { setPeek(false); return; }
+    let t = 0;
+    const move = (e: MouseEvent) => {
+      if (document.documentElement.dataset.ui !== "claude" || narrow()) return;
+      const z = getZoom(), x = e.clientX / (z || 1);
+      if (!peek && x < 60) { if (!t) t = window.setTimeout(() => setPeek(true), 450); }
+      else if (!peek) { window.clearTimeout(t); t = 0; }
+      else if (x > 300 && !document.querySelector(".side .dd.open")) setPeek(false);
+    };
+    window.addEventListener("mousemove", move);
+    return () => { window.removeEventListener("mousemove", move); window.clearTimeout(t); };
+  }, [collapsed, peek]);
+  useEffect(() => setPeek(false), [route.page, route.id]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [searching, setSearching] = useState(false);
   const [keys, setKeys] = useState(false);
@@ -90,6 +111,13 @@ export function App() {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "o") { e.preventDefault(); window.location.hash = "/chat"; }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); toggleSideRef.current(); }
       if ((e.ctrlKey || e.metaKey) && e.key === "/") { e.preventDefault(); setKeys((k) => !k); }
+      // v0.74.0 zoom: Ctrl + / Ctrl - / Ctrl 0 make everything bigger or smaller, remembered on this computer
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && ["=", "+", "-", "_", "0"].includes(e.key)) {
+        e.preventDefault();
+        const z = setZoom(e.key === "0" ? 1 : getZoom() + (e.key === "-" || e.key === "_" ? -0.1 : 0.1));
+        setZoomNote(`Zoom ${Math.round(z * 100)}%`);
+        window.clearTimeout(zoomTimer.current); zoomTimer.current = window.setTimeout(() => setZoomNote(""), 1400);
+      }
     };
     const showKeys = () => setKeys(true);
     window.addEventListener("keydown", k);
@@ -304,9 +332,9 @@ export function App() {
   if (locked) return <LockScreen onUnlocked={() => window.location.reload()} />;
   if (desk?.desktop && !desk.setup_done) return <DesktopSetup status={desk} onDone={() => setDesk({ ...desk, setup_done: true })} />;
   return (
-    <div className={"app" + (collapsed ? " collapsed" : "")}>
+    <div className={"app" + (collapsed && !peek ? " collapsed" : "") + (collapsed && peek ? " peeking" : "")}>
       {!collapsed && <div className="side-scrim" onClick={toggleSide} />}
-      <Sidebar route={route} go={go} collapsed={collapsed} toggleSide={toggleSide} convs={convs} projects={projects}
+      <Sidebar route={route} go={go} collapsed={collapsed && !peek} toggleSide={() => { setPeek(false); toggleSide(); }} convs={convs} projects={projects}
         refreshConvs={refreshConvs} sys={sys} refreshSys={refreshSys} update={update} onUpdate={() => setDialog("update")}
         onShutdown={() => setDialog("shutdown")} pinSet={pinSet} onLock={() => api.lockNow().finally(() => setLocked(true))}
         onSearch={() => setSearching(true)} modelUpdates={modelUpdates} newerSetups={newerSetups} inboxOpen={inboxOpen} />
@@ -326,6 +354,9 @@ export function App() {
         onFailed={(log) => { setUpdateFail(log); setPhase("running"); window.location.hash = "/settings"; }} />}
       {phase === "off" && <Goodbye />}
       <Toasts />
+      <AskHost />
+      <TipHost />
+      {zoomNote && <div className="zoom-note" role="status">{zoomNote}</div>}
       {keys && <ShortcutsDialog onClose={() => setKeys(false)} />}
       {tour && desk && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { askYes } from "../components/Ask";
 
 import { req } from "../api";
 import { ErrorNote } from "../components/CopyForClaude";
@@ -154,8 +155,8 @@ function Publish({ pid }: { pid: string }) {
     </> : <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       <span className="small">GitHub: {gh.login}</span>
       <label>Site name <input value={repo} onChange={(e) => setRepo(e.target.value.replace(/[^A-Za-z0-9._-]/g, "-"))} /></label>
-      <button className="btn primary" disabled={busy || !repo} onClick={() => {
-        if (!window.confirm(`Publish this project to https://${gh.login}.github.io/${repo}/ ?\n\nEveryone on the internet will be able to see the site and its files. You can delete it later on GitHub.`)) return;
+      <button className="btn primary" disabled={busy || !repo} onClick={async () => {
+        if (!(await askYes("Publish this site?", `Publish this project to https://${gh.login}.github.io/${repo}/ ?\n\nEveryone on the internet will be able to see the site and its files. You can delete it later on GitHub.`, { yes: "Publish" }))) return;
         run(async () => { setDone(await req("POST", `/api/apps/${pid}/publish`, { repo, confirmed: true })); load(); });
       }}>{site ? "Update the site" : "Publish"}</button>
     </div>}

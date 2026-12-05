@@ -97,9 +97,18 @@ function isMod(text: string): boolean {
 /** v0.52.0: "build and check", "compile it", "build and test it" typed as a message: press the button instead. */
 const BUILD_ASK = /^\s*(?:(?:please|can you|could you|now)\s+)*(?:build|compile)(?:\s+(?:it|this|the mod|that))?(?:\s+(?:and|then|&)\s+(check|test|run)(?:\s+(?:it|this|in minecraft|in game|in the game))*)?\s*(?:please)?[.!?]*\s*$/i;
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 5 ? "Burning the midnight oil" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+// v0.74.0 a greeting that changes: picks one for the time of day, a new one each visit (Claude-style).
+const GREETINGS: Record<string, string[]> = {
+  night: ["Burning the midnight oil", "Up late", "Night owl mode", "Hello, night owl"],
+  morning: ["Good morning", "Morning", "Coffee and Burrow", "Fresh start"],
+  afternoon: ["Good afternoon", "Afternoon", "How's the day going", "Back at it"],
+  evening: ["Good evening", "Evening", "Winding down", "Hello again"],
+};
+const WEEKDAY = ["Happy Sunday", "Happy Monday", "Happy Tuesday", "Happy Wednesday", "Happy Thursday", "Happy Friday", "Happy Saturday"];
+function greeting(seed: number) {
+  const now = new Date(), h = now.getHours();
+  const list = [...GREETINGS[h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"], ...(h >= 5 ? [WEEKDAY[now.getDay()]] : [])];
+  return list[seed % list.length];
 }
 
 const IDEAS: { key: string; label: string; glyph: GlyphName; prompts: string[] }[] = [
@@ -128,6 +137,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   sys: SystemInfo | null; refreshSys: () => void; onConvsChanged: () => void; onOpen: (id: string) => void;
   go: (page: string, id?: string) => void;
 }) {
+  const [seed] = useState(() => Math.floor(Math.random() * 1000));
   const [chars, setChars] = useState<Character[]>([]);
   const [pick, setPick] = useState<string | null>(null);
   const [group, setGroup] = useState<string[] | null>(null);  // null = one character; a list = group scene picks
@@ -198,7 +208,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
           {incog
             ? <div className="home-hello incog-hello"><IconGhost className="ico" />You're incognito
               <small>This chat won't be saved, won't show up in search, and uses no memories. It's deleted when you leave it.</small></div>
-            : <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting()}{name ? `, ${name}` : ""}</div>}
+            : <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting(seed)}{name ? `, ${name}` : ""}</div>}
           <input ref={homePick} type="file" multiple hidden accept={ATTACH_ACCEPT}
             onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) setHomeFiles((x) => [...x, ...f].slice(0, 10)); }} />
           <Composer big value={text} onChange={setText} onSend={start} autoFocus
@@ -1304,6 +1314,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
         )}
         {!editing && (
           <div className="tools" style={isUser ? { justifyContent: "flex-end" } : undefined}>
+            {isUser && m.created_at > 0 && <MsgTime at={m.created_at} />}
             {versions && onSwitch && <VersionNav list={versions} onSwitch={onSwitch} />}
             {!isUser && <SpeakButton id={m.id} text={m.content} characterId={voiceChar} />}
             <button className={"icon-btn" + (copied ? " done" : "")} title={copied ? "Copied" : "Copy"} onClick={copy}>{copied ? <IconCheck /> : <IconCopy />}</button>
@@ -1317,11 +1328,21 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}
             {onRewind && <button className="icon-btn" title="Rewind to here: carry on from this message (Undo brings the rest back)" onClick={onRewind}><IconRefresh className="ico flip-x" /></button>}
             {onDelete && <button className="icon-btn" title="Delete this and everything after it" onClick={onDelete}><IconTrash /></button>}
+            {!isUser && m.created_at > 0 && <MsgTime at={m.created_at} />}
           </div>
         )}
       </div>
     </div>
   );
+}
+
+/** v0.74.0 time on hover: when a message was sent shows quietly next to its buttons. */
+function MsgTime({ at }: { at: number }) {
+  const d = new Date(at > 1e12 ? at : at * 1000), now = new Date();
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const same = d.toDateString() === now.toDateString();
+  const label = same ? time : d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) }) + ", " + time;
+  return <span className="msg-time" title={d.toLocaleString()}>{label}</span>;
 }
 
 /** v0.42.0: a research report (long, with numbered web sources) can be saved as a real Word or PDF document. */

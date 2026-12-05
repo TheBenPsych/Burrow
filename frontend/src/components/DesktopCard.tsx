@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { askYes } from "./Ask";
 import { DesktopStatus, desktopApi } from "../api";
 
 /** v0.54.0: one Burrow for every Windows account: what is shared, and the button that switches it on. */
@@ -8,11 +9,11 @@ function Sharing({ st }: { st: DesktopStatus }) {
   const sh = st.sharing;
   if (!sh || (!sh.on && !sh.can_share)) return null;
   const share = async () => {
-    if (!window.confirm("Install Burrow once for every Windows account on this PC?\n\n"
+    if (!(await askYes("Install for everyone?", "Install Burrow once for every Windows account on this PC?\n\n"
       + "Shared: the app, its updates, the engines and models (downloaded once).\n"
       + "Private to each account: chats, projects, characters, settings and pictures.\n\n"
       + "Windows will ask \"Do you want to allow this app to make changes?\": click Yes. "
-      + "Burrow closes and opens again by itself.")) return;
+      + "Burrow closes and opens again by itself.", { yes: "Install for everyone" }))) return;
     setBusy(true); setMsg("");
     try { await desktopApi.shareWithEveryone(); setMsg("Downloading Burrow… Watch for Windows' question and click Yes."); }
     catch (e) { setMsg((e as Error).message); setBusy(false); }

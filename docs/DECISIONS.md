@@ -8,13 +8,16 @@ hasn't answered yet.
 
 ---
 
-## Idea batches, batch 13 (2026-12-05) — Waiting
-20 more everyday Claude touches: Esc stops the reply, typing anywhere goes to the box, copy the last reply with a
-shortcut, copy options, tables you can save as a spreadsheet, better code boxes, pretty maths, long sent messages fold,
-a bigger box for long writing, file cards with a preview, Fix it when a page breaks, page versions you can restore,
-research as a tidy report, each project remembers its model and style, new chat from inside a project, filter your
-chats, double-click to rename, zoom with Ctrl + and −, a soft sound when it's done (toggle, off by default), drag
-pictures out.
+## Idea batches, batch 13 (2026-12-05)
+20 more everyday Claude touches, shown side by side with Claude.
+- **Yes (19):** Esc stops the reply, typing anywhere goes to the box, copy options, tables you can save as a
+  spreadsheet, better code boxes, pretty maths, long sent messages fold, a bigger box for long writing, file cards with
+  a preview, Fix it when a page breaks, page versions you can restore, research as a tidy report, each project
+  remembers its model and style, new chat from inside a project, filter your chats, double-click to rename, zoom with
+  Ctrl + and −, a soft sound when it's done, drag pictures out
+- **No:** copy the last reply with a shortcut
+- Ben's note on the done sound: off by default.
+- Ben then said "Done. Build": all Yes picks from batches 11 to 13 are built as v0.74.0 to v0.78.0 (Claude style).
 
 ## Idea batches, batch 12 (2026-12-05)
 20 more Claude-style everyday touches, shown side by side with Claude.

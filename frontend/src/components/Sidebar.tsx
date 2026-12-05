@@ -1,9 +1,10 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
 import { Conversation, Project, SystemInfo, UpdateInfo, api, fmtGB } from "../api";
 import { GpuMeter } from "./GpuMeter";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { deleteChatsWithUndo } from "./Toast";
 import { Glyph } from "./glyphs";
+import { dayGroup, useUiStyle } from "../theme";
 import {
   IconBook, IconBox, IconCube, IconPad, IconBulb, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
   IconCheck, IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
@@ -94,6 +95,7 @@ export function Sidebar(p: SidebarProps) {
   );
   const starred = convs.filter((c) => c.pinned);
   const recent = convs.filter((c) => !c.pinned);
+  const byDate = useUiStyle() === "claude";  // v0.74.0 recents grouped by date in Claude style
   const initial = (name || "You").trim().charAt(0).toUpperCase();
 
   return (
@@ -126,7 +128,11 @@ export function Sidebar(p: SidebarProps) {
         <div className="side-section"><span>Recents</span></div>
         <div className="convs">
           {convs.length === 0 && <div className="hint" style={{ padding: "4px 12px" }}>No chats yet.</div>}
-          {recent.slice(0, 30).map((c) => <ConvRow key={c.id} c={c} {...p} project={projects.find((x) => x.id === c.project_id)} />)}
+          {recent.slice(0, 30).map((c, i, a) => {
+            const g = byDate && !collapsed ? dayGroup(c.updated_at) : "";
+            return <Fragment key={c.id}>{g && (i === 0 || dayGroup(a[i - 1].updated_at) !== g) && <div className="conv-day">{g}</div>}
+              <ConvRow c={c} {...p} project={projects.find((x) => x.id === c.project_id)} /></Fragment>;
+          })}
           {recent.length > 30 && <button className="conv all" onClick={() => go("chats")}><span className="t">All chats</span><IconChevronRight className="ico" /></button>}
         </div>
       </div>

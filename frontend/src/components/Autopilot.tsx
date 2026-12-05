@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { askYes } from "./Ask";
 import { fmtBytes } from "../api";
 import { Autopilot, TasteTest, ago, pilot } from "../auto";
 import { Markdown } from "./Markdown";
@@ -82,7 +83,7 @@ export function AutopilotCard() {
   if (!a) return null;
   const set = async (b: { on?: boolean; downloads?: boolean }) => { setA(await pilot.set(b)); toast("Saved"); };
   const remove = async (id: string, name: string) => {
-    if (!confirm(`Remove ${name}? Its files are deleted from your PC.`)) return;
+    if (!(await askYes(`Remove ${name}?`, "Its files are deleted from your PC.", { yes: "Remove", danger: true }))) return;
     setErr("");
     try { const r = await pilot.remove(id); setA({ ...a, unused: r.unused }); toast(`Removed ${r.removed}`); }
     catch (e) { setErr((e as Error).message); }

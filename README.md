@@ -133,7 +133,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
   and shows each step at the top of the screen.
 - 🌗 **Six color schemes**, light and dark, in a calm, modern layout, with Burrow's own line-drawn icons (no emoji) that
-  take on each scheme's colour. Change it any time in **Settings → Look and feel** (there's also **Automatic**, which follows Windows' light or dark mode, plus chat text size, a wide chat and less motion).
+  take on each scheme's colour. Change it any time in **Settings → Look and feel** (there's also **Automatic**, which follows Windows' light or dark mode, plus chat text size, a wide chat and less motion). There's also a **Claude style** UI that looks like Claude's app (Settings → Look and feel → UI style).
 - 💻 **Coding helper**: the **Code** page has a helper that writes and fixes code with a local model, like a
   small Claude Code on your own PC. It plans, edits files and runs builds in a locked sandbox (offline unless you
   allow internet), and you approve every change and command. Starters for Minecraft mods (Fabric, NeoForge) and web
@@ -329,6 +329,8 @@ Burrow's **Settings → Civitai API key**.
 | Have the AI look through past chats | Ask "remember what we talked about…". With **Search by meaning** on (Settings → Chat), the AI also checks past chats by itself when they clearly fit |
 | Get a chart from your numbers | Attach a spreadsheet or CSV (or type the numbers) and ask "make a chart of…". Above the chart: **Copy data** and **Save picture** |
 | Use Burrow in its own window, like a desktop app | **Settings → Look and feel → Burrow in its own window** |
+| Make Burrow look like Claude's app | **Settings → Look and feel → UI style → Claude style**, then pick **Dark**, **Light** or **Match computer** |
+| Make everything bigger or smaller | Press **Ctrl** and **+** or **Ctrl** and **−** (Ctrl and 0 goes back). Burrow remembers it |
 | Make a small app that uses the AI and remembers things | Ask for one in a chat ("make me a flashcard app that keeps my score"). It opens in the side panel |
 | Bring your old ChatGPT or Claude chats | **Settings → Storage and backups → Bring your chats from ChatGPT or Claude** |
 | Save messages you use often | The **cog** in the message box → **Prompt library** |
