@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.78.2] – 2026-12-05 · Testing mods in Minecraft 26.x works again
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **Build, then test in Minecraft** and **Test in Minecraft** now fetch Java 25 for mods made for Minecraft 26.1 and
+  newer (what new Fabric mods use). Before, Burrow fetched Java 21, so the game could not start and the fix-it helper
+  chased the wrong problem. The one-click Minecraft server gets the same right Java for 26.x.
+
 ## [0.78.1] – 2026-12-05 · Updates go over the Burrow you have
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

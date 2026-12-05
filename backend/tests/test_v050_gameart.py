@@ -110,6 +110,7 @@ def test_java_for_each_minecraft(tmp_path):
     from burrow import mctest
     assert mctest.java_needed("1.21.1") == 21 and mctest.java_needed("1.20.5") == 21
     assert mctest.java_needed("1.20.1") == 17 and mctest.java_needed("1.18.2") == 17
+    assert mctest.java_needed("26.1") == 25 and mctest.java_needed("26.3") == 25 and mctest.java_needed("1.21.11") == 21
     (tmp_path / "gradle.properties").write_text("minecraft_version=1.21.4\n")
     assert mctest.mc_version(tmp_path) == "1.21.4"
 
