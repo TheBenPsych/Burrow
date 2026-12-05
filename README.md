@@ -184,6 +184,11 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - ⛏️ **Minecraft**: themed resource packs, pictures and 3D models built from real blocks, new mobs, your own biomes
   and dimensions, quest books, Bedrock add-ons, a Minecraft server in one click, modpacks from Modrinth, mod pages
   ready to publish (Burrow never uploads), and mod translations.
+- 🎮 **Game maker**: describe a game and get it built with its own art and sounds, mods for Stardew Valley,
+  Terraria and Skyrim, a level designer, card and board games ready to print, UI kits, effects, Roblox places,
+  looping music, voice lines, tilesets, icon packs and sound packs.
+- 🧩 **Apps, bots and websites**: real Windows apps (.exe), Firefox add-ons, Discord bots that run safely in the
+  sandbox, and websites published with GitHub Pages after you say yes.
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.

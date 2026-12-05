@@ -3,6 +3,8 @@ import { AvPage } from "./pages/AvStudio";
 import { DesignPage } from "./pages/Design";
 import { ThreeDPage } from "./pages/ThreeD";
 import { MinecraftPage } from "./pages/Minecraft";
+import { GameMakerPage } from "./pages/GameMaker";
+import { AppsPage } from "./pages/Apps";
 import { LearnPage } from "./pages/Learn";
 import { HelpersPage } from "./pages/Helpers";
 import { SendPage } from "./components/Bridges";
@@ -278,6 +280,8 @@ export function App() {
     case "studio": body = <StudioPage key={route.id || "photo"} id={route.id} go={go} />; break;
     case "av": body = <AvPage key={route.id || "edit"} id={route.id} go={go} />; break;
     case "design": body = <DesignPage key={route.id || "logo"} id={route.id} go={go} />; break;
+    case "apps": body = <AppsPage key={route.id || "windows"} id={route.id} go={go} />; break;
+    case "games": body = <GameMakerPage key={route.id || "make"} id={route.id} go={go} />; break;
     case "minecraft": body = <MinecraftPage key={route.id || "pack"} id={route.id} go={go} />; break;
     case "3d": body = <ThreeDPage key={route.id || "props"} id={route.id} go={go} />; break;
     case "learn": body = <LearnPage key={route.id || "tutor"} id={route.id} go={go} />; break;

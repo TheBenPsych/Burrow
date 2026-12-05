@@ -3,6 +3,54 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.73.0] – 2026-12-05 · Apps, bots and websites
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Apps & bots page** (sidebar → More → Apps & bots). Describe what you want, the coding helper builds it on the Code
+  page, and this page does the last step.
+- **Windows apps**: a new Code starter for real Windows apps (a web page as the screen, Python behind it). Build .exe
+  makes the program when Python is on the PC; otherwise build.bat does it in one double-click.
+- **Firefox add-ons**: a new Code starter. Burrow checks the add-on and packs the .xpi, with steps to try it and to get
+  it signed. Burrow never uploads it.
+- **Discord bot maker**: a new Code starter with slash commands. Burrow runs the bot in the locked sandbox (it can
+  reach the internet but nothing else on your PC) until you press Stop. The bot's token stays on this PC and is never
+  put in the project or in backups.
+- **Publish a website**: any Code project with an index.html goes on the internet with GitHub Pages (free), only after
+  you confirm. Or download it as a ZIP for Netlify Drop.
+
+### Changes
+- Long-running sandbox jobs (like a bot) can run past the usual 20-minute limit.
+
+## [0.72.0] – 2026-12-05 · Game maker
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Game maker page** (sidebar → More → Game maker), with twelve tools:
+- **Make a game**: describe it. Burrow plans it, draws the sprites, makes the sounds, then the coding helper builds it
+  for the browser or Godot 4 and plays it to check it works.
+- **Mods for other games**: new items (and food, and Terraria weapons) for Stardew Valley and Terraria from your
+  pictures, and texture swaps for Skyrim. Each comes with install steps.
+- **Level designer**: paint a level on a grid or describe it. Export for Tiled and Godot, as JSON and CSV, a page to walk
+  the level in, and a Minecraft data pack that builds it.
+- **Card and board games**: the chat model writes the cards and rules, Burrow draws each card's picture, and you get
+  every card, A4 print sheets with backs, the rules and an optional board.
+- **Game UI kit**: buttons, panels, bars, slots, tabs, checkboxes and a cursor in one of five styles, with 9-slice
+  sizes and a live preview. The chat model can pick the colours.
+- **Effects**: fire, smoke, sparkles, explosions, magic, hits, healing, lightning, rain, snow, portals and poison as
+  sprite sheets, with a live preview. Made on the processor in a moment.
+- **Roblox**: a place file for Roblox Studio (an obby course with checkpoints, or your own idea) with scripts the chat
+  model writes. Burrow never publishes anything.
+- **Music that loops**: game music that repeats without a gap, and optional calm and intense layers that line up,
+  with small scripts to fade between them.
+- **Voice lines**: lines for your characters (the chat model can write them) spoken by the read-aloud voices, as WAV
+  and OGG files with a script.
+- **Tilesets**: ground tiles in one style, plus the 16 in-between tiles for each pair of ground types.
+- **Icon pack** and **sound pack**: a whole set of icons (four sizes and a sheet) or sound effects (trimmed and
+  evened out) from one description.
+
 ## [0.71.0] – 2026-12-05 · Minecraft, deeper
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

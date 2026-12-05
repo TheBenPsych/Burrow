@@ -70,6 +70,10 @@ STARTERS: dict[str, dict[str, str]] = {
     "neoforge": {"label": "Minecraft mod (NeoForge)", "org": "NeoForgeMDKs",
                  "about": "NeoForge's official starter kit for the newest Minecraft (downloads from GitHub)."},
     "web": {"label": "Web page", "about": "An index.html to build a page or a small game in."},
+    # v0.73.0 apps, add-ons and bots (files in apps.py)
+    "windows": {"label": "Windows app", "about": "A real Windows app: a web page as its screen, Python behind it, built into an .exe."},
+    "firefox": {"label": "Firefox add-on", "about": "A Firefox add-on with a toolbar button and popup, packed as an .xpi."},
+    "discord": {"label": "Discord bot", "about": "A Discord bot with slash commands. Burrow runs it in the locked sandbox."},
 }
 
 
@@ -166,6 +170,9 @@ def new_project(name: str, starter: str = "empty", burrow_project: str | None = 
         (root / "index.html").write_text("<!doctype html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n"
                                          f"  <title>{meta['name']}</title>\n</head>\n<body>\n"
                                          f"  <h1>{meta['name']}</h1>\n</body>\n</html>\n")
+    elif starter in ("windows", "firefox", "discord"):
+        from . import apps
+        apps.write_starter(root, starter, meta["name"])
     _write_json(_meta_path(pid), meta)
     return meta
 
