@@ -75,5 +75,7 @@ export const IconGhost = P("M5 20V10a7 7 0 0 1 14 0v10l-2.3-1.6L14.3 20 12 18.4 
 export const IconPixels = P("M4 4h5v5H4zM9 9h6v6H9zM15 4h5v5h-5zM4 15h5v5H4zM15 15h5v5h-5z");
 // v0.71.0 a grass block, for the Minecraft page
 export const IconCube = P("M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M3 10l4 2M17 12l4-2");
+// v0.72.0 a game pad, for the Game maker page
+export const IconPad = P("M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4ZM7 10v4M5 12h4M15.5 11.5h.01M17.5 13.5h.01");
 export const IconMusic = P("M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z");
 export const IconFilm = P("M4 3h16v18H4zM8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4");

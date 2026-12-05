@@ -47,6 +47,8 @@ docs/DECISIONS.md). Built in this order:
 | Design kit | logo and vector maker, font maker, animated intro maker, stream kit, sticker and emote pack | Done (v0.69.0) |
 | 3D | props and level kits, materials, rigged characters, scan real objects into 3D, 3D printing helper, skybox maker, 3D to sprites, 2D puppet from a picture | Done (v0.70.0) |
 | Minecraft, deeper | whole resource pack, build it in Minecraft, mob maker, custom biomes and dimensions, quest book, Bedrock add-ons, server in one click, modpack maker, mod page, translate your mod | Done (v0.71.0) |
+| Game maker | make a game, mods for other games, level designer, card and board games, game UI kit, effects, Roblox, music that loops, voice lines, tilesets, icon pack, sound pack | Done (v0.72.0) |
+| Apps, bots and websites | Windows apps, Firefox add-ons, Discord bot maker, publish a website (after your OK) | Done (v0.73.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

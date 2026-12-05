@@ -7,3 +7,10 @@
 .mc-console { max-height: 320px; overflow: auto; background: var(--bg-deep, #111); color: var(--text, #ddd); padding: 8px;
   border-radius: 8px; font-size: 0.78rem; white-space: pre-wrap; word-break: break-all; }
 .mc-hits { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 420px; overflow: auto; }
+/* v0.72.0 Game maker page */
+.gm-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 76px; text-align: center; }
+.gm-tile img { width: 64px; height: 64px; border-radius: 6px; object-fit: cover; }
+.gm-grid { display: grid; gap: 0; margin-top: 8px; width: max-content; max-width: 100%; overflow: auto; user-select: none; cursor: crosshair;
+  border: 1px solid var(--border, #444); }
+.gm-effect { background: repeating-conic-gradient(#2a2a2a 0% 25%, #1e1e1e 0% 50%) 50% / 16px 16px; display: inline-block; padding: 8px;
+  border-radius: 8px; margin: 8px 0; }

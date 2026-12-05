@@ -283,7 +283,7 @@ class Run:
 
 
 async def run(project_id: str, command: str, *, internet: bool, on_output: Callable[[str], Awaitable[None] | None],
-              handle: Run | None = None) -> dict[str, Any]:
+              handle: Run | None = None, timeout_min: int | None = None) -> dict[str, Any]:
     """Run `command` in a fresh sandbox; streams output to on_output. Returns {exit, seconds, timed_out, oom}."""
     handle = handle or Run()
     root = CODE_DIR / project_id
@@ -325,7 +325,7 @@ async def run(project_id: str, command: str, *, internet: bool, on_output: Calla
                             await res
 
             try:
-                await asyncio.wait_for(follow(), timeout=lim["timeout_min"] * 60)
+                await asyncio.wait_for(follow(), timeout=(timeout_min or lim["timeout_min"]) * 60)
             except asyncio.TimeoutError:
                 timed_out = True
                 await handle.stop()
