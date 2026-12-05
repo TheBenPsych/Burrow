@@ -48,7 +48,7 @@ def start_dl(client, repo, fname, size):
 def test_single_download_resumes_after_cut(client, monkeypatch):
     """A connection that drops half way must not leave a broken model behind: Burrow carries on from where it stopped."""
     from burrow import config, hf
-    payload = os.urandom(5000)
+    payload = b"GGUF" + os.urandom(5000 - 4)  # real header: random bytes can look like a program to the safety check
     calls = []
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -73,7 +73,7 @@ def test_single_download_resumes_after_cut(client, monkeypatch):
 
 def test_cut_download_never_counts_as_installed(client, monkeypatch):
     from burrow import config, hf
-    payload = os.urandom(3000)
+    payload = b"GGUF" + os.urandom(3000 - 4)  # real header: random bytes can look like a program to the safety check
 
     def handler(req: httpx.Request) -> httpx.Response:
         if req.headers.get("range") == "bytes=0-0":
@@ -106,7 +106,7 @@ def test_missing_file_is_not_retried(client, monkeypatch):
 
 def test_parallel_pieces_survive_busy_server_and_try_again(client, monkeypatch):
     from burrow import config, downloads, hf
-    payload = os.urandom(8000)
+    payload = b"GGUF" + os.urandom(8000 - 4)  # real header: random bytes can look like a program to the safety check
     fails = {"busy": 3, "dead": True}
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -140,7 +140,7 @@ def test_parallel_pieces_survive_busy_server_and_try_again(client, monkeypatch):
 
 def test_expired_civitai_link_gets_refreshed(client, monkeypatch):
     from burrow import civitai, config, db, downloads
-    payload = os.urandom(6000)
+    payload = b"GGUF" + os.urandom(6000 - 4)  # real header: random bytes can look like a program to the safety check
     issued = {"n": 0}
     served = {"n": 0}
 
@@ -185,7 +185,7 @@ def test_expired_civitai_link_gets_refreshed(client, monkeypatch):
 
 def test_disk_full_gives_a_clear_message(client, monkeypatch):
     from burrow import downloads, hf
-    payload = os.urandom(3000)
+    payload = b"GGUF" + os.urandom(3000 - 4)  # real header: random bytes can look like a program to the safety check
     monkeypatch.setattr(hf, "transport", httpx.MockTransport(lambda req: httpx.Response(200, content=payload)))
     real_open = open
 
