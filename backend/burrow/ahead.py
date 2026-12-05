@@ -81,7 +81,7 @@ async def _write(cid: str, d: dict[str, Any], messages: list[dict[str, Any]], ge
         _drafts.pop(cid, None)
         return
     got: list[str] = []
-    agen = llm.manager.chat_stream(messages, {**gen, "think": False})
+    agen = llm.manager.chat_stream(messages, {**gen, "think": False, "lane": "main"})
     try:
         async for ev in agen:
             if ev["type"] == "content":

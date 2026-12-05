@@ -204,6 +204,26 @@ def forget_model(model_id: str) -> None:
     _see_cache.pop(model_id, None)
 
 
+CACHE_RAM_MB = 2048  # the old fixed size, and the size on PCs with 24 to 40 GB of RAM unless RAM is plentiful
+BITES = 2048  # tokens read at a time when there is room (the engine's own default is 512)
+BITES_MB = 768  # extra graphics memory bigger bites may take (working space), counted in the fit check
+EXTRAS_MARGIN_MB = 1024  # graphics memory that must stay free after an extra is switched on
+EXTRAS_OFF = "engine_extras_off"  # {model_id: True}: this model's engine didn't start with the extras, so skip them
+
+
+def cache_ram_mb(ram: dict[str, int] | None = None) -> int:
+    """v0.74.1: how much normal RAM the engine may use to keep chats it read lately (so jumping between chats, or
+    a side job in between, doesn't mean reading a chat again). Sized to the PC: small on 16 GB, more when RAM is
+    plentiful, and never more than a quarter of what is free right now beyond the safety floor."""
+    r = ram if ram is not None else warm.ram()
+    total, free = int(r.get("total_mb") or 0), int(r.get("available_mb") or 0)
+    if not total:
+        return CACHE_RAM_MB
+    want = 1024 if total < 20000 else 2048 if total < 28000 else 4096 if total < 56000 else 8192
+    spare = max(free - config.RAM_FLOOR_MB, 0)
+    return int(max(512, min(want, spare // 4 // 512 * 512 or 512)))
+
+
 class LlamaManager:
     def __init__(self) -> None:
         self.proc: asyncio.subprocess.Process | None = None
@@ -220,6 +240,9 @@ class LlamaManager:
         self.fit_note = ""  # e.g. "Loaded with 12K memory instead of 16K so it fits"
         self.error = ""
         self.started_at = 0.0
+        self.lanes = 1  # 2 = quick side jobs have their own lane in the engine (reuse.py)
+        self.bites = 0  # how many tokens the engine reads at a time when Burrow raised it (0 = the engine's own 512)
+        self.cache_ram_mb = CACHE_RAM_MB  # normal RAM the engine may use to keep chats it read lately
         self.mapped = False  # the engine maps its model file (Qwen4): Windows needs its memory trimmed now and then
         self.load_seconds = 0.0  # how long the last load took, start to ready (shown next to "Ready")
         self._lock = asyncio.Lock()
@@ -246,6 +269,9 @@ class LlamaManager:
             "vision": self.vision if self.state in ("loading", "ready") else False,
             "can_see": self.can_see(),
             "load_seconds": self.load_seconds if self.state == "ready" else 0,
+            "lanes": self.lanes if self.state in ("loading", "ready") else 1,
+            "bites": self.bites if self.state in ("loading", "ready") else 0,
+            "cache_ram_mb": self.cache_ram_mb,
         }
 
     def can_see(self) -> bool:
@@ -307,7 +333,7 @@ class LlamaManager:
 
     async def load(self, model_id: str, ctx: int = 8192, gpu_layers: int | None = None,
                    force: bool = False, shrink: bool = True, fast: bool = True,
-                   vision: bool = False) -> dict[str, Any]:
+                   vision: bool = False, extras: bool = True) -> dict[str, Any]:
         """Load a chat model. If it doesn't quite fit and `shrink` is on, Burrow fits it by itself (8-bit KV cache,
         then a smaller context) instead of refusing. Callers that can free VRAM another way (closing the image
         engine) pass shrink=False first so they get the chance to do that before anything is cut."""
@@ -368,13 +394,41 @@ class LlamaManager:
             self.gpu_layers = -1 if gpu_layers is None else gpu_layers
             self.est_mb = plan["need_mb"] if gpu_layers is None else min(plan["need_mb"], plan["budget_mb"])
 
+            # v0.74.1: two extras that cost a little graphics memory, so each is only switched on when the fit check
+            # still leaves room after it. A second lane for quick side jobs, and reading in bigger bites.
+            from . import reuse
+            help_text = await asyncio.to_thread(_engine_help)
+            lane: list[str] = []
+            self.lanes, self.bites = 1, 0
+            extras_ok = (extras and gpu_layers is None and not cpu_moe and not force and plan["budget_mb"] > 0
+                         and model_id not in (db.get_setting(EXTRAS_OFF, {}) or {}))
+            if extras_ok:
+                info = model_info(model)
+                room = plan["budget_mb"] - plan["need_mb"]
+                kvb = info.get("kv_bytes_per_token") or None
+                lane_mb = (fit.estimate_mb(0, ctx + reuse.LANE_ROOM, kvb, kv_cache)
+                           - fit.estimate_mb(0, ctx, kvb, kv_cache)) if kvb else 10 ** 9
+                lane = reuse.lane_args(help_text, ctx, int(info.get("context_length") or 0))
+                if lane and room - lane_mb >= EXTRAS_MARGIN_MB:
+                    self.lanes, room = 2, room - lane_mb
+                    self.est_mb += lane_mb
+                else:
+                    lane = []
+                if db.get_setting("big_bites", True) and room - BITES_MB >= EXTRAS_MARGIN_MB:
+                    self.bites = BITES
+                    self.est_mb += BITES_MB
+            self.extras_mb = self.est_mb - plan["need_mb"] if gpu_layers is None else 0
+            self.cache_ram_mb = await asyncio.to_thread(cache_ram_mb)
             args = [
                 config.LLAMA_SERVER_BIN, "-m", str(path),
                 "--host", "127.0.0.1", "--port", str(config.LLAMA_PORT),
-                "-c", str(ctx), "-ngl", str(999 if gpu_layers is None else gpu_layers),
-                "--parallel", "1", "--jinja", "--no-webui",
-                "--cache-ram", "2048",  # cap the prompt cache in system RAM so Windows stays snappy
+                "-c", str(ctx + (reuse.LANE_ROOM if self.lanes == 2 else 0)),
+                "-ngl", str(999 if gpu_layers is None else gpu_layers),
+                *(lane or ["--parallel", "1"]), "--jinja", "--no-webui",
+                "--cache-ram", str(self.cache_ram_mb),  # cap the prompt cache in system RAM so Windows stays snappy
             ]
+            if self.bites:
+                args += ["-b", str(self.bites), "-ub", str(self.bites)]
             args += await asyncio.to_thread(fit_off_args)
             lazy = int(model_info(model).get("lazy_bytes") or 0)
             self.mapped = bool(lazy) and host.WINDOWS
@@ -433,13 +487,22 @@ class LlamaManager:
             # Another model was picked, or Unload was pressed, while this one was still loading. Leave that alone.
             raise LoadError(f"Stopped loading {model['name']} because something else was asked for.",
                             code="superseded")
+        if not ok and (self.lanes == 2 or self.bites) and self.proc is proc:
+            # v0.74.1: the engine didn't start with the second lane or the bigger bites: load it the plain way and
+            # remember, so this model doesn't try them again.
+            off = dict(db.get_setting(EXTRAS_OFF, {}) or {})
+            off[model_id] = True
+            db.set_setting(EXTRAS_OFF, off)
+            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=fast, vision=vision,
+                                   extras=False)
         if not ok and self.spec and self.proc is proc:
             # The speed-up isn't supported for this model (or this engine build): load it the normal way and
             # remember, so the next load doesn't try again.
             off = set(db.get_setting("spec_off_models", []) or [])
             off.add(model_id)
             db.set_setting("spec_off_models", sorted(off))
-            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=False, vision=vision)
+            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=False, vision=vision,
+                                   extras=extras)
         if not ok:
             tail = self._log_tail()
             await self.unload()
@@ -458,6 +521,8 @@ class LlamaManager:
         speedwatch.note_load(model_id, self.load_seconds)  # v0.58.0: real load time on this PC
         # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
         db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
+        reuse.forget_engine()
+        reuse.set_model(model_id)
         if used_before >= 0 and gpu_layers is None and not cpu_moe:
             await self._measure(model, used_before, ctx, kv_cache, asked_ctx)
         return self.status()
@@ -483,7 +548,7 @@ class LlamaManager:
             g = await asyncio.to_thread(gpu.status, 0)
             if not g.get("available"):
                 return
-            used = int(g.get("used_mb") or 0) - used_before
+            used = int(g.get("used_mb") or 0) - used_before - int(getattr(self, "extras_mb", 0) or 0)
             info = model_info(model)
             est = fit.estimate_mb(card_bytes(model), ctx, info.get("kv_bytes_per_token") or None, kv_cache)
             if used <= 0 or used > est * 2:
@@ -526,6 +591,10 @@ class LlamaManager:
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
         self.kv_cache, self.fit_note = "f16", ""
         self.spec, self.vision, self.mapped = "", False, False
+        self.lanes, self.bites = 1, 0
+        from . import reuse
+        reuse.forget_engine()
+        reuse.set_model(None)
         gpu.invalidate()
 
     async def unload(self) -> dict[str, Any]:
@@ -551,6 +620,10 @@ class LlamaManager:
                 body["chat_template_kwargs"] = {"enable_thinking": False}
             for k, v in (params.get("extra") or {}).items():
                 body[k] = v
+            from . import reuse
+            slot = 0 if params.get("lane") == "main" and self.lanes == 2 else reuse.slot_for(self.lanes, body)
+            if slot is not None and "id_slot" not in body:
+                body["id_slot"] = slot
             finished = False
             try:
                 async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
@@ -610,6 +683,10 @@ class LlamaManager:
             if params.get("think") is False:
                 body["chat_template_kwargs"] = {"enable_thinking": False}
             body.update(params["extra"])
+            from . import reuse
+            slot = reuse.slot_for(self.lanes, body)
+            if slot is not None and "id_slot" not in body:
+                body["id_slot"] = slot
             try:
                 async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
                     async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
