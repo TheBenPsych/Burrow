@@ -3,8 +3,9 @@ crashes let the coding helper fix it.
 
 It runs the mod project's own Gradle "runClient" (the way mod makers test their mods), so Minecraft opens on your PC
 with only this mod (and its loader). The first time, Gradle downloads Minecraft and the loader (about 1 GB, 5-10
-minutes); later runs start in about a minute. The right Java comes along by itself (Java 21 for Minecraft 1.20.5 and
-newer, Java 17 before that) into Burrow's own tools folder; nothing is installed in Windows.
+minutes); later runs start in about a minute. The right Java comes along by itself (Java 25 for Minecraft 26.1 and
+newer, Java 21 for 1.20.5 to 1.21.x, Java 17 before that) into Burrow's own tools folder; nothing is installed in
+Windows.
 
 Before the game opens, Burrow gives back the graphics card memory it holds (chat model and picture engine), so the
 game and Burrow never fight over it. If the build or the game crashes, Burrow reads the crash report, names the cause
@@ -79,10 +80,10 @@ def mc_version(root: Path) -> str:
 def java_needed(version: str) -> int:
     parts = [int(x) for x in re.findall(r"\d+", version)[:3]] + [0, 0, 0]
     major, minor, patch = parts[:3]
+    if major >= 26:  # new-style versions (26.1 and newer) need Java 25 (Fabric's starter asks for ">=25")
+        return 25
     if major == 1 and (minor > 20 or (minor == 20 and patch >= 5)):
         return 21
-    if major >= 26 or (major == 1 and minor >= 18):  # new-style versions (26.x) also need a modern Java
-        return 21 if major >= 26 else 17
     return 17
 
 
