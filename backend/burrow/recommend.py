@@ -113,7 +113,7 @@ def bundled() -> dict[str, Any]:
     return data
 
 
-# v0.74.5: PCs with no separate graphics card. The list on GitHub only knows card sizes (older Burrows read the same
+# v0.75.2: PCs with no separate graphics card. The list on GitHub only knows card sizes (older Burrows read the same
 # file), so this tier is added here, in memory: the chat-only setups of the smallest card, with a small model that a
 # processor can run at a usable speed.
 NO_CARD = {"id": "cpu", "label": "No graphics card", "min_gb": 0,
@@ -193,7 +193,7 @@ async def refresh(force: bool = False) -> dict[str, Any]:
 def tier_for(gpu_status: dict[str, Any], data: dict[str, Any]) -> dict[str, Any] | None:
     """The biggest tier your card reaches (None if the card couldn't be read)."""
     if not gpu_status.get("available"):
-        # v0.74.5: a PC that surely has no separate card gets the "No graphics card" picks
+        # v0.75.2: a PC that surely has no separate card gets the "No graphics card" picks
         return next((t for t in data["tiers"] if t["id"] == "cpu"), None) if gpu_status.get("no_card") else None
     gb = gpu_status.get("total_mb", 0) / 1024
     cards = [t for t in data["tiers"] if t["id"] != "cpu"]

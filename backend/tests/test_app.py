@@ -96,7 +96,7 @@ def test_load_chat_stream_regenerate_unload(client):
 
 
 def test_no_graphics_card_checks_ram_instead(client, monkeypatch):
-    """v0.74.5: on a PC with no separate card the model runs on the processor and must fit in free RAM."""
+    """v0.75.2: on a PC with no separate card the model runs on the processor and must fit in free RAM."""
     from burrow import gpu, llm, warm
     monkeypatch.setattr(gpu, "status", lambda max_age=0: {"available": False, "no_card": True, "reason": "no card"})
     monkeypatch.setattr(warm, "ram", lambda: {"total_mb": 8000, "available_mb": llm.MOE_RAM_FLOOR_MB + 10})

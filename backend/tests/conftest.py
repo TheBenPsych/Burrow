@@ -42,7 +42,7 @@ def _env(tmp_path_factory):
     os.environ["BURROW_DATA_DIR"] = str(root / "data")
     os.environ["BURROW_MODELS_DIR"] = str(root / "models")
     os.environ["BURROW_LLAMA_PORT"] = "18081"
-    os.environ["BURROW_CARD_KIND"] = "nvidia"  # v0.74.5: tests don't ask Windows which graphics card the test PC has
+    os.environ["BURROW_CARD_KIND"] = "nvidia"  # v0.75.2: tests don't ask Windows which graphics card the test PC has
     if os.name == "nt":  # the Windows test machine (v0.32.0): a .cmd file stands in for llama-server.exe
         wrapper = root / "llama-server.cmd"
         wrapper.write_text(f'@"{sys.executable}" "{HERE / 'fake_llama_server.py'}" %*\r\n')

@@ -85,3 +85,26 @@ def test_github_parse_and_fit():
     from burrow import bridges
     assert bridges._parse_gh("https://github.com/foo/bar.git") == ("foo", "bar")
     assert bridges._fit_guess("Needs at least 16 GB VRAM")["needs_gb"] == 16
+
+
+def test_continue_in_new_chat(client):
+    """v0.75.0: a fresh chat that carries a short summary of the old one (no model loaded: the last messages)."""
+    from burrow import db
+    c = db.create_conversation("Garden", None, "Be kind.")
+    db.add_message(c["id"], "user", "What should I plant in spring?")
+    db.add_message(c["id"], "assistant", "Peas and lettuce do well.")
+    r = client.post(f"/api/conversations/{c['id']}/continue-new").json()
+    new = r["conversation"]
+    try:
+        assert new["id"] != c["id"] and new["title"].startswith("Garden")
+        assert "Be kind." in new["system_prompt"] and "Where we left off" in new["system_prompt"]
+        assert "Peas and lettuce" in new["system_prompt"]
+    finally:
+        client.delete(f"/api/conversations/{c['id']}")
+        client.delete(f"/api/conversations/{new['id']}")
+
+
+def test_retry_notes():
+    from burrow.main import RETRY_NOTES, ChatIn
+    assert ChatIn(regenerate=True, retry="shorter").retry == "shorter"
+    assert set(RETRY_NOTES) == {"shorter", "longer", "detail", "simpler"}

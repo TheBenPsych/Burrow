@@ -1,4 +1,4 @@
-"""v0.74.5: PCs without an NVIDIA card (AMD, Intel Arc, or no card at all). Named to run after test_app.py, which
+"""v0.75.2: PCs without an NVIDIA card (AMD, Intel Arc, or no card at all). Named to run after test_app.py, which
 needs to be the first to start the app."""
 
 

@@ -1,6 +1,6 @@
 """Read GPU memory with nvidia-smi (works inside Docker when the GPU is shared).
 
-v0.74.5: PCs without an NVIDIA card. AMD and Intel Arc cards are read through the chat engine's own device list
+v0.75.2: PCs without an NVIDIA card. AMD and Intel Arc cards are read through the chat engine's own device list
 (its Vulkan build prints each card with its total and free memory). A PC with no separate graphics card (or only
 the graphics built into the processor) is "no card": chat runs on the processor and the fit checks use RAM.
 Nothing here changes for NVIDIA cards: this path is only taken when nvidia-smi isn't there."""
@@ -181,7 +181,7 @@ def status(max_age: float = 1.5) -> dict[str, Any]:
 
 
 def _lendable(s: dict[str, Any]) -> dict[str, Any]:
-    """v0.74.5: a helper model that sits on the card leaves the moment anything else needs the card, so its memory
+    """v0.75.2: a helper model that sits on the card leaves the moment anything else needs the card, so its memory
     counts as free in every fit check and meter."""
     try:
         from . import helper

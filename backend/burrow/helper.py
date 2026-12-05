@@ -32,7 +32,7 @@ IDLE_STOP_S = 20 * 60  # give the RAM back after 20 quiet minutes
 RECOMMENDED = {"repo": "unsloth/Qwen3.5-2B-GGUF", "name": "Qwen3.5 2B", "size_gb": 1.3}  # v0.48.0 (was Qwen3 1.7B)
 
 
-CARD_SPARE_MB = 1024   # v0.74.5: graphics memory that must still be free after the helper moved onto the card
+CARD_SPARE_MB = 1024   # v0.75.2: graphics memory that must still be free after the helper moved onto the card
 CARD_EXTRA_MB = 700    # the helper's working space on top of its file
 
 
@@ -41,7 +41,7 @@ class HelperError(RuntimeError):
 
 
 def card_room(file_mb: int) -> bool:
-    """v0.74.5: may the helper run on the graphics card right now? Only when its whole size fits in memory that is
+    """v0.75.2: may the helper run on the graphics card right now? Only when its whole size fits in memory that is
     free at this moment with a margin on top of the usual safety margin, and nothing that needs the card (a picture,
     a clip, training, a chat model still loading) is going on. It gives the card back before any of those start."""
     if not db.get_setting("helper_on_card", True):
@@ -74,7 +74,7 @@ class Helper:
         self._log = config.LOG_DIR / "helper-llama.log"
         self.base_url = f"http://127.0.0.1:{PORT}"
         self._idle: asyncio.Task | None = None
-        self.on_card = False  # v0.74.5: running on the graphics card (only while there is clearly room)
+        self.on_card = False  # v0.75.2: running on the graphics card (only while there is clearly room)
         self.card_mb = 0      # about how much graphics memory it holds there
 
     async def leave_card(self) -> None:

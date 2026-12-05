@@ -1,4 +1,4 @@
-"""v0.74.4: newer faster maths, Quick draw, the light clip decoder."""
+"""v0.75.1: newer faster maths, Quick draw, the light clip decoder."""
 
 
 def test_ck_attention_is_used_only_after_its_test_passed(tmp_path, monkeypatch):

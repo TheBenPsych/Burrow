@@ -78,6 +78,6 @@ community repos (obsxrver, Winnougan) and are not listed until one is tested.
 ## Revision 8 (2026-12-05): no graphics card, lighter picture pick
 
 - New chat model `qwen35-4b` (unsloth/Qwen3.5-4B-GGUF, Q4_K_M 2.74 GB). No setup in this file points at it: Burrow
-  v0.74.5 and newer add a "No graphics card" tier in memory (`recommend.plus_no_card`) from the smallest card's
+  v0.75.2 and newer add a "No graphics card" tier in memory (`recommend.plus_no_card`) from the smallest card's
   chat-only setups, so older versions that read the same file see no change.
 - `zimage-turbo-int8` is now also an alternative on the 12 GB `realistic` and `pictures` setups.

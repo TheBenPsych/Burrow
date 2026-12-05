@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.74.5"
+VERSION = "0.75.2"
 
 
 def _path(name: str, default: str) -> Path:
@@ -44,7 +44,7 @@ KIND_DIRS = {"checkpoint": "checkpoints", "diffusion_model": "diffusion_models",
              "vae": "vae", "text_encoder": "text_encoders", "controlnet": "controlnet",
              # v0.39.0: talking characters and 3D figures
              "model_patch": "model_patches", "audio_encoder": "audio_encoders", "clip_vision": "clip_vision",
-             # v0.74.4: small stand-in decoders (the light video decoder)
+             # v0.75.1: small stand-in decoders (the light video decoder)
              "vae_approx": "vae_approx"}
 for _d in KIND_DIRS.values():
     (IMAGE_DIR / _d).mkdir(parents=True, exist_ok=True)

@@ -7,7 +7,7 @@ one is really faster and the picture still looks the same:
 - faster maths (SageAttention, the engine's --use-sage-attention): about 20-30% faster on RTX 30-series cards;
 - compiled models (the engine's TorchCompileModel node): a version of the model built for this card, once.
 
-v0.74.4 adds:
+v0.75.1 adds:
 - the newer faster maths that is built into the picture engine itself (its --use-ck-attention): nothing to install,
   tried first by the speed test, and the older add-on is only tried when this one isn't kept;
 - Quick draw: SDXL-type models (Illustrious, Pony, NoobAI) draw in 8 steps with the DMD2 speed-up file;
@@ -42,7 +42,7 @@ DEFAULT_PREFS = {"cache": True, "sage": True, "compile": True, "finish_upscale":
                  "quick_draw": False, "light_decode": True}
 CK_FLAG = "--use-ck-attention"
 SAGE_FLAG = "--use-sage-attention"
-# Quick draw (v0.74.4): the DMD2 speed-up for SDXL-type models, from its makers' own page.
+# Quick draw (v0.75.1): the DMD2 speed-up for SDXL-type models, from its makers' own page.
 QUICK = {"repo": "tianweiy/DMD2", "path": "dmd2_sdxl_4step_lora_fp16.safetensors",
          "file": "dmd2_sdxl_4step_lora_fp16.safetensors", "size_mb": 394, "label": "Quick draw speed-up (DMD2)"}
 QUICK_SETTINGS = {"steps": 8, "cfg": 1.0, "sampler": "lcm", "scheduler": "exponential"}
@@ -106,7 +106,7 @@ def engine_args() -> list[str]:
     st = engine_state()
     if not prefs()["sage"]:
         return []
-    if st.get("ck") is True and ck_supported():  # v0.74.4: the engine's own newer version, nothing to install
+    if st.get("ck") is True and ck_supported():  # v0.75.1: the engine's own newer version, nothing to install
         return [CK_FLAG]
     if st.get("sage") is True and st.get("installed") and extras_ready():
         return [SAGE_FLAG]
@@ -385,7 +385,7 @@ async def tune(model_id: str, say: Callable[[str], None] | None = None) -> dict[
             prof["cache"] = r["keep"]
             results.append({"what": "cache", **r})
         ck_kept = False
-        if p["sage"] and ck_supported(True):  # v0.74.4: the engine's own newer faster maths, nothing to install
+        if p["sage"] and ck_supported(True):  # v0.75.1: the engine's own newer faster maths, nothing to install
             say("Trying the newer faster maths (the picture engine restarts once)…")
             db.set_setting(ENGINE, {**engine_state(), "ck": True})
             await comfy.manager.stop()

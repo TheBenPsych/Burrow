@@ -532,7 +532,7 @@ class ImageJobs:
             "prefix": f"burrow/{job['id']}", "control": control,
             "layout_masks": any(r.get("mask_image") for r in regions),
         }
-        quick = speedup.quick_draw(settings, p)  # v0.74.4 Quick draw: SDXL-type models in 8 steps
+        quick = speedup.quick_draw(settings, p)  # v0.75.1 Quick draw: SDXL-type models in 8 steps
         settings.update(quick)
         quick_loras = settings["loras"][:1] if quick else []
         job["quick_draw"] = bool(quick)
@@ -591,7 +591,7 @@ class ImageJobs:
                                 for o in outputs])
             return
         if outputs and not self._cancelled(job):
-            # v0.74.4: faster maths can go wrong on some models and give a black picture. Then it is switched off
+            # v0.75.1: faster maths can go wrong on some models and give a black picture. Then it is switched off
             # and the picture is drawn once more the normal way.
             files_out = [config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"] for o in outputs]
             if all(await asyncio.to_thread(lambda: [speedup.came_out_black(f) for f in files_out])) \

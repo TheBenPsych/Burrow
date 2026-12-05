@@ -72,7 +72,7 @@ def comfy_root() -> Path:
 
 ENGINE_MARK = "burrow-engine.txt"  # which llama.cpp build sits in the chat engine folder
 
-# v0.74.5: the chat engine build for this PC's graphics card. NVIDIA is the CUDA build, as always. AMD and Intel Arc
+# v0.75.2: the chat engine build for this PC's graphics card. NVIDIA is the CUDA build, as always. AMD and Intel Arc
 # cards get the Vulkan build, and a PC with no separate card gets the processor-only build.
 CHAT_ASSETS: dict[str, list[tuple[str, bool]]] = {
     "vulkan": [(r"^llama-.*-bin-win-vulkan-x64\.zip$", True)],

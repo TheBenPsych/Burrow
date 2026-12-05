@@ -15,7 +15,8 @@ import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversat
 import type { PicClip } from "../components/ChatPicture";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
-import { Composer } from "../components/Composer";
+import { Composer, SlashItem } from "../components/Composer";
+import { CopyMenu, ErrorCard, FoldLong, draftKey, loadDraft, saveDraft } from "../components/ChatKit";
 import { RememberDialog } from "../components/AboutYou";
 import { ChatLooks } from "../components/ChatLooks";
 import { StoryKeeperDialog } from "../components/StoryKeeper";
@@ -141,7 +142,8 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [chars, setChars] = useState<Character[]>([]);
   const [pick, setPick] = useState<string | null>(null);
   const [group, setGroup] = useState<string[] | null>(null);  // null = one character; a list = group scene picks
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => loadDraft("home"));
+  useEffect(() => { const t = setTimeout(() => saveDraft("home", text), 300); return () => clearTimeout(t); }, [text]);
   const [error, setError] = useState("");
   const [picInfo, setPicInfo] = useState<{ on: boolean; model: { id: string; name: string } | null } | null>(null);
   const [picsMode, setPicsMode] = useState<Tri>("auto");
@@ -177,6 +179,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
       const crew = group && group.length >= 2 ? group : null;
       if (group && !crew) { setError("Pick at least two characters for a group scene."); return; }
       let c = await api.createConversation(crew ? crew[0] : pick, null, incog);
+      saveDraft("home", "");
       if (crew) c = await api.setGroup(c.id, crew);
       let settings: Record<string, unknown> = { ...c.settings };
       settings = withMode(settings, "web", webMode);
@@ -211,7 +214,14 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
             : <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting(seed)}{name ? `, ${name}` : ""}</div>}
           <input ref={homePick} type="file" multiple hidden accept={ATTACH_ACCEPT}
             onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) setHomeFiles((x) => [...x, ...f].slice(0, 10)); }} />
-          <Composer big value={text} onChange={setText} onSend={start} autoFocus
+          <Composer big value={text} onChange={setText} onSend={start} autoFocus main status={loadingNote(sys)}
+            slash={[
+              { key: "prompts", label: "Saved prompts", hint: "Pick one to fill the box", run: () => setPromptsOpen(true) },
+              { key: "styles", label: "Reply styles", hint: "Change how replies sound", run: () => setStylesOpen(true) },
+              { key: "files", label: "Add files or pictures", run: () => homePick.current?.click() },
+              { key: "incognito", label: incog ? "Leave incognito" : "Incognito chat", hint: "Not saved, no memories", run: () => setIncog(!incog) },
+              { key: "shortcuts", label: "Keyboard shortcuts", hint: "Ctrl /", run: () => window.dispatchEvent(new Event("burrow-shortcuts")) },
+            ]}
             onFiles={(f) => setHomeFiles((x) => [...x, ...f].slice(0, 10))} canSend={homeFiles.length > 0}
             above={homeFiles.length > 0 && (
               <div className="att-row">
@@ -305,7 +315,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [chars, setChars] = useState<Character[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [ctxInfo, setCtxInfo] = useState<ContextInfo | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => loadDraft(convId));  // v0.75.0 unsent text is kept per chat
+  useEffect(() => { const t = setTimeout(() => saveDraft(convId, text), 300); return () => clearTimeout(t); }, [convId, text]);
+  const [queued, setQueued] = useState("");  // v0.75.0 send while it's still replying
+  const putBack = useRef<Message | null>(null);  // v0.75.0 Stop before any words: your message goes back in the box
   const [atts, setAtts] = useState<(Attachment & { uploading?: boolean })[]>([]);
   const attPick = useRef<HTMLInputElement>(null);
   const [lettering, setLettering] = useState<ChatPicture | null>(null);  // "Add words" open for this picture
@@ -483,7 +496,12 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (leaving.current.live && !leaving.current.incog) { abortRef.current?.(); watchReply(convId, leaving.current.title); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [convId]);
-  const stopReply = () => { api.stopChat(convId).catch(() => {}).finally(() => abortRef.current?.()); };
+  const stopReply = () => {
+    const ms = conv?.messages || [];
+    const lastM = ms[ms.length - 1];
+    putBack.current = live && !contId && !live.content && lastM?.role === "user" && !text.trim() ? lastM : null;
+    api.stopChat(convId).catch(() => {}).finally(() => abortRef.current?.());
+  };
 
   // While thinking, update the "Thinking… 12s" counter.
   useEffect(() => {
@@ -518,7 +536,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     }
   };
 
-  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean; browser?: boolean }, continuing?: string, c = conv) => {
+  const run = (body: { content?: string; regenerate?: boolean; cont?: boolean; speaker?: string | null; nudge?: boolean; attachments?: string[]; research?: boolean; browser?: boolean; retry?: string }, continuing?: string, c = conv) => {
     if (!c) return;
     setContId(continuing ?? null);
     setError("");
@@ -556,6 +574,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     s.done.finally(async () => {
       abortRef.current = undefined;
       let firstTitle = "";
+      const back = putBack.current;
+      putBack.current = null;
+      if (back) {  // stopped before it wrote anything: take the message back out and put it in the box
+        try { await api.deleteFrom(c.id, back.id); setText(back.content); } catch { /* keep it in the chat */ }
+      }
       try {
         const fresh = await api.conversation(c.id);
         setConv(fresh);
@@ -634,13 +657,22 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       return;
     }
     const ready_atts = atts.filter((a) => !a.uploading);
+    if (t && (streaming || conv?.busy) && !ready_atts.length && !queued) { setQueued(t); setText(""); return; }  // sent when this reply ends
     if ((!t && !ready_atts.length) || streaming || !conv || conv.busy) return;
     if (atts.some((a) => a.uploading)) { setError("Wait a moment: a file is still being added."); return; }
     if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
-    setText("");
+    setText(""); saveDraft(convId, "");
     setAtts([]);
     run({ content: t, speaker: nextSpeaker || null, attachments: ready_atts.map((a) => a.id), research: research || undefined, browser: browser || undefined });
   };
+
+  useEffect(() => {  // v0.75.0 the queued message goes as soon as the reply ends
+    if (!queued || streaming || orphan || !conv || conv.busy || !ready) return;
+    const t = queued;
+    setQueued("");
+    run({ content: t, speaker: nextSpeaker || null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, streaming, orphan, conv?.busy, ready]);
 
   const sendText = useCallback((t: string) => {
     if (streaming || !conv) return;
@@ -686,7 +718,15 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const rowProps = useRef(new Map<string, MessageViewProps>());
   const verEpoch = `${versions.size}:${[...versions.values()].reduce((n, l) => n + l.length, 0)}`;
 
-  const regenerate = () => { if (ready && !streaming) run({ regenerate: true, speaker: nextSpeaker || null }); };
+  const regenerate = (retry?: string) => { if (ready && !streaming) run({ regenerate: true, speaker: nextSpeaker || null, retry }); };
+  // v0.75.0 continue in a new chat: a fresh chat that starts with a short summary of this one
+  const [contBusy, setContBusy] = useState(false);
+  const continueNew = async () => {
+    if (!conv || contBusy) return;
+    setContBusy(true); setError("");
+    try { const r = await req<{ conversation: Conversation }>("POST", `/api/conversations/${conv.id}/continue-new`, {}); onConvsChanged(); go("chat", r.conversation.id); }
+    catch (e) { setError((e as Error).message); } finally { setContBusy(false); }
+  };
   // Retry with another model: load it (Burrow swaps models safely), then write the reply again.
   const retryWith = async (modelId: string) => {
     if (streaming) return;
@@ -860,6 +900,20 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   };
 
 
+  const chatSlash: SlashItem[] = [
+    { key: "new", label: "New chat", hint: "Ctrl Shift O", run: () => go("chat") },
+    { key: "continue", label: "Continue in a new chat", hint: "Starts fresh with a short summary", run: continueNew },
+    { key: "prompts", label: "Saved prompts", hint: "Pick one to fill the box", run: () => setPromptsOpen(true) },
+    { key: "styles", label: "Reply styles", hint: "Change how replies sound", run: () => setStylesOpen(true) },
+    { key: "files", label: "Add files or pictures", run: () => attPick.current?.click() },
+    { key: "research", label: research ? "Research off" : "Research", hint: "Many searches, then a report", run: () => { setResearch(!research); setBrowser(false); } },
+    { key: "retry", label: "Try again", hint: "A new version of the last reply", run: () => regenerate() },
+    { key: "shorter", label: "Shorter", hint: "Write the last reply shorter", run: () => regenerate("shorter") },
+    { key: "longer", label: "Longer", hint: "Write the last reply longer", run: () => regenerate("longer") },
+    { key: "outline", label: "Chat outline", hint: "Jump around a long chat", run: () => setOutline(true) },
+    { key: "shortcuts", label: "Keyboard shortcuts", hint: "Ctrl /", run: () => window.dispatchEvent(new Event("burrow-shortcuts")) },
+  ];
+
   if (!conv) {
     return (<><div className="topbar"><h1 /></div>
       <div className="page narrow">{error ? <ErrorNote>{error}</ErrorNote> : <div className="empty"><span className="spinner" /></div>}</div></>);
@@ -914,6 +968,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                     catch (e) { setError((e as Error).message); }
                   }} hint="Turn what this chat taught into flashcards">Make flashcards</MenuItem>
                   <MenuItem icon={<IconBook />} onClick={() => { close(); setOutline(!outline); }} hint="Jump to any question in this chat">{outline ? "Hide outline" : "Outline"}</MenuItem>
+                  <MenuItem icon={<IconChat />} onClick={() => { close(); continueNew(); }} hint="A fresh chat that starts with a short summary of this one">Continue in a new chat</MenuItem>
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
                     <MenuItem icon={<IconUsers />} onClick={() => { close(); setKeeperOpen(true); }} hint="What everyone is wearing, how they are, and what has happened">Story keeper</MenuItem>}
@@ -1032,7 +1087,12 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <NextSteps cid={conv.id} after={msgs[msgs.length - 1].id} onPick={sendText} />}
             {live && liveSteps.length > 0 && (
               <div className="steps" role="status" aria-live="polite">
-                {liveSteps.map((st) => (
+                {liveSteps.filter((x) => x.state !== "active").length >= 2 && (
+                  <details className="steps-fold"><summary>Used {liveSteps.filter((x) => x.state !== "active").length} tools<IconChevronDown className="ico" /></summary>
+                    {liveSteps.filter((x) => x.state !== "active").map((st) => (
+                      <div key={st.id} className={"step " + st.state}>{st.state === "done" ? <IconCheck className="ico" /> : <IconX className="ico" />}<span>{st.text}</span></div>))}
+                  </details>)}
+                {liveSteps.filter((x) => liveSteps.filter((y) => y.state !== "active").length < 2 || x.state === "active").map((st) => (
                   <div key={st.id} className={"step " + st.state}>
                     {st.state === "active" ? <span className="spinner" /> : st.state === "done" ? <IconCheck className="ico" /> : <IconX className="ico" />}
                     <span>{st.text}</span>
@@ -1045,7 +1105,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 {liveWho && <div className="av"><Glyph v={liveWho.avatar} label={liveWho.name} /></div>}
                 <div className="bubble">
                   {liveWho && <div className="who">{liveWho.name}</div>}
-                  {live.reasoning && <details className="think"><summary><IconBulb className="ico" />{live.thinkEnd ? `Thought for ${thinkSecs}s` : `Thinking… ${thinkSecs}s`}</summary><div>{live.reasoning}</div></details>}
+                  {live.reasoning && <details className={"think" + (live.thinkEnd ? "" : " thinking")}><summary><IconBulb className="ico" />
+                    {live.thinkEnd ? `Thought for ${thinkSecs} second${thinkSecs === 1 ? "" : "s"}` : <>Thinking… {thinkSecs}s<span className="think-now">{lastLine(live.reasoning)}</span></>}</summary><div>{live.reasoning}</div></details>}
                   {live.content && <ReplyBody text={live.content} streaming versionOf={versionOf("live")} onOpen={openArt("live")}
                     pickable={false} openId={art?.id} />}
                   <div className="writing" aria-label="Writing"><span className="logo-slot"><Logo small /></span></div>
@@ -1062,8 +1123,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 <span>This message didn't get a reply.</span>
                 <button className="btn small primary" disabled={!ready} onClick={() => run({ regenerate: true, speaker: nextSpeaker || null })}>Get a reply</button></div>
             )}
-            {error && <ErrorNote>{error}</ErrorNote>}
-            {sys?.llm.state === "error" && sys.llm.error && <ErrorNote>{sys.llm.error}</ErrorNote>}
+            {error && <ErrorCard detail={error} onDismiss={() => setError("")}
+              onRetry={ready && !streaming ? () => { setError(""); run({ regenerate: true, speaker: nextSpeaker || null }); } : undefined} />}
+            {sys?.llm.state === "error" && sys.llm.error && <ErrorCard detail={sys.llm.error} model onOpenModels={() => go("models")} />}
           </div>
         </div>
         {handoffOpen && <HandoffDialog cid={conv.id} onClose={() => setHandoffOpen(false)} />}
@@ -1132,7 +1194,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 {conv.project_id ? " (Next chapter writes a recap first)." : "."}</span>
               {conv.project_id
                 ? <button className="btn small" disabled={chapterBusy || streaming} onClick={nextChapter}>Next chapter</button>
-                : <button className="btn small" onClick={() => go("chat")}>New chat</button>}
+                : <button className="btn small" disabled={contBusy} onClick={continueNew}>{contBusy ? "Summing up…" : "Continue in a new chat"}</button>}
               <button className="icon-btn" aria-label="Hide this note" title="Hide" onClick={() => {
                 setLongHidden(true); try { sessionStorage.setItem("burrow.longNote." + conv.id, "1"); } catch { /* private */ } }}><IconX /></button>
             </div>
@@ -1140,7 +1202,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           <input ref={attPick} type="file" multiple hidden
             accept={ATTACH_ACCEPT}
             onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) addFiles(f); }} />
-          <Composer value={text} onChange={setText} onSend={send} onStop={stopReply} streaming={streaming || orphan}
+          {queued && <div className="queued-note" role="status"><span className="spinner" /><span><b>Sends when this reply is done:</b> {queued.length > 120 ? queued.slice(0, 120) + "…" : queued}</span>
+            <button className="link-btn" onClick={() => { setText(queued); setQueued(""); }}>Edit</button>
+            <button className="icon-btn" aria-label="Don't send it" title="Don't send it" onClick={() => setQueued("")}><IconX /></button></div>}
+          <Composer value={text} onChange={setText} onSend={send} onStop={stopReply} streaming={streaming || orphan} main
+            onUpEmpty={() => { const u = [...msgs].reverse().find((m) => m.role === "user"); if (u && !streaming) setEditing(u.id); }}
+            status={loadingNote(sys)}
+            slash={chatSlash}
             onFiles={addFiles} canSend={atts.length > 0 && !atts.some((a) => a.uploading)}
             above={atts.length > 0 && (
               <div className="att-row">
@@ -1234,7 +1302,7 @@ type MessageViewProps = {
   onPick?: (t: string) => void; openId?: string | null;
   versions?: VersionInfo[] | null; onSwitch?: (vid: string) => void;
   editing: boolean; onEdit: () => void; onCancelEdit: () => void;
-  onSaveEdit: (t: string) => void; onRegenerate?: () => void; onDelete?: () => void; onRewind?: () => void;
+  onSaveEdit: (t: string) => void; onRegenerate?: (retry?: string) => void; onDelete?: () => void; onRewind?: () => void;
 };
 
 /** Same value for redrawing: functions only need to be there or not (they're called through the newest props, below),
@@ -1296,7 +1364,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
               <button className="btn small ghost" onClick={onCancelEdit}>Cancel</button>
             </div>
           </div>
-        ) : isUser ? <><MessageAttachments m={m} />{m.content}</> : (
+        ) : isUser ? <><MessageAttachments m={m} /><FoldLong text={m.content} /></> : (
           <>
             {m.reasoning && <details className="think"><summary><IconBulb className="ico" />Thought process</summary><div>{m.reasoning}</div></details>}
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
@@ -1318,13 +1386,14 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {versions && onSwitch && <VersionNav list={versions} onSwitch={onSwitch} />}
             {!isUser && <SpeakButton id={m.id} text={m.content} characterId={voiceChar} />}
             <button className={"icon-btn" + (copied ? " done" : "")} title={copied ? "Copied" : "Copy"} onClick={copy}>{copied ? <IconCheck /> : <IconCopy />}</button>
+            {!isUser && <CopyMenu text={m.content} mid={m.id} />}
             <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
             {!isUser && extra === undefined && looksLikeReport(m.content) && <SaveReport text={m.content} />}
             {onDraw && <button className="icon-btn" title="Draw this: make a picture of this part of the story" onClick={onDraw}><IconImage /></button>}
             {onCode && <button className="icon-btn" title="Build this in Code: talk it through with the coding helper, then build it" onClick={onCode}><IconCode /></button>}
             {onBuild && <button className="btn small" title="Burrow writes these files into a real project, runs the build and fixes the errors until it compiles" onClick={onBuild}><IconCode className="ico" /> Build and check</button>}
-            {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}
-            {onRegenerate && onRetryWith && <RetryWith onPick={onRetryWith} />}
+            {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={() => onRegenerate()}><IconRefresh /></button>}
+            {onRegenerate && onRetryWith && <RetryWith onPick={onRetryWith} onRetry={onRegenerate} />}
             {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}
             {onRewind && <button className="icon-btn" title="Rewind to here: carry on from this message (Undo brings the rest back)" onClick={onRewind}><IconRefresh className="ico flip-x" /></button>}
             {onDelete && <button className="icon-btn" title="Delete this and everything after it" onClick={onDelete}><IconTrash /></button>}
@@ -1334,6 +1403,18 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
       </div>
     </div>
   );
+}
+
+/** v0.75.0 watch it think: the newest line of its thinking, shown live next to the timer. */
+function lastLine(t: string): string {
+  const lines = t.trim().split(/\n+/);
+  const l = (lines[lines.length - 1] || "").trim();
+  return l.length > 110 ? "…" + l.slice(-110) : l;
+}
+/** v0.75.0 model loading shown in the box. */
+function loadingNote(sys: SystemInfo | null): string {
+  if (sys?.llm.state === "loading") return `Loading ${sys.llm.model_name || "the chat model"}… Your message can wait in the box.`;
+  return "";
 }
 
 /** v0.74.0 time on hover: when a message was sent shows quietly next to its buttons. */
@@ -1472,13 +1553,20 @@ function versionList(saved: VersionInfo[] | undefined, m: Message): VersionInfo[
   return [...saved, { id: "", first_at: m.created_at, preview: "" }].sort((a, b) => a.first_at - b.first_at);
 }
 
-function RetryWith({ onPick }: { onPick: (id: string) => void }) {
+const RETRY_KINDS: [string, string, string][] = [
+  ["", "Try again", "A new version of this reply"], ["shorter", "Shorter", "Keep only what matters most"],
+  ["longer", "Longer", "A fuller reply"], ["detail", "More detail", "Add specifics, examples and steps"],
+  ["simpler", "Simpler words", "Explained like you're new to it"],
+];
+function RetryWith({ onPick, onRetry }: { onPick: (id: string) => void; onRetry?: (retry?: string) => void }) {
   const [models, setModels] = useState<InstalledModel[] | null>(null);
   return (
-    <Dropdown up align="left" className="retry-dd" title="Retry with another model" label="Retry with another model"
+    <Dropdown up align="left" className="retry-dd" title="Retry options" label="Retry options"
       trigger={<IconChevronDown />} onOpenChange={(o) => { if (o && !models) api.models().then(setModels).catch(() => setModels([])); }}>
       {(close) => <div className="model-menu">
-        <div className="plus-head">Retry with…</div>
+        {onRetry && <>{RETRY_KINDS.map(([k, label, hint]) => <button key={k || "again"} className="mi" onClick={() => { close(); onRetry(k || undefined); }}>
+          <span className="mi-txt">{label}<small>{hint}</small></span></button>)}<MenuLine /></>}
+        <div className="plus-head">Try another model</div>
         {models === null && <div className="mi-note"><span className="spinner" /> Loading the list…</div>}
         {(models || []).map((mm) => <button key={mm.id} className={"mi" + (mm.loaded ? " picked" : "")} onClick={() => { close(); onPick(mm.id); }}>
           <span className="mi-txt">{mm.name}<small>{describe(mm)}{mm.loaded ? " · loaded now" : ""}</small></span></button>)}

@@ -79,7 +79,7 @@ for _k, _f in FILES.items():
     _f["file"] = _f["path"].rsplit("/", 1)[-1]
     _f["repo"] = REPO
 
-# v0.74.4 the light decoder: a 45 MB stand-in for the last step of a Fast clip (turning it into frames). It needs
+# v0.75.1 the light decoder: a 45 MB stand-in for the last step of a Fast clip (turning it into frames). It needs
 # about a twentieth of the graphics memory of the full decoder and is many times quicker; its makers call the result
 # close to the full one. Only the frames you watch go through it: the start picture is still read by the full one.
 FILES["tae21"] = {"kind": "vae_approx", "path": "lighttaew2_1.safetensors", "file": "lighttaew2_1.safetensors",
@@ -540,7 +540,7 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
     g = Graph()
     clip = g.add("CLIPLoader", clip_name=f["umt5"], type="wan")
     vae = g.add("VAELoader", vae_name=f[e["vae"]])
-    dec_vae = g.add("VAELoader", vae_name=s["light_vae"]) if s.get("light_vae") else vae  # v0.74.4
+    dec_vae = g.add("VAELoader", vae_name=s["light_vae"]) if s.get("light_vae") else vae  # v0.75.1
     parts = [t for t in (s.get("parts") or []) if t] or [s["prompt"]]
     texts = [g.add("CLIPTextEncode", text=t, clip=clip) for t in parts]
     neg = g.add("CLIPTextEncode", text=s["negative"], clip=clip)
@@ -986,7 +986,7 @@ class VideoJobs:
         if p.get("control_video"):
             settings.update(control_video=p["control_video"], lively_steps=0, parts=[])
         settings["easycache"] = clip_cache(steps)  # v0.56.0: skip near-identical steps on the slower HD clips
-        settings["light_vae"] = light_for(e, quality, clips, extend)  # v0.74.4: light decoder for Fast clips
+        settings["light_vae"] = light_for(e, quality, clips, extend)  # v0.75.1: light decoder for Fast clips
         job["light_decode"] = bool(settings["light_vae"])
         workflow = build_workflow(settings)
         sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
@@ -1039,7 +1039,7 @@ class VideoJobs:
             except comfy.ComfyError:
                 if not settings.get("light_vae") or self._cancelled(job) or job.get("ram_stop"):
                     raise
-                # v0.74.4: the picture engine couldn't use the light decoder: remember, and make this clip again
+                # v0.75.1: the picture engine couldn't use the light decoder: remember, and make this clip again
                 # with the full one
                 settings["light_vae"] = ""
                 job["light_decode"] = False

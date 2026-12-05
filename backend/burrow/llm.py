@@ -344,7 +344,7 @@ class LlamaManager:
         t0 = time.time()
         if hold.busy():  # a character's look is training: it has the whole graphics card
             raise LoadError(hold.message("the chat model"), code="training")
-        from . import helper as helper_mod  # v0.74.5: a helper sitting on the card gives its memory back first
+        from . import helper as helper_mod  # v0.75.2: a helper sitting on the card gives its memory back first
         await helper_mod.helper.leave_card()
         model = db.get_model(model_id)
         if not model or model["kind"] != "llm":
@@ -385,7 +385,7 @@ class LlamaManager:
                         "crawl. Burrow stopped to protect your PC. Close other programs or pick a smaller size.",
                         code="ram_short", details=plan)
             if gpu_layers is None and not force and (await asyncio.to_thread(gpu.status)).get("no_card"):
-                # v0.74.5: no separate graphics card. The model runs on the processor, so it has to fit in the RAM
+                # v0.75.2: no separate graphics card. The model runs on the processor, so it has to fit in the RAM
                 # that is free right now with room left for Windows; a long chat memory is cut down before refusing.
                 info = model_info(model)
                 kvb = info.get("kv_bytes_per_token") or None
