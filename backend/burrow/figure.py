@@ -252,7 +252,12 @@ def _runner(s: dict[str, Any]):  # type: ignore[no-untyped-def]
         FIG_DIR.mkdir(parents=True, exist_ok=True)
         name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.glb"
         shutil.move(str(output_path(glbs[0])), FIG_DIR / name)
-        ctx.say("Making the 3D-printing file…")
+        ctx.say("Colouring it and making the 3D-printing file…")
+        try:  # v0.70.0: the engine makes the shape only; colour it from the picture
+            from .three import paint_glb
+            paint_glb(FIG_DIR / name, cut_out(_picture(s["image_id"])[1]))
+        except Exception as e:  # noqa: BLE001 - the plain shape still works
+            job["note"] = f"No colours: {e}"
         tris = 0
         try:
             v, t = glb_mesh((FIG_DIR / name).read_bytes())

@@ -178,6 +178,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - ✏️ **Design**: logos that turn into clean vectors (SVG) and a full icon pack, your handwriting as a real font,
   animated video intros, a stream kit for OBS and Twitch, and sticker and emote packs (with new expressions of
   your characters).
+- 🧊 **3D**: props and whole level kits from a description, seamless materials, rigged characters with
+  animations, 3D models from photos of real things, a 3D printing checker and fixer, skyboxes, sprites from 3D
+  models, and 2D puppets from a picture. 3D models now come out in colour.
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.

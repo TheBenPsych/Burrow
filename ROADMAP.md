@@ -45,6 +45,7 @@ docs/DECISIONS.md). Built in this order:
 | Picture and photo studio | photo studio, photo memories, batch edits, picture into layers, self-sorting library, paint to fix, sketch to picture, live draw, mix your own model, print-ready designs | Done (v0.67.0) |
 | Video and audio | video studio, video background remover, subtitles, dub into another language, audio cleaner, voice changer, split any song, song to sheet music, clips with sound (with an off switch), smoother and sharper clips, motion from a phone video, GIF and meme maker | Done (v0.68.0) |
 | Design kit | logo and vector maker, font maker, animated intro maker, stream kit, sticker and emote pack | Done (v0.69.0) |
+| 3D | props and level kits, materials, rigged characters, scan real objects into 3D, 3D printing helper, skybox maker, 3D to sprites, 2D puppet from a picture | Done (v0.70.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

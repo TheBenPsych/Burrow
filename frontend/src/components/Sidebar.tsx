@@ -67,6 +67,7 @@ export function Sidebar(p: SidebarProps) {
     { key: "video", label: "Video", icon: <IconVideo /> },
     { key: "av", label: "Video & audio", icon: <IconFilm /> },
     { key: "design", label: "Design", icon: <IconShapes /> },
+    { key: "3d", label: "3D", icon: <IconBox /> },
     { key: "sounds", label: "Music & sounds", icon: <IconMusic /> },
     { key: "gameart", label: "Game art", icon: <IconPixels /> },
     { key: "browser", label: "Browser", icon: <IconGlobe /> },

@@ -3,6 +3,31 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.70.0] – 2026-12-05 · 3D
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **3D page** (sidebar → More → 3D).
+- **Props and level kits**: pick a theme (dungeon, forest, sci-fi, village, cozy room, or your own) and its parts.
+  Each part is drawn, then made into a 3D model, one at a time, and the whole kit downloads as one ZIP.
+- **Materials**: any picture, or one drawn from a description, as a seamless material with colour, normal, height,
+  roughness, shadow and metal maps, plus a preview ball.
+- **Rigged characters**: a 3D figure gets a skeleton placed from the pose in its picture, and wave, idle and walk
+  animations, in one GLB for Blender, Unity, Godot and Unreal.
+- **Scan real things**: photos of a real object from the front (and left, back and right for a better shape) into
+  a 3D model. Several photos use a new model, **3D from photos** (about 5 GB, asked before downloading).
+- **3D printing helper**: check an STL, OBJ or GLB for size, holes and overhangs, with filament, cost and time
+  guesses. Repair closes small holes, faces the surface the right way, flattens the bottom and sets the height.
+- **Skybox maker**: draw a 360 sky or use a wide picture, and get the panorama, the six cube sides and a cube cross.
+- **3D to sprites**: any 3D model drawn from 1 to 16 sides as a sprite sheet, smooth or as pixel art.
+- **2D puppet from a picture**: a character cut into body parts with joints, as layers, a rig file, a preview page
+  that moves (idle, wave, walk) and GIFs.
+
+### Changes
+- **3D figures come out in colour**: the colours are taken from the picture (front and back). The 3D viewer shows
+  them and plays animations.
+
 ## [0.69.0] – 2026-12-05 · Design kit
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
