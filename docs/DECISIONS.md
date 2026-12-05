@@ -8,12 +8,21 @@ hasn't answered yet.
 
 ---
 
-## Idea batches, batch 12 (2026-12-05) — Waiting
-20 more Claude-style everyday touches: retry with options, time on hover, Up arrow edits your last message, unsent text
-kept per chat, scrolling that stays out of your way, change one part of a page, drag chats into projects, recents
-grouped by date, file previews, spinner on chats still replying, friendly error cards, model loading shown in the box,
-continue in a new chat, link previews, a / menu, peek at a chat, buttons show their shortcut, back where you left off,
-send while it's still replying, Stop puts your message back.
+## Idea batches, batch 13 (2026-12-05) — Waiting
+20 more everyday Claude touches: Esc stops the reply, typing anywhere goes to the box, copy the last reply with a
+shortcut, copy options, tables you can save as a spreadsheet, better code boxes, pretty maths, long sent messages fold,
+a bigger box for long writing, file cards with a preview, Fix it when a page breaks, page versions you can restore,
+research as a tidy report, each project remembers its model and style, new chat from inside a project, filter your
+chats, double-click to rename, zoom with Ctrl + and −, a soft sound when it's done (toggle, off by default), drag
+pictures out.
+
+## Idea batches, batch 12 (2026-12-05)
+20 more Claude-style everyday touches, shown side by side with Claude.
+- **Yes (all 20):** retry with options, time on hover, Up arrow edits your last message, unsent text kept per chat,
+  scrolling that stays out of your way, change one part of a page, drag chats into projects, recents grouped by date,
+  file previews, spinner on chats still replying, friendly error cards, model loading shown in the box, continue in a
+  new chat, link previews, a / menu, peek at a chat, buttons show their shortcut, back where you left off, send while
+  it's still replying, Stop puts your message back
 
 ## Idea batches, batch 11 (2026-12-05)
 
