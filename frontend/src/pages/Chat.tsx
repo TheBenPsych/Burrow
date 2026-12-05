@@ -1,4 +1,5 @@
 import { PromptsDialog, fillComposer } from "../components/Prompts";
+import { FlowCard } from "../components/FlowCard";
 import { useSwapWhileTyping } from "../faster";
 import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
@@ -22,11 +23,11 @@ import { TutorialModal, seen } from "../tutorials";
 import { ContextMeter } from "../components/ContextMeter";
 import { DirectorBox, directorNote } from "../components/DirectorNote";
 import { MicButton, SpeakButton } from "../components/VoiceButtons";
-import { speak, voiceStatus } from "../voice";
+import { speak, speakLive, stopSpeaking, voiceApi, voiceStatus } from "../voice";
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
 import { ReadyNote } from "../components/ReadyNote";
-import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch, IconMusic } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconClip, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChevronLeft, IconChat, IconGhost, IconSearch, IconMusic, IconSpeaker } from "../components/icons";
 import { StoryMusicDialog } from "../components/StoryMusic";
 import { TalkDialog } from "../components/Talk";
 import { ConfirmDialog, Modal } from "../components/Modal";
@@ -318,6 +319,16 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [editing, setEditing] = useState<string | null>(null);
   const [contId, setContId] = useState<string | null>(null);
   const [thinkNote, setThinkNote] = useState(false);
+  // v0.58.0: read aloud is a switch right in the chat (null = the reading voice isn't installed yet)
+  const [readAloud, setReadAloud] = useState<boolean | null>(false);
+  useEffect(() => { voiceStatus().then((v) => setReadAloud(v?.tts.installed ? !!v.auto_read : null)).catch(() => {}); }, []);
+  const toggleReadAloud = async () => {
+    if (readAloud === null) { go("settings", "chat"); return; }
+    const on = !readAloud;
+    setReadAloud(on);
+    if (!on) stopSpeaking();
+    try { await voiceApi.save({ auto_read: on }); await voiceStatus(true); } catch { setReadAloud(!on); }
+  };
   const [directorOpen, setDirectorOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
   const [nextSpeaker, setNextSpeaker] = useState("");
@@ -472,10 +483,24 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     setLive({ content: "", reasoning: "", steps: [] });
     artClosed.current = false;
     autoKey.current = "";
+    // v0.58.0 read aloud starts at once (only with "Read replies aloud" on): each finished sentence is spoken while
+    // the rest is still being written.
+    let soFar = "";
+    let reader: ReturnType<typeof speakLive> | null = null;
+    voiceStatus().then((vs) => {
+      if (vs?.auto_read && vs.tts.installed) {
+        reader = speakLive(`live-${c.id}`, c.character_id || "");
+        if (soFar) reader.push(soFar);
+      }
+    }).catch(() => {});
     const s = streamChat(c.id, body, (ev) => {
       if (ev.type === "speaker") setLive((l) => l && { ...l, speaker: { name: ev.name, avatar: ev.avatar } });
       else if (ev.type === "user") setConv((x) => x && { ...x, messages: [...(x.messages || []), ev.message] });
-      else if (ev.type === "content") setLive((l) => l && { ...l, content: l.content + ev.text, thinkEnd: l.thinkStart && !l.thinkEnd ? Date.now() : l.thinkEnd });
+      else if (ev.type === "content") {
+        soFar += ev.text;
+        reader?.push(soFar);
+        setLive((l) => l && { ...l, content: l.content + ev.text, thinkEnd: l.thinkStart && !l.thinkEnd ? Date.now() : l.thinkEnd });
+      }
       else if (ev.type === "replace") setLive((l) => l && { ...l, content: ev.text }); // v0.41.0: the self-checked code
       else if (ev.type === "reasoning") setLive((l) => l && { ...l, reasoning: l.reasoning + ev.text, thinkStart: l.thinkStart ?? Date.now() });
       else if (ev.type === "step") setLive((l) => l && { ...l, steps: [...l.steps.filter((x) => x.id !== ev.id), { id: ev.id, text: ev.text, state: ev.state }],
@@ -494,8 +519,14 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
         if ((fresh.messages || []).filter((x) => x.role === "user").length === 1) firstTitle = fresh.title;
         const vs = await voiceStatus();
         const last = [...(fresh.messages || [])].reverse().find((x) => x.role === "assistant");
-        if (vs?.auto_read && vs.tts.installed && last && last.content) speak(last.id, last.content, last.speaker || fresh.character_id || "");
+        if (reader) {
+          const r = reader as ReturnType<typeof speakLive>;
+          if (last) r.retarget(last.id);
+          r.end(soFar);
+          reader = null;
+        } else if (vs?.auto_read && vs.tts.installed && last && last.content) speak(last.id, last.content, last.speaker || fresh.character_id || "");
       } catch { /* ignore */ }
+      (reader as ReturnType<typeof speakLive> | null)?.end(soFar);
       setLive(null);
       setContId(null);
       refreshCtx();
@@ -659,6 +690,17 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     const r = await api.deleteFrom(conv.id, m.id);
     setConv({ ...conv, ...r });
     refreshCtx();
+  };
+
+  // v0.59.0 rewind to here: everything after this message is put aside (Undo brings it back)
+  const rewindTo = async (m: Message) => {
+    if (!conv) return;
+    try {
+      const r = await req<{ messages: Message[]; versions: Conversation["versions"]; undo: string }>("POST", `/api/conversations/${conv.id}/messages/${m.id}/rewind`, {});
+      setConv({ ...conv, messages: r.messages, versions: r.versions });
+      refreshCtx();
+      if (r.undo) toast("Rewound. The chat carries on from here.", { undo: () => switchTo(r.undo) });
+    } catch (e) { setError((e as Error).message); }
   };
 
   const switchTo = async (vid: string) => {
@@ -903,6 +945,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   onSaveEdit: (t) => (m.role === "user" ? resendEdited(m, t) : saveAssistantEdit(m, t)),
                   onRegenerate: m.id === lastAssistant?.id && msgs[msgs.length - 1]?.id === m.id && !streaming ? regenerate : undefined,
                   onDelete: streaming ? undefined : () => deleteFrom(m),
+                  onRewind: streaming || i === msgs.length - 1 ? undefined : () => rewindTo(m),
                   last: i === msgs.length - 1 && m.role === "assistant" && !streaming,
                   onRetryWith: retryWith,
                   pictures: pics?.items.filter((p) => p.message_id === m.id),
@@ -916,6 +959,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               return (
               <div key={m.id} style={{ display: "contents" }}>
                 <MessageRow store={rowProps} epoch={verEpoch} {...rp} />
+                {((conv.settings.flows as Record<string, string[]> | undefined)?.[m.id] || []).map((fid) =>
+                  <FlowCard key={fid} fid={fid} onOpen={go} />)}
                 {m.role === "assistant" && (conv.settings.art as Record<string, string> | undefined)?.[m.id] &&
                   <ArtCard aid={(conv.settings.art as Record<string, string>)[m.id]} onOpen={() => go("gameart")} />}
                 {m.role === "assistant" && (conv.settings.builds as Record<string, BuildRef> | undefined)?.[m.id]
@@ -1071,6 +1116,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                     onChange: setPicturesMode },
                 ]}
                 after={[
+                  { key: "readaloud", icon: <IconSpeaker />, label: "Read replies aloud",
+                    hint: readAloud === null ? "Needs the reading voice: Settings → Chat → Voice → Install" : "Starts speaking while the reply is still being written",
+                    on: !!readAloud, onClick: toggleReadAloud },
                   RESEARCH_ROW(research, () => { setResearch(!research); setBrowser(false); }),
                   BROWSER_ROW(browser, () => { setBrowser(!browser); setResearch(false); }),
                   { key: "group", icon: <IconUsers />, label: groupIds(conv).length ? `Group scene (${groupIds(conv).length})` : "Group scene",
@@ -1116,7 +1164,7 @@ type MessageViewProps = {
   onPick?: (t: string) => void; openId?: string | null;
   versions?: VersionInfo[] | null; onSwitch?: (vid: string) => void;
   editing: boolean; onEdit: () => void; onCancelEdit: () => void;
-  onSaveEdit: (t: string) => void; onRegenerate?: () => void; onDelete?: () => void;
+  onSaveEdit: (t: string) => void; onRegenerate?: () => void; onDelete?: () => void; onRewind?: () => void;
 };
 
 /** Same value for redrawing: functions only need to be there or not (they're called through the newest props, below),
@@ -1158,7 +1206,7 @@ const MessageRow = memo(function MessageRow({ store, epoch: _epoch, ...props }: 
   return sameProp(pa, pb);
 });
 
-function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, versions, onSwitch,
+function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, onRewind, versions, onSwitch,
   versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, onBuild, last, onRetryWith, folderPid }: MessageViewProps) {
   const [draft, setDraft] = useState(m.content);
   useEffect(() => { if (editing) setDraft(m.content); }, [editing, m.content]);
@@ -1184,7 +1232,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
               versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId}
               pictures={pictures} picHandlers={picHandlers} convId={m.conversation_id} messageId={m.id} />
-            {extra === undefined && <ReplyStats stats={m.stats} />}
+            {extra === undefined && <ReplyStats stats={m.stats} convId={m.conversation_id} />}
             {folderPid && extra === undefined && <FolderSources pid={folderPid} text={m.content} />}
             {m.truncated && onContinue ? (
               <div className="row" style={{ marginTop: 10 }}>
@@ -1207,6 +1255,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {onRegenerate && <button className="icon-btn" title="Write a new reply" onClick={onRegenerate}><IconRefresh /></button>}
             {onRegenerate && onRetryWith && <RetryWith onPick={onRetryWith} />}
             {onContinue && !m.truncated && <button className="icon-btn" title="Keep writing" onClick={onContinue}><IconPlay /></button>}
+            {onRewind && <button className="icon-btn" title="Rewind to here: carry on from this message (Undo brings the rest back)" onClick={onRewind}><IconRefresh className="ico flip-x" /></button>}
             {onDelete && <button className="icon-btn" title="Delete this and everything after it" onClick={onDelete}><IconTrash /></button>}
           </div>
         )}

@@ -195,7 +195,9 @@ export type BubbleInfo = { base_id: string; width: number; height: number; lette
 export type ImageJob = { id: string; state: "queued" | "preparing" | "running" | "done" | "error" | "cancelled";
   status: string; model_name: string; step: number; steps: number; images: GalleryImage[]; error: string; code: string;
   details: any; created_at: number; has_preview: boolean; preview_n?: number; batch: number; params: ImageParams;
-  eta_s?: number | null; wait_s?: number | null; lora_notes?: string[] };
+  eta_s?: number | null; wait_s?: number | null; lora_notes?: string[]; moved_up?: boolean;
+  timeline?: { parts: { what: string; seconds: number; slowest?: boolean }[]; total: number; why?: string;
+    fix?: { label: string; action: string; key?: string; value?: unknown; to?: string } | null } };
 
 /** How well a LoRA works on an image model (mirrors backend lineage.fit): exact | good | weak | no | unknown. */
 export function loraFit(l: ImageModel, m?: ImageModel | null): "exact" | "good" | "weak" | "no" | "unknown" {

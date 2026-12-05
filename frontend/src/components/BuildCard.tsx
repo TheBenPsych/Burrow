@@ -154,23 +154,46 @@ export function BuildCard({ build, onOpen }: { build: BuildRef; onOpen: (pid: st
 }
 
 /** v0.52.0: "Took 42 s · 38 tokens a second" and the steps Burrow took, under a reply. */
-export function ReplyStats({ stats }: { stats?: string }) {
+type WhyFix = { label: string; action: "compact" | "setting" | "open"; key?: string; value?: unknown; to?: string };
+type Why = { parts?: { what: string; seconds: number; slowest?: boolean }[]; why?: string; fix?: WhyFix | null };
+
+export function ReplyStats({ stats, convId }: { stats?: string; convId?: string }) {
   const [open, setOpen] = useState(false);
+  const [fixed, setFixed] = useState("");
   if (!stats) return null;
-  let s: { secs?: number; tokens?: number; tps?: number; steps?: { text: string; state: string }[] };
+  let s: { secs?: number; tokens?: number; tps?: number; steps?: { text: string; state: string; secs?: number }[];
+    read_s?: number; write_s?: number; why?: Why };
   try { s = JSON.parse(stats); } catch { return null; }
   const secs = s.secs || 0;
   const took = secs >= 60 ? `${Math.floor(secs / 60)} min ${Math.round(secs % 60)} s` : `${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s`;
   const steps = s.steps || [];
+  const parts = s.why?.parts;
+  const fix = s.why?.fix;
+  const doFix = async () => {
+    if (!fix) return;
+    try {
+      if (fix.action === "compact" && convId) await req("POST", `/api/conversations/${convId}/compact`, {});
+      else if (fix.action === "setting" && fix.key) await req("PUT", "/api/settings", { [fix.key]: fix.value });
+      else if (fix.action === "open" && fix.to) { window.location.hash = `/${fix.to}`; return; }
+      setFixed("Done. The next reply should be quicker.");
+    } catch (e) { setFixed((e as Error).message); }
+  };
   return (
     <div className="reply-stats">
       <span title={`About ${s.tokens || 0} tokens written. Tokens are word pieces: 100 tokens is about 75 words.`}>
         Took {took}{s.tps ? ` · ${s.tps} tokens a second` : ""}</span>
+      {s.why?.why && <button className="linkish" onClick={() => setOpen(true)}>Why was that slow?</button>}
       {steps.length > 0 && <button className="linkish" onClick={() => setOpen((v) => !v)}>
         {open ? "Hide steps" : `${steps.length} step${steps.length > 1 ? "s" : ""}`}</button>}
-      {open && <ul className="build-steps">{steps.map((st, i) => (
-        <li key={i} className={st.state === "error" ? "error" : "done"}><span className="tick">{st.state === "error" ? "!" : "✓"}</span>{st.text}</li>
+      {open && parts && parts.length > 0 && <ul className="build-steps">{parts.map((p, i) => (
+        <li key={i} className={p.slowest ? "error" : "done"}><span className="tick">{p.slowest ? "!" : "✓"}</span>
+          {p.what} · {p.seconds} s{p.slowest ? " (slowest)" : ""}</li>))}</ul>}
+      {open && !parts && <ul className="build-steps">{steps.map((st, i) => (
+        <li key={i} className={st.state === "error" ? "error" : "done"}><span className="tick">{st.state === "error" ? "!" : "✓"}</span>{st.text}{st.secs ? ` · ${st.secs} s` : ""}</li>
       ))}</ul>}
+      {open && s.why?.why && <div className="hint" style={{ marginTop: 4 }}>{s.why.why}
+        {fix && !fixed && <> <button className="btn small" onClick={doFix}>{fix.label}</button></>}
+        {fixed && <> {fixed}</>}</div>}
     </div>
   );
 }

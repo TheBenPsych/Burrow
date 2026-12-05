@@ -120,7 +120,9 @@ def _log(g: dict[str, Any], text: str) -> None:
     _save(g["id"], log=g["log"])
 
 
-def create(goal: str, cid: str = "", when_away: bool = False) -> dict[str, Any]:
+def create(goal: str, cid: str = "", when_away: bool = False, draft: bool = False) -> dict[str, Any]:
+    """draft=True (v0.59.0 edit the plan before it starts): the plan is written first and shown in the chat; nothing
+    runs until you press Start."""
     goal = goal.strip()
     if not goal:
         raise HTTPException(400, "Write the goal first.")
@@ -130,10 +132,69 @@ def create(goal: str, cid: str = "", when_away: bool = False) -> dict[str, Any]:
         cid = conv["id"]
     gid, now = db.new_id(), time.time()
     with db.tx() as conn:
-        conn.execute("INSERT INTO goals (id, conversation_id, goal, when_away, created_at, updated_at) VALUES (?,?,?,?,?,?)",
-                     (gid, cid, goal[:4000], int(when_away), now, now))
+        conn.execute("INSERT INTO goals (id, conversation_id, goal, when_away, state, created_at, updated_at) "
+                     "VALUES (?,?,?,?,?,?,?)",
+                     (gid, cid, goal[:4000], int(when_away), "planning" if draft else "queued", now, now))
+    if draft:
+        try:
+            asyncio.get_running_loop().create_task(_write_plan(gid))
+        except RuntimeError:
+            _save(gid, state="draft")
+        return get(gid) or {}
     autolog.record("agent", f"Started a big goal{' (only while you are away)' if when_away else ''}: {goal[:140]}")
     kick()
+    return get(gid) or {}
+
+
+PLAN_PROMPT = ("Plan this goal as 3 to 10 short steps, one per line, nothing else (no numbers, no bullets, no "
+               "explanations). Each step is one thing you will make or do, in order. Pictures come last, in one step.")
+
+
+def parse_plan(text: str) -> list[str]:
+    import re
+    lines = [re.sub(r"^\s*(?:[-*•]|\d+[.)]|step \d+:?)\s*", "", ln, flags=re.I).strip() for ln in (text or "").splitlines()]
+    return [ln[:300] for ln in lines if len(ln) > 2][:20]
+
+
+async def _write_plan(gid: str) -> None:
+    """The plan, written before anything runs, so you can change it first (it costs one short reply)."""
+    g = get(gid)
+    if not g:
+        return
+    steps: list[str] = []
+    try:
+        await _ensure_model()
+        out: list[str] = []
+        async for ev in llm.manager.chat_stream([{"role": "system", "content": PLAN_PROMPT},
+                                                 {"role": "user", "content": g["goal"]}],
+                                                {"think": False, "max_tokens": 500, "temperature": 0.4}):
+            if ev["type"] == "content":
+                out.append(ev["text"])
+        steps = parse_plan("".join(out))
+    except Exception as e:  # noqa: BLE001 - an empty plan you can fill in yourself is still useful
+        _save(gid, error=f"Couldn't write a plan: {str(e)[:200]}")
+    _save(gid, state="draft", plan=[{"text": t, "done": False} for t in steps])
+
+
+def set_plan(gid: str, steps: list[str]) -> dict[str, Any]:
+    g = get(gid)
+    if not g:
+        raise HTTPException(404, "Goal not found")
+    if g["state"] not in ("draft", "planning", "queued", "paused", "stopped"):
+        raise HTTPException(409, "The goal is running; stop it first to change the plan.")
+    keep = {s["text"]: s.get("done", False) for s in g["plan"]}
+    _save(gid, plan=[{"text": t.strip()[:300], "done": keep.get(t.strip(), False)} for t in steps if t.strip()][:20])
+    return get(gid) or {}
+
+
+def start_draft(gid: str) -> dict[str, Any]:
+    g = get(gid)
+    if not g:
+        raise HTTPException(404, "Goal not found")
+    if g["state"] in ("draft", "planning", "stopped"):
+        _save(gid, state="queued")
+        autolog.record("agent", f"Started a big goal with your plan: {g['goal'][:140]}")
+        kick()
     return get(gid) or {}
 
 

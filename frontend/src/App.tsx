@@ -1,4 +1,6 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { JobWindow } from "./components/JobWindow";
+import { playingId, speak, stopSpeaking } from "./voice";
 import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { InboxPage } from "./pages/Inbox";
@@ -51,6 +53,18 @@ function readCollapsed(): boolean {
 export function App() {
   const [route, setRoute] = useState(parseHash);
   const [kept, setKept] = useState<string[]>([]);
+  useEffect(() => {  // v0.58.0 read aloud anywhere: select any text and press Alt+R (again to stop)
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.key.toLowerCase() !== "r" || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      if (playingId() === "selection") { stopSpeaking(); return; }
+      const text = window.getSelection()?.toString().trim() || "";
+      if (text) speak("selection", text);
+      else toast("Select some text first, then press Alt+R to hear it.");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (KEEP_PAGES.includes(route.page)) setKept((k) => [route.page, ...k.filter((x) => x !== route.page)].slice(0, 4));
   }, [route.page]);
@@ -281,6 +295,7 @@ export function App() {
         <SwapBanner sys={sys} />
         {body}
       </main>
+      {!locked && <JobWindow go={go} />}
       {searching && <SearchDialog projects={projects} onClose={() => setSearching(false)} onOpen={(id) => { setSearching(false); openConv(id); }} />}
       {whatsNew.length > 0 && phase === "running" && !locked && !tour && <WhatsNew items={whatsNew} onClose={closeWhatsNew} />}
       {dialog === "update" && update && <UpdateDialog info={update} onClose={() => setDialog(null)}

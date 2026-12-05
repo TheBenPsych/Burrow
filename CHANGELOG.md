@@ -3,6 +3,43 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.59.0] – 2026-12-04 · The chat does everything
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Make and train a look from one chat**: ask the AI to train how a character looks, and a card under its reply
+  takes you through it: pick one of 4 portraits (it becomes their locked look), untick bad practice pictures,
+  choose Quick, Normal or Thorough, then check a test picture. The same choices as the Training page, without
+  leaving the chat. Every step goes through the usual memory checks.
+- **Edit the plan before it starts**: when the AI starts a big goal from a chat, it writes the plan first and shows
+  it as a card. Change, add or remove steps, then press Start. Nothing runs before that, so steps you don't need
+  cost nothing.
+- **Rewind to here**: a button on each message carries the chat on from that point. Everything after it is put
+  aside, and Undo brings it back.
+- **Mini job window**: a small window in the corner shows every picture, clip, song, training and goal that is
+  running, from any page, with progress, time left and Cancel. Click one to go to it; it hides when nothing runs.
+
+## [0.58.0] – 2026-12-04 · See your speed, and read aloud that starts at once
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **"Why was that slow?"**: under a reply, the steps show how long each one took, with the slowest marked. When
+  something can help, a Fix it button is there (for example, summarize a very long chat). Finished pictures on the
+  Images page show the same: waiting in line, making room, loading, drawing and touch-ups.
+- **Real speed on every model**: the model menu shows how many words a second each chat model writes and how long
+  it takes to load, timed on your PC. The Images page shows about how many seconds a picture takes per model.
+- **Slowdown alarm**: after an update, if replies or pictures got clearly slower than on the version before, the
+  Inbox says so and offers to go back to the older version, copy a report, or keep it.
+- **Read aloud starts at once**: with read aloud on, the first sentence is spoken while the rest of the reply is
+  still being written.
+- **Read aloud switch in every chat**: the **+** menu in the message box has a **Read replies aloud** switch.
+- **Read aloud anywhere**: select any text in Burrow and press **Alt+R** to hear it (press again to stop).
+
+### Bug fixes
+- The model menu showed a model's tested speed in tokens but called it words.
+
 ## [0.57.0] – 2026-12-04 · Faster swaps, loading and app
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

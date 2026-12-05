@@ -48,12 +48,17 @@ export async function voiceStatus(fresh = false): Promise<VoiceStatus | null> {
   return cached;
 }
 
-/** Split a reply into pieces of a few sentences, so the first one starts playing quickly. */
-export function chunks(text: string, max = 400): string[] {
-  const clean = text.replace(/```[\s\S]*?```/g, " ").replace(/<artifact\b[\s\S]*?(<\/artifact\s*>|$)/gi, " ")
+/** The words to read: code, pages, pictures, sounds and files are left out. */
+export function cleanForReading(text: string): string {
+  return text.replace(/```[\s\S]*?```/g, " ").replace(/<artifact\b[\s\S]*?(<\/artifact\s*>|$)/gi, " ")
     .replace(/<picture\b[\s\S]*?(<\/picture\s*>|$)/gi, " ")
     .replace(/<sound\b[\s\S]*?(<\/sound\s*>|$)/gi, " ")
     .replace(/<file\b[\s\S]*?(<\/file\s*>|$)/gi, " ");
+}
+
+/** Split a reply into pieces of a few sentences, so the first one starts playing quickly. */
+export function chunks(text: string, max = 400): string[] {
+  const clean = cleanForReading(text);
   const out: string[] = [];
   for (const para of clean.split(/\n\s*\n/)) {
     const sentences = para.replace(/\s+/g, " ").trim().match(/[^.!?…]+[.!?…]+["'”’)]*\s*|[^.!?…]+$/g) || [];
@@ -153,4 +158,95 @@ export async function transcribe(audio: Blob): Promise<string> {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) { const m = typeof d.detail === "string" ? d.detail : `Error ${r.status}`; noteError(m, "talk to type"); throw new ApiError(m); }
   return d.text || "";
+}
+
+/** The part of a reply that is still being written that is safe to read: up to the first code block, page, picture,
+ *  sound or file that hasn't closed yet. */
+export function settledText(text: string): string {
+  let cut = text.length;
+  const fences = [...text.matchAll(/```/g)];
+  if (fences.length % 2 === 1) cut = Math.min(cut, fences[fences.length - 1].index ?? cut);
+  for (const tag of ["artifact", "picture", "sound", "file"]) {
+    const re = new RegExp(`<${tag}\\b`, "gi");
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text))) {
+      if (!new RegExp(`</${tag}\\s*>`, "i").test(text.slice(m.index))) { cut = Math.min(cut, m.index); break; }
+    }
+  }
+  const lt = text.lastIndexOf("<");
+  if (lt >= 0 && text.indexOf(">", lt) < 0) cut = Math.min(cut, lt);  // a tag that is still being typed
+  return cleanForReading(text.slice(0, cut));
+}
+
+/** v0.58.0 read aloud starts at once: speaks each finished sentence while the rest of the reply is still being
+ *  written. push() with the reply so far, end() with the whole reply. */
+export function speakLive(startId: string, characterId = "", voice?: CharVoice) {
+  stopSpeaking();
+  let id = startId;
+  const ctrl = new AbortController();
+  const audio = new Audio();
+  const queue: string[] = [];
+  let offset = 0;
+  let ended = false;
+  let stopped = false;
+  let wake: (() => void) | null = null;
+  const urls: string[] = [];
+  const stop = () => {
+    stopped = true; ctrl.abort(); audio.pause(); wake?.();
+    urls.forEach((u) => URL.revokeObjectURL(u));
+    if (playing?.id === id) { playing = null; tell(null); }
+  };
+  playing = { id, stop };
+  tell(id);
+  const take = (clean: string, all: boolean) => {
+    const rest = clean.slice(offset);
+    let end = all ? rest.length : 0;
+    if (!all) {
+      const re = /[.!?…]+["'”’)]*\s+/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(rest))) end = m.index + m[0].length;
+      if (end < 30) return;  // wait for a bit more: very short pieces sound choppy
+    }
+    if (!end) return;
+    const piece = rest.slice(0, end);
+    offset += end;
+    for (const c of chunks(piece)) queue.push(c);
+    wake?.();
+  };
+  (async () => {
+    let next: Promise<string> | null = null;
+    while (!stopped) {
+      if (!next && queue.length) { next = fetchAudio(queue.shift()!, characterId, voice, ctrl.signal); next.catch(() => {}); }
+      if (!next) {
+        if (ended) break;
+        await new Promise<void>((res) => { wake = res; });
+        wake = null;
+        continue;
+      }
+      let url: string;
+      try { url = await next; } catch (e) {
+        if (!stopped) { const m = (e as Error).message; noteError(m, "read aloud"); playing = null; tell(null, m); }
+        return;
+      }
+      urls.push(url);
+      next = queue.length ? fetchAudio(queue.shift()!, characterId, voice, ctrl.signal) : null;
+      next?.catch(() => {});
+      audio.src = url;
+      try {
+        await audio.play();
+        await new Promise<void>((res) => { audio.onended = () => res(); audio.onpause = () => res(); });
+      } catch {
+        if (!stopped) { playing = null; tell(null, "Your browser blocked the sound. Click the speaker button again."); }
+        return;
+      }
+    }
+    if (!stopped && playing?.id === id) { playing = null; tell(null); }
+    urls.forEach((u) => URL.revokeObjectURL(u));
+  })();
+  return {
+    push: (soFar: string) => { if (!stopped) take(settledText(soFar), false); },
+    end: (whole: string) => { if (stopped) return; take(cleanForReading(whole), true); ended = true; wake?.(); },
+    stop,
+    retarget: (newId: string) => { id = newId; if (playing) playing.id = newId; tell(newId); },
+  };
 }
