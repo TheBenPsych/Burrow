@@ -59,6 +59,7 @@ docs/DECISIONS.md). Built in this order:
 | Claude style: panels and files | picture viewer, drag pictures out, files in this chat, file cards, source previews, change a part, restore a version, report as a document, ideas gallery | Done (v0.76.0) |
 | Claude style: settings and projects | Claude-style Settings, memory page, usage page, Customize, welcome, thumbs down teaches, project touches, done sound | Done (v0.77.0) |
 | Claude style: every tool page | every tool page uses the same Claude layout | Done (v0.78.0) |
+| Updates over the same copy | the installer updates the Burrow you have instead of adding a second copy | Done (v0.78.1) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

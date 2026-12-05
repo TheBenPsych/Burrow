@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.78.1] – 2026-12-05 · Updates go over the Burrow you have
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **Updating no longer installs a second Burrow.** Since v0.54.1 the installer asked "for all users" or "for me only"
+  every time, and its default could put a new copy in a different folder next to the old one, so people had to delete
+  Burrow before each update. Now Burrow-Setup.exe updates the copy you already have without asking. It asks only on a
+  first install (or if two copies are already there).
+- If Burrow is installed for everyone and an update is started "for me only", it updates the shared copy instead
+  (Windows asks to allow changes) rather than adding a second one. The Update button does the same.
+- A stray copy never opens an older shared copy instead of itself any more. Extra "for me only" copies are still
+  removed by themselves the next time the shared Burrow opens. Chats, characters, settings and models are never touched.
+
 ## [0.78.0] – 2026-12-05 · Claude style, part 5: every tool page
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

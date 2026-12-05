@@ -91,8 +91,9 @@ def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None, 
     def say(text: str) -> str:
         return f"Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' ' + {q(text)}); " if log else ""
 
-    if everyone is None:
-        everyone = host.shared_home() is not None
+    if everyone is None:  # v0.78.1: also when this is a stray "for me only" copy next to the one for everyone
+        from . import sharing
+        everyone = host.shared_home() is not None or sharing.shared_install() is not None
     flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS"
     flags += " /ALLUSERS" if everyone else " /CURRENTUSER"
     if log:
@@ -142,7 +143,8 @@ async def apply() -> dict[str, Any]:
     except Exception as e:
         job.update(state="error", error=str(e))
         raise RuntimeError(f"Couldn't download the new version: {e}") from e
-    shared = host.shared_home() is not None
+    from . import sharing
+    shared = host.shared_home() is not None or sharing.shared_install() is not None
     job.update(state="installing", step=("Windows asks to allow changes: click Yes. " if shared else "")
                + "Burrow closes, installs the new version and opens again by itself.")
     run_installer(setup)

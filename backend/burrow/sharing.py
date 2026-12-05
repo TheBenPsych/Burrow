@@ -237,6 +237,13 @@ def shared_copy_elsewhere() -> Path | None:
     exe = shared_install()
     if exe is None or _same(exe.parent, host.install_dir()):
         return None
+    # v0.78.1: never hand over to an OLDER shared copy: an update installed "for me only" next to it kept opening
+    # the old version, so updating seemed to do nothing until Burrow was deleted
+    from . import config, updater
+    theirs = _read_key("HKEY_LOCAL_MACHINE", "DisplayVersion")
+    if theirs and updater.parse_version(theirs) < updater.parse_version(config.VERSION):
+        log(f"the copy for everyone in {exe.parent} is older ({theirs}) than this one ({config.VERSION}): staying here")
+        return None
     return exe
 
 
