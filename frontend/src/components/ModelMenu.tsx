@@ -7,6 +7,12 @@ import { IconBox, IconCheck, IconChevronDown, IconPower } from "./icons";
 const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536, 131072];
 
 /** A plain description of what a model is good at, from its name and size (like Claude's model menu). */
+/** v0.58.0 real speed, timed on this PC as the model is used. */
+function speedNote(r?: { words_s?: number; load_s?: number }, tested?: number): string {
+  const words = r?.words_s ?? (tested ? Math.round(tested * 0.75) : 0);
+  return (words ? ` · ${words} words/s` : "") + (r?.load_s ? ` · loads in ${r.load_s} s` : "");
+}
+
 export function describe(m: InstalledModel): string {
   const n = `${m.name} ${m.repo}`.toLowerCase();
   const b = Number((n.match(/(\d+(?:\.\d+)?)\s*b\b/) || [])[1] || 0);
@@ -31,7 +37,9 @@ export function ModelMenu({ sys, refresh, onGoModels }: { sys: SystemInfo | null
   const [problem, setProblem] = useState<{ id: string; msg: string; plan?: LoadPlan } | null>(null);
   const llm = sys?.llm;
   const [roles, setRoles] = useState<Record<string, string>>({});
+  const [real, setReal] = useState<Record<string, { words_s?: number; load_s?: number }>>({});
   const reload = () => {
+    req<Record<string, { words_s?: number; load_s?: number }>>("GET", "/api/speed/real").then(setReal).catch(() => {});
     api.models().then((m) => setModels(sortModels(m))).catch(() => setModels([]));
     req<{ roles: Record<string, string> }>("GET", "/api/team").then((t) => setRoles(t.roles)).catch(() => {});
   };
@@ -78,7 +86,7 @@ export function ModelMenu({ sys, refresh, onGoModels }: { sys: SystemInfo | null
               <button key={m.id} className={"mi model-item" + (on ? " picked" : "")} disabled={loading}
                 onClick={() => { if (!on) { load(m.id); } close(); }}>
                 <span className="mi-txt"><span className="mm-name">{m.meta?.favorite ? "★ " : ""}{short(m.name)}</span>
-                  <small>{describe(m)}{m.meta?.speed ? ` · ${m.meta.speed.tok_s} words/s` : ""} · {fmtGB(m.need_mb)}</small></span>
+                  <small>{describe(m)}{speedNote(real[m.id], m.meta?.speed?.tok_s)} · {fmtGB(m.need_mb)}</small></span>
                 {on ? <IconCheck className="ico mm-check" /> : busy === m.id ? <span className="spinner" /> : null}
               </button>
             );

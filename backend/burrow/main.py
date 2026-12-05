@@ -30,7 +30,7 @@ from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
-from . import ahead, faster, feel, notify, speedup
+from . import ahead, faster, feel, flows, notify, speedup, speedwatch
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -109,6 +109,8 @@ app.include_router(connectors.router)
 app.include_router(meaning.router)
 app.include_router(speedup.router)
 app.include_router(faster.router)
+app.include_router(speedwatch.router)
+app.include_router(flows.router)
 app.include_router(docmake.router)
 app.include_router(miniapp.router)
 app.include_router(importer.router)
@@ -802,6 +804,28 @@ def branch_from(cid: str, mid: str) -> dict[str, Any]:
     pictures.tidy(cid)
     _check_summary(cid)
     return {"messages": db.list_messages(cid), "versions": db.list_versions(cid)}
+
+
+@app.post("/api/conversations/{cid}/messages/{mid}/rewind")
+def rewind_to(cid: str, mid: str) -> dict[str, Any]:
+    """v0.59.0 rewind to here: everything after this message is put aside (kept as another version, so Undo brings it
+    back), and the chat carries on from here as if the rest never happened."""
+    msgs = db.list_messages(cid)
+    idx = next((i for i, m in enumerate(msgs) if m["id"] == mid), None)
+    if idx is None:
+        raise _404("Message not found")
+    if idx == len(msgs) - 1:
+        return {"messages": msgs, "versions": db.list_versions(cid), "undo": ""}
+    anchor = db.archive_tail(cid, msgs[idx + 1]["id"])
+    pictures.tidy(cid)
+    _check_summary(cid)
+    conv = db.get_conversation(cid) or {}
+    st = dict(conv.get("settings") or {})
+    if (st.get("keeper") or {}).get("upto") and st["keeper"]["upto"] not in {m["id"] for m in msgs[: idx + 1]}:
+        st["keeper"] = {**st["keeper"], "upto": ""}  # the story keeper reads the story again from what's left
+        db.update_conversation(cid, {"settings": st})
+    vers = db.list_versions(cid).get(anchor or "", []) if anchor is not None else []
+    return {"messages": db.list_messages(cid), "versions": db.list_versions(cid), "undo": vers[-1]["id"] if vers else ""}
 
 
 @app.post("/api/conversations/{cid}/versions/{vid}")
@@ -1656,7 +1680,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         finish = {"reason": ""}
         saved = False
         t0 = time.time()
-        speed = {"n": 0, "ms": 0.0}  # v0.52.0: tokens written and time spent writing them (from the engine)
+        speed = {"n": 0, "ms": 0.0, "read_ms": 0.0, "read_n": 0}  # v0.52.0: tokens written and time spent (engine)
 
         def stamp(m: dict[str, Any] | None) -> dict[str, Any] | None:
             """v0.52.0: remember how long the reply took and how fast it was written."""
@@ -1670,13 +1694,28 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             secs = round(time.time() - t0 + (old.get("secs") or 0), 1)
             tps = round(speed["n"] / (speed["ms"] / 1000), 1) if speed["n"] and speed["ms"] > 0 else 0
             # the steps Burrow took for this reply (searches, starter, self-check…), kept so they can be read later
-            done_steps = [{"text": v["text"], "state": v["state"]} for v in steps_log.values()
-                          if v.get("text") and v["state"] in ("done", "error")]
-            return db.set_stats(m["id"], {"secs": secs, "tokens": n + (old.get("tokens") or 0), "tps": tps,
-                                          "steps": (old.get("steps") or []) + done_steps}) or m
+            done_steps = [{"text": v["text"], "state": v["state"], **({"secs": v["secs"]} if v.get("secs") else {})}
+                          for v in steps_log.values() if v.get("text") and v["state"] in ("done", "error")]
+            st = {"secs": secs, "tokens": n + (old.get("tokens") or 0), "tps": tps,
+                  "steps": (old.get("steps") or []) + done_steps}
+            if speed["read_ms"] or speed["ms"]:  # v0.58.0: "why was that slow?"
+                st.update(read_s=round(speed["read_ms"] / 1000, 1), read_n=speed["read_n"],
+                          write_s=round(speed["ms"] / 1000, 1))
+            try:
+                why = speedwatch.reply_explain(st)
+                if why.get("why"):
+                    st["why"] = why
+            except Exception:  # noqa: BLE001
+                pass
+            return db.set_stats(m["id"], st) or m
 
         def save() -> dict[str, Any] | None:
             m = _save()
+            if m and m.get("role") == "assistant":
+                try:
+                    flows.attach_to_reply(cid, m["id"])  # v0.59.0: step cards started for this reply sit under it
+                except Exception:  # noqa: BLE001
+                    pass
             return stamp(m) if m and m.get("role") == "assistant" else m
 
         def _save() -> dict[str, Any] | None:
@@ -2018,6 +2057,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                                 config.background(_fresh_later())
                             speed["n"] += int(ev["timings"].get("predicted_n") or 0)
                             speed["ms"] += float(ev["timings"].get("predicted_ms") or 0)
+                            speed["read_ms"] += float(ev["timings"].get("prompt_ms") or 0)
+                            speed["read_n"] += int(ev["timings"].get("prompt_n") or 0)
+                            speedwatch.note_chat(status.get("model_id"), ev["timings"])  # v0.58.0: real speed
                         yield _sse(ev)
                 except llm.LoadError as e:
                     if e.code != "engine_crashed" or healed or not heal or not status.get("model_id"):
@@ -2195,7 +2237,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 if chunk.startswith('data: {"type": "step"'):  # v0.52.0: remember each step's last word
                     try:
                         ev = json.loads(chunk[6:])
-                        steps_log[ev.get("id") or ev.get("text", "")] = ev
+                        key = ev.get("id") or ev.get("text", "")
+                        began = (steps_log.get(key) or {}).get("_t0") or time.time()  # v0.58.0: how long it took
+                        ev["_t0"] = began
+                        if ev.get("state") in ("done", "error"):
+                            ev["secs"] = round(time.time() - began, 1)
+                        steps_log[key] = ev
                     except ValueError:
                         pass
                 q.put_nowait(chunk)

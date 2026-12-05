@@ -454,6 +454,8 @@ class LlamaManager:
         from . import faster
         faster.loaded()  # v0.57.0: the first reply may pick up a saved long chat
         self.load_seconds = round(time.time() - t0, 1)  # includes closing the old model
+        from . import speedwatch
+        speedwatch.note_load(model_id, self.load_seconds)  # v0.58.0: real load time on this PC
         # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
         db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
         if used_before >= 0 and gpu_layers is None and not cpu_moe:

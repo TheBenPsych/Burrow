@@ -416,6 +416,13 @@ class ImageJobs:
             finally:
                 swapper.done()
                 self._cancel.discard(jid)
+                try:  # v0.58.0: each step's time, the slowest marked, and what would help
+                    from . import speedwatch
+                    job["timeline"] = speedwatch.picture_timeline(job)
+                    if job["state"] == "done" and not job["params"].get("scratch"):
+                        speedwatch.note_picture(job)
+                except Exception:  # noqa: BLE001
+                    pass
                 for fn in self.listeners:
                     try:
                         fn(job)
@@ -427,6 +434,7 @@ class ImageJobs:
         p = job["params"]
         if hold.busy():  # a character's look is training: it has the whole graphics card
             raise ImageError(hold.message("pictures"), "training")
+        job.setdefault("marks", {})["picked"] = time.time()  # v0.58.0: "why was that slow?"
         from . import editor, engine_jobs  # late import: editor imports this module
         waited = 0.0
         while (editor.manager.in_engine() or engine_jobs.manager.in_engine()) and waited < 900 \
@@ -450,7 +458,9 @@ class ImageJobs:
         from_ram = comfy.manager.parked and not comfy.manager.emptied
         if from_ram:
             swapper.mark_warm()
+        job["marks"]["ready_to_room"] = time.time()
         room = await swapper.make_room_for_image(plan["need_mb"], plan["min_mb"], label)
+        job["marks"]["room"] = time.time()
         job["vram_level"] = room["level"]
         if self._cancelled(job):
             return
@@ -459,6 +469,7 @@ class ImageJobs:
             job["status"] = msg
             swapper.say(msg, "image")
             await comfy.manager.ensure_started()
+        job["marks"]["engine"] = time.time()
         if self._cancelled(job):
             return
         msg = f"Loading image model {label}{' from RAM' if from_ram else ''}…"
@@ -569,6 +580,7 @@ class ImageJobs:
             return
         if job.get("first_step_at"):
             job["drew_seconds"] = round(time.time() - job["first_step_at"], 2)
+        job.setdefault("marks", {})["drawn"] = time.time()
         if p.get("scratch"):  # v0.56.0: a speed test picture: not kept, not checked, just handed back
             job.update(state="done", status="Done", images=[], seed=seed,
                        scratch=[str(config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"])

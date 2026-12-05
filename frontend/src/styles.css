@@ -998,3 +998,23 @@ table.plain code { word-break: break-all; font-size: 12px; }
 
 /* v0.57.0 snappy pages: very long chats only draw the messages on screen */
 .msg:not(.last) { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+
+/* v0.59.0 step cards */
+.flow-card .flow-body { margin-top: 8px; }
+.flow-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin: 6px 0; }
+.flow-pic { position: relative; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: var(--panel-2); cursor: pointer; }
+.flow-pic img, img.flow-pic { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; border-radius: 6px; }
+button.flow-pic:hover { border-color: var(--accent); }
+.flow-pic.off img { opacity: .35; }
+.flow-tick { position: absolute; top: 4px; right: 4px; background: var(--accent); color: #fff; border-radius: 50%; width: 20px; height: 20px; display: grid; place-items: center; font-size: 12px; }
+.flow-plan { margin: 6px 0 8px 18px; padding: 0; }
+.flow-plan li { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.flow-plan input { flex: 1; min-width: 0; }
+.build-steps li.doing .tick { color: var(--accent); }
+.build-steps li.todo { opacity: .6; }
+.job-window { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(320px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.25); font-size: 13px; }
+.job-window .jw-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; }
+.job-window .jw-row { padding: 6px 10px; border-top: 1px solid var(--line); display: grid; gap: 3px; }
+.job-window .jw-bar { height: 4px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
+.job-window .jw-bar > div { height: 100%; background: var(--accent); }
+.flip-x { transform: scaleX(-1); }

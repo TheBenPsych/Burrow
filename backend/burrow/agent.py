@@ -36,7 +36,7 @@ WANTS = re.compile(
     r"\b(make|create|add|set ?up|start|save|remember|write|put|build|generate|compose|search|look up|find|roll|"
     r"run|use|plan|turn|new)\b.{0,60}\b(character|persona|project|draft|document|manuscript|song|music|track|tune|"
     r"tool|dice|calculator|converter|generator|memory|remember|goal|plan|web|online|past chats?|earlier chats?|"
-    r"that|this|it)\b|\bremember (that|this|me|my)\b|\b(my|a) (tools?)\b", re.I)
+    r"that|this|it|look|lora)\b|\bremember (that|this|me|my)\b|\b(my|a) (tools?)\b|\btrain\b", re.I)
 
 
 def ask_level() -> str:
@@ -145,9 +145,39 @@ async def _search_chats(args: dict[str, Any], ctx: dict[str, Any]) -> str:
 
 
 async def _start_goal(args: dict[str, Any], ctx: dict[str, Any]) -> str:
-    from . import goals  # late import
+    from . import flows, goals  # late import
+    if ctx.get("cid") and not ctx.get("goal") and db.get_setting("plan_first", True):
+        # v0.59.0 edit the plan before it starts: the plan shows as a card under the reply; it runs after Start
+        await flows.start_goal_draft(ctx["cid"], _s(args, "goal", 1500), bool(args.get("when_away")))
+        return ("Wrote a plan for the goal. It shows as a card under this reply: the user can change, add or remove "
+                "steps, then press Start. Nothing runs before that.")
     g = goals.create(_s(args, "goal", 1500), ctx.get("cid", ""), when_away=bool(args.get("when_away")))
     return f"Started a big goal: {g['goal'][:120]}. It runs on its own; follow it under Goals."
+
+
+async def _train_look(args: dict[str, Any], ctx: dict[str, Any]) -> str:
+    """v0.59.0 make and train a look from one chat: a card under the reply takes it stage by stage."""
+    from . import flows  # late import
+    name = _s(args, "name", 60)
+    c = next((x for x in db.list_characters() if x["name"].strip().lower() == name.lower()), None) if name else None
+    if not c:
+        if not name:
+            return "Say whose look to train (a character's name)."
+        c = db.create_character({"name": name, "avatar": "🙂", "description": _s(args, "description", 1500),
+                                 "system_prompt": f"You are {name}. {_s(args, 'description', 800)}", "greeting": ""})
+        autolog.record("agent", f"The AI made a new character: {name}.", {"kind": "agent_character", "id": c["id"]})
+    if _s(args, "look", 600) and not (c.get("look") or "").strip():
+        c = db.update_character(c["id"], {"look": _s(args, "look", 600)}) or c
+    if not (c.get("look") or "").strip():
+        return f"{c['name']} needs appearance tags first (hair, eyes, clothes). Ask the user how they look."
+    if not ctx.get("cid"):
+        return "Training a look from here needs a chat."
+    try:
+        await flows.start_train_look(ctx["cid"], c["id"])
+    except Exception as e:  # noqa: BLE001
+        return f"Couldn't start: {str(e)[:200]}"
+    return (f"Started making and training {c['name']}'s look. A card under this reply takes the user through it: pick "
+            "a portrait, untick bad practice pictures, choose how long to train, then check a test picture.")
 
 
 # --- own tools ---
@@ -216,6 +246,11 @@ ACTIONS: dict[str, dict[str, Any]] = {
                    "desc": "Start a big multi-step goal that runs on its own (a whole story with pictures, a set of "
                            "characters, a long document). Use for work that takes many steps.",
                    "params": {"goal": "string", "when_away": "boolean (only while the user is away)"}, "required": ["goal"]},
+    "train_look": {"fn": _train_look, "changes": True, "say": "Making and training a look",
+                   "desc": "Make a character's look and train it (a LoRA) so every picture of them looks the same, step "
+                           "by step in this chat. Use when the user asks to train, teach or lock in how someone looks.",
+                   "params": {"name": "string (the character's name)", "look": "string (picture tags for how they look, "
+                              "if new)", "description": "string"}, "required": ["name"]},
     "make_tool": {"fn": _make_tool, "changes": True, "big": True, "say": "Making a new tool",
                   "desc": "Write a small Python tool the user can reuse (a dice roller, a name generator, a unit "
                           "converter). The code reads the text input from INPUT and prints its answer. No internet.",

@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useState } from "react";
+import { req, thumbUrl } from "../api";
+import { IconCheck } from "./icons";
+
+type Pics = { images: { id: string }[]; busy: boolean; status: string; error: string };
+type Flow = {
+  id: string; kind: "train_look" | "goal" | "clip"; state: string; stage: string; error: string;
+  stages: { key: string; label: string }[];
+  character?: { id: string; name: string; locked: boolean; trained: boolean };
+  presets?: Record<string, { label: string; hint: string }>; best?: [number, number];
+  portraits?: Pics; test?: Pics;
+  session?: { state: string; image_ids?: string[]; picked?: string[]; pictures_left?: number; picture_status?: string;
+    error?: string; progress?: { phase?: string; step?: number; steps?: number; eta_s?: number }; elapsed_s?: number };
+  goal?: { id: string; goal: string; plan: { text: string; done: boolean }[]; state: string; summary: string; error: string } | null;
+};
+
+const minutes = (s?: number) => s == null ? "" : s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
+
+/** v0.59.0 step cards: a tool that takes several stages, right in the chat, asking where a choice is needed. */
+export function FlowCard({ fid, onOpen }: { fid: string; onOpen: (page: string, id?: string) => void }) {
+  const [f, setF] = useState<Flow | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => req<Flow>("GET", `/api/flows/${fid}`).then(setF).catch((e) => setErr(e.message)), [fid]);
+  useEffect(() => { load(); }, [load]);
+  const live = !!f && f.state === "working";
+  useEffect(() => {
+    if (!live) return;
+    const t = window.setInterval(load, 2000);
+    return () => window.clearInterval(t);
+  }, [live, load]);
+  const act = async (action: string, extra: Record<string, unknown> = {}) => {
+    setBusy(true); setErr("");
+    try { setF(await req<Flow>("POST", `/api/flows/${fid}/act`, { action, ...extra })); }
+    catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  };
+  if (!f) return err ? <div className="build-card"><span className="warn-text">{err}</span></div> : null;
+  if (f.kind === "goal") return <GoalCard f={f} act={act} busy={busy} err={err} />;
+  if (f.kind !== "train_look" || !f.character) return null;
+  const name = f.character.name;
+  const order = f.stages.map((s) => s.key);
+  const at = f.stage === "practice_ask" ? 0 : Math.max(0, order.indexOf(f.stage));
+  return (
+    <div className={"build-card flow-card" + (f.state === "done" ? " ok" : "")} role="group" aria-label={`Train ${name}'s look`}>
+      <div className="build-head"><b className="grow">Make and train {name}'s look</b>
+        {f.state === "working" && <button className="btn small ghost" onClick={() => act("cancel")}>Stop</button>}</div>
+      <ul className="build-steps">{f.stages.map((s, i) => (
+        <li key={s.key} className={f.state === "done" || i < at ? "done" : i === at ? "doing" : "todo"}>
+          <span className="tick">{f.state === "done" || i < at ? "✓" : i === at ? "•" : ""}</span>{s.label}</li>))}</ul>
+      {f.state === "cancelled" && <p className="hint">Stopped. Everything made so far is kept on the Training page.</p>}
+      {f.state === "working" && <div className="flow-body">
+        {f.stage === "practice_ask" && <>
+          <p>{name} already has a locked look. Train that one, or draw new portraits first?</p>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn small primary" disabled={busy} onClick={() => act("keep_look")}>Use the locked look</button>
+            <button className="btn small" disabled={busy} onClick={() => act("draw_again")}>Draw new portraits</button></div></>}
+        {f.stage === "look" && f.portraits && <>
+          <p>{f.portraits.busy ? `Drawing 4 portraits of ${name}… ${f.portraits.status}` : `Pick the one that looks most like ${name}. It becomes their locked look.`}</p>
+          <PicGrid ids={f.portraits.images.map((x) => x.id)} onPick={(id) => act("pick_portrait", { image_id: id })} disabled={busy} />
+          {!f.portraits.busy && <button className="btn small" disabled={busy} onClick={() => act("draw_again")}>None of these: draw 4 more</button>}
+          {f.portraits.error && <p className="warn-text">{f.portraits.error}</p>}</>}
+        {f.stage === "practice" && <p><span className="spinner" /> Drawing practice pictures… {f.session?.pictures_left ? `${f.session.pictures_left} to go. ` : ""}{f.session?.picture_status}</p>}
+        {f.stage === "pick" && f.session && <PickPractice s={f.session} best={f.best} busy={busy}
+          onDone={(ids) => act("picked", { image_ids: ids })} onMore={() => act("more_practice")} />}
+        {f.stage === "length" && f.presets && <>
+          <p>How long should Burrow train? Training uses the whole graphics card; chat and pictures wait until it's done.</p>
+          <div className="action-cards">{Object.entries(f.presets).map(([k, p], i) => (
+            <button key={k} className="action-card" disabled={busy} onClick={() => act("train", { preset: k })}>
+              <span className="action-letter">{String.fromCharCode(65 + i)}</span>
+              <span className="action-body"><b>{p.label}{k === "normal" ? " (recommended)" : ""}</b><span>{p.hint}</span></span></button>))}</div></>}
+        {f.stage === "train" && <p><span className="spinner" /> {f.session?.progress?.phase || "Getting ready…"}
+          {f.session?.progress?.steps ? ` Step ${f.session.progress.step || 0} of ${f.session.progress.steps}.` : ""}
+          {f.session?.progress?.eta_s ? ` About ${minutes(f.session.progress.eta_s)} left.` : ""}</p>}
+        {f.stage === "test" && f.test && <>
+          <p>{f.test.busy || !f.test.images.length ? `Drawing a test picture with ${name}'s trained look…` : "Does this look right?"}</p>
+          <PicGrid ids={f.test.images.map((x) => x.id)} />
+          {!f.test.busy && f.test.images.length > 0 && <div className="row" style={{ gap: 8 }}>
+            <button className="btn small primary" onClick={() => act("keep")}><IconCheck className="ico" /> Looks right, keep it</button>
+            <button className="btn small" onClick={() => act("test_again")}>Draw another test</button>
+            <button className="btn small ghost" onClick={() => onOpen("training", f.character!.id)}>Compare saves on the Training page</button></div>}</>}
+      </div>}
+      {f.state === "done" && <p className="hint">{name}'s look is trained. Every picture of {name} now uses it.</p>}
+      {(err || f.error) && <p className="warn-text">{err || f.error}</p>}
+    </div>
+  );
+}
+
+function PicGrid({ ids, onPick, disabled }: { ids: string[]; onPick?: (id: string) => void; disabled?: boolean }) {
+  if (!ids.length) return null;
+  return <div className="flow-pics">{ids.map((id) => onPick
+    ? <button key={id} className="flow-pic" disabled={disabled} onClick={() => onPick(id)} title="Pick this one"><img src={thumbUrl(id)} alt="" /></button>
+    : <img key={id} className="flow-pic" src={thumbUrl(id)} alt="" />)}</div>;
+}
+
+function PickPractice({ s, best, busy, onDone, onMore }: { s: NonNullable<Flow["session"]>; best?: [number, number]; busy: boolean;
+  onDone: (ids: string[]) => void; onMore: () => void }) {
+  const all = s.image_ids || [];
+  const [kept, setKept] = useState<Set<string>>(() => new Set(s.picked || all));
+  const flip = (id: string) => setKept((k) => { const n = new Set(k); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  return <>
+    <p>Untick any that don't look like them (wrong face, hair or extra fingers). {best ? `${best[0]} to ${best[1]} good ones is best.` : ""}</p>
+    <div className="flow-pics">{all.map((id) => (
+      <button key={id} className={"flow-pic" + (kept.has(id) ? " on" : " off")} onClick={() => flip(id)} aria-pressed={kept.has(id)}>
+        <img src={thumbUrl(id)} alt="" />{kept.has(id) && <span className="flow-tick">✓</span>}</button>))}</div>
+    <div className="row" style={{ gap: 8, marginTop: 8 }}>
+      <button className="btn small primary" disabled={busy} onClick={() => onDone(all.filter((i) => kept.has(i)))}>Use these {all.filter((i) => kept.has(i)).length}</button>
+      <button className="btn small" disabled={busy} onClick={onMore}>Make 8 more</button></div>
+  </>;
+}
+
+function GoalCard({ f, act, busy, err }: { f: Flow; act: (a: string, x?: Record<string, unknown>) => void; busy: boolean; err: string }) {
+  const g = f.goal;
+  const [steps, setSteps] = useState<string[] | null>(null);
+  useEffect(() => { if (g && steps === null && g.state === "draft") setSteps(g.plan.map((s) => s.text)); }, [g, steps]);
+  if (!g) return null;
+  const draft = g.state === "draft" || g.state === "planning";
+  return (
+    <div className={"build-card flow-card" + (g.state === "done" ? " ok" : "")}>
+      <div className="build-head"><b className="grow">{draft ? "The plan (change it before it starts)" : "Big goal"}: {g.goal.slice(0, 80)}</b></div>
+      {g.state === "planning" && <p><span className="spinner" /> Writing the plan…</p>}
+      {g.state === "draft" && steps && <>
+        <ol className="flow-plan">{steps.map((t, i) => <li key={i}>
+          <input value={t} aria-label={`Step ${i + 1}`} onChange={(e) => setSteps(steps.map((x, k) => k === i ? e.target.value : x))} />
+          <button className="icon-btn" title="Remove this step" onClick={() => setSteps(steps.filter((_, k) => k !== i))}>✕</button></li>)}</ol>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn small" onClick={() => setSteps([...steps, ""])}>Add a step</button>
+          <button className="btn small primary" disabled={busy || !steps.some((s) => s.trim())} onClick={() => act("start", { steps: steps.filter((s) => s.trim()) })}>Start</button></div>
+        <p className="hint">Nothing runs until you press Start. Each step costs a reply, so cutting steps you don't need saves time.</p></>}
+      {!draft && <ul className="build-steps">{g.plan.map((s, i) => <li key={i} className={s.done ? "done" : "todo"}>
+        <span className="tick">{s.done ? "✓" : ""}</span>{s.text}</li>)}</ul>}
+      {!draft && g.state === "running" && <button className="btn small ghost" onClick={() => act("stop")}>Stop</button>}
+      {g.summary && <p className="hint">{g.summary}</p>}
+      {(err || g.error) && <p className="warn-text">{err || g.error}</p>}
+    </div>
+  );
+}

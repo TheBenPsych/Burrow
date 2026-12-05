@@ -2,7 +2,7 @@ import { KnownNote, TagBox } from "../components/TagBox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError, Character, GalleryImage, ImageJob, ImageModel, ImageOptions, ImageParams, ImageStyle, LoraPick, SystemInfo, api, fmtGB, loraFit,
-  imageUrl, inputUrl, thumbUrl,
+  imageUrl, inputUrl, req, thumbUrl,
 } from "../api";
 import { IconCheck, IconDownload, IconImage, IconLock, IconPlus, IconRefresh, IconStar, IconStop, IconTrash, IconVideo, IconX } from "../components/icons";
 import { TalkDialog } from "../components/Talk";
@@ -33,6 +33,8 @@ const EMPTY: ImageParams = { model_id: "", prompt: "", negative: "", width: 1024
 export function ImagesPage({ sys, refreshSys, go }: {
   sys: SystemInfo | null; refreshSys: () => void; go: (page: string, id?: string) => void;
 }) {
+  const [realPic, setRealPic] = useState<Record<string, { pic_s?: number }>>({});
+  useEffect(() => { req<Record<string, { pic_s?: number }>>("GET", "/api/speed/real").then(setRealPic).catch(() => {}); }, []);
   const [models, setModels] = useState<ImageModel[] | null>(null);
   const [opts, setOpts] = useState<ImageOptions | null>(null);
   const [p, setP] = useState<ImageParams>(() => {
@@ -338,7 +340,7 @@ export function ImagesPage({ sys, refreshSys, go }: {
           <label className="field"><span>Image model</span>
             <div className="row">
               <select value={p.model_id} onChange={(e) => { const m = mains.find((x) => x.id === e.target.value); if (m) choose(m); }} style={{ width: "100%" }}>
-                {mains.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.family_label})</option>)}
+                {mains.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.family_label}){realPic[m.id]?.pic_s ? ` · about ${realPic[m.id].pic_s} s a picture` : ""}</option>)}
               </select>
               <button className="icon-btn" title="Get more models" onClick={() => go("models", "get-image")}><IconPlus /></button>
             </div>
@@ -818,6 +820,25 @@ function timeLeft(job: ImageJob): string {
   return "";
 }
 
+/** v0.58.0 "Why was that slow?": each step's time, the slowest marked, and a Fix it when something helps. */
+function WhySlow({ t }: { t: NonNullable<ImageJob["timeline"]> }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState("");
+  const fix = t.fix;
+  const doFix = async () => {
+    if (!fix) return;
+    if (fix.action === "open" && fix.to) { window.location.hash = `/${fix.to}`; return; }
+    try { if (fix.action === "setting" && fix.key) await req("PUT", "/api/settings", { [fix.key]: fix.value }); setDone("Done."); }
+    catch (e) { setDone((e as Error).message); }
+  };
+  return <div className="hint" style={{ marginTop: 4 }}>
+    <button className="linkish" onClick={() => setOpen((v) => !v)}>{open ? "Hide times" : `Took ${fmtSecs(t.total)}${t.why ? " · Why was that slow?" : " · See times"}`}</button>
+    {open && <ul className="build-steps">{t.parts.map((p) => <li key={p.what} className={p.slowest ? "error" : "done"}>
+      <span className="tick">{p.slowest ? "!" : "✓"}</span>{p.what} · {fmtSecs(p.seconds)}{p.slowest ? " (slowest)" : ""}</li>)}</ul>}
+    {open && t.why && <div>{t.why} {fix && !done && <button className="btn small" onClick={doFix}>{fix.label}</button>} {done}</div>}
+  </div>;
+}
+
 function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
   job: ImageJob; sys: SystemInfo | null; refreshSys: () => void; onRetry: () => void; onClear: () => void;
 }) {
@@ -833,6 +854,8 @@ function JobCard({ job, sys, refreshSys, onRetry, onClear }: {
           <div className="title" title={job.params.prompt}>{job.params.prompt.slice(0, 90)}{job.params.prompt.length > 90 ? "…" : ""}</div>
           <div className="sub">{job.model_name} · {job.batch > 1 ? `${job.batch} pictures · ` : ""}{job.status}{live && timeLeft(job)}</div>
           {(job.lora_notes || []).map((n) => <div key={n} className="hint" style={{ color: "var(--warn)" }}>{n}</div>)}
+          {job.state === "queued" && job.moved_up && <div className="hint">Moved up: it uses the picture model that's already loaded.</div>}
+          {job.state === "done" && job.timeline && job.timeline.parts.length > 1 && <WhySlow t={job.timeline} />}
           {live && <div className="progress" style={{ marginTop: 8 }}><div style={{ width: `${job.state === "running" ? pct : 3}%` }} /></div>}
         </div>
         {live ? <button className="btn small" onClick={() => api.cancelImage(job.id)}><IconStop /> Cancel</button>
