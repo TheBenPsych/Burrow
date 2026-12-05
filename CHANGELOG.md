@@ -30,7 +30,7 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - Nothing changes on PCs with an NVIDIA card apart from the helper: the new paths are only taken when the NVIDIA
   tools aren't there.
 
-## [0.74.4] – 2026-12-05 · Faster pictures and clips
+## [0.74.4] – 2026-12-05 · Faster pictures and clips, round 2
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
