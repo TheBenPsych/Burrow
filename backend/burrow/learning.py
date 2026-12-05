@@ -495,7 +495,7 @@ async def api_listen(request: Request, name: str = "recording") -> dict[str, Any
         raise HTTPException(400, "That file is empty.")
     _jobs[jid] = {"id": jid, "name": Path(name).name[:120], "state": "running", "status": "Starting…", "at": time.time(),
                   "summary": "", "transcript": ""}
-    asyncio.create_task(_listen(jid, path, name))
+    config.background(_listen(jid, path, name))
     return _jobs[jid]
 
 

@@ -99,8 +99,10 @@ def measured_offset_mb(model_id: str, vision: bool) -> int:
     if not rec:
         return 0
     off = int(rec.get("used_mb", 0)) - int(rec.get("est_mb", 0))
-    # Never trust a measurement to remove more than half of the estimate (a reading taken at a bad moment).
-    return max(off, -int(rec.get("est_mb", 0)) // 2)
+    # Never trust a measurement to remove more than a tenth of the estimate. A reading taken while something else let
+    # go of graphics card memory (another program closing, Burrow closing in another Windows account) looks far too
+    # small, and trusting half of it could fill the card on the next load and freeze the screens.
+    return max(off, -int(rec.get("est_mb", 0)) // 10)
 
 
 def remember_measured(model_id: str, vision: bool, ctx: int, kv_cache: str, est_mb: int, used_mb: int) -> None:

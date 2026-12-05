@@ -236,9 +236,17 @@ async def refresh_if_slow() -> bool:
     st = llm.manager.status()
     if st["state"] != "ready" or llm.manager.active or turns.waiting or busy.gpu_jobs():
         return False
+    from .vram import swapper
+    if swapper.activity:  # a swap to pictures is on its way: that restarts the engine anyway
+        return False
     speed.restart_due, speed.slow, speed.first = False, 0, []
+    # Load it the way it was asked for: the chat memory you picked (not the squeezed-in size, which load() would
+    # then remember as your choice) and with its picture reader if it had one.
+    last = db.get_setting("last_model", {}) or {}
+    ctx = int(last.get("ctx") or 0) if last.get("model_id") == st["model_id"] else 0
     try:
-        await llm.manager.load(st["model_id"], st["ctx"], None if st["gpu_layers"] == -1 else st["gpu_layers"])
+        await llm.manager.load(st["model_id"], max(ctx, int(st["ctx"] or 0)),
+                               None if st["gpu_layers"] == -1 else st["gpu_layers"], vision=bool(st.get("vision")))
     except llm.LoadError:
         return False
     autolog.record("heal", f"{st['model_name']} had slowed down after hours of use, so Burrow restarted it while "

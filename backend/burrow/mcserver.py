@@ -181,7 +181,7 @@ async def api_make(body: ServerIn) -> dict[str, Any]:
     if body.whitelist:
         (d / "burrow-whitelist.txt").write_text("\n".join(body.whitelist), "utf-8")
     MAKING[sid] = {"status": "Starting the download…"}
-    asyncio.create_task(_fetch(sid, body))
+    config.background(_fetch(sid, body))
     return m
 
 
@@ -293,7 +293,7 @@ async def api_start(sid: str) -> dict[str, Any]:
         str(java), f"-Xmx{ram}M", f"-Xms{min(ram, 1024)}M", "-jar", "server.jar", "nogui", cwd=str(_dir(sid)),
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         **host.spawn_kwargs())
-    asyncio.create_task(_reader(RUN.proc, sid))
+    config.background(_reader(RUN.proc, sid))
     return {"ok": True, "ram_mb": ram, "note": note, "address": (lan_address() if is_open(_dir(sid)) else "localhost") + (f":{port}" if port != 25565 else "")}
 
 
