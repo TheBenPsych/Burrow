@@ -30,7 +30,7 @@ from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
-from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, scanner, speedup, speedwatch, studio, threads, tidy
+from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -195,6 +195,7 @@ app.include_router(learn.router)
 app.include_router(storypilot.router)
 app.include_router(feel.router)
 app.include_router(notify.router)
+app.include_router(reuse.router)
 app.middleware("http")(autoupdate.middleware)  # notes when someone last used Burrow (night-time updates wait for quiet)
 app.middleware("http")(lock.middleware)
 app.middleware("http")(guard.middleware)  # added last = runs first: bad Host refused, safety headers on everything
@@ -906,10 +907,14 @@ RETRY_NOTES = {
 LATE_HEAD = "[Burrow's notes for this reply (the user doesn't see them; don't mention them)]"
 
 
+def late_block(notes: str) -> str:
+    return f"{LATE_HEAD}\n{notes}\n[End of notes]\n\n"
+
+
 def with_late_notes(messages: list[dict[str, Any]], notes: str) -> list[dict[str, Any]]:
     """Put the notes that change from message to message (see context.compose_system) in front of the newest user
     message. Only the copy sent to the engine changes; the saved chat stays as it is."""
-    block = f"{LATE_HEAD}\n{notes}\n[End of notes]\n\n"
+    block = late_block(notes)
     out = list(messages)
     for i in range(len(out) - 1, -1, -1):
         m = out[i]
@@ -2053,8 +2058,15 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             extra = system[fixed_len:].strip()
             system = system[:fixed_len]
             late_text = "\n\n".join([*late, extra] if extra else late).strip()
+            # v0.74.1: on models that can't reuse a chat once anything earlier in it changed, the notes sent with
+            # each earlier message stay with it (in the engine's copy only), so only the new words are read.
+            loaded_model = db.get_model(status.get("model_id") or "") if status.get("model_id") else None
+            sticky = reuse.sticky_on(bool(loaded_model and llm.model_info(loaded_model).get("hybrid")))
+            newest_user = next((m for m in reversed(recent) if m["role"] in ("user", "assistant")), None)
+            newest_id = newest_user["id"] if newest_user and newest_user["role"] == "user" else ""
             def make_messages(room: int) -> list[dict[str, Any]]:
-                msgs = build_prompt(conv, ctxm.label_turns(conv, recent), room,
+                seen = reuse.with_sent_notes(cid, recent, newest_id) if sticky else recent
+                msgs = build_prompt(conv, ctxm.label_turns(conv, seen), room,
                                     ctxm.reply_reserve(max_tokens, room) + _approx_tokens(late_text), system, see=see)
                 if cont_msg:  # v0.45.1: a cut-off page is carried on from its last characters, inside the same file
                     msgs.append({"role": "user", "content": coding.continue_prompt(cont_msg["content"], CONTINUE_PROMPT)})
@@ -2063,6 +2075,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 return with_late_notes(msgs, late_text) if late_text else msgs
 
             messages = make_messages(ctx)
+            if sticky and newest_id and not cont_msg and not (body.nudge and speaker):
+                reuse.remember_notes(cid, newest_id, late_block(late_text) if late_text else "")
             # "Think first" shares the reply length with the reply itself. A model that keeps planning could use all
             # of it and write nothing, so thinking gets a budget: past it, Burrow stops the planning and asks for the
             # reply itself, handing the notes so far back to the model.
@@ -2084,7 +2098,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 yield step("kv", "Picked up where this chat left off (no need to read it all again)", "done")
             while True:
                 cut: int | None = None
-                agen = ahead.replay(draft) if draft else llm.manager.chat_stream(stream_msgs, stream_gen)
+                agen = ahead.replay(draft) if draft else llm.manager.chat_stream(stream_msgs, {**stream_gen, "lane": "main"})
                 draft = None
                 try:
                     async for ev in agen:
@@ -2110,6 +2124,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         elif ev["type"] == "timings":  # v0.44.0: how fast this model really writes on this PC
                             autopilot.note_speed(status.get("model_id"), ev["timings"])
                             faster.note_reply(cid, ev["timings"])  # v0.57.0: which chat the engine holds now
+                            reuse.note_timings(cid, status.get("model_id"), ev["timings"])  # v0.74.1: was it reused?
+                            config.background(reuse.measure(  # v0.74.1: this model's real letters per token
+                                llm.manager.base_url, status.get("model_id"),
+                                "\n\n".join(str(m.get("content") or "") for m in recent[-40:])))
                             if faster.note_speed(status.get("model_id"), ev["timings"], llm.manager.started_at):
                                 config.background(_fresh_later())
                             speed["n"] += int(ev["timings"].get("predicted_n") or 0)
@@ -2164,7 +2182,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     again[-1]["content"] = str(again[-1]["content"]) + tail
                 else:
                     again.append({"role": "user", "content": tail.strip()})
-                agen = llm.manager.chat_stream(again, {**gen, "think": False})
+                agen = llm.manager.chat_stream(again, {**gen, "think": False, "lane": "main"})
                 try:
                     async for ev in agen:
                         if ev["type"] == "content":
@@ -2197,7 +2215,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 again = [*messages, {"role": "assistant", "content": so_far},
                          {"role": "user", "content": coding.continue_prompt(so_far, CONTINUE_PROMPT)}]
                 first_bit = not in_code
-                agen = llm.manager.chat_stream(again, {**gen, "think": False})
+                agen = llm.manager.chat_stream(again, {**gen, "think": False, "lane": "main"})
                 try:
                     async for ev in agen:
                         if ev["type"] == "content":

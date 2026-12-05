@@ -32,6 +32,34 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   "getting long" note).
 - **Link cards**: a link on its own line shows as a small card with the site's name and address.
 
+## [0.74.1] – 2026-12-05 · Chats that are not read twice
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Reuse meter**: after every reply, Burrow notes how much of the chat the chat engine had to read again and how
+  much it reused. The tally per model is at `http://localhost:7700/api/reuse`, so slow starts can be traced to
+  their cause.
+
+### Performance fixes
+- **Qwen4 and Qwen 3.5-type models no longer read the whole chat again because of Burrow's notes.** These models can
+  only reuse what they read if nothing earlier in the chat changed. Burrow's notes for a reply (memories, the story
+  keeper, short web results) now stay with the message they were sent with, in the engine's copy only. Your saved
+  chat looks the same. Very large notes (a whole file) are still sent once only.
+- **Side jobs have their own lane.** The tool pass and other quick checks used to push your chat out of the chat
+  engine, so it was read back in before the reply. With 16K of chat memory or more and room on the graphics card,
+  they now run in a small second lane.
+- **Long text is read in bigger bites** when the fit check shows room on the graphics card (about 0.8 GB), so pasted
+  chapters, files and long chats are read faster.
+- **Real token sizes.** Burrow guessed 3 letters per token; it now measures each chat model on your own chats. More
+  of a chat is kept word for word before anything is summarized, and the memory meter is closer to the truth.
+- **More chats kept warm, sized to your RAM.** The engine's memory of chats it read lately was a fixed 2 GB. It is
+  now 1 GB on 16 GB PCs, 4 GB on 32 GB and 8 GB on 64 GB, and smaller whenever RAM is nearly full.
+
+### Changes
+- If the chat engine does not start with the second lane or the bigger bites, Burrow loads the model the plain way
+  and does not try them again for that model.
+
 ## [0.74.0] – 2026-12-05 · Claude style, part 1: the look
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

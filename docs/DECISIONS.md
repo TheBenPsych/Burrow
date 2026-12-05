@@ -8,6 +8,30 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 15 (2026-12-05)
+
+Speed for any PC, and tricks from how Claude works. Ben asked for speed-ups that work on more graphics cards, CPUs and
+RAM sizes than his own, and for ideas taken from how Claude itself saves time and tokens.
+- **Yes:** 1 tune-up test for any PC, 2 AMD and Intel graphics cards, 3 runs without a graphics card, 4 sizes itself
+  to your RAM, 5 lighter picture files for smaller cards, 6 helper model on the card when there is room, 7 Quick draw
+  for anime models (a switch), 8 side jobs get their own lane, 9 digging in its own memory, 10 several steps at once
+- **No:** 11 short answers to short questions
+
+---
+
+## Idea batches, batch 14 (2026-12-05)
+
+Speed and token savings, round 2 (from a code audit). Picked on the Burrow idea picker cards.
+- **Yes:** 1 stop Qwen4-type models re-reading the whole chat, 2 read long text in bigger bites, 3 exact word
+  counting, 4 ready before you press Send, 5 thinking only as long as needed (automatic, not a per-thread level),
+  6 guess-ahead tuned per model, 7 more chats kept warm, 8 newer faster maths for pictures, 9 8-bit (INT8) files made
+  for the card, 10 quick finish for Fast clips, 11 half the frames, smoothly filled in
+- Claude's double-check after the picks: the gains on 2, 3, 6, 8, 9 and 10 were lowered on the cards. 11 does not
+  work as described (the clip model can't draw at half its frame rate, and Smoother and sharper already fills in
+  frames), so it is **not being built** unless Ben asks for it in another form.
+
+---
+
 ## Idea batches, batch 13 (2026-12-05)
 20 more everyday Claude touches, shown side by side with Claude.
 - **Yes (19):** Esc stops the reply, typing anywhere goes to the box, copy options, tables you can save as a

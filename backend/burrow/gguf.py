@@ -173,6 +173,9 @@ def summarize(meta: dict[str, Any]) -> dict[str, Any]:
         "context_length": int(_num(g("context_length")) or 0),
         "layers": int(layers),
         "kv_bytes_per_token": kv_bytes_per_token,
+        # v0.74.1: hybrid models (only some layers keep a growing memory) can't reuse half of what they read: any
+        # change earlier in the chat makes the engine read all of it again (see reuse.py).
+        "hybrid": bool(layers and n_kv and _attn_layer_heads(meta, arch, layers, n_kv) < layers * n_kv),
         "has_chat_template": "tokenizer.chat_template" in meta,
         "basename": meta.get("general.basename", "") or "",
         "finetune": meta.get("general.finetune", "") or "",
