@@ -16,6 +16,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 💬 **Chat** like Claude or ChatGPT (it opens on a blank chat, ready to type), with replies that stream in word by word, a Stop button, edit, retry and full history.
 - 🎚️ **Every model at its best**: each chat model gets the settings its makers recommend (read from the model file
   or Burrow's list), story chats gently avoid repeating phrases, and replies come faster by guessing a few words ahead.
+- ⏱️ **Tuned to your PC**: long chats are not read twice (Burrow keeps what the chat engine already read and reads
+  ahead while you type), side jobs get their own lane, and while you're away a tune-up measures which engine
+  settings are fastest for each chat model on your own hardware.
 - 📎 **Pictures and files in chat**: attach PDFs, Word files and text and ask about them, or show a picture to a
   model that can see. Long files are searched on your PC for the parts that match your question.
 - 🙋 **About you**: personas (who you are, or which character you play), memory across chats that you choose

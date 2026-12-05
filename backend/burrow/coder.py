@@ -410,13 +410,27 @@ TOOLS = [
         {"query": S}, ["query"]),
     _fn("read_page", "Read a web page as plain text (for docs, READMEs, example code). Ben may need to allow it.",
         {"url": S}, ["url"]),
+    _fn("look_into", "Hand a digging question about this project to a side worker (for example: where is X handled, "
+                     "how do these files fit together, which files mention Y). It reads the files itself and gives "
+                     "you back a short answer with file names and line numbers, so your own notes stay short. Use "
+                     "it when answering would mean reading several files.",
+        {"question": S}, ["question"]),
     _fn("ask", "Ask Ben a question and stop until he answers. For real choices or when you are stuck.",
         {"question": S}, ["question"]),
     _fn("finish", "The task is done (or can't be done). Tell Ben in 1-3 plain sentences what you did and how to try it.",
         {"summary": S}, ["summary"]),
 ]
 
-TALK_TOOLS = {"update_plan", "list_files", "read_file", "search", "web_search", "read_page"}
+TALK_TOOLS = {"update_plan", "list_files", "read_file", "search", "web_search", "read_page", "look_into"}
+# v0.74.2: look-ups that change nothing. Several of these asked for in one reply are all done in that one step.
+LOOK_TOOLS = {"list_files", "read_file", "search"}
+MANY_LOOKS = 4
+DIG_STEPS = 8
+DIG_ANSWER = 2400
+DIG = """You are a side worker for Burrow's coding helper. Answer ONE question about the project folder by looking at
+its files with list_files, read_file and search. You can't change anything. Look at what you need (ask for several
+look-ups at once when you can), then answer in at most 200 words: the answer first, then the file names and line
+numbers that matter. Say plainly if you could not find it."""
 
 TALK = """You are Burrow's coding helper, in TALK mode: Ben wants to talk the project through with you before you
 build anything. Ben is not a programmer: keep answers short, plain and friendly.
@@ -436,6 +450,8 @@ keep anything you say to him short and plain.
 How to work (small, checked steps):
 1. Call update_plan first with 2-8 short steps. Mark steps done as you go.
 2. Look before you change: list_files, read_file, search. Never guess what a file says.
+   For a question that needs several files read (where is X handled, how do these fit together), use look_into:
+   a side worker reads them and gives you the short answer.
 3. Change files with edit_file (small exact pieces) or write_file (new files). Ben sees and approves each change.
 4. After changes, check them: run the build or tests with run. If it fails, read the MAIN ERRORS list, fix the
    cause (one error at a time, top first), and run the build again. Repeat until it passes.
@@ -674,8 +690,52 @@ async def _wait_ok(t: dict[str, Any], e: dict[str, Any]) -> dict[str, Any]:
         t["state"] = "running"
 
 
+async def _look(t: dict[str, Any], root: Path, c: dict[str, Any]) -> str:
+    """One look-up (list_files / read_file / search) from a reply that asked for several. Never raises."""
+    args = _parse_args(c["arguments"])
+    if args is None:
+        return f"Error: the arguments for {c['name']} were not valid JSON. Send them again as a JSON object."
+    try:
+        return (await _tool(t, root, c["name"], args))[0]
+    except (PathError, OSError) as err:
+        return f"Error: {err}"
+
+
+async def _dig(t: dict[str, Any], root: Path, question: str) -> str:
+    """v0.74.2 side worker: answers a digging question in its own short chat with the model, so the file contents
+    it reads never fill up the main task's memory. Only its answer comes back."""
+    tools = [x for x in TOOLS if x["function"]["name"] in LOOK_TOOLS]
+    msgs: list[dict[str, Any]] = [{"role": "system", "content": DIG}, {"role": "user", "content": question[:2000]}]
+    event(t, "look", text=f"Side worker is looking into: {question[:120]}")
+    ctx = llm.manager.status().get("ctx") or 16384
+    for _ in range(DIG_STEPS):
+        reply = await llm.manager.complete_tools([msgs[0], *_trim(msgs[1:], ctx)], tools, {**gen_params(), "think": False,
+                                                                           "max_tokens": 1200, "many": True})
+        text = re.sub(r"<think>.*?</think>", "", reply["content"], flags=re.S).strip()
+        calls = [c for c in reply["tool_calls"] if c["name"] in LOOK_TOOLS][:MANY_LOOKS]
+        if not calls:
+            return text[:DIG_ANSWER] or "The side worker found nothing to say. Look yourself with read_file."
+        msgs.append({"role": "assistant", "content": text,
+                     "tool_calls": [{"id": c["id"], "type": "function",
+                                     "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
+                                    for c in calls]})
+        for c in calls:
+            msgs.append({"role": "tool", "tool_call_id": c["id"], "content": await _look(t, root, c)})
+    msgs.append({"role": "user", "content": "Stop looking now and give your answer from what you have read."})
+    reply = await llm.manager.complete_tools([msgs[0], *_trim(msgs[1:], ctx)], tools, {**gen_params(), "think": False,
+                                                                       "max_tokens": 1200})
+    text = re.sub(r"<think>.*?</think>", "", reply["content"], flags=re.S).strip()
+    return text[:DIG_ANSWER] or "The side worker ran out of steps. Look yourself with read_file."
+
+
 async def _tool(t: dict[str, Any], root: Path, name: str, args: dict[str, Any]) -> tuple[str, str]:
     """Do one tool call. Returns (result for the model, outcome: ok / fail / stop / end)."""
+    if name == "look_into":
+        question = str(args.get("question") or "").strip()
+        if not question:
+            return "Error: give the question to look into.", "fail"
+        return await _dig(t, root, question), "ok"
+
     if name == "update_plan":
         steps = [{"text": str(s.get("text", ""))[:200], "done": bool(s.get("done")),
                   "doing": bool(s.get("doing")) and not bool(s.get("done"))}
@@ -997,14 +1057,20 @@ async def work(t: dict[str, Any]) -> None:
             if llm.manager.status()["state"] != "ready":
                 await ensure_model(t)
             tools = [x for x in TOOLS if x["function"]["name"] in TALK_TOOLS] if t.get("mode") == "talk" else TOOLS
-            reply = await llm.manager.complete_tools(msgs, tools, gen_params(), on_text=on_text)
+            reply = await llm.manager.complete_tools(msgs, tools, {**gen_params(), "many": True}, on_text=on_text)
             t["events"].remove(thinking)
             for i, ev in enumerate(t["events"]):
                 ev["n"] = i
             if reply["reasoning"].strip():
                 event(t, "thought", text=reply["reasoning"].strip()[-6000:])
             text = re.sub(r"<think>.*?</think>", "", reply["content"], flags=re.S).strip()
-            calls = reply["tool_calls"][:1]  # one step at a time suits small models best
+            calls = reply["tool_calls"]
+            # One step at a time suits small models best. The exception (v0.74.2): several look-ups that change
+            # nothing, asked for together, are all done in this one step instead of one model turn each.
+            if len(calls) > 1 and all(c["name"] in LOOK_TOOLS for c in calls):
+                calls = calls[:MANY_LOOKS]
+            else:
+                calls = calls[:1]
             t["messages"].append({"role": "assistant", "content": text,
                                   **({"tool_calls": [{"id": c["id"], "type": "function",
                                                       "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
@@ -1040,6 +1106,8 @@ async def work(t: dict[str, Any]) -> None:
                     t["since_plan"] = 0
                     result += plan_nudge(t)
             t["messages"].append({"role": "tool", "tool_call_id": c["id"], "content": result})
+            for more in calls[1:]:
+                t["messages"].append({"role": "tool", "tool_call_id": more["id"], "content": await _look(t, root, more)})
             save_task(t)
             if outcome == "end":
                 t["state"] = "done"

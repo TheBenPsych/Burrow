@@ -368,7 +368,8 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
     done: list[str] = []
     for n in range(MAX_CALLS):
         try:
-            reply = await complete_tools(msgs, specs(coordinator=coord), {"think": False, "max_tokens": 900, "temperature": 0.2})
+            reply = await complete_tools(msgs, specs(coordinator=coord), {"think": False, "max_tokens": 900, "temperature": 0.2,
+                                                                         "many": True})
         except Exception as e:  # noqa: BLE001 - the chat reply still goes ahead
             if "tool" in str(e).lower():
                 yield ("step", "tools", "This chat model can't use Burrow's tools, so it answers without them.", "error")
