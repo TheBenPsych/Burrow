@@ -35,6 +35,8 @@ docs/DECISIONS.md). Built in this order:
 | Faster swaps, loading and app | instant return to long chats, swap while you type, you go first, job line that saves swaps, Windows speed check, fastest drive, fresh engines, snappy pages | Done (v0.57.0) |
 | See your speed | why was that slow with Fix it, real speed per model, slowdown alarm after updates, read aloud that starts at once, read aloud switch, Alt+R anywhere | Done (v0.58.0) |
 | The chat does everything | step cards, make and train a look from one chat, edit the plan before a goal starts, rewind to here, mini job window | Done (v0.59.0) |
+| Smarter message box | @ mentions, smart paste, highlight to act, chat outline, explain any setting, theme maker with contrast check, every picture checked against what you asked | Done (v0.60.0) |
+| Projects with a coordinator and threads | coordinator chat with threads on the right, thread cards with progress, live checklist, waiting on you, result cards, new thread from anything, pause, stop or change | Done (v0.61.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

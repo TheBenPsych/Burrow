@@ -30,7 +30,7 @@ from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
-from . import ahead, faster, feel, flows, notify, speedup, speedwatch
+from . import ahead, faster, feel, flows, msgbox, notify, speedup, speedwatch, threads
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -110,6 +110,8 @@ app.include_router(meaning.router)
 app.include_router(speedup.router)
 app.include_router(faster.router)
 app.include_router(speedwatch.router)
+app.include_router(msgbox.router)
+app.include_router(threads.router)
 app.include_router(flows.router)
 app.include_router(docmake.router)
 app.include_router(miniapp.router)
@@ -300,6 +302,7 @@ class SettingsIn(BaseModel):
     pictures: bool | None = None
     face_fix: bool | None = None
     look_check: bool | None = None
+    picture_check: bool | None = None
     auto_picture_model: bool | None = None
     story_keeper: bool | None = None
     split_people: bool | None = None
@@ -358,6 +361,7 @@ def _settings() -> dict[str, Any]:
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
         "look_check": bool(db.get_setting("look_check", True)),
+        "picture_check": bool(db.get_setting("picture_check", True)),
         "auto_picture_model": bool(db.get_setting("auto_picture_model", True)),
         "story_keeper": bool(db.get_setting("story_keeper", True)),
         "split_people": bool(db.get_setting("split_people", True)),
@@ -462,6 +466,10 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
     if s.look_check is not None:
         db.set_setting("look_check", s.look_check)
         if s.look_check:
+            tagger.fetch_in_background()
+    if s.picture_check is not None:
+        db.set_setting("picture_check", s.picture_check)
+        if s.picture_check:
             tagger.fetch_in_background()
     if s.auto_picture_model is not None:
         db.set_setting("auto_picture_model", s.auto_picture_model)
@@ -619,6 +627,7 @@ def patch_project(pid: str, p: ProjectIn) -> dict[str, Any]:
 
 @app.delete("/api/projects/{pid}")
 def delete_project(pid: str, delete_chats: bool = False) -> dict[str, bool]:
+    threads.forget_project(pid)  # v0.61.0: its threads stop and go (their chats follow delete_chats)
     db.delete_project(pid, delete_chats)
     folder.clear(pid)  # v0.45.0: the folder's text goes with the project
     return {"ok": True}
@@ -1919,7 +1928,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                                if hits else "Nothing about that in your folder", "done")
                 if hits:
                     system = (system + "\n\n" if system else "") + folder.block(hits)
-            if ask_text and not cont_msg and not _is_story(conv) and agent.on() and agent.wants(ask_text):
+            if threads.is_coordinator(conv) and conv.get("project_id"):  # v0.61.0 the coordinator knows its threads
+                system = (system + "\n\n" if system else "") + threads.coordinator_note(conv["project_id"])
+            if ask_text and not cont_msg and agent.on() and (threads.is_coordinator(conv) or (not _is_story(conv) and agent.wants(ask_text))):
                 async for kind, sid, text_, state in agent.gather(ask_text, recent, conv, llm.manager.complete_tools):
                     if kind == "step":  # v0.46.0: the AI uses Burrow's own tools (characters, memory, projects...)
                         yield step(sid, text_, state)
@@ -1967,6 +1978,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     system = (system + "\n\n" if system else "") + crashlog.note(crash_src)
                 if docmake.wants_file(ask_text):  # v0.28.0: Word, Excel, PowerPoint and PDF files
                     system = (system + "\n\n" if system else "") + docmake.RULES
+            if ask_text and "@" in ask_text and not cont_msg:  # v0.60.0: @ mentions
+                m_note, m_names = msgbox.note(ask_text)
+                if m_note:
+                    yield step("mention", "Read " + ", ".join("@" + n for n in m_names), "done")
+                    system = (system + "\n\n" if system else "") + m_note
             code_notes = ""
             about = said
             if code_mode and _is_story(conv):

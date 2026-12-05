@@ -620,3 +620,45 @@ details.browse-step { display: block; }
 /* v0.50 audiobook chapters */
 .book-chapters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 140px; overflow: auto; }
 .book-chapters .chip { cursor: pointer; }
+
+/* v0.60.0 smarter message box */
+.mention-pop { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px); z-index: 40; background: var(--panel); border: 1px solid var(--line-strong);
+  border-radius: 14px; box-shadow: var(--shadow-pop); padding: 6px; max-height: 320px; overflow: auto; animation: pop-in .12s var(--ease); }
+.mention-opt { display: grid; grid-template-columns: 24px auto 1fr; gap: 8px; align-items: center; width: 100%; text-align: left; border: 0; background: none;
+  color: var(--text); font: inherit; padding: 7px 8px; border-radius: 9px; cursor: pointer; }
+.mention-opt.on, .mention-opt:hover { background: var(--panel-2); }
+.mention-opt .mn { font-weight: 600; white-space: nowrap; }
+.mention-opt .mh { color: var(--faint); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mention-tip { padding: 4px 8px 2px; margin: 0; }
+.paste-note { font-size: 12.5px; color: var(--faint); display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.sel-bar { padding: 3px; gap: 2px; cursor: default; }
+.sel-bar button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px;
+  padding: 5px 8px; border-radius: 8px; cursor: pointer; }
+.sel-bar button:hover { background: var(--panel-2); }
+.sel-bar:hover { background: var(--panel); }
+.chat-outline { position: fixed; right: 16px; top: 64px; bottom: 120px; width: 260px; z-index: 30; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: var(--shadow-pop); padding: 10px; overflow: auto; }
+.chat-outline .co-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.chat-outline ol { list-style: none; margin: 0; padding: 0; }
+.chat-outline li button { width: 100%; text-align: left; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px;
+  padding: 5px 6px; border-radius: 7px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-outline li.co-h button { padding-left: 18px; color: var(--faint); font-size: 12.5px; }
+.chat-outline li button:hover { background: var(--panel-2); color: var(--text); }
+.msg.flash { animation: flash-msg 1.4s ease; }
+@keyframes flash-msg { 0%, 40% { background: color-mix(in srgb, var(--accent) 14%, transparent); } 100% { background: transparent; } }
+@media (max-width: 900px) { .chat-outline { left: 16px; width: auto; top: auto; max-height: 50vh; } }
+.explain-q { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--panel); color: var(--faint);
+  font: inherit; font-size: 12px; line-height: 1; cursor: pointer; vertical-align: middle; }
+.explain-q:hover { color: var(--text); border-color: var(--accent); }
+.explain-pop { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); font-size: 13.5px; color: var(--text); }
+.theme-maker .tm-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.theme-maker label.tm-col { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.theme-maker input[type=color] { width: 64px; height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; background: none; padding: 2px; cursor: pointer; }
+.tm-checks { display: grid; gap: 6px; margin: 10px 0; }
+.tm-check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.tm-check .ok { color: var(--good); } .tm-check .bad { color: var(--bad); }
+.tm-preview { border-radius: 12px; padding: 12px 14px; border: 1px solid var(--line); }
+.tm-preview .pv-btn { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 9px; font-weight: 600; font-size: 13px; }
+.set-item { position: relative; }
+.explain-wrap { position: absolute; top: -9px; right: -9px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; max-width: min(420px, 80%); }
+.explain-wrap .explain-pop { box-shadow: var(--shadow-pop); border: 1px solid var(--line); background: var(--panel); }

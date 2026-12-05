@@ -235,8 +235,28 @@ def _specs() -> list[dict[str, Any]]:
     return out + agent.specs([n for n in agent.ACTIONS if n not in ("start_goal",)])
 
 
+def tell(gid: str, text: str) -> None:
+    """v0.61.0 a new instruction for a goal (a thread's "change it"): read at its next step. A goal that had ended
+    picks up again from where it was."""
+    told = db.get_setting("goal_told", {}) or {}
+    told[gid] = [*(told.get(gid) or []), text[:4000]][-10:]
+    db.set_setting("goal_told", told)
+    g = get(gid)
+    if g and g["state"] in ("done", "stopped", "error", "paused"):
+        _save(gid, state="queued", error="")
+        kick()
+
+
+def _told(gid: str) -> list[str]:
+    told = db.get_setting("goal_told", {}) or {}
+    out = told.pop(gid, None) or []
+    if out:
+        db.set_setting("goal_told", told)
+    return [f"New instruction from the user: {t}" for t in out]
+
+
 def _answers(g: dict[str, Any], seen: set[str]) -> list[str]:
-    out = []
+    out = _told(g["id"])
     for it in inbox.answered("goal", g["id"]):
         if it["id"] not in seen:
             seen.add(it["id"])
@@ -269,7 +289,10 @@ async def run(gid: str) -> dict[str, Any]:
     _log(g, "Working on it")
     msgs: list[dict[str, Any]] = [{"role": "system", "content": RULES},
                                   {"role": "user", "content": f"The goal: {g['goal']}"}]
-    if g["plan"]:  # picking up after a pause: say where it was
+    if g["plan"] and all(s.get("done") for s in g["plan"]):  # v0.61.0 a finished thread was given something new
+        msgs.append({"role": "user", "content": "Your earlier plan is all done. Read the new instruction below, add "
+                     "steps for it with update_plan, do them, then call finish again."})
+    elif g["plan"]:  # picking up after a pause: say where it was
         msgs.append({"role": "user", "content": "You already planned this (continue from the first step not done):\n"
                      + "\n".join(f"- [{'x' if s.get('done') else ' '}] {s['text']}" for s in g["plan"])})
     seen: set[str] = set()
@@ -386,6 +409,11 @@ async def _finish(g: dict[str, Any], summary: str) -> None:
         db.add_message(g["conversation_id"], "assistant", f"**Goal done.** {summary}")
     autolog.record("agent", f"Finished a big goal: {g['goal'][:140]}")
     _notify(g, summary)
+    try:
+        from . import threads  # late import: v0.61.0 result cards
+        threads.on_goal_done(g, summary)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _notify(g: dict[str, Any], summary: str) -> None:

@@ -3,6 +3,47 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.61.0] – 2026-12-05 · Projects with a coordinator and threads
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Coordinator and threads**: on a project's page, press **Coordinator and threads**. You talk to the coordinator
+  in the chat on the left. For work that takes a while it starts threads, which work on their own and show on the
+  right as cards with their progress. Split a big ask and it starts a few.
+- **Thread page with a live checklist**: open a thread to see its chat, with its checklist on the right ticking off
+  as it goes. Its plan shows first so you can change, add or remove steps before pressing Start.
+- **Waiting on you**: when a thread needs an answer, the question sits at the top of the threads list. Pick an
+  option or type an answer right there and the thread carries on.
+- **Result cards**: finished threads show their result on the right, and the coordinator's chat says what each one
+  made.
+- **New thread from anything**: press **New thread** in the threads list, or highlight words in any chat in a
+  project and press **Thread**.
+- **Pause, stop or change a thread**: Pause keeps its place, Carry on picks it up, Stop ends it, and **Change it**
+  sends a new instruction (a finished thread picks up again for it).
+
+## [0.60.0] – 2026-12-05 · A smarter message box
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **@ mentions**: type **@** in the message box to pick a character, a project or an earlier chat. When you send,
+  the AI reads what you named (the character's description, the project's notes, or the chat's summary and last
+  messages). A step under the reply says what it read.
+- **Smart paste**: pasted code gets a code box, and cells copied from a spreadsheet become a table. **Undo** next
+  to the note puts back exactly what you pasted.
+- **Highlight to act**: highlight words in a reply for **Ask**, **Explain**, **Rewrite**, **Draw**, **Save** (to
+  the project's notes, or to what Burrow remembers about you) and **Read** aloud.
+- **Chat outline**: chat menu → **Outline** lists every question you asked and the headings in replies. Click one
+  to jump there.
+- **Explain any setting**: the small **?** on each Settings card explains it in plain words, with what it's set to
+  now. The loaded chat model writes it; without one, the card's own help is shown (nothing is loaded for it).
+- **Make your own theme**: Settings → Look and feel → **Make your own theme**. Pick a background, text and accent
+  colour, see it right away, and a contrast check says if text is hard to read, with **Fix it**.
+- **Every picture checked against what you asked**: on anime and tag-style models, each finished picture is read
+  on the processor and ticked off against your prompt (how many people, clothes, things held, the place). If
+  something clear is missing it draws again, up to twice, and keeps the best. Switch in Settings → Pictures.
+
 ## [0.59.0] – 2026-12-04 · The chat does everything
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

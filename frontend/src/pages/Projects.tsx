@@ -1,9 +1,10 @@
 import { MouseEvent, useEffect, useMemo, useState } from "react";
 import { ReadyNote } from "../components/ReadyNote";
+import { threadsApi } from "../threads";
 import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
 import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
-import { IconChat, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPlus, IconSearch, IconStar, IconTrash, IconUpload } from "../components/icons";
+import { IconChat, IconChevronRight, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPlus, IconSearch, IconStar, IconTrash, IconUpload, IconUsers } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphPicker, GlyphSvg, PROJECT_ICONS, glyphFor } from "../components/glyphs";
 import { ModelMenu } from "../components/ModelMenu";
@@ -281,6 +282,12 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
             <ReadyNote sys={sys} />
             {err && <ErrorNote style={{ marginTop: 12 }}>{err}</ErrorNote>}
             <div style={{ marginTop: 14 }}><FirstTime id="projects" /></div>
+            <button className="proj-coord" onClick={async () => {
+              try { const c = await threadsApi.coordinator(p.id); onChanged(); go("chat", c.id); } catch (e) { setErr((e as Error).message); }
+            }}>
+              <IconUsers className="ico" /><span className="grow"><b>Coordinator and threads</b><br />
+                <span className="faint small">Talk to the coordinator on the left; it starts threads that work on their own, shown on the right.</span></span>
+              <IconChevronRight className="ico" /></button>
             <div className="calm-sub" style={{ marginTop: 26 }}><span>Chats in this project</span><span className="faint">Each chat is a chapter</span></div>
             {(p.conversations || []).length === 0 && <div className="hint">No chats yet. Type above to start the first one.</div>}
             <div className="proj-chats">
