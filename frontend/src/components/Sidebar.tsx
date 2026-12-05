@@ -5,7 +5,7 @@ import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { deleteChatsWithUndo } from "./Toast";
 import { Glyph } from "./glyphs";
 import {
-  IconBook, IconBox, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
+  IconBook, IconBox, IconBulb, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
   IconCheck, IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
   IconUsers, IconVideo, IconWand, IconShapes, IconMusic, IconPixels, IconGlobe, IconPin, Logo,
 } from "./icons";
@@ -59,7 +59,11 @@ export function Sidebar(p: SidebarProps) {
     { key: "write", label: "Write", icon: <IconBook /> },
     { key: "image", label: "Images", icon: <IconImage /> },
   ];
+  // v0.65.0 everyday helpers live under More
   const extra: Nav[] = [
+    { key: "helpers", label: "Helpers", icon: <IconCheck /> },
+    { key: "learn", label: "Learn", icon: <IconBulb /> },
+    { key: "studio", label: "Studio", icon: <IconWand /> },
     { key: "video", label: "Video", icon: <IconVideo /> },
     { key: "sounds", label: "Music & sounds", icon: <IconMusic /> },
     { key: "gameart", label: "Game art", icon: <IconPixels /> },

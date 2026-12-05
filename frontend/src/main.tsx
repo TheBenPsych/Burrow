@@ -9,6 +9,9 @@ import "./styles.css";
 import "./artifacts.css";
 import "./calm.css";
 import "./threads.css";
+import "./everyday.css";
+import "./learning.css";
+import "./studio.css";
 import { applyAppearance, watchSystemTheme } from "./theme";
 
 applyAppearance();

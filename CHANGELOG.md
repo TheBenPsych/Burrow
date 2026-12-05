@@ -3,6 +3,76 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.67.0] – 2026-12-05 · Picture and photo studio
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Studio page** (sidebar → More → Studio). Your originals are never changed: every edit is a new copy.
+- **Photo studio for your own photos**: Auto fix, light, contrast, warmth, colour, sharpen, clean up grain, black and
+  white, darker edges, turn, mirror, crop to a shape, and remove, blur or recolour the background, with a live
+  preview. **Restore an old photo** cleans grain and colour; **Sharper and larger** redraws it at twice the size.
+- **Paint to fix**: paint over a part of any picture or photo and say what should be there.
+- **Picture into layers**: the person or thing in front on its own layer and the background with the gap filled in,
+  as PNGs and an .ora file that GIMP and Krita open with layers.
+- **Library that sorts itself**: pictures get a few words about what's in them (on the processor), so albums make
+  themselves and you can search by what's in a picture. Also by month, by character, and your own photos.
+- **Photo memories**: "On this day" from earlier years, and a collage maker (square, wide or tall, with a title).
+- **Batch edits**: the same change to many pictures at once (Auto fix, size, shape, file type, background, a name in
+  the corner), as a ZIP or as copies in the gallery.
+- **Sketch to picture and live draw**: draw rough shapes and colours, say what it is, and it draws the picture.
+  With **Live** on, a quick version is redrawn each time you pause.
+- **Mix your own model**: blend two picture models of the same kind into a new one, piece by piece, so it never
+  needs much memory.
+- **Print-ready designs**: posters (A4 to A2), photo prints, canvas, t-shirts, stickers and mug wraps at 300 dots
+  per inch, with a trim edge where needed and a warning when a picture is too small to print sharp.
+
+### Changes
+- Picture tools such as **Paint to fix** and **More like this** now also work on your own photos (they use the
+  picture model you used last).
+
+## [0.66.0] – 2026-12-05 · Learning and reading
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Learn page** (sidebar → More → Learn).
+- **Language tutor**: chat in the language you're learning, at your level. It answers naturally, then adds a short
+  fix for your mistakes, explained in your own language.
+- **Teach me**: any topic as a short course: a plan, then one bite-sized lesson at a time with a quick quiz.
+- **Flashcards**: the chat title menu has **Make flashcards**, which turns what a chat taught into a deck. Review
+  them on the Learn page; cards you know come back less often. You can type your own cards too.
+- **Read with me**: open a PDF and it sits beside a chat. Answers use the pages that matter and say which page.
+  Scanned PDFs can be read too, with a chat model that sees pictures.
+- **Scan to text**: photos of letters, book pages and notes become text you can copy or edit.
+- **Watch or listen for me**: a video or recording becomes a summary, key points, the parts with times, and the
+  full transcript. It runs on the processor, so the graphics card stays free.
+- **PC problem solver**: say what's wrong (and paste the error). Burrow reads your PC's basic facts, changes nothing,
+  and walks you through the fix one step at a time.
+
+## [0.65.0] – 2026-12-05 · Everyday helpers
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Helpers page** (sidebar → More → Helpers): everyday jobs in one place, done by your own chat model on your PC.
+- **Calendar and to-dos**: a month calendar, lists (To-do, Shopping, or your own), and a pop-up reminder before each
+  event while Burrow is open. Type times the easy way ("friday 3pm"). Save or add **.ics** calendar files, which
+  Google Calendar and Outlook both read. Any chat can add to them too: "remind me to call mum on friday at 6".
+- **Fridge to meals**: say what you've got (or add a photo, with a model that sees pictures) and get three meals with
+  steps. **Add missing items to my shopping list** in one click.
+- **Receipts and spending**: read a receipt photo, or type it in. Totals per month and per category, and a .csv for a
+  spreadsheet. Chats can note spending too ("I spent 12 on lunch").
+- **Forms and letters**: complaints, refunds, appeals and form answers, with [blanks] for what only you know and a
+  "before you send it" checklist. Download as Word or PDF.
+- **Trip planner**: a day-by-day plan with travel, rough costs, packing and what to book. Tick **Look it up online**
+  for current info, and **Put it on my calendar** adds each day.
+- **Shopping helper**: what matters, three good options in a table, which fits you, and what to avoid.
+- **Job application kit**: paste the advert and your CV to get what they want, how you match, a tailored CV, a cover
+  letter and interview practice. It never invents experience.
+- **Email helper**: writes replies and new emails. It never sends anything: **Copy**, or **Open in my email program**
+  to check and send it yourself.
+
 ## [0.64.0] – 2026-12-05 · Work with other tools
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
