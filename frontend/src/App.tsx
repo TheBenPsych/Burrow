@@ -1,4 +1,5 @@
 import { StudioPage } from "./pages/Studio";
+import { PageGuard } from "./components/PageGuard";
 import { AvPage } from "./pages/AvStudio";
 import { DesignPage } from "./pages/Design";
 import { ThreeDPage } from "./pages/ThreeD";
@@ -320,7 +321,7 @@ export function App() {
         ? <ChatPage key={route.id} convId={route.id} sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} go={go} />
         : <ChatHome sys={sys} refreshSys={refreshSys} onConvsChanged={refreshConvs} onOpen={openConv} go={go} />;
   }
-  return body;
+  return <PageGuard key={route.page} at={route.page + "/" + (route.id || "")}>{body}</PageGuard>;
   };
   // v0.57.0 snappy pages: the big list pages you opened lately stay ready (hidden), so going back is instant.
   const keptPages = Array.from(new Set([...kept, ...(KEEP_PAGES.includes(route.page) ? [route.page] : [])])).sort();

@@ -172,7 +172,7 @@ async def api_props(body: PropsIn) -> dict[str, Any]:
     kit = {"id": kid, "theme": body.theme, "state": "running", "at": time.time(),
            "items": [{"name": n.strip()[:80], "state": "waiting"} for n in body.items if n.strip()]}
     _kits[kid] = kit
-    asyncio.create_task(_run_kit(kit, body))
+    config.background(_run_kit(kit, body))
     return kit
 
 

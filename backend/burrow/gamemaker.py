@@ -1435,7 +1435,7 @@ async def api_make_game(body: GameIn) -> dict[str, Any]:
                               "job": _sound(str(s["prompt"])[:900], max(0.5, min(5.0, float(s.get("seconds") or 1.5))), str(s.get("name") or "sound"))})
     plan = {k: got.get(k) for k in ("title", "genre", "summary", "controls", "rules")}
     b = new_batch("game", str(got.get("title") or "My game")[:60], body.model_dump() | {"plan": plan}, parts)
-    asyncio.create_task(_build_when_ready(b["id"]))
+    config.background(_build_when_ready(b["id"]))
     return b
 
 

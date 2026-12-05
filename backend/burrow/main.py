@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -230,6 +231,13 @@ async def _civitai_error(_req: Any, e: civitai.CivitaiError) -> JSONResponse:
 @app.exception_handler(hf.HubError)
 async def _hub_error(_req: Any, e: hf.HubError) -> JSONResponse:
     return JSONResponse({"detail": str(e), "code": "hub_error"}, status_code=502)
+
+
+@app.exception_handler(httpx.HTTPError)
+async def _net_error(_req: Any, e: httpx.HTTPError) -> JSONResponse:
+    """A website Burrow asked (Mojang, Modrinth, GitHub...) didn't answer: a plain message instead of a bare 500."""
+    return JSONResponse({"detail": "Couldn't reach the website this needs. Check the internet connection and try again "
+                                   f"in a minute. ({e.__class__.__name__})", "code": "offline"}, status_code=502)
 
 
 def _404(what: str = "Not found") -> HTTPException:
