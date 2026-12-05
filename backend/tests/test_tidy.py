@@ -76,8 +76,22 @@ def test_decisions_undo_thread_storage_zip(client, project, monkeypatch):
 
 
 def test_tidy_folder_moves_and_undoes(client, tmp_path):
-    d = tmp_path / "Downloads"
-    d.mkdir()
+    import os
+    import shutil
+    import uuid
+    from pathlib import Path
+    # on Windows the temp folder sits inside AppData, which Tidy rightly refuses, so use a folder in home there
+    base = Path.home() / f"burrow-tidy-test-{uuid.uuid4().hex[:6]}" if os.name == "nt" else tmp_path
+    d = base / "Downloads"
+    d.mkdir(parents=True)
+    try:
+        _tidy_folder_checks(client, d)
+    finally:
+        if base != tmp_path:
+            shutil.rmtree(base, ignore_errors=True)
+
+
+def _tidy_folder_checks(client, d):
     (d / "a.png").write_bytes(b"x")
     (d / "b.pdf").write_bytes(b"x")
     (d / "c.weird").write_bytes(b"x")
