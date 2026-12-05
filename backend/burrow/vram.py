@@ -272,7 +272,10 @@ class Swapper:
             if on_status:
                 on_status(text)
 
-        from . import busy, hold
+        from . import busy, hold, sharing
+        why = await asyncio.to_thread(sharing.card_guard)
+        if why:  # another Windows account opened Burrow while the chat model was put away: don't fill the card twice
+            raise llm.LoadError(why, code="other_account")
 
         def jobs() -> bool:  # pictures, edits, clips and audiobooks with feeling all use the picture engine
             return bool((images_busy and images_busy()) or busy.gpu_jobs())

@@ -197,7 +197,7 @@ def _run(j: dict[str, Any], fn: Any, *args: Any) -> None:
             j.update(state="error", status="Failed", error=str(e))
         except Exception as e:  # noqa: BLE001
             j.update(state="error", status="Failed", error=f"{e.__class__.__name__}: {e}"[:300])
-    asyncio.create_task(go())
+    config.background(go())
 
 
 @router.get("/api/av/jobs/{jid}")

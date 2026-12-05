@@ -56,6 +56,31 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Bug fixes
 - **A black picture is no longer the end of it.** If a picture comes out black while faster maths is on (it can
   happen on some models), Burrow switches faster maths off and draws that picture again the normal way.
+## [0.74.3] – 2026-12-05 · Bug fixes from a check of recent updates
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **Video LoRA search works again.** Searching Civitai for video LoRAs (Video → LoRAs) always failed since v0.53.0.
+- **Minecraft → World no longer blanks the whole app.** Opening that tab before its options loaded crashed Burrow's
+  window to a white screen until you reloaded.
+- **One broken page can't blank the app any more.** If a page hits a problem, only that page shows a short message
+  with a Try again button. The sidebar and every other page keep working.
+- **Plain message when a website doesn't answer.** Minecraft server versions, Modrinth search, video LoRA search,
+  GitHub publishing and a few others showed a bare error when the internet was down. They now say to check the
+  connection and try again.
+- **Safer graphics card sums.** After each load Burrow measures what a chat model really uses. A reading taken while
+  something else let go of graphics card memory (another program, or Burrow closing in your other Windows account)
+  could make the next load too big. Burrow now trusts a measurement to trim at most a tenth of its own estimate.
+- **No chat model swap-back while your other Windows account has Burrow open.** Bringing the chat model back after
+  pictures now checks this too, like every other load already did.
+- **"Fresh engines" restart keeps your settings.** The quiet restart of a slowed-down chat engine now keeps the chat
+  memory size you picked and picture reading, and never starts during a swap to pictures.
+- **Your reply really goes first.** Chat titles, filing chats into projects and story notes started by a reply now
+  wait behind your next reply instead of competing with it.
+- **Long jobs can't vanish halfway.** 3D kits, Minecraft server downloads, game maker batches, studio jobs, comics and
+  lessons are now held safely until they finish.
+- **A failed model mix no longer leaves a big half-written file** on your drive.
 
 ## [0.74.2] – 2026-12-05 · Tuned to your PC
 

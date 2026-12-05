@@ -329,7 +329,6 @@ class PlanIn(BaseModel):
 
 @router.post("/api/comic/plan/{kind}/{oid}")
 async def plan(kind: str, oid: str, body: PlanIn) -> dict[str, Any]:
-    import asyncio
     import uuid
     _title, convs = _convs(kind, oid)
     todo = gaps(convs)[: body.max_new]
@@ -339,7 +338,7 @@ async def plan(kind: str, oid: str, body: PlanIn) -> dict[str, Any]:
     job = {"id": jid, "state": "running", "status": "Reading the story…", "started": 0, "planned": len(todo),
            "errors": [], "error": ""}
     plans[jid] = job
-    asyncio.create_task(_plan(job, todo))
+    config.background(_plan(job, todo))
     return job
 
 

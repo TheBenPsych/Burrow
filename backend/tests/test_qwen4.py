@@ -124,7 +124,7 @@ def test_measured_size_corrects_the_sums():
         assert llm.measured_offset_mb(m["id"], True) == -2000  # the other reading stands in until there's one
         assert llm.fit_bytes(m) == llm.card_bytes(m) - 2000 * 1024 * 1024
         llm.remember_measured(m["id"], False, 16384, "q8_0", est_mb=22000, used_mb=1000)
-        assert llm.measured_offset_mb(m["id"], False) == -11000  # never more than half the estimate
+        assert llm.measured_offset_mb(m["id"], False) == -2200  # never more than a tenth of the estimate
         llm.remember_measured(m["id"], True, 16384, "q8_0", est_mb=22000, used_mb=23000)
         assert llm.measured_offset_mb(m["id"], True) == 1000  # sums too low: the real number wins, and is safer
     finally:

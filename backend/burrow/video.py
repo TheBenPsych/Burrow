@@ -1198,7 +1198,7 @@ def api_delete_lora(key: str) -> dict[str, bool]:
 @router.get("/api/video/loras/search")
 async def api_lora_search(q: str = "", engine: str = "wan22_i2v", sort: str = "popular", cursor: str = "") -> dict[str, Any]:
     e = ENGINES.get(engine) or ENGINES["wan22_i2v"]
-    data = await civitai.search(q, "lora", sort, e["civitai_base"], cursor)  # type: ignore[arg-type]
+    data = await civitai.search(q, "lora", sort, e["civitai_base"], cursor)
     have = {(m.get("meta") or {}).get("civitai_version") for m in db.list_models("lora")}
     for item in data["items"]:
         for v in item["versions"]:
