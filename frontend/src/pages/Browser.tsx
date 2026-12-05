@@ -58,7 +58,7 @@ export function BrowserPage({ go }: { go: (page: string, id?: string) => void })
         {open ? <JobView id={open} onBack={() => { setOpen(null); reload(); }} go={go} /> : <>
           <div className="card" style={{ padding: 14 }}>
             <label className="field"><span>What should it do?</span>
-              <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)}
+              <textarea className="tool-box" rows={3} value={text} onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && text.trim()) { e.preventDefault(); start(); } }}
                 placeholder="Find out which Minecraft version the newest Create mod needs" /></label>
             {err && <ErrorNote>{err}</ErrorNote>}

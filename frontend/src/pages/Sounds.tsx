@@ -101,7 +101,7 @@ function MakeForm({ kind, onStarted }: { kind: Kind; onStarted: (j: Job) => void
         Let the AI write it from my idea</label>
       {aiWrites
         ? <label className="field"><span>{kind === "music" ? "What should it sound like?" : "What's the sound?"}</span>
-          <textarea rows={2} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={kind === "music"
+          <textarea className="tool-box" rows={2} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={kind === "music"
             ? "A sad folk song about a fox who lost her way home, sung by a woman" : "A heavy wooden door creaking open in a stone castle"} /></label>
         : kind === "music"
           ? <label className="field"><span>Style (comma-separated)</span>

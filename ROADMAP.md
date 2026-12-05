@@ -58,7 +58,7 @@ docs/DECISIONS.md). Built in this order:
 | Any PC | Chat on AMD and Intel Arc cards and with no graphics card (engine per card, RAM fit check, small-model picks), helper model on the card when there is room, lighter picture pick for 12 GB cards | Done (v0.75.2) |
 | Claude style: panels and files | picture viewer, drag pictures out, files in this chat, file cards, source previews, change a part, restore a version, report as a document, ideas gallery | Done (v0.76.0) |
 | Claude style: settings and projects | Claude-style Settings, memory page, usage page, Customize, welcome, thumbs down teaches, project touches, done sound | Done (v0.77.0) |
-| Claude style: every tool page | every tool page uses the same Claude layout | Next (v0.78.0) |
+| Claude style: every tool page | every tool page uses the same Claude layout | Done (v0.78.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

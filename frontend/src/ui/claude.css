@@ -149,3 +149,30 @@
 .ui-thumb .m b { display: block; width: 46%; height: 5px; border-radius: 3px; }
 .ui-thumb .m u { display: block; width: 76%; height: 16px; border-radius: 6px; position: relative; }
 .ui-thumb .m u::after { content: ""; position: absolute; right: 3px; top: 3px; width: 10px; height: 10px; border-radius: 3px; background: var(--k, #c6613f); }
+
+/* ---------------------------------------------------------------- v0.78.0 every tool page matches */
+/* the page name is a big serif title, like Claude's pages, instead of a small label in the top bar */
+:root[data-ui="claude"] .topbar:not(.chat-top) { border-bottom: 0; background: transparent; padding-top: 26px; padding-bottom: 6px; min-height: 0; }
+:root[data-ui="claude"] .topbar:not(.chat-top) h1 { font-family: var(--serif, "Newsreader", Georgia, serif); font-weight: 400; font-size: 30px; letter-spacing: -.01em; }
+:root[data-ui="claude"] .topbar:not(.chat-top) h1 .crumb { font-family: var(--font); font-size: 15px; font-weight: 400; color: var(--muted); }
+:root[data-ui="claude"] .topbar:not(.chat-top) h1 .crumb-sep { font-size: 20px; color: var(--faint); }
+/* one roomy column */
+:root[data-ui="claude"] .page.narrow { max-width: 860px; margin-left: auto; margin-right: auto; }
+:root[data-ui="claude"] .calm-page > .calm-inner.wide { max-width: 1000px; }
+/* the one big box you describe what you want in */
+:root[data-ui="claude"] textarea.tool-box, :root[data-ui="claude"] .tagbox textarea {
+  font-size: 16px; line-height: 1.55; padding: 16px 18px; min-height: 104px; border-radius: 18px; border: 1px solid var(--line-strong);
+  background: var(--surface); box-shadow: 0 1px 0 rgba(255,255,255,.02), 0 6px 22px rgba(0,0,0,.16); resize: vertical; }
+:root[data-ui="claude"] textarea.tool-box:focus, :root[data-ui="claude"] .tagbox textarea:focus { border-color: color-mix(in srgb, var(--accent) 60%, var(--line-strong)); }
+:root[data-ui="claude"][data-mode="light"] textarea.tool-box, :root[data-ui="claude"][data-mode="light"] .tagbox textarea { box-shadow: 0 4px 18px rgba(0,0,0,.06); }
+/* calmer cards, labels and tabs on tool pages */
+:root[data-ui="claude"] .page .card h2, :root[data-ui="claude"] .calm-page .card h3 { font-weight: 500; }
+:root[data-ui="claude"] .page label.small, :root[data-ui="claude"] .page .field > span { color: var(--muted); }
+:root[data-ui="claude"] .page .tabs { gap: 2px; }
+:root[data-ui="claude"] .page .tabs button { border-radius: 8px 8px 0 0; }
+:root[data-ui="claude"] .page .tabs button:hover { color: var(--text); }
+:root[data-ui="claude"] .page details > summary { cursor: pointer; color: var(--muted); }
+:root[data-ui="claude"] .page details > summary:hover { color: var(--text); }
+/* empty states, like Claude's */
+:root[data-ui="claude"] .page .empty { color: var(--muted); }
+:root[data-ui="claude"] .topbar:not(.chat-top):has(+ .page.narrow) { padding-left: max(28px, calc((100% - 860px) / 2 + 28px)); padding-right: max(28px, calc((100% - 860px) / 2 + 28px)); }

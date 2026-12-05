@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.78.0] – 2026-12-05 · Claude style, part 5: every tool page
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Every tool page matches the Claude style**: a big title at the top, one roomy column in the middle, and a big
+  box to describe what you want on Video, Music and sounds, Studio, Browser, Game maker, Apps and Code, plus the
+  picture prompt on Images.
+- Calmer cards, labels and tabs on tool pages in the Claude style.
+
+### Bug fixes
+- Some text boxes on tool pages (Design, 3D and others) had no border or padding. They now look like every other box,
+  in every look.
+
 ## [0.77.0] – 2026-12-05 · Claude style, part 4: settings and projects
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

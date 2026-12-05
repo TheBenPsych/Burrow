@@ -55,7 +55,7 @@ function NewApp({ kind, go, onMade }: { kind: Kind; go: Go; onMade: () => void }
   return <div className="card">
     <h3>New {KINDS.find(([k]) => k === kind)![1].toLowerCase()}</h3>
     <label>Name <input value={name} onChange={(e) => setName(e.target.value)} /></label>
-    <label>What should it do? (optional: the coding helper starts building it) <textarea rows={3} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={hint} /></label>
+    <label>What should it do? (optional: the coding helper starts building it) <textarea className="tool-box" rows={3} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={hint} /></label>
     <button className="btn primary" disabled={busy || !name.trim()} onClick={() => run(async () => {
       const r = await req<{ project: Proj; task: string | null }>("POST", "/api/apps/new", { kind, name, idea });
       onMade(); go("code", r.project.id);
