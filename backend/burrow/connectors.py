@@ -228,7 +228,8 @@ async def gather(question: str, history: list[dict[str, Any]], conns: list[dict[
     found: list[str] = []
     for n in range(MAX_CALLS):
         try:
-            reply = await complete_tools(msgs, specs, {"think": False, "max_tokens": 400, "temperature": 0.2})
+            reply = await complete_tools(msgs, specs, {"think": False, "max_tokens": 400, "temperature": 0.2,
+                                                      "many": True})
         except Exception as e:  # noqa: BLE001 - the chat reply still goes ahead
             if "no_tools" in str(getattr(e, "code", "")) or "tool" in str(e).lower():
                 yield ("step", "conn", "This chat model can't use tools, so connectors were skipped.", "error")

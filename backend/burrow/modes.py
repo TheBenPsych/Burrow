@@ -45,6 +45,22 @@ def needs_thinking(text: str, story: bool) -> bool:
     return len(t) > 700  # a long, detailed request usually deserves a plan
 
 
+_DEEP_WORDS = re.compile(
+    r"\b(debug|prove|derive|step[- ]by[- ]step|think (hard|carefully|it through)|algorithm|optimi[sz]e|refactor|"
+    r"design|analy[sz]e|trade-?offs?|strategy|puzzle|riddle|logic|plot|twist|timeline|continuity|story arc)\b", re.I)
+
+
+def think_level(text: str, story: bool) -> str:
+    """v0.74.2: for a message that gets thinking, how much: "low" (a quick plan) or "high" (work it through).
+    Only used on models that have levels; the others think their normal amount."""
+    t = (text or "").strip()
+    if _DEEP_WORDS.search(t) or len(t) > 700:
+        return "high"
+    if not story and _CODE_OR_MATH.search(t):
+        return "high"
+    return "low"
+
+
 # ---------------------------------------------------------------- web
 
 _WEB_WORDS = re.compile(

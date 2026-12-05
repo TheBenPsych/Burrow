@@ -120,6 +120,7 @@ def note_timings(conv_id: str, model_id: str | None, timings: dict[str, Any]) ->
     if cached is None:  # an older engine doesn't say
         return None
     cached = int(cached)
+    judge_preread(conv_id, model_id, fresh, cached)
     total = fresh + cached
     reread = followup and fresh >= REREAD_MIN and fresh > 0.5 * total
     all_s = db.get_setting(STATS, {}) or {}
@@ -137,16 +138,56 @@ def note_timings(conv_id: str, model_id: str | None, timings: dict[str, Any]) ->
     return s["last"]
 
 
+# ---------------------------------------------------------------------------------------------- reading ahead
+
+PREREAD = "preread_stats"  # {model_id: {"runs", "helped", "missed", "off"}}
+PREREAD_MISSES = 3         # reading ahead that didn't help this many times in a row is switched off for that model
+_pending: dict[str, Any] = {"conv": "", "tokens": 0}
+
+
+def preread_ok(model_id: str | None) -> bool:
+    return bool(model_id) and not ((db.get_setting(PREREAD, {}) or {}).get(model_id) or {}).get("off")
+
+
+def note_preread(conv_id: str, model_id: str, tokens: int) -> None:
+    """A chat was read ahead of the next message. The next reply in it shows whether that helped."""
+    _pending.update(conv=conv_id, tokens=int(tokens))
+    alls = db.get_setting(PREREAD, {}) or {}
+    s = alls.setdefault(model_id, {"runs": 0, "helped": 0, "missed": 0})
+    s["runs"] += 1
+    db.set_setting(PREREAD, alls)
+
+
+def judge_preread(conv_id: str, model_id: str, fresh: int, cached: int) -> None:
+    """Called with the next reply's numbers. Some models can only reuse a chat from fixed points; if reading ahead
+    keeps not helping on this model, it is switched off for it (it would only waste power)."""
+    if _pending["conv"] != conv_id or _pending["tokens"] < REREAD_MIN:
+        _pending.update(conv="", tokens=0)
+        return
+    _pending.update(conv="", tokens=0)
+    alls = db.get_setting(PREREAD, {}) or {}
+    s = alls.setdefault(model_id, {"runs": 0, "helped": 0, "missed": 0})
+    if cached >= fresh:
+        s["helped"] += 1
+        s["missed"] = 0
+    else:
+        s["missed"] += 1
+        if s["missed"] >= PREREAD_MISSES:
+            s["off"] = True
+    db.set_setting(PREREAD, alls)
+
+
 def forget_engine() -> None:
     """The engine was restarted or swapped: the next reply reads its chat fresh, and that isn't a re-read."""
     state.last_conv = ""
+    _pending.update(conv="", tokens=0)
 
 
 @router.get("/api/reuse")
 async def get_reuse() -> dict[str, Any]:
     from . import llm
     st = llm.manager.status()
-    return {"stats": db.get_setting(STATS, {}) or {}, "sticky_notes": db.get_setting("sticky_notes", "auto"),
+    return {"stats": db.get_setting(STATS, {}) or {}, "read_ahead": db.get_setting(PREREAD, {}) or {}, "sticky_notes": db.get_setting("sticky_notes", "auto"),
             "token_ratio": db.get_setting(RATIOS, {}) or {}, "engine": {k: st.get(k) for k in
                                                                         ("model_id", "ctx", "lanes", "bites", "cache_ram_mb")}}
 

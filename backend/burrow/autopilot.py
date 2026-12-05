@@ -419,6 +419,10 @@ async def tick() -> str:
     if tune_all():
         did.append("tuned")
     await check_offers()
+    if away():  # v0.74.2: tune the loaded chat model's engine settings for this PC (once per model)
+        from . import tuneup
+        if await tuneup.tick_away():
+            did.append("tuneup")
     if away() and db.get_setting("auto_model_downloads", True):
         from . import recommend  # late import
         busy_sids = {sid for sid, o in _offers().items() if o.get("state") in ("downloading", "testing")}
