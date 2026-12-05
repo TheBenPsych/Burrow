@@ -3,6 +3,37 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.71.0] – 2026-12-05 · Minecraft, deeper
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Minecraft page** (sidebar → More → Minecraft), with ten tools:
+- **Resource pack**: pick a theme and the blocks and items to redraw. They are drawn in one style, one at a time,
+  and download as a pack for the Minecraft version you pick.
+- **Build it in Minecraft**: a picture as pixel art (standing or flat, any block set), or a 3D model as a coloured
+  statue, as a data pack. One command builds it where you stand, and a list says how many of each block it uses.
+- **Mob maker**: for Java, a named version of an existing mob with its own health, speed, damage, size and held
+  item. For Bedrock, brand new mobs with their own shape, texture, walk animation and spawn egg.
+- **Biomes and dimensions**: your own biomes (sky, fog, water, grass and leaf colours, trees, ores, mobs) and a new
+  dimension to visit with one command. Describe them and the chat model fills in the settings.
+- **Quest book**: quests as advancements (get, defeat, find a biome) with item and XP rewards, one after another or
+  in any order, plus a book that lists them. The chat model can write a whole quest line.
+- **Bedrock add-ons**: items, food, blocks (with light) and mobs from your pictures as one .mcaddon file.
+- **Minecraft server in one click**: plain or Fabric, the right Java fetched once, a memory check so the PC never
+  runs short, start and stop (saves first), console commands, who is playing, add mods, data packs and modpacks,
+  and download the world. At first only this PC can join; letting friends on your network join asks you first.
+  You accept the Minecraft EULA yourself first. It never starts with Windows.
+- **Modpack maker**: search Modrinth, pick mods, and Burrow adds the mods they need and makes a .mrpack for Prism
+  Launcher or the Modrinth App.
+- **Mod page**: description, summary, tags, changelog, icon and gallery pictures for Modrinth or CurseForge, with
+  steps. Burrow never uploads anything.
+- **Translate your mod**: the language file in up to 20 languages (and Bedrock .lang files). Lines where a code like
+  %s would break stay in English.
+
+### Bug fixes
+- Cleaning up after training a look now retries for a moment on Windows when a file is still in use.
+
 ## [0.70.0] – 2026-12-05 · 3D
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

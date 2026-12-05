@@ -5,7 +5,7 @@ import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { deleteChatsWithUndo } from "./Toast";
 import { Glyph } from "./glyphs";
 import {
-  IconBook, IconBox, IconBulb, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
+  IconBook, IconBox, IconCube, IconBulb, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
   IconCheck, IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
   IconUsers, IconVideo, IconWand, IconFilm, IconShapes, IconMusic, IconPixels, IconGlobe, IconPin, Logo,
 } from "./icons";
@@ -70,6 +70,7 @@ export function Sidebar(p: SidebarProps) {
     { key: "3d", label: "3D", icon: <IconBox /> },
     { key: "sounds", label: "Music & sounds", icon: <IconMusic /> },
     { key: "gameart", label: "Game art", icon: <IconPixels /> },
+    { key: "minecraft", label: "Minecraft", icon: <IconCube /> },
     { key: "browser", label: "Browser", icon: <IconGlobe /> },
     { key: "code", label: "Code", icon: <IconCode /> },
     { key: "models", label: "Models", icon: <IconBox />, badge: p.modelUpdates },
