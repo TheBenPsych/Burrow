@@ -118,6 +118,10 @@ def test_train_a_look_end_to_end(client, monkeypatch):
     lora = db.get_model(t["lora_id"])
     assert lora["kind"] == "lora" and lora["meta"]["trained_words"] == ["maren_look"] and t["strength"] == 0.7
     assert (config.kind_dir("lora") / lora["files"][0]).exists()
+    for _ in range(50):  # tidied in the background (slower on Windows)
+        if not (training.TRAIN_DIR / ch["id"] / "run").exists():
+            break
+        time.sleep(0.1)
     assert not (training.TRAIN_DIR / ch["id"] / "run").exists()  # cached files tidied away
     # every picture of her now uses it, with the trigger word
     r = client.post(f"/api/characters/{ch['id']}/picture", json={"prompt": "cooking", "batch": 1}).json()
