@@ -8,6 +8,25 @@ hasn't answered yet.
 
 ---
 
+## Idea batches, batch 12 (2026-12-05) — Waiting
+20 more Claude-style everyday touches: retry with options, time on hover, Up arrow edits your last message, unsent text
+kept per chat, scrolling that stays out of your way, change one part of a page, drag chats into projects, recents
+grouped by date, file previews, spinner on chats still replying, friendly error cards, model loading shown in the box,
+continue in a new chat, link previews, a / menu, peek at a chat, buttons show their shortcut, back where you left off,
+send while it's still replying, Stop puts your message back.
+
+## Idea batches, batch 11 (2026-12-05)
+
+What the Claude look is still missing (UI overhaul, "Claude style" as a switchable UI style). Picked on the Burrow
+idea picker cards, each showing Claude / Burrow today / Burrow Claude style side by side. Design sheet:
+https://claude.ai/artifact/MygmtddCrQHuM5QhFayVF3 (design first, build only after Ben says go).
+- **Yes (all 20):** 1 a font like Claude's (Lexend kept as "Easy to read"), 2 watch it think, 3 steps fold into one
+  line, 4 example prompts on home, 5 a greeting that changes, 6 picture viewer, 7 files in this chat, 8 source
+  previews, 9 settings like Claude's (Capabilities switches), 10 a memory page, 11 a usage page, 12 every tool page
+  matches, 13 one Customize page, 14 sidebar peeks open, 15 one kind of pop-up, 16 thumbs down teaches it, 17 a
+  Claude-style welcome, 18 ideas gallery for pages, 19 more models in the model menu, 20 soft motion
+- Ben's note on 10: allow importing memory from other AIs, and give a prompt to use as a handoff.
+
 ## Idea batches, batch 10 (2026-12-04)
 
 Speed and performance. Every idea keeps the fit checks. Picked on the Burrow idea picker cards.
