@@ -1,9 +1,11 @@
+import { FromFolderDialog } from "../components/Bridges";
 import { MouseEvent, useEffect, useMemo, useState } from "react";
 import { ReadyNote } from "../components/ReadyNote";
-import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo } from "../api";
+import { Storage, threadsApi, tidyApi } from "../threads";
+import { Character, CodeProject, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo, fmtBytes } from "../api";
 import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
-import { IconChat, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPlus, IconSearch, IconStar, IconTrash, IconUpload } from "../components/icons";
+import { IconChat, IconChevronRight, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPlus, IconSearch, IconStar, IconTrash, IconUpload, IconUsers } from "../components/icons";
 import { Modal } from "../components/Modal";
 import { Glyph, GlyphPicker, GlyphSvg, PROJECT_ICONS, glyphFor } from "../components/glyphs";
 import { ModelMenu } from "../components/ModelMenu";
@@ -33,6 +35,7 @@ async function readNoteFile(f: File): Promise<string> {
 export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string) => void; onChanged: () => void }) {
   const [list, setList] = useState<Project[] | null>(null);
   const [making, setMaking] = useState(false);
+  const [fromFolder, setFromFolder] = useState(false);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"recent" | "name">("recent");
@@ -82,6 +85,7 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
             <label className="btn" title="Open a .burrowstory file someone shared: the whole story, its characters, lore and pictures">
               <IconUpload /> {opening ? "Opening…" : "Open a story file"}
               <input type="file" hidden accept=".burrowstory" disabled={opening} onChange={(e) => { openStory(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <button className="btn" onClick={() => setFromFolder(true)} title="A project that answers from the files in a folder on your PC">From a folder</button>
             <button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> New project</button></div></div>
         <p className="calm-lead">A project keeps related chats together, like one story world. Its instructions, cast and knowledge are
           shared by every chat in it.</p>
@@ -103,6 +107,7 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
           {rest.length > 0 && <>{starred.length > 0 && <div className="calm-sub"><span>All projects</span></div>}<div className="proj-grid">{rest.map(card)}</div></>}
         </>}
       </div>
+      {fromFolder && <FromFolderDialog onClose={() => setFromFolder(false)} onMade={(id) => { onChanged(); go("project", id); }} />}
       {making && <NewProjectDialog onClose={() => setMaking(false)} onMade={(p) => { onChanged(); go("project", p.id); }} />}
     </div>
   );
@@ -182,9 +187,11 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   const [comicOpen, setComicOpen] = useState(false);
   const [novelOpen, setNovelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [room, setRoom] = useState<Storage | null>(null);  // v0.63.0 storage per project
   const ready = sys?.llm.state === "ready" || sys?.llm.state === "loading" || !!sys?.chat_swapped_out || !!sys?.chat_autoload;
 
   const load = () => api.project(id).then((x) => { setP(x); setInstr(x.instructions); setInstrSaved(true); }).catch((e) => setErr(e.message));
+  useEffect(() => { tidyApi.storage(id).then(setRoom).catch(() => {}); }, [id]);
   useEffect(() => { load(); api.characters().then(setChars).catch(() => {}); api.settings().then((s) => setDefaultCtx(s.default_ctx)).catch(() => {}); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!p) return <><div className="topbar"><h1>Project</h1></div><div className="page narrow">{err ? <ErrorNote>{err}</ErrorNote> : <div className="empty"><span className="spinner" /></div>}</div></>;
@@ -281,6 +288,14 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
             <ReadyNote sys={sys} />
             {err && <ErrorNote style={{ marginTop: 12 }}>{err}</ErrorNote>}
             <div style={{ marginTop: 14 }}><FirstTime id="projects" /></div>
+            <button className="proj-coord" onClick={async () => {
+              try { const c = await threadsApi.coordinator(p.id); onChanged(); go("chat", c.id); } catch (e) { setErr((e as Error).message); }
+            }}>
+              <IconUsers className="ico" /><span className="grow"><b>Coordinator and threads</b><br />
+                <span className="faint small">Talk to the coordinator on the left; it starts threads that work on their own, shown on the right.</span></span>
+              <IconChevronRight className="ico" /></button>
+            {room && <div className="hint proj-room">This project uses {fmtBytes(room.total_bytes)}: {room.chats} chats ({fmtBytes(room.text_bytes)} of text),
+              {" "}{room.pictures} pictures ({fmtBytes(room.picture_bytes)}). <a href={tidyApi.zipUrl(p.id)} download>Download everything as a ZIP</a> (clear file names).</div>}
             <div className="calm-sub" style={{ marginTop: 26 }}><span>Chats in this project</span><span className="faint">Each chat is a chapter</span></div>
             {(p.conversations || []).length === 0 && <div className="hint">No chats yet. Type above to start the first one.</div>}
             <div className="proj-chats">

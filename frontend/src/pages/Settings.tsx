@@ -1,3 +1,4 @@
+import { AddonsCard, SafetyCard } from "../components/Bridges";
 import { SelfTestCard } from "../components/SelfTest";
 import { ImportHistoryCard } from "../components/ImportHistory";
 import { DesktopCard } from "../components/DesktopCard";
@@ -12,19 +13,21 @@ import { ConnectorsCard } from "../components/Connectors";
 import { SkillsCard } from "../components/Skills";
 import { ProfileCard } from "../components/Styles";
 import { toast } from "../components/Toast";
-import { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AboutYouCards } from "../components/AboutYou";
 import { InstalledModel, NoRepeat, Settings, SystemInfo, UpdateInfo, api, fmtBytes } from "../api";
 import { StorageCard } from "../components/StorageCard";
 import { SpeedCard } from "../components/SpeedCard";
 import { FasterCard } from "../components/FasterCard";
 import { CleanupCard } from "../components/CleanupCard";
+import { DupesCard, TidyFolderCard } from "../components/TidyCards";
 import { VoiceCard } from "../components/VoiceCard";
 import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
 import { ChangeList } from "../components/WhatsNew";
 import { IconChat, IconChip, IconDrive, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconWand, IconX } from "../components/icons";
 import { TutorialModal } from "../tutorials";
-import { ChatWidth, TEXT_SIZES, THEMES, ThemeId, getBookText, getChatWidth, getLessMotion, getTextSize, getTheme,
+import { ThemeMaker } from "../components/ThemeMaker";
+import { ChatWidth, TEXT_SIZES, THEMES, ThemeId, getCustom, getBookText, getChatWidth, getLessMotion, getTextSize, getTheme,
   setBookText, setChatWidth, setLessMotion, setTextSize, setTheme } from "../theme";
 
 // Stage 7: Settings is split into sections (a list on the left, pills on a phone), with a search box that looks
@@ -55,7 +58,33 @@ function savedSection(): SectionId {
 const Showing = createContext<{ sec: SectionId; searching: boolean }>({ sec: "look", searching: false });
 function Item({ k, children }: { k: SectionId; children: ReactNode }) {
   const { sec, searching } = useContext(Showing);
-  return searching || k === sec ? <div data-item data-sec={k}>{children}</div> : null;
+  return searching || k === sec ? <div data-item data-sec={k} className="set-item"><ExplainSetting />{children}</div> : null;
+}
+
+/** v0.60.0 explain any setting: the ? on each card says what it does in plain words, with what it's set to now. */
+function ExplainSetting() {
+  const [text, setText] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ask = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (text !== null) { setText(null); return; }
+    const card = e.currentTarget.parentElement?.querySelector(".card");
+    const label = card?.querySelector("h2, h3")?.textContent?.trim() || "";
+    if (!card || !label) return;
+    const hint = [...card.querySelectorAll(".hint, p")].map((x) => x.textContent?.trim() || "").filter(Boolean).join(" ").slice(0, 1800);
+    const boxes = [...card.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    const sels = [...card.querySelectorAll<HTMLSelectElement>("select")];
+    const value = boxes.length === 1 ? (boxes[0].checked ? "On" : "Off")
+      : sels.length === 1 ? (sels[0].selectedOptions[0]?.textContent || "") : "";
+    setBusy(true);
+    try { setText((await api.explainSetting(label, hint, value)).text); }
+    catch (er) { setText((er as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="explain-wrap">
+      <button className="explain-q" onClick={ask} title="Explain this setting in plain words" aria-label="Explain this setting">{busy ? "…" : "?"}</button>
+      {text !== null && <div className="explain-pop" role="note">{text}</div>}
+    </div>
+  );
 }
 
 const MOTION_TIP = "Turns off sliding and fading. Spinners still turn slowly so you can tell Burrow is working.";
@@ -153,7 +182,16 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
                   <span className="nm">{t.name}</span><span className="bl">{t.blurb}</span>
                 </button>
               ))}
+              {getCustom() && <button role="radio" aria-checked={theme === "custom"} className={"theme-opt" + (theme === "custom" ? " on" : "")}
+                onClick={() => { setTheme("custom"); setThemeState("custom"); }}>
+                <span className="sw">{[getCustom()!.bg, getCustom()!.text, getCustom()!.accent].map((c, i) => <i key={i} style={{ background: c }} />)}</span>
+                <span className="nm">My theme</span><span className="bl">The one you made below</span>
+              </button>}
             </div>
+            <details className="tm-details" style={{ marginTop: 12 }}>
+              <summary>Make your own theme</summary>
+              <ThemeMaker onSaved={() => setThemeState("custom")} />
+            </details>
           </div>
           </Item>
           <Item k="look"><AppWindowCard /></Item>
@@ -230,6 +268,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item k="chat"><TeamCard /></Item>
           <Item k="chat"><MeaningCard /></Item>
           <Item k="skills"><SkillsCard /></Item>
+          <Item k="skills"><AddonsCard /></Item>
           <Item k="skills"><ConnectorsCard /></Item>
           <Item k="chat">
           <div className="card">
@@ -357,6 +396,12 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               colors. The drawing that matches best comes first, and if none match, it draws once more by itself. It runs
               on the processor and adds a few seconds.</p>
             <label className="toggle">
+              <input type="checkbox" checked={s.picture_check !== false} onChange={(e) => save({ picture_check: e.target.checked })} />
+              Check every picture has what you asked for (recommended)</label>
+            <p className="hint">On anime and tag-style models, Burrow reads each finished picture and ticks off what you asked for:
+              how many people, clothes, things they hold, the place. If something clear is missing, it draws again (up to
+              twice) and keeps the best one. It runs on the processor.</p>
+            <label className="toggle">
               <input type="checkbox" checked={s.story_keeper} onChange={(e) => save({ story_keeper: e.target.checked })} />
               Story keeper in story chats (recommended)</label>
             <p className="hint">Keeps track of what everyone is wearing, how they are and what has happened, so long stories
@@ -445,10 +490,13 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           </Item>
           <Item k="storage"><StorageCard /></Item>
           <Item k="storage"><CleanupCard /></Item>
+          <Item k="storage"><DupesCard /></Item>
+          <Item k="storage"><TidyFolderCard /></Item>
           <Item k="storage"><BackupCard /></Item>
           <Item k="storage"><DesktopCard /></Item>
           <Item k="storage"><ImportHistoryCard /></Item>
           <Item k="privacy"><PrivacyCard /></Item>
+          <Item k="privacy"><SafetyCard /></Item>
           <Item k="privacy"><OnlineCard /></Item>
           <Item k="privacy"><PhoneCard /></Item>
           <Item k="privacy"><AppsCard /></Item>

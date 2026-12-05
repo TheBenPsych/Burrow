@@ -1,0 +1,54 @@
+/* v0.61.0 coordinator and threads */
+.thr-panel { flex: 0 0 340px; min-width: 300px; border-left: 1px solid var(--line); background: var(--panel); padding: 12px 14px; overflow: auto;
+  display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.thr-head { display: flex; align-items: center; gap: 8px; }
+.thr-head strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thr-sub { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); margin-top: 6px; }
+.thr-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  text-align: left; font: inherit; color: var(--text); }
+.thr-card.wait { border-color: var(--accent); }
+.thr-card.thr-result { cursor: pointer; }
+.thr-card.thr-result:hover, .thr-open:hover .thr-title { border-color: var(--line-strong); color: var(--accent); }
+.thr-open { display: flex; flex-direction: column; gap: 4px; border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.thr-title { font-weight: 600; }
+.thr-state { font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.thr-state.s-done { color: var(--good); } .thr-state.s-error { color: var(--bad); }
+.thr-last { font-size: 12.5px; color: var(--faint); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.thr-bar { height: 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.thr-bar i { display: block; height: 100%; background: var(--accent); transition: width .4s ease; }
+.thr-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+.thr-new textarea, .thr-panel > textarea { width: 100%; resize: vertical; }
+.thr-card input { flex: 1; min-width: 0; }
+.spinner.sm { width: 11px; height: 11px; border-width: 2px; }
+.proj-coord { display: flex; gap: 12px; align-items: center; padding: 12px 14px; margin: 14px 0 0; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.proj-coord:hover { border-color: var(--accent); }
+@media (max-width: 1000px) { .thr-panel { position: fixed; right: 0; top: 0; bottom: 0; z-index: 40; box-shadow: var(--shadow-pop); } }
+/* v0.62.0 */
+.thr-tabs { display: flex; gap: 2px; }
+.thr-tabs button { flex: 1; font-size: 12.5px; }
+.thr-opt { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); margin: 6px 0; flex-wrap: wrap; }
+.thr-opt select { flex: 1; min-width: 0; }
+.thr-ways { display: grid; gap: 6px; margin-bottom: 6px; }
+.thr-line { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px;
+  border-radius: 10px; background: var(--panel-2); }
+.thr-line .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.thr-aside-pick { font-size: 12px; padding: 3px 6px; max-width: 120px; }
+.thr-aside summary { cursor: pointer; }
+.thr-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.thr-pics button { border: 0; padding: 0; background: none; cursor: pointer; border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
+.thr-pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thr-notes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.thr-askbox { display: grid; gap: 8px; }
+.thr-lib { display: grid; gap: 8px; }
+/* v0.63.0 */
+.thr-line-item { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--muted);
+  font: inherit; font-size: 13px; padding: 4px 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thr-line-item:hover { color: var(--text); }
+.thr-decisions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; }
+.thr-decisions li { padding: 6px 8px; border-radius: 8px; background: var(--panel-2); }
+.dupe-group { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.dupe-group label { position: relative; width: 92px; cursor: pointer; }
+.dupe-group img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; display: block; }
+.dupe-group input { position: absolute; top: 6px; left: 6px; }
+.dupe-group .keep { position: absolute; bottom: 4px; left: 4px; font-size: 11px; background: var(--panel); padding: 1px 5px; border-radius: 6px; }

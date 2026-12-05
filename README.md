@@ -149,6 +149,19 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   your files. Click a file under an answer to see the exact part it used.
 - 🎧 **Audiobooks with chapters**, a voice for each character, and pick up where you stopped.
 - 📦 **Share a whole story** (chats, characters, lore and pictures) as one file.
+- ⌨️ **A smarter message box**: type **@** to bring in a character, project or earlier chat. Pasted code gets a
+  code box and spreadsheet cells become a table. Highlight words in a reply to Ask, Explain, Rewrite, Draw, Save or
+  Read them aloud. The chat menu has an **Outline** to jump to any question, every setting has a **?** that explains
+  it, and **Make your own theme** checks your colours stay easy to read.
+- 🧵 **Coordinator and threads**: in a project, talk to a coordinator that starts threads for bigger pieces of work.
+  Each thread works on its own with a live checklist; questions wait for you at the top, results land on the right.
+  Threads take turns on the graphics card, hand work to each other, share the project's notes, and can try two ways
+  so you keep the better one. The Library tab collects everything they made.
+- 🧹 **Tidy**: one button tidies a project (with Undo all), every choice made lands on a decision list, a duplicate
+  finder spots pictures you have twice, and **Tidy any folder** sorts a messy folder like Downloads (nothing deleted).
+- 🔌 **Works with other tools**: make a project from a folder, carry a chat over to another AI, share your skills
+  and tools as one file, try a GitHub project in the sandbox, run ComfyUI workflow files as a simple form, send
+  things from your phone, and every model download is checked for hidden programs.
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.

@@ -858,6 +858,7 @@ def keep_look(cid: str, body: KeepIn) -> dict[str, Any]:
 class DrawIn(BaseModel):
     prompt: str = Field("", max_length=3000)  # what to draw; empty = let the chat model pick from the reply
     index: int | None = Field(None, ge=0, le=99)  # draw the reply's Nth <picture> tag (one that was never started)
+    passage: str = Field("", max_length=4000)  # v0.60.0: draw only these highlighted words of the reply
 
 
 async def ai_prompt(conv: dict[str, Any], msg: dict[str, Any], model: dict[str, Any]) -> tuple[str, str]:
@@ -915,7 +916,7 @@ async def draw_this(cid: str, mid: str, body: DrawIn) -> dict[str, Any]:
         t = tags[body.index]
         return _start(_add(cid, mid, body.index, t["prompt"], t["who"]), conv, t["shape"])
     if not prompt:
-        prompt, who = await ai_prompt(conv, msg, model)
+        prompt, who = await ai_prompt(conv, {**msg, "content": body.passage} if body.passage.strip() else msg, model)
     have = _existing(mid)
     idx = max(max(have) + 1 if have else 0, 100)  # "Draw this" pictures go under the reply, after tag pictures
     return _start(_add(cid, mid, idx, prompt, who), conv)

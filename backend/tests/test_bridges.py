@@ -1,0 +1,87 @@
+import base64
+
+import pytest
+
+
+@pytest.fixture()
+def client():
+    from fastapi.testclient import TestClient
+
+    from burrow.main import app
+    with TestClient(app) as c:
+        yield c
+
+
+def test_project_from_folder(client, tmp_path):
+    from burrow import db
+    d = tmp_path / "My Notes"
+    d.mkdir()
+    (d / "a.md").write_text("The dragon sleeps under the hill.")
+    (d / "b.txt").write_text("Bring a lantern.")
+    r = client.post("/api/projects/from-folder", json={"path": str(d)}).json()
+    p = r["project"]
+    try:
+        assert p["name"] == "My Notes" and "2 files" in p["instructions"]
+        assert db.get_setting(f"folder_link:{p['id']}") == str(d)
+    finally:
+        client.delete(f"/api/projects/{p['id']}")
+    assert client.post("/api/projects/from-folder", json={"path": str(tmp_path / "nope")}).status_code == 400
+
+
+def test_handoff_text(client):
+    from burrow import db
+    c = db.create_conversation("Trip", None, "Be brief.")
+    db.add_message(c["id"], "user", "Plan a trip to the coast")
+    db.add_message(c["id"], "assistant", "<think>hmm</think>Sure: day one, the harbour.")
+    t = client.get(f"/api/conversations/{c['id']}/handoff").json()["text"]
+    assert "Be brief." in t and "**Me:** Plan a trip" in t and "the harbour" in t and "<think>" not in t
+    assert t.strip().endswith("Carry on from here.")
+    client.delete(f"/api/conversations/{c['id']}")
+
+
+def test_addons_roundtrip(client):
+    from burrow import db, inbox, prompts
+    client.post("/api/skills", json={"name": "Pirate talk", "when": "pirates", "text": "Talk like a pirate."})
+    pack = client.get("/api/addons/export").json()
+    assert any(s["name"] == "Pirate talk" for s in pack["skills"])
+    pack["prompts"] = [{"title": "Haiku", "text": "Write a haiku about {topic}"}]
+    pack["my_tools"] = [{"name": "dice", "description": "Rolls dice", "code": "print(4)"}]
+    look = client.post("/api/addons/import", json={"pack": pack}).json()
+    assert look["inside"]["prompts"] == ["Haiku"] and look["warning"]
+    r = client.post("/api/addons/import", json={"pack": pack, "pick": {"prompts": [0], "my_tools": [0]}}).json()
+    assert r["added"] == 1 and r["tools_waiting"] == 1
+    assert any(p["title"] == "Haiku" for p in prompts.all_prompts())
+    item = next(i for i in inbox.items("open") if "dice" in i["title"])
+    assert item["ref"]["action"] == "make_tool"
+    inbox.close(item["id"])
+    assert client.post("/api/addons/import", json={"pack": {"x": 1}}).status_code == 400
+    db.set_setting("skills", [s for s in db.get_setting("skills", []) if s.get("name") != "Pirate talk"])
+    db.set_setting("prompts", [p for p in prompts.all_prompts() if p["title"] != "Haiku"])
+
+
+def test_phone_send(client):
+    from burrow import db, inbox
+    from PIL import Image
+    import io
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(buf, "PNG")
+    data = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    assert client.post("/api/phone/send", json={"text": "look at this https://example.com", "image": data}).json()["ok"]
+    item = next(i for i in inbox.items("open") if i["title"].startswith("From your phone"))
+    assert item["ref"]["image_id"]
+    r = client.post(f"/api/inbox/{item['id']}", json={"answer": "Start a chat with it"}).json()
+    assert "Started a chat" in r["note"]
+    cid = db.get_setting("phone_last_chat")
+    assert "example.com" in db.list_messages(cid)[0]["content"]
+    client.delete(f"/api/conversations/{cid}")
+    im = db.get_image(item["ref"]["image_id"])
+    from burrow import config
+    (config.GALLERY_DIR / im["file"]).unlink(missing_ok=True)
+    db.delete_image(im["id"])
+    assert client.post("/api/phone/send", json={}).status_code == 400
+
+
+def test_github_parse_and_fit():
+    from burrow import bridges
+    assert bridges._parse_gh("https://github.com/foo/bar.git") == ("foo", "bar")
+    assert bridges._fit_guess("Needs at least 16 GB VRAM")["needs_gb"] == 16

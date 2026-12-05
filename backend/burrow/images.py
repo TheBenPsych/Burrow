@@ -593,6 +593,8 @@ class ImageJobs:
             outputs = [outputs[i] for i in sorted(range(len(outputs)), key=lambda i: (-undressed[i], i))]
         if not people and outputs and not init_image and not self._cancelled(job):
             outputs = await self._look_check(job, p, model, settings, outputs, progress)
+            if not (job.get("look_check") or {}).get("redrawn"):
+                outputs = await self._ask_check(job, p, model, settings, outputs, progress)
             try:  # v0.47.0: drawings with broken hands or faces go last; a single one is drawn once more
                 from . import storypilot
                 outputs = await storypilot.best_first(self, job, p, settings, outputs, progress)
@@ -703,6 +705,45 @@ class ImageJobs:
             except Exception:  # noqa: BLE001 - the first picture is already saved; a failed extra step costs nothing
                 logging.exception("Couldn't start the upscale finish")
         return started
+
+    async def _ask_check(self, job: dict[str, Any], p: dict[str, Any], model: dict[str, Any], settings: dict[str, Any],
+                         outputs: list[dict[str, Any]], progress: Callable[[dict[str, Any]], None]) -> list[dict[str, Any]]:
+        """v0.60.0 every picture checked against what you asked (see askcheck.py). Never loses a picture."""
+        from . import askcheck, tagger
+        try:
+            from .image_tools import wants_tags
+            tags = wants_tags(model, p.get("style"))
+        except Exception:  # noqa: BLE001
+            tags = False
+        if quick_test(p) or not askcheck.worth_checking(p, (model.get("meta") or {}).get("family", ""), tags) or not tagger.have_model():
+            return outputs
+        wanted = await asyncio.to_thread(askcheck.checkable, p.get("prompt") or "")
+        if len(wanted) < 2:
+            return outputs
+
+        def src_of(o: dict[str, Any]) -> Path:
+            return config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
+
+        job["status"] = "Checking the picture has what you asked for…"
+        pool = [(o, *(await asyncio.to_thread(askcheck.score, src_of(o), wanted))) for o in outputs]
+        redrawn = 0
+        while max(sc for _, sc, _ in pool) < askcheck.PASS and redrawn < askcheck.MAX_REDRAWS and not self._cancelled(job):
+            best_missing = min(pool, key=lambda x: -x[1])[2]
+            job["status"] = f"Something you asked for was missing ({', '.join(best_missing[:3])}): drawing again…"
+            try:
+                more = await comfy.manager.run(families.build_workflow(
+                    {**settings, "seed": int(settings["seed"]) + 7919 * (redrawn + 2)}), progress,
+                    lambda: job["id"] in self._cancel)
+            except comfy.ComfyError:
+                break
+            redrawn += 1
+            pool += [(o, *(await asyncio.to_thread(askcheck.score, src_of(o), wanted))) for o in more]
+        pool.sort(key=lambda x: -x[1])
+        keep = pool[:len(outputs)]
+        for o, _, _ in pool[len(outputs):]:
+            src_of(o).unlink(missing_ok=True)
+        job["ask_check"] = {"wanted": wanted, "missing": keep[0][2], "score": round(keep[0][1], 2), "redrawn": redrawn}
+        return [o for o, _, _ in keep]
 
     async def _look_check(self, job: dict[str, Any], p: dict[str, Any], model: dict[str, Any], settings: dict[str, Any],
                           outputs: list[dict[str, Any]], progress: Callable[[dict[str, Any]], None]) -> list[dict[str, Any]]:

@@ -35,6 +35,11 @@ docs/DECISIONS.md). Built in this order:
 | Faster swaps, loading and app | instant return to long chats, swap while you type, you go first, job line that saves swaps, Windows speed check, fastest drive, fresh engines, snappy pages | Done (v0.57.0) |
 | See your speed | why was that slow with Fix it, real speed per model, slowdown alarm after updates, read aloud that starts at once, read aloud switch, Alt+R anywhere | Done (v0.58.0) |
 | The chat does everything | step cards, make and train a look from one chat, edit the plan before a goal starts, rewind to here, mini job window | Done (v0.59.0) |
+| Smarter message box | @ mentions, smart paste, highlight to act, chat outline, explain any setting, theme maker with contrast check, every picture checked against what you asked | Done (v0.60.0) |
+| Projects with a coordinator and threads | coordinator chat with threads on the right, thread cards with progress, live checklist, waiting on you, result cards, new thread from anything, pause, stop or change | Done (v0.61.0) |
+| Threads that work together | one-at-a-time card line, split into threads, handoffs, shared project memory, project library, set aside, coordinator on the processor, threads ask each other, ask the project, try two ways | Done (v0.62.0) |
+| Tidy | tidy now with undo all, coordinator tidies up, one-line finished threads, folded drafts, storage per project, clear file names, decision list, undo a whole thread, duplicate finder, tidy any folder | Done (v0.63.0) |
+| Work with other tools | project from a folder, continue in another AI, share your own add-ons, try any AI project from GitHub, ComfyUI workflows without nodes, send from your phone, download safety check | Done (v0.64.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

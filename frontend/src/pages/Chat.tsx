@@ -1,5 +1,9 @@
+import { HandoffDialog } from "../components/Bridges";
 import { PromptsDialog, fillComposer } from "../components/Prompts";
 import { FlowCard } from "../components/FlowCard";
+import { ChatOutline } from "../components/ChatOutline";
+import { ThreadSide, ThreadsPanel } from "../components/ThreadsPanel";
+import { threadsApi } from "../threads";
 import { useSwapWhileTyping } from "../faster";
 import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
@@ -299,15 +303,39 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [renaming, setRenaming] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   // Select text in a reply → "Ask about this" quotes it into the message box (like Claude).
-  const [sel, setSel] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [sel, setSel] = useState<{ text: string; x: number; y: number; mid: string } | null>(null);
   const onSelectEnd = () => setTimeout(() => {
     const s = window.getSelection();
     const t = s?.toString().trim() || "";
     const node = s?.anchorNode instanceof Element ? s.anchorNode : s?.anchorNode?.parentElement;
     if (!t || t.length < 2 || !s?.rangeCount || !node?.closest(".msg.assistant .md")) { setSel(null); return; }
     const r = s.getRangeAt(0).getBoundingClientRect();
-    setSel({ text: t.slice(0, 2000), x: r.left + r.width / 2, y: r.top });
+    const mid = node.closest<HTMLElement>(".msg")?.dataset.mid || "";
+    setSel({ text: t.slice(0, 2000), x: Math.min(Math.max(r.left + r.width / 2, 190), window.innerWidth - 190), y: r.top, mid });
   }, 0);
+  // v0.60.0 highlight to act: Ask, Explain, Rewrite, Draw, Save to notes, Read aloud
+  const selDone = () => { setSel(null); window.getSelection()?.removeAllRanges(); };
+  const selQuote = (t: string) => t.split("\n").map((l) => "> " + l).join("\n");
+  const selAct = async (what: "explain" | "rewrite" | "draw" | "save" | "read" | "thread") => {
+    if (!sel || !conv) return;
+    const t = sel.text, mid = sel.mid;
+    selDone();
+    if (what === "explain") sendText(`${selQuote(t)}\n\nExplain this part in simple words.`);
+    else if (what === "rewrite") sendText(`${selQuote(t)}\n\nRewrite just this part so it reads better. Show only the new version.`);
+    else if (what === "read") speak("sel-" + mid, t, conv.character_id || "");
+    else if (what === "thread" && conv.project_id) {  // v0.61.0 new thread from anything
+      const ask = window.prompt("What should the new thread do with this?", "Work on this:") ?? "";
+      if (!ask.trim()) return;
+      try { const th = await threadsApi.start(conv.project_id, `${ask.trim()}\n\n${selQuote(t)}`, "", `chat:${conv.id}:${mid}`);
+        toast(`Started the thread "${th.title}"`); } catch (e) { setError((e as Error).message); }
+    }
+    else if (what === "save") {
+      try { toast((await api.saveNote(conv.id, t)).message); } catch (e) { setError((e as Error).message); }
+    } else if (what === "draw" && mid) {
+      try { const p = await api.drawThis(conv.id, mid, "", undefined, t); setPics((x) => x && { ...x, items: [...x.items, p] }); refreshPics(); }
+      catch (e) { setError((e as Error).message); }
+    }
+  };
   const askAbout = () => {
     if (!sel) return;
     const quote = sel.text.split("\n").map((l) => "> " + l).join("\n");
@@ -330,6 +358,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     try { await voiceApi.save({ auto_read: on }); await voiceStatus(true); } catch { setReadAloud(!on); }
   };
   const [directorOpen, setDirectorOpen] = useState(false);
+  const [outline, setOutline] = useState(false);
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [sideHidden, setSideHidden] = useState(false);  // v0.61.0 threads / checklist panel
   const [groupOpen, setGroupOpen] = useState(false);
   const [nextSpeaker, setNextSpeaker] = useState("");
   const [chapterBusy, setChapterBusy] = useState(false);
@@ -860,6 +891,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <MenuItem icon={<IconStar />} onClick={() => { close(); togglePin(); }}>{conv.pinned ? "Unstar" : "Star"}</MenuItem>
                   <MenuItem icon={<IconEdit />} onClick={() => { close(); setRenaming(true); }}>Rename</MenuItem>
                   <MenuItem icon={<IconSliders />} onClick={() => { close(); setDrawer(!drawer); }}>{drawer ? "Hide chat settings" : "Chat settings"}</MenuItem>
+                  {sideHidden && (conv.settings?.coordinator === true || typeof conv.settings?.thread === "string") &&
+                    <MenuItem icon={<IconUsers />} onClick={() => { close(); setSideHidden(false); }}>{conv.settings?.coordinator ? "Show threads" : "Show the checklist"}</MenuItem>}
+                  <MenuItem icon={<IconCopy />} onClick={() => { close(); setHandoffOpen(true); }} hint="The whole chat as one message to paste into another AI">Continue in another AI</MenuItem>
+                  <MenuItem icon={<IconBook />} onClick={() => { close(); setOutline(!outline); }} hint="Jump to any question in this chat">{outline ? "Hide outline" : "Outline"}</MenuItem>
                   <MenuItem icon={<IconHeart />} onClick={() => { close(); setRememberOpen(true); }} hint="Pick things for the AI to remember about you">Remember</MenuItem>
                   {(conv.character_id || conv.project_id || ((conv.settings?.group as string[] | undefined) || []).length > 0) &&
                     <MenuItem icon={<IconUsers />} onClick={() => { close(); setKeeperOpen(true); }} hint="What everyone is wearing, how they are, and what has happened">Story keeper</MenuItem>}
@@ -1012,8 +1047,18 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
             {sys?.llm.state === "error" && sys.llm.error && <ErrorNote>{sys.llm.error}</ErrorNote>}
           </div>
         </div>
-        {sel && <button className="ask-about" style={{ left: sel.x, top: sel.y }} onMouseDown={(e) => e.preventDefault()} onClick={askAbout}>
-          <IconChat className="ico" /> Ask about this</button>}
+        {handoffOpen && <HandoffDialog cid={conv.id} onClose={() => setHandoffOpen(false)} />}
+        {outline && <ChatOutline msgs={msgs} onClose={() => setOutline(false)} />}
+        {sel && <div className="ask-about sel-bar" role="toolbar" aria-label="Do something with the highlighted words" style={{ left: sel.x, top: sel.y }}
+          onMouseDown={(e) => e.preventDefault()}>
+          <button onClick={askAbout} title="Quote it in your message"><IconChat className="ico" /> Ask</button>
+          <button onClick={() => selAct("explain")} title="Explain it in simple words"><IconBulb className="ico" /> Explain</button>
+          {!streaming && <button onClick={() => selAct("rewrite")} title="Write just this part again"><IconEdit className="ico" /> Rewrite</button>}
+          {!streaming && sel.mid && <button onClick={() => selAct("draw")} title="Make a picture of this part"><IconImage className="ico" /> Draw</button>}
+          <button onClick={() => selAct("save")} title={conv.project_id ? "Save to this project's notes" : "Save to what Burrow remembers"}><IconNote className="ico" /> Save</button>
+          <button onClick={() => selAct("read")} title="Read it aloud"><IconSpeaker className="ico" /> Read</button>
+          {conv.project_id && <button onClick={() => selAct("thread")} title="Start a thread in this project that works on this"><IconUsers className="ico" /> Thread</button>}
+        </div>}
         <div className="composer">
           {!atBottom && msgs.length > 0 && <button className="to-bottom" aria-label="Jump to the newest message" title="Jump to the newest message"
             onClick={() => { const el = scroller.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }}><IconChevronDown /></button>}
@@ -1145,6 +1190,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           </div>
         </div>
       </div>
+      {!(art && artList && artList.length > 0) && !sideHidden && conv.project_id && conv.settings?.coordinator === true &&
+        <ThreadsPanel pid={conv.project_id} go={go} onClose={() => setSideHidden(true)} />}
+      {!(art && artList && artList.length > 0) && !sideHidden && typeof conv.settings?.thread === "string" &&
+        <ThreadSide tid={conv.settings.thread as string} go={go} onClose={() => setSideHidden(true)} />}
       {art && artList && artList.length > 0 && (
         <ArtifactPanel versions={artList} index={art.index ?? artList.length - 1} streaming={streaming}
           onIndex={(i) => setArt({ id: art.id, index: i >= artList.length - 1 ? null : i })}

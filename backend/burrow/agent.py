@@ -267,6 +267,8 @@ def _spec(name: str, a: dict[str, Any]) -> dict[str, Any]:
     for k, t in a["params"].items():
         base = t.split(" ", 1)[0]
         props[k] = {"type": base, **({"description": t.split(" ", 1)[1].strip("()")} if " " in t else {})}
+        if base == "array":  # v0.62.0 a list of {title, ask} (split into threads)
+            props[k]["items"] = {"type": "object", "properties": {"title": {"type": "string"}, "ask": {"type": "string"}}}
     desc = a["desc"]
     if name == "run_my_tool" and my_tools():
         desc += " Saved tools: " + "; ".join(f"{t['name']} ({t['description'][:80]})" for t in my_tools()[:12])
@@ -274,9 +276,10 @@ def _spec(name: str, a: dict[str, Any]) -> dict[str, Any]:
                                              "parameters": {"type": "object", "properties": props, "required": a["required"]}}}
 
 
-def specs(names: list[str] | None = None) -> list[dict[str, Any]]:
+def specs(names: list[str] | None = None, coordinator: bool = False) -> list[dict[str, Any]]:
+    """coordinator (v0.61.0): a project's coordinator chat also gets the thread tools."""
     return [_spec(n, a) for n, a in ACTIONS.items() if (names is None or n in names)
-            and (n != "run_my_tool" or my_tools())]
+            and (n != "run_my_tool" or my_tools()) and (coordinator or not a.get("coordinator"))]
 
 
 async def do(name: str, args: dict[str, Any], ctx: dict[str, Any], approved: bool = False) -> str:
@@ -360,10 +363,11 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
     if not msgs[-1:] or msgs[-1]["role"] != "user" or msgs[-1]["content"] != question:
         msgs.append({"role": "user", "content": question})
     ctx = {"cid": conv["id"], "conv": conv}
+    coord = bool((conv.get("settings") or {}).get("coordinator"))
     done: list[str] = []
     for n in range(MAX_CALLS):
         try:
-            reply = await complete_tools(msgs, specs(), {"think": False, "max_tokens": 900, "temperature": 0.2})
+            reply = await complete_tools(msgs, specs(coordinator=coord), {"think": False, "max_tokens": 900, "temperature": 0.2})
         except Exception as e:  # noqa: BLE001 - the chat reply still goes ahead
             if "tool" in str(e).lower():
                 yield ("step", "tools", "This chat model can't use Burrow's tools, so it answers without them.", "error")
@@ -432,3 +436,10 @@ def delete_tool(name: str) -> dict[str, Any]:
 @router.post("/api/assistant/tools/{name}/run")
 async def run_tool(name: str, body: dict[str, str]) -> dict[str, str]:
     return {"output": await _run_my_tool({"name": name, "input": body.get("input", "")}, {"cid": "tools"})}
+
+
+try:  # v0.61.0 the coordinator's thread tools
+    from . import threads as _threads
+    ACTIONS.update(_threads.ACTIONS)
+except Exception:  # noqa: BLE001
+    pass

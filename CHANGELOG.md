@@ -3,6 +3,120 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.64.0] – 2026-12-05 · Work with other tools
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Project from a folder**: Projects → **From a folder**. Point it at a folder of notes, documents or code; every
+  chat in the project answers from those files, says which file, and keeps up when they change.
+- **Continue in another AI**: chat title menu → **Continue in another AI** squeezes the whole chat into one message
+  (short, medium or long) to paste into another AI or another Burrow.
+- **Share your add-ons** (Settings → Skills): save the skills, prompts, tools and picture styles you made into one
+  file, or add someone else's. You tick what comes in, and shared tools wait in your Inbox for your OK.
+- **Try a project from GitHub** (Code page): paste a link, get a plain-words "what it is and how to try it", then
+  **Try it in the sandbox** downloads and sets it up inside the locked sandbox.
+- **ComfyUI workflows without nodes** (Images → **Workflows**): add a workflow file and it becomes a simple form
+  (words, size, steps, strengths, starting picture). It runs with the usual graphics card checks, and tells you which
+  model files to get first.
+- **Send to Burrow from your phone**: open Burrow's address on your phone and add **#send** to the end. Text, links
+  and photos land in the Inbox, with **Start a chat with it**.
+- **Download safety check** (Settings → Privacy): every model download is checked for hidden programs before it's
+  used, and a bad one is deleted with the reason. **Check the model files I have** checks what's already there.
+
+### Changes
+- Model downloads now pass the safety check after the file check.
+
+## [0.63.0] – 2026-12-05 · Tidy
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Tidy now, with Undo all**: the **Tidy** button on the threads list shows what it would do, then does it in one
+  go: unclear chat names get clear ones, finished threads fold into one line, old unstarted plans and stopped threads
+  are put away, and notes that say the same thing twice are switched off. **Undo tidy** puts everything back.
+  Nothing is ever deleted.
+- **The coordinator tidies up**: once a few things pile up, it tidies by itself and tells you, with Undo (switch it
+  off in the Tidy box).
+- **Finished threads shrink to one line** and **plans waiting for Start fold away**, so the list shows what's going on.
+- **Storage per project**: the project page says how much room its chats and pictures take.
+- **Clear file names**: **Download everything as a ZIP** on the project page, with a folder per chat and names like
+  "Chapter 1 - 03 - harbour at dawn.png".
+- **Project decision list**: the **Decisions** tab lists every choice made in the project: your answers to threads,
+  plans you started, ways you kept, and what threads decided. Add your own too.
+- **Undo a whole thread**: on a thread's checklist, **Undo this whole thread** puts its chat and the notes it saved
+  aside (not deleted). Bring it back from **Undone** in the threads list.
+- **Duplicate finder** (Settings → Storage): finds pictures you have more than once and model files you have twice.
+  You see every group, the best copy is kept, and nothing goes until you tick and press Delete. Locked looks are
+  never offered.
+- **Tidy any folder** (Settings → Storage): sorts the loose files in a folder like Downloads into folders by kind.
+  Files are only moved, and Undo moves them all back. System folders and Burrow's own folders are refused.
+
+## [0.62.0] – 2026-12-05 · Threads that work together
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **One at a time on the graphics card**: threads take turns, so they never fight over memory. A strip at the top of
+  the threads list says which thread has the card now and which come next, and each card says its place in line.
+- **Split a big ask into threads**: ask the coordinator for something big and it splits it into a few threads. They
+  can run in order, each one starting with what the one before made.
+- **Handoffs between threads**: New thread → **Start after** another thread. It waits, then starts with that
+  thread's result.
+- **Shared project memory**: every thread reads the project's notes, and saves names, places and decisions it makes
+  there, so all threads (and your chats) stay on the same page.
+- **Project library**: the **Library** tab on the threads list shows every picture, piece of writing and shared note
+  the threads made.
+- **Set a thread aside**: for a day, 3 days, a week, or until you bring it back. It pauses and folds away, then comes
+  back by itself.
+- **The coordinator never waits for the graphics card**: while pictures or training use the card, the coordinator
+  answers on the processor with the small helper model (Settings → Models → Helper) and can still start threads.
+- **Threads ask each other, and ask the project**: a thread can ask another thread about what it made, or ask the
+  whole project. You can too, in the **Ask the project** tab.
+- **Try two ways**: New thread → **Try two ways**. Two threads do the same ask differently; press **Keep this one** on
+  the better one and the other is set aside.
+
+## [0.61.0] – 2026-12-05 · Projects with a coordinator and threads
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Coordinator and threads**: on a project's page, press **Coordinator and threads**. You talk to the coordinator
+  in the chat on the left. For work that takes a while it starts threads, which work on their own and show on the
+  right as cards with their progress. Split a big ask and it starts a few.
+- **Thread page with a live checklist**: open a thread to see its chat, with its checklist on the right ticking off
+  as it goes. Its plan shows first so you can change, add or remove steps before pressing Start.
+- **Waiting on you**: when a thread needs an answer, the question sits at the top of the threads list. Pick an
+  option or type an answer right there and the thread carries on.
+- **Result cards**: finished threads show their result on the right, and the coordinator's chat says what each one
+  made.
+- **New thread from anything**: press **New thread** in the threads list, or highlight words in any chat in a
+  project and press **Thread**.
+- **Pause, stop or change a thread**: Pause keeps its place, Carry on picks it up, Stop ends it, and **Change it**
+  sends a new instruction (a finished thread picks up again for it).
+
+## [0.60.0] – 2026-12-05 · A smarter message box
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **@ mentions**: type **@** in the message box to pick a character, a project or an earlier chat. When you send,
+  the AI reads what you named (the character's description, the project's notes, or the chat's summary and last
+  messages). A step under the reply says what it read.
+- **Smart paste**: pasted code gets a code box, and cells copied from a spreadsheet become a table. **Undo** next
+  to the note puts back exactly what you pasted.
+- **Highlight to act**: highlight words in a reply for **Ask**, **Explain**, **Rewrite**, **Draw**, **Save** (to
+  the project's notes, or to what Burrow remembers about you) and **Read** aloud.
+- **Chat outline**: chat menu → **Outline** lists every question you asked and the headings in replies. Click one
+  to jump there.
+- **Explain any setting**: the small **?** on each Settings card explains it in plain words, with what it's set to
+  now. The loaded chat model writes it; without one, the card's own help is shown (nothing is loaded for it).
+- **Make your own theme**: Settings → Look and feel → **Make your own theme**. Pick a background, text and accent
+  colour, see it right away, and a contrast check says if text is hard to read, with **Fix it**.
+- **Every picture checked against what you asked**: on anime and tag-style models, each finished picture is read
+  on the processor and ticked off against your prompt (how many people, clothes, things held, the place). If
+  something clear is missing it draws again, up to twice, and keeps the best. Switch in Settings → Pictures.
+
 ## [0.59.0] – 2026-12-04 · The chat does everything
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

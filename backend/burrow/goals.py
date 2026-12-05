@@ -229,14 +229,38 @@ async def _run_all() -> None:
             await run(ready[0]["id"])
 
 
-def _specs() -> list[dict[str, Any]]:
+def _specs(in_thread: bool = False) -> list[dict[str, Any]]:
+    tools = dict(GOAL_TOOLS)
+    if in_thread:  # v0.62.0 shared project memory, ask other threads, ask the project
+        from . import threads
+        tools.update(threads.GOAL_TOOLS)
     out = [{"type": "function", "function": {"name": n, "description": t["desc"], "parameters": t["schema"]}}
-           for n, t in GOAL_TOOLS.items()]
+           for n, t in tools.items()]
     return out + agent.specs([n for n in agent.ACTIONS if n not in ("start_goal",)])
 
 
+def tell(gid: str, text: str) -> None:
+    """v0.61.0 a new instruction for a goal (a thread's "change it"): read at its next step. A goal that had ended
+    picks up again from where it was."""
+    told = db.get_setting("goal_told", {}) or {}
+    told[gid] = [*(told.get(gid) or []), text[:4000]][-10:]
+    db.set_setting("goal_told", told)
+    g = get(gid)
+    if g and g["state"] in ("done", "stopped", "error", "paused"):
+        _save(gid, state="queued", error="")
+        kick()
+
+
+def _told(gid: str) -> list[str]:
+    told = db.get_setting("goal_told", {}) or {}
+    out = told.pop(gid, None) or []
+    if out:
+        db.set_setting("goal_told", told)
+    return [f"New instruction from the user: {t}" for t in out]
+
+
 def _answers(g: dict[str, Any], seen: set[str]) -> list[str]:
-    out = []
+    out = _told(g["id"])
     for it in inbox.answered("goal", g["id"]):
         if it["id"] not in seen:
             seen.add(it["id"])
@@ -269,9 +293,18 @@ async def run(gid: str) -> dict[str, Any]:
     _log(g, "Working on it")
     msgs: list[dict[str, Any]] = [{"role": "system", "content": RULES},
                                   {"role": "user", "content": f"The goal: {g['goal']}"}]
-    if g["plan"]:  # picking up after a pause: say where it was
+    if g["plan"] and all(s.get("done") for s in g["plan"]):  # v0.61.0 a finished thread was given something new
+        msgs.append({"role": "user", "content": "Your earlier plan is all done. Read the new instruction below, add "
+                     "steps for it with update_plan, do them, then call finish again."})
+    elif g["plan"]:  # picking up after a pause: say where it was
         msgs.append({"role": "user", "content": "You already planned this (continue from the first step not done):\n"
                      + "\n".join(f"- [{'x' if s.get('done') else ' '}] {s['text']}" for s in g["plan"])})
+    from . import threads  # late import
+    in_thread = bool(threads.by_goal(gid))
+    if in_thread and conv.get("project_id"):  # v0.62.0 every thread reads the shared project memory
+        shared = threads.project_context(conv["project_id"])
+        if shared:
+            msgs.insert(1, {"role": "system", "content": shared})
     seen: set[str] = set()
     ctx = {"cid": g["conversation_id"], "conv": conv, "goal": gid}
     try:
@@ -289,11 +322,12 @@ async def run(gid: str) -> dict[str, Any]:
             notes = _answers(g, seen)
             if notes:
                 msgs.append({"role": "user", "content": "\n".join(notes)})
-            if len(msgs) > 24:  # keep the start (rules, goal) and the most recent steps
-                msgs = msgs[:2] + msgs[-20:]
-                while msgs[2]["role"] == "tool":
-                    msgs.pop(2)
-            reply = await llm.manager.complete_tools(msgs, _specs(), {"think": False, "max_tokens": 3000,
+            if len(msgs) > 24:  # keep the start (rules, shared memory, goal) and the most recent steps
+                head = 3 if msgs[1]["role"] == "system" else 2
+                msgs = msgs[:head] + msgs[-20:]
+                while msgs[head]["role"] == "tool":
+                    msgs.pop(head)
+            reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {"think": False, "max_tokens": 3000,
                                                                       "temperature": 0.7})
             calls = reply.get("tool_calls") or []
             if not calls:
@@ -355,6 +389,11 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         return "Asked. Carry on with what doesn't depend on the answer."
     if name == "finish":
         return "Finished."
+    if name in ("save_to_project", "ask_thread", "ask_project"):
+        from . import threads  # late import
+        out = await threads.goal_tool(name, args, g)
+        _log(g, f"{name.replace('_', ' ').capitalize()}: {out[:150]}")
+        return out
     if name in agent.ACTIONS:
         a = agent.ACTIONS[name]
         out = await agent.do(name, args, ctx)
@@ -386,6 +425,11 @@ async def _finish(g: dict[str, Any], summary: str) -> None:
         db.add_message(g["conversation_id"], "assistant", f"**Goal done.** {summary}")
     autolog.record("agent", f"Finished a big goal: {g['goal'][:140]}")
     _notify(g, summary)
+    try:
+        from . import threads  # late import: v0.61.0 result cards
+        threads.on_goal_done(g, summary)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _notify(g: dict[str, Any], summary: str) -> None:
@@ -397,6 +441,11 @@ def _notify(g: dict[str, Any], summary: str) -> None:
 
 
 def _on_answer(item: dict[str, Any], text: str) -> str:
+    try:  # v0.63.0 project decision list
+        from . import threads
+        threads.on_answer(item["ref"].get("goal", ""), item.get("title", ""), text)
+    except Exception:  # noqa: BLE001
+        pass
     g = get(item["ref"].get("goal", ""))
     if g and g["state"] in ("done", "error", "stopped"):
         return "The goal had already finished; the answer is noted."
