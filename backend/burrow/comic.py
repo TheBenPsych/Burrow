@@ -329,7 +329,6 @@ class PlanIn(BaseModel):
 
 @router.post("/api/comic/plan/{kind}/{oid}")
 async def plan(kind: str, oid: str, body: PlanIn) -> dict[str, Any]:
-    import asyncio
     import uuid
     _title, convs = _convs(kind, oid)
     todo = gaps(convs)[: body.max_new]
