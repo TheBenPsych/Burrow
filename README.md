@@ -162,6 +162,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🔌 **Works with other tools**: make a project from a folder, carry a chat over to another AI, share your skills
   and tools as one file, try a GitHub project in the sandbox, run ComfyUI workflow files as a simple form, send
   things from your phone, and every model download is checked for hidden programs.
+- 🗓️ **Everyday helpers**: a calendar with reminders and to-do lists, meals from what's in your fridge, receipts and
+  spending, letters and forms, a trip planner, a shopping helper, a job application kit, and an email helper that
+  never sends anything by itself.
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.

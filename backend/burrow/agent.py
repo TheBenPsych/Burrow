@@ -36,7 +36,8 @@ WANTS = re.compile(
     r"\b(make|create|add|set ?up|start|save|remember|write|put|build|generate|compose|search|look up|find|roll|"
     r"run|use|plan|turn|new)\b.{0,60}\b(character|persona|project|draft|document|manuscript|song|music|track|tune|"
     r"tool|dice|calculator|converter|generator|memory|remember|goal|plan|web|online|past chats?|earlier chats?|"
-    r"that|this|it|look|lora)\b|\bremember (that|this|me|my)\b|\b(my|a) (tools?)\b|\btrain\b", re.I)
+    r"that|this|it|look|lora)\b|\bremember (that|this|me|my)\b|\b(my|a) (tools?)\b|\btrain\b|"
+    r"\b(remind me|calendar|diary|to-?do|shopping list|appointment|agenda|what'?s on|i spent|spent \d)", re.I)
 
 
 def ask_level() -> str:
@@ -437,6 +438,12 @@ def delete_tool(name: str) -> dict[str, Any]:
 async def run_tool(name: str, body: dict[str, str]) -> dict[str, str]:
     return {"output": await _run_my_tool({"name": name, "input": body.get("input", "")}, {"cid": "tools"})}
 
+
+try:  # v0.65.0 calendar, lists and spending from any chat
+    from . import everyday as _everyday
+    ACTIONS.update(_everyday.ACTIONS)
+except Exception:  # noqa: BLE001
+    pass
 
 try:  # v0.61.0 the coordinator's thread tools
     from . import threads as _threads

@@ -30,7 +30,7 @@ from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
-from . import ahead, bridges, dupes, faster, feel, flows, msgbox, notify, recipes, scanner, speedup, speedwatch, threads, tidy
+from . import ahead, bridges, dupes, everyday, faster, feel, flows, msgbox, notify, recipes, scanner, speedup, speedwatch, threads, tidy
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -57,6 +57,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     healthy = asyncio.create_task(healthcheck.watch())  # v0.43.0: health check on open + auto tidy while open
     piloted = asyncio.create_task(autopilot.watch())  # v0.44.0: models on autopilot (only while you're away)
     notify.watch_pictures()  # v0.49.0: a pop-up when long picture jobs finish (only while Burrow is open)
+    reminders = asyncio.create_task(everyday.reminder_watch())  # v0.65.0: calendar pop-ups (only while Burrow is open)
     goaled = asyncio.create_task(goals.resume_waiting())  # v0.46.0: big goals carry on after a restart
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
@@ -80,6 +81,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     healthy.cancel()
     piloted.cancel()
     goaled.cancel()
+    reminders.cancel()
     secure.cancel()
     await tls.front.stop()
     night.cancel()
@@ -117,6 +119,7 @@ app.include_router(dupes.router)
 app.include_router(recipes.router)
 app.include_router(scanner.router)
 app.include_router(bridges.router)
+app.include_router(everyday.router)
 app.include_router(flows.router)
 app.include_router(docmake.router)
 app.include_router(miniapp.router)

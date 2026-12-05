@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.65.0] – 2026-12-05 · Everyday helpers
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Helpers page** (sidebar → More → Helpers): everyday jobs in one place, done by your own chat model on your PC.
+- **Calendar and to-dos**: a month calendar, lists (To-do, Shopping, or your own), and a pop-up reminder before each
+  event while Burrow is open. Type times the easy way ("friday 3pm"). Save or add **.ics** calendar files, which
+  Google Calendar and Outlook both read. Any chat can add to them too: "remind me to call mum on friday at 6".
+- **Fridge to meals**: say what you've got (or add a photo, with a model that sees pictures) and get three meals with
+  steps. **Add missing items to my shopping list** in one click.
+- **Receipts and spending**: read a receipt photo, or type it in. Totals per month and per category, and a .csv for a
+  spreadsheet. Chats can note spending too ("I spent 12 on lunch").
+- **Forms and letters**: complaints, refunds, appeals and form answers, with [blanks] for what only you know and a
+  "before you send it" checklist. Download as Word or PDF.
+- **Trip planner**: a day-by-day plan with travel, rough costs, packing and what to book. Tick **Look it up online**
+  for current info, and **Put it on my calendar** adds each day.
+- **Shopping helper**: what matters, three good options in a table, which fits you, and what to avoid.
+- **Job application kit**: paste the advert and your CV to get what they want, how you match, a tailored CV, a cover
+  letter and interview practice. It never invents experience.
+- **Email helper**: writes replies and new emails. It never sends anything: **Copy**, or **Open in my email program**
+  to check and send it yourself.
+
 ## [0.64.0] – 2026-12-05 · Work with other tools
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

@@ -59,7 +59,9 @@ export function Sidebar(p: SidebarProps) {
     { key: "write", label: "Write", icon: <IconBook /> },
     { key: "image", label: "Images", icon: <IconImage /> },
   ];
+  // v0.65.0 everyday helpers live under More
   const extra: Nav[] = [
+    { key: "helpers", label: "Helpers", icon: <IconCheck /> },
     { key: "video", label: "Video", icon: <IconVideo /> },
     { key: "sounds", label: "Music & sounds", icon: <IconMusic /> },
     { key: "gameart", label: "Game art", icon: <IconPixels /> },

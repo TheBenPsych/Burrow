@@ -1,0 +1,17 @@
+/* v0.65.0 Helpers page */
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+.cal-head { font-size: 12px; color: var(--muted); text-align: center; padding: 2px 0; }
+.cal-day { min-height: 74px; border: 1px solid var(--line); border-radius: 8px; padding: 4px; font-size: 12px; overflow: hidden; }
+.cal-day.empty { border-color: transparent; }
+.cal-day.today { border-color: var(--accent); }
+.cal-n { display: block; color: var(--muted); font-size: 11px; }
+.cal-ev { background: var(--accent-soft); border-radius: 5px; padding: 1px 4px; margin-top: 2px; position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 14px; }
+.cal-x { position: absolute; right: 2px; top: 0; background: none; border: 0; color: inherit; cursor: pointer; opacity: .5; padding: 0; }
+.cal-x:hover { opacity: 1; }
+.spend-bar { display: grid; grid-template-columns: 110px 1fr 80px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+.spend-bar div { background: var(--line); border-radius: 5px; height: 10px; overflow: hidden; }
+.spend-bar i { display: block; height: 100%; background: var(--accent); }
+.spend-bar b { text-align: right; }
+.spend-table { width: 100%; margin-top: 10px; font-size: 13px; border-collapse: collapse; }
+.spend-table td { padding: 4px 6px; border-top: 1px solid var(--line); }
+@media (max-width: 640px) { .cal-day { min-height: 48px; } .cal-ev { font-size: 10px; } }

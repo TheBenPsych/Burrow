@@ -40,6 +40,7 @@ docs/DECISIONS.md). Built in this order:
 | Threads that work together | one-at-a-time card line, split into threads, handoffs, shared project memory, project library, set aside, coordinator on the processor, threads ask each other, ask the project, try two ways | Done (v0.62.0) |
 | Tidy | tidy now with undo all, coordinator tidies up, one-line finished threads, folded drafts, storage per project, clear file names, decision list, undo a whole thread, duplicate finder, tidy any folder | Done (v0.63.0) |
 | Work with other tools | project from a folder, continue in another AI, share your own add-ons, try any AI project from GitHub, ComfyUI workflows without nodes, send from your phone, download safety check | Done (v0.64.0) |
+| Everyday helpers | calendar and to-dos, fridge to meals, receipts and spending, forms and letters, trip planner, shopping helper, job application kit, email helper (never sends) | Done (v0.65.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)

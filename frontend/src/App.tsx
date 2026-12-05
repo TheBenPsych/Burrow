@@ -1,3 +1,4 @@
+import { HelpersPage } from "./pages/Helpers";
 import { SendPage } from "./components/Bridges";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { JobWindow } from "./components/JobWindow";
@@ -268,6 +269,7 @@ export function App() {
     case "compare": body = <ComparePage go={go} />; break;
     case "write": body = <WritePage key={route.id || "all"} id={route.id} go={go} />; break;
     case "send": body = <SendPage />; break;
+    case "helpers": body = <HelpersPage key={route.id || "today"} id={route.id} />; break;
     case "code": body = <CodePage key={route.id || "all"} id={route.id} go={go} />; break;
     default:
       body = route.id
