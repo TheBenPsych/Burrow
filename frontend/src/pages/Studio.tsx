@@ -314,7 +314,7 @@ function Sketch() {
         </div>
       </div>
       <div className="studio-side">
-        <label className="field"><span>What is it?</span><textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="a lighthouse on a cliff at sunset, painting" /></label>
+        <label className="field"><span>What is it?</span><textarea className="tool-box" rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="a lighthouse on a cliff at sunset, painting" /></label>
         <label className="field"><span>Picture model</span><select value={model} onChange={(e) => setModel(e.target.value)}>
           <option value="">the one I used last</option>{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
         <label className="slider-row small"><span>Follow my drawing</span><input type="range" min={0} max={1} step={0.05} value={follow} onChange={(e) => setFollow(Number(e.target.value))} /></label>

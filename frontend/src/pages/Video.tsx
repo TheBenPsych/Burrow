@@ -322,7 +322,7 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
       )}
 
       <label className="field"><span>What should move? (optional)</span>
-        <textarea rows={2} value={motion} onChange={(e) => setMotion(e.target.value)}
+        <textarea className="tool-box" rows={2} value={motion} onChange={(e) => setMotion(e.target.value)}
           placeholder={`Plain words work best, e.g. "she turns her head and smiles, wind in her hair, the camera slowly moves closer". Empty: ${eng.default_motion}.`} /></label>
       <div className="row wrap" style={{ gap: 6, marginTop: -6, marginBottom: 12 }}>
         <button className="btn small" disabled={writing || motion.trim().length < 2} onClick={writeMotion}

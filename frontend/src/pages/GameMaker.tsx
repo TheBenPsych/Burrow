@@ -103,7 +103,7 @@ function MakeGame({ go }: { go: Go }) {
   const [batch, setBatch] = useState<Batch | null>(null);
   const { busy, error, run } = useRun();
   return <div className="card">
-    <textarea rows={5} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="A cat that jumps between rooftops collecting fish, avoiding seagulls. Gets faster over time." />
+    <textarea className="tool-box" rows={5} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="A cat that jumps between rooftops collecting fish, avoiding seagulls. Gets faster over time." />
     <div className="row" style={{ gap: 12, flexWrap: "wrap", marginTop: 6 }}>
       <label>For <select value={target} onChange={(e) => setTarget(e.target.value)}><option value="browser">Browser (plays anywhere)</option><option value="godot">Godot 4</option></select></label>
       <label><input type="checkbox" checked={pixel} onChange={(e) => setPixel(e.target.checked)} /> Pixel art</label>
@@ -301,7 +301,7 @@ function Roblox() {
   const [stages, setStages] = useState(12);
   const { busy, error, run } = useRun();
   return <div className="card">
-    <textarea rows={4} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="A lava obby with coins and a timer, or a sword fighting arena with power-ups..." />
+    <textarea className="tool-box" rows={4} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="A lava obby with coins and a timer, or a sword fighting arena with power-ups..." />
     <div className="row" style={{ gap: 10, flexWrap: "wrap", marginTop: 6 }}>
       <label>Start from <select value={kind} onChange={(e) => setKind(e.target.value)}><option value="obby">An obby course</option><option value="arena">An empty arena</option><option value="custom">Only my idea</option></select></label>
       {kind === "obby" && <label>Stages <input type="number" min={3} max={60} value={stages} onChange={(e) => setStages(+e.target.value)} /></label>}

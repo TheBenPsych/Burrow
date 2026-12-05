@@ -1018,3 +1018,7 @@ button.flow-pic:hover { border-color: var(--accent); }
 .job-window .jw-bar { height: 4px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
 .job-window .jw-bar > div { height: 100%; background: var(--accent); }
 .flip-x { transform: scaleX(-1); }
+
+/* v0.78.0 text boxes written without a type (on some tool pages) get the same look as the others */
+input:not([type]) { background: var(--surface, var(--bg)); color: inherit; font: inherit; border: 1px solid var(--line); border-radius: 9px; padding: 7px 11px; outline: none; }
+input:not([type]):focus { border-color: var(--accent); }

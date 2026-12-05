@@ -72,7 +72,7 @@ function TalkStart({ go }: { go: Go }) {
       <strong>What do you want to make?</strong>
       <p className="muted small" style={{ margin: "4px 0 10px" }}>Talk it through first: ask questions, agree on a plan, then press
         Start building. Nothing is changed until you do.</p>
-      <textarea rows={3} value={text} placeholder="For example: A Minecraft mod with ruby ore, ruby tools and a ruby block. Which version should I use?"
+      <textarea className="tool-box" rows={3} value={text} placeholder="For example: A Minecraft mod with ruby ore, ruby tools and a ruby block. Which version should I use?"
         onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go2(); } }} />
       <div className="row" style={{ marginTop: 8 }}>
         <WebPill on={web} onToggle={() => setWeb(!web)} />
