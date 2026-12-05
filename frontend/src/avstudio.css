@@ -1,0 +1,10 @@
+/* v0.68.0 Video & audio */
+.av-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.av-result { display: flex; flex-direction: column; gap: 8px; }
+.av-result video, .av-result img { width: 100%; border-radius: 8px; background: #000; max-height: 320px; object-fit: contain; }
+.av-result audio { width: 100%; }
+.av-preview { white-space: pre-wrap; font-size: 0.85em; color: var(--muted); margin: 0; max-height: 120px; overflow: auto; }
+.av-job .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 6px; }
+.av-job .bar > div { height: 100%; background: var(--accent); transition: width 0.4s; }
+.av-clip input[type="number"] { width: 70px; }
+.av-meme { max-width: 100%; max-height: 360px; border-radius: 8px; }

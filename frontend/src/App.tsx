@@ -1,4 +1,6 @@
 import { StudioPage } from "./pages/Studio";
+import { AvPage } from "./pages/AvStudio";
+import { DesignPage } from "./pages/Design";
 import { LearnPage } from "./pages/Learn";
 import { HelpersPage } from "./pages/Helpers";
 import { SendPage } from "./components/Bridges";
@@ -272,6 +274,8 @@ export function App() {
     case "write": body = <WritePage key={route.id || "all"} id={route.id} go={go} />; break;
     case "send": body = <SendPage />; break;
     case "studio": body = <StudioPage key={route.id || "photo"} id={route.id} go={go} />; break;
+    case "av": body = <AvPage key={route.id || "edit"} id={route.id} go={go} />; break;
+    case "design": body = <DesignPage key={route.id || "logo"} id={route.id} go={go} />; break;
     case "learn": body = <LearnPage key={route.id || "tutor"} id={route.id} go={go} />; break;
     case "helpers": body = <HelpersPage key={route.id || "today"} id={route.id} />; break;
     case "code": body = <CodePage key={route.id || "all"} id={route.id} go={go} />; break;

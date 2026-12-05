@@ -7,7 +7,7 @@ import { Glyph } from "./glyphs";
 import {
   IconBook, IconBox, IconBulb, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
   IconCheck, IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
-  IconUsers, IconVideo, IconWand, IconShapes, IconMusic, IconPixels, IconGlobe, IconPin, Logo,
+  IconUsers, IconVideo, IconWand, IconFilm, IconShapes, IconMusic, IconPixels, IconGlobe, IconPin, Logo,
 } from "./icons";
 
 // v0.17.0: a calm, Claude-like sidebar. A few main links, everything else folded under "More", starred chats,
@@ -65,6 +65,8 @@ export function Sidebar(p: SidebarProps) {
     { key: "learn", label: "Learn", icon: <IconBulb /> },
     { key: "studio", label: "Studio", icon: <IconWand /> },
     { key: "video", label: "Video", icon: <IconVideo /> },
+    { key: "av", label: "Video & audio", icon: <IconFilm /> },
+    { key: "design", label: "Design", icon: <IconShapes /> },
     { key: "sounds", label: "Music & sounds", icon: <IconMusic /> },
     { key: "gameart", label: "Game art", icon: <IconPixels /> },
     { key: "browser", label: "Browser", icon: <IconGlobe /> },

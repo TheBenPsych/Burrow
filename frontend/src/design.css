@@ -1,0 +1,13 @@
+/* v0.69.0 Design kit */
+.design-svg { background: repeating-conic-gradient(var(--line) 0% 25%, transparent 0% 50%) 50% / 20px 20px; }
+.design-svg img { width: 100%; max-height: 420px; object-fit: contain; }
+.design-preview { width: 100%; border-radius: 8px; }
+.glyph-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.glyph-row .chip { min-width: 30px; justify-content: center; }
+.glyph-row .chip.done { border-color: var(--accent); }
+.glyph-row .chip.on { background: var(--accent-soft); }
+.glyph-wrap { position: relative; }
+.glyph-label { position: absolute; top: 4px; left: 8px; color: #bbb; font-size: 14px; pointer-events: none; }
+.glyph-pad { width: 240px; height: 240px; background: #fff; border-radius: 8px; touch-action: none; cursor: crosshair;
+  background-image: linear-gradient(transparent calc(72% - 1px), #c9c9c9 calc(72% - 1px), #c9c9c9 72%, transparent 72%); }
+.font-preview { max-width: 100%; border-radius: 6px; background: #fff; }

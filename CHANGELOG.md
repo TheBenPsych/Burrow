@@ -3,6 +3,50 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.69.0] – 2026-12-05 · Design kit
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Design page** (sidebar → More → Design).
+- **Logo and vector maker**: the picture model draws four logo ideas in the style you pick (flat, mascot, emblem,
+  letter, line or pixel). Any picture turns into a clean **SVG** that scales to any size, and a **logo pack** with
+  app icon sizes and a browser tab icon.
+- **Font maker**: print a sheet, write the letters with a black pen and add a photo, or draw the letters right in
+  Burrow. You get a real font file (.ttf) to install on Windows and use in any app.
+- **Animated intro maker**: a title (and your logo) that zooms, fades, slides, types itself or glitches in, with an
+  optional whoosh, for wide, tall or square videos. It lands on the Video & audio page.
+- **Stream kit**: starting soon, be right back, offline and ending screens, an overlay with a webcam box, a webcam
+  frame, an alert box and channel panels, all in matching colours taken from your art, in one ZIP with OBS steps.
+- **Sticker and emote pack**: pictures cut out, given a white sticker edge and sized for Twitch, Discord, WhatsApp
+  and Telegram. It can also draw new expressions of one of your characters first (happy, laughing, sad and more),
+  looking the same every time.
+
+## [0.68.0] – 2026-12-05 · Video and audio
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Video & audio page** (sidebar → More → Video & audio). Almost everything runs on the processor, so the graphics
+  card stays free. Your files are never changed: every result is a new file you can play and download.
+- **Video studio**: put clips one after another, trim each one, speed up or slow down, mute, shape it for phones
+  (9:16), square or wide, a title at the start, and music underneath that fades out at the end.
+- **Remove a video's background**: see-through (WebM), green screen, blurred, or a plain colour behind the person.
+- **Subtitles**: the speech written out with times as .srt and .vtt files, translated by your chat model if you like,
+  or written onto the video.
+- **Dub into another language**: the speech is translated and read aloud in the new language, sped up to fit where
+  needed, with the original sound turned down underneath.
+- **Clean audio**: less hiss, mains hum removed (50 or 60 Hz), and an even volume.
+- **Voice changer**: deeper, higher, giant, chipmunk, robot, old radio, phone call, echo, big cave and ghostly.
+- **Split any song**: vocals, drums, bass and the rest as separate files, plus a karaoke version.
+- **Song to sheet music**: the notes of a tune as MusicXML (opens in MuseScore, free) and MIDI.
+- **Smoother and sharper clips**: twice the frames for smoother motion and twice the size.
+- **Motion from a video**: record yourself moving and your character copies it. A new video model, **Copy motion**,
+  makes the clip with the usual one-at-a-time loading and fit checks.
+- **GIFs and memes**: a GIF from any clip (with words if you like) and memes from any picture.
+- **Clips with sound**: after each new clip, Burrow makes a matching sound and puts it under the clip (needs the
+  sound effects model). There's a switch on the Video & audio page to turn it off.
+
 ## [0.67.0] – 2026-12-05 · Picture and photo studio
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
