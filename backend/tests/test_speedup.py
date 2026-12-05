@@ -138,7 +138,8 @@ def test_sage_flag_only_when_installed_and_not_failed(client, monkeypatch):
 
 def test_speed_api(client):
     r = client.get("/api/speed").json()
-    assert r["prefs"] == {"cache": True, "sage": True, "compile": True, "finish_upscale": False}
+    assert r["prefs"] == {"cache": True, "sage": True, "compile": True, "finish_upscale": False,
+                          "quick_draw": False, "light_decode": True}
     r = client.post("/api/speed/prefs", json={"compile": False}).json()
     assert r["prefs"]["compile"] is False
     client.post("/api/speed/prefs", json={"compile": True})

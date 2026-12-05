@@ -43,7 +43,9 @@ IMAGE_KINDS = ("checkpoint", "diffusion_model", "lora", "vae", "text_encoder", "
 KIND_DIRS = {"checkpoint": "checkpoints", "diffusion_model": "diffusion_models", "lora": "loras",
              "vae": "vae", "text_encoder": "text_encoders", "controlnet": "controlnet",
              # v0.39.0: talking characters and 3D figures
-             "model_patch": "model_patches", "audio_encoder": "audio_encoders", "clip_vision": "clip_vision"}
+             "model_patch": "model_patches", "audio_encoder": "audio_encoders", "clip_vision": "clip_vision",
+             # v0.75.1: small stand-in decoders (the light video decoder)
+             "vae_approx": "vae_approx"}
 for _d in KIND_DIRS.values():
     (IMAGE_DIR / _d).mkdir(parents=True, exist_ok=True)
 

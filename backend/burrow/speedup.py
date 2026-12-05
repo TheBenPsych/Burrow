@@ -7,6 +7,12 @@ one is really faster and the picture still looks the same:
 - faster maths (SageAttention, the engine's --use-sage-attention): about 20-30% faster on RTX 30-series cards;
 - compiled models (the engine's TorchCompileModel node): a version of the model built for this card, once.
 
+v0.75.1 adds:
+- the newer faster maths that is built into the picture engine itself (its --use-ck-attention): nothing to install,
+  tried first by the speed test, and the older add-on is only tried when this one isn't kept;
+- Quick draw: SDXL-type models (Illustrious, Pony, NoobAI) draw in 8 steps with the DMD2 speed-up file;
+- the light decoder for Fast clips: a 45 MB stand-in for the last step of a clip that needs far less memory.
+
 The speed tuner draws the same test picture with and without each one, keeps what is faster and looks the same,
 and saves the result per picture model ("speed_profiles"). Nothing here changes how much graphics card memory a
 picture needs, so the fit checks stay exactly as they were.
@@ -32,7 +38,14 @@ router = APIRouter()
 PREFS = "speed"  # {"cache": bool, "sage": bool, "compile": bool}: the user's switches (all on = let Burrow decide)
 PROFILES = "speed_profiles"  # {model file: {"cache": bool, "compile": bool, "tested_at", "results": [...]}}
 ENGINE = "speed_engine"  # {"sage": bool | None (untested), "error": str}
-DEFAULT_PREFS = {"cache": True, "sage": True, "compile": True, "finish_upscale": False}
+DEFAULT_PREFS = {"cache": True, "sage": True, "compile": True, "finish_upscale": False,
+                 "quick_draw": False, "light_decode": True}
+CK_FLAG = "--use-ck-attention"
+SAGE_FLAG = "--use-sage-attention"
+# Quick draw (v0.75.1): the DMD2 speed-up for SDXL-type models, from its makers' own page.
+QUICK = {"repo": "tianweiy/DMD2", "path": "dmd2_sdxl_4step_lora_fp16.safetensors",
+         "file": "dmd2_sdxl_4step_lora_fp16.safetensors", "size_mb": 394, "label": "Quick draw speed-up (DMD2)"}
+QUICK_SETTINGS = {"steps": 8, "cfg": 1.0, "sampler": "lcm", "scheduler": "exponential"}
 
 CACHE_THRESHOLD = 0.2  # the engine's own default: higher skips more steps but drifts further from the plain picture
 FEW_STEPS = 12  # Lightning / Turbo / 4-step models: nothing to skip, so step caching stays off
@@ -91,14 +104,36 @@ def engine_args() -> list[str]:
     """Extra flags for starting the picture engine. SageAttention only once it's installed and the speed test (or a
     test that is running now) found it faster with the same-looking pictures."""
     st = engine_state()
-    if prefs()["sage"] and st.get("sage") is True and st.get("installed") and extras_ready():
-        return ["--use-sage-attention"]
+    if not prefs()["sage"]:
+        return []
+    if st.get("ck") is True and ck_supported():  # v0.75.1: the engine's own newer version, nothing to install
+        return [CK_FLAG]
+    if st.get("sage") is True and st.get("installed") and extras_ready():
+        return [SAGE_FLAG]
     return []
+
+
+def ck_supported(refresh: bool = False) -> bool:
+    """This picture engine knows --use-ck-attention (read from its own list of flags; nothing is run)."""
+    if refresh or "ck" not in _ready:
+        try:
+            text = (Path(config.COMFY_MAIN).parent / "comfy" / "cli_args.py").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        _ready["ck"] = CK_FLAG in text
+    return _ready["ck"]
 
 
 def note_start_failed(args: list[str], log_tail: str) -> bool:
     """The engine didn't start. If it was started with SageAttention, turn that off and say "try again"."""
-    if "--use-sage-attention" not in args:
+    if CK_FLAG in args:
+        st = engine_state()
+        st.update(ck=False, error=("The newer faster maths didn't work with this picture engine: "
+                                   + (log_tail.strip().splitlines() or ["no details"])[-1])[:300])
+        db.set_setting(ENGINE, st)
+        logging.warning("Picture engine failed with --use-ck-attention: turned it off")
+        return True
+    if SAGE_FLAG not in args:
         return False
     st = engine_state()
     st.update(sage=False, error=("The faster maths didn't work with this picture engine: "
@@ -109,6 +144,76 @@ def note_start_failed(args: list[str], log_tail: str) -> bool:
 
 
 _ready: dict[str, bool] = {}
+
+
+def came_out_black(path: Path) -> bool:
+    """A picture that is black (or one flat colour) all over: what faster maths does when it goes wrong."""
+    try:
+        from PIL import Image, ImageStat
+        with Image.open(path) as im:
+            st = ImageStat.Stat(im.convert("L").resize((64, 64)))
+        return st.stddev[0] < 1.0 and st.mean[0] < 8
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def note_black_picture() -> bool:
+    """A real picture came out black while faster maths was on: switch it off (the engine restarts the normal way
+    for the next picture). Returns True when something was switched off."""
+    st = engine_state()
+    if not prefs()["sage"] or not (st.get("ck") is True or st.get("sage") is True):
+        return False
+    st.update(ck=False if st.get("ck") is True else st.get("ck"), sage=False if st.get("sage") is True else st.get("sage"),
+              error="A picture came out black with the faster maths on, so Burrow switched it off.")
+    db.set_setting(ENGINE, st)
+    logging.warning("Black picture with faster attention: turned it off")
+    return True
+
+
+# ---------------------------------------------------------------------------------------------- quick draw
+
+def quick_file() -> str | None:
+    """The installed DMD2 speed-up file (as the engine names it), or None."""
+    from . import downloads
+    m = db.get_model(downloads.model_id_for(QUICK["repo"], QUICK["path"]))
+    if m and (config.kind_dir("lora") / m["files"][0]).exists():
+        return m["files"][0]
+    for m in db.list_models("lora"):
+        if Path(m["files"][0]).name == QUICK["file"] and (config.kind_dir("lora") / m["files"][0]).exists():
+            return m["files"][0]
+    return None
+
+
+def quick_install() -> dict[str, Any] | None:
+    """Start downloading the Quick draw file (394 MB) unless it's here or on its way."""
+    from . import downloads
+    if quick_file():
+        return None
+    mid = downloads.model_id_for(QUICK["repo"], QUICK["path"])
+    for j in downloads.manager.list():
+        if j["model_id"] == mid and j["state"] in ("queued", "downloading", "paused"):
+            return j
+    return downloads.manager.start_image(
+        model_id=mid, source="hf", repo=QUICK["repo"], name=QUICK["label"],
+        items=[{"url": downloads.hf_url(QUICK["repo"], QUICK["path"]), "dest": QUICK["file"]}],
+        size_bytes=QUICK["size_mb"] * 1024 * 1024, meta={"source": "hf", "hf_path": QUICK["path"], "kit": True,
+                                                         "base_model": "SDXL 1.0", "speedup": "dmd2"},
+        kind_hint="lora")
+
+
+def quick_draw(settings: dict[str, Any], p: dict[str, Any]) -> dict[str, Any]:
+    """What Quick draw changes for this picture ({} = nothing). Only SDXL-type models that draw the normal way,
+    only when you didn't set steps or a sampler yourself, and never for the speed test's own pictures."""
+    if not prefs()["quick_draw"] or settings.get("family") != "sdxl" or settings.get("vpred"):
+        return {}
+    if p.get("speed_override") is not None or any(p.get(k) is not None for k in ("steps", "cfg", "sampler", "scheduler")):
+        return {}
+    if int(settings.get("steps") or 0) <= QUICK_SETTINGS["steps"]:  # already a few-step model (Lightning, Turbo…)
+        return {}
+    f = quick_file()
+    if not f:
+        return {}
+    return {**QUICK_SETTINGS, "loras": [{"file": f, "strength": 1.0}, *(settings.get("loras") or [])], "quick_draw": True}
 
 
 def _py_has(code: str) -> bool:
@@ -279,8 +384,25 @@ async def tune(model_id: str, say: Callable[[str], None] | None = None) -> dict[
             r = decide(base_s, base_img, s, img)
             prof["cache"] = r["keep"]
             results.append({"what": "cache", **r})
+        ck_kept = False
+        if p["sage"] and ck_supported(True):  # v0.75.1: the engine's own newer faster maths, nothing to install
+            say("Trying the newer faster maths (the picture engine restarts once)…")
+            db.set_setting(ENGINE, {**engine_state(), "ck": True})
+            await comfy.manager.stop()
+            try:
+                await _test_picture(model_id, {}, seed)  # warm-up after the restart
+                s, img = await _test_picture(model_id, {}, seed)
+            except Exception:  # noqa: BLE001
+                s, img = 0.0, None
+            made += [img] if img else []
+            r = decide(base_s, base_img, s, img)
+            ck_kept = bool(r["keep"])
+            db.set_setting(ENGINE, {**engine_state(), "ck": ck_kept, "error": "" if ck_kept else r["why"]})
+            if not ck_kept:
+                await comfy.manager.stop()  # back to the normal engine
+            results.append({"what": "ck", **r})
         st = engine_state()
-        if p["sage"] and st.get("installed") and extras_ready():
+        if p["sage"] and not ck_kept and st.get("installed") and extras_ready():
             say("Trying the faster maths (the picture engine restarts once)…")
             db.set_setting(ENGINE, {**st, "sage": True})
             await comfy.manager.stop()
@@ -334,6 +456,8 @@ class PrefsIn(BaseModel):
     cache: bool | None = None
     sage: bool | None = None
     compile: bool | None = None
+    quick_draw: bool | None = None
+    light_decode: bool | None = None
 
 
 class TuneIn(BaseModel):
@@ -343,7 +467,8 @@ class TuneIn(BaseModel):
 def summary() -> dict[str, Any]:
     st = engine_state()
     return {"prefs": prefs(), "profiles": profiles(), "engine": {
-        "installed": bool(st.get("installed")), "sage": st.get("sage"), "error": st.get("error", ""),
+        "installed": bool(st.get("installed")), "sage": st.get("sage"), "ck": st.get("ck"),
+        "ck_supported": _ready.get("ck"), "quick_ready": bool(quick_file()), "error": st.get("error", ""),
         "extras_ready": _ready.get("sage"), "compile_ready": _ready.get("triton")},
         "install": install, "tune": tune_state}
 
@@ -352,6 +477,7 @@ def summary() -> dict[str, Any]:
 async def get_speed() -> dict[str, Any]:
     await asyncio.to_thread(extras_ready)
     await asyncio.to_thread(compile_ready)
+    await asyncio.to_thread(ck_supported)
     return summary()
 
 
@@ -360,6 +486,16 @@ async def set_prefs(body: PrefsIn) -> dict[str, Any]:
     cur = prefs()
     cur.update({k: v for k, v in body.model_dump().items() if v is not None})
     db.set_setting(PREFS, cur)
+    try:  # the small files these two switches need are fetched by themselves (when going online is allowed)
+        from .main import online_checks
+        if online_checks() != "off":
+            if body.quick_draw:
+                quick_install()
+            if body.light_decode:
+                from . import video
+                video.light_install()
+    except Exception:  # noqa: BLE001 - the switch is saved either way; the file can be fetched later
+        logging.info("Couldn't start a speed-up download", exc_info=True)
     return summary()
 
 
@@ -396,5 +532,5 @@ async def start_tune(body: TuneIn) -> dict[str, Any]:
 async def forget() -> dict[str, Any]:
     """Back to normal speed: forget every test result (the add-ons stay installed but unused until tested again)."""
     db.set_setting(PROFILES, {})
-    db.set_setting(ENGINE, {**engine_state(), "sage": None})
+    db.set_setting(ENGINE, {**engine_state(), "sage": None, "ck": None})
     return summary()

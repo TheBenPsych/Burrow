@@ -79,6 +79,50 @@ for _k, _f in FILES.items():
     _f["file"] = _f["path"].rsplit("/", 1)[-1]
     _f["repo"] = REPO
 
+# v0.75.1 the light decoder: a 45 MB stand-in for the last step of a Fast clip (turning it into frames). It needs
+# about a twentieth of the graphics memory of the full decoder and is many times quicker; its makers call the result
+# close to the full one. Only the frames you watch go through it: the start picture is still read by the full one.
+FILES["tae21"] = {"kind": "vae_approx", "path": "lighttaew2_1.safetensors", "file": "lighttaew2_1.safetensors",
+                  "size_mb": 46, "label": "Light video decoder (for Fast clips)", "repo": "lightx2v/Autoencoders"}
+LIGHT_OFF = "light_decode_broken"  # set when the picture engine couldn't use it: clips go back to the full decoder
+
+
+def light_file() -> str:
+    """The light decoder's file as the engine names it ("" when it isn't installed)."""
+    m = find_file("tae21")
+    name = m["files"][0] if m else ""
+    return name if Path(name).name == name else ""  # the engine only knows it by this exact name, in no sub-folder
+
+
+def light_install() -> dict[str, Any] | None:
+    """Start downloading the light decoder (46 MB) unless it's here or on its way."""
+    if find_file("tae21") or _downloading(file_model_id("tae21")):
+        return None
+    f = FILES["tae21"]
+    return downloads.manager.start_image(
+        model_id=file_model_id("tae21"), source="hf", repo=f["repo"], name=f["label"],
+        items=[{"url": downloads.hf_url(f["repo"], f["path"]), "dest": f["file"]}],
+        size_bytes=f["size_mb"] * MB, meta={"source": "hf", "hf_path": f["path"], "video": "tae21", "family": "wan",
+                                            "kit": True}, kind_hint=f["kind"])
+
+
+def light_for(e: dict[str, Any], quality: str, clips: int, extend: Any) -> str:
+    """The light decoder to use for this clip, or "". Fast, single clips on the Wan 2.1 decoder only: in longer
+    clips each part starts from the last frame of the one before, and that frame should be the full-quality one."""
+    from . import speedup
+    if (quality != "fast" or e.get("vae") != "vae21" or clips > 1 or extend or not speedup.prefs()["light_decode"]
+            or db.get_setting(LIGHT_OFF, False)):
+        return ""
+    name = light_file()
+    if not name:
+        try:
+            from .main import online_checks
+            if online_checks() != "off":
+                light_install()  # ready for the next clip; this one uses the full decoder
+        except Exception:  # noqa: BLE001
+            pass
+    return name
+
 # Community fine-tunes from Civitai: downloaded by version id (a Civitai API key may be needed: Settings).
 REMIX_MODEL = 2003153  # "Wan2.2-Remix (T2V&I2V)", I2V v3.0, checked 2026-12-01; the 4-step speed-up is built in
 FILES.update({
@@ -496,6 +540,7 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
     g = Graph()
     clip = g.add("CLIPLoader", clip_name=f["umt5"], type="wan")
     vae = g.add("VAELoader", vae_name=f[e["vae"]])
+    dec_vae = g.add("VAELoader", vae_name=s["light_vae"]) if s.get("light_vae") else vae  # v0.75.1
     parts = [t for t in (s.get("parts") or []) if t] or [s["prompt"]]
     texts = [g.add("CLIPTextEncode", text=t, clip=clip) for t in parts]
     neg = g.add("CLIPTextEncode", text=s["negative"], clip=clip)
@@ -579,7 +624,7 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
     else:
         start = g.add("LoadImage", image=s["start_image"]) if s.get("start_image") else None
     for i, pos in enumerate(texts):
-        dec = g.add("VAEDecode", samples=one_clip(pos, start, seed + i), vae=vae)
+        dec = g.add("VAEDecode", samples=one_clip(pos, start, seed + i), vae=dec_vae)
         if frames is None:
             frames = dec
         else:  # the first frame of the next clip is the last one of the clip before: keep it once
@@ -941,6 +986,8 @@ class VideoJobs:
         if p.get("control_video"):
             settings.update(control_video=p["control_video"], lively_steps=0, parts=[])
         settings["easycache"] = clip_cache(steps)  # v0.56.0: skip near-identical steps on the slower HD clips
+        settings["light_vae"] = light_for(e, quality, clips, extend)  # v0.75.1: light decoder for Fast clips
+        job["light_decode"] = bool(settings["light_vae"])
         workflow = build_workflow(settings)
         sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
         per_clip = max(1, len(sampler_ids) // clips)
@@ -986,8 +1033,25 @@ class VideoJobs:
 
         guard = asyncio.create_task(ram_guard())
         try:
-            outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel,
-                                              timeout=comfy.JOB_TIMEOUT * clips)
+            try:
+                outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel,
+                                                  timeout=comfy.JOB_TIMEOUT * clips)
+            except comfy.ComfyError:
+                if not settings.get("light_vae") or self._cancelled(job) or job.get("ram_stop"):
+                    raise
+                # v0.75.1: the picture engine couldn't use the light decoder: remember, and make this clip again
+                # with the full one
+                settings["light_vae"] = ""
+                job["light_decode"] = False
+                workflow = build_workflow(settings)
+                sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
+                per_clip = max(1, len(sampler_ids) // clips)
+                state["phase"] = 0
+                job["status"] = "The light decoder didn't work here. Making the clip with the full one…"
+                outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel,
+                                                  timeout=comfy.JOB_TIMEOUT * clips)
+                if outputs:  # the full decoder worked, so the light one was the problem
+                    db.set_setting(LIGHT_OFF, True)
         finally:
             stop.set()
             guard.cancel()
