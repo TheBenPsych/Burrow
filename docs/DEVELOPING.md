@@ -152,7 +152,11 @@ backend/tests/       pytest suite + fake llama-server, fake Hub and fake ComfyUI
 frontend/            React + Vite UI (TypeScript)
 docker/Dockerfile    UI build stage + app layered on ghcr.io/ggml-org/llama.cpp:server-cuda12-bNNNN,
                      plus ComfyUI (COMFY_VERSION) in /opt/comfyui with its own venv /opt/comfy-venv (torch cu128)
-docker-compose.yml   one service, GPU reservation, volumes burrow-data and burrow-models
+docker-compose.yml   one service, GPU reservation, volumes burrow-data and burrow-models (the Docker version is
+                     optional since v0.79.0: the Windows app needs no Docker)
+backend/burrow/winsandbox.py  the coding sandbox without Docker (Git bash + Python + Node + Java in the tools folder,
+                     run at Low integrity in a Windows job). sandbox.native() picks it in the desktop app;
+                     desktop.yml runs `Burrow.exe --self-test --offline --sandbox` to check it for real.
 *.bat                Windows launchers (CRLF line endings, see .gitattributes)
 ```
 

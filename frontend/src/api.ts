@@ -11,7 +11,7 @@ export type LlmStatus = {
 export type ImageEngine = { state: "off" | "starting" | "ready" | "error"; busy: boolean; error: string; parked?: boolean;
   vram_mb: number; jobs_busy: boolean };
 export type Activity = { text: string; kind: "swap" | "image"; since: number } | null;
-export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatus; safety_mb: number;
+export type SystemInfo = { app: string; desktop?: boolean; version: string; gpu: Gpu; llm: LlmStatus; safety_mb: number;
   disk: { free: number; total: number }; image: ImageEngine; activity: Activity;
   chat_swapped_out: { model_id: string; ctx: number } | null; last_swap: LastSwap | null;
   helper_picked?: boolean;  // v0.37.1: the small helper model writes picture / clip prompts
@@ -22,7 +22,7 @@ export type SystemInfo = { app: string; version: string; gpu: Gpu; llm: LlmStatu
   job_switch: { to_name: string; back_name: string; cid: string } | null; training?: TrainRunning | null; updating?: boolean };
 export type StorageLocation = { key: string; name: string; what: string; path: string; fs: string; fast: boolean;
   used_bytes: number; size_complete: boolean; free_bytes: number; total_bytes: number };
-export type StorageInfo = { locations: StorageLocation[]; one_disk: boolean };
+export type StorageInfo = { locations: StorageLocation[]; one_disk: boolean; desktop?: boolean };
 export type SpeedResult = { key: string; read_mb_s: number; write_mb_s: number; rating: string; load_17gb_s: number };
 export type LastSwap = { to: "chat" | "image" | "video"; seconds: number; warm: boolean; at: number;
   steps: { text: string; seconds: number }[] };
@@ -128,7 +128,7 @@ export type CleanupInfo = { leftovers: Leftover[]; leftover_bytes: number; model
 export type UseGroup = { key: string; name: string; kind: "yours" | "app"; bytes: number };
 export type SafeItem = { key: string; name: string; what: string; bytes: number };
 export type Breakdown = { total_bytes: number; groups: UseGroup[]; safe: SafeItem[]; safe_bytes: number;
-  docker: { available: boolean; note: string } };
+  docker: { available: boolean; note: string }; desktop?: boolean };
 export type YourModel = CleanupModel & { group: "chat" | "picture" | "lora" | "helper"; favorite: boolean; warnings: string[] };
 export type YourPicture = { id: string; bytes: number; width: number; height: number; favorite: boolean; created_at: number;
   hidden: boolean; in_chat: boolean; locked_by: string };
@@ -305,10 +305,10 @@ export async function req<T>(method: string, path: string, body?: unknown): Prom
 
 export type LockStatus = { pin_set: boolean; unlocked: boolean; blur: boolean; wait_s: number };
 export type PhoneStatus = { available: boolean; wanted: boolean; on: boolean; pin_set: boolean; pending: boolean;
-  port: number; last_log: string; restarting?: boolean };
+  port: number; last_log: string; restarting?: boolean; desktop?: boolean };
 export type BackupEstimate = { with_pictures: { pictures: number; size_bytes: number }; without_pictures: { pictures: number; size_bytes: number };
   trained?: { count: number; size_bytes: number } };
-/** The backup folder Burrow itself saves into (any browser; needs Docker Desktop). */
+/** The backup folder Burrow itself saves into (any browser). */
 export type PcFolder = { available: boolean; path: string; cloud?: boolean };
 export type PcBackup = { name: string; size_bytes: number; modified: number };
 export type RestoreResult = { ok: boolean; pictures_added: number; trained_added?: number; from_version: string; created_at: number;
@@ -340,7 +340,7 @@ export type CodeEvent = { n: number; t: number; kind: string; text?: string; sta
   results?: { title: string; url: string; snippet: string }[] };
 export type CodeTask = { id: string; project_id: string; title: string; state: string; rev: number; events: CodeEvent[];
   plan: { text: string; done: boolean; doing?: boolean }[]; allow_edits: boolean; allow_runs: boolean; allow_web?: boolean; mode?: "talk" | "build"; model: string };
-export type CodeStatus = { sandbox: { ready: boolean; docker: boolean; api_ok: boolean; image: boolean; note: string;
+export type CodeStatus = { sandbox: { ready: boolean; docker: boolean; api_ok: boolean; image: boolean; note: string; can_setup?: boolean; windows?: boolean; locked?: boolean;
   setup: { running: boolean; log: string; error: string; elapsed_s: number } };
   model: { id: string; name: string } | null; busy: string | null;
   starters: { id: string; label: string; about: string }[]; limits: { mem_mb: number; cpus: number; timeout_min: number } };

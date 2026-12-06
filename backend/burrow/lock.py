@@ -180,13 +180,19 @@ def set_blur(body: BlurIn) -> dict[str, bool]:
     return {"blur": body.blur}
 
 
-if __name__ == "__main__":  # Forgot the PIN: docker exec burrow python -m burrow.lock --reset
+def reset_pin() -> None:
+    """Forgot the PIN: remove it and turn phone access off. The desktop app does this from its Start menu entry
+    "Reset Burrow PIN" (Burrow.exe --reset-pin); the Docker version with python -m burrow.lock --reset."""
+    db.connect()
+    for key, empty in (("pin_hash", ""), ("pin_salt", ""), ("pin_sessions", {}), ("phone_access", False)):
+        db.set_setting(key, empty)
+    db.close()
+
+
+if __name__ == "__main__":  # Forgot the PIN (Docker version): docker exec burrow python -m burrow.lock --reset
     import sys
     if "--reset" in sys.argv:
-        db.connect()
-        for key, empty in (("pin_hash", ""), ("pin_salt", ""), ("pin_sessions", {}), ("phone_access", False)):
-            db.set_setting(key, empty)
-        db.close()
+        reset_pin()
         print("Done: the PIN is removed and phone access is off. Restart Burrow (Stop Burrow, then Start Burrow).")
     else:
         print("Usage: python -m burrow.lock --reset")

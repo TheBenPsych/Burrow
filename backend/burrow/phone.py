@@ -6,6 +6,9 @@ the Wi-Fi can get in: with a PIN set, every request needs the PIN (see lock.py).
 
 The restart is done by a tiny helper container (the same one the Update button uses), because a container can't
 change its own ports. docker-compose.yml reads the address from BURROW_BIND.
+
+The Windows desktop app (v0.79.0) needs no helper: it restarts itself, and on start the launcher asks
+`desktop_bind()` which address to listen on (the whole home network only with phone access on AND a PIN set).
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from . import busy, config, db, lock, updater
+from . import busy, config, db, host, lock, updater
 
 router = APIRouter()
 
@@ -39,8 +42,21 @@ docker compose -p burrow up -d --no-build --force-recreate burrow && echo "PHONE
 
 
 def current() -> str:
-    """How Docker publishes the port right now ("" when not running in Burrow's Docker setup)."""
-    return os.environ.get("BURROW_BIND", "")
+    """How Docker publishes the port right now ("" when not running in Burrow's Docker setup). The desktop app's
+    launcher sets it too."""
+    return os.environ.get("BURROW_BIND", "" if not host.DESKTOP else LOCAL)
+
+
+def desktop_bind() -> str:
+    """For the desktop launcher: the address Burrow listens on. Never the network without a PIN."""
+    try:
+        return NETWORK if wanted() and lock.pin_set() else LOCAL
+    except Exception:  # noqa: BLE001 - when in doubt, this PC only
+        return LOCAL
+
+
+def port() -> int:
+    return int(os.environ.get("BURROW_PORT", "7700") or 7700)
 
 
 def wanted() -> bool:
@@ -52,18 +68,26 @@ def bind_wanted() -> str:
 
 
 def available() -> bool:
+    if host.DESKTOP:
+        return True
     return bool(current()) and updater.docker_available() and COMPOSE_SRC.exists()
 
 
 def status() -> dict[str, Any]:
     on = current() == NETWORK
     return {"available": available(), "wanted": wanted(), "on": on, "pin_set": lock.pin_set(),
-            "pending": wanted() != on and available(), "port": 7700,
+            "pending": wanted() != on and available(), "port": port(), "desktop": host.DESKTOP,
             "last_log": LOG.read_text(errors="replace")[-2000:] if LOG.exists() else ""}
 
 
 async def apply() -> None:
-    """Start the helper that recreates the Burrow container with the wanted port binding."""
+    """Start the helper that recreates the Burrow container with the wanted port binding. The desktop app just
+    restarts itself (its launcher picks the address)."""
+    if host.DESKTOP:
+        db.set_setting("phone_last_apply", time.time())
+        host.home().mkdir(parents=True, exist_ok=True)
+        (host.home() / "restart-now").write_text("1")
+        return
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "docker-compose.yml").write_text(COMPOSE_SRC.read_text())
     db.set_setting("phone_last_apply", time.time())
@@ -89,6 +113,8 @@ async def apply() -> None:
 
 async def on_start() -> None:
     """After an update or a rebuild the port goes back to this-PC-only. Put phone access back if it was on."""
+    if host.DESKTOP:
+        return  # the desktop launcher already chose the address at start
     if not available() or (current() == NETWORK) == wanted():
         return
     if wanted() and not lock.pin_set():

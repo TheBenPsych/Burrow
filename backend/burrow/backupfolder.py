@@ -6,11 +6,15 @@ that sees only the chosen folder, copies the finished backup into it and goes aw
 wrong, the save fails with a message and Burrow itself is untouched.
 
 The folder has to exist already: Burrow never creates folders on the PC.
+
+The Windows desktop app (v0.79.0) sees your drives itself, so there it simply copies to and from the folder: no
+helper, no Docker.
 """
 
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shutil
 import struct
@@ -23,7 +27,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import backup, busy, config, db, updater
+from . import backup, busy, config, db, host, updater
 
 router = APIRouter()
 
@@ -44,7 +48,39 @@ def _docker() -> httpx.AsyncClient:
 
 
 def available() -> bool:
-    return docker_transport is not None or updater.docker_available()
+    return native() or docker_transport is not None or updater.docker_available()
+
+
+def native() -> bool:
+    """The desktop app reads and writes the folder itself."""
+    return host.DESKTOP and docker_transport is None
+
+
+def _native_find(path: str) -> str:
+    folder = Path(path)
+    if not folder.is_dir():
+        raise HTTPException(400, f"Burrow couldn't find the folder {path}. Check that it exists (make it in File "
+                                 "Explorer first), that the drive is plugged in, and that it's spelled the way Windows "
+                                 "shows it.")
+    probe = folder / ".burrow-test"
+    try:
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError as e:
+        raise HTTPException(400, f"Burrow found {path} but Windows didn't let it save a file there. Pick a folder "
+                                 "you can save into yourself (not a read-only or protected one).") from e
+    return path
+
+
+def _native_folder() -> Path:
+    s = setting()
+    if not s:
+        raise HTTPException(400, "Choose a backup folder first.")
+    folder = Path(s["path"])
+    if not folder.is_dir():
+        raise HTTPException(409, f"Burrow can't reach your backup folder {s['path']} right now. Is the drive plugged "
+                                 "in? If you moved or renamed the folder, choose it again.")
+    return folder
 
 
 def setting() -> dict[str, str]:
@@ -178,6 +214,14 @@ LIST = ('cd /out && for f in "Burrow backup "*.zip; do [ -f "$f" ] && echo "$(st
 
 
 async def list_backups() -> list[dict[str, Any]]:
+    if native():
+        folder = _native_folder()
+        found = []
+        for f in folder.glob("Burrow backup *.zip"):
+            if f.is_file() and NAME_RE.match(f.name):
+                st = f.stat()
+                found.append({"name": f.name, "size_bytes": st.st_size, "modified": int(st.st_mtime)})
+        return sorted(found, key=lambda b: b["modified"], reverse=True)
     out = []
     for line in (await _run(LIST)).splitlines():
         m = re.match(r"^(\d+) (\d+) (.+)$", line.strip())
@@ -216,10 +260,9 @@ async def set_folder(body: FolderIn) -> dict[str, Any]:
         db.set_setting("backup_folder", {})
         return status()
     if not available():
-        raise HTTPException(400, "A backup folder only works when Burrow runs in Docker Desktop with Start Burrow.bat. "
-                                 "Use Download backup instead.")
+        raise HTTPException(400, "This copy of Burrow can't reach folders on your PC. Use Download backup instead.")
     path = clean_path(body.path)
-    source = await find(path)
+    source = _native_find(path) if native() else await find(path)
     db.set_setting("backup_folder", {"path": path, "source": source})
     return status()
 
@@ -245,6 +288,20 @@ async def save(body: SaveIn) -> dict[str, Any]:
     zpath = await asyncio.to_thread(backup.build, body.pictures, body.trained)
     try:
         size = zpath.stat().st_size
+        if native():
+            folder = _native_folder()
+            part = folder / (name + ".part")
+
+            def copy() -> None:
+                try:
+                    shutil.copyfile(zpath, part)
+                    os.replace(part, folder / name)
+                except OSError as e:
+                    part.unlink(missing_ok=True)
+                    raise HTTPException(500, f"Saving to {folder} didn't work. Check that the drive has room. "
+                                             f"({e.strerror or e.__class__.__name__})") from e
+            await asyncio.to_thread(copy)
+            return {"name": name, "size_bytes": size, "path": setting()["path"]}
         await _run('cp "$SRC" "/out/$NAME.part" && mv -f "/out/$NAME.part" "/out/$NAME" || '
                    '{ rm -f "/out/$NAME.part"; exit 1; }', {"SRC": str(zpath), "NAME": name})
     finally:
@@ -264,7 +321,13 @@ async def restore_from_folder(body: RestoreIn) -> dict[str, Any]:
     tmp = Path(tempfile.mkdtemp(dir=backup._tmp_dir()))  # noqa: SLF001 - same scratch folder as uploads
     try:
         zpath = tmp / "upload.zip"
-        await _run('cp "/out/$NAME" "$DEST"', {"NAME": body.name, "DEST": str(zpath)})
+        if native():
+            src = _native_folder() / body.name
+            if not src.is_file():
+                raise HTTPException(404, "That backup isn't in the backup folder any more.")
+            await asyncio.to_thread(shutil.copyfile, src, zpath)
+        else:
+            await _run('cp "/out/$NAME" "$DEST"', {"NAME": body.name, "DEST": str(zpath)})
         if not zpath.is_file():
             raise HTTPException(500, "The backup couldn't be read from the backup folder.")
         return await asyncio.to_thread(backup.restore, zpath)

@@ -27,7 +27,8 @@ export function StorageCard() {
             return (
               <div key={l.key} className="storage-row">
                 <div className="grow">
-                  <div><b>{l.name}</b> <span className={"badge " + (l.fast ? "fits" : "tight")}>{l.fast ? "Docker disk (fast)" : "Windows folder (slow)"}</span></div>
+                  <div><b>{l.name}</b> {!info.desktop && <span className={"badge " + (l.fast ? "fits" : "tight")}>{l.fast ? "Docker disk (fast)" : "Windows folder (slow)"}</span>}</div>
+                  {info.desktop && <div className="faint small"><code>{l.path}</code></div>}
                   <div className="faint small">{l.what} · using {fmtBytes(l.used_bytes)}{l.size_complete ? "" : "+"} · {fmtBytes(l.free_bytes)} free of {fmtBytes(l.total_bytes)}</div>
                   {r && (typeof r === "string" ? <div className="small" style={{ color: "var(--bad)" }}>{r}</div>
                     : <div className="small">{r.rating}: reads {r.read_mb_s.toLocaleString()} MB/s, writes {r.write_mb_s.toLocaleString()} MB/s.
@@ -39,6 +40,9 @@ export function StorageCard() {
           })}
         </div>
       )}
+      {info?.desktop && <p className="hint">To keep something on a different drive, use <b>Change folders</b> in
+        <b> Desktop app folders and engines</b> below.</p>}
+      {!info?.desktop && <>
       {slow && <div className="notice warn" style={{ marginTop: 10 }}>Something is stored in a Windows folder, which is slow for big
         model files. Ask Claude to move it back into Docker's disk.</div>}
       <p className="hint">All of these live together in <b>Docker's disk</b>, a single file Docker Desktop keeps on one of your drives
@@ -61,6 +65,7 @@ export function StorageCard() {
       </ol>}
       {howto && <p className="hint" style={{ marginBottom: 0 }}>Where you put the Burrow folder itself (with Start Burrow.bat) doesn't
         change speed, so you can leave it where it is.</p>}
+      </>}
     </div>
   );
 }

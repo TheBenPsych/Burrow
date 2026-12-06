@@ -145,7 +145,7 @@ export function PhoneCard() {
           await new Promise((res) => setTimeout(res, 4000));
           for (;;) {
             try { const s = await api.phone(); if (s.on === on) { window.location.reload(); return; } } catch { /* restarting */ }
-            if (Date.now() - t0 > 120000) { setRestarting(false); setErr("Burrow didn't come back with the new setting. Double-click Start Burrow, then try again."); load(); return; }
+            if (Date.now() - t0 > 120000) { setRestarting(false); setErr("Burrow didn't come back with the new setting. Open Burrow again, then try again."); load(); return; }
             await new Promise((res) => setTimeout(res, 2000));
           }
         };
@@ -164,12 +164,14 @@ export function PhoneCard() {
         <input type="checkbox" checked={st.wanted} disabled={busy || restarting || (!st.pin_set && !st.wanted) || !st.available}
           onChange={(e) => toggle(e.target.checked)} />
         Let my phone open Burrow on my home Wi-Fi</label>
-      {!st.available && <div className="hint">This works when Burrow runs in Docker Desktop with Start Burrow.bat.</div>}
+      {!st.available && <div className="hint">This copy of Burrow can't open itself to your Wi-Fi.</div>}
+      {st.desktop && !st.on && <div className="hint">Turning this on restarts Burrow. When Windows asks whether Burrow may use
+        networks, tick <b>Private networks</b> and click <b>Allow</b>.</div>}
       {st.available && !st.pin_set && <div className="hint">Set a PIN in Privacy above first.</div>}
       {restarting && <div className="notice" style={{ marginTop: 10 }}><span className="spinner" /> Burrow is restarting with the new setting.
         This page reloads by itself in about 20 seconds.</div>}
       {st.pending && !restarting && <div className="notice warn" style={{ marginTop: 10 }}>The change hasn't taken effect yet.
-        If this stays for more than a minute, double-click <b>Stop Burrow</b> and then <b>Start Burrow</b>.</div>}
+        If this stays for more than a minute, {st.desktop ? <>close Burrow and open it again.</> : <>double-click <b>Stop Burrow</b> and then <b>Start Burrow</b>.</>}</div>}
       {err && <ErrorNote style={{ marginTop: 10 }}>{err}</ErrorNote>}
       {st.on && (
         <div className="notice" style={{ marginTop: 12 }}>
@@ -183,8 +185,8 @@ export function PhoneCard() {
             <li>Type your PIN. Tip: use your browser's "Add to Home Screen" to get an app icon.</li>
           </ol>
           <div className="hint" style={{ marginTop: 8 }}><b>Phone can't connect?</b> Windows Firewall may be blocking it. Click Start,
-            type <b>Allow an app through Windows Firewall</b>, open it, press <b>Change settings</b>, find <b>Docker Desktop Backend</b>
-            (or com.docker.backend) and tick <b>Private</b>, then press OK. Also make sure your Wi-Fi is set to a Private network
+            type <b>Allow an app through Windows Firewall</b>, open it, press <b>Change settings</b>, find {st.desktop
+            ? <><b>Burrow</b></> : <><b>Docker Desktop Backend</b> (or com.docker.backend)</>} and tick <b>Private</b>, then press OK. Also make sure your Wi-Fi is set to a Private network
             in Windows settings.</div>
         </div>
       )}
@@ -446,8 +448,8 @@ function SecureSteps() {
     <div className="notice" style={{ marginTop: 12 }}>
       <b>Secure connection (recommended).</b> Phones call plain http "not secure", and then voice typing and "Add to Home Screen"
       don't fully work. Burrow also has a secure address. Set it up once per phone:
-      {!t.running && <div className="hint" style={{ marginTop: 6 }}>The secure address isn't running yet{t.error ? ` (${t.error})` : ""}. Double-click
-        <b> Stop Burrow</b> and then <b>Start Burrow</b>, then look here again.</div>}
+      {!t.running && <div className="hint" style={{ marginTop: 6 }}>The secure address isn't running yet{t.error ? ` (${t.error})` : ""}. Close Burrow and
+        open it again, then look here again.</div>}
       {secure ? <p style={{ margin: "8px 0 0" }}><IconCheck /> You're on the secure address now. Nothing else to do.</p> : (
         <ol style={{ margin: "8px 0 0", paddingLeft: 20 }}>
           <li>Do these steps <b>on your phone</b>: open Burrow there with the http address from above and sign in with your PIN.</li>
@@ -460,7 +462,7 @@ function SecureSteps() {
         </ol>
       )}
       <div className="hint" style={{ marginTop: 8 }}>This certificate is made on your PC and only works for home-network addresses, so it can't be
-        misused for real websites. It isn't put in backups. Firewall: allow <b>Docker Desktop Backend</b> on Private networks, as above.</div>
+        misused for real websites. It isn't put in backups. Firewall: allow <b>Burrow</b> (or, in the Docker version, <b>Docker Desktop Backend</b>) on Private networks, as above.</div>
     </div>
   );
 }

@@ -72,10 +72,10 @@ export function ConnectorsCard() {
           <label className="field"><span>Name</span>
             <input type="text" value={adding.name} autoFocus maxLength={60} placeholder="e.g. My notes" onChange={(e) => setAdding({ ...adding, name: e.target.value })} /></label>
           <label className="field"><span>MCP server address</span>
-            <input type="text" value={adding.url} maxLength={500} placeholder="e.g. http://host.docker.internal:8000/mcp"
+            <input type="text" value={adding.url} maxLength={500} placeholder="e.g. http://localhost:8000/mcp"
               onChange={(e) => setAdding({ ...adding, url: e.target.value })} />
-            <span className="hint" style={{ display: "block", marginTop: 4 }}>For a server running on this PC, use <code>host.docker.internal</code>
-              {" "}instead of <code>localhost</code> (Burrow runs inside Docker). Addresses on the internet must start with https://.</span></label>
+            <span className="hint" style={{ display: "block", marginTop: 4 }}>For a server running on this PC, use <code>localhost</code>
+              {" "}(only the Docker version needs <code>host.docker.internal</code> instead). Addresses on the internet must start with https://.</span></label>
           <label className="field"><span>Key or token (optional)</span>
             <input type="password" value={adding.token} maxLength={4000} autoComplete="off" onChange={(e) => setAdding({ ...adding, token: e.target.value })} />
             <span className="hint" style={{ display: "block", marginTop: 4 }}>Kept on this PC only, never put in backups.</span></label>

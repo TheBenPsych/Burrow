@@ -1322,7 +1322,7 @@ async def code_status() -> dict[str, Any]:
 
 @router.post("/api/code/sandbox/setup")
 async def code_setup() -> dict[str, Any]:
-    if not sandbox.docker_ok():
+    if not sandbox.can_setup():
         raise HTTPException(409, "Burrow can't reach Docker, so it can't set up the sandbox.")
     if not sandbox.setup.running:
         config.background(sandbox.setup.build())

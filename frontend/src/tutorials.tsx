@@ -166,7 +166,7 @@ export const TUTORIALS: Tutorial[] = [
     id: "swaps", icon: "refresh", title: "Fast swaps and storage", about: "How Burrow switches models quickly, and where your files live.", page: "settings", steps: [
       { icon: "refresh", title: "One big model at a time", text: "Chat and picture models take turns on the graphics card, so each can use all of it. The bar at the top shows each swap with a timer." },
       { icon: "bolt", title: "Kept warm in RAM", text: "Burrow keeps the model you're not using in your PC's RAM, so swapping back takes seconds. It always leaves 3 GB free and lets go by itself if RAM gets low." },
-      { icon: "chip", title: "Give it more RAM", text: "If Settings → Fast model swapping shows a tip, follow its five steps. Docker only gets half your RAM unless you say otherwise." },
+      { icon: "chip", title: "Give it more RAM", text: "If Settings → Fast model swapping shows a tip, follow its five steps. (Only the Docker version needs this: the Windows app already uses all your RAM.)" },
       { icon: "drive", title: "Check your drive", text: "Settings → Storage shows where your models, pictures and chats are kept. Press Test speed to see how fast that drive is." },
       { icon: "truck", title: "Move to a faster drive", text: "Under Storage, open \"How to move everything to a faster drive\" for the steps. An NVMe SSD is fastest." },
     ],
@@ -243,7 +243,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "lock", title: "PIN lock", text: "Settings → Privacy → Set a PIN. Anyone who opens Burrow needs it. Click your name at the bottom of the sidebar → Lock Burrow to lock it straight away." },
       { icon: "hidden", title: "Blur pictures", text: "Settings → Privacy → Blur pictures. Pictures stay blurry until you point at them or open them." },
       { icon: "phone", title: "Use from your phone", text: "Set a PIN, then Settings → Use from your phone. Burrow restarts once, then shows the address to type into your phone's browser." },
-      { icon: "lifebuoy", title: "Forgot your PIN?", text: "Click Start, type PowerShell, press Enter, then type: docker exec burrow python -m burrow.lock --reset and press Enter. Then double-click Stop Burrow and Start Burrow. The PIN is gone and phone access is off." },
+      { icon: "lifebuoy", title: "Forgot your PIN?", text: "Close Burrow (your name → Shut down). Click Start, type Reset Burrow PIN and press Enter, then click Yes. Open Burrow again: the PIN is gone and phone access is off." },
       { icon: "clipboard", title: "Something broke?", text: "Every red error box has a Copy for Claude button (also in Settings). Press it and paste into your chat with Claude. No chats, pictures or passwords are included." },
     ],
   },

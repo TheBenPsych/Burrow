@@ -484,7 +484,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               {sys.last_swap && ` Last swap: ${sys.last_swap.to === "chat" ? "to chat" : sys.last_swap.to === "video" ? "to video" : "to pictures"} in ${sys.last_swap.seconds.toFixed(1)} s.`}
             </div>}
             {sys?.warm.note && <div className={"notice" + (sys.warm.image_engine_kept ? "" : " warn")} style={{ marginTop: 10 }}>{sys.warm.note}</div>}
-            {sys && sys.ram.total_mb > 0 && sys.ram.total_mb < 20 * 1024 && <div className="notice" style={{ marginTop: 10 }}>
+            {sys && !sys.desktop && sys.ram.total_mb > 0 && sys.ram.total_mb < 20 * 1024 && <div className="notice" style={{ marginTop: 10 }}>
               <b>Tip: give Burrow more RAM.</b> Windows only lets Docker use half of your PC's memory unless you say otherwise, so
               Burrow often can't keep both models warm. To let it use more:
               <ol style={{ margin: "8px 0 0", paddingLeft: 20 }}>

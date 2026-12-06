@@ -165,7 +165,7 @@ export function ShutdownDialog({ onClose, onDone }: { onClose: () => void; onDon
   return (
     <Modal title="Shut down Burrow?" onClose={onClose}>
       <p className="muted">This unloads the AI, frees your graphics card and turns Burrow off.
-        Your chats and models are kept. To start again, double-click <b>Start Burrow</b>.</p>
+        Your chats and models are kept. To start again, open <b>Burrow</b> from the Start menu (or double-click <b>Start Burrow</b> in the Docker version).</p>
       <StillRunning reasons={running} doing="Shutting down turns Burrow off" />
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
@@ -191,7 +191,7 @@ export function Goodbye() {
       <div className="empty">
         <div className="big"><GlyphSvg name="moon" /></div>
         <div style={{ color: "var(--text)", fontSize: 18 }}>Burrow is shut down</div>
-        <div>Your GPU is free. Double-click <b>Start Burrow</b> to start it again. You can close this tab.</div>
+        <div>Your GPU is free. Open <b>Burrow</b> from the Start menu to start it again. You can close this tab.</div>
       </div>
     </div>
   );
