@@ -3,6 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.78.3] – 2026-12-06 · Qwen4 loads much faster on Windows
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Performance fixes
+- **Qwen4 chat models load much faster on Windows.** Burrow used to map the whole 20 GB model file into memory,
+  which could make loading crawl for 2 minutes or more when RAM was busy (the chat engine itself warned about it).
+  Now the model is read in once, like every other model, and only Qwen4's big word table stays on the disk. If an
+  engine ever can't start that way, Burrow quietly goes back to the old way for that model and remembers it.
+
 ## [0.78.2] – 2026-12-05 · Testing mods in Minecraft 26.x works again
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

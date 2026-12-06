@@ -40,3 +40,33 @@ def test_preload_skips_word_table_file(tmp_path, monkeypatch):
     monkeypatch.setattr(gguf, "lazy_bytes", lambda paths: 900 if paths[0].name == "engram.gguf" else 0)
     files = vram.chat_files_to_preload({"files": ["main.gguf", "engram.gguf", "gone.gguf"]})
     assert [p.name for p in files] == ["main.gguf"]
+
+
+HELP_NEW = "--load-mode {none,mmap}  --lazy-mode {auto,on,off}  --fit"
+
+
+def test_word_table_model_is_read_in_on_windows():
+    """v0.78.3: Qwen4 on Windows reads the model in once (the word table stays mapped by the engine), so loading
+    doesn't crawl through a 20 GB mapped file, and Burrow doesn't trim memory that is now its own."""
+    from burrow import llm
+    args, mapped, read_in = llm.file_args(11 * 2**30, HELP_NEW, windows=True)
+    assert args == ["-ot", "per_layer_token_embd=CPU", "--lazy-mode", "on", "--load-mode", "none"]
+    assert mapped is False and read_in is True
+
+
+def test_word_table_model_falls_back_to_mapping():
+    from burrow import llm
+    args, mapped, read_in = llm.file_args(5, HELP_NEW, windows=True, read_ok=False)
+    assert "--load-mode" not in args and mapped is True and read_in is False
+    args, mapped, read_in = llm.file_args(5, "--lazy-mode", windows=True)  # engine without --load-mode
+    assert "--load-mode" not in args and mapped is True
+    args, mapped, _ = llm.file_args(5, "", windows=True)  # engine without lazy mode: map like before
+    assert args == ["-ot", "per_layer_token_embd=CPU"] and mapped is True
+
+
+def test_linux_and_plain_models_unchanged():
+    from burrow import llm
+    assert llm.file_args(5, HELP_NEW, windows=False) == (["-ot", "per_layer_token_embd=CPU", "--lazy-mode", "on"], False, False)
+    assert llm.file_args(0, HELP_NEW, windows=True) == (["--load-mode", "none"], False, False)
+    assert llm.file_args(0, "--no-mmap", windows=True) == (["--no-mmap"], False, False)
+    assert llm.file_args(0, HELP_NEW, windows=False) == ([], False, False)
