@@ -119,7 +119,7 @@ def why_not(now: datetime | None = None) -> str:
         return "off"
     if online_checks() == "off":
         return "Going online is set to Nothing, so Burrow doesn't look for updates by itself."
-    if not updater.docker_available():
+    if not host.DESKTOP and not updater.docker_available():  # v0.79.0: the desktop app updates itself (no Docker)
         return "This copy of Burrow can't update itself yet."
     loc = local_now(now)
     if not (NIGHT[0] <= loc.hour < NIGHT[1]):

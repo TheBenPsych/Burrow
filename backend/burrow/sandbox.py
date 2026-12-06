@@ -1,6 +1,8 @@
 """The sandbox: where the coding helper's commands run (Stage 8).
 
-Every command runs in a brand-new, throwaway Docker container next to Burrow (made through the same Docker socket
+In the Windows desktop app (no Docker) commands run in Burrow's Windows sandbox instead: see winsandbox.py.
+
+In the Docker version every command runs in a brand-new, throwaway Docker container next to Burrow (made through the same Docker socket
 the Update button uses) and is removed right after. That container:
   * sees ONE folder: the project's own files, mounted at /work. Nothing else of Burrow's (no chats, models, settings)
     and nothing of your PC.
@@ -28,7 +30,7 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
-from . import config, updater, warm
+from . import config, host, updater, warm
 
 IMAGE = "burrow-sandbox:1"
 MIN_API = (1, 45)  # volume sub-folders (VolumeOptions.Subpath) arrived in Docker Engine 26 / API 1.45
@@ -74,6 +76,17 @@ def _docker(timeout: float | None = 60) -> httpx.AsyncClient:
 
 def docker_ok() -> bool:
     return docker_transport is not None or updater.docker_available()
+
+
+def native() -> bool:
+    """v0.79.0: the Windows desktop app has no Docker, so commands run in Burrow's Windows sandbox (winsandbox.py)."""
+    if docker_transport is not None:
+        return False
+    return host.DESKTOP or os.environ.get("BURROW_SANDBOX") == "native"
+
+
+def can_setup() -> bool:
+    return native() or docker_ok()
 
 
 def _api_tuple(v: str) -> tuple[int, ...]:
@@ -131,13 +144,29 @@ class Setup:
             self.running = False
 
 
-setup = Setup()
+docker_setup = Setup()
+
+
+class _PickSetup:
+    """`setup` is the Windows sandbox's in the desktop app, the Docker one everywhere else."""
+
+    def __getattr__(self, name: str) -> Any:
+        if native():
+            from . import winsandbox
+            return getattr(winsandbox.setup, name)
+        return getattr(docker_setup, name)
+
+
+setup: Any = _PickSetup()
 
 
 async def status() -> dict[str, Any]:
-    """Can commands run? {ready, docker, api_ok, image, setup, note}."""
+    """Can commands run? {ready, docker, api_ok, image, setup, note, can_setup, windows}."""
+    if native():
+        from . import winsandbox
+        return await winsandbox.status()
     out: dict[str, Any] = {"ready": False, "docker": docker_ok(), "api_ok": False, "image": False,
-                           "setup": setup.status(), "note": ""}
+                           "setup": setup.status(), "note": "", "can_setup": False, "windows": False}
     if not out["docker"]:
         out["note"] = "Burrow can't reach Docker from here, so commands can't run. Start Burrow with Start Burrow.bat."
         return out
@@ -149,6 +178,7 @@ async def status() -> dict[str, Any]:
     except (httpx.HTTPError, OSError, ValueError):
         out["note"] = "Docker didn't answer. Is Docker Desktop running?"
         return out
+    out["can_setup"] = out["api_ok"]
     if not out["api_ok"]:
         out["note"] = "Docker Desktop is too old for the sandbox. Update Docker Desktop (its menu → Check for updates)."
     elif not out["image"]:
@@ -206,7 +236,7 @@ def _prepare_cache() -> None:
     gradle.mkdir(parents=True, exist_ok=True)
     (CACHE_DIR / "home").mkdir(exist_ok=True)
     props = gradle / "gradle.properties"
-    if not props.exists():
+    if not props.exists() or "/opt/jdk21" not in props.read_text():  # (the Windows sandbox writes its own)
         props.write_text(GRADLE_PROPS)
     if not (CACHE_DIR / ".owned").exists():  # once: later files are made by the sandbox user itself
         _own(CACHE_DIR)
@@ -270,10 +300,15 @@ class Run:
 
     def __init__(self) -> None:
         self.cid: str | None = None
+        self.proc: Any = None  # the Windows sandbox: the shell, and the Windows job around it
+        self.job: Any = None
         self.stopped = False
 
     async def stop(self) -> None:
         self.stopped = True
+        if self.proc is not None or self.job is not None:
+            from . import winsandbox
+            winsandbox.stop(self)
         if self.cid:
             try:
                 async with _docker(timeout=15) as d:
@@ -286,6 +321,10 @@ async def run(project_id: str, command: str, *, internet: bool, on_output: Calla
               handle: Run | None = None, timeout_min: int | None = None) -> dict[str, Any]:
     """Run `command` in a fresh sandbox; streams output to on_output. Returns {exit, seconds, timed_out, oom}."""
     handle = handle or Run()
+    if native():
+        from . import winsandbox
+        return await winsandbox.run(project_id, command, internet=internet, on_output=on_output, handle=handle,
+                                    timeout_min=timeout_min)
     root = CODE_DIR / project_id
     if not root.is_dir():
         raise SandboxError("This project's folder is missing.")

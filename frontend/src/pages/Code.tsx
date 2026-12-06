@@ -96,23 +96,27 @@ export function WebPill({ on, onToggle }: { on: boolean; onToggle: () => void })
 function SandboxCard({ st, onSetup }: { st: CodeStatus; onSetup: () => void }) {
   const s = st.sandbox;
   if (s.ready) {
-    return <div className="notice good code-gap"><IconCheck className="ico" /> Sandbox ready. Commands run offline unless you
+    return <div className="notice good code-gap"><IconCheck className="ico" /> Sandbox ready. Commands run {s.windows ? "with downloads blocked" : "offline"} unless you
       allow internet, with up to {Math.round(st.limits.mem_mb / 1024)} GB of memory, {st.limits.cpus} CPU cores and {st.limits.timeout_min} minutes each.
       {st.model ? <> Coding model: <b>{st.model.name}</b>.</> : <> No coding model installed yet: it will use the chat model you have loaded.
-        For best results install the Coding setup in Recommended setups.</>}</div>;
+        For best results install the Coding setup in Recommended setups.</>}
+      {s.windows && s.note && <div className="hint" style={{ marginTop: 6 }}>{s.note}</div>}</div>;
   }
   return (
     <div className="card code-gap">
       <strong>Set up the sandbox (one time)</strong>
       <p className="muted small" style={{ margin: "6px 0 10px" }}>The helper's commands (builds, tests) run in a separate locked box that
-        can only see the project's own files. Setting it up downloads Java, git and Python into Docker (about 1 GB, a few minutes).
-        Nothing else goes online.</p>
+        {s.windows
+          ? <>can only change the project's own files. Setting it up downloads Java, git, Python and Node.js into Burrow's own
+            tools folder (about 600 MB, a few minutes). Nothing is installed into Windows.</>
+          : <>can only see the project's own files. Setting it up downloads Java, git and Python into Docker (about 1 GB, a few minutes).</>}
+        {" "}Nothing else goes online.</p>
       {s.note && !s.setup.running && <div className="notice warn" style={{ marginBottom: 10 }}>{s.note}</div>}
       {s.setup.error && <ErrorNote>{s.setup.error}</ErrorNote>}
       {s.setup.running
         ? <><div className="row"><span className="spinner" /> Setting up… {Math.floor(s.setup.elapsed_s / 60)}:{String(s.setup.elapsed_s % 60).padStart(2, "0")}</div>
             <pre className="code-log">{s.setup.log}</pre></>
-        : <button className="btn primary" disabled={!s.docker || !s.api_ok} onClick={onSetup}>Set up the sandbox</button>}
+        : <button className="btn primary" disabled={!(s.can_setup ?? (s.docker && s.api_ok))} onClick={onSetup}>Set up the sandbox</button>}
     </div>
   );
 }

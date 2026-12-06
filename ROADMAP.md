@@ -61,6 +61,7 @@ docs/DECISIONS.md). Built in this order:
 | Claude style: every tool page | every tool page uses the same Claude layout | Done (v0.78.0) |
 | Updates over the same copy | the installer updates the Burrow you have instead of adding a second copy | Done (v0.78.1) |
 | Qwen4 loads faster on Windows | the model is read in once instead of mapped, so loading no longer crawls | Done (v0.78.3) |
+| Windows app only | coding sandbox, night updates, phone access and backup folder work without Docker; README shows only the Windows app | Done (v0.79.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)
@@ -295,7 +296,7 @@ an option, off by default.
 |---|---|---|
 | v0.32.0 | Ready for Windows: one place for Linux/Windows differences (host.py), Windows tests on every change, folder choices | Done |
 | v0.33.0 | Desktop app preview: installer, first-start setup (folders, engines), bring your stuff from Docker | Done |
-| next | Fully Docker-free: Windows locked sandbox, private web search, updates and training on Windows | Planned |
+| v0.43 to v0.79 | Fully Docker-free: updates, training and web search on Windows; Windows locked sandbox, night updates, phone access and backup folder without Docker (v0.79.0) | Done |
 | after that | Ben's picked extras: game mode, whole-PC graphics check, quick chat key, notifications, taskbar progress, screenshot to chat, model folders on any drive (also other apps' models), pictures and files saved to your folders, Minecraft mods on the real PC, start with Windows (off by default), instant first reply in long chats | Planned |
 
 Not wanted (Ben, 2026-12-03): tray icon, Explorer right-click "Ask Burrow", scheduled backups.

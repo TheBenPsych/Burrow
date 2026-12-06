@@ -263,7 +263,7 @@ async def gpu_watch() -> dict[str, Any]:
 async def system() -> dict[str, Any]:
     du = shutil.disk_usage(config.MODELS_DIR)
     return {
-        "app": config.APP_NAME,
+        "app": config.APP_NAME, "desktop": host.DESKTOP,
         "version": config.VERSION,
         "gpu": await asyncio.to_thread(gpu.status),  # nvidia-smi can take a moment; keep replies streaming meanwhile
         "llm": llm.manager.status(),
@@ -3476,7 +3476,8 @@ async def install_recommendation(sid: str, body: RecInstallIn) -> dict[str, Any]
 async def update_check(auto: bool = False) -> dict[str, Any]:
     if auto and online_checks() == "off":  # the page's own hourly look: not allowed to go online by itself
         return {"current": config.VERSION, "latest": None, "available": False, "notes": [], "error": "",
-                "can_update": updater.docker_available(), "minutes": list(updater.DEFAULT_MINUTES), "skipped": True}
+                "can_update": host.DESKTOP or updater.docker_available(), "minutes": list(updater.DEFAULT_MINUTES),
+                "skipped": True}
     if host.DESKTOP:
         from . import selfupdate
         return await selfupdate.check()

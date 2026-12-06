@@ -64,6 +64,7 @@ Source: "..\dist\Burrow\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdir
 
 [Icons]
 Name: "{group}\Burrow"; Filename: "{app}\Burrow.exe"
+Name: "{group}\Reset Burrow PIN"; Filename: "{app}\Burrow.exe"; Parameters: "--reset-pin"
 Name: "{autodesktop}\Burrow"; Filename: "{app}\Burrow.exe"; Tasks: desktopicon
 
 [Run]

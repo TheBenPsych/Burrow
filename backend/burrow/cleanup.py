@@ -22,7 +22,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import backup, config, db, families, faces, storage, updater, upkeep, voice
+from . import backup, config, db, families, faces, host, storage, updater, upkeep, voice
 
 router = APIRouter()
 
@@ -86,7 +86,8 @@ async def docker_usage() -> dict[str, Any]:
     out: dict[str, Any] = {"available": False, "app_bytes": 0, "old_versions": [], "old_bytes": 0,
                            "build_cache_bytes": 0, "note": ""}
     if not _docker_ok():
-        out["note"] = "Burrow can't reach Docker, so Docker's own leftovers aren't counted."
+        # v0.79.0: the desktop app has no Docker, so there's nothing of Docker's to count or mention
+        out["note"] = "" if host.DESKTOP else "Burrow can't reach Docker, so Docker's own leftovers aren't counted."
         return out
     try:
         async with _docker() as d:
@@ -307,7 +308,7 @@ async def breakdown() -> dict[str, Any]:
     safe_bytes = sum(s["bytes"] for s in safe)
     total = sum(g["bytes"] for g in groups) + safe_bytes
     return {"total_bytes": total, "groups": groups, "safe": safe, "safe_bytes": safe_bytes,
-            "docker": {"available": dk["available"], "note": dk["note"]}}
+            "docker": {"available": dk["available"], "note": dk["note"]}, "desktop": host.DESKTOP}
 
 
 @router.get("/api/storage/breakdown")

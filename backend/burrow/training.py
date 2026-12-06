@@ -678,9 +678,9 @@ class Trainer:
         if r["total_mb"]:
             if r["available_mb"] < RAM_MIN_MB:
                 raise TrainError(
-                    f"Only {r['available_mb'] / 1024:.1f} GB of RAM is free inside Docker, and training needs at least "
-                    f"{RAM_MIN_MB / 1024:.0f} GB. Close other programs, or give Docker more memory (Settings → Storage "
-                    "shows how), then try again.", "low_ram")
+                    f"Only {r['available_mb'] / 1024:.1f} GB of RAM is free{'' if host.DESKTOP else ' inside Docker'}, "
+                    f"and training needs at least {RAM_MIN_MB / 1024:.0f} GB. Close other programs"
+                    f"{'' if host.DESKTOP else ', or give Docker more memory'}, then try again.", "low_ram")
         # Load the model straight into VRAM instead of building it in RAM first: Docker often gets only half the
         # PC's RAM, and the card has room to spare once chat and pictures are put away.
         flags.append("--lowram")
@@ -786,8 +786,7 @@ class Trainer:
                     raise TrainCancelled()
                 if s.get("_ram_stop"):
                     raise TrainError("Free RAM got too low while training, so Burrow stopped it to keep your PC "
-                                     "responsive. Close other programs (or give Docker more memory) and try again.",
-                                     "low_ram")
+                                     "responsive. Close other programs and try again.", "low_ram")
                 out = run / "out" / f"{s['trigger']}.safetensors"
                 if s.pop("_spill", False) and s["settings"].get("fast"):
                     s["settings"]["fast"] = False  # the card filled up and slowed to a crawl: again, with the saver

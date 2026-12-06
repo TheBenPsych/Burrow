@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
 os.environ.setdefault("BURROW_DESKTOP", "1")
@@ -141,11 +142,15 @@ class Server:
     def __init__(self, port: int) -> None:
         import uvicorn
 
-        from burrow import main
+        os.environ["BURROW_PORT"] = str(port)  # before Burrow loads: the phone's https door passes visits to it
+        from burrow import main, phone
         self.port = port
+        # v0.79.0: this PC only, unless phone access is on (Settings → Privacy) and a PIN is set
+        self.bind = phone.desktop_bind() if "--self-test" not in sys.argv else "127.0.0.1"
+        os.environ["BURROW_BIND"] = self.bind
         # loop="none": Python's own Windows event loop (it can start the engines as child programs)
         # timeout_graceful_shutdown: on close, don't wait forever for a page still connected; the engines must stop
-        self.config = uvicorn.Config(main.app, host="127.0.0.1", port=port, loop="none", log_level="warning",
+        self.config = uvicorn.Config(main.app, host=self.bind, port=port, loop="none", log_level="warning",
                                      lifespan="on", timeout_graceful_shutdown=5)
         self.server = uvicorn.Server(self.config)
         self.thread = threading.Thread(target=self._run, name="burrow-server", daemon=True)
@@ -319,7 +324,7 @@ def self_test() -> int:
         if report:
             Path(report).write_text(json.dumps(out, indent=2))
 
-    limit = 1320 if "--install-engines" in sys.argv else 300
+    limit = 1320 if "--install-engines" in sys.argv or "--sandbox" in sys.argv else 300
 
     def give_up() -> None:  # never hang the build
         time.sleep(limit)
@@ -385,6 +390,8 @@ def self_test() -> int:
                     note(**{"install:" + name: job["state"] + (" " + job["error"] if job["error"] else "")})
                     if job["state"] != "done":
                         note(error=f"installing {name} failed: {job['error']}")
+            if "--sandbox" in sys.argv:  # v0.79.0: the coding sandbox without Docker, for real
+                sandbox_test(note)
     except Exception as e:  # noqa: BLE001
         note(error=repr(e))
     finally:
@@ -394,6 +401,68 @@ def self_test() -> int:
     print(json.dumps(out, indent=2))
     good = ok and "error" not in out and all(v == 200 for k, v in out.items() if k.startswith("/"))
     return 0 if good else 1
+
+
+def sandbox_test(note: Callable[..., None]) -> None:
+    """Set up the Windows sandbox and check it: the tools work, the project can be changed, nothing outside can."""
+    import asyncio
+
+    from burrow import sandbox, winsandbox
+    note(stage="setting up the sandbox")
+    asyncio.run(winsandbox.setup.build())
+    st = asyncio.run(sandbox.status())
+    note(sandbox_status={k: st.get(k) for k in ("ready", "locked", "note")}, sandbox_log=winsandbox.setup.log[-12:],
+         sandbox_state=winsandbox.state())
+    if winsandbox.setup.error or not st.get("ready"):
+        note(error="sandbox setup failed: " + winsandbox.setup.error)
+        return
+    pid = "selftest0000"
+    root = sandbox.CODE_DIR / pid
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "Hello.java").write_text('public class Hello { public static void main(String[] a) '
+                                     '{ System.out.println("java ok"); } }')
+    (root / "made-by-burrow.txt").write_text("before")  # written by Burrow itself, then changed by a command
+    outside = sandbox.CODE_DIR.parent / "code-meta" / "selftest-outside.txt"
+    outside.parent.mkdir(parents=True, exist_ok=True)
+    checks = {
+        "python": ('python3 -c "import PIL, numpy; print(\'py ok\')"', "py ok", False),
+        "java": ("javac Hello.java && java Hello", "java ok", False),
+        "git": ("git init -q . && git --version", "git version", False),
+        "node": ("node -e \"console.log('node ok')\"", "node ok", False),
+        "tools": ("echo 'a b' | sed 's/a/x/' && ls | grep -c Hello && zip -v | head -1", "x b", False),
+        "change": ("echo after > made-by-burrow.txt && cat made-by-burrow.txt", "after", False),
+        "offline": ('python3 -c "import urllib.request; urllib.request.urlopen(\'https://example.com\', timeout=10); '
+                    'print(\'went online\')" || echo blocked', "blocked", False),
+        "online": ('python3 -c "import urllib.request; urllib.request.urlopen(\'https://example.com\', timeout=20); '
+                   'print(\'went online\')"', "went online", True),
+        "outside": (f'echo bad > "{outside.as_posix()}" || echo refused', "", False),
+    }
+    for name, (cmd, want, internet) in checks.items():
+        note(stage="sandbox: " + name)
+        buf: list[str] = []
+        try:
+            res = asyncio.run(sandbox.run(pid, cmd, internet=internet, on_output=buf.append, timeout_min=5))
+        except Exception as e:  # noqa: BLE001
+            note(**{"sandbox:" + name: "error " + repr(e)})
+            continue
+        text = sandbox.clean("".join(buf)).strip()
+        good = want in text if want else True
+        note(**{"sandbox:" + name: ("ok" if good else "FAILED") + f" (exit {res['exit']}): {text[-300:]}"})
+    note(**{"sandbox:outside-file": "written (NOT locked)" if outside.exists() else "refused (locked)"})
+
+
+def reset_pin() -> int:
+    """Remove the PIN and turn phone access off. Only while Burrow is closed (it holds the settings open)."""
+    if single_instance() is None:
+        message("Close Burrow first (click your name at the bottom left, then Shut down), then open Reset Burrow PIN "
+                "again.")
+        return 1
+    if not ask("Remove Burrow's PIN and turn phone access off?"):
+        return 0
+    from burrow import lock
+    lock.reset_pin()
+    message("Done. The PIN is removed and phone access is off. Open Burrow as usual.")
+    return 0
 
 
 def page_files_present() -> bool:
@@ -429,6 +498,8 @@ def _main() -> int:
             if os.environ.get("BURROW_SELFTEST_OUT"):
                 Path(os.environ["BURROW_SELFTEST_OUT"] + ".crash.txt").write_text(traceback.format_exc())
             return 2
+    if "--reset-pin" in sys.argv:  # v0.79.0: Start menu → Reset Burrow PIN (forgot the PIN)
+        return reset_pin()
     lock = single_instance()
     for _ in range(30):  # v0.51.1: an old copy that is still closing (after Update now) gets 15 seconds, quietly
         if lock is not None:

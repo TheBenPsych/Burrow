@@ -214,7 +214,7 @@ class Front:
 
     async def _handle(self, cr: asyncio.StreamReader, cw: asyncio.StreamWriter) -> None:
         try:
-            ur, uw = await asyncio.open_connection("127.0.0.1", INNER_PORT)
+            ur, uw = await asyncio.open_connection("127.0.0.1", int(os.environ.get("BURROW_PORT") or INNER_PORT))
         except OSError:
             cw.close()
             return

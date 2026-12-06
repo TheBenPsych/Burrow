@@ -6,8 +6,8 @@
 and short video clips, all in one simple app. No node graphs, no command lines, no cloud.
 
 > **Status:** All eight stages are done: chat, characters, the model manager, pictures with LoRAs, automatic model
-> swapping, pictures in stories, video clips, LoRA training, settings and updates, and a local coding helper. Burrow now
-> also comes as a Windows desktop app (preview, no Docker needed). What's next is in [ROADMAP.md](ROADMAP.md).
+> swapping, pictures in stories, video clips, LoRA training, settings and updates, and a local coding helper. Burrow is
+> a normal Windows app: no Docker needed for anything (since v0.79.0). What's next is in [ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -113,7 +113,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 📊 **Memory line**: what is loaded and how full memory is, always at the bottom of the sidebar. Click it for VRAM and RAM details and a **Free memory now** button for when you want to game.
   Downloads can be paused and resumed, and a speed test shows how fast each chat model writes on your PC.
 - 🧹 **Space used and clean up**: see how much room Burrow takes in total and on what, clear safe leftovers (old
-  copies of Burrow, Docker's build files, unfinished downloads) in one click, and pick your own things to delete one
+  copies of Burrow, unfinished downloads) in one click, and pick your own things to delete one
   by one with a full list and a warning first.
 - 🔊 **Voice**: replies read aloud with a different voice for each character, and talk-to-type with the microphone.
   Both run on the processor, so the graphics card stays free.
@@ -198,21 +198,25 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 
 ## Built for
 
-Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 GB**, 32 GB RAM) and
-**Docker Desktop** using WSL 2.
+Windows 10/11 with an NVIDIA graphics card (made and tuned for an **RTX 3090 24 GB**, 32 GB RAM). Nothing else is
+needed: no Docker, no WSL, no Python.
 
-**Other PCs (desktop app, since v0.75.2).** Chat also works with an **AMD or Intel Arc** graphics card (Burrow
-fetches the chat engine built for it and reads the card's memory through that engine) and on a PC with **no
-graphics card at all** (chat runs on the processor: slower, and the Models page suggests a small model that suits
-it). Pictures, clips and training still need an NVIDIA card.
+**Other PCs (since v0.75.2).** Chat also works with an **AMD or Intel Arc** graphics card (Burrow fetches the chat
+engine built for it and reads the card's memory through that engine) and on a PC with **no graphics card at all**
+(chat runs on the processor: slower, and the Models page suggests a small model that suits it). Pictures, clips and
+training still need an NVIDIA card.
 
 ---
 
-## Try the desktop app (preview, no Docker)
+## Install (first time, about 15 minutes)
 
-Since v0.33.0 Burrow also comes as a normal Windows app. It runs only while its window is open, and closing the
-window frees your graphics card and RAM. The Docker version below keeps working, so you can try both.
+Burrow is a normal Windows app. It runs only while its window is open, and closing the window frees your graphics
+card and RAM.
 
+### Step 1: Check your graphics driver
+Open the **NVIDIA App** (or GeForce Experience), go to **Drivers**, install any update, then restart your PC.
+
+### Step 2: Install Burrow
 1. Open https://github.com/TheBenPsych/Burrow/releases/latest/download/Burrow-Setup.exe in your browser. It
    downloads **Burrow-Setup.exe**.
 2. Open your **Downloads** folder and double-click **Burrow-Setup.exe**. If Windows says "Windows protected your PC",
@@ -220,16 +224,16 @@ window frees your graphics card and RAM. The Docker version below keeps working,
 3. Windows asks **"Install for all users"** or **"Install for me only"**. Pick **Install for all users** if more than
    one person uses this PC (Windows then asks to allow changes: click **Yes**). Then click **Next** until it says
    **Finish**, leaving **Open Burrow now** ticked.
-   To **update** later, use **Update now** in Burrow, or run a newer Burrow-Setup.exe the same way: it goes over the
-   copy you have (since v0.78.1 it doesn't ask this question again), so never delete Burrow first.
-4. Burrow asks where your things should live. The suggestions are fine; click **Change** to pick another drive.
-   Click **Next: get the engines**.
-5. Wait while it downloads the chat and picture engines (about 3 GB, once).
-6. If the Docker version is on your PC, click **Bring my stuff from Docker** to copy your chats, characters,
-   pictures, trained looks and models. It can take a while for big models. Then click **Restart Burrow and finish**.
 
-Open it later from the Start menu (type **Burrow**). To uninstall: Windows Settings → Apps → Burrow → Uninstall
-(your chats and models in `%LOCALAPPDATA%\Burrow` are kept).
+### Step 3: First start
+1. Burrow asks where your things should live. The suggestions are fine; click **Change** to pick another drive (your
+   fastest drive is best for models).
+2. Click **Next: get the engines** and wait while it downloads the chat and picture engines (about 3 GB, once).
+
+Open it later from the Start menu (type **Burrow**). To **update**, use **Update now** in Burrow (or turn on automatic
+night-time updates in Settings). Running a newer Burrow-Setup.exe by hand also works: it goes over the copy you have,
+so never delete Burrow first. To uninstall: Windows Settings → Apps → Burrow → Uninstall (your chats and models are
+kept).
 
 ### One Burrow for every Windows account (v0.54.0)
 Installed **for all users**, Burrow is shared by every Windows account on the PC:
@@ -243,32 +247,6 @@ Burrow with every Windows account**, then **Yes** when Windows asks. Burrow reop
 models) into the shared folder, and removes the old copy. In the other account, open **Burrow** from the Start menu
 once: it does the same there, and removes models it already has in the shared folder (same name and size). Chats and
 settings are never touched. Updates ask Windows' **Yes** once, and wait if Burrow is open in another account.
-
-## Install (first time, about 20 minutes)
-
-### Step 1: Check you have the basics
-1. **Docker Desktop** is installed and says **"Engine running"** in its window.
-2. Your **NVIDIA driver** is recent: open the **NVIDIA App** (or GeForce Experience), go to **Drivers**,
-   install any update, then restart your PC.
-
-### Step 2: Get Burrow onto your PC (with GitHub Desktop)
-1. Download **GitHub Desktop** from https://desktop.github.com and install it.
-2. Open it and sign in with your GitHub account.
-3. Click **File → Clone repository…**
-4. Click the **GitHub.com** tab, pick **TheBenPsych/Burrow**, and click **Clone**.
-   (It saves to `Documents\GitHub\Burrow` unless you choose somewhere else.)
-
-**No GitHub Desktop? Use a ZIP instead:**
-1. Go to https://github.com/TheBenPsych/Burrow.
-2. Click the green **Code** button, then **Download ZIP**.
-3. Right-click the ZIP in your Downloads folder, click **Extract All…**, and pick a place like `Documents\Burrow`.
-
-### Step 3: Start it
-1. Open the Burrow folder (in GitHub Desktop: **Repository → Show in Explorer**).
-2. Double-click **`Start Burrow.bat`**.
-   - If Windows shows "Windows protected your PC", click **More info → Run anyway**.
-3. The first start downloads about 10 GB and builds Burrow. That takes **10–30 minutes**. Later starts take seconds.
-4. Your browser opens **http://localhost:7700**. That's Burrow. Bookmark it.
 
 ### Step 4: Get your first models (the easy way)
 1. In Burrow, click **More** → **Recommended setups** in the left sidebar.
@@ -300,8 +278,8 @@ Burrow's **Settings → Civitai API key**.
 
 | To… | Do this |
 | --- | --- |
-| Start Burrow | Double-click **Start Burrow.bat** |
-| Stop Burrow and free your GPU | Click your name at the bottom left → **Shut down** (or double-click **Stop Burrow.bat**). Your chats and models are kept. |
+| Start Burrow | Start menu → type **Burrow** → Enter |
+| Stop Burrow and free your GPU | Close the window, or click your name at the bottom left → **Shut down**. Your chats and models are kept. |
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
 | Give a game your whole PC | Click the memory line at the bottom of the sidebar → **Free memory now** |
 | Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
@@ -313,7 +291,7 @@ Burrow's **Settings → Civitai API key**.
 | Lock Burrow with a PIN | Settings → Privacy → **Set a PIN** |
 | Choose what Burrow checks online | Settings → **Going online** |
 | Use Burrow on your phone | Set a PIN, then Settings → **Use from your phone**, and follow the steps it shows (including the one-time secure-connection setup) |
-| Forgot your PIN | Start → type **PowerShell** → Enter → type `docker exec burrow python -m burrow.lock --reset` → Enter, then Stop Burrow and Start Burrow |
+| Forgot your PIN | Close Burrow, then Start menu → type **Reset Burrow PIN** → Enter → **Yes**. Open Burrow again: the PIN is gone and phone access is off |
 | Hear replies out loud | Settings → Voice → **Install** next to Read aloud, then press the speaker under a reply |
 | Give a character their own voice | Characters → **Edit** → Voice for reading aloud → **Try it** → Save |
 | Talk instead of typing | Settings → Voice → **Install** next to Talk to type, then press the microphone in the message box |
@@ -360,7 +338,7 @@ Burrow's **Settings → Civitai API key**.
 | Make replies shorter, simpler or more formal | Click the **cog** in the message box and pick a **Style** |
 | Get a researched report with sources | Click the **cog** in the message box, pick **Research**, then ask your question (takes a few minutes; needs going online switched on in Settings → Privacy). Press **Word** or **PDF** under the report to save it |
 | Teach the AI a way of doing something | **Settings → Skills → New skill**. It is used by itself when a message is about those words, or type **/** and the skill name |
-| Let the AI use tools from another app | **Settings → Skills and connectors → Add a connector**, then paste the MCP server address (for one on this PC, use host.docker.internal instead of localhost) |
+| Let the AI use tools from another app | **Settings → Skills and connectors → Add a connector**, then paste the MCP server address (for one on this PC, use localhost) |
 | Bring back a chat you just deleted | Click **Undo** in the note at the bottom of the screen (it shows for a few seconds) |
 | Get the story out of Burrow | Click the download icon at the top of a chat (or project) → **Book page** → Print → Save as PDF |
 | Keep your world's notes up to date | In a project chat, click **Story notes**, tick the facts to keep, then **Add** |
@@ -422,16 +400,11 @@ Burrow's **Settings → Civitai API key**.
 
 ## Where your stuff is kept
 
-Chats, characters, settings and downloaded models are stored inside Docker (in volumes named `burrow-data` and
-`burrow-models`), which makes models load much faster than from a normal Windows folder. They survive restarts and
-updates. Nothing is ever uploaded anywhere (see **Your privacy** below).
-
-**Moving to a faster drive.** Everything Burrow keeps lives in Docker's disk, a single file Docker Desktop keeps on
-one of your drives (usually C:). **Settings → Storage** shows how fast it is (**Test speed**) and, under **How to move
-everything to a faster drive**, the steps to move it: shut down Burrow, then in Docker Desktop go to **Settings (gear)
-→ Resources → Advanced → Disk image location**, click **Browse**, pick an empty folder on your fastest drive (an NVMe
-SSD is best) and click **Apply & restart**. Wait until Docker says *Engine running*, then start Burrow again. Where the
-Burrow folder itself (with Start Burrow.bat) sits doesn't change speed.
+You pick the folders on the first start (change them later in **Settings → Storage → Desktop app folders and
+engines**). By default your chats, characters, settings and pictures are in `%LOCALAPPDATA%\Burrow`, and models in the
+models folder you chose. They survive restarts and updates. Nothing is ever uploaded anywhere (see **Your privacy**
+below). **Settings → Storage** shows how fast each drive is (**Test speed**), and **Settings → Faster** can move your
+models to a faster drive for you.
 
 ## Your privacy
 
@@ -453,8 +426,9 @@ Burrow is built so that what you write and make stays yours:
 - **Web search** only happens when a chat question needs it (turn that off in Settings → Privacy), when you set Web
   search to Always in a chat, or when you allow it for a coding task. Stories and role-play only search when you ask. Searches go through Burrow's own
   private search box (no account, no cookies, no log), and Burrow never opens pages on your PC or home network.
-- **The coding helper's commands** run in a locked box that only sees that project's files, offline unless you allow
-  internet for that one command. Code projects aren't in backups: use the project's **ZIP** button to keep a copy.
+- **The coding helper's commands** run in a locked box: Windows only lets them change that project's own files (and
+  the box's own download cache), and downloads are blocked unless you allow internet for that one command. Every
+  command waits for your **Allow**. Code projects aren't in backups: use the project's **ZIP** button to keep a copy.
 - **Backups** contain your chats and pictures, so keep them on another drive or a USB stick rather than a cloud folder.
   Burrow warns you if the backup folder you pick is synced to the cloud.
 
@@ -469,22 +443,6 @@ shows how long each swap took. Rough times on an RTX 3090:
 | Pictures → chat (17 GB chat model) | 5 to 15 s | 2 to 5 s |
 | Chat → pictures (SDXL) | 15 to 60 s (engine start + load) | 2 to 4 s |
 
-**Give Burrow more RAM (recommended for 32 GB PCs).** Windows only lets Docker use half your RAM unless you say
-otherwise, which is often too little to keep both models warm. Burrow shows a tip in **Settings → Fast model swapping**
-when this is the case:
-
-1. Find the whale icon near the clock (bottom right; click the small **^** arrow if you don't see it). Right-click it
-   and choose **Quit Docker Desktop**.
-2. In Burrow's **Settings → Fast model swapping**, click **Copy the command**.
-3. Click the Windows **Start** button, type **PowerShell**, and press **Enter**.
-4. Right-click inside the window to paste, then press **Enter**. It says *Done* when it's finished. (It keeps a backup
-   of your old setting as `.wslconfig.burrow-backup` in your user folder.)
-5. Double-click **Start Burrow.bat** as usual.
-
-On a 32 GB PC this lets Docker use 23 GB and leaves 9 GB for Windows. To undo it, open your user folder
-(press **Win + R**, type `%UserProfile%`, press Enter), delete `.wslconfig`, rename `.wslconfig.burrow-backup` to
-`.wslconfig` (if you have one), and restart your PC.
-
 ---
 
 ## How it works (for the curious)
@@ -495,6 +453,28 @@ On a 32 GB PC this lets Docker use 23 GB and leaves 9 GB for Windows. To undo it
 | Image engine | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) 0.46, hidden, with PyTorch (CUDA 12.8) | The best open engine for SDXL, Flux and video. Burrow builds the workflows for you, so you never see a node. Burrow only starts it when you make a picture. |
 | Image recipes | `backend/burrow/recipes.json` | Settings, helper files and styles per model type, as data, so new model types can be added easily. |
 | App | Python (FastAPI) + a React web page | Small, fast, easy to keep updated. |
-| Packaging | Docker Compose with GPU access | Nothing messy is installed on Windows. |
+| Packaging | A Windows app (PyInstaller) with an Inno Setup installer | One download, one double-click. The engines live in Burrow's own folder, so nothing messy is installed on Windows. |
+| Coding sandbox | Git for Windows' bash, Python, Node.js and Java in Burrow's tools folder, run at Windows' "low integrity" level inside a Windows job | Commands can only change their project, with memory, process and time limits. |
 
 Developer notes are in [docs/DEVELOPING.md](docs/DEVELOPING.md).
+
+---
+
+<details>
+<summary><b>The Docker version (optional, for advanced users)</b></summary>
+
+Burrow can also run in **Docker Desktop** (WSL 2) instead of as a Windows app, for example on a server. You don't need
+this on a normal Windows PC. It keeps working, but new features are made for the Windows app first.
+
+1. Install **Docker Desktop** and wait until it says **Engine running**.
+2. Get this repository: **Code → Download ZIP** on https://github.com/TheBenPsych/Burrow, then **Extract All…**.
+3. Double-click **`Start Burrow.bat`** in that folder. The first start downloads about 10 GB and builds Burrow
+   (10 to 30 minutes). Your browser opens **http://localhost:7700**.
+4. **Stop Burrow.bat** stops it; **Burrow Logs.bat** shows its log. Update with **Update now** inside Burrow.
+
+In Docker, Burrow keeps its things in Docker volumes (`burrow-data`, `burrow-models`) on Docker's disk; **Settings →
+Storage** explains how to move that disk to a faster drive. Docker only gets half your RAM unless you say otherwise:
+**Settings → Fast model swapping** shows a tip with a command to give it more. To move from Docker to the Windows app,
+install the app and click **Bring my stuff from Docker** on its first start.
+
+</details>

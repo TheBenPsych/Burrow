@@ -81,7 +81,7 @@ def overview() -> dict[str, Any]:
                     "fast": kind not in SLOW_FS, "used_bytes": size, "size_complete": complete,
                     "free_bytes": du.free, "total_bytes": du.total, "device": os.stat(path).st_dev})
     devices = {loc["device"] for loc in out}
-    return {"locations": out, "one_disk": len(devices) == 1}
+    return {"locations": out, "one_disk": len(devices) == 1, "desktop": host.DESKTOP}
 
 
 def speed_test(key: str) -> dict[str, Any]:

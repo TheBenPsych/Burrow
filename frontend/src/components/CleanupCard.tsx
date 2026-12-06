@@ -93,12 +93,14 @@ export function CleanupCard() {
         <button className="btn small" onClick={() => setShowYours(!showYours)}>{showYours ? "Hide" : "Choose things of mine to delete…"}</button>
         {showYours && <YoursPicker onDone={(freed) => { setFreedTotal((n) => n + freed); load(); }} />}
 
+        {!info.desktop && <>
         <h3 style={{ margin: "18px 0 4px" }}>Give the space back to Windows</h3>
         <p className="hint" style={{ marginTop: 0 }}>Burrow lives inside Docker's disk, one big file on your PC. When things are deleted,
           that file keeps its size, so Windows may not show more free space yet. Docker reuses the room for new models, so this is
           only worth doing if your drive is nearly full{freedTotal > 0 ? ` (you've freed ${fmtBytes(freedTotal)} so far)` : ""}.</p>
         <button className="btn small" onClick={() => setVhdx(!vhdx)}>{vhdx ? "Hide the steps" : "Show me how (optional, about 5 minutes)"}</button>
         {vhdx && <VhdxSteps />}
+        </>}
       </>}
     </div>
   );

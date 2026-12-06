@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.79.0] – 2026-12-06 · Everything works in the Windows app, no Docker needed
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **The coding helper's sandbox works in the Windows app.** Builds, tests, "run code" answers, tool-making and
+  Discord bots used to need Docker. Now **Code → Set up the sandbox** downloads the tools it needs (Git's bash,
+  Python, Node.js and Java, about 600 MB, once) into Burrow's own folder. Commands run locked down by Windows itself:
+  they can only change the project's own files, downloads are blocked unless you allow internet for that command,
+  and each one has a memory, process and time limit.
+- **Use from your phone works in the Windows app.** Turn it on in Settings → Privacy (with a PIN). Burrow restarts
+  once; when Windows asks, allow Burrow on Private networks.
+- **Backup folder works in the Windows app.** Settings → Backup and restore can save into any folder on your PC.
+- **Reset Burrow PIN** in the Start menu, for when you forget the PIN.
+
+### Changes
+- The README now only shows the Windows app. The Docker version stays as an optional extra at the end.
+- Windows app screens no longer show Docker steps (storage, clean up, RAM tips, connectors, shut down).
+
+### Bug fixes
+- **Night-time automatic updates now run in the Windows app.** A leftover Docker check stopped them from ever
+  starting.
+
 ## [0.78.3] – 2026-12-06 · Qwen4 loads much faster on Windows
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

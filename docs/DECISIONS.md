@@ -404,5 +404,6 @@ talk to type, tutorials for every feature (Ben's own idea), and more. Shipped v0
 - Change notes group each version into Additions, Changes, Performance fixes, Bug fixes.
 - Change notes, PR text and commits stay plain headlines with no adult-content details.
 - No node graphs. Claude does all code, git, merges and releases; Ben gets numbered click-by-click steps.
-- Stay on Docker while building features, then move to a Windows app (in progress).
+- Burrow is a Windows app. Ben uses only the Windows app since 2026-12-04, and asked on 2026-12-06 that nothing need
+  Docker (done in v0.79.0). The Docker version stays as an optional extra for other people, never in beginner steps.
 - Look: "Hearth" UI, default Ember Night, Tunnel logo, Lexend font.

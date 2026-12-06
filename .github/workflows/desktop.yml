@@ -49,6 +49,25 @@ jobs:
           if (Test-Path selftest.json.stacks.txt) { Get-Content selftest.json.stacks.txt -TotalCount 300 }
           Get-ChildItem -Recurse selftest-home\data\logs -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
           exit $p.ExitCode
+      - name: Check the coding sandbox works without Docker
+        # v0.79.0: sets up the Windows sandbox for real (Git bash, Python, Node, Java), runs commands in it and checks
+        # that it can change the project but nothing outside it
+        shell: pwsh
+        timeout-minutes: 25
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $env:BURROW_SELFTEST_OUT = "$PWD\sandbox-selftest.json"
+          $env:BURROW_HOME = "$PWD\sandbox-home"
+          $p = Start-Process dist\Burrow\Burrow.exe -ArgumentList "--self-test","--offline","--sandbox" -PassThru
+          if (-not $p.WaitForExit(1380000)) { Stop-Process -Id $p.Id -Force; Write-Output "sandbox self-test hung" }
+          if (Test-Path sandbox-selftest.json) { Get-Content sandbox-selftest.json } else { throw "no sandbox self-test output" }
+          if (Test-Path sandbox-selftest.json.crash.txt) { Get-Content sandbox-selftest.json.crash.txt }
+          $j = Get-Content sandbox-selftest.json | ConvertFrom-Json
+          $bad = $j.PSObject.Properties | Where-Object { $_.Name -like "sandbox:*" -and ("$($_.Value)" -match "FAILED|error|NOT locked") }
+          if ($bad) { $bad | ForEach-Object { Write-Output "$($_.Name): $($_.Value)" }; throw "the sandbox check failed" }
+          if (-not $j.sandbox_status.locked) { throw "Windows didn't lock the sandbox" }
+          if ($p.ExitCode -ne 0) { throw "sandbox self-test exit $($p.ExitCode)" }
       - name: Make the installer
         shell: pwsh
         run: |
