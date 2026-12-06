@@ -125,7 +125,9 @@ def coordinator_note(pid: str) -> str:
 def cpu_rules(pid: str) -> str:
     """v0.62.0 the coordinator on the small helper model (the graphics card is busy): no tool calls, so it starts
     threads with plain lines that Burrow turns into real ones."""
-    return (coordinator_note(pid) + "\n\nTo start a thread, end your reply with one line per thread, exactly like:\n"
+    from .context import project_about  # late import (v0.78.4: the quick coordinator knows the project too)
+    about = project_about(db.get_project(pid))
+    return ((about + "\n\n" if about else "") + coordinator_note(pid) + "\n\nTo start a thread, end your reply with one line per thread, exactly like:\n"
             "START THREAD: short title | what the thread should do, in full\nOnly start threads the user asked for.")
 
 
@@ -503,7 +505,8 @@ def project_context(pid: str, limit: int = 3000) -> str:
     """v0.62.0 shared project memory: what every thread in the project reads (instructions and switched-on notes)."""
     p = db.get_project(pid) or {}
     notes = [f"- {n['title']}: {n['content'][:400]}" for n in p.get("notes") or [] if n.get("enabled", True) and not (n.get("keys") or "").strip()]
-    text = "\n".join([p.get("instructions") or "", *notes]).strip()
+    from .context import project_about  # late import
+    text = "\n".join([project_about(p) if p else "", *notes]).strip()
     return ("Shared project memory (every thread reads this; add to it with save_to_project):\n" + text[:limit]) if text else ""
 
 

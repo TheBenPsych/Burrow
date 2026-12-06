@@ -150,11 +150,12 @@ RULES = """CODING MODE: this message asks for code. Answer like a careful senior
   say you built or ran anything yourself."""
 
 
-def system_for_story(today: str) -> str:
-    """The instructions for a coding message in a story or character chat: the character steps aside."""
+def system_for_story(today: str, about: str = "") -> str:
+    """The instructions for a coding message in a story or character chat: the character steps aside. `about` is the
+    project's name, purpose and instructions (v0.78.4), kept so the code still fits the project."""
     return ("You are Burrow's coding assistant. The user asked a real programming question in the middle of a story "
             "chat: answer it directly and fully, with no story, scene or character voice.\n\n" + RULES
-            + (f"\n\n{today}" if today else ""))
+            + (f"\n\n{about}" if about else "") + (f"\n\n{today}" if today else ""))
 
 
 STORY_KEEP = 10  # a coding question in a story chat sees only this many recent messages (the code talk, not the story)

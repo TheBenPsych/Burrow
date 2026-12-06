@@ -119,3 +119,8 @@
 .art-try img { width: 96px; height: 96px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
 .art-try:hover img { border-color: var(--accent); }
 .art-try:hover span { color: var(--text); }
+/* v0.78.4 next-step suggestions: small, quiet chips that fit their words */
+.picks.next-steps { gap: 6px; margin-top: 8px; }
+.picks.next-steps .pick { border-color: var(--line-strong, var(--line)); background: none; color: var(--muted); font-size: 13px;
+  padding: 4px 11px; border-radius: 999px; line-height: 1.4; width: auto; height: auto; }
+.picks.next-steps .pick:hover { background: var(--accent-soft, var(--surface)); color: var(--text); border-color: var(--accent); }
