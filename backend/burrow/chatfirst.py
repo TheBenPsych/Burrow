@@ -19,12 +19,14 @@ deletes anything, and downloads and clips go through the same fit checks as thei
 
 from __future__ import annotations
 
+import json
 import re
+import time
 from typing import Any
 
 from fastapi import HTTPException
 
-from . import agent, db, flows
+from . import agent, config, db, flows
 
 # Page key (as the app's address uses it) → (name, what it's for). Mirrors frontend/src/pages/AllTools.tsx.
 PAGES: dict[str, tuple[str, str]] = {
@@ -61,6 +63,42 @@ WANTS = re.compile(
     r"\b(clip|video|animate|make (it|her|him|them|this) move|moving|models?|loras?|download|faster|slower|better "
     r"(model|writer)|open|take me|where (is|are|do)|which (one|should)|options?|choose|pick|logo|mod|minecraft|3d|"
     r"subtitles?|photo|sticker|discord|game|tileset|flashcards?|tutor|spending|budget|email|letter|trip)\b", re.I)
+
+
+# v0.80.1 story and character chats skip the tools (it would slow every story reply), except for these clear asks.
+STORY_WANTS = re.compile(
+    r"\b(make (it|her|him|them|this|that|the picture) (move|come alive)|animate (it|this|that|her|him|them)|"
+    r"(turn|make) (it|this|that) into a (clip|video)|(get|find|download) (me )?a (better|faster|new) (\w+ )?model|"
+    r"train (her|his|their|\w+'s) look)\b", re.I)
+STORY_TOOLS = ["make_clip", "find_models", "train_look", "ask_choice"]
+
+
+def story_wants(text: str) -> bool:
+    return bool(text) and len(text) < 4000 and bool(STORY_WANTS.search(text))
+
+
+# ---------------- the tool log (v0.80.1) ----------------
+# One line per message in logs/chat-tools.log: whether the chat's tools were offered and what the AI did with them,
+# so routing can be checked after real use. It stays on this PC; message text is cut to 160 characters.
+
+LOG_MAX = 2 * 1024 * 1024
+
+
+def log(conv: dict[str, Any], entry: dict[str, Any]) -> None:
+    try:
+        path = config.LOG_DIR / "chat-tools.log"
+        if path.exists() and path.stat().st_size > LOG_MAX:
+            path.replace(path.with_suffix(".log.1"))
+        line = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "chat": (conv.get("title") or "")[:60],
+                "cid": conv.get("id", "")[:16], **entry}
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def log_route(conv: dict[str, Any], text: str, offered: bool, story: bool) -> None:
+    log(conv, {"msg": text[:160], "tools_offered": offered, "story": story})
 
 
 def _s(args: dict[str, Any], k: str, n: int) -> str:
