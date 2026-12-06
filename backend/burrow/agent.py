@@ -354,6 +354,10 @@ for _k, _f in (("agent_character", _undo_character), ("memory_note", _undo_memor
 
 # ---------------- in a chat ----------------
 
+def _log(conv: dict[str, Any], entry: dict[str, Any]) -> None:
+    from . import chatfirst  # late import (chatfirst imports this module)
+    chatfirst.log(conv, entry)
+
 RULES = ("You can use the user's Burrow tools for this message. Use a tool only when the user asks for that thing "
          "(or it clearly helps); otherwise answer without tools. Pictures and sounds don't need tools: write them "
          "with their usual tags in your reply. After the tools, you'll write the reply itself. "
@@ -363,7 +367,7 @@ RULES = ("You can use the user's Burrow tools for this message. Use a tool only 
 
 
 async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, Any],
-                 complete_tools: Any) -> AsyncIterator[tuple[str, str, str, str]]:
+                 complete_tools: Any, only: list[str] | None = None) -> AsyncIterator[tuple[str, str, str, str]]:
     """Let the model use Burrow's tools before it replies. Yields ("step", id, text, state) and finally
     ("found", "", block for the reply's notes, "")."""
     msgs: list[dict[str, Any]] = [{"role": "system", "content": RULES}]
@@ -376,7 +380,7 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
     done: list[str] = []
     for n in range(MAX_CALLS):
         try:
-            reply = await complete_tools(msgs, specs(coordinator=coord), {"think": False, "max_tokens": 900, "temperature": 0.2,
+            reply = await complete_tools(msgs, specs(only, coordinator=coord), {"think": False, "max_tokens": 900, "temperature": 0.2,
                                                                          "many": True})
         except Exception as e:  # noqa: BLE001 - the chat reply still goes ahead
             if "tool" in str(e).lower():
@@ -384,6 +388,8 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             break
         calls = reply.get("tool_calls") or []
         if not calls:
+            if n == 0:
+                _log(conv, {"tools": "none"})
             break
         msgs.append({"role": "assistant", "content": reply.get("content") or "",
                      "tool_calls": [{"id": c["id"], "type": "function",
@@ -400,6 +406,7 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             except Exception as e:  # noqa: BLE001
                 text = f"Failed: {e}"
                 yield ("step", sid, f"{a.get('say', 'Tool')} failed ({str(e)[:100]})", "error")
+            _log(conv, {"tool": call["name"], "args": (call.get("arguments") or "")[:400], "result": text[:300]})
             done.append(f"[{call['name']}] {text}")
             msgs.append({"role": "tool", "tool_call_id": call["id"], "content": text})
     if done:

@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.80.1] – 2026-12-06 · Make it move in stories, and a tool log for testing
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **A tool log for checking how the chat picks tools.** Burrow writes one line per message to
+  `logs/chat-tools.log` in its folder: whether it offered the chat its tools, and which ones the AI used. It stays
+  on your PC, so Claude can read it when checking test results.
+
+### Changes
+- **Story and character chats understand "make it move", "turn this into a clip", "get me a faster model",
+  "train her look" and "write the next 3 chapters".** Other story messages still skip the tools, so stories stay as
+  fast as before. In any chat, "a 5 chapter story" now gets a plan card before it starts.
+
 ## [0.80.0] – 2026-12-06 · Chat-first: just ask, Burrow does the rest
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept, and every page is still there.

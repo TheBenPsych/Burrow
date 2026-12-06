@@ -2091,8 +2091,14 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     system = (system + "\n\n" if system else "") + folder.block(hits)
             if threads.is_coordinator(conv) and conv.get("project_id"):  # v0.61.0 the coordinator knows its threads
                 system = (system + "\n\n" if system else "") + threads.coordinator_note(conv["project_id"])
-            if ask_text and not cont_msg and agent.on() and (threads.is_coordinator(conv) or (not _is_story(conv) and agent.wants(ask_text))):
-                async for kind, sid, text_, state in agent.gather(ask_text, recent, conv, llm.manager.complete_tools):
+            story_now = _is_story(conv)
+            use_tools = bool(ask_text and not cont_msg and agent.on() and (threads.is_coordinator(conv) or (
+                chatfirst.story_wants(ask_text) if story_now else agent.wants(ask_text))))
+            if ask_text and not cont_msg:
+                chatfirst.log_route(conv, ask_text, use_tools, story_now)  # v0.80.1 the tool log, for checking routing
+            if use_tools:
+                async for kind, sid, text_, state in agent.gather(ask_text, recent, conv, llm.manager.complete_tools,
+                                                                  chatfirst.STORY_TOOLS if story_now and not threads.is_coordinator(conv) else None):
                     if kind == "step":  # v0.46.0: the AI uses Burrow's own tools (characters, memory, projects...)
                         yield step(sid, text_, state)
                     else:

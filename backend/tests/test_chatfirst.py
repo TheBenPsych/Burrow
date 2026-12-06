@@ -36,7 +36,9 @@ def test_new_tools_are_offered_to_the_chat():
     assert agent.wants("can you make it move?")
     assert agent.wants("get me a faster story model")
     assert agent.wants("make a minecraft mod with copper tools")
+    assert agent.wants("Write a 5 chapter adventure story about Rin with one picture per chapter.")
     assert not agent.wants("how was your day")
+    assert not agent.wants("What's a good name for a grey kitten?")
 
 
 def test_pick_one_card_sends_the_pick_back(client):
@@ -109,3 +111,25 @@ def test_make_clip_waits_for_the_next_picture(client, monkeypatch):
     story_clips.on_picture_done({"id": "jobcf1", "state": "done", "images": [{"id": "img1"}]})
     assert started["pic"]["image_ids"] == ["img1"] and started["prompt"] == "waves"
     assert "animate_next" not in db.get_conversation(cid)["settings"]
+
+
+def test_story_chats_only_reach_tools_for_clear_asks():
+    from burrow import chatfirst
+    assert chatfirst.story_wants("ok, now make it move")
+    assert chatfirst.story_wants("Turn this into a clip please")
+    assert chatfirst.story_wants("get me a faster story model")
+    assert chatfirst.story_wants("write the next 3 chapters on your own")
+    assert not chatfirst.story_wants("She picks the open door and walks to the game room")
+    assert not chatfirst.story_wants("The model on the runway turned to look")
+
+
+def test_tool_log_records_routing(client):
+    import json
+    from burrow import chatfirst, config
+    path = config.LOG_DIR / "chat-tools.log"
+    path.unlink(missing_ok=True)
+    conv = {"id": "abc123", "title": "Test chat"}
+    chatfirst.log_route(conv, "make it move " * 30, True, False)
+    chatfirst.log(conv, {"tool": "make_clip", "args": "{}", "result": "Started"})
+    lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    assert lines[0]["tools_offered"] is True and len(lines[0]["msg"]) == 160 and lines[1]["tool"] == "make_clip"
