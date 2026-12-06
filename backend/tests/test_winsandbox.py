@@ -35,13 +35,27 @@ def test_runs_in_the_project_folder_with_its_own_home(native):
     assert (native.CODE_DIR / "nat000000001" / "made.txt").read_text().strip() == "hi"
 
 
+def test_zip_stand_in(native, tmp_path):
+    import subprocess
+    import sys
+    import zipfile
+
+    from burrow import winsandbox
+    (tmp_path / "mod" / "src").mkdir(parents=True)
+    (tmp_path / "mod" / "src" / "A.java").write_text("x")
+    shim = tmp_path / "zip.py"
+    shim.write_text(winsandbox.ZIP_PY)
+    subprocess.run([sys.executable, str(shim), "-r", "-q", "out.zip", "mod"], cwd=tmp_path, check=True)
+    assert zipfile.ZipFile(tmp_path / "out.zip").namelist() == ["mod/src/A.java"]
+
+
 def test_offline_points_downloads_at_a_closed_door(native):
     from burrow import winsandbox
     env = winsandbox.env_for(False)
     assert env["HTTPS_PROXY"] == winsandbox.DEAD_PROXY and env["PIP_NO_INDEX"] == "1"
     assert "-Dhttps.proxyPort=9" in env["JAVA_TOOL_OPTIONS"]
     online = winsandbox.env_for(True)
-    assert "HTTPS_PROXY" not in online and "proxyPort" not in online["JAVA_TOOL_OPTIONS"]
+    assert "HTTPS_PROXY" not in online and "JAVA_TOOL_OPTIONS" not in online
     # nothing of Burrow's own secrets or settings leaks into a command
     assert not any(k.startswith("BURROW") for k in env)
 

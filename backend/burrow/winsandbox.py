@@ -51,8 +51,40 @@ RC = """\
 python3() { python "$@"; }
 pip() { python -m pip "$@"; }
 pip3() { python -m pip "$@"; }
+command -v zip >/dev/null 2>&1 || zip() { python "$SANDBOX_TOOLS/zip.py" "$@"; }
 export -f python3 pip pip3 2>/dev/null
+export -f zip 2>/dev/null
 """
+
+# Git for Windows has unzip but no zip: a small stand-in for the usual "zip -r out.zip folder" (and -q, -j)
+ZIP_PY = r'''import os, sys, zipfile
+args = sys.argv[1:]
+if not args or args[0] in ("-v", "--version", "-h"):
+    print("zip (Burrow's small stand-in): zip [-r] [-q] [-j] out.zip files...")
+    sys.exit(0)
+flags = [a for a in args if a.startswith("-")]
+rest = [a for a in args if not a.startswith("-")]
+recurse, junk, quiet = any("r" in f for f in flags), any("j" in f for f in flags), any("q" in f for f in flags)
+if len(rest) < 2:
+    sys.exit("zip: name the .zip file and what to put in it")
+out, items = rest[0], rest[1:]
+if not out.lower().endswith(".zip"):
+    out += ".zip"
+with zipfile.ZipFile(out, "a" if os.path.exists(out) else "w", zipfile.ZIP_DEFLATED) as z:
+    names = set(z.namelist())
+    for item in items:
+        paths = [item]
+        if os.path.isdir(item):
+            paths = [os.path.join(b, f) for b, _d, fs in os.walk(item) for f in fs] if recurse else []
+        for p in paths:
+            name = os.path.basename(p) if junk else os.path.normpath(p).replace(os.sep, "/")
+            if os.path.abspath(p) == os.path.abspath(out) or name in names:
+                continue
+            z.write(p, name)
+            names.add(name)
+            if not quiet:
+                print("  adding: " + name)
+'''
 
 GRADLE_PROPS = """\
 # Written by Burrow for its Windows sandbox. Both Java versions, no background Gradle (each command ends fully).
@@ -77,6 +109,18 @@ def bash() -> Path | None:
         return Path(found) if found else None
     p = git_root() / "usr" / "bin" / "bash.exe"
     return p if p.exists() else None
+
+
+def git_exe() -> Path | None:
+    """git.exe in the Git for Windows folder (its place has moved between releases)."""
+    g = git_root()
+    for p in (g / "mingw64" / "bin" / "git.exe", g / "cmd" / "git.exe", g / "bin" / "git.exe"):
+        if p.exists():
+            return p
+    try:
+        return next(iter(g.rglob("git.exe")), None)
+    except OSError:
+        return None
 
 
 def python_dir() -> Path | None:
@@ -392,7 +436,10 @@ def env_for(internet: bool) -> dict[str, str]:
     paths: list[str] = []
     if WINDOWS:
         g = git_root()
-        paths += [str(g / "usr" / "bin"), str(g / "mingw64" / "bin")]
+        paths += [str(g / "usr" / "bin"), str(g / "mingw64" / "bin"), str(g / "cmd")]
+        found = git_exe()
+        if found and str(found.parent) not in paths:
+            paths.append(str(found.parent))
     py = python_dir()
     if py:
         paths += [str(py), str(py / "Scripts")] if WINDOWS else [str(py / "bin")]
@@ -412,7 +459,6 @@ def env_for(internet: bool) -> dict[str, str]:
     else:
         paths += ["/usr/local/bin", "/usr/bin", "/bin"]
     tmp = str(cache / "tmp")
-    java_opts = "-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Djava.io.tmpdir=" + tmp
     env.update({
         "PATH": os.pathsep.join(paths), "HOME": str(cache / "home"), "USERPROFILE": str(cache / "home"),
         "TEMP": tmp, "TMP": tmp, "TMPDIR": tmp,
@@ -420,7 +466,7 @@ def env_for(internet: bool) -> dict[str, str]:
         "npm_config_prefix": str(cache / "npm-global"), "PIP_CACHE_DIR": str(cache / "pip"),
         "PYTHONUSERBASE": str(cache / "pyuser"), "PIP_USER": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1",
         "TERM": "dumb", "CI": "true", "CHERE_INVOKING": "1", "MSYS": "winsymlinks:lnk", "MSYS2_ARG_CONV_EXCL": "",
-        "BASH_ENV": str(TOOLS / "rc.sh"),
+        "BASH_ENV": str(TOOLS / "rc.sh"), "SANDBOX_TOOLS": str(TOOLS),
         "GIT_AUTHOR_NAME": "Burrow helper", "GIT_AUTHOR_EMAIL": "helper@burrow.local",
         "GIT_COMMITTER_NAME": "Burrow helper", "GIT_COMMITTER_EMAIL": "helper@burrow.local",
         "GIT_CONFIG_NOSYSTEM": "1",
@@ -430,20 +476,21 @@ def env_for(internet: bool) -> dict[str, str]:
         env.update({"HTTP_PROXY": DEAD_PROXY, "HTTPS_PROXY": DEAD_PROXY, "ALL_PROXY": DEAD_PROXY,
                     "http_proxy": DEAD_PROXY, "https_proxy": DEAD_PROXY, "all_proxy": DEAD_PROXY, "NO_PROXY": "",
                     "no_proxy": "", "PIP_NO_INDEX": "1", "npm_config_offline": "true"})
-        java_opts += (" -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9"
-                      " -Dhttp.nonProxyHosts=")
-    env["JAVA_TOOL_OPTIONS"] = java_opts
+        # (Java prints a "Picked up" note when this is set, so it's only set when it's needed)
+        env["JAVA_TOOL_OPTIONS"] = ("-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttps.proxyHost=127.0.0.1 "
+                                    "-Dhttps.proxyPort=9 -Dhttp.nonProxyHosts=")
     return env
 
 
 def _write_rc() -> None:
     TOOLS.mkdir(parents=True, exist_ok=True)
-    rc = TOOLS / "rc.sh"
-    try:
-        if not rc.exists() or rc.read_text() != RC:
-            rc.write_text(RC, newline="\n")
-    except OSError:
-        pass
+    for name, text in (("rc.sh", RC), ("zip.py", ZIP_PY)):
+        f = TOOLS / name
+        try:
+            if not f.exists() or f.read_text() != text:
+                f.write_text(text, newline="\n")
+        except OSError:
+            pass
 
 
 # Windows jobs (kernel32), only touched on Windows

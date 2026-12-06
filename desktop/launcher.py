@@ -429,7 +429,8 @@ def sandbox_test(note: Callable[..., None]) -> None:
         "java": ("javac Hello.java && java Hello", "java ok", False),
         "git": ("git init -q . && git --version", "git version", False),
         "node": ("node -e \"console.log('node ok')\"", "node ok", False),
-        "tools": ("echo 'a b' | sed 's/a/x/' && ls | grep -c Hello && zip -v | head -1", "x b", False),
+        "tools": ("echo 'a b' | sed 's/a/x/' && ls | grep -c Hello && zip -q -r t.zip Hello.java && unzip -l t.zip",
+                  "Hello.java", False),
         "change": ("echo after > made-by-burrow.txt && cat made-by-burrow.txt", "after", False),
         "offline": ('python3 -c "import urllib.request; urllib.request.urlopen(\'https://example.com\', timeout=10); '
                     'print(\'went online\')" || echo blocked', "blocked", False),
@@ -448,7 +449,9 @@ def sandbox_test(note: Callable[..., None]) -> None:
         text = sandbox.clean("".join(buf)).strip()
         good = want in text if want else True
         note(**{"sandbox:" + name: ("ok" if good else "FAILED") + f" (exit {res['exit']}): {text[-300:]}"})
-    note(**{"sandbox:outside-file": "written (NOT locked)" if outside.exists() else "refused (locked)"})
+    note(**{"sandbox:outside-file": "written (NOT locked)" if outside.exists() else "refused (locked)"},
+         sandbox_git=str(winsandbox.git_exe() or "missing"),
+         sandbox_git_top=sorted(p.name for p in winsandbox.git_root().iterdir())[:30])
 
 
 def reset_pin() -> int:
