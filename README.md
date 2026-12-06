@@ -88,22 +88,22 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🎮 **Visual novel**: Export → **Visual novel (.html)** turns a story into one file you double-click to play like a
   game: its pictures are the backgrounds, characters stand on the stage with name plates, every Retry becomes a choice,
   and each line can be read aloud in the character's own voice. It works offline, also on a phone.
-- 🎵 **Music and sound effects**: More → **Music & sounds** makes songs with singing, background music and sound
+- 🎵 **Music and sound effects**: **Music & sounds** (ask in a chat, or All tools → Music & sounds) makes songs with singing, background music and sound
   effects from one sentence (the AI writes the lyrics). Sound effects also download as .ogg for Minecraft mods, and a
   story chat can get its own theme (chat name → Music for this story) that plays in the visual novel.
 - 🗣️ **Talking characters**: press **Talk** under a picture and the character says their line from the story in their
   own voice, lips in time. Two people in one picture can talk to each other, and characters can sing your songs.
 - 🧊 **Minecraft skins and 3D figures**: turn a character into a Minecraft skin (with a walking 3D preview) or a 3D
   figure you can spin around, open in Blender or send to a 3D printer (.stl).
-- 🟩 **Game art**: More → **Game art** makes 16×16 pixel-art Minecraft textures (items and blocks) that go straight
+- 🟩 **Game art**: **Game art** (All tools → Game art) makes 16×16 pixel-art Minecraft textures (items and blocks) that go straight
   into your mod's textures folder, and sprite sheets for games (one character in many poses, lined up in one PNG).
-- 🩹 **Crash log fixer**: paste a Minecraft crash report or latest.log into any chat (or More → Game art → Fix a crash)
+- 🩹 **Crash log fixer**: paste a Minecraft crash report or latest.log into any chat (or All tools → Game art → Fix a crash)
   and Burrow says which mod is to blame and how to fix it, step by step.
 - 📁 **Ask your folder**: add a folder of your own files to a project and the AI answers from them, naming the file.
-- 🎧 **Listen to anything**: turn a PDF, Word file, web page or any text into an MP3 (More → Music & sounds).
+- 🎧 **Listen to anything**: turn a PDF, Word file, web page or any text into an MP3 (All tools → Music & sounds).
 - 📦 **Character share packs**: one file with a character's look, trained look, outfits and voice, to share or keep.
 - 🌡️ **Graphics card watcher**: live heat, power and memory graphs, and a warning when the card runs hot.
-- 🌐 **Browser use**: More → **Browser** gives the AI a job on the web; it clicks through pages for you in a fresh,
+- 🌐 **Browser use**: **Browser** (All tools → Browser) gives the AI a job on the web; it clicks through pages for you in a fresh,
   locked browser (no logins, no downloads) and asks before anything that buys, signs in, sends or deletes.
 - 🔍 **Automatic look check**: after a picture of one person with a saved look, Burrow checks their hair and eye
   colours; the drawing that matches best comes first, and if none match it draws once more by itself.
@@ -249,7 +249,8 @@ once: it does the same there, and removes models it already has in the shared fo
 settings are never touched. Updates ask Windows' **Yes** once, and wait if Burrow is open in another account.
 
 ### Step 4: Get your first models (the easy way)
-1. In Burrow, click **More** → **Recommended setups** in the left sidebar.
+1. In Burrow, click your name at the bottom left, then **All tools** → **Recommended setups**. (Or just ask in a
+   chat: "what models fit my PC?")
 2. Choose **Standard** or **Uncensored** at the top.
 3. Find **All-rounder** (or **Story writing & roleplay** for stories with pictures) and click **Install this setup**.
 4. Wait for the downloads on the **Models** page to say **✓ Installed**, then go to **Chat**, click **Load**, and start typing.

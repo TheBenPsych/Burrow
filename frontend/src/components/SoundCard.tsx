@@ -71,7 +71,7 @@ export function SoundCard({ convId, messageId, index, title, prompt, writing }: 
       </div>
       {track && <audio controls preload="none" src={`/api/music/tracks/${track.id}/file`} style={{ width: "100%", marginTop: 6 }} />}
       {!writing && !track && !busy && ready === false &&
-        <div className="hint" style={{ marginTop: 6 }}>Sound effects need a one-time download: sidebar → More → Music &amp; sounds.</div>}
+        <div className="hint" style={{ marginTop: 6 }}>Sound effects need a one-time download: your name menu → All tools → Music &amp; sounds.</div>}
       {job?.state === "error" && <div className="hint" style={{ marginTop: 6 }}>{job.error || "Couldn't make it."}</div>}
       {err && <div className="hint" style={{ marginTop: 6 }}>{err}</div>}
       {!track && <div className="hint" style={{ marginTop: 4 }}>{prompt}</div>}

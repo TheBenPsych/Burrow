@@ -40,6 +40,9 @@ WANTS = re.compile(
     r"\b(remind me|calendar|diary|to-?do|shopping list|appointment|agenda|what'?s on|i spent|spent \d)", re.I)
 
 
+EXTRA_WANTS: list[re.Pattern[str]] = []  # v0.80.0 chatfirst.py adds clips, models, pages…
+
+
 def ask_level() -> str:
     lv = str(db.get_setting("ask_level", "big") or "big")
     return lv if lv in ASK_LEVELS else "big"
@@ -51,7 +54,7 @@ def on() -> bool:
 
 def wants(text: str) -> bool:
     """Could this message need one of Burrow's tools? (A cheap guess; the model still decides.)"""
-    return bool(text) and len(text) < 4000 and bool(WANTS.search(text))
+    return bool(text) and len(text) < 4000 and (bool(WANTS.search(text)) or any(w.search(text) for w in EXTRA_WANTS))
 
 
 def needs_ok(action: str) -> bool:
@@ -264,6 +267,8 @@ ACTIONS: dict[str, dict[str, Any]] = {
 
 
 def _spec(name: str, a: dict[str, Any]) -> dict[str, Any]:
+    if "schema" in a:  # v0.80.0 a tool with its own parameter schema (lists of objects)
+        return {"type": "function", "function": {"name": name, "description": a["desc"], "parameters": a["schema"]}}
     props = {}
     for k, t in a["params"].items():
         base = t.split(" ", 1)[0]
@@ -351,7 +356,10 @@ for _k, _f in (("agent_character", _undo_character), ("memory_note", _undo_memor
 
 RULES = ("You can use the user's Burrow tools for this message. Use a tool only when the user asks for that thing "
          "(or it clearly helps); otherwise answer without tools. Pictures and sounds don't need tools: write them "
-         "with their usual tags in your reply. After the tools, you'll write the reply itself.")
+         "with their usual tags in your reply. After the tools, you'll write the reply itself. "
+         "Do the work for the user instead of telling them where to click: when a real choice is theirs, use "
+         "ask_choice (a card with buttons) rather than a long question; when only one of Burrow's pages can do it, use "
+         "open_tool.")
 
 
 async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, Any],

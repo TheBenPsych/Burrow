@@ -23,6 +23,7 @@ import { Toasts, toast, isHidden, onHiddenChange, setOpenChat } from "./componen
 import { auto } from "./auto";
 import { ChatsPage } from "./pages/Chats";
 import { ArtifactsPage } from "./pages/Artifacts";
+import { AllToolsPage } from "./pages/AllTools";
 import { SwapBanner } from "./components/SwapBanner";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
 import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
@@ -334,6 +335,7 @@ export function App() {
     case "inbox": body = <InboxPage go={go} onCount={setInboxOpen} />; break;
     case "chats": body = <ChatsPage convs={convs} projects={projects} go={go} refreshConvs={refreshConvs} />; break;
     case "help": body = <HelpPage />; break;
+    case "tools": body = <AllToolsPage go={go} inboxOpen={inboxOpen} modelUpdates={modelUpdates} newerSetups={newerSetups} />; break;
     case "image": body = <ImagesPage sys={sys} refreshSys={refreshSys} go={go} />; break;
     case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
     case "sounds": body = <SoundsPage />; break;

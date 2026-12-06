@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import db, video
+from . import db, images, video
 
 router = APIRouter()
 
@@ -95,12 +95,18 @@ async def animate(pid: str, body: AnimateIn) -> dict[str, Any]:
     if pic["state"] != "done" or not pic["image_ids"]:
         raise HTTPException(409, "Wait for the picture to finish first.")
     image_id = body.image_id if body.image_id in pic["image_ids"] else pic["image_ids"][0]
+    return start_clip(pic, body.prompt, image_id)
+
+
+def start_clip(pic: dict[str, Any], prompt: str = "", image_id: str = "") -> dict[str, Any]:
+    """Start a 5 second clip from a chat picture (v0.80.0: also used by the chat's make_clip tool)."""
+    image_id = image_id or pic["image_ids"][0]
     engine = pick_engine()
     if not engine:
-        raise HTTPException(409, "Making pictures move needs a video model. Open More → Video and press Get it on "
-                                 "Wan 2.2 Animate first.")
+        raise HTTPException(409, "Making pictures move needs a video model. Ask in a chat for one, or open All tools "
+                                 "→ Video and press Get it on Wan 2.2 Animate.")
     try:
-        job = video.manager.start({"engine": engine, "quality": "fast", "prompt": body.prompt.strip(), "negative": "",
+        job = video.manager.start({"engine": engine, "quality": "fast", "prompt": prompt.strip(), "negative": "",
                                    "image_id": image_id, "seconds": 5, "then": [], "seed": -1, "loras": [],
                                    "anime": None, "speedup": True, "lively": True, "extend_of": "", "hd_of": "",
                                    "start_image": "", "shape": ""})
@@ -108,9 +114,33 @@ async def animate(pid: str, body: AnimateIn) -> dict[str, Any]:
         raise HTTPException(409, str(e)) from e
     with _tx() as conn:
         conn.execute("INSERT OR REPLACE INTO picture_clips (picture_id, conversation_id, job_id, video_id, error,"
-                     " updated_at) VALUES (?, ?, ?, '', '', ?)", (pid, pic["conversation_id"], job["id"], time.time()))
+                     " updated_at) VALUES (?, ?, ?, '', '', ?)", (pic["id"], pic["conversation_id"], job["id"], time.time()))
     return {"state": "running", "status": job.get("status") or "Waiting…", "video_id": "", "error": "",
             "job_id": job["id"]}
+
+
+def on_picture_done(job: dict[str, Any]) -> None:
+    """v0.80.0 "make it move" before the picture existed: the next chat picture that finishes starts moving."""
+    if job.get("state") != "done" or not job.get("images"):
+        return
+    with db.tx() as conn:
+        r = conn.execute("SELECT id, conversation_id FROM message_pictures WHERE job_id = ?", (job["id"],)).fetchone()
+    if not r:
+        return
+    conv = db.get_conversation(r[1]) or {}
+    s = dict(conv.get("settings") or {})
+    want = s.pop("animate_next", None)
+    if not want:
+        return
+    db.update_conversation(r[1], {"settings": s})
+    pic = {"id": r[0], "conversation_id": r[1], "image_ids": [im["id"] for im in job["images"]]}
+    try:
+        start_clip(pic, str((want or {}).get("motion") or ""))
+    except HTTPException:
+        pass  # no video model any more: the picture just stays a picture
+
+
+images.manager.listeners.append(on_picture_done)
 
 
 @router.get("/api/conversations/{cid}/clips")

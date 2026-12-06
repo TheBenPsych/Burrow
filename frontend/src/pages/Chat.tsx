@@ -114,38 +114,19 @@ function greeting(seed: number) {
   return list[seed % list.length];
 }
 
-const IDEAS: { key: string; label: string; glyph: GlyphName; prompts: string[] }[] = [
-  { key: "write", label: "Write", glyph: "pen", prompts: [
-    "Help me write a friendly message to ", "Rewrite this so it sounds clearer and warmer: ",
-    "Give me 10 name ideas for ", "Write a short poem about "] },
-  { key: "story", label: "Story", glyph: "book", prompts: [
-    "Start a fantasy adventure where I play a young thief in a city of floating towers.",
-    "Let's build a story world together. Ask me questions one at a time.",
-    "Write the opening scene of a cozy mystery set in a small mountain village.",
-    "Continue my story from here: "] },
-  { key: "picture", label: "Picture", glyph: "image", prompts: [
-    "Draw a cozy cabin in a snowy forest at night, warm light in the windows.",
-    "Design a character: a cheerful knight with silver armor and a red scarf. Show me.",
-    "Help me write a good picture prompt for ", "Draw a dragon sleeping on a pile of books."] },
-  { key: "learn", label: "Learn", glyph: "bulb", prompts: [
-    "Explain like I'm new to it: how does ", "Teach me the basics of ", "Quiz me on ",
-    "What's the difference between "] },
-  { key: "code", label: "Code", glyph: "code", prompts: [
-    "Write a Python script that ", "Explain this error and how to fix it: ",
-    "Help me plan a Minecraft mod that adds ", "Make a small web page that "] },
-];
-
-// v0.77.0 what you said you'd use Burrow for (in the welcome) puts those ideas first
-const USE_TO_IDEA: Record<string, string> = { "Stories and role-play": "story", "Pictures": "picture", "Writing": "write", "Work and school": "write",
-  "Coding": "code", "Learning": "learn", "Everyday questions": "learn" };
-function ideasInOrder() {
-  let uses: string[] = [];
-  try { uses = JSON.parse(localStorage.getItem("burrow.uses") || "[]"); } catch { /* none */ }
-  const first = uses.map((u) => USE_TO_IDEA[u]).filter(Boolean);
-  return [...IDEAS].sort((a, b) => (first.includes(a.key) ? first.indexOf(a.key) : 99) - (first.includes(b.key) ? first.indexOf(b.key) : 99));
+// v0.80.0 the home screen's idea buttons are gone: just type, Burrow works out what you want.
+/** v0.80.0 chat-first: "chat with Mira", "talk to Mira", "a story with Mira", "@Mira" starts a chat with that character. */
+export function namedCharacter(text: string, chars: { id: string; name: string }[]): string | null {
+  const t = text.toLowerCase();
+  for (const c of [...chars].sort((a, b) => b.name.length - a.name.length)) {
+    const n = c.name.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (!n) continue;
+    if (new RegExp(`(^|\\s)@${n}\\b|\\b(chat|talk|speak|roleplay|rp|story|play|hang out)\\s+(with|to|as)\\s+${n}\\b`).test(t)) return c.id;
+  }
+  return null;
 }
 
-/** Home screen: Claude-style blank chat, ready to type, with your name, idea buttons, and an optional character. */
+/** Home screen: Claude-style blank chat, ready to type, with your name (v0.80.0: no idea buttons; a character only when asked). */
 export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   sys: SystemInfo | null; refreshSys: () => void; onConvsChanged: () => void; onOpen: (id: string) => void;
   go: (page: string, id?: string) => void;
@@ -161,7 +142,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [picsMode, setPicsMode] = useState<Tri>("auto");
   const [webMode, setWebMode] = useState<Tri>("auto");
   const [thinkMode, setThinkMode] = useState<Tri>("auto");
-  const [idea, setIdea] = useState<string | null>(null);
+  const [showWho, setShowWho] = useState(false);  // v0.80.0 the character picker hides until asked for
   const [incog, setIncog] = useState(false);
   const [researchOn, setResearchOn] = useState(false);
   const [browserOn, setBrowserOn] = useState(false);
@@ -181,7 +162,6 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   }, []);
   const chosen = chars.find((c) => c.id === pick);
   const groupNames = (group || []).map((id) => chars.find((c) => c.id === id)?.name).filter(Boolean).join(", ");
-  const ideaNow = IDEAS.find((i) => i.key === idea);
 
   const start = async () => {
     const t = text.trim() || (homeFiles.length ? "Have a look at this." : "");
@@ -190,7 +170,8 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
     try {
       const crew = group && group.length >= 2 ? group : null;
       if (group && !crew) { setError("Pick at least two characters for a group scene."); return; }
-      let c = await api.createConversation(crew ? crew[0] : pick, null, incog);
+      const who = pick || (!crew ? namedCharacter(t, chars) : null);  // v0.80.0 "chat with Mira" picks Mira by itself
+      let c = await api.createConversation(crew ? crew[0] : who, null, incog);
       saveDraft("home", "");
       if (crew) c = await api.setGroup(c.id, crew);
       let settings: Record<string, unknown> = { ...c.settings };
@@ -247,7 +228,9 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
             right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} think={thinkMode} onThink={(on) => setThinkMode(on ? "on" : "auto")} />}
             left={<>
               <PlusMenu add={{ onClick: () => homePick.current?.click(), hint: "Add files or pictures for the AI to look at" }}
-                actions={[PROMPTS_ROW(() => setPromptsOpen(true))]}
+                actions={[PROMPTS_ROW(() => setPromptsOpen(true)),
+                  ...(chars.length ? [{ key: "who", icon: <IconUsers />, label: "Talk to a character", hint: "Or just say \"chat with Mira\"",
+                    onClick: () => setShowWho(true) }] : [])]}
                 modes={[
                   { key: "think", icon: <IconBulb />, label: "Think first", value: thinkMode, onChange: setThinkMode,
                     hint: "Plans before writing. Auto: only for harder questions.", chip: { on: "Think", off: "No thinking" } },
@@ -256,11 +239,11 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                   { key: "pictures", icon: <IconImage />, label: "Pictures", value: picsMode, onChange: setPicsMode,
                     names: { auto: "Auto", on: "When asked", off: "Off" }, chip: { on: "Pictures when asked", off: "No pictures" },
                     hint: "Auto: drawn at big moments or when you ask.",
-                    disabled: picInfo && !picInfo.model ? "No picture model yet. Get one in More → Models." : undefined },
+                    disabled: picInfo && !picInfo.model ? "No picture model yet. Ask in a chat for one, or open All tools → Models." : undefined },
                 ]} after={[RESEARCH_ROW(researchOn, () => { setResearchOn(!researchOn); setBrowserOn(false); }),
                   BROWSER_ROW(browserOn, () => { setBrowserOn(!browserOn); setResearchOn(false); })]}
                 style={styles ? { value: styleId || styles.default, styles: styles.styles, onChange: setStyleId, onManage: () => setStylesOpen(true) } : undefined} />
-              {chars.length > 0 && <Dropdown up className="who-dd" btnClass={"who-btn" + (pick || group ? " on" : "")} title="Who you're talking to"
+              {chars.length > 0 && (showWho || pick || group) && <Dropdown up className="who-dd" btnClass={"who-btn" + (pick || group ? " on" : "")} title="Who you're talking to"
                 trigger={<>{chosen && !group ? <Glyph v={chosen.avatar} label={chosen.name} /> : group ? <IconUsers className="ico" /> : <GlyphSvg name="sparkles" />}
                   <span className="who-name">{who}</span><IconChevronDown className="ico" /></>}>
                 {(close) => <div className="who-menu">
@@ -285,15 +268,6 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
               : group ? (group.length >= 2 ? `Set the scene for ${groupNames}…` : "Pick two or more characters, then set the scene…")
               : chosen ? `Message ${chosen.name}…` : "How can I help today?"} />
           <ReadyNote sys={sys} center />
-          <div className="ideas">
-            {ideasInOrder().map((i) => <button key={i.key} className={"idea" + (idea === i.key ? " on" : "")} aria-expanded={idea === i.key}
-              onClick={() => setIdea(idea === i.key ? null : i.key)}><GlyphSvg name={i.glyph} /> {i.label}</button>)}
-          </div>
-          {ideaNow && <div className="idea-list">
-            {ideaNow.prompts.map((p) => <button key={p} onClick={() => { setText(p); setIdea(null);
-              setTimeout(() => { const el = document.querySelector<HTMLTextAreaElement>(".composer-box textarea"); el?.focus(); el?.setSelectionRange(p.length, p.length); }, 0); }}>
-              {p.endsWith(" ") ? p + "…" : p}</button>)}
-          </div>}
           {picInfo?.model && <FirstTime id="pictures" />}
           {!group && chosen?.greeting && <div className="hint center">{chosen.name} will open with: "{chosen.greeting}"</div>}
           {error && <ErrorNote style={{ marginTop: 16 }}>{error}</ErrorNote>}
@@ -1114,7 +1088,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <div key={m.id} style={{ display: "contents" }}>
                 <MessageRow store={rowProps} epoch={verEpoch} {...rp} />
                 {((conv.settings.flows as Record<string, string[]> | undefined)?.[m.id] || []).map((fid) =>
-                  <FlowCard key={fid} fid={fid} onOpen={go} />)}
+                  <FlowCard key={fid} fid={fid} onOpen={go} onSend={sendText} />)}
                 {m.role === "assistant" && (conv.settings.art as Record<string, string> | undefined)?.[m.id] &&
                   <ArtCard aid={(conv.settings.art as Record<string, string>)[m.id]} onOpen={() => go("gameart")} />}
                 {m.role === "assistant" && (conv.settings.builds as Record<string, BuildRef> | undefined)?.[m.id]
@@ -1289,7 +1263,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                     chip: { on: "Web", off: "No web" }, onChange: (t) => setMode("web", t) },
                   { key: "pictures", icon: <IconImage />, label: "Pictures", names: { auto: "Auto", on: "When asked", off: "Off" },
                     value: !pics?.on ? "off" : pics.own ? "auto" : "on", chip: { on: "Pictures when asked", off: "No pictures" },
-                    disabled: pics && !pics.model ? "No picture model yet. Get one in More → Models." : undefined,
+                    disabled: pics && !pics.model ? "No picture model yet. Ask in a chat for one, or open All tools → Models." : undefined,
                     hint: "Auto: drawn at big moments or when you ask.",
                     extra: pics?.on && pics.model ? <button className="linkish" onClick={() => setPicNote(true)}>Picture model and looks…</button> : undefined,
                     onChange: setPicturesMode },

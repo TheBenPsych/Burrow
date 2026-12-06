@@ -4,7 +4,9 @@ import { IconCheck } from "./icons";
 
 type Pics = { images: { id: string }[]; busy: boolean; status: string; error: string };
 type Flow = {
-  id: string; kind: "train_look" | "goal" | "clip"; state: string; stage: string; error: string;
+  id: string; kind: "train_look" | "goal" | "clip" | "choice"; state: string; stage: string; error: string;
+  choice?: { question: string; kind: string; recommended: number; picked: number; result: string;
+    options: { label: string; detail: string; badge: string; action: string }[] };
   stages: { key: string; label: string }[];
   character?: { id: string; name: string; locked: boolean; trained: boolean };
   presets?: Record<string, { label: string; hint: string }>; best?: [number, number];
@@ -17,7 +19,7 @@ type Flow = {
 const minutes = (s?: number) => s == null ? "" : s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
 
 /** v0.59.0 step cards: a tool that takes several stages, right in the chat, asking where a choice is needed. */
-export function FlowCard({ fid, onOpen }: { fid: string; onOpen: (page: string, id?: string) => void }) {
+export function FlowCard({ fid, onOpen, onSend }: { fid: string; onOpen: (page: string, id?: string) => void; onSend?: (text: string) => void }) {
   const [f, setF] = useState<Flow | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,6 +39,16 @@ export function FlowCard({ fid, onOpen }: { fid: string; onOpen: (page: string, 
   };
   if (!f) return err ? <div className="build-card"><span className="warn-text">{err}</span></div> : null;
   if (f.kind === "goal") return <GoalCard f={f} act={act} busy={busy} err={err} />;
+  if (f.kind === "choice" && f.choice) return <ChoiceCard f={f} busy={busy} err={err} pick={async (i) => {
+    setBusy(true); setErr("");
+    try {
+      const r = await req<Flow & { send?: string; open?: string }>("POST", `/api/flows/${fid}/act`, { action: "pick", index: i });
+      setF(r);
+      if (r.send) onSend?.(r.send);
+      if (r.open) onOpen(r.open);
+    } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  }} />;
   if (f.kind !== "train_look" || !f.character) return null;
   const name = f.character.name;
   const order = f.stages.map((s) => s.key);
@@ -132,6 +144,38 @@ function GoalCard({ f, act, busy, err }: { f: Flow; act: (a: string, x?: Record<
       {!draft && g.state === "running" && <button className="btn small ghost" onClick={() => act("stop")}>Stop</button>}
       {g.summary && <p className="hint">{g.summary}</p>}
       {(err || g.error) && <p className="warn-text">{err || g.error}</p>}
+    </div>
+  );
+}
+
+/** v0.80.0 a "pick one" card: 2 to 4 options, the best one marked Recommended. A pick goes back as your next message,
+ *  opens a page, or starts a download, depending on the option. */
+function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: string; pick: (i: number) => void }) {
+  const c = f.choice!;
+  const done = c.picked >= 0;
+  const verb = (a: string) => a === "get_model" || a === "get_video" ? "Get it" : a === "open" ? "Open" : "Pick";
+  if (c.kind === "open" && c.options.length === 1) {
+    const o = c.options[0];
+    return <div className="build-card choice-card one" role="group" aria-label={c.question}>
+      <span className="grow">{c.question}</span>
+      <button className="btn small primary" disabled={busy} onClick={() => pick(0)} title={o.detail}>{o.label}</button>
+    </div>;
+  }
+  return (
+    <div className={"build-card choice-card" + (done ? " ok" : "")} role="group" aria-label={c.question}>
+      <div className="build-head"><b className="grow">{c.question}</b></div>
+      <div className="choice-list">{c.options.map((o, i) => {
+        const rec = i === c.recommended && !done;
+        return <div key={i} className={"choice-row" + (rec ? " rec" : "") + (c.picked === i ? " picked" : "") + (done && c.picked !== i ? " faded" : "")}>
+          <div className="grow"><b>{o.label}</b>{rec && <span className="badge accent">Recommended</span>}
+            {o.badge && <span className="badge">{o.badge}</span>}
+            {o.detail && <small>{o.detail}</small>}</div>
+          {!done && <button className={"btn small" + (rec ? " primary" : "")} disabled={busy} onClick={() => pick(i)}>{verb(o.action)}</button>}
+          {c.picked === i && <span className="choice-tick"><IconCheck className="ico" /></span>}
+        </div>;
+      })}</div>
+      {c.result && <p className="hint">{c.result}</p>}
+      {err && <p className="warn-text">{err}</p>}
     </div>
   );
 }

@@ -12,12 +12,10 @@ import {
   IconUsers, IconVideo, IconWand, IconFilm, IconShapes, IconMusic, IconPixels, IconGlobe, IconPin, Logo,
 } from "./icons";
 
-// v0.17.0: a calm, Claude-like sidebar. A few main links, everything else folded under "More", starred chats,
+// v0.17.0: a calm, Claude-like sidebar. A few main links (v0.80.0: everything else on All tools), starred chats,
 // recents with a "..." menu, one quiet line for the graphics card, and your name at the bottom with a menu.
 
 type Nav = { key: string; label: string; icon: ReactNode; badge?: number };
-const MORE_KEY = "burrow.sideMore";
-const PINS_KEY = "burrow.sidePins";
 
 export type SidebarProps = {
   route: { page: string; id: string | null };
@@ -32,15 +30,6 @@ export type SidebarProps = {
 
 export function Sidebar(p: SidebarProps) {
   const { route, go, collapsed, convs, projects } = p;
-  const [more, setMore] = useState(() => { try { return localStorage.getItem(MORE_KEY) === "open"; } catch { return false; } });
-  // v0.50: pages under More can be pinned to the top list (kept in this browser)
-  const [pins, setPins] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(PINS_KEY) || "[]"); } catch { return []; } });
-  const flipPin = (key: string) => setPins((x) => {
-    const next = x.includes(key) ? x.filter((k) => k !== key) : [...x, key];
-    try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* private window */ }
-    return next;
-  });
-  const toggleMore = () => setMore((m) => { try { localStorage.setItem(MORE_KEY, m ? "closed" : "open"); } catch { /* private */ } return !m; });
   const [name, setName] = useState("");
   useEffect(() => {
     const load = () => api.you().then((y) => {
@@ -52,42 +41,16 @@ export function Sidebar(p: SidebarProps) {
     return () => window.removeEventListener("burrow-you-changed", load);
   }, []);
 
+  // v0.80.0 chat-first, like Claude: only Chats, Projects and Artifacts. Every other page lives on All tools (your
+  // menu), and the chat opens them for you. The Inbox only shows while something waits for your answer.
   const main: Nav[] = [
     { key: "chats", label: "Chats", icon: <IconChat /> },
     { key: "projects", label: "Projects", icon: <IconFolder /> },
     { key: "artifacts", label: "Artifacts", icon: <IconShapes /> },
-    { key: "inbox", label: "Inbox", icon: <IconCheck />, badge: p.inboxOpen },
-    { key: "characters", label: "Characters", icon: <IconUsers /> },
-    { key: "write", label: "Write", icon: <IconBook /> },
-    { key: "image", label: "Images", icon: <IconImage /> },
+    ...(p.inboxOpen ? [{ key: "inbox", label: "Waiting for you", icon: <IconCheck />, badge: p.inboxOpen }] : []),
   ];
-  // v0.65.0 everyday helpers live under More
-  const extra: Nav[] = [
-    { key: "helpers", label: "Helpers", icon: <IconCheck /> },
-    { key: "learn", label: "Learn", icon: <IconBulb /> },
-    { key: "studio", label: "Studio", icon: <IconWand /> },
-    { key: "video", label: "Video", icon: <IconVideo /> },
-    { key: "av", label: "Video & audio", icon: <IconFilm /> },
-    { key: "design", label: "Design", icon: <IconShapes /> },
-    { key: "3d", label: "3D", icon: <IconBox /> },
-    { key: "sounds", label: "Music & sounds", icon: <IconMusic /> },
-    { key: "gameart", label: "Game art", icon: <IconPixels /> },
-    { key: "minecraft", label: "Minecraft", icon: <IconCube /> },
-    { key: "games", label: "Game maker", icon: <IconPad /> },
-    { key: "apps", label: "Apps & bots", icon: <IconGlobe /> },
-    { key: "browser", label: "Browser", icon: <IconGlobe /> },
-    { key: "code", label: "Code", icon: <IconCode /> },
-    { key: "models", label: "Models", icon: <IconBox />, badge: p.modelUpdates },
-    { key: "setups", label: "Recommended setups", icon: <IconWand />, badge: p.newerSetups },
-    { key: "training", label: "LoRA training", icon: <IconSpark /> },
-  ];
-  const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project")
-    || (key === "models" && route.page === "compare");
-  // A page under "More" that is open keeps the group open, so you can see where you are.
-  const pinned = extra.filter((n) => pins.includes(n.key));
-  const unpinned = extra.filter((n) => !pins.includes(n.key));
-  const moreOpen = more || unpinned.some((n) => isOn(n.key));
-  const extraBadges = unpinned.reduce((s, n) => s + (n.badge || 0), 0);
+  const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project");
+  const toolBadges = (p.modelUpdates || 0) + (p.newerSetups || 0);
   const link = (n: Nav) => (
     <button key={n.key} className={isOn(n.key) ? "on" : ""} onClick={() => go(n.key)} title={n.label} aria-current={isOn(n.key) ? "page" : undefined}>
       {n.icon}<span className="lbl">{n.label}</span>
@@ -131,16 +94,6 @@ export function Sidebar(p: SidebarProps) {
       <nav className="nav">
         <button onClick={p.onSearch} title="Search chats (Ctrl+K)"><IconSearch /><span className="lbl">Search</span><kbd className="lbl-kbd">Ctrl K</kbd></button>
         {main.map(link)}
-        {pinned.map((n) => <div key={n.key} className="nav-row">{link(n)}
-          <button className="pin-btn on" onClick={() => flipPin(n.key)} title={`Unpin ${n.label} (back under More)`} aria-label={`Unpin ${n.label}`}><IconPin /></button></div>)}
-        <button className={"more-toggle" + (moreOpen ? " open" : "")} onClick={toggleMore} aria-expanded={moreOpen} title="More pages">
-          <IconLayers /><span className="lbl">More</span>
-          {!moreOpen && extraBadges > 0 && <span className="dot-count">{extraBadges}</span>}
-          <IconChevronRight className="ico chev" />
-        </button>
-        {moreOpen && <div className="nav-more">{unpinned.map((n) => <div key={n.key} className="nav-row">{link(n)}
-          <button className="pin-btn" onClick={() => flipPin(n.key)} title={`Pin ${n.label} to the top`} aria-label={`Pin ${n.label} to the top`}><IconPin /></button></div>)}
-          {unpinned.length === 0 && <div className="hint" style={{ padding: "4px 12px" }}>Everything is pinned.</div>}</div>}
       </nav>
       <div className="side-scroll">
         {dragId && !collapsed && <div className="drop-tray" role="list" aria-label="Drop the chat into a project">
@@ -180,6 +133,8 @@ export function Sidebar(p: SidebarProps) {
           <IconChevronDown className="ico lbl" />
         </>}>
           {(close) => <>
+            <MenuItem icon={<IconLayers />} onClick={() => { close(); go("tools"); }} hint="Every page, if you'd rather click than ask"
+              right={toolBadges > 0 ? <span className="dot-count">{toolBadges}</span> : undefined}>All tools</MenuItem>
             <MenuItem icon={<IconCog />} onClick={() => { close(); go("settings"); }}>Settings</MenuItem>
             <MenuItem icon={<IconWand />} onClick={() => { close(); go("customize"); }} hint="Skills, connectors, styles, prompts, characters">Customize</MenuItem>
             <MenuItem icon={<IconHelp />} onClick={() => { close(); go("help"); }}>Help and guides</MenuItem>

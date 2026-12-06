@@ -3,6 +3,32 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.80.0] – 2026-12-06 · Chat-first: just ask, Burrow does the rest
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept, and every page is still there.
+
+### Additions
+- **"Pick one" cards in the chat.** When there's a real choice to make, the AI shows 2 to 4 options as buttons, with
+  the best one marked Recommended. Your tap goes back as your next message.
+- **Ask for a better model.** Say "get me a faster story model" (or a picture, LoRA or video model). Burrow checks
+  the recommended models against your graphics card and shows the best three that fit, each with a Get it button.
+- **Make it move, from the chat.** Say "make it move" or "turn it into a clip". The latest picture in the chat
+  becomes a 5 second clip right where it is. With no picture yet, the next picture the AI draws starts moving by
+  itself. With no video model yet, a card offers to download one.
+- **The chat opens the right page for you.** For work that needs a full page (a Minecraft mod, a logo, subtitles), an
+  Open button shows up under the reply.
+- **All tools**, in your name menu at the bottom left: every page Burrow has, grouped, with an example of what to
+  say in a chat instead and an Ask button.
+- **Name a character to start with them.** "Chat with Mira" or "@Mira" on the home screen starts a chat with that
+  character, without using the picker.
+
+### Changes
+- **The sidebar shows only what Claude's does:** New chat, Search, Chats, Projects and Artifacts, then your chats.
+  The 17 pages under More moved to All tools. The Inbox only shows up while something is waiting for your answer.
+- **The home screen is just the box.** The Write / Story / Picture / Learn / Code idea buttons are gone, and the
+  character picker hides until you ask for it (+ menu → Talk to a character).
+- The AI now uses Burrow's tools for you instead of telling you where to click.
+
 ## [0.79.0] – 2026-12-06 · Everything works in the Windows app, no Docker needed
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
