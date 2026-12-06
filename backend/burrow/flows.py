@@ -122,6 +122,9 @@ def view(f: dict[str, Any]) -> dict[str, Any]:
         from . import video
         j = video.manager.jobs.get(d.get("job_id") or "") or {}
         out.update(clip={k: j.get(k) for k in ("id", "state", "status", "step", "steps", "error", "video", "eta_s")} if j else None)
+    elif f["kind"] == "choice":  # v0.80.0 "pick one" cards (chatfirst.py)
+        from . import chatfirst
+        out.update(chatfirst.view(f))
     out["stages"] = [{"key": k, "label": lab} for k, lab in TRAIN_STAGES] if f["kind"] == "train_look" else []
     return out
 
@@ -211,6 +214,7 @@ class ActIn(BaseModel):
     preset: str = Field("normal", max_length=20)
     steps: list[str] = Field(default_factory=list, max_length=40)
     model_id: str | None = Field(None, max_length=300)
+    index: int = Field(-1, ge=-1, le=10)  # v0.80.0 which option of a "pick one" card
 
 
 async def act(f: dict[str, Any], a: ActIn) -> dict[str, Any]:
@@ -225,6 +229,12 @@ async def act(f: dict[str, Any], a: ActIn) -> dict[str, Any]:
         return view(f)
     if f["kind"] == "goal":
         return await _goal_act(f, a)
+    if f["kind"] == "choice":
+        from . import chatfirst
+        if f["state"] != "working":
+            raise HTTPException(409, "This was already picked.")
+        f = get(f["id"]) or f
+        return await chatfirst.act_choice(f, a.index)
     if f["kind"] != "train_look":
         raise HTTPException(400, "Nothing to do here.")
     c = _char(f)

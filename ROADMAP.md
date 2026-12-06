@@ -14,6 +14,26 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Chat-first, like Claude (from v0.80.0)
+
+Ben (2026-12-06): too many pages and buttons. Burrow should be as close to Claude and as automatic as possible: you
+ask, the chat does it, and it only asks with a card when a choice is really yours. Plan and mockup:
+https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
+
+| Part | What | Status |
+| --- | --- | --- |
+| Sidebar like Claude's | New chat, Search, Chats, Projects, Artifacts; every other page on All tools | Done (v0.80.0) |
+| Home is just the box | idea buttons gone, character picker only when asked, "chat with Mira" picks her | Done (v0.80.0) |
+| Pick-one cards | the AI shows choices as buttons, best one Recommended | Done (v0.80.0) |
+| Models by asking | "get me a faster story model": the best 3 that fit, Get it button | Done (v0.80.0) |
+| Clips by asking | "make it move" animates the latest (or next) chat picture | Done (v0.80.0) |
+| Open the right page | an Open button under the reply for work that needs a full page | Done (v0.80.0) |
+| Every page's tools in the chat | Studio, Video & audio, Design, 3D, Minecraft, Game maker, Apps, Learn, Helpers run from a sentence, results as cards | Next |
+| Settings by asking | "make the text bigger", "stop reading aloud", with Undo | Next |
+| Fast tool picker | the AI picks the area first, then only that area's tools, so small models stay quick | Next |
+| One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
+| First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Next |
+
 ## Burrow runs itself (automation list, from 2026-12-04)
 Ben said yes to all 26 automation ideas on 2026-12-04, and to 18 of the 22 in the second list (the full lists are in
 docs/DECISIONS.md). Built in this order:

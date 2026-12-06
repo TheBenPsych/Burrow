@@ -264,3 +264,14 @@ details.think.thinking summary { max-width: 100%; }
 .wc-look.auto .wl-sw { background: linear-gradient(135deg, #262624 50%, #faf9f5 50%); }
 .wc-look.hearth .wl-sw { background: linear-gradient(90deg, #1e1c1a 28%, #262421 28%); box-shadow: inset 0 -6px 0 #e3a66b; }
 .wc-foot { display: flex; justify-content: space-between; width: 100%; margin-top: 14px; }
+
+/* v0.80.0 "pick one" cards under a reply */
+.choice-card .choice-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.choice-card .choice-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; }
+.choice-card .choice-row.rec { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.choice-card .choice-row.picked { border-color: var(--line-strong); }
+.choice-card .choice-row.faded { opacity: .55; }
+.choice-card .choice-row .grow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.choice-card .choice-row small { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+.choice-card .choice-tick { color: var(--good); display: grid; place-items: center; }
+.choice-card.one { display: flex; align-items: center; gap: 12px; }

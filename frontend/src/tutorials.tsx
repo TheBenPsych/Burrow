@@ -73,7 +73,7 @@ export const TUTORIALS: Tutorial[] = [
   },
   {
     id: "sounds", icon: "music", title: "Music, talking, skins and 3D", about: "Songs, sound effects, characters who talk, Minecraft skins and 3D figures.", page: "sounds", steps: [
-      { icon: "download", title: "Get the engine once", text: "Open More → Music & sounds and press Get it. Songs and sound effects each have their own engine (about 10 GB each). You can keep using Burrow while it downloads." },
+      { icon: "download", title: "Get the engine once", text: "Open All tools (your name menu) → Music & sounds and press Get it. Songs and sound effects each have their own engine (about 10 GB each). You can keep using Burrow while it downloads." },
       { icon: "music", title: "Describe it", text: "Type an idea like \"a sad folk song about a fox, sung by a woman\" and press Make it. The AI writes the style and the lyrics for you. Untick Let the AI write it to type your own." },
       { icon: "timer", title: "It takes a minute", text: "A song is usually ready in under a minute. The chat model steps aside while it works and comes back after, so your PC never freezes." },
       { icon: "speaker", title: "Sound effects", text: "On the Sound effects tab, describe a sound (\"a heavy door creaking open\"). Each one has a .ogg for Minecraft button, the sound format Minecraft mods use." },
@@ -85,7 +85,7 @@ export const TUTORIALS: Tutorial[] = [
   },
   {
     id: "gameart", icon: "palette", title: "Game art and crash fixes", about: "Minecraft textures, sprite sheets for games, and finding out why Minecraft crashed.", page: "gameart", steps: [
-      { icon: "palette", title: "A texture for your mod", text: "Open More → Game art. Pick Item or Block, type what it is (\"ruby ore in stone\") and press Make 4 tries. Burrow draws it with your picture model and turns it into real 16×16 pixel art." },
+      { icon: "palette", title: "A texture for your mod", text: "Open All tools → Game art. Pick Item or Block, type what it is (\"ruby ore in stone\") and press Make 4 tries. Burrow draws it with your picture model and turns it into real 16×16 pixel art." },
       { icon: "folder", title: "Put it in the mod", text: "Click the try you like. Pick your Code project and a file name, then press Put it in. It lands in the mod's own textures folder. Or press Download PNG." },
       { icon: "users", title: "Sprite sheets", text: "On the Sprite sheets tab, pick a saved character (they keep their look) or describe someone, list the poses, and press Make the sprite sheet. You get one PNG with every pose lined up, plus a frame list for game engines." },
       { icon: "box", title: "A whole set at once", text: "On the Texture sets tab, type a material (\"ruby\") and its colours, pick Gem or Metal and the parts, and press Make the set. Every texture shares one palette so they match. Pick your Code project and press Put all in: each lands with its Minecraft name." },
@@ -96,7 +96,7 @@ export const TUTORIALS: Tutorial[] = [
   },
   {
     id: "browser", icon: "globe", title: "Browser use", about: "The AI clicks through web pages for you in a safe, locked browser.", page: "browser", steps: [
-      { icon: "globe", title: "Give it a job", text: "Open More → Browser. Type what you want done on the web (\"find the newest Fabric version for 1.21 and what changed\") and press Start." },
+      { icon: "globe", title: "Give it a job", text: "Open All tools → Browser. Type what you want done on the web (\"find the newest Fabric version for 1.21 and what changed\") and press Start." },
       { icon: "window", title: "Watch it work", text: "Each step shows up as it happens: what it opened, clicked or typed, with a picture of the page. Press see the page on any step for a big picture. Stop any time." },
       { icon: "lock", title: "It's locked", text: "Every job gets a brand-new browser with none of your logins or passwords. It only opens public websites, can't download anything, and never types passwords or card numbers." },
       { icon: "hand", title: "You decide the big clicks", text: "Before it buys, pays, signs in, sends, posts or deletes anything it asks you. Press Allow or Skip. When it's done, read its answer with the pages it used, or press Talk about it in a chat." },

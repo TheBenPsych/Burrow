@@ -1,0 +1,111 @@
+"""v0.80.0 chat-first Burrow: pick-one cards, open a page, find models that fit, make it move."""
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture(scope="module")
+def client():
+    from burrow import main
+    with TestClient(main.app) as c:
+        yield c
+
+
+def _run(coro):
+    return asyncio.new_event_loop().run_until_complete(coro)
+
+
+def _new_conv(client):
+    return client.post("/api/conversations", json={}).json()["id"]
+
+
+def _card(cid):
+    from burrow import db, flows
+    fid = db.get_conversation(cid)["settings"]["flows_pending"][-1]
+    return flows.view(flows.get(fid))
+
+
+def test_new_tools_are_offered_to_the_chat():
+    from burrow import agent, chatfirst  # noqa: F401  (registers the tools)
+    names = {s["function"]["name"] for s in agent.specs()}
+    assert {"ask_choice", "open_tool", "find_models", "make_clip"} <= names
+    spec = next(s for s in agent.specs() if s["function"]["name"] == "ask_choice")
+    assert spec["function"]["parameters"]["properties"]["options"]["items"]["type"] == "object"
+    # everyday asks reach the tools; small talk doesn't
+    assert agent.wants("can you make it move?")
+    assert agent.wants("get me a faster story model")
+    assert agent.wants("make a minecraft mod with copper tools")
+    assert not agent.wants("how was your day")
+
+
+def test_pick_one_card_sends_the_pick_back(client):
+    from burrow import agent
+    cid = _new_conv(client)
+    out = _run(agent.do("ask_choice", {"question": "Which style?", "recommended": 1,
+                                        "options": [{"label": "Anime", "detail": "Clean lines"}, {"label": "Painted"}]},
+                        {"cid": cid}))
+    assert "card" in out
+    f = _card(cid)
+    assert f["kind"] == "choice" and f["choice"]["recommended"] == 1
+    assert [o["label"] for o in f["choice"]["options"]] == ["Anime", "Painted"]
+    r = client.post(f"/api/flows/{f['id']}/act", json={"action": "pick", "index": 1}).json()
+    assert r["send"] == "Painted" and r["state"] == "done" and r["choice"]["picked"] == 1
+    assert client.post(f"/api/flows/{f['id']}/act", json={"action": "pick", "index": 0}).status_code == 409
+    # one option isn't a choice
+    assert "at least two" in _run(agent.do("ask_choice", {"question": "?", "options": ["Only"]}, {"cid": cid}))
+
+
+def test_open_tool_card(client):
+    from burrow import agent
+    cid = _new_conv(client)
+    assert "No such page" in _run(agent.do("open_tool", {"page": "nowhere"}, {"cid": cid}))
+    _run(agent.do("open_tool", {"page": "minecraft", "why": "Mods are built there."}, {"cid": cid}))
+    f = _card(cid)
+    assert f["choice"]["options"][0]["label"] == "Open Minecraft"
+    assert client.post(f"/api/flows/{f['id']}/act", json={"action": "pick", "index": 0}).json()["open"] == "minecraft"
+
+
+def test_find_models_only_offers_what_fits(client, monkeypatch):
+    from burrow import agent, gpu, recommend
+    monkeypatch.setattr(gpu, "status", lambda: {"available": True, "total_mb": 24576, "used_mb": 0, "free_mb": 24576,
+                                                "name": "RTX 3090"})
+    cid = _new_conv(client)
+    out = _run(agent.do("find_models", {"kind": "story", "want": "faster replies"}, {"cid": cid}))
+    f = _card(cid)
+    opts = f["choice"]["options"]
+    assert 1 <= len(opts) <= 3 and all(o["action"] in ("get_model", "send") for o in opts)
+    assert opts[0]["label"] in out
+    chat_names = {m["name"] for m in recommend.current()["models"].values() if m["role"] == "chat"}
+    assert all(o["label"] in chat_names for o in opts)
+    # the Get it button starts the download through the usual path
+    called = {}
+
+    async def fake_get(key):
+        called["key"] = key
+        return {"state": "started", "name": "X", "model": key}
+    monkeypatch.setattr(recommend, "get_model", fake_get)
+    i = next(i for i, o in enumerate(opts) if o["action"] == "get_model")
+    r = client.post(f"/api/flows/{f['id']}/act", json={"action": "pick", "index": i}).json()
+    assert called["key"] and "Downloading" in r["choice"]["result"]
+
+
+def test_make_clip_waits_for_the_next_picture(client, monkeypatch):
+    from burrow import agent, db, story_clips
+    cid = _new_conv(client)
+    # no video model: offers one instead
+    monkeypatch.setattr(story_clips, "pick_engine", lambda: "")
+    _run(agent.do("make_clip", {}, {"cid": cid}))
+    assert _card(cid)["choice"]["options"][0]["action"] == "get_video"
+    # a video model, but no picture yet: the next picture drawn in this chat starts moving by itself
+    monkeypatch.setattr(story_clips, "pick_engine", lambda: "wan22_i2v")
+    out = _run(agent.do("make_clip", {"motion": "waves"}, {"cid": cid}))
+    assert "picture tag" in out and db.get_conversation(cid)["settings"]["animate_next"] == {"motion": "waves"}
+    started = {}
+    monkeypatch.setattr(story_clips, "start_clip", lambda pic, prompt="", image_id="": started.update(pic=pic, prompt=prompt))
+    with db.tx() as conn:
+        conn.execute("INSERT INTO message_pictures (id, conversation_id, message_id, idx, prompt, who, job_id, created_at)"
+                     " VALUES ('pcf1', ?, 'm1', 0, 'x', '', 'jobcf1', 0)", (cid,))
+    story_clips.on_picture_done({"id": "jobcf1", "state": "done", "images": [{"id": "img1"}]})
+    assert started["pic"]["image_ids"] == ["img1"] and started["prompt"] == "waves"
+    assert "animate_next" not in db.get_conversation(cid)["settings"]

@@ -8,6 +8,21 @@ hasn't answered yet.
 
 ---
 
+## Simplify Burrow to chat-first (2026-12-06)
+
+Ben: "too many tabs and buttons… it became less about asking the models to handle everything". Shown a plan with a
+before/after mockup (https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ) and four options: chat-first with pages in
+All tools (recommended), chat only with pages fully hidden, gentle tidy into groups, keep layout and only make the
+chat smarter.
+
+- **Picked:** chat-first, "just like Claude": show only what Claude shows, the model and chat handle everything, and
+  option cards are fine for real choices.
+- **Yes:** hide the home screen's idea buttons too ("as automated as possible and reduce button inputs; the closer
+  to Claude the better").
+- Rule kept: no feature is removed. Pages are hidden behind the chat and the All tools screen.
+- Shipped in v0.80.0. Still to build: every page's tools in the chat, settings by asking, a fast tool picker, one
+  Library page, first run with no setup pages.
+
 ## Idea batches, batch 15 (2026-12-05)
 
 Speed for any PC, and tricks from how Claude works. Ben asked for speed-ups that work on more graphics cards, CPUs and

@@ -43,7 +43,7 @@ export function TeamCard({ go }: { go?: (page: string, id?: string) => void }) {
           {t.helper_choices.map((m) => <option key={m.id} value={m.id}>{m.name} ({fmtGB(m.size_bytes / 1024 / 1024)})</option>)}
         </select></label>
       {t.helper_choices.length === 0 && <p className="hint">You have no small model yet. Get <b>{t.recommended_helper.name}</b> (about
-        {" "}{t.recommended_helper.size_gb} GB): <b>More → Models → Get chat models</b>, search <code>{t.recommended_helper.repo}</code>, and download
+        {" "}{t.recommended_helper.size_gb} GB): <b>All tools → Models → Get chat models</b>, search <code>{t.recommended_helper.repo}</code>, and download
         the Q4_K_M file. {go && <button className="linkish" onClick={() => go("models")}>Open Models</button>}</p>}
       {t.helper.picked && <div className="row" style={{ gap: 10, alignItems: "center" }}>
         <button className="btn small" disabled={busy} onClick={async () => {

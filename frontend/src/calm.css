@@ -662,3 +662,16 @@ details.browse-step { display: block; }
 .set-item { position: relative; }
 .explain-wrap { position: absolute; top: -9px; right: -9px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; max-width: min(420px, 80%); }
 .explain-wrap .explain-pop { box-shadow: var(--shadow-pop); border: 1px solid var(--line); background: var(--panel); }
+
+/* v0.80.0 All tools: every page in one place, grouped */
+.tools-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; margin-top: 18px; }
+.tools-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tools-group h2 { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: var(--accent); }
+.tool-tile { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 4px 8px 4px 4px; }
+.tool-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 8px; border-radius: 9px; cursor: pointer; }
+.tool-open:hover { background: var(--panel-2); }
+.tool-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--bg); }
+.tool-ico svg { width: 17px; height: 17px; }
+.tool-txt { display: flex; flex-direction: column; min-width: 0; }
+.tool-txt b { font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.tool-txt small { color: var(--faint); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

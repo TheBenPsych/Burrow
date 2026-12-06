@@ -247,7 +247,7 @@ def chat_note() -> str:
                 "it after your reply, with a player and .mp3 / .ogg (Minecraft) downloads. Never write code or "
                 "scripts to synthesize sounds, and never say you can't make audio.")
     return ("SOUND EFFECTS: Burrow can make real sound effects once its Sound effects engine is downloaded (sidebar "
-            "→ More → Music & sounds). Tell the user that in one line. Never write code or scripts to synthesize "
+            "→ All tools → Music & sounds). Tell the user that in one line. Never write code or scripts to synthesize "
             "sounds, and never say audio is impossible.")
 
 
