@@ -609,6 +609,7 @@ async def run(project_id: str, command: str, *, internet: bool, on_output: Calla
     try:
         if handle.stopped:
             return {"exit": None, "seconds": 0, "timed_out": False, "oom": False, "stopped": True}
+        # flags: creationflags with CREATE_NO_WINDOW on Windows (set above)
         proc = await asyncio.create_subprocess_exec(str(sh), "-c", command, cwd=str(root), env=env_for(internet),
                                                     stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
                                                     stderr=asyncio.subprocess.STDOUT, **flags)
