@@ -62,15 +62,17 @@ ROLES = {"chat": "chat", "story": "chat", "writing": "chat", "coding": "chat", "
 WANTS = re.compile(
     r"\b(clip|video|animate|make (it|her|him|them|this) move|moving|models?|loras?|download|faster|slower|better "
     r"(model|writer)|open|take me|where (is|are|do)|which (one|should)|options?|choose|pick|logo|mod|minecraft|3d|"
-    r"subtitles?|photo|sticker|discord|game|tileset|flashcards?|tutor|spending|budget|email|letter|trip)\b", re.I)
+    r"subtitles?|photo|sticker|discord|game|tileset|flashcards?|tutor|spending|budget|email|letter|trip|"
+    r"(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -](chapters?|parts?|episodes?|characters))\b", re.I)
 
 
 # v0.80.1 story and character chats skip the tools (it would slow every story reply), except for these clear asks.
 STORY_WANTS = re.compile(
     r"\b(make (it|her|him|them|this|that|the picture) (move|come alive)|animate (it|this|that|her|him|them)|"
     r"(turn|make) (it|this|that) into a (clip|video)|(get|find|download) (me )?a (better|faster|new) (\w+ )?model|"
-    r"train (her|his|their|\w+'s) look)\b", re.I)
-STORY_TOOLS = ["make_clip", "find_models", "train_look", "ask_choice"]
+    r"train (her|his|their|\w+'s) look|"
+    r"(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -](chapters?|parts?|episodes?))\b", re.I)
+STORY_TOOLS = ["make_clip", "find_models", "train_look", "ask_choice", "start_goal"]
 
 
 def story_wants(text: str) -> bool:

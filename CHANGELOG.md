@@ -13,8 +13,9 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   on your PC, so Claude can read it when checking test results.
 
 ### Changes
-- **Story and character chats understand "make it move", "turn this into a clip", "get me a faster model" and
-  "train her look".** Other story messages still skip the tools, so stories stay as fast as before.
+- **Story and character chats understand "make it move", "turn this into a clip", "get me a faster model",
+  "train her look" and "write the next 3 chapters".** Other story messages still skip the tools, so stories stay as
+  fast as before. In any chat, "a 5 chapter story" now gets a plan card before it starts.
 
 ## [0.80.0] – 2026-12-06 · Chat-first: just ask, Burrow does the rest
 

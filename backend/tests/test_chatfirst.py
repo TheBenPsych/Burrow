@@ -36,7 +36,9 @@ def test_new_tools_are_offered_to_the_chat():
     assert agent.wants("can you make it move?")
     assert agent.wants("get me a faster story model")
     assert agent.wants("make a minecraft mod with copper tools")
+    assert agent.wants("Write a 5 chapter adventure story about Rin with one picture per chapter.")
     assert not agent.wants("how was your day")
+    assert not agent.wants("What's a good name for a grey kitten?")
 
 
 def test_pick_one_card_sends_the_pick_back(client):
@@ -116,6 +118,7 @@ def test_story_chats_only_reach_tools_for_clear_asks():
     assert chatfirst.story_wants("ok, now make it move")
     assert chatfirst.story_wants("Turn this into a clip please")
     assert chatfirst.story_wants("get me a faster story model")
+    assert chatfirst.story_wants("write the next 3 chapters on your own")
     assert not chatfirst.story_wants("She picks the open door and walks to the game room")
     assert not chatfirst.story_wants("The model on the runway turned to look")
 
