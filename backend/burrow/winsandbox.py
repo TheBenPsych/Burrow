@@ -52,11 +52,12 @@ python3() { python "$@"; }
 pip() { python -m pip "$@"; }
 pip3() { python -m pip "$@"; }
 command -v zip >/dev/null 2>&1 || zip() { python "$SANDBOX_TOOLS/zip.py" "$@"; }
+command -v unzip >/dev/null 2>&1 || unzip() { python "$SANDBOX_TOOLS/unzip.py" "$@"; }
 export -f python3 pip pip3 2>/dev/null
-export -f zip 2>/dev/null
+export -f zip unzip 2>/dev/null
 """
 
-# Git for Windows has unzip but no zip: a small stand-in for the usual "zip -r out.zip folder" (and -q, -j)
+# Git for Windows has no zip or unzip: a small stand-in for the usual "zip -r out.zip folder" (and -q, -j)
 ZIP_PY = r'''import os, sys, zipfile
 args = sys.argv[1:]
 if not args or args[0] in ("-v", "--version", "-h"):
@@ -482,9 +483,38 @@ def env_for(internet: bool) -> dict[str, str]:
     return env
 
 
+UNZIP_PY = r'''import os, sys, zipfile
+args = sys.argv[1:]
+dest, listing, files = ".", False, []
+i = 0
+while i < len(args):
+    a = args[i]
+    if a == "-d" and i + 1 < len(args):
+        dest = args[i + 1]
+        i += 1
+    elif a == "-l":
+        listing = True
+    elif not a.startswith("-"):
+        files.append(a)
+    i += 1
+if not files:
+    sys.exit("unzip (Burrow's small stand-in): unzip [-l] [-o] [-q] file.zip [-d folder]")
+with zipfile.ZipFile(files[0]) as z:
+    if listing:
+        for info in z.infolist():
+            print(f"{info.file_size:>10}  {info.filename}")
+    else:
+        root = os.path.abspath(dest)
+        for name in z.namelist():
+            if not os.path.abspath(os.path.join(root, name)).startswith(root):
+                sys.exit("unzip: a file in it points outside the folder: " + name)
+        z.extractall(dest)
+'''
+
+
 def _write_rc() -> None:
     TOOLS.mkdir(parents=True, exist_ok=True)
-    for name, text in (("rc.sh", RC), ("zip.py", ZIP_PY)):
+    for name, text in (("rc.sh", RC), ("zip.py", ZIP_PY), ("unzip.py", UNZIP_PY)):
         f = TOOLS / name
         try:
             if not f.exists() or f.read_text() != text:

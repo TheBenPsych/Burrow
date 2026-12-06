@@ -52,6 +52,10 @@ def test_zip_stand_in(native, tmp_path):
     shim.write_text(winsandbox.ZIP_PY)
     subprocess.run([sys.executable, str(shim), "-r", "-q", "out.zip", "mod"], cwd=tmp_path, check=True)
     assert zipfile.ZipFile(tmp_path / "out.zip").namelist() == ["mod/src/A.java"]
+    unshim = tmp_path / "unzip.py"
+    unshim.write_text(winsandbox.UNZIP_PY)
+    subprocess.run([sys.executable, str(unshim), "-o", "out.zip", "-d", "back"], cwd=tmp_path, check=True)
+    assert (tmp_path / "back" / "mod" / "src" / "A.java").read_text() == "x"
 
 
 def test_offline_points_downloads_at_a_closed_door(native):
