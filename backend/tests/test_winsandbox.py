@@ -1,8 +1,12 @@
 """v0.79.0: the coding sandbox without Docker (the Windows desktop app). The real Windows lock is checked on GitHub's
 Windows machine (desktop.yml, --sandbox); here the same runner is checked with Linux's bash."""
 import asyncio
+import sys
 
 import pytest
+
+# On Windows these need the real tools (Git's bash and so on): the desktop build sets them up and checks them there
+linux_runner = pytest.mark.skipif(sys.platform == "win32", reason="checked by the desktop build's --sandbox self-test")
 
 
 @pytest.fixture
@@ -24,6 +28,7 @@ def test_desktop_uses_the_windows_sandbox(native, monkeypatch):
     assert native.setup.status()["running"] is False  # the Windows setup, not Docker's
 
 
+@linux_runner
 def test_runs_in_the_project_folder_with_its_own_home(native):
     (native.CODE_DIR / "nat000000001").mkdir(exist_ok=True)
     out = []
@@ -60,6 +65,7 @@ def test_offline_points_downloads_at_a_closed_door(native):
     assert not any(k.startswith("BURROW") for k in env)
 
 
+@linux_runner
 def test_stop_and_time_limit(native):
     (native.CODE_DIR / "nat000000002").mkdir(exist_ok=True)
     res = asyncio.run(native.run("nat000000002", "sleep 30", internet=False, on_output=lambda s: None,
