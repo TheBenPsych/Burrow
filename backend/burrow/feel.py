@@ -35,8 +35,13 @@ EDIT_PROMPT = """
 </artifact-edit>
 You can put several find/replace pairs in one edit. The find text must match the current version exactly."""
 
-NEXT_PROMPT = """Below is the end of a chat. Suggest 3 short next messages the USER might send (each 2 to 8 words, in the
-user's voice, like "Make it shorter" or "Add a dark mode"). One per line, starting with "- ". No numbering, no quotes."""
+NEXT_PROMPT = """Below is the end of a chat. Suggest 3 short next messages the USER might send now, in the user's own
+voice, 2 to 8 words each. Each one must follow from THIS chat: answer a question the AI just asked, ask about something
+it just said, or take the same topic one step further. Never suggest changes to code, apps or pages unless the chat is
+about them. One per line, starting with "- ". No numbering, no quotes."""
+
+# v0.78.4: words from old example suggestions that small models copied into every chat; dropped unless the chat used them
+_COPIED = {"make it shorter": "shorter", "add a dark mode": "dark mode", "show me the progress": "progress"}
 
 FILE_PROMPT = """A new chat started with the message below. Which of these projects does it clearly belong to? Reply with
 the project number only, or 0 when none clearly fits.
@@ -148,7 +153,17 @@ async def next_steps(cid: str) -> list[str]:
     if not msgs or msgs[-1]["role"] != "assistant" or artifacts.parse(msgs[-1]["content"] or "")["choices"]:
         return []
     chat = "\n\n".join(f"{m['role'].upper()}: {m['content'][:1200]}" for m in msgs)
-    return parse_steps(await _ask(NEXT_PROMPT, chat, 80))
+    project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
+    if project:
+        about = (project.get("description") or project.get("instructions") or "").strip()[:300]
+        chat = f"(This chat is in the project \"{project['name']}\"{': ' + about if about else ''})\n\n" + chat
+    return fit_steps(parse_steps(await _ask(NEXT_PROMPT, chat, 80)), chat)
+
+
+def fit_steps(steps: list[str], chat: str) -> list[str]:
+    """Drop copied example suggestions that have nothing to do with the chat."""
+    low = chat.lower()
+    return [s for s in steps if not (s.lower().rstrip(".!") in _COPIED and _COPIED[s.lower().rstrip(".!")] not in low)]
 
 
 # ---------------- chats file themselves ----------------

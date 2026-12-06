@@ -2006,7 +2006,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 late.append(lessons_note(conv))
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
             if code_mode and _is_story(conv):  # v0.41.0: the story character steps aside for a coding question
-                system = coding.system_for_story(f"Today's date is {websearch.today()}.")
+                system = coding.system_for_story(f"Today's date is {websearch.today()}.", ctxm.project_about(project))
                 late = []
                 recent = recent[-coding.STORY_KEEP:]
             elif code_mode:

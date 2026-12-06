@@ -61,6 +61,7 @@ docs/DECISIONS.md). Built in this order:
 | Claude style: every tool page | every tool page uses the same Claude layout | Done (v0.78.0) |
 | Updates over the same copy | the installer updates the Burrow you have instead of adding a second copy | Done (v0.78.1) |
 | Qwen4 loads faster on Windows | the model is read in once instead of mapped, so loading no longer crawls | Done (v0.78.3) |
+| Chats know their project | project name, description, instructions and file names reach every chat; suggestions fit the chat | Done (v0.78.4) |
 | Windows app only | coding sandbox, night updates, phone access and backup folder work without Docker; README shows only the Windows app | Done (v0.79.0) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 

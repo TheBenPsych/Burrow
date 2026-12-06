@@ -26,6 +26,20 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **Night-time automatic updates now run in the Windows app.** A leftover Docker check stopped them from ever
   starting.
 
+## [0.78.4] – 2026-12-06 · Chats in a project know the project
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **Chats inside a project now always know the project.** Its name, what it's for (the description), its
+  instructions and the names of its notes and files go to the AI in every chat in that project. Before, a project
+  with only a description sent nothing, so asking "what is this project for?" got "what project?". The quick
+  helper that answers while pictures are being made, and coding answers in a story chat, get it too.
+- **The suggested next messages under a reply fit the chat.** They no longer repeat sample ideas like "Add a dark
+  mode" in chats that have nothing to do with them, and in a project they know what the project is about.
+- **Suggestion buttons are small again.** A style from the Studio page made them show as big empty-looking squares.
+  The buttons with choices the AI offers in a reply had the same problem and are fixed too.
+
 ## [0.78.3] – 2026-12-06 · Qwen4 loads much faster on Windows
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
