@@ -60,6 +60,29 @@ def no_mmap_args(help_text: str | None = None) -> list[str]:
     return []
 
 
+LAZY_MAPPED = "lazy_mapped_models"  # {model_id: True}: read-in didn't start for this word-table model: map it whole
+
+
+def file_args(lazy: int, help_text: str, windows: bool, read_ok: bool = True) -> tuple[list[str], bool, bool]:
+    """How the engine reads the model file: (switches, mapped, read_in).
+
+    Windows counts a mapped model file as used RAM for as long as the engine runs (Linux doesn't), so the 19 GB model
+    on the graphics card left ~2 GB free. There the model is read in once instead: RAM is freed after loading.
+    v0.48.0 Qwen4: its n-gram word table stays on the disk and is read a few rows at a time, which needs the file
+    mapped. v0.78.3: engines with --lazy-mode keep that table mapped even when everything else is read in, so on
+    Windows Qwen4 is read in too. Mapping the whole 20 GB file made loading crawl (2+ minutes) when RAM was busy,
+    and the engine itself warns about it. mapped = Burrow must trim the engine's memory now and then."""
+    if not lazy:
+        return (no_mmap_args(help_text) if windows else []), False, False
+    args = ["-ot", "per_layer_token_embd=CPU"]
+    if "--lazy-mode" not in help_text:
+        return args, windows, False
+    args += ["--lazy-mode", "on"]
+    if windows and read_ok and "--load-mode" in help_text:
+        return args + ["--load-mode", "none"], False, True
+    return args, windows, False
+
+
 class LoadError(RuntimeError):
     def __init__(self, message: str, *, code: str = "load_failed", details: dict[str, Any] | None = None):
         super().__init__(message)
@@ -248,6 +271,7 @@ class LlamaManager:
         self.last_load: dict[str, Any] = {}  # how the running model was asked for (the tune-up starts it again)
         self.cache_ram_mb = CACHE_RAM_MB  # normal RAM the engine may use to keep chats it read lately
         self.mapped = False  # the engine maps its model file (Qwen4): Windows needs its memory trimmed now and then
+        self.read_in = False  # v0.78.3: a word-table model read in once instead of mapped (see file_args)
         self.load_seconds = 0.0  # how long the last load took, start to ready (shown next to "Ready")
         self._lock = asyncio.Lock()
         self._log_path = config.LOG_DIR / "llama-server.log"
@@ -457,18 +481,9 @@ class LlamaManager:
                 args += ["-b", str(self.bites), "-ub", str(self.bites)]
             args += await asyncio.to_thread(fit_off_args)
             lazy = int(model_info(model).get("lazy_bytes") or 0)
-            self.mapped = bool(lazy) and host.WINDOWS
-            if lazy:
-                # v0.48.0 Qwen4: the n-gram table stays on the disk and is read a few rows at a time. That needs the
-                # file mapped, so the read-it-all-in switch below is skipped for these models.
-                help_text = await asyncio.to_thread(_engine_help)
-                args += ["-ot", "per_layer_token_embd=CPU"]
-                if "--lazy-mode" in help_text:
-                    args += ["--lazy-mode", "on"]
-            elif host.WINDOWS:
-                # Windows counts a mapped model file as used RAM for as long as the engine runs (Linux doesn't), so the
-                # 19 GB model on the graphics card left ~2 GB free. Read it in once instead: RAM is freed after loading.
-                args += await asyncio.to_thread(no_mmap_args)
+            read_ok = model_id not in (db.get_setting(LAZY_MAPPED, {}) or {})
+            load_args, self.mapped, self.read_in = file_args(lazy, help_text, host.WINDOWS, read_ok)
+            args += load_args
             if cpu_moe:
                 args += ["--n-cpu-moe", str(cpu_moe)]
             if kv_cache != "f16":  # a quantized V cache needs flash attention
@@ -537,6 +552,13 @@ class LlamaManager:
             off.add(model_id)
             db.set_setting("spec_off_models", sorted(off))
             return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=False, vision=vision,
+                                   extras=extras)
+        if not ok and self.read_in and self.proc is proc:
+            # v0.78.3: the engine didn't start with the model read in: map the whole file like before, and remember.
+            off = dict(db.get_setting(LAZY_MAPPED, {}) or {})
+            off[model_id] = True
+            db.set_setting(LAZY_MAPPED, off)
+            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=fast, vision=vision,
                                    extras=extras)
         if not ok:
             tail = self._log_tail()
@@ -629,7 +651,7 @@ class LlamaManager:
             await host.stop_tree(proc, 10)
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
         self.kv_cache, self.fit_note = "f16", ""
-        self.spec, self.vision, self.mapped = "", False, False
+        self.spec, self.vision, self.mapped, self.read_in = "", False, False, False
         self.lanes, self.bites, self.draft_n = 1, 0, None
         from . import reuse
         reuse.forget_engine()
