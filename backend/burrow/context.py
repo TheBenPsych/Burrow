@@ -70,15 +70,36 @@ def scan_text(history: list[dict[str, Any]] | None) -> str:
     return "\n".join(m.get("content") or "" for m in turns).lower()
 
 
+def project_about(project: dict[str, Any] | None) -> str:
+    """v0.78.4: the project's name, what it is for and its instructions. Always sent in a project chat, even when the
+    instructions are empty, so "this project" means something to the AI (before, a project with only a description
+    sent nothing at all)."""
+    if not project:
+        return ""
+    name = (project.get("name") or "").strip() or "Untitled project"
+    lines = [f"# Project: {name}",
+             f'This chat is inside the user\'s project "{name}". When the user says "this project" or "the project", '
+             "they mean this one: use what is written here and in the project's notes and files below."]
+    desc = (project.get("description") or "").strip()
+    if desc:
+        lines.append(f"What the project is for: {desc}")
+    instr = (project.get("instructions") or "").strip()
+    if instr:
+        lines.append(f"Project instructions (follow them in every reply):\n{instr}")
+    files = [(n.get("title") or "").strip() for n in project.get("notes") or [] if n.get("enabled")
+             and (n.get("content") or "").strip() and (n.get("title") or "").strip()]
+    if files:
+        lines.append("Notes and files in this project: " + ", ".join(files[:40]) + (" and more" if len(files) > 40 else ""))
+    return "\n".join(lines)
+
+
 def project_text(project: dict[str, Any] | None, scan: str | None = None, late: list[str] | None = None) -> str:
     """The project block. `scan` is the recent chat text that decides which lore entries (keyed notes) are sent;
     None sends none of the keyed ones. With `late` (v0.37.1), the keyed entries that came up go there instead
     (they change from message to message; see compose_system)."""
     if not project:
         return ""
-    parts: list[str] = []
-    if (project.get("instructions") or "").strip():
-        parts.append(f"# Project: {project['name']}\n{project['instructions'].strip()}")
+    parts: list[str] = [project_about(project)]
     cast = [db.get_character(cid) for cid in project.get("character_ids") or []]
     cast = [c for c in cast if c]
     if cast:
@@ -103,7 +124,7 @@ def project_text(project: dict[str, Any] | None, scan: str | None = None, late: 
         if keyed:
             late.append(block(keyed, "# Notes that came up in the story just now"))
     if notes:
-        parts.append(block(notes, "# Notes"))
+        parts.append(block(notes, "# Project notes and files"))
     return "\n\n".join(parts)
 
 
