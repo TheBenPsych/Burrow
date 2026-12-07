@@ -63,6 +63,7 @@ WANTS = re.compile(
     r"\b(clip|video|animate|make (it|her|him|them|this) move|moving|models?|loras?|download|faster|slower|better "
     r"(model|writer)|open|take me|where (is|are|do)|which (one|should)|options?|choose|pick|logo|mod|minecraft|3d|"
     r"subtitles?|photo|sticker|discord|game|tileset|flashcards?|tutor|spending|budget|email|letter|trip|"
+    r"icons?|texture|sound effects?|settings?|bigger|smaller|dark mode|light mode|read (it )?aloud|teach me|"
     r"(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -](chapters?|parts?|episodes?|characters))\b", re.I)
 
 
@@ -225,6 +226,192 @@ async def _make_clip(args: dict[str, Any], ctx: dict[str, Any]) -> str:
             "moving by itself, so tell the user that.")
 
 
+# ---------------- v0.81.0 jobs on other pages, started from the chat ----------------
+
+def _list(v: Any, n: int = 12) -> list[str]:
+    if isinstance(v, str):
+        v = re.split(r"[,;\n]", v)
+    return [str(x).strip()[:80] for x in (v or []) if str(x).strip()][:n]
+
+
+async def _job_logo(a: dict[str, Any]) -> Any:
+    from . import design
+    return await design.logo(design.LogoIn(idea=a["what"][:400], style=a.get("style") or "flat",
+                                           colors=str(a.get("colors") or "")[:80]))
+
+
+async def _job_props(a: dict[str, Any]) -> Any:
+    from . import three
+    items = _list(a.get("items")) or [a["what"][:80]]
+    return await three.api_props(three.PropsIn(theme=a["what"][:80], items=items, style=str(a.get("style") or "")[:120]))
+
+
+async def _job_texture(a: dict[str, Any]) -> Any:
+    from . import gameart
+    kind = "block" if re.search(r"\b(block|ore|stone|planks?|bricks?|log)\b", a["what"], re.I) else "item"
+    return await gameart.start_texture(gameart.TextureIn(what=a["what"][:300], kind=kind))
+
+
+async def _job_icons(a: dict[str, Any]) -> Any:
+    from . import gamemaker
+    style = a.get("style") if a.get("style") in ("pixel", "painted", "flat") else "painted"
+    return await gamemaker.api_icons(gamemaker.IconsIn(theme=a["what"][:200], names=_list(a.get("items"), 48), style=style))
+
+
+async def _job_tileset(a: dict[str, Any]) -> Any:
+    from . import gamemaker
+    terr = _list(a.get("items"), 8) or ["grass", "dirt path", "water", "stone"]
+    return gamemaker.api_tileset(gamemaker.TilesetIn(theme=a["what"][:200], terrains=terr))
+
+
+async def _job_sounds(a: dict[str, Any]) -> Any:
+    from . import gamemaker
+    return await gamemaker.api_sounds(gamemaker.SoundsIn(theme=a["what"][:200], names=_list(a.get("items"), 30)))
+
+
+async def _job_music(a: dict[str, Any]) -> Any:
+    from . import gamemaker
+    return await gamemaker.api_music(gamemaker.LoopIn(idea=a["what"][:600]))
+
+
+async def _job_teach(a: dict[str, Any]) -> Any:
+    from . import learning
+    return learning.start_teach(learning.TeachIn(topic=a["what"][:300], level=str(a.get("style") or "")[:300]))
+
+
+# job → (page it shows up on, what it makes, how to start it)
+JOBS: dict[str, tuple[str, str, Any]] = {
+    "logo": ("design", "logo ideas", _job_logo),
+    "3d_props": ("3d", "3D models", _job_props),
+    "texture": ("gameart", "a pixel-art texture", _job_texture),
+    "icons": ("games", "an icon pack", _job_icons),
+    "tileset": ("games", "a tileset", _job_tileset),
+    "game_sounds": ("games", "game sound effects", _job_sounds),
+    "game_music": ("games", "looping game music", _job_music),
+    "lesson": ("learn", "a lesson chat", _job_teach),
+}
+
+
+async def _page_job(args: dict[str, Any], ctx: dict[str, Any]) -> str:
+    job = _s(args, "job", 20).lower()
+    what = _s(args, "what", 600)
+    if job not in JOBS:
+        return "No such job. Jobs: " + ", ".join(JOBS) + ". For anything else use open_tool."
+    if len(what) < 2:
+        return "Say what to make."
+    page, label, fn = JOBS[job]
+    try:
+        res = await fn({**args, "what": what})
+    except HTTPException as e:
+        return f"Couldn't start {label}: {e.detail}"
+    except Exception as e:  # noqa: BLE001 - e.g. a missing model; the chat says so
+        return f"Couldn't start {label}: {str(e)[:200]}"
+    if job == "lesson" and isinstance(res, dict) and res.get("id") and ctx.get("cid"):
+        _card(ctx["cid"], f"Your lesson on {what[:60]} is ready in its own chat.",
+              [{"label": "Start the lesson", "detail": "", "do": {"type": "chat", "value": res["id"]}}], kind="open")
+        return "Made a lesson chat; a Start the lesson button is under this reply."
+    name = PAGES[page][0]
+    if ctx.get("cid"):
+        _card(ctx["cid"], f"Making {label}: {what[:80]}. It shows up on the {name} page as it's made.",
+              [{"label": f"Open {name}", "detail": "", "do": {"type": "open", "value": page}}], kind="open")
+    return (f"Started {label} on the {name} page (it runs there, one job on the graphics card at a time). An Open "
+            f"{name} button is under this reply. Tell the user in one line; don't describe the result, you can't see it.")
+
+
+# ---------------- v0.81.0 settings by asking ----------------
+# "app" settings live in the app window (this browser): the card changes them when it shows, with an Undo.
+APP_SETTINGS: dict[str, tuple[str, list[str]]] = {
+    "text_size": ("Text size", ["small", "normal", "large", "larger"]),
+    "light_dark": ("Light or dark", ["light", "dark", "auto"]),
+    "colors": ("Colour scheme", ["ember", "paper", "moss", "dusk", "harbor", "sand"]),
+    "chat_width": ("Chat width", ["normal", "wide"]),
+    "less_motion": ("Less motion", ["on", "off"]),
+    "zoom": ("Zoom", ["80%", "90%", "100%", "110%", "125%", "150%"]),
+    "book_font": ("Book-style font for replies", ["on", "off"]),
+    "done_sound": ("Sound when a reply is done", ["on", "off"]),
+}
+# "burrow" settings are stored by Burrow itself
+BURROW_SETTINGS: dict[str, tuple[str, str, list[str]]] = {
+    "read_aloud": ("Read replies aloud", "voice_auto_read", ["on", "off"]),
+    "ask_first": ("How much the AI asks before doing things", "ask_level", ["always", "big", "never"]),
+    "plan_first": ("Show a plan before big jobs", "plan_first", ["on", "off"]),
+}
+
+
+def _bool(v: str) -> bool:
+    return v in ("on", "true", "yes")
+
+
+async def _change_setting(args: dict[str, Any], ctx: dict[str, Any]) -> str:
+    key, value = _s(args, "setting", 30).lower(), _s(args, "value", 20).lower()
+    if not ctx.get("cid"):
+        return "Changing a setting needs a chat."
+    if key in APP_SETTINGS:
+        label, ok = APP_SETTINGS[key]
+        if value not in ok:
+            return f"{label} can be: {', '.join(ok)}."
+        f = _card(ctx["cid"], f"{label}: {value}", [{"label": "Undo", "detail": "", "do": {"type": "app_setting",
+                                                                                       "value": value}}], kind="setting")
+        f["data"]["setting"] = key
+        flows.save(f)
+        return f"Changed {label} to {value} (it changes on screen right away, with an Undo button). Say so in one line."
+    if key in BURROW_SETTINGS:
+        label, dbkey, ok = BURROW_SETTINGS[key]
+        if value not in ok:
+            return f"{label} can be: {', '.join(ok)}."
+        old = db.get_setting(dbkey, None)
+        db.set_setting(dbkey, _bool(value) if ok == ["on", "off"] else value)
+        f = _card(ctx["cid"], f"{label}: {value}", [{"label": "Undo", "detail": "", "do": {"type": "undo_setting",
+                                                                                       "value": dbkey}}], kind="setting")
+        f["data"].update(setting=key, old=old, applied=True)
+        flows.save(f)
+        return f"Changed {label} to {value}. An Undo button is under this reply. Say so in one line."
+    return ("That setting can't be changed from the chat yet. Settings that can: "
+            + ", ".join(list(APP_SETTINGS) + list(BURROW_SETTINGS))
+            + ". For anything else use open_tool with page settings.")
+
+
+def applied(f: dict[str, Any], old: Any) -> dict[str, Any]:
+    """The app changed an app-window setting for this card: keep what it was, for Undo."""
+    if f["data"].get("card") == "setting" and not f["data"].get("applied"):
+        f["data"].update(applied=True, old=old)
+        flows.save(f)
+    return flows.view(f)
+
+
+# ---------------- v0.81.0 the tool picker ----------------
+# Small local models get slower and pick worse with 25 tools at once. A quick word check picks the areas a message
+# is about and offers only those tools (plus the always-useful ones). No area found = every tool, as before.
+
+AREAS: list[tuple[re.Pattern[str], list[str]]] = [
+    (re.compile(r"\b(clip|video|animate|move|moving|picture|draw|song|music|loop|sound|logo|3d|model of|texture|"
+                r"icons?|tileset|sprite|sticker|lesson|teach me|learn)\b", re.I),
+     ["make_clip", "make_song", "page_job"]),
+    (re.compile(r"\b(models?|loras?|download|faster|slower|fits?|vram|graphics card|gpu)\b", re.I), ["find_models"]),
+    (re.compile(r"\b(character|persona|look|train|lora)\b", re.I), ["make_character", "train_look"]),
+    (re.compile(r"\b(project|goal|chapters?|parts?|episodes?|draft|document|manuscript|plan)\b", re.I),
+     ["new_project", "start_goal", "write_document"]),
+    (re.compile(r"\b(settings?|text|font|bigger|smaller|dark|light|theme|colou?rs?|read (it )?aloud|sound|motion|"
+                r"wide|zoom|ask (me )?(first|before))\b", re.I), ["change_setting"]),
+    (re.compile(r"\b(calendar|remind|to-?do|shopping list|agenda|appointment|spent|spending|budget)\b", re.I),
+     ["add_to_calendar", "add_to_list", "my_agenda", "add_spending"]),
+    (re.compile(r"\b(tools?|dice|roll|converter|calculator|generator)\b", re.I), ["make_tool", "run_my_tool"]),
+    (re.compile(r"\b(past|earlier|last time|we talked|other chats?)\b", re.I), ["search_my_chats"]),
+]
+ALWAYS = ["ask_choice", "open_tool", "remember", "search_web"]
+
+
+def pick_tools(text: str) -> list[str] | None:
+    """The tools to offer for this message, or None for all of them."""
+    names: list[str] = []
+    for rx, tools in AREAS:
+        if rx.search(text or ""):
+            names += [t for t in tools if t not in names]
+    if not names:
+        return None
+    return [n for n in ALWAYS + names if n in agent.ACTIONS]
+
+
 # ---------------- the card's buttons ----------------
 
 async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
@@ -248,6 +435,22 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
         msg = (f"{r['name']} is already installed." if r.get("state") == "installed"
                else f"Downloading {r['name']}. Burrow uses it once it's done.")
         result = {"note": msg}
+    elif kind == "chat":
+        return {**flows.view(f), "chat": value}
+    elif kind == "app_setting":  # the Undo of an app-window setting: the app puts the old value back
+        d["picked"] = index
+        d["result"] = "Undone."
+        f["state"] = "done"
+        flows.save(f)
+        return {**flows.view(f), "undo_app": {"setting": d.get("setting", ""), "old": d.get("old")}}
+    elif kind == "undo_setting":
+        if value in {v[1] for v in BURROW_SETTINGS.values()}:
+            if d.get("old") is None:
+                with db.tx() as conn:
+                    conn.execute("DELETE FROM settings WHERE key = ?", (value,))
+            else:
+                db.set_setting(value, d["old"])
+        result = {"note": "Undone."}
     elif kind == "get_video":
         from . import video
         video.install(value)
@@ -263,7 +466,11 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
 
 def view(f: dict[str, Any]) -> dict[str, Any]:
     d = f["data"]
-    return {"choice": {"question": d.get("question", ""), "kind": d.get("card", "ask"),
+    return {"setting": {"key": d.get("setting", ""), "applied": bool(d.get("applied")),
+                        "value": next(((o.get("do") or {}).get("value") for o in d.get("options") or []
+                                       if (o.get("do") or {}).get("type") == "app_setting"), None)}
+            if d.get("card") == "setting" else None,
+            "choice": {"question": d.get("question", ""), "kind": d.get("card", "ask"),
                        "recommended": d.get("recommended", 0), "picked": d.get("picked", -1),
                        "result": d.get("result", ""),
                        "options": [{"label": o.get("label", ""), "detail": o.get("detail", ""), "badge": o.get("badge", ""),
@@ -299,5 +506,21 @@ agent.ACTIONS.update({
                           "draw). Use for 'make it move', 'animate this', 'turn it into a clip/video'.",
                   "params": {"motion": "string (how it should move; empty = gentle natural movement)",
                              "new_picture": "boolean (true when the user wants a new picture first)"}, "required": []},
+})
+agent.ACTIONS.update({
+    "page_job": {"fn": _page_job, "changes": True, "say": "Starting it on its page",
+                 "desc": "Start making something on one of Burrow's pages, straight from the chat. Jobs: logo (logo "
+                         "ideas), 3d_props (3D models; items = the things), texture (a Minecraft/pixel item or block "
+                         "texture), icons (an icon pack; items = names), tileset (game tiles; items = terrains), "
+                         "game_sounds (sound effects; items = names), game_music (a looping track), lesson (a lesson "
+                         "chat on a topic; style = their level).",
+                 "params": {"job": "string", "what": "string (what to make, in the user's words)",
+                            "items": "string (comma-separated, optional)", "style": "string (optional)",
+                            "colors": "string (optional)"}, "required": ["job", "what"]},
+    "change_setting": {"fn": _change_setting, "changes": False, "say": "Changing a setting",
+                       "desc": "Change one of Burrow's settings when the user asks (it shows an Undo button). "
+                               + "; ".join(f"{k} = {v[0]} ({'/'.join(v[1])})" for k, v in APP_SETTINGS.items()) + "; "
+                               + "; ".join(f"{k} = {v[0]} ({'/'.join(v[2])})" for k, v in BURROW_SETTINGS.items()),
+                       "params": {"setting": "string", "value": "string"}, "required": ["setting", "value"]},
 })
 agent.EXTRA_WANTS.append(WANTS)

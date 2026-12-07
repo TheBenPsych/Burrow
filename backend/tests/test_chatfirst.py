@@ -133,3 +133,61 @@ def test_tool_log_records_routing(client):
     chatfirst.log(conv, {"tool": "make_clip", "args": "{}", "result": "Started"})
     lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
     assert lines[0]["tools_offered"] is True and len(lines[0]["msg"]) == 160 and lines[1]["tool"] == "make_clip"
+
+
+def test_settings_by_asking(client):
+    from burrow import agent, db
+    assert agent.wants("make the text bigger please")
+    assert agent.wants("turn on read aloud")
+    cid = _new_conv(client)
+    # an app-window setting: the card carries it, the app applies it and reports what it was
+    out = _run(agent.do("change_setting", {"setting": "text_size", "value": "large"}, {"cid": cid}))
+    assert "Undo" in out
+    f = _card(cid)
+    assert f["setting"] == {"key": "text_size", "applied": False, "value": "large"}
+    f = client.post(f"/api/flows/{f['id']}/act", json={"action": "applied", "old": "normal"}).json()
+    assert f["setting"]["applied"] is True
+    r = client.post(f"/api/flows/{f['id']}/act", json={"action": "pick", "index": 0}).json()
+    assert r["undo_app"] == {"setting": "text_size", "old": "normal"} and r["state"] == "done"
+    # a Burrow setting is stored at once, and Undo puts it back
+    db.set_setting("voice_auto_read", False)
+    _run(agent.do("change_setting", {"setting": "read_aloud", "value": "on"}, {"cid": cid}))
+    assert db.get_setting("voice_auto_read") is True
+    client.post(f"/api/flows/{_card(cid)['id']}/act", json={"action": "pick", "index": 0})
+    assert db.get_setting("voice_auto_read") is False
+    # bad values and unknown settings are explained, not stored
+    assert "can be" in _run(agent.do("change_setting", {"setting": "zoom", "value": "300%"}, {"cid": cid}))
+    assert "can't be changed" in _run(agent.do("change_setting", {"setting": "wifi", "value": "on"}, {"cid": cid}))
+
+
+def test_page_job_starts_the_page_tool(client, monkeypatch):
+    from burrow import agent, chatfirst, gamemaker
+    seen = {}
+
+    async def fake_icons(body):
+        seen["body"] = body
+        return {"id": "b1"}
+    monkeypatch.setattr(gamemaker, "api_icons", fake_icons)
+    cid = _new_conv(client)
+    out = _run(agent.do("page_job", {"job": "icons", "what": "fantasy potions", "items": "red potion, blue potion"},
+                        {"cid": cid}))
+    assert "Started" in out
+    assert seen["body"].theme == "fantasy potions" and seen["body"].names == ["red potion", "blue potion"]
+    f = _card(cid)
+    assert f["choice"]["kind"] == "open" and f["choice"]["options"][0]["label"] == "Open " + chatfirst.PAGES["games"][0]
+    # a failure is said plainly, and unknown jobs list the real ones
+    async def broken(body):
+        raise RuntimeError("no picture model")
+    monkeypatch.setattr(gamemaker, "api_icons", broken)
+    assert "no picture model" in _run(agent.do("page_job", {"job": "icons", "what": "x y"}, {"cid": cid}))
+    assert "logo" in _run(agent.do("page_job", {"job": "spaceship", "what": "x y"}, {"cid": cid}))
+
+
+def test_tool_picker_offers_only_the_area():
+    from burrow import chatfirst
+    assert chatfirst.pick_tools("hi there, how are you") is None
+    t = chatfirst.pick_tools("make the text bigger")
+    assert "change_setting" in t and "find_models" not in t and "ask_choice" in t
+    t = chatfirst.pick_tools("put dentist on my calendar for friday")
+    assert "add_to_calendar" in t and "change_setting" not in t
+    assert "find_models" in chatfirst.pick_tools("get me a faster model")

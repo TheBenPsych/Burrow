@@ -675,3 +675,11 @@ details.browse-step { display: block; }
 .tool-txt { display: flex; flex-direction: column; min-width: 0; }
 .tool-txt b { font-weight: 500; display: flex; align-items: center; gap: 6px; }
 .tool-txt small { color: var(--faint); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v0.81.0 first run: one card on the home screen */
+.first-run { margin: 0 0 16px; text-align: left; }
+.first-run p { margin: 6px 0 10px; }
+.first-run .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.first-run-dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; margin: 8px 0; }
+.first-run-dl .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.first-run-dl .bar i { display: block; height: 100%; background: var(--accent); transition: width .5s; }

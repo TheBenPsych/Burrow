@@ -195,7 +195,7 @@ class H(BaseHTTPRequestHandler):
                 ("remember", {"fact": "The user likes lighthouse stories"}),
                 ("finish", {"summary": "Wrote part one and asked about the ending."}),
             ])
-        if "make_character" in names:  # v0.46.0: the AI uses Burrow's own tools in a chat
+        if names & {"make_character", "make_tool", "remember"}:  # v0.46.0: the AI uses Burrow's own tools in a chat
             last = body["messages"][-1]["content"] if isinstance(body["messages"][-1]["content"], str) else ""
             if "character" in last.lower():
                 return self.script(done, [("make_character", {"name": "Captain Gull", "description": "An old sea captain",

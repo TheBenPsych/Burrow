@@ -28,11 +28,11 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Models by asking | "get me a faster story model": the best 3 that fit, Get it button | Done (v0.80.0) |
 | Clips by asking | "make it move" animates the latest (or next) chat picture | Done (v0.80.0) |
 | Open the right page | an Open button under the reply for work that needs a full page | Done (v0.80.0) |
-| Every page's tools in the chat | Studio, Video & audio, Design, 3D, Minecraft, Game maker, Apps, Learn, Helpers run from a sentence, results as cards | Next |
-| Settings by asking | "make the text bigger", "stop reading aloud", with Undo | Next |
-| Fast tool picker | the AI picks the area first, then only that area's tools, so small models stay quick | Next |
+| Every page's tools in the chat | Studio, Video & audio, Design, 3D, Minecraft, Game maker, Apps, Learn, Helpers run from a sentence, results as cards | Started (v0.81.0: logo, 3D models, texture, icons, tiles, game sounds and music, lessons) |
+| Settings by asking | "make the text bigger", "stop reading aloud", with Undo | Done (v0.81.0) |
+| Fast tool picker | the AI picks the area first, then only that area's tools, so small models stay quick | Done (v0.81.0, a quick word check) |
 | One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
-| First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Next |
+| First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
 
 ## Burrow runs itself (automation list, from 2026-12-04)
 Ben said yes to all 26 automation ideas on 2026-12-04, and to 18 of the 22 in the second list (the full lists are in

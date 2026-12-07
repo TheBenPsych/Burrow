@@ -249,11 +249,13 @@ once: it does the same there, and removes models it already has in the shared fo
 settings are never touched. Updates ask Windows' **Yes** once, and wait if Burrow is open in another account.
 
 ### Step 4: Get your first models (the easy way)
-1. In Burrow, click your name at the bottom left, then **All tools** → **Recommended setups**. (Or just ask in a
-   chat: "what models fit my PC?")
-2. Choose **Standard** or **Uncensored** at the top.
-3. Find **All-rounder** (or **Story writing & roleplay** for stories with pictures) and click **Install this setup**.
-4. Wait for the downloads on the **Models** page to say **✓ Installed**, then go to **Chat**, click **Load**, and start typing.
+1. Open Burrow. With no models yet, the home screen shows a **To start** card with the setup that fits your graphics
+   card.
+2. Click **Get it**. The download progress shows on the same card (it can take a while: it's several GB, once).
+3. When the card goes away, type in the box and press Enter. Burrow loads the model by itself.
+
+Want something else (stories, anime, uncensored)? Click **Other choices** on the card, or later click your name at the
+bottom left, then **All tools** → **Recommended setups**. Or just ask in a chat: "what models fit my PC?"
 
 Prefer to choose yourself? Do this instead:
 1. In Burrow, click **Models → Get chat models**.

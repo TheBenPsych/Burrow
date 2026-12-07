@@ -362,8 +362,9 @@ RULES = ("You can use the user's Burrow tools for this message. Use a tool only 
          "(or it clearly helps); otherwise answer without tools. Pictures and sounds don't need tools: write them "
          "with their usual tags in your reply. After the tools, you'll write the reply itself. "
          "Do the work for the user instead of telling them where to click: when a real choice is theirs, use "
-         "ask_choice (a card with buttons) rather than a long question; when only one of Burrow's pages can do it, use "
-         "open_tool.")
+         "ask_choice (a card with buttons) rather than a long question; to change a setting, use change_setting; to "
+         "make a logo, 3D model, texture, icons, tiles, game sounds or music, or a lesson, use page_job; only when "
+         "none of those fit, use open_tool.")
 
 
 async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, Any],
@@ -380,6 +381,9 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
     done: list[str] = []
     for n in range(MAX_CALLS):
         try:
+            if only is None and not coord:  # v0.81.0 offer only the tools this message is about
+                from . import chatfirst
+                only = chatfirst.pick_tools(question)
             reply = await complete_tools(msgs, specs(only, coordinator=coord), {"think": False, "max_tokens": 900, "temperature": 0.2,
                                                                          "many": True})
         except Exception as e:  # noqa: BLE001 - the chat reply still goes ahead

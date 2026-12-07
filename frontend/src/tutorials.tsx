@@ -15,7 +15,7 @@ export const TUTORIALS: Tutorial[] = [
   {
     id: "welcome", icon: "logo", title: "Welcome to Burrow", about: "A two-minute tour of everything.", steps: [
       { icon: "logo", title: "Everything stays on your PC", text: "Burrow runs AI models on your own graphics card. Nothing you write or make is sent anywhere." },
-      { icon: "box", title: "1. Get a chat model", text: "Open \"More\" → \"Recommended setups\" in the sidebar and press Install on the All-rounder. It picks models that fit your graphics card." },
+      { icon: "box", title: "1. Get a chat model", text: "On the home screen, press Get it on the \"To start\" card. It picks models that fit your graphics card. Or just ask in a chat: \"get me a good chat model\"." },
       { icon: "chat", title: "2. Start chatting", text: "Press \"New chat\", pick a model with the button next to Send, and type. To chat with a character, click \"Blank chat\" in the box and pick one." },
       { icon: "palette", title: "3. Make characters", text: "Open Characters and press \"New character\". Type one sentence like \"a grumpy elf blacksmith\" and press \"Write it for me\"." },
       { icon: "image", title: "4. Make pictures", text: "Open Images, pick an image model, describe the picture and press Make. Burrow swaps the chat model out by itself so your PC never freezes." },
@@ -127,7 +127,7 @@ export const TUTORIALS: Tutorial[] = [
       { icon: "play", title: "Visual novel", text: "Click the chat's name → Export → Visual novel (.html), then Make the visual novel. Download the file and double-click it: it plays your story like a game, with the pictures as backgrounds, the characters on stage and every Retry as a choice. Tick Read every line aloud for voices." },
       { icon: "globe", title: "Story map", text: "Click the chat's name → \"Story map\". Paths shows every way the story went (each Retry keeps the old way) and lets you go back to one. Timeline lists what happened, People shows who likes or dislikes whom, and World map draws the story's world with its places pinned on it. Press Read the story first." },
       { icon: "image", title: "Make comic pages", text: "Export → \"Comic pages (.pdf)\". The story's pictures become comic pages with narration boxes from the story. Parts with no picture? Press Let the AI draw the missing panels. Untick pictures or change the words, then press Download PDF." },
-      { icon: "play", title: "Make a picture move", text: "Under a finished picture in the story, press Make it move. After a few minutes it plays right there, looping, like a living illustration. You need a video model (More → Video) first." },
+      { icon: "play", title: "Make a picture move", text: "Under a finished picture in the story, press Make it move. After a few minutes it plays right there, looping, like a living illustration. You need a video model first: just say \"make it move\" and Burrow offers one." },
       { icon: "download", title: "Make an e-book", text: "Click the chat's name (or the download button on a project) → Export → \"E-book (.epub)\". It keeps the pictures and opens on phones and e-readers." },
     ],
   },
