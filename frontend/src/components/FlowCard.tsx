@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { req, thumbUrl } from "../api";
 import { IconCheck } from "./icons";
+import { changeAppSetting } from "../appSettings";
 
 type Pics = { images: { id: string }[]; busy: boolean; status: string; error: string };
 type Flow = {
   id: string; kind: "train_look" | "goal" | "clip" | "choice"; state: string; stage: string; error: string;
+  setting?: { key: string; applied: boolean; value: string | null } | null;
   choice?: { question: string; kind: string; recommended: number; picked: number; result: string;
     options: { label: string; detail: string; badge: string; action: string }[] };
   stages: { key: string; label: string }[];
@@ -25,7 +27,14 @@ export function FlowCard({ fid, onOpen, onSend }: { fid: string; onOpen: (page: 
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => req<Flow>("GET", `/api/flows/${fid}`).then(setF).catch((e) => setErr(e.message)), [fid]);
   useEffect(() => { load(); }, [load]);
-  const live = !!f && f.state === "working";
+  // v0.81.0 "make the text bigger": the card changes an app-window setting the first time it shows
+  useEffect(() => {
+    const st = f?.setting;
+    if (!st || st.applied || !st.value || f?.state !== "working") return;
+    const old = changeAppSetting(st.key, st.value);
+    req<Flow>("POST", `/api/flows/${fid}/act`, { action: "applied", old }).then(setF).catch(() => undefined);
+  }, [f, fid]);
+  const live = !!f && f.state === "working" && f.kind !== "choice";
   useEffect(() => {
     if (!live) return;
     const t = window.setInterval(load, 2000);
@@ -42,10 +51,13 @@ export function FlowCard({ fid, onOpen, onSend }: { fid: string; onOpen: (page: 
   if (f.kind === "choice" && f.choice) return <ChoiceCard f={f} busy={busy} err={err} pick={async (i) => {
     setBusy(true); setErr("");
     try {
-      const r = await req<Flow & { send?: string; open?: string }>("POST", `/api/flows/${fid}/act`, { action: "pick", index: i });
+      const r = await req<Flow & { send?: string; open?: string; chat?: string; undo_app?: { setting: string; old: string | null } }>(
+        "POST", `/api/flows/${fid}/act`, { action: "pick", index: i });
       setF(r);
+      if (r.undo_app?.old) changeAppSetting(r.undo_app.setting, r.undo_app.old);
       if (r.send) onSend?.(r.send);
       if (r.open) onOpen(r.open);
+      if (r.chat) onOpen("chat", r.chat);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }} />;
@@ -154,6 +166,12 @@ function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: strin
   const c = f.choice!;
   const done = c.picked >= 0;
   const verb = (a: string) => a === "get_model" || a === "get_video" ? "Get it" : a === "open" ? "Open" : "Pick";
+  if (c.kind === "setting") {
+    return <div className={"build-card choice-card one" + (done ? " ok" : "")} role="group" aria-label={c.question}>
+      <span className="grow">{done ? <><s>{c.question}</s> · Undone</> : <><IconCheck className="ico" /> {c.question}</>}</span>
+      {!done && <button className="btn small ghost" disabled={busy} onClick={() => pick(0)}>Undo</button>}
+    </div>;
+  }
   if (c.kind === "open" && c.options.length === 1) {
     const o = c.options[0];
     return <div className="build-card choice-card one" role="group" aria-label={c.question}>

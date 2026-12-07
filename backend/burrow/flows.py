@@ -215,6 +215,7 @@ class ActIn(BaseModel):
     steps: list[str] = Field(default_factory=list, max_length=40)
     model_id: str | None = Field(None, max_length=300)
     index: int = Field(-1, ge=-1, le=10)  # v0.80.0 which option of a "pick one" card
+    old: str | None = Field(None, max_length=40)  # v0.81.0 what an app setting was before a card changed it
 
 
 async def act(f: dict[str, Any], a: ActIn) -> dict[str, Any]:
@@ -231,6 +232,8 @@ async def act(f: dict[str, Any], a: ActIn) -> dict[str, Any]:
         return await _goal_act(f, a)
     if f["kind"] == "choice":
         from . import chatfirst
+        if a.action == "applied":
+            return chatfirst.applied(f, a.old)
         if f["state"] != "working":
             raise HTTPException(409, "This was already picked.")
         f = get(f["id"]) or f

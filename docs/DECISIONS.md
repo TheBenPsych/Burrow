@@ -22,6 +22,8 @@ chat smarter.
 - Rule kept: no feature is removed. Pages are hidden behind the chat and the All tools screen.
 - Shipped in v0.80.0. Still to build: every page's tools in the chat, settings by asking, a fast tool picker, one
   Library page, first run with no setup pages.
+- 2026-12-07 Ben: "build as much as we can then test so we have the look and feel down". v0.81.0 adds settings by
+  asking, page jobs from the chat, the tool picker and the first-run card. No new list was shown, so no new picks.
 
 ## Idea batches, batch 15 (2026-12-05)
 

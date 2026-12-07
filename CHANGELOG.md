@@ -3,6 +3,24 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.81.0] – 2026-12-07 · Ask for settings and page tools in the chat
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Change settings by asking.** Say "make the text bigger", "switch to light mode", "turn on read aloud" or "zoom to
+  125%". It changes right away, and a small card under the reply has an Undo button.
+- **Start page tools from the chat.** "Make a logo for my bakery", "make 3D models of a sword and a shield", "a ruby
+  ore texture", "an icon pack for potions", "game tiles for a snowy forest", "sound effects for a space game", "looping
+  music for a boss fight" and "teach me guitar chords" start on their page, with an Open button under the reply.
+- **A first-run card on the home screen.** With no AI model yet, the home screen shows the setup that fits your
+  graphics card and one Get it button, with the download progress right there. Other choices are one click away.
+
+### Changes
+- **The chat only looks at the tools a message is about.** "Put the dentist on my calendar" offers the calendar tools,
+  not all 25, so smaller models answer faster and pick better. Messages that match no area still get every tool.
+- The help guides no longer point at the old More menu.
+
 ## [0.80.1] – 2026-12-06 · Make it move in stories, and a tool log for testing
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

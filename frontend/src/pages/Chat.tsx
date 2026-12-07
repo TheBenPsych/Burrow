@@ -3,6 +3,7 @@ import { learnApi } from "../learning";
 import { HandoffDialog } from "../components/Bridges";
 import { PromptsDialog, fillComposer } from "../components/Prompts";
 import { FlowCard } from "../components/FlowCard";
+import { FirstRun } from "../components/FirstRun";
 import { ChatOutline } from "../components/ChatOutline";
 import { ThreadSide, ThreadsPanel } from "../components/ThreadsPanel";
 import { threadsApi } from "../threads";
@@ -205,6 +206,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
             ? <div className="home-hello incog-hello"><IconGhost className="ico" />You're incognito
               <small>This chat won't be saved, won't show up in search, and uses no memories. It's deleted when you leave it.</small></div>
             : <div className="home-hello"><span className="logo-slot"><Logo /></span>{greeting(seed)}{name ? `, ${name}` : ""}</div>}
+          {!incog && <FirstRun onSetups={() => go("setups")} onReady={refreshSys} />}
           <input ref={homePick} type="file" multiple hidden accept={ATTACH_ACCEPT}
             onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ""; if (f.length) setHomeFiles((x) => [...x, ...f].slice(0, 10)); }} />
           <Composer big value={text} onChange={setText} onSend={start} autoFocus main status={loadingNote(sys)}
