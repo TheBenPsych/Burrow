@@ -1,4 +1,5 @@
 import { setupAppWindow } from "./appwindow";
+import { setupTextMenu } from "./textmenu";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/lexend";
@@ -23,6 +24,7 @@ import { applyAppearance, watchSystemTheme } from "./theme";
 applyAppearance();
 watchSystemTheme();
 setupAppWindow();
+setupTextMenu();
 
 // v0.51.2: if this page is older than the one Burrow now serves (a window or browser kept it from before an update),
 // load the new one once. Without this, an updated Burrow could keep showing old menus.
