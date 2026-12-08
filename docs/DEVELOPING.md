@@ -98,6 +98,11 @@ backend/burrow/      FastAPI app (Python 3.12)
   autoupdate.py      Stage 7: bundled change list (/api/changelog), the browser's time zone, opt-in night-time installs
   hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
+  selfcheck.py       v0.83.1 Check chat answers: runs assets/selfcheck_bank.json (everyday questions + rules) through
+                     main.chat in test chats (settings.selfcheck: agent.do pretends for tools that change things,
+                     no pictures/sounds/after-reply work), writes logs/selfcheck-<time>.jsonl + selfcheck-latest.md.
+                     route_of() = what the code decides per message, checked in CI (tests/test_v0830_selfcheck.py).
+                     How to judge a run: docs/SELFCHECK.md
   autolog.py         v0.43.0 "What Burrow did by itself": record(kind, text, undo) + on_undo(kind, fn) handlers,
                      /api/auto/log (+ /{id}/undo). Every automatic action goes here
   selfheal.py        v0.43.0 fixes itself: recover_chat (restart with half the memory, main.py carries the reply on),

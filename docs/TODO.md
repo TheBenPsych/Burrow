@@ -65,6 +65,17 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Eiffel Tower: story wording ("In the story") showed in a plain chat | Done in v0.83.0 |
 | Eiffel Tower: "Animate" and "Make it move" links merged into one | Done in v0.83.0 |
 
+## Everyday answers test bank (Check chat answers)
+
+| Item | Status |
+|---|---|
+| 119 everyday questions with rule checks, one-click "Check chat answers" run, results in the logs folder, routing checked in CI | Done in v0.83.1 |
+| Routing: "show me what X looks like" didn't look for real photos | Done in v0.83.1 |
+| Ben runs the first full check on his PC; Claude judges the answers and adds findings here | To do |
+| Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
+| Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
+| Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
+
 ## Testing
 
 | Item | Status |

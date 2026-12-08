@@ -94,6 +94,18 @@ _NO_WEB_TASK = re.compile(
     r"continue|draw|paint|make (it|this) (shorter|longer|funnier|better))\b", re.I)
 
 
+# v0.83.1 (everyday-questions bank): jobs on your own words and quick sums never need the web, even with "today" in them
+_OWN_TASK = re.compile(
+    r"^(please |can you |could you )?(write|draft|help me write) (me )?(a |an |the )?(short |quick |nice |polite )?"
+    r"(text|message|email|e-mail|note|letter|reply|card|review|toast|speech|caption)\b"
+    r"|^(please |can you |could you )?make (this|it) (sound (more|less|better|nicer|smarter|kinder|professional|formal|polite|friendly|casual)|more|less|shorter|longer|clearer|nicer|politer|friendlier)\b"
+    r"|^(please |can you |could you )?give me (\d+|a few|some|three|five|ten) (\w+ ){0,2}(name|names|ideas|title|titles)\b"
+    r"|^what (can|else can) you do\b"
+    r"|^(what('?s| is)|how much is|calculate) [\d.,\s]+(times|x|plus|minus|divided by|\*|\+|-|/)\s*[\d.,]+\s*\??$"
+    r"|^how many (cups|ounces|oz|pints|quarts|teaspoons|tablespoons|inches|feet|yards|centimeters|cm|grams|meters|"
+    r"millimeters|seconds|minutes|hours|days in a (week|year)|weeks) (are )?in (a|an|one) \w+\s*\??$", re.I)
+
+
 # In a story, "they search the ruins" or "look it up in the old book" is part of the story: only these count.
 _ASKED_FOR_WEB_STORY = re.compile(
     r"\b(check (it |this |that )?online|(search|look (it |this |that |them )?up|find( out)?|check) (\w+ ){0,4}?"
@@ -118,6 +130,8 @@ def might_need_web(text: str, story: bool) -> bool:
     if asked_for_web(t, story):
         return True
     if story:
+        return False
+    if _OWN_TASK.search(t):  # v0.83.1 a message to your boss, a quick sum, "what can you do?": nothing to look up
         return False
     if _WEB_WORDS.search(t):
         return True

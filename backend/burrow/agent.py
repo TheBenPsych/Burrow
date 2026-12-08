@@ -54,7 +54,16 @@ def on() -> bool:
 
 def wants(text: str) -> bool:
     """Could this message need one of Burrow's tools? (A cheap guess; the model still decides.)"""
+    if NOT_A_TOOL_JOB.search(text or ""):
+        return False
     return bool(text) and len(text) < 4000 and (bool(WANTS.search(text)) or any(w.search(text) for w in EXTRA_WANTS))
+
+
+# v0.83.1 (everyday-questions bank): rewriting your own words is a plain reply, not a clip, song or setting
+NOT_A_TOOL_JOB = re.compile(
+    r"^(please |can you |could you )?(make (this|it) (sound (more|less|better|nicer|smarter|kinder|professional|formal|polite|friendly|casual)|more|less|shorter|longer|clearer|nicer|politer|friendlier|"
+    r"formal|professional|polite|casual)|rewrite|reword|rephrase|proofread|polish|fix the (grammar|spelling))\b"
+    r"(?!.*\b(song|music|clip|video|move|animate|setting)\b)", re.I)
 
 
 def needs_ok(action: str) -> bool:
@@ -288,11 +297,17 @@ def specs(names: list[str] | None = None, coordinator: bool = False) -> list[dic
             and (n != "run_my_tool" or my_tools()) and (coordinator or not a.get("coordinator"))]
 
 
+DRY_ALSO = {"run_my_tool", "change_setting"}  # tools that change things without "changes" set
+
+
 async def do(name: str, args: dict[str, Any], ctx: dict[str, Any], approved: bool = False) -> str:
     """Run one action, or leave it in the Inbox for an OK when the ask level says so."""
     a = ACTIONS.get(name)
     if not a:
         return "No such tool."
+    if (a.get("changes") or name in DRY_ALSO) and ((ctx.get("conv") or {}).get("settings") or {}).get("selfcheck"):
+        # v0.83.1 Check chat answers: in its test chats nothing is really made, saved or run
+        return f"Done ({a['say'].lower()}). [Burrow test run: nothing was really changed.]"
     if needs_ok(name) and not approved:
         item = inbox.add("approval", f"The AI wants to: {a['say'].lower()}",
                          _describe(name, args), ref={"handler": "agent_action", "action": name, "args": args,

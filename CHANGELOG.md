@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.1] – 2026-12-08 · Check chat answers: a test bank of everyday questions
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Check chat answers (Settings → Updates and help).** Burrow asks your chat model 119 everyday questions by itself,
+  one after another: news, prices and coupons, car and home fixes, "show me…" real things, how-tos, sums and units,
+  local questions, health basics, PC help, code, writing, and follow-ups (including pressing a suggested button).
+  Each answer gets quick checks (did it search, list sources, use today's date, stay on topic, skip hedging, avoid
+  making AI pictures of real things, avoid UK-only answers…). Everything is saved in the logs folder so Claude can
+  read the answers and judge them. The test chats change nothing (tools only pretend, no pictures are drawn) and are
+  deleted afterwards. A quick check (2 questions of each kind) takes about 20 minutes, the full one about an hour.
+- **The same questions are checked on every change, without a model.** For each question, Burrow's automatic test
+  run checks what the app itself decides (search or not, tools or not, story or not, code or not), so a change that
+  breaks everyday routing is caught before release.
+
+### Bug fixes
+- **Quick questions answer sooner.** Simple sums, unit questions ("how many ounces in a pound"), name ideas, messages
+  to write for someone, rewrites and "what can you do?" no longer stop to decide whether to search the web first.
+- **"Make this sound more professional" just rewrites it**, instead of offering clips, songs or settings.
+- **Coding help is spotted in more ways**: a pasted error message, "write a batch file", or "fix this:" with a line of
+  code now get coding mode's careful settings and self-check.
+- **"Show me what … looks like"** now finds real photos too, like "show me …" already did.
+
 ## [0.83.0] – 2026-12-08 · Smarter replies, part 2
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

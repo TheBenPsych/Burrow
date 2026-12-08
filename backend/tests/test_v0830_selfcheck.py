@@ -1,0 +1,153 @@
+"""v0.83.0 Check chat answers: the everyday-questions bank, its routing (no model needed), the rule checks, and a
+short run through the real chat with the fake engine."""
+
+import json
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from conftest import write_gguf
+
+
+def test_bank_is_well_formed():
+    from burrow import selfcheck
+    cases = selfcheck.bank()
+    assert len(cases) >= 100
+    ids = [c["id"] for c in cases]
+    assert len(ids) == len(set(ids))
+    known_rules = set(selfcheck.RULES)
+    for c in cases:
+        assert c["say"].strip() and c["cat"] and c.get("good"), c["id"]
+        for spec in [c, *(c.get("then") or [])]:
+            for r in spec.get("expect") or []:
+                assert r in known_rules, (c["id"], r)
+            for rx in [*(spec.get("mention") or []), *(spec.get("avoid") or []), *([spec["answer"]] if spec.get("answer") else [])]:
+                re.compile(rx)
+        for t in c.get("then") or []:
+            assert ("say" in t) != ("press" in t), c["id"]
+        assert set(c.get("route") or {}) <= {"web", "tools", "story", "code", "photos"}, c["id"]
+
+
+def test_routes_match_the_bank(monkeypatch):
+    """What Burrow's own code decides for each everyday question (search, tools, story, code), without a model.
+    Cases marked "known" are tracked in docs/TODO.md and skipped here until their fix lands."""
+    from burrow import helpful, selfcheck
+    # a fresh Burrow: no characters of your own (other tests make one called Ivy, and "show me Ivy" draws her)
+    monkeypatch.setattr(helpful.db, "list_characters", lambda *a, **k: [])
+    wrong = {}
+    fixed = []
+    for c in selfcheck.bank():
+        probs = selfcheck.route_problems(c)
+        if c.get("known") and not probs and c.get("route"):
+            fixed.append(c["id"])
+        if probs and not c.get("known"):
+            wrong[c["id"]] = probs
+    assert not wrong, wrong
+    print("route now right for known cases (remove 'known' if the fix is done):", fixed)
+
+
+def turn(reply, **kw):
+    return {"reply": reply, "searches": [], "pictures": [], "cards": [], "story": False, "error": "", **kw}
+
+
+def test_rules_catch_what_ben_found():
+    from burrow import selfcheck
+    case = {"id": "x", "say": "Show me the Eiffel tower", "expect": []}
+    # drew an AI picture for a real thing
+    r = selfcheck.check(["no_picture"], turn('Here it is! <picture prompt="eiffel tower"/>'), case)
+    assert not r["no_picture"]["ok"]
+    # hedging / can't browse
+    r = selfcheck.check(["no_cutoff", "no_hedge"], turn("As an AI, I don't have real-time access to the internet. "
+                                                       "It's always best to consult the store."), case)
+    assert not r["no_cutoff"]["ok"] and not r["no_hedge"]["ok"]
+    # NHS for a US user
+    assert not selfcheck.check(["us"], turn("You can get one free on the NHS at your GP."), case)["us"]["ok"]
+    # stale date
+    assert not selfcheck.check(["dated"], turn("As of 2024 the newest one is..."), case)["dated"]["ok"]
+    # gave up after one search
+    assert not selfcheck.check(["retried"], turn("x", searches=["headset"]), case)["retried"]["ok"]
+    # a button that searched the literal word "again"
+    first = {"say": "What's the newest graphics card from Nvidia?", "reply": "The RTX 5090 is the newest GeForce card."}
+    bad = selfcheck.check(["carries_topic"], turn("…", searches=["again"]), case, first, {})
+    good = selfcheck.check(["carries_topic"], turn("…", searches=["newest nvidia graphics card 2026"]), case, first, {})
+    assert not bad["carries_topic"]["ok"] and good["carries_topic"]["ok"]
+    # overrode the user's own word (RAV4 "bar")
+    rav = {"id": "car", "say": "...", "mention": [r"\b(bar|crossbar|rail)s?\b"], "avoid": [r"\bspoiler\b"]}
+    r = selfcheck.check([], turn("Your spoiler is probably loose."), rav)
+    assert not r[r"mention:\b(bar|crossbar|rail)s?\b"]["ok"] and not r[r"avoid:\bspoiler\b"]["ok"]
+
+
+def test_rules_pass_a_good_answer():
+    from burrow import selfcheck
+    case = {"id": "x", "say": "Are there any coupons for Home Depot right now?", "answer": r"\$5"}
+    reply = ("Yes. Home Depot gives a $5 off coupon when you sign up for emails [1], and veterans get 10% off [2].\n\n"
+             "1. Sign up at homedepot.com\n2. Check the Special Buy of the Day\n3. Ask about price matching\n\n"
+             "Sources:\n[1] Home Depot coupons - https://www.homedepot.com/c/coupons\n[2] Military discount - "
+             "https://www.homedepot.com/c/military")
+    r = selfcheck.check(["searched", "sources", "dated", "us", "steps", "short", "no_cutoff", "no_hedge"],
+                        turn(reply, searches=["home depot coupons december 2026"]), case)
+    assert all(v["ok"] for v in r.values()), {k: v for k, v in r.items() if not v["ok"]}
+
+
+@pytest.fixture(scope="module")
+def client():
+    from burrow import config, main
+    write_gguf(config.LLM_DIR / "someone__Checker-GGUF" / "checker-Q4_K_M.gguf")
+    with TestClient(main.app) as c:
+        m = next(m for m in c.get("/api/models").json() if m["repo"] == "someone/Checker-GGUF")
+        assert c.post(f"/api/models/{m['id']}/load", json={"ctx": 4096}).json()["state"] == "ready"
+        yield c
+        c.post("/api/models/unload")
+    import shutil
+    from burrow import db
+    shutil.rmtree(config.LLM_DIR / "someone__Checker-GGUF", ignore_errors=True)
+    db.delete_model(m["id"])
+
+
+def test_a_run_writes_results_and_changes_nothing(client, monkeypatch):
+    import asyncio
+
+    from burrow import config, db, selfcheck
+    cases = [{"id": "t-hello", "cat": "chat", "say": "hi there", "expect": ["no_search"], "good": "hello"},
+             {"id": "t-char", "cat": "chat", "say": "Please make a character, a sea captain", "expect": [],
+              "then": [{"say": "thanks", "expect": ["short"]}], "good": "pretends"}]
+    monkeypatch.setattr(selfcheck, "bank", lambda: cases)
+    before = {c["name"] for c in db.list_characters()}
+    chats_before = len(db.list_conversations(include_incognito=True))
+    r = client.post("/api/selfcheck/start", json={})
+    assert r.status_code == 200
+    for _ in range(200):
+        st = client.get("/api/selfcheck").json()
+        if not st["running"]:
+            break
+        asyncio.run(asyncio.sleep(0.05))
+    assert st["done"] == 2 and not st["error"], st
+    lines = [json.loads(x) for x in open(st["file"], encoding="utf-8")]
+    assert [x["id"] for x in lines] == ["t-hello", "t-char"]
+    assert lines[0]["turns"][0]["reply"] and lines[0]["checks"]["no_error"]["ok"]
+    assert len(lines[1]["turns"]) == 2
+    assert [t["name"] for t in lines[1]["turns"][0]["tools"]] == ["make_character"]
+    assert "nothing was really changed" in lines[1]["turns"][0]["tools"][0]["result"]
+    assert {c["name"] for c in db.list_characters()} == before  # the character tool only pretended
+    assert len(db.list_conversations(include_incognito=True)) == chats_before  # test chats are gone
+    assert (config.LOG_DIR / "selfcheck-latest.md").read_text(encoding="utf-8").startswith("# Burrow chat self-check")
+    assert client.post("/api/selfcheck/stop").status_code == 200
+
+
+def test_routing_fixes_from_the_bank():
+    """v0.83.1: what the first CI routing check found."""
+    from burrow import agent, coding, helpful, modes
+    for t in ["what is 7 times 8", "how many ounces in a pound", "what can you do?",
+              "Write a short text to my boss saying I'll be late today because of a flat tire",
+              "Give me 5 name ideas for a golden retriever puppy"]:
+        assert not modes.might_need_web(t, False), t
+    assert modes.might_need_web("What is the price of gold today?", False)
+    assert modes.might_need_web("write a summary of today's news", False)
+    assert not agent.wants("Can you make this sound more professional: hey, we're late")
+    assert agent.wants("make it move") and agent.wants("make this sound like a dragon roar")
+    for t in ["what does this error mean: TypeError: 'NoneType' object is not subscriptable",
+              "write a batch file that backs up my Documents folder", "fix this: for i in range(10) print(i)"]:
+        assert coding.wants(t), t
+    assert not coding.wants("Write a story about a hacker")
+    assert helpful.show_real("Show me what the inside of a Tesla Model Y looks like") == "the inside of a Tesla Model Y"

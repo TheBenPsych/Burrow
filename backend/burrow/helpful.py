@@ -355,6 +355,8 @@ def show_real(text: str) -> str:
     if m.group(3).lower().startswith("what") and not m.group(5):  # "what does it mean" is not a look
         return ""
     what = re.sub(r"^(a |an |the )?(photo|picture|image)s? of ", "", m.group("what").strip(), flags=re.I).strip()
+    if m.group(5):  # v0.83.1 "show me what the inside of a Model Y looks like": the thing is after "what"
+        what = re.sub(r"^what\s+(does\s+|do\s+)?", "", what, flags=re.I).strip()
     if re.match(r"(how|why|where|when|which|what|who|it|this|that|these|those|some|something)\b", what, re.I):
         return ""
     if not what or _MAKE.search(what):
