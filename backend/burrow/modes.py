@@ -106,6 +106,26 @@ _OWN_TASK = re.compile(
     r"millimeters|seconds|minutes|hours|days in a (week|year)|weeks) (are )?in (a|an|one) \w+\s*\??$", re.I)
 
 
+# v0.83.2 (Ben's chat check): sums with all their numbers given, conversions, tips, pay and loan maths: worked out,
+# not searched ("15% tip on $86.40", "340 miles at 28 mpg", "$240,000 at 6.5% for 30 years", "5 feet 9 inches in cm")
+_CALC = re.compile(
+    r"\d[\d,.]*\s?%\s*(tip|of|off)\b|\btip on \$?\d|\bconvert [\d.,]+\s?\w+|"
+    r"\b[\d.,]+\s?(feet|foot|ft|inches|inch|in|cm|centimeters|meters|m|km|miles|mi|kg|kilograms|lbs?|pounds|oz|ounces|"
+    r"grams|g|liters|gallons|cups|°?f|fahrenheit|°?c|celsius)\b.{0,25}\b(in|to|into)\s+(feet|inches|cm|centimeters|"
+    r"meters|km|kilometers|miles|kg|kilograms|pounds|lbs|ounces|grams|liters|gallons|cups|fahrenheit|celsius)\b|"
+    r"\bif i (drive|make|earn|save|pay|spend|work|walk|run)\b.{0,80}\d|\bi (make|earn|get paid) \$?\d|"
+    r"\b(mortgage|loan|car payment) (is|of|for) \$?\d|\bmonthly payment\b.{0,40}\d|\d\s?% for \d+ years", re.I)
+
+
+def is_calculation(text: str) -> bool:
+    """A sum whose numbers are all in the message: the model works it out, no web search."""
+    t = text or ""
+    return bool(_CALC.search(t)) and not _WEB_WORDS_NOW.search(t)
+
+
+_WEB_WORDS_NOW = re.compile(r"\b(today'?s|current|right now|latest|this week|exchange rate|rates? (today|now))\b", re.I)
+
+
 # In a story, "they search the ruins" or "look it up in the old book" is part of the story: only these count.
 _ASKED_FOR_WEB_STORY = re.compile(
     r"\b(check (it |this |that )?online|(search|look (it |this |that |them )?up|find( out)?|check) (\w+ ){0,4}?"
@@ -131,7 +151,7 @@ def might_need_web(text: str, story: bool) -> bool:
         return True
     if story:
         return False
-    if _OWN_TASK.search(t):  # v0.83.1 a message to your boss, a quick sum, "what can you do?": nothing to look up
+    if _OWN_TASK.search(t) or is_calculation(t):  # v0.83.1 a message to your boss, a quick sum, "what can you do?": nothing to look up
         return False
     if _WEB_WORDS.search(t):
         return True

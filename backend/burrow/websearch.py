@@ -357,9 +357,11 @@ model and year: search its known issues, recalls and service bulletins), documen
 or version (their APIs change often), or anything you might not know for sure, reply with 1 or 2 short web search
 queries, one per line, and nothing else. When unsure, search. If the user asks to look something up or check online,
 always search. Don't put a year in a query unless the user named that
-year (write "latest" instead). If the latest message asks to search again, write NEW queries (other words, names
-of the people or groups involved) for the earlier question it refers to. If no search is needed (chit-chat, stories, role-play, opinions, things that never
-change), reply with exactly: NONE"""
+year (write "latest" instead). If the latest message asks to search again, write different queries (other words,
+names of the people or groups involved) for the earlier question it refers to. Write only the queries themselves: no
+labels, headings or notes. If no search is needed (chit-chat, stories, role-play, opinions, things that never
+change, sums and unit conversions you can work out, well-known explanations, writing or rewriting the user's own
+text, changing a recipe or answer you already gave), reply with exactly: NONE"""
 
 # Pages that are video or sign-in walls: their search snippet is kept, but they aren't opened.
 NO_READ = ("youtube.com", "youtu.be", "tiktok.com", "instagram.com", "facebook.com", "x.com", "twitter.com",
@@ -389,7 +391,12 @@ def _queries(text: str) -> list[str]:
     out = []
     for line in text.strip().splitlines():
         q = re.sub(r"^\s*(?:[-*\d.)]+\s*)?(?:query\s*\d*\s*:\s*)?", "", line, flags=re.I).strip().strip('"').strip()
-        if not q or q.upper().startswith("NONE"):
+        # v0.83.2 Ben's chat check: the model copied the prompt's words ("NEW queries:", "NEW searches for …")
+        q = re.sub(r"^(new|different|other)\s+(search(es)?|quer(y|ies))\b\s*(for)?\s*:?\s*", "", q, flags=re.I).strip()
+        if q.upper() in ("NEW", "NEW:", "QUERIES", "QUERIES:"):
+            continue
+        q = re.sub(r"^(search(es)?|quer(y|ies))\s*(for)?\s*:\s*", "", q, flags=re.I).strip().strip('"').rstrip(".").strip()
+        if not q or q.upper().startswith("NONE") or q.endswith(":") or len(q) < 3:
             continue
         out.append(q[:200])
     return out[:2]

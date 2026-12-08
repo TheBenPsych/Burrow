@@ -151,3 +151,35 @@ def test_routing_fixes_from_the_bank():
         assert coding.wants(t), t
     assert not coding.wants("Write a story about a hacker")
     assert helpful.show_real("Show me what the inside of a Tesla Model Y looks like") == "the inside of a Tesla Model Y"
+
+
+def test_fixes_from_bens_first_full_check():
+    """v0.83.2: the first full run on Ben's PC (Qwen4-35B-A3B): searches named "NEW queries:", sums looked up."""
+    from burrow import helpful, modes, websearch
+    assert websearch._queries("NEW queries:\nWhat is the formula for fuel use?") == ["What is the formula for fuel use?"]
+    assert websearch._queries("NEW searches for 5 feet 9 inches in centimeters.") == ["5 feet 9 inches in centimeters"]
+    assert websearch._queries("NEW\nnewest nvidia gpu") == ["newest nvidia gpu"]
+    for t in ["What's 15% tip on $86.40?", "Convert 72 Fahrenheit to Celsius", "What's 5 feet 9 inches in centimeters?",
+              "I make $22 an hour, about how much is that a year?",
+              "My mortgage is $240,000 at 6.5% for 30 years. What's the monthly payment?",
+              "If I drive 340 miles and my car gets 28 mpg, how much gas will I use and what will it cost at $3.15 a gallon?"]:
+        assert modes.is_calculation(t) and not modes.might_need_web(t, False) and not helpful.asks_numbers(t), t
+    assert helpful.asks_numbers("how much does a new set of tires cost for a 2019 rav4")
+    assert modes.might_need_web("how much is 100 euros in dollars today", False)
+
+
+def test_show_me_without_photos_never_draws(client, monkeypatch):
+    """v0.83.2: Wikimedia unreachable used to mean an AI drawing of the Eiffel tower."""
+    import asyncio
+
+    from burrow import helpful, modes, selfcheck
+
+    async def no_photos(what, n=4):
+        raise RuntimeError("blocked")
+    monkeypatch.setattr(helpful, "find_photos", no_photos)
+    monkeypatch.setattr(modes, "web_auto_allowed", lambda: True)
+    res = asyncio.run(selfcheck.run_case({"id": "t-show", "cat": "show_me", "say": "Show me the Eiffel tower",
+                                          "expect": ["no_picture"], "good": ""}))
+    t = res["turns"][0]
+    assert any(s["id"] == "photos" and "No real photos found (blocked)" in s["text"] for s in t["steps"]), t["steps"]
+    assert "<picture" not in t["reply"]

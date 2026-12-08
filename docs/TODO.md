@@ -71,7 +71,12 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 |---|---|
 | 119 everyday questions with rule checks, one-click "Check chat answers" run, results in the logs folder, routing checked in CI | Done in v0.83.1 |
 | Routing: "show me what X looks like" didn't look for real photos | Done in v0.83.1 |
-| Ben runs the first full check on his PC; Claude judges the answers and adds findings here | To do |
+| Ben runs the first full check on his PC (473/511 checks passed, 47 min) | Done (2026-12-08) |
+| Full check: "show me" drew AI pictures when real photos couldn't be fetched (6 of 8) | Done in v0.83.2 |
+| Full check: searches named "NEW queries:" (model copied its instructions) | Done in v0.83.2 |
+| Full check: sums, conversions and known explanations searched the web first (10) | Done in v0.83.2 |
+| Full check: answers too long for simple questions (10), how-tos without numbered steps (7), "pizza near me" didn't ask where | To do (needs the full answers file) |
+| Claude judges every full answer, not just the rule checks | To do (needs the full answers file) |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
