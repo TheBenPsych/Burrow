@@ -54,7 +54,11 @@ _STRONG = re.compile(
     r"\b[\w-]+\.(py|js|ts|tsx|jsx|java|kt|json|toml|gradle|cs|cpp|rs|go|lua|sh|ps1|html|css|yml|yaml|mcmeta)\b|"
     # v0.45.1: pages, 3D scenes and little games are code too ("HTML document to 3D model a cave")
     r"\bthree\.?js\b|\bwebgl\b|\bp5\.?js\b|\b(web ?page|website|web app|html (page|document|file))\b|"
-    r"\b(3d|interactive|playable) (model|scene|page|map|viewer|game|demo|simulation|visuali[sz]ation)\b",
+    r"\b(3d|interactive|playable) (model|scene|page|map|viewer|game|demo|simulation|visuali[sz]ation)\b|"
+    # v0.83.1 (everyday-questions bank): a pasted error, a script file, a line of code
+    r"\b\w+(Error|Exception)\b|\bnot subscriptable\b|\bis not defined\b|\bundefined is not\b|"
+    r"\b(batch|bat|powershell|bash|shell|cmd|autohotkey) (file|script)s?\b|"
+    r"\b(for \w+ in \w+\(|def \w+\(|print\(|console\.log\(|function \w*\(|if __name__)",
     re.I)
 _BUILD_ASK = (r"(make|build|create|write|code|fix|program|add)( me)? (an? |the |my |this |some )?([\w-]+ ){0,3}?"
               r"(mods?|apps?|plugins?|bots?|extensions?|websites?|programs?|add-?ons?|scripts?|functions?)\b")
@@ -138,6 +142,8 @@ def minecraft(text: str) -> str:
 
 
 RULES = """CODING MODE: this message asks for code. Answer like a careful senior programmer, not a storyteller:
+- Cover EVERY item the user listed (all five tools, every block, every recipe), not a sample or "the rest is similar".
+  Before writing, list the parts to yourself; at the end, check each one is there.
 - Write complete, working code. Every name must match everywhere it is used: package names, class names, file
   names, ids, keys and paths. Spell them the same way every time.
 - Put every file in the folder it really belongs in, and show each file's full path above its code block.

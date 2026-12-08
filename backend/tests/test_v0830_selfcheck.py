@@ -26,7 +26,7 @@ def test_bank_is_well_formed():
                 re.compile(rx)
         for t in c.get("then") or []:
             assert ("say" in t) != ("press" in t), c["id"]
-        assert set(c.get("route") or {}) <= {"web", "tools", "story", "code"}, c["id"]
+        assert set(c.get("route") or {}) <= {"web", "tools", "story", "code", "photos"}, c["id"]
 
 
 def test_routes_match_the_bank():
@@ -131,3 +131,21 @@ def test_a_run_writes_results_and_changes_nothing(client, monkeypatch):
     assert len(db.list_conversations(include_incognito=True)) == chats_before  # test chats are gone
     assert (config.LOG_DIR / "selfcheck-latest.md").read_text(encoding="utf-8").startswith("# Burrow chat self-check")
     assert client.post("/api/selfcheck/stop").status_code == 200
+
+
+def test_routing_fixes_from_the_bank():
+    """v0.83.1: what the first CI routing check found."""
+    from burrow import agent, coding, helpful, modes
+    for t in ["what is 7 times 8", "how many ounces in a pound", "what can you do?",
+              "Write a short text to my boss saying I'll be late today because of a flat tire",
+              "Give me 5 name ideas for a golden retriever puppy"]:
+        assert not modes.might_need_web(t, False), t
+    assert modes.might_need_web("What is the price of gold today?", False)
+    assert modes.might_need_web("write a summary of today's news", False)
+    assert not agent.wants("Can you make this sound more professional: hey, we're late")
+    assert agent.wants("make it move") and agent.wants("make this sound like a dragon roar")
+    for t in ["what does this error mean: TypeError: 'NoneType' object is not subscriptable",
+              "write a batch file that backs up my Documents folder", "fix this: for i in range(10) print(i)"]:
+        assert coding.wants(t), t
+    assert not coding.wants("Write a story about a hacker")
+    assert helpful.show_real("Show me what the inside of a Tesla Model Y looks like") == "the inside of a Tesla Model Y"

@@ -1,4 +1,4 @@
-"""v0.83.0 Check chat answers: runs the everyday-questions bank (assets/selfcheck_bank.json) through the real chat with
+"""v0.83.1 Check chat answers: runs the everyday-questions bank (assets/selfcheck_bank.json) through the real chat with
 the loaded model, unattended, and writes the results to the logs folder for Claude to judge.
 
 Each case is a new chat marked "selfcheck" (deleted when the case ends). In those chats nothing is really changed: Burrow's tools
@@ -45,12 +45,17 @@ def categories() -> list[str]:
 
 def route_of(text: str) -> dict[str, Any]:
     """The routing a brand-new plain chat gets for this first message (with automatic web search allowed)."""
-    from . import agent, chatfirst, coding, modes
+    from . import agent, chatfirst, coding, helpful, modes
     if modes.asked_for_web(text, False):
         web = "must"
     else:
         web = "maybe" if modes.might_need_web(text, False) else "off"
-    return {"web": web, "tools": bool(agent.wants(text)), "tool_names": chatfirst.pick_tools(text),
+    if web in ("off", "maybe") and helpful.asks_numbers(text):
+        web = "on"  # prices, specs and dates get a quick search (main.chat, v0.83.0)
+    photos = helpful.show_real(text)
+    if photos:
+        web = "photos"  # "show me <a real thing>": real photos first, the web search is skipped when some are found
+    return {"web": web, "photos": photos, "tools": bool(agent.wants(text)), "tool_names": chatfirst.pick_tools(text),
             "story": bool(modes.story_request(text)),
             "code": bool(coding.wants(text)), "texture": bool(coding.texture_request(text))}
 
@@ -61,6 +66,10 @@ def route_problems(case: dict[str, Any]) -> list[str]:
     out = []
     if want.get("web") == "yes" and got["web"] == "off":
         out.append("web search is never tried")
+    if want.get("photos") and not got["photos"]:
+        out.append("real photos aren't looked for")
+    if want.get("photos") is False and got["photos"]:
+        out.append(f"real photos are looked for ({got['photos']})")
     if want.get("web") == "no" and got["web"] != "off":
         out.append(f"web search may run (web={got['web']})")
     if want.get("tools") == "yes" and not got["tools"]:
@@ -114,6 +123,7 @@ RULES = {
     "steps": "uses a list of steps",
     "code": "includes a code block",
     "picture": "makes a picture",
+    "real_photos": "shows real photos from the web (or searches) for a real thing",
     "no_picture": "doesn't make an AI picture",
     "no_story": "no story mode or story writing",
     "us": "no UK-only answers (NHS, £, Tesco…) for a US user",
@@ -183,6 +193,8 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             put(r, len(_STEPS.findall(reply)) >= 3, "no list of steps")
         elif r == "code":
             put(r, "```" in reply or "<artifact" in reply, "no code block")
+        elif r == "real_photos":
+            put(r, bool(turn.get("photos") or searches), "no real photos and no web search")
         elif r == "picture":
             put(r, bool(_PIC.search(reply) or turn.get("pictures")), "no picture")
         elif r == "no_picture":
@@ -218,6 +230,9 @@ def _steps_to(turn: dict[str, Any], ev: dict[str, Any]) -> None:
         m = re.match(r"Searched “(.+)” \(", text)
         if m:
             turn["searches"].append(m.group(1))
+    if sid == "photos" and ev.get("state") == "done":
+        m = re.match(r"Found (\d+) real photos", text)
+        turn["photos"] = int(m.group(1)) if m else 0
     if sid.startswith("read") and ev.get("state") == "done":
         turn["reads"].append(text.removeprefix("Read ").strip())
     if sid.startswith("tool") and ev.get("state") in ("done", "error"):
@@ -229,7 +244,7 @@ def _steps_to(turn: dict[str, Any], ev: dict[str, Any]) -> None:
 
 async def run_turn(cid: str, text: str) -> dict[str, Any]:
     from . import main, modes  # late import: main imports this module
-    turn: dict[str, Any] = {"say": text, "reply": "", "steps": [], "searches": [], "reads": [], "tools": [],
+    turn: dict[str, Any] = {"say": text, "reply": "", "steps": [], "searches": [], "reads": [], "tools": [], "photos": 0,
                             "pictures": [], "cards": [], "story": False, "error": "", "secs": 0.0}
     t0 = time.time()
     try:

@@ -77,7 +77,8 @@ STORY_TOOLS = ["make_clip", "find_models", "train_look", "ask_choice", "start_go
 
 
 def story_wants(text: str) -> bool:
-    return bool(text) and len(text) < 4000 and bool(STORY_WANTS.search(text))
+    from . import smarts  # v0.82.0 a blank like NAME gets the ask_choice card even in a story
+    return bool(text) and len(text) < 4000 and (bool(STORY_WANTS.search(text)) or bool(smarts.blanks(text)))
 
 
 # ---------------- the tool log (v0.80.1) ----------------
@@ -128,6 +129,21 @@ async def _ask_choice(args: dict[str, Any], ctx: dict[str, Any]) -> str:
                          "do": {"type": "send", "value": label}})
     if len(opts) < 2:
         return "A choice needs at least two options."
+    groups = []  # v0.83.0 up to 2 more questions on the same card, with one Start button (vague big asks)
+    for g in (args.get("more") or [])[:2] if isinstance(args.get("more"), list) else []:
+        if not isinstance(g, dict):
+            continue
+        labels = [str((o.get("label") if isinstance(o, dict) else o) or "").strip()[:60] for o in g.get("options") or []]
+        labels = [x for x in labels if x][:4]
+        if str(g.get("question") or "").strip() and len(labels) >= 2:
+            groups.append({"question": str(g["question"]).strip()[:120], "options": labels})
+    if groups:
+        f = _card(ctx["cid"], _s(args, "question", 200) or "Which one?", opts, int(args.get("recommended") or 0),
+                  kind="form")
+        f["data"]["groups"] = groups
+        flows.save(f)
+        return ("Showed the questions as one card with a Start button; the user's answers come back as their next "
+                "message. Say one short line and don't list the questions.")
     _card(ctx["cid"], _s(args, "question", 200) or "Which one?", opts, int(args.get("recommended") or 0))
     return ("Showed the choices as a card under this reply; the user's tap comes back as their next message. Ask the "
             "question in one line and don't list the options again.")
@@ -428,6 +444,12 @@ def pick_tools(text: str) -> list[str] | None:
 async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
     d = f["data"]
     opts = d.get("options") or []
+    if d.get("card") == "form":  # v0.83.0 the app sent the answers as the user's message: the card just closes
+        d["picked"] = index
+        d["result"] = "Sent."
+        f["state"] = "done"
+        flows.save(f)
+        return flows.view(f)
     if not (0 <= index < len(opts)):
         raise HTTPException(400, "Pick one of the options.")
     do = opts[index].get("do") or {}
@@ -462,6 +484,18 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
             else:
                 db.set_setting(value, d["old"])
         result = {"note": "Undone."}
+    elif kind == "run":  # v0.83.0 Go on a heads-up card
+        from . import helpful
+        out = await helpful.run_from_card(do, f.get("conversation_id") or d.get("cid") or "")
+        result = {"note": "Started." if not out.startswith(("Couldn't", "No such")) else out[:200]}
+    elif kind == "skip":
+        result = {"note": "Not now."}
+    elif kind == "form":  # the app sends the answers as the user's message; the card just closes
+        d["picked"] = index
+        d["result"] = "Sent."
+        f["state"] = "done"
+        flows.save(f)
+        return flows.view(f)
     elif kind == "get_video":
         from . import video
         video.install(value)
@@ -481,10 +515,11 @@ def view(f: dict[str, Any]) -> dict[str, Any]:
                         "value": next(((o.get("do") or {}).get("value") for o in d.get("options") or []
                                        if (o.get("do") or {}).get("type") == "app_setting"), None)}
             if d.get("card") == "setting" else None,
-            "choice": {"question": d.get("question", ""), "kind": d.get("card", "ask"),
+            "choice": {"question": d.get("question", ""), "kind": d.get("card", "ask"), "groups": d.get("groups") or [],
                        "recommended": d.get("recommended", 0), "picked": d.get("picked", -1),
                        "result": d.get("result", ""),
                        "options": [{"label": o.get("label", ""), "detail": o.get("detail", ""), "badge": o.get("badge", ""),
+                                    "image": o.get("image", ""),
                                     "action": (o.get("do") or {}).get("type", "")} for o in d.get("options") or []]}}
 
 
@@ -500,7 +535,11 @@ agent.ACTIONS.update({
                        "options": {"type": "array", "items": {"type": "object", "required": ["label"], "properties": {
                            "label": {"type": "string", "description": "a few words"},
                            "detail": {"type": "string", "description": "one short sentence"}}}},
-                       "recommended": {"type": "number", "description": "index of the best option, from 0"}}}},
+                       "recommended": {"type": "number", "description": "index of the best option, from 0"},
+                       "more": {"type": "array", "description": "optional: up to 2 more questions for the same card "
+                                "(only for a big, vague ask)", "items": {"type": "object", "properties": {
+                                    "question": {"type": "string"},
+                                    "options": {"type": "array", "items": {"type": "string"}}}}}}}},
     "open_tool": {"fn": _open_tool, "changes": False, "say": "Finding the right tool",
                   "desc": "Put a button under the reply that opens one of Burrow's pages, for work that needs that page "
                           "(it can't be done right in the chat). Pages: "

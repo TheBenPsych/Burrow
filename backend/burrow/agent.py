@@ -54,7 +54,16 @@ def on() -> bool:
 
 def wants(text: str) -> bool:
     """Could this message need one of Burrow's tools? (A cheap guess; the model still decides.)"""
+    if NOT_A_TOOL_JOB.search(text or ""):
+        return False
     return bool(text) and len(text) < 4000 and (bool(WANTS.search(text)) or any(w.search(text) for w in EXTRA_WANTS))
+
+
+# v0.83.1 (everyday-questions bank): rewriting your own words is a plain reply, not a clip, song or setting
+NOT_A_TOOL_JOB = re.compile(
+    r"^(please |can you |could you )?(make (this|it) (sound (more|less|better|nicer|smarter|kinder|professional|formal|polite|friendly|casual)|more|less|shorter|longer|clearer|nicer|politer|friendlier|"
+    r"formal|professional|polite|casual)|rewrite|reword|rephrase|proofread|polish|fix the (grammar|spelling))\b"
+    r"(?!.*\b(song|music|clip|video|move|animate|setting)\b)", re.I)
 
 
 def needs_ok(action: str) -> bool:
@@ -297,13 +306,18 @@ async def do(name: str, args: dict[str, Any], ctx: dict[str, Any], approved: boo
     if not a:
         return "No such tool."
     if (a.get("changes") or name in DRY_ALSO) and ((ctx.get("conv") or {}).get("settings") or {}).get("selfcheck"):
-        # v0.83.0 Check chat answers: in its test chats nothing is really made, saved or run
+        # v0.83.1 Check chat answers: in its test chats nothing is really made, saved or run
         return f"Done ({a['say'].lower()}). [Burrow test run: nothing was really changed.]"
     if needs_ok(name) and not approved:
         item = inbox.add("approval", f"The AI wants to: {a['say'].lower()}",
                          _describe(name, args), ref={"handler": "agent_action", "action": name, "args": args,
                                                      "cid": ctx.get("cid", ""), "goal": ctx.get("goal", "")})
         return f"Waiting for the user's OK in the Inbox (item {item['id'][:6]}). Tell the user it's waiting there."
+    if not approved:  # v0.83.0 a job that holds the graphics card for minutes asks first, with the time it takes
+        from . import helpful
+        wait = helpful.heads_up(name, args, ctx)
+        if wait:
+            return wait
     fn: Callable[[dict[str, Any], dict[str, Any]], Awaitable[str]] = a["fn"]
     return await fn(args, ctx)
 
@@ -370,7 +384,8 @@ RULES = ("You can use the user's Burrow tools for this message. Use a tool only 
          "Do the work for the user instead of telling them where to click: when a real choice is theirs, use "
          "ask_choice (a card with buttons) rather than a long question; to change a setting, use change_setting; to "
          "make a logo, 3D model, texture, icons, tiles, game sounds or music, or a lesson, use page_job; only when "
-         "none of those fit, use open_tool.")
+         "none of those fit, use open_tool. When one message asks for several things, call every tool needed in "
+         "this same turn, in the order asked.")
 
 
 async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, Any],
@@ -384,6 +399,12 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
         msgs.append({"role": "user", "content": question})
     ctx = {"cid": conv["id"], "conv": conv}
     coord = bool((conv.get("settings") or {}).get("coordinator"))
+    from . import helpful  # v0.83.0 several jobs in one message: a plan card, and every job started this turn
+    plan = helpful.plan_card(conv["id"], question) if not coord else ""
+    if plan:
+        ctx["plan"] = True
+        msgs[0]["content"] += "\n\n" + plan
+        yield ("step", "plan", "Planned " + str(len(helpful.jobs_in(question))) + " jobs, in order", "done")
     done: list[str] = []
     for n in range(MAX_CALLS):
         try:
@@ -420,8 +441,11 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             done.append(f"[{call['name']}] {text}")
             msgs.append({"role": "tool", "tool_call_id": call["id"], "content": text})
     if done:
-        yield ("found", "", "WHAT YOU JUST DID WITH BURROW'S TOOLS FOR THIS MESSAGE (tell the user briefly; don't "
-                            "pretend you did anything else):\n" + "\n".join(done), "")
+        # v0.82.0 the results are the truth: Ben's test reply said "I can't make clips" right after starting one
+        yield ("found", "", "WHAT YOU JUST DID WITH BURROW'S TOOLS FOR THIS MESSAGE. These results are true and final: "
+                            "your reply must match them. Never say you can't do something a tool just did or started, "
+                            "never claim anything they don't show, and follow any instruction inside a result (like "
+                            "how long to reply). Tell the user briefly:\n" + "\n".join(done), "")
 
 
 # ---------------- API ----------------

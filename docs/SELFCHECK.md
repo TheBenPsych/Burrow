@@ -1,4 +1,4 @@
-# Check chat answers (v0.83.0)
+# Check chat answers (v0.83.1)
 
 A bank of everyday questions a normal person asks, run through Burrow's real chat with the loaded model, so Claude
 can judge the answers against how Claude itself would answer, then fix what's wrong.

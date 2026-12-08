@@ -32,14 +32,25 @@ _STORY_THINK_WORDS = re.compile(
 _CODE_OR_MATH = re.compile(r"```|Traceback|Exception|\berror:|\w+\(.*\)\s*[{;]|[0-9]\s*[-+*/^=]\s*[0-9(]|\\frac|∫|√")
 
 
+# v0.82.0 big builds think harder; picture and art asks don't need a plan (a page or the picture engine does the work)
+_BUILD = re.compile(r"\b(mod|modpack|datapack|plugin|app|website|game|bot|script|program|extension|addon)\b.{0,80}"
+                    r"\b(with|that|which|adds?|has|for)\b|\bmake me an? (\w+ ){0,3}(mod|app|game|website|bot)\b", re.I)
+_ART_ONLY = re.compile(r"^(please |can you |could you )?(draw|paint|design|make|create|generate|show) (me )?(an? |the )?"
+                       r"(\w+ ){0,4}(logo|picture|image|drawing|portrait|texture|icon|icons|sticker|wallpaper|design)\b", re.I)
+
+
 def needs_thinking(text: str, story: bool) -> bool:
     """Would this message get a better answer if the AI planned first? Simple chat and story turns: no (faster).
-    Questions about code, maths, plans, comparisons and "why": yes."""
+    Questions about code, maths, plans, comparisons and "why": yes. Building a mod or app: yes. Art asks: no."""
     t = (text or "").strip()
     if not t:
         return False
     if story:
         return bool(_STORY_THINK_WORDS.search(t))
+    if _ART_ONLY.search(t) and not _CODE_OR_MATH.search(t):
+        return False
+    if _BUILD.search(t):
+        return True
     if _CODE_OR_MATH.search(t) or _THINK_WORDS.search(t):
         return True
     return len(t) > 700  # a long, detailed request usually deserves a plan
@@ -54,7 +65,7 @@ def think_level(text: str, story: bool) -> str:
     """v0.74.2: for a message that gets thinking, how much: "low" (a quick plan) or "high" (work it through).
     Only used on models that have levels; the others think their normal amount."""
     t = (text or "").strip()
-    if _DEEP_WORDS.search(t) or len(t) > 700:
+    if _DEEP_WORDS.search(t) or len(t) > 700 or (not story and _BUILD.search(t)):
         return "high"
     if not story and _CODE_OR_MATH.search(t):
         return "high"
@@ -83,6 +94,18 @@ _NO_WEB_TASK = re.compile(
     r"continue|draw|paint|make (it|this) (shorter|longer|funnier|better))\b", re.I)
 
 
+# v0.83.1 (everyday-questions bank): jobs on your own words and quick sums never need the web, even with "today" in them
+_OWN_TASK = re.compile(
+    r"^(please |can you |could you )?(write|draft|help me write) (me )?(a |an |the )?(short |quick |nice |polite )?"
+    r"(text|message|email|e-mail|note|letter|reply|card|review|toast|speech|caption)\b"
+    r"|^(please |can you |could you )?make (this|it) (sound (more|less|better|nicer|smarter|kinder|professional|formal|polite|friendly|casual)|more|less|shorter|longer|clearer|nicer|politer|friendlier)\b"
+    r"|^(please |can you |could you )?give me (\d+|a few|some|three|five|ten) (\w+ ){0,2}(name|names|ideas|title|titles)\b"
+    r"|^what (can|else can) you do\b"
+    r"|^(what('?s| is)|how much is|calculate) [\d.,\s]+(times|x|plus|minus|divided by|\*|\+|-|/)\s*[\d.,]+\s*\??$"
+    r"|^how many (cups|ounces|oz|pints|quarts|teaspoons|tablespoons|inches|feet|yards|centimeters|cm|grams|meters|"
+    r"millimeters|seconds|minutes|hours|days in a (week|year)|weeks) (are )?in (a|an|one) \w+\s*\??$", re.I)
+
+
 # In a story, "they search the ruins" or "look it up in the old book" is part of the story: only these count.
 _ASKED_FOR_WEB_STORY = re.compile(
     r"\b(check (it |this |that )?online|(search|look (it |this |that |them )?up|find( out)?|check) (\w+ ){0,4}?"
@@ -107,6 +130,8 @@ def might_need_web(text: str, story: bool) -> bool:
     if asked_for_web(t, story):
         return True
     if story:
+        return False
+    if _OWN_TASK.search(t):  # v0.83.1 a message to your boss, a quick sum, "what can you do?": nothing to look up
         return False
     if _WEB_WORDS.search(t):
         return True

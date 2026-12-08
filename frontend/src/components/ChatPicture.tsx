@@ -16,8 +16,8 @@ function waitText(s?: number | null) {
 /** One picture inside a reply: a placeholder while it's drawn (with live preview), then the picture. */
 export type RedoOpts = { batch?: number; layout?: string; swap?: boolean };
 
-export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose, onLetter, onTalk, clip, onAnimate, onStill }: {
-  pic?: ChatPicture; prompt: string; writing?: boolean; onDrawTag?: () => void;
+export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages, onDrawTag, onChoose, onLetter, onTalk, clip, onAnimate, onStill, story }: {
+  story?: boolean; pic?: ChatPicture; prompt: string; writing?: boolean; onDrawTag?: () => void;
   onRedo?: (p: ChatPicture, opts?: RedoOpts) => void; onCancel?: (p: ChatPicture) => void; onGoImages?: () => void;
   onChoose?: (p: ChatPicture, imageId: string) => void; onLetter?: (p: ChatPicture) => void; onTalk?: (p: ChatPicture, imageId: string) => void;
   clip?: PicClip; onAnimate?: (p: ChatPicture) => void; onStill?: (p: ChatPicture) => void;
@@ -39,7 +39,7 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
       : <div className="pic-wait"><span>This picture hasn't been drawn (the reply was stopped, or Pictures was off).</span>
         {onDrawTag && <button className="btn small primary" onClick={onDrawTag}>Draw it</button>}</div>;
   } else if ((PENDING.includes(pic.state) && (pic.batch || 1) > 1) || (pic.state === "done" && pic.image_ids.length > 1)) {
-    body = <Chooser pic={pic} text={text} onChoose={onChoose} onCancel={onCancel} before={before} />;
+    body = <Chooser pic={pic} text={text} onChoose={onChoose} onCancel={onCancel} before={before} story={!!story} />;
   } else if (PENDING.includes(pic.state) || (pic.state === "done" && pic.image_ids.length)) {
     // One frame that already has the finished picture's shape, so nothing jumps: first a spinner, then the live
     // preview stretched to fit, then the picture itself fading in on top once its file has loaded.
@@ -93,15 +93,15 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
         {pic && !PENDING.includes(pic.state) && onRedo && pic.image_ids.length <= 1 && (
           <button className="linkish" onClick={() => onRedo(pic, { batch: 4 })}
             title="Draws four, then click the one you like best">Make 4 to choose from</button>)}
-        {pic?.state === "done" && pic.image_ids.length > 0 && (
+        {pic?.state === "done" && pic.image_ids.length > 0 && !onAnimate && (
           <a className="linkish" href={`#/video/${firstId || pic.image_ids[0]}`} title="Turn this picture into a short moving clip">
-            <IconVideo className="ico" /> Animate</a>)}
+            <IconVideo className="ico" /> Make it move</a>)}
         {pic?.state === "done" && pic.image_ids.length > 0 && onTalk && (
           <button className="linkish" onClick={() => onTalk(pic, firstId || pic.image_ids[0])}
             title="They say a line from the story in their own voice, lips in time">Talk</button>)}
         {pic?.state === "done" && pic.image_ids.length > 0 && onAnimate && !clip && (
-          <button className="linkish" onClick={() => onAnimate(pic)} title="The picture starts moving right here in the story (about 5 seconds, loops)">
-            Make it move</button>)}
+          <button className="linkish" onClick={() => onAnimate(pic)} title="The picture starts moving right here (about 5 seconds, loops). More options on the Video page.">
+            <IconVideo className="ico" /> Make it move</button>)}
         {clip?.state === "running" && <span className="linkish"><span className="spinner" /> {clip.status || "Making it move…"}</span>}
         {clip?.state === "error" && <span className="pic-prompt">{clip.error} {onAnimate && pic &&
           <button className="linkish" onClick={() => onAnimate(pic)}>Try again</button>}</span>}
@@ -123,8 +123,8 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
 
 /** Several drawn at once (chats draw 4 of each picture): a row of tiles, 2 by 2 on a narrow screen. While they're
  * drawn, the live preview shows on the tile being worked on. Once all are done, click one to put it in the story. */
-function Chooser({ pic, text, onChoose, onCancel, before }: {
-  pic: ChatPicture; text: string; before: boolean;
+function Chooser({ pic, text, onChoose, onCancel, before, story }: {
+  pic: ChatPicture; text: string; before: boolean; story: boolean;
   onChoose?: (p: ChatPicture, imageId: string) => void; onCancel?: (p: ChatPicture) => void;
 }) {
   const done = pic.state === "done";
@@ -148,10 +148,10 @@ function Chooser({ pic, text, onChoose, onCancel, before }: {
           return (
             <div key={id || i} className={"pic-cell" + (isChosen ? " chosen" : "")} style={{ aspectRatio: `${w} / ${h}` }}>
               {done && onChoose
-                ? <button className="pic-cell-pick" title={isChosen ? "This one is in the story" : "Put this one in the story"}
+                ? <button className="pic-cell-pick" title={story ? (isChosen ? "This one is in the story" : "Put this one in the story") : (isChosen ? "This is the main one" : "Make this the main one")}
                   onClick={() => !isChosen && onChoose(pic, id)}>{inside}</button>
                 : inside}
-              {isChosen && <span className="pic-cell-tag">In the story</span>}
+              {isChosen && story && <span className="pic-cell-tag">In the story</span>}
               {done && <a className="pic-cell-open" href={imageUrl(src)} target="_blank" rel="noreferrer" title="Open full size">⤢</a>}
             </div>
           );
@@ -159,7 +159,7 @@ function Chooser({ pic, text, onChoose, onCancel, before }: {
       </div>
       <div className="pic-choose-note">
         {done
-          ? <span>Click the picture you want in the story.</span>
+          ? <span>{story ? "Click the picture you want in the story." : "Click one to keep it as the main picture."}</span>
           : <><span className="spinner" /><span>{(pic.status || "Waiting for the picture engine…") + (pic.state === "queued" ? waitText(pic.wait_s) : "")}
             {" "}You can pick once all {n} are done.</span>
             {onCancel && <button className="icon-btn" title="Cancel these pictures" onClick={() => onCancel(pic)}><IconX /></button>}</>}

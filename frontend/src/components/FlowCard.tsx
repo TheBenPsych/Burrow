@@ -8,7 +8,8 @@ type Flow = {
   id: string; kind: "train_look" | "goal" | "clip" | "choice"; state: string; stage: string; error: string;
   setting?: { key: string; applied: boolean; value: string | null } | null;
   choice?: { question: string; kind: string; recommended: number; picked: number; result: string;
-    options: { label: string; detail: string; badge: string; action: string }[] };
+    groups?: { question: string; options: string[] }[];
+    options: { label: string; detail: string; badge: string; action: string; image?: string }[] };
   stages: { key: string; label: string }[];
   character?: { id: string; name: string; locked: boolean; trained: boolean };
   presets?: Record<string, { label: string; hint: string }>; best?: [number, number];
@@ -48,6 +49,12 @@ export function FlowCard({ fid, onOpen, onSend }: { fid: string; onOpen: (page: 
   };
   if (!f) return err ? <div className="build-card"><span className="warn-text">{err}</span></div> : null;
   if (f.kind === "goal") return <GoalCard f={f} act={act} busy={busy} err={err} />;
+  if (f.kind === "choice" && f.choice?.kind === "form") return <FormCard f={f} busy={busy} err={err} start={async (text, i) => {
+    setBusy(true); setErr("");
+    try { setF(await req<Flow>("POST", `/api/flows/${fid}/act`, { action: "pick", index: i })); onSend?.(text); }
+    catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  }} />;
   if (f.kind === "choice" && f.choice) return <ChoiceCard f={f} busy={busy} err={err} pick={async (i) => {
     setBusy(true); setErr("");
     try {
@@ -165,7 +172,32 @@ function GoalCard({ f, act, busy, err }: { f: Flow; act: (a: string, x?: Record<
 function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: string; pick: (i: number) => void }) {
   const c = f.choice!;
   const done = c.picked >= 0;
-  const verb = (a: string) => a === "get_model" || a === "get_video" ? "Get it" : a === "open" ? "Open" : "Pick";
+  const verb = (a: string) => a === "get_model" || a === "get_video" ? "Get it" : a === "open" ? "Open"
+    : a === "run" ? "Go" : a === "skip" ? "Not now" : "Pick";
+  if (c.kind === "photos") {  // v0.83.0 "show me" a real thing: real photos, each linked to where it came from
+    return <div className="build-card choice-card" role="group" aria-label={c.question}>
+      <div className="build-head"><b className="grow">{c.question}</b></div>
+      <div className="photo-grid">{c.options.map((o, i) => <a key={i} href={o.detail} target="_blank" rel="noreferrer" title={o.label}>
+        <img src={o.image} alt={o.label} loading="lazy" referrerPolicy="no-referrer" /></a>)}</div>
+      <p className="hint">Real photos from Wikimedia Commons. Click one to see where it came from. Want an AI picture instead? Ask me to draw it.</p>
+    </div>;
+  }
+  if (c.kind === "plan") {  // v0.83.0 several jobs from one message, in order
+    return <div className="build-card choice-card" role="group" aria-label={c.question}>
+      <div className="build-head"><b className="grow">{c.question}</b></div>
+      <ol className="plan-list">{c.options.map((o, i) => <li key={i}>{o.label}</li>)}</ol>
+    </div>;
+  }
+  if (c.kind === "go") {  // v0.83.0 heads-up before a job that holds the graphics card for minutes
+    return <div className={"build-card choice-card" + (done ? " ok" : "")} role="group" aria-label={c.question}>
+      <div className="build-head"><b className="grow">{c.question}</b></div>
+      {!done && <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>{c.options.map((o, i) =>
+        <button key={i} className={"btn small" + (i === 0 ? " primary" : o.action === "skip" ? " ghost" : "")} disabled={busy}
+          onClick={() => pick(i)}>{o.label}</button>)}</div>}
+      {c.result && <p className="hint">{c.result}</p>}
+      {err && <p className="warn-text">{err}</p>}
+    </div>;
+  }
   if (c.kind === "note") {  // v0.81.2 a plain line under the reply ("this picture starts moving once it's drawn")
     return <div className="build-card choice-card one" role="status"><span className="grow">{c.question}</span></div>;
   }
@@ -195,6 +227,28 @@ function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: strin
           {c.picked === i && <span className="choice-tick"><IconCheck className="ico" /></span>}
         </div>;
       })}</div>
+      {c.result && <p className="hint">{c.result}</p>}
+      {err && <p className="warn-text">{err}</p>}
+    </div>
+  );
+}
+
+/** v0.83.0 one card for a big, vague ask: 2 or 3 quick questions, then Start sends the answers as your message. */
+function FormCard({ f, busy, err, start }: { f: Flow; busy: boolean; err: string; start: (text: string, first: number) => void }) {
+  const c = f.choice!;
+  const qs = [{ question: c.question, options: c.options.map((o) => o.label) }, ...(c.groups || [])];
+  const [picks, setPicks] = useState<number[]>(qs.map((_, i) => i === 0 ? Math.max(0, c.recommended) : 0));
+  const done = c.picked >= 0;
+  const send = () => start(qs.map((q, i) => `${q.question.replace(/[?:]\s*$/, "")}: ${q.options[picks[i]]}`).join(". ") + ". Go ahead.", picks[0]);
+  return (
+    <div className={"build-card choice-card" + (done ? " ok" : "")} role="group" aria-label="A few quick choices">
+      {qs.map((q, qi) => <div key={qi} className="form-q">
+        <b>{q.question}</b>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{q.options.map((o, oi) =>
+          <button key={oi} className={"chip" + (picks[qi] === oi ? " on" : "")} aria-pressed={picks[qi] === oi} disabled={busy || done}
+            onClick={() => setPicks(picks.map((p, k) => k === qi ? oi : p))}>{o}</button>)}</div>
+      </div>)}
+      {!done && <button className="btn small primary" disabled={busy} onClick={send}>Start</button>}
       {c.result && <p className="hint">{c.result}</p>}
       {err && <p className="warn-text">{err}</p>}
     </div>

@@ -9,3 +9,5 @@
 - Keep README (beginner install), CHANGELOG, ROADMAP current with every stage.
 - docs/DECISIONS.md records every list Ben was shown and his yes/no picks. Add to it whenever Ben answers a
   list, and check it before pitching ideas (never re-pitch a "No" as-is).
+- docs/TODO.md is the running to-do list: add every ask Ben makes, mark items Done in vX as they ship, and check it
+  before saying a batch is done.

@@ -694,6 +694,7 @@ def _speed_key(engine: str, quality: str) -> str:
 
 class VideoJobs:
     def __init__(self) -> None:
+        self.listeners: list[Any] = []  # v0.83.0 called with each job when it ends (helpful.on_clip_job)
         self.jobs: dict[str, dict[str, Any]] = {}
         self.previews: dict[str, bytes] = {}
         self._queue: asyncio.Queue[str] = asyncio.Queue()
@@ -816,6 +817,11 @@ class VideoJobs:
                     hold.release()
                 swapper.done()
                 self._cancel.discard(jid)
+                for fn in self.listeners:
+                    try:
+                        fn(job)
+                    except Exception:  # noqa: BLE001 - a listener must never stop the queue
+                        pass
         swapper.preload_chat()
 
     async def _first_picture(self, job: dict[str, Any]) -> str:
