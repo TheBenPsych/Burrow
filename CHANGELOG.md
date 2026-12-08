@@ -27,6 +27,8 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   official news, and prefer official sources.
 - The reply always matches what its tools did ("started a clip" never turns into "I can't make clips").
 - Mods, apps and code get deeper thinking; logo, picture and texture asks skip it, so they start sooner.
+- Takes your words as you wrote them (no "you probably misheard"), asks the one fact that changes the answer early,
+  doesn't make up prices, and searches known problems for a specific car or device (make, model and year).
 - Next-step buttons under replies suggest things to do next ("Make it move" under a new picture) before questions.
 
 ## [0.81.2] – 2026-12-08 · Fixes from the first chat-first test

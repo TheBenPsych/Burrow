@@ -352,7 +352,8 @@ async def read(url: str, limit: int = 12000) -> dict[str, str]:
 QUERY_PROMPT = """Today's date is {today}. Your own knowledge stops well before that, so anything about "newest",
 "latest", "current" or recent events must be searched.
 You decide whether a web search would help answer the user's latest message.
-If it needs current facts, news, prices, versions, documentation, code for a particular library, game, mod loader
+If it needs current facts, news, prices, versions, known problems with a specific product, car or device (make,
+model and year: search its known issues, recalls and service bulletins), documentation, code for a particular library, game, mod loader
 or version (their APIs change often), or anything you might not know for sure, reply with 1 or 2 short web search
 queries, one per line, and nothing else. When unsure, search. If the user asks to look something up or check online,
 always search. Don't put a year in a query unless the user named that
