@@ -52,9 +52,11 @@ Type: files; Name: "{app}\burrow-install.ini"
 
 [Dirs]
 ; the shared folder: every Windows account may add and change files in it (engines, models, who has Burrow open)
-Name: "{commonappdata}\Burrow"; Permissions: users-modify; Check: IsAdminInstallMode; Flags: uninsneveruninstall
-Name: "{commonappdata}\Burrow\engines"; Permissions: users-modify; Check: IsAdminInstallMode; Flags: uninsneveruninstall
-Name: "{commonappdata}\Burrow\models"; Permissions: users-modify; Check: IsAdminInstallMode; Flags: uninsneveruninstall
+; v0.81.1: only when the folder is new. Setting it again on every update made Windows walk every engine and model
+; file (over a minute on Ben's PC), and the update looked stuck.
+Name: "{commonappdata}\Burrow"; Permissions: users-modify; Check: NewSharedDir('Burrow'); Flags: uninsneveruninstall
+Name: "{commonappdata}\Burrow\engines"; Permissions: users-modify; Check: NewSharedDir('Burrow\engines'); Flags: uninsneveruninstall
+Name: "{commonappdata}\Burrow\models"; Permissions: users-modify; Check: NewSharedDir('Burrow\models'); Flags: uninsneveruninstall
 
 [INI]
 Filename: "{app}\burrow-install.ini"; Section: "install"; Key: "shared"; String: "{commonappdata}\Burrow"; Check: IsAdminInstallMode; Flags: uninsdeletesection
@@ -71,6 +73,11 @@ Name: "{autodesktop}\Burrow"; Filename: "{app}\Burrow.exe"; Tasks: desktopicon
 Filename: "{app}\Burrow.exe"; Description: "Open Burrow now"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
+function NewSharedDir(const Sub: String): Boolean;
+begin
+  Result := IsAdminInstallMode and not DirExists(ExpandConstant('{commonappdata}\') + Sub);
+end;
+
 // v0.55.1: an update run while Burrow was still open in another Windows account couldn't replace Burrow.exe and
 // stopped halfway, after [InstallDelete] had already removed the page files: every copy then showed only "Not Found".
 // Now Setup first checks that nobody has Burrow.exe open, and stops before changing anything if someone does.

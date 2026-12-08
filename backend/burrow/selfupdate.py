@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -73,7 +74,7 @@ async def check() -> dict[str, Any]:
 
 
 def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None, everyone: bool | None = None,
-                     then_open: Path | None = None) -> str:
+                     then_open: Path | None = None, marker: Path | None = None) -> str:
     """PowerShell that waits for this Burrow to close, installs the new version quietly and opens it again.
     If Burrow hasn't closed after a minute (something hung while closing), it is ended for sure first: otherwise the
     installer can't replace it and the new copy finds the old one still "open". Each step goes to `log`.
@@ -84,7 +85,13 @@ def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None, 
 
     v0.54.0: everyone=True installs for every Windows account (Program Files): Windows asks "Allow this app to make
     changes?" first. Saying No leaves the version you had. everyone=None keeps how Burrow is installed now.
-    then_open: the Burrow.exe to open afterwards (the shared one, when sharing is switched on)."""
+    then_open: the Burrow.exe to open afterwards (the shared one, when sharing is switched on).
+
+    v0.81.1: Ben opened Burrow himself while the quiet install was still running (it took two minutes and showed
+    nothing), in the moment the page files were replaced, and got "missing some of its files". Now the installer
+    shows its progress window (/SILENT, no questions), and `marker` (host.home()/updating) says an update is
+    installing: a Burrow opened meanwhile says "updating, opens by itself" and doesn't start."""
+    marker = marker if marker is not None else updating_marker()
     def q(p: object) -> str:
         return "'" + str(p).replace("'", "''") + "'"
 
@@ -94,7 +101,7 @@ def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None, 
     if everyone is None:  # v0.78.1: also when this is a stray "for me only" copy next to the one for everyone
         from . import sharing
         everyone = host.shared_home() is not None or sharing.shared_install() is not None
-    flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS"
+    flags = "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS"
     flags += " /ALLUSERS" if everyone else " /CURRENTUSER"
     if log:
         flags += f' "/LOG={log.with_name("installer.log")}"'
@@ -102,7 +109,8 @@ def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None, 
     folder = str(app.parent).rstrip("\\/") + "\\"
     mine = (f"(Get-Process -Name {q(app.stem)} -ErrorAction SilentlyContinue | "
             f"Where-Object {{ $_.Path -and $_.Path.StartsWith({q(folder)}, [StringComparison]::OrdinalIgnoreCase) }})")
-    return (say("waiting for Burrow to close")
+    return (f"Set-Content -Path {q(marker)} -Value (Get-Date -Format s) -ErrorAction SilentlyContinue; "
+            + say("waiting for Burrow to close")
             + f"Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue; "
             + f"if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ "
             + say("Burrow did not close by itself, ending it")
@@ -117,10 +125,26 @@ def installer_script(pid: int, setup: Path, app: Path, log: Path | None = None, 
             + (f"if ($p) {{ Add-Content -Path {q(log)} -Value ((Get-Date -Format s) + ' installer exit code ' + $p.ExitCode) }}; "
                if log else "")
             + "Start-Sleep -Seconds 1; "
+            + f"Remove-Item -Path {q(marker)} -Force -ErrorAction SilentlyContinue; "
             + f"if ({mine}) {{ " + say("Burrow is already running again, not opening a second copy") + "} else { "
             + (f"if (Test-Path {q(then_open)}) {{ Start-Process -FilePath {q(then_open)} }} else {{ Start-Process -FilePath {q(app)} }}; "
                if then_open else f"Start-Process -FilePath {q(app)}; ")
             + say("opened Burrow") + "}")
+
+
+UPDATING_FRESH = 15 * 60  # an update never takes this long: an older marker was left by a script that died
+
+
+def updating_marker() -> Path:
+    return host.home() / "updating"
+
+
+def update_installing() -> bool:
+    """v0.81.1: an update is being installed right now (see installer_script)."""
+    try:
+        return time.time() - updating_marker().stat().st_mtime < UPDATING_FRESH
+    except OSError:
+        return False
 
 
 async def apply() -> dict[str, Any]:
