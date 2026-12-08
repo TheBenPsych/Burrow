@@ -256,6 +256,32 @@ def fresh_window_cache(storage: Path, version: str) -> None:
         pass
 
 
+def enable_text_menus() -> None:
+    """v0.81.4: turn the window's own right-click menu back on, so a red-underlined word offers its fixes and text
+    boxes get Cut, Copy and Paste. pywebview switches that menu off unless it runs in debug mode, so its WebView2
+    start-up is wrapped here: it runs as before, then the one setting is turned back on. The page itself decides where
+    the menu may show (frontend/src/textmenu.ts). If anything here fails the window still opens, just without the menu."""
+    try:
+        from webview.platforms import edgechromium
+    except Exception:  # noqa: BLE001 - not Windows, or another renderer
+        return
+    chrome = getattr(edgechromium, "EdgeChrome", None)
+    ready = getattr(chrome, "on_webview_ready", None)
+    if ready is None or getattr(ready, "_burrow_menus", False):
+        return
+
+    def on_webview_ready(self, sender, args):  # noqa: ANN001
+        ready(self, sender, args)
+        try:
+            if args.IsSuccess:
+                sender.CoreWebView2.Settings.AreDefaultContextMenusEnabled = True
+        except Exception:  # noqa: BLE001
+            pass
+
+    on_webview_ready._burrow_menus = True  # type: ignore[attr-defined]
+    chrome.on_webview_ready = on_webview_ready
+
+
 def run_window(port: int, server: Server) -> str:
     """Show Burrow until the window closes. Returns "restart" when Burrow asked to restart."""
     import webview
@@ -303,6 +329,7 @@ def run_window(port: int, server: Server) -> str:
     def on_start() -> None:
         threading.Thread(target=watch, daemon=True).start()
 
+    enable_text_menus()
     icon = HERE / "burrow.ico"
     fresh_window_cache(host.home() / "webview", config.VERSION)
     webview.start(on_start, private_mode=False, storage_path=str(host.home() / "webview"),
