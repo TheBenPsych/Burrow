@@ -3,6 +3,32 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.82.0] – 2026-12-08 · Smarter replies, closer to Claude
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **The AI knows what Burrow can do.** Every chat gets a short list of what Burrow can do on your PC, built from the
+  tools that are really there, so it never says it can't make clips, textures or mods when it can.
+- **It checks its own pictures.** When a picture is done, a small picture reader (on the processor, not the graphics
+  card) checks it shows what was asked. Of four, the best match goes first. If none does, the next reply says so and
+  offers to redraw.
+- **Blanks get a question.** A message with a blank left in it, like "chat with NAME", gets a quick question or a pick-one
+  card first instead of a story about "NAME".
+- **Web answers always show their sources**, numbered like the results.
+
+### Changes
+- **Answers come first, without filler.** Plain chats lead with the answer or the result and say plainly what worked
+  and what didn't. Characters and stories keep their own voice.
+- **Big jobs get every part done.** "A mod with five copper tools, textures and recipes" covers all five, not a sample.
+- **Searches again by itself.** When the first search finds little, Burrow searches again with other words instead of
+  asking you to reword it. "Search again with different wording" now searches your earlier question.
+- Web answers compare dates with today (nothing in the past is called upcoming), keep leaks and rumors apart from
+  official news, and prefer official sources.
+- The reply always matches what its tools did ("started a clip" never turns into "I can't make clips").
+- Mods, apps and code get deeper thinking; logo, picture and texture asks skip it, so they start sooner.
+- Next-step buttons under replies suggest things to do next ("Make it move" under a new picture) before questions.
+
 ## [0.81.2] – 2026-12-08 · Fixes from the first chat-first test
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

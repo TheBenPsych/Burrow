@@ -227,7 +227,11 @@ def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary
         head = "\n\n".join(x for x in [(speaker.get("system_prompt") or "").strip(), group_text(speaker, members)] if x)
     else:
         head = (conv.get("system_prompt") or "").strip()
-    from . import keeper, styles, you  # (here: you.py uses this module)
+    from . import keeper, modes, smarts, styles, you  # (here: you.py uses this module)
+
+    # v0.82.0 what Burrow can do + how to answer (fixed text, so the engine keeps it in memory)
+    story = bool(members) or modes.is_story_chat(conv) or conv.get("kind") in ("story", "roleplay")
+    head = "\n\n".join(x for x in [head, smarts.guide(conv, story)] if x)
 
     if late is None:
         parts = [head, today_text(conv, members), you.text_for(conv), project_text(project, scan_text(recent)),
@@ -240,6 +244,8 @@ def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary
     keep = keeper.text_for(conv)
     if keep:
         late.append(keep)
+    newest = next((m.get("content") or "" for m in reversed(recent or []) if m.get("role") == "user"), "")
+    late.extend(smarts.late_notes(conv, newest if isinstance(newest, str) else ""))
     return "\n\n".join(p for p in parts if p)
 
 

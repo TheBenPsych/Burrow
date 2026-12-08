@@ -31,6 +31,7 @@ from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
+from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
 from . import usage
 from . import health as healthcheck
@@ -1836,6 +1837,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         reasoning: list[str] = []
         finish = {"reason": ""}
         saved = False
+        web_found = [""]  # v0.82.0 the web results block, so the saved reply always lists its sources
         t0 = time.time()
         speed = {"n": 0, "ms": 0.0, "read_ms": 0.0, "read_n": 0}  # v0.52.0: tokens written and time spent (engine)
 
@@ -1900,6 +1902,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 return None
             if speaker:
                 text = ctxm.strip_name(text, speaker["name"])
+            if web_found[0]:
+                text = websearch.add_sources(text, web_found[0])
             msg = db.add_message(cid, "assistant", text, "".join(reasoning), status["model_name"] or "",
                                  speaker["id"] if speaker else "")
             return db.set_truncated(msg["id"], truncated) if truncated else msg
@@ -2038,6 +2042,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         found = text_
                 if found:
                     system = (system + "\n\n" if system else "") + found
+                    web_found[0] = found
                 web = "off"
             if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
@@ -2056,6 +2061,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         found = text_
                 if found:
                     system = (system + "\n\n" if system else "") + found
+                    web_found[0] = found
             used_skills = skills.pick(ask_text, conv) if ask_text and not cont_msg else []
             if used_skills:  # v0.24.0: instruction packs picked by the message's words
                 names = ", ".join(s["name"] for s in used_skills)

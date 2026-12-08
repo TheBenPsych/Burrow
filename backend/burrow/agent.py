@@ -414,8 +414,11 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             done.append(f"[{call['name']}] {text}")
             msgs.append({"role": "tool", "tool_call_id": call["id"], "content": text})
     if done:
-        yield ("found", "", "WHAT YOU JUST DID WITH BURROW'S TOOLS FOR THIS MESSAGE (tell the user briefly; don't "
-                            "pretend you did anything else):\n" + "\n".join(done), "")
+        # v0.82.0 the results are the truth: Ben's test reply said "I can't make clips" right after starting one
+        yield ("found", "", "WHAT YOU JUST DID WITH BURROW'S TOOLS FOR THIS MESSAGE. These results are true and final: "
+                            "your reply must match them. Never say you can't do something a tool just did or started, "
+                            "never claim anything they don't show, and follow any instruction inside a result (like "
+                            "how long to reply). Tell the user briefly:\n" + "\n".join(done), "")
 
 
 # ---------------- API ----------------

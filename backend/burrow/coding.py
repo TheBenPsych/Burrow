@@ -138,6 +138,8 @@ def minecraft(text: str) -> str:
 
 
 RULES = """CODING MODE: this message asks for code. Answer like a careful senior programmer, not a storyteller:
+- Cover EVERY item the user listed (all five tools, every block, every recipe), not a sample or "the rest is similar".
+  Before writing, list the parts to yourself; at the end, check each one is there.
 - Write complete, working code. Every name must match everywhere it is used: package names, class names, file
   names, ids, keys and paths. Spell them the same way every time.
 - Put every file in the folder it really belongs in, and show each file's full path above its code block.

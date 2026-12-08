@@ -77,7 +77,8 @@ STORY_TOOLS = ["make_clip", "find_models", "train_look", "ask_choice", "start_go
 
 
 def story_wants(text: str) -> bool:
-    return bool(text) and len(text) < 4000 and bool(STORY_WANTS.search(text))
+    from . import smarts  # v0.82.0 a blank like NAME gets the ask_choice card even in a story
+    return bool(text) and len(text) < 4000 and (bool(STORY_WANTS.search(text)) or bool(smarts.blanks(text)))
 
 
 # ---------------- the tool log (v0.80.1) ----------------

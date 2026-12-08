@@ -8,6 +8,20 @@ hasn't answered yet.
 
 ---
 
+## Smarter replies, like Claude (2026-12-08)
+
+After round 1 of the chat-first test, Ben asked whether the chat model could be made "any smarter like you do for any of
+these situations… as close to Claude as possible". Shown 8 changes:
+- **Yes (all 8):** 1 knows what Burrow can do, 2 answer first with no filler, 3 spots blanks like NAME and asks,
+  4 plans big jobs and does every part, 5 checks its own pictures, 6 never contradicts its tool results, 7 thinks harder
+  only when worth it, 8 next-step buttons become real actions (kept, not removed).
+- Added from Ben's screenshots the same night: search again by itself when the first search finds little, "Search again"
+  searches the earlier question, every web answer lists its sources, dates compared with today, leaks and rumors
+  labelled unconfirmed, official sources first.
+- Shipped in v0.82.0. Ben also asked for another idea list after this batch, then a new test document.
+
+---
+
 ## Simplify Burrow to chat-first (2026-12-06)
 
 Ben: "too many tabs and buttons… it became less about asking the models to handle everything". Shown a plan with a
