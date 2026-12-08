@@ -3,6 +3,69 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.0] – 2026-12-08 · Smarter replies, part 2
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **"Show me" a real thing shows real photos.** "Show me the Eiffel Tower" now shows real photos from Wikimedia
+  Commons, each linked to where it came from, instead of four AI drawings. Burrow still draws when you ask it to draw,
+  make or imagine something.
+- **Several jobs from one message.** "Draw her at the harbor, make it move, and add calm music" shows a plan card and
+  starts every job in order (the clip starts as soon as the picture is drawn).
+- **Long writing goes in a document.** A long guide, plan or report opens in the side panel as a document you can
+  edit and download, and the chat keeps a short opening.
+- **A heads-up before big jobs.** Clips, music and 3D models say how long they take before they start, with Go, "Go,
+  and don't ask again", and Not now.
+- **It learns from your corrections.** "No, it's AWD" is remembered for the rest of the chat.
+- **It understands your photos.** Send a photo of a part, a plant or an error with "what is this?" and Burrow looks at
+  it first, then searches the web for exactly that.
+- **One card for vague big asks.** "Make me a game" gets one card with two or three quick choices and a Start button.
+
+### Changes
+- **New base instructions, in the style of Claude's.** Warm and direct, answer first, no flattery, says when it's
+  unsure, owns mistakes without long apologies, and uses the least formatting that's clear. They're sized to the model:
+  small models get a short core, big models with room to spare get the fuller guidance.
+- **It knows where you are.** Burrow tells the model your country from Windows, so prices, shops, units and services
+  fit (no more UK-only discounts for a US user). You can set it yourself with the `region` setting.
+- **No more either/or guesses.** It states what a source says, or says it isn't sure.
+- **Numbers get checked.** Questions about prices, specs and release dates search the web first; prices that no search
+  backed up are marked as rough.
+- **"Make it move" is one button.** The separate "Animate" and "Make it move" links under a chat picture are merged.
+- Plain chats no longer show story wording on pictures ("In the story", "Click the picture you want in the story").
+
+### Bug fixes
+- When a picture needs a second try, or fails, the chat now says what happened in one line, with Try again. A clip
+  that runs out of graphics memory is tried once more as a shorter clip.
+
+## [0.82.0] – 2026-12-08 · Smarter replies, closer to Claude
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **The AI knows what Burrow can do.** Every chat gets a short list of what Burrow can do on your PC, kept short so
+  it fits small models too, so it never says it can't make clips, textures or mods when it can.
+- **It checks its own pictures.** When a picture is done, a small picture reader (on the processor, not the graphics
+  card) checks it shows what was asked. Of four, the best match goes first. If none does, the next reply says so and
+  offers to redraw.
+- **Blanks get a question.** A message with a blank left in it, like "chat with NAME", gets a quick question or a pick-one
+  card first instead of a story about "NAME".
+- **Web answers always show their sources**, numbered like the results.
+
+### Changes
+- **Answers come first, without filler.** Plain chats lead with the answer or the result and say plainly what worked
+  and what didn't. Characters and stories keep their own voice.
+- **Big jobs get every part done.** "A mod with five copper tools, textures and recipes" covers all five, not a sample.
+- **Searches again by itself.** When the first search finds little, Burrow searches again with other words instead of
+  asking you to reword it. "Search again with different wording" now searches your earlier question.
+- Web answers compare dates with today (nothing in the past is called upcoming), keep leaks and rumors apart from
+  official news, and prefer official sources.
+- The reply always matches what its tools did ("started a clip" never turns into "I can't make clips").
+- Mods, apps and code get deeper thinking; logo, picture and texture asks skip it, so they start sooner.
+- Takes your words as you wrote them (no "you probably misheard"), asks the one fact that changes the answer early,
+  doesn't make up prices, and searches known problems for a specific car or device (make, model and year).
+- Next-step buttons under replies suggest things to do next ("Make it move" under a new picture) before questions.
+
 ## [0.81.4] – 2026-12-08 · Right-click to fix spelling
 
 ### Bug fixes

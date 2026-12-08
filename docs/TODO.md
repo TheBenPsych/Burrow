@@ -1,0 +1,88 @@
+# Burrow running to-do list
+
+Every change Ben asks for goes here first, so nothing is skipped. Each thread checks this file before saying a batch
+is done, and marks items as they ship. Status is one of **To do**, **In progress**, or **Done in vX.Y.Z**.
+
+## Round 1 chat-first test findings (2026-12-08)
+
+| Item | Status |
+|---|---|
+| Swaps took 40–150 s (RAM overcommit with Qwen4 plus parked image model) | Done in v0.81.2 |
+| Swap log (logs/swaps.log) to check swap speed on Ben's PC | Done in v0.81.2 (not yet read from Ben's PC) |
+| Minecraft mod request hit the texture shortcut | Done in v0.81.2 |
+| "Make it move" reply said it can't make clips | Done in v0.81.2 |
+| Replies built duplicate pages next to tool cards | Done in v0.81.2 |
+| Right-click / Copy button to copy a picture | Done in v0.81.2 |
+| Test doc used the literal word NAME | Done in v0.81.2 (doc says Mira) |
+| Scenario 5 onward not yet tested | To do (in the new test doc) |
+
+## Smarter replies, batch 1 (all 8, 2026-12-08)
+
+| Item | Status |
+|---|---|
+| Knows what Burrow can do | Done in v0.82.0 |
+| Answer first, no filler | Done in v0.82.0 |
+| Asks about blanks like NAME | Done in v0.82.0 |
+| Covers every part of a big job | Done in v0.82.0 |
+| Checks finished pictures | Done in v0.82.0 |
+| Tool results are the truth | Done in v0.82.0 |
+| Thinks harder for code, quick for pictures | Done in v0.82.0 |
+| Next-step buttons lean to actions | Done in v0.82.0 |
+| Screenshot fix: weak web search retries by itself | Done in v0.82.0 |
+| Screenshot fix: "search again" re-searches the earlier question | Done in v0.82.0 |
+| Screenshot fix: Sources list and dates checked against today (Minecraft roadmap) | Done in v0.82.0 |
+| Screenshot fix: rumors marked unconfirmed, official sources first (election search) | Done in v0.82.0 |
+| Screenshot fix: RAV4 (face-value words, key question early, no invented prices, model-specific searches) | Done in v0.82.0 |
+
+## Claude-style base prompt (2026-12-08)
+
+| Item | Status |
+|---|---|
+| Rewrite Burrow's base instructions in the style of Claude's published app prompts | Done in v0.83.0 |
+| Scale it to every chat model (small core for small models, more sections when the model and context allow) | Done in v0.83.0 |
+| Journeys coupons sample: tell the model the user's country/region (it offered UK-only NHS discounts) | Done in v0.83.0 |
+| Journeys coupons sample: no hedged either/or claims; state it or say unsure | Done in v0.83.0 |
+
+## Smarter replies, batch 2 (all 8, 2026-12-08)
+
+| Item | Status |
+|---|---|
+| 1. Several jobs from one message, run in order as one checklist | Done in v0.83.0 |
+| 2. Fix and retry by itself when a job fails, then say what happened | Done in v0.83.0 |
+| 3. Long writing goes in a document, short summary in chat | Done in v0.83.0 |
+| 4. Heads-up with time estimate before big graphics-card jobs | Done in v0.83.0 |
+| 5. Learns from corrections ("it's AWD") | Done in v0.83.0 |
+| 6. Understands photos, then searches for what it sees | Done in v0.83.0 |
+| 7. Double-checks prices, specs and dates with a quick search | Done in v0.83.0 |
+| 8. One question card for vague big asks | Done in v0.83.0 |
+
+## Ben's samples (2026-12-08)
+
+| Item | Status |
+|---|---|
+| Journeys coupons: first answer gave up after one search (retries cover it) | Done in v0.82.0 |
+| Eiffel Tower: "show me" a real thing shows real photos with sources; draws only when asked | Done in v0.83.0 |
+| Eiffel Tower: story wording ("In the story") showed in a plain chat | Done in v0.83.0 |
+| Eiffel Tower: "Animate" and "Make it move" links merged into one | Done in v0.83.0 |
+
+## Testing
+
+| Item | Status |
+|---|---|
+| Remake the test document for v0.81.2 onward (after batch 2 ships) | To do |
+
+## From other threads
+
+| Item | Status |
+|---|---|
+| Right-click spelling suggestions (thread "Add spelling fixes on right-click") | Done in v0.81.4 |
+| Uncensored Qwen4 pick and where recommendations live (thread "Find an uncensored Qwen4 that fits") | To do |
+| Updater: no "missing files" message mid-update | Done in v0.81.1 |
+
+## Still open from earlier plans
+
+| Item | Status |
+|---|---|
+| Chat tools for the rest of the pages (Studio, AV, Minecraft, Apps, Helpers) | To do |
+| One Library page | To do |
+| Follow-ups act on the last card | To do |

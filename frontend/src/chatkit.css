@@ -275,3 +275,10 @@ details.think.thinking summary { max-width: 100%; }
 .choice-card .choice-row small { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 .choice-card .choice-tick { color: var(--good); display: grid; place-items: center; }
 .choice-card.one { display: flex; align-items: center; gap: 12px; }
+/* v0.83.0 plan card (several jobs in order) and the one-card questions for a vague big ask */
+.choice-card .plan-list { margin: 8px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.choice-card .form-q { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.choice-card .form-q .chip { border: 1px solid var(--line-strong); border-radius: 999px; padding: 4px 12px; background: transparent; color: inherit; cursor: pointer; }
+.choice-card .form-q .chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.choice-card .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.choice-card .photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }

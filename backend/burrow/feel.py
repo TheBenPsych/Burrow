@@ -36,9 +36,11 @@ EDIT_PROMPT = """
 You can put several find/replace pairs in one edit. The find text must match the current version exactly."""
 
 NEXT_PROMPT = """Below is the end of a chat. Suggest 3 short next messages the USER might send now, in the user's own
-voice, 2 to 8 words each. Each one must follow from THIS chat: answer a question the AI just asked, ask about something
-it just said, or take the same topic one step further. Never suggest changes to code, apps or pages unless the chat is
-about them. One per line, starting with "- ". No numbering, no quotes."""
+voice, 2 to 8 words each. Prefer things they'd want DONE next over questions: Burrow can draw pictures, make a picture
+move, write and build Minecraft mods and apps, make songs and sounds, logos, textures and 3D models, and continue
+stories. Each one must follow from THIS chat (answer a question the AI just asked, or take the same work one step
+further, like "Make it move", "Add a boss fight", "Draw this scene"). At most one question to the AI. Never suggest
+changes to code, apps or pages unless the chat is about them. One per line, starting with "- ". No numbering, no quotes."""
 
 # v0.78.4: words from old example suggestions that small models copied into every chat; dropped unless the chat used them
 _COPIED = {"make it shorter": "shorter", "add a dark mode": "dark mode", "show me the progress": "progress"}
@@ -147,17 +149,29 @@ async def next_steps(cid: str) -> list[str]:
     if not conv or not next_on():
         return []
     from . import helper  # late import
-    if not helper.picked_id():
-        return []  # only with the small helper model, so the graphics card is never used for this
     msgs = [m for m in db.list_messages(cid) if m["role"] in ("user", "assistant")][-4:]
     if not msgs or msgs[-1]["role"] != "assistant" or artifacts.parse(msgs[-1]["content"] or "")["choices"]:
         return []
+    first = action_steps(cid, msgs[-1])  # v0.82.0 real next actions first ("Make it move" under a new picture)
+    if not helper.picked_id():
+        return first  # the rest only with the small helper model, so the graphics card is never used for this
     chat = "\n\n".join(f"{m['role'].upper()}: {m['content'][:1200]}" for m in msgs)
     project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
     if project:
         about = (project.get("description") or project.get("instructions") or "").strip()[:300]
         chat = f"(This chat is in the project \"{project['name']}\"{': ' + about if about else ''})\n\n" + chat
-    return fit_steps(parse_steps(await _ask(NEXT_PROMPT, chat, 80)), chat)
+    got = fit_steps(parse_steps(await _ask(NEXT_PROMPT, chat, 80)), chat)
+    return list(dict.fromkeys(first + [g for g in got if g.lower() not in {f.lower() for f in first}]))[:3]
+
+
+def action_steps(cid: str, last: dict[str, Any]) -> list[str]:
+    """Next steps Burrow can do for sure, from what the last reply made (no model needed)."""
+    from . import pictures
+    out = []
+    pics = [p for p in pictures.list_for(cid) if p.get("message_id") == last.get("id") and p.get("state") == "done"]
+    if pics:
+        out.append("Make it move")
+    return out
 
 
 def fit_steps(steps: list[str], chat: str) -> list[str]:

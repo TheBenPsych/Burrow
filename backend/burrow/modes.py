@@ -32,14 +32,25 @@ _STORY_THINK_WORDS = re.compile(
 _CODE_OR_MATH = re.compile(r"```|Traceback|Exception|\berror:|\w+\(.*\)\s*[{;]|[0-9]\s*[-+*/^=]\s*[0-9(]|\\frac|∫|√")
 
 
+# v0.82.0 big builds think harder; picture and art asks don't need a plan (a page or the picture engine does the work)
+_BUILD = re.compile(r"\b(mod|modpack|datapack|plugin|app|website|game|bot|script|program|extension|addon)\b.{0,80}"
+                    r"\b(with|that|which|adds?|has|for)\b|\bmake me an? (\w+ ){0,3}(mod|app|game|website|bot)\b", re.I)
+_ART_ONLY = re.compile(r"^(please |can you |could you )?(draw|paint|design|make|create|generate|show) (me )?(an? |the )?"
+                       r"(\w+ ){0,4}(logo|picture|image|drawing|portrait|texture|icon|icons|sticker|wallpaper|design)\b", re.I)
+
+
 def needs_thinking(text: str, story: bool) -> bool:
     """Would this message get a better answer if the AI planned first? Simple chat and story turns: no (faster).
-    Questions about code, maths, plans, comparisons and "why": yes."""
+    Questions about code, maths, plans, comparisons and "why": yes. Building a mod or app: yes. Art asks: no."""
     t = (text or "").strip()
     if not t:
         return False
     if story:
         return bool(_STORY_THINK_WORDS.search(t))
+    if _ART_ONLY.search(t) and not _CODE_OR_MATH.search(t):
+        return False
+    if _BUILD.search(t):
+        return True
     if _CODE_OR_MATH.search(t) or _THINK_WORDS.search(t):
         return True
     return len(t) > 700  # a long, detailed request usually deserves a plan
@@ -54,7 +65,7 @@ def think_level(text: str, story: bool) -> str:
     """v0.74.2: for a message that gets thinking, how much: "low" (a quick plan) or "high" (work it through).
     Only used on models that have levels; the others think their normal amount."""
     t = (text or "").strip()
-    if _DEEP_WORDS.search(t) or len(t) > 700:
+    if _DEEP_WORDS.search(t) or len(t) > 700 or (not story and _BUILD.search(t)):
         return "high"
     if not story and _CODE_OR_MATH.search(t):
         return "high"

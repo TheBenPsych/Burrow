@@ -456,6 +456,17 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     const t = setInterval(refreshPics, 1500);
     return () => clearInterval(t);
   }, [picsPending, refreshPics]);
+  // v0.83.0 when a picture or clip finishes, a "tried again" or "didn't work" line may have been added under the reply
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    const busy = picsPending || clipsMoving;
+    if (wasBusy.current && !busy && convId) {
+      const t = window.setTimeout(() => api.conversation(convId).then((c) => setConv((x) => x && x.id === c.id ? { ...x, settings: c.settings } : x)).catch(() => {}), 1200);
+      wasBusy.current = busy;
+      return () => window.clearTimeout(t);
+    }
+    wasBusy.current = busy;
+  }, [picsPending, clipsMoving, convId]);
   useEffect(() => { refreshCtx(); }, [sys?.llm.ctx, sys?.llm.state, refreshCtx]);
   useEffect(() => {
     if (conv?.project_id) api.project(conv.project_id).then(setProject).catch(() => setProject(null));
@@ -897,6 +908,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     } catch (e) { setError((e as Error).message); }
   };
   const picHandlers: PictureHandlers = {
+    story: storyChat,
     onRedo: async (p: ChatPicture, opts?: { batch?: number; layout?: string; swap?: boolean }) => {
       try { await api.redoPicture(p.id, opts); } catch (e) { setError((e as Error).message); } refreshPics();
     },

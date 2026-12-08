@@ -26,11 +26,12 @@ from pydantic import BaseModel, Field
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import desktop, host, lineage, startup
-from . import attachments, autoupdate, calc, chatfirst, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
+from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import agent, goals, inbox, learn, storypilot
+from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
 from . import usage
 from . import health as healthcheck
@@ -1836,6 +1837,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         reasoning: list[str] = []
         finish = {"reason": ""}
         saved = False
+        photos_shown = [False]  # v0.83.0 real photos found for "show me …"
+        web_found = [""]  # v0.82.0 the web results block, so the saved reply always lists its sources
         t0 = time.time()
         speed = {"n": 0, "ms": 0.0, "read_ms": 0.0, "read_n": 0}  # v0.52.0: tokens written and time spent (engine)
 
@@ -1900,6 +1903,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 return None
             if speaker:
                 text = ctxm.strip_name(text, speaker["name"])
+            if web_found[0]:
+                text = websearch.add_sources(text, web_found[0])
+            if photos_shown[0]:  # v0.83.0 real photos are shown: no AI drawing of the same thing
+                text = pictures.TAG_RE.sub("", text).strip() or text
+            if not speaker and not _is_story(conv):  # v0.83.0 long writing in a document; unbacked prices said rough
+                text = helpful.rough_numbers(helpful.to_document(text), bool(web_found[0]))
             msg = db.add_message(cid, "assistant", text, "".join(reasoning), status["model_name"] or "",
                                  speaker["id"] if speaker else "")
             return db.set_truncated(msg["id"], truncated) if truncated else msg
@@ -2015,6 +2024,44 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             ask_text = user_msg["content"] if user_msg else (
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
             web = modes.web_now(conv, ask_text, _is_story(conv)) if ask_text and not cont_msg else "off"
+            web_ok = modes.mode_of(conv, "web") is not False and modes.web_auto_allowed()  # searches it starts itself
+            if web in ("off", "maybe") and web_ok and not _is_story(conv) and helpful.asks_numbers(ask_text) \
+                    and not cont_msg:
+                web = "on"  # v0.83.0 prices, specs and dates are checked with a quick search, not guessed
+            real = helpful.show_real(ask_text) if ask_text and not cont_msg and not _is_story(conv) and web_ok else ""
+            if real:  # v0.83.0 "show me the Eiffel tower": real photos, not four AI drawings
+                yield step("photos", f"Finding real photos of {real}")
+                try:
+                    shots = await helpful.find_photos(real)
+                except Exception:  # noqa: BLE001 - no photos: it draws one as before
+                    shots = []
+                if shots:
+                    helpful.photos_card(cid, real, shots)
+                    late.append(helpful.PHOTOS_NOTE)
+                    photos_shown[0] = True
+                    web = "off"
+                yield step("photos", f"Found {len(shots)} real photos" if shots else "No real photos found",
+                           "done" if shots else "error")
+            photo_q = ""
+            photo_imgs = [a for a in attachments.of(user_msg or {}) if a.get("kind") == "image"]
+            if photo_imgs and not cont_msg and not _is_story(conv) and helpful.photo_ask(ask_text):
+                saw = False  # v0.83.0 look at the photo first, so the search is about what's in it
+                async for ev in _picture_reader():
+                    if isinstance(ev, bool):
+                        saw = ev
+                    else:
+                        yield ev
+                if saw:
+                    yield step("photo", "Looking at your photo")
+                    try:
+                        photo_q = await helpful.describe_photo(
+                            [u for u in (attachments.data_url(cid, a["id"]) for a in photo_imgs) if u])
+                    except Exception:  # noqa: BLE001 - the reply still sees the photo itself
+                        photo_q = ""
+                    yield step("photo", f"In the photo: {photo_q}" if photo_q else "Looked at your photo",
+                               "done" if photo_q else "error")
+                    if photo_q and web_ok:
+                        web = "must"
             if body.research and ask_text and not cont_msg:
                 if not modes.online_allowed():
                     yield step("research", "Research needs the web, and going online is off in Settings → Privacy.", "error")
@@ -2038,6 +2085,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         found = text_
                 if found:
                     system = (system + "\n\n" if system else "") + found
+                    web_found[0] = found
                 web = "off"
             if not body.research and (web != "off" or not _is_story(conv)):  # v0.35.1: the AI knows if it can search
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
@@ -2048,7 +2096,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 system = (system + "\n\n" if system else "") + modes.REAL_TASK_NOTE
             if web != "off":
                 found = ""
-                async for kind, sid, text_, state in websearch.research(ask_text, recent, helper.quick(llm.manager.chat_stream),
+                web_q = f"{ask_text}\n(The user's photo shows: {photo_q})" if photo_q else ask_text
+                async for kind, sid, text_, state in websearch.research(web_q, recent, helper.quick(llm.manager.chat_stream),
                                                                         auto=web == "maybe", force=web == "must"):
                     if kind == "step":
                         yield step(sid, text_, state)
@@ -2056,6 +2105,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         found = text_
                 if found:
                     system = (system + "\n\n" if system else "") + found
+                    web_found[0] = found
             used_skills = skills.pick(ask_text, conv) if ask_text and not cont_msg else []
             if used_skills:  # v0.24.0: instruction packs picked by the message's words
                 names = ", ".join(s["name"] for s in used_skills)

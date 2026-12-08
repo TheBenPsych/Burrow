@@ -93,6 +93,8 @@ def test_find_models_only_offers_what_fits(client, monkeypatch):
 
 
 def test_make_clip_waits_for_the_next_picture(client, monkeypatch):
+    from burrow import db as _db
+    _db.set_setting("heads_up", "off")  # v0.83.0 the Go card is tested in test_v0830_batch2
     from burrow import agent, db, story_clips
     cid = _new_conv(client)
     # no video model: offers one instead

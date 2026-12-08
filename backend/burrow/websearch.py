@@ -352,11 +352,13 @@ async def read(url: str, limit: int = 12000) -> dict[str, str]:
 QUERY_PROMPT = """Today's date is {today}. Your own knowledge stops well before that, so anything about "newest",
 "latest", "current" or recent events must be searched.
 You decide whether a web search would help answer the user's latest message.
-If it needs current facts, news, prices, versions, documentation, code for a particular library, game, mod loader
+If it needs current facts, news, prices, versions, known problems with a specific product, car or device (make,
+model and year: search its known issues, recalls and service bulletins), documentation, code for a particular library, game, mod loader
 or version (their APIs change often), or anything you might not know for sure, reply with 1 or 2 short web search
 queries, one per line, and nothing else. When unsure, search. If the user asks to look something up or check online,
 always search. Don't put a year in a query unless the user named that
-year (write "latest" instead). If no search is needed (chit-chat, stories, role-play, opinions, things that never
+year (write "latest" instead). If the latest message asks to search again, write NEW queries (other words, names
+of the people or groups involved) for the earlier question it refers to. If no search is needed (chit-chat, stories, role-play, opinions, things that never
 change), reply with exactly: NONE"""
 
 # Pages that are video or sign-in walls: their search snippet is kept, but they aren't opened.
@@ -393,8 +395,13 @@ def _queries(text: str) -> list[str]:
     return out[:2]
 
 
+AGAIN = re.compile(r"^\s*(please\s+)?(search|look|try|check|dig)\b.{0,30}\b(again|harder|more|deeper|different (wording|words)|"
+                   r"other (words|wording))\b|^\s*(try|search) again\b", re.I)
+
+
 def _fallback_query(question: str) -> str:
     """When you asked for a search outright but the AI suggested none: search your own words, minus the asking."""
+    question = question.split("\n(The user asked to search again", 1)[0]
     q = re.sub(r"\b(please|can you|could you|check online|look (it |this |that )?up|search( the web)?( for)?|google|"
                r"online|on the web|for me)\b", " ", question, flags=re.I)
     q = re.sub(r"^(for|about|on)\s+", "", " ".join(q.split()), flags=re.I)
@@ -409,6 +416,13 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
     if not auto:
         yield ("step", "web", "Deciding whether to search the web", "active")
     last_ai = next((m["content"] for m in reversed(recent) if m["role"] == "assistant"), "")[:1200]
+    # v0.82.0 "Search again with different wording" (a next-step button) is about the EARLIER question: search that,
+    # with new words, never the button's own text (Ben's test searched for "again" and got a thesaurus).
+    if AGAIN.search(question):
+        earlier = [m["content"] for m in recent if m["role"] == "user" and m["content"].strip() != question.strip()]
+        if earlier:
+            question = (f"{earlier[-1][:1500]}\n(The user asked to search again for this with different words: "
+                        f"{question[:200]})")
     msgs = [{"role": "system", "content": QUERY_PROMPT.format(today=today())},
             {"role": "user", "content": (f"(The assistant's previous reply, for context: {last_ai})\n\n" if last_ai else "")
                                         + f"Latest message: {question[:3000]}"}]
@@ -440,6 +454,30 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
             if all(h["url"] != x["url"] for x in hits):
                 hits.append(h)
         yield ("step", f"web{i}", f"Searched “{q}” ({len(res)} results)", "done")
+    # v0.82.0 like Claude: when the first searches found little that fits, search again with other words by itself
+    # (Ben's test: one search found nothing, and the reply asked him to reword it or switch Web to Always).
+    if weak(hits, question):
+        tried = ", ".join(f"“{q}”" for q in queries)
+        seen = "\n".join(f"- {h['title']}" for h in hits[:6]) or "(nothing)"
+        try:
+            again = await _ask(stream, RETRY_PROMPT.format(today=today()),
+                               f"Question: {question[:1500]}\nAlready searched: {tried}\nFound:\n{seen}", 80)
+        except Exception:  # noqa: BLE001
+            again = ""
+        more = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in _lines(again, 3))
+                if q and q not in queries]
+        for i, q in enumerate(more, len(queries)):
+            yield ("step", f"web{i}", f"Searching again for “{q}”", "active")
+            try:
+                res = await search(q, 5)
+            except WebError as e:
+                yield ("step", f"web{i}", f"Search failed: {e}", "error")
+                continue
+            for h in res:
+                if all(h["url"] != x["url"] for x in hits):
+                    hits.append(h)
+            yield ("step", f"web{i}", f"Searched “{q}” ({len(res)} results)", "done")
+        queries += more
     yield ("step", "web", "Web search", "done")
     if not hits:
         return
@@ -463,11 +501,55 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
              "message (searched because the question needed current facts).\n"
              "Your own training knowledge is out of date. For anything current (newest versions, recent releases, "
              "news, prices) answer ONLY from these results, even if they disagree with what you remember; the "
-             "results win. If they don't clearly answer it, say so instead of guessing. Cite the results you use "
+             "results win. Compare every date in them with today's date: something dated before today has already happened "
+             "(never call it upcoming). Keep official news (the maker's own site or announcements) apart from leaks, "
+             "rumors and speculation, and label those as unconfirmed; prefer official sources when they disagree. "
+             "If they don't clearly answer it, give what they do show, then say plainly what's still unknown; "
+             "never ask the user to reword the question or change a setting (Burrow already searched again by itself). Cite the results you use "
              "like [3], using the numbers below. End with a short Sources list of only the results you cited, each "
              "keeping its SAME number from below (never renumber them 1, 2, 3), like: [3] Title - link\n\n"
              + "\n\n".join(lines))
     yield ("found", "", block, "")
+
+
+_HIT = re.compile(r"^\[(\d+)\] (.+?) \((https?://[^\s)]+)\)$", re.M)
+
+
+def add_sources(reply: str, block: str) -> str:
+    """v0.82.0 every answer from the web shows where it came from: if the reply left out its Sources list, Burrow adds
+    one (the sources it cited, or else the top results), with the same numbers as in the results."""
+    hits = {int(n): (t, u) for n, t, u in _HIT.findall(block or "")}
+    if not hits or re.search(r"(?im)^\W*sources\W*$|^\*\*sources\*\*|^#+\s*sources", reply or ""):
+        return reply
+    cited = [int(n) for n in dict.fromkeys(re.findall(r"\[(\d{1,2})\]", reply or "")) if int(n) in hits]
+    use = cited or sorted(hits)[:4]
+    return (reply.rstrip() + "\n\n**Sources**\n"
+            + "\n".join(f"[{n}] [{hits[n][0][:90]}]({hits[n][1]})" for n in use))
+
+
+RETRY_PROMPT = """Today's date is {today}. A web search for the question below found little that fits. Write up to 3 NEW,
+different web search queries that are more likely to find it: other words, the names of the people, groups or
+products involved, broader or simpler phrasing, a news angle. One per line, nothing else. Don't repeat the old
+queries and don't add a year the question didn't name."""
+
+_STOP = set("the a an and or of to in on for with is are was were be been do does did have has had will would can could "
+            "what who when where which why how this that these those there their they them it its about after before "
+            "come came when you your me my i we our us any some recent big".split())
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]{3,}", (text or "").lower()) if w not in _STOP}
+
+
+def weak(hits: list[dict[str, str]], question: str) -> bool:
+    """Few results, or none of the top ones shares two real words with the question."""
+    if len(hits) < 2:
+        return True
+    want = _words(question.split("\n(The user asked", 1)[0])
+    if not want:
+        return False
+    need = 1 if len(want) <= 3 else 2
+    return not any(len(want & _words(h.get("title", "") + " " + h.get("snippet", ""))) >= need for h in hits[:5])
 
 
 # ---------- Research mode (v0.23.0) ----------
