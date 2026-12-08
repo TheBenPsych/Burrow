@@ -1,4 +1,4 @@
-// v0.81.3: the desktop window's right-click menu. The window's own menu is on again (desktop/launcher.py), so a
+// v0.81.4: the desktop window's right-click menu. The window's own menu is on again (desktop/launcher.py), so a
 // red-underlined word offers its fixes and text boxes get Cut, Copy and Paste. Everywhere else (empty page, buttons)
 // that menu would only offer browser things like Back, Reload, Save as and Print, so it is kept away there.
 // Selected text still gets it, so Copy works. Pictures keep their own "copy picture" (components/Viewers.tsx).

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import math
 import struct
 from pathlib import Path
@@ -114,6 +115,51 @@ def tensor_sizes(path: str | Path) -> dict[str, int]:
         nxt = infos[i + 1][0] if i + 1 < len(infos) else end - data_start
         out[name] = max(nxt - off, 0)
     return out
+
+
+def header_from_bytes(data: bytes, file_size: int) -> tuple[dict[str, Any], dict[str, int]]:
+    """v0.81.2: the metadata and tensor sizes of a file on Hugging Face, from only its first few MB (an HTTP range
+    request), so Burrow can see what really goes on the graphics card before you download it. Raises GGUFError
+    ("Unexpected end of file") when the header is longer than data: ask for more and try again."""
+    f = io.BytesIO(data)
+    if f.read(4) != b"GGUF":
+        raise GGUFError("Not a GGUF file")
+    version = _read(f, "<I")
+    if version < 2:
+        raise GGUFError("Old GGUF version")
+    n_tensors = _read(f, "<Q")
+    kv_count = _read(f, "<Q")
+    meta: dict[str, Any] = {"gguf.version": version}
+    for _ in range(kv_count):
+        key = _read_str(f)
+        t = _read(f, "<I")
+        if t == _ARRAY:
+            at = f.tell()
+            _read(f, "<I")
+            meta["__len__." + key] = _read(f, "<Q")
+            f.seek(at)
+        meta[key] = _read_value(f, t, keep_arrays=True)
+        if f.tell() > len(data):  # seek() past the end doesn't fail by itself
+            raise GGUFError("Unexpected end of file")
+    if n_tensors > 1 << 20:
+        raise GGUFError("Too many tensors")
+    align = meta.get("general.alignment") if isinstance(meta.get("general.alignment"), int) else 32
+    infos = []
+    for _ in range(n_tensors):
+        name = _read_str(f)
+        n_dims = _read(f, "<I")
+        f.seek(8 * n_dims, 1)
+        _read(f, "<I")
+        infos.append((_read(f, "<Q"), name))
+    if f.tell() > len(data):
+        raise GGUFError("Unexpected end of file")
+    data_start = -(-f.tell() // max(align, 1)) * max(align, 1)
+    infos.sort()
+    sizes: dict[str, int] = {}
+    for i, (off, name) in enumerate(infos):
+        nxt = infos[i + 1][0] if i + 1 < len(infos) else file_size - data_start
+        sizes[name] = max(nxt - off, 0)
+    return meta, sizes
 
 
 # Tensors llama.cpp can leave on the disk and read a few rows at a time (Qwen4's 14-22 GB "n-gram embedding" table).

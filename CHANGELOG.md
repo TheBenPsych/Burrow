@@ -3,12 +3,28 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.81.3] – 2026-12-08 · Right-click to fix spelling
+## [0.81.4] – 2026-12-08 · Right-click to fix spelling
 
 ### Bug fixes
 - **Right-click a misspelled word to fix it.** In the chat box (and every other text box), right-clicking a word with
   a red squiggle now shows spelling suggestions to pick from, plus Cut, Copy, Paste and "Add to dictionary", like any
   normal Windows text box. Right-clicking selected text lets you copy it. Right-clicking a picture still copies it.
+
+## [0.81.3] – 2026-12-08 · Model picks on the Models page, and truer sizes before you download
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **"Recommended for your PC" is back where you look for models.** Models → Get chat models now starts with the chat
+  models Burrow recommends for your graphics card, with the same Standard switch as the setups page and a Get button on each.
+  "See full setups" opens the whole Recommended setups page (also in All tools).
+
+### Bug fixes
+- **Expert models (like Qwen4 35B-A3B) no longer show red "too big" when they fit.** Before you download, Burrow now
+  reads the first few MB of the file on Hugging Face to see what really goes on the graphics card, instead of
+  guessing from the file name. Builds that keep a bigger table on the drive than Burrow guessed now show the right
+  size, and expert models that are a bit too big say they fit with some experts in normal RAM, the same as after
+  the download.
 
 ## [0.81.2] – 2026-12-08 · Fixes from the first chat-first test
 

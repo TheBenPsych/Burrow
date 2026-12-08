@@ -1,4 +1,4 @@
-"""v0.81.3: right-click in a text box shows the window's own menu (spelling fixes, Cut, Copy, Paste)."""
+"""v0.81.4: right-click in a text box shows the window's own menu (spelling fixes, Cut, Copy, Paste)."""
 import importlib.util
 import sys
 import types
@@ -8,7 +8,7 @@ ROOT = Path(__file__).parents[2]
 
 
 def _launcher():
-    spec = importlib.util.spec_from_file_location("launcher_v0813", ROOT / "desktop" / "launcher.py")
+    spec = importlib.util.spec_from_file_location("launcher_v0814", ROOT / "desktop" / "launcher.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

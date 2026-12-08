@@ -257,7 +257,7 @@ def fresh_window_cache(storage: Path, version: str) -> None:
 
 
 def enable_text_menus() -> None:
-    """v0.81.3: turn the window's own right-click menu back on, so a red-underlined word offers its fixes and text
+    """v0.81.4: turn the window's own right-click menu back on, so a red-underlined word offers its fixes and text
     boxes get Cut, Copy and Paste. pywebview switches that menu off unless it runs in debug mode, so its WebView2
     start-up is wrapped here: it runs as before, then the one setting is turned back on. The page itself decides where
     the menu may show (frontend/src/textmenu.ts). If anything here fails the window still opens, just without the menu."""
