@@ -43,7 +43,9 @@ further, like "Make it move", "Add a boss fight", "Draw this scene"). At most on
 changes to code, apps or pages unless the chat is about them. One per line, starting with "- ". No numbering, no quotes."""
 
 # v0.78.4: words from old example suggestions that small models copied into every chat; dropped unless the chat used them
-_COPIED = {"make it shorter": "shorter", "add a dark mode": "dark mode", "show me the progress": "progress"}
+_COPIED = {"make it shorter": "shorter", "add a dark mode": "dark mode", "show me the progress": "progress",
+           # v0.83.3 Ben's chat check: "Make it move" under a list of TV deals
+           "make it move": "<picture", "draw this scene": "<picture", "add a boss fight": "boss"}
 
 FILE_PROMPT = """A new chat started with the message below. Which of these projects does it clearly belong to? Reply with
 the project number only, or 0 when none clearly fits.

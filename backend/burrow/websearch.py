@@ -18,6 +18,7 @@ import ipaddress
 import re
 import secrets
 import socket
+import time
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
@@ -30,6 +31,13 @@ SEARX_IMAGE = ("searxng/searxng", "latest")
 SEARX_NAME = "burrow-search"
 SEARX_DIR = config.DATA_DIR / "searxng"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+# v0.83.3: Wikipedia and Wikimedia Commons refuse (403) browser look-alikes; their rules ask apps to name themselves
+BOT_UA = "Burrow/0.83 (https://github.com/TheBenPsych/Burrow; local desktop app) httpx"
+BOT_UA_HOSTS = ("wikipedia.org", "wikimedia.org", "wikidata.org", "wiktionary.org")
+
+
+def ua_for(host: str) -> str:
+    return BOT_UA if (host or "").endswith(BOT_UA_HOSTS) else UA
 MAX_PAGE = 3 * 1024 * 1024
 search_url: str | None = None  # tests point this at a fake search box
 
@@ -185,6 +193,8 @@ async def search(query: str, n: int = 6) -> list[dict[str, str]]:
 
 
 DDG_URL = "https://html.duckduckgo.com/html/"
+DDG_GAP = 1.0  # seconds between two searches
+_ddg_last = [0.0]
 _DDG_LINK = re.compile(r'<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.S)
 _DDG_SNIP = re.compile(r'<a[^>]*class="result__snippet"[^>]*>(.*?)</a>', re.S)
 
@@ -220,7 +230,13 @@ async def _duckduckgo(query: str, n: int) -> list[dict[str, str]]:
     try:
         async with httpx.AsyncClient(timeout=20, follow_redirects=True,
                                      headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}) as c:
-            r = await c.post(DDG_URL, data={"q": query, "kl": "us-en"})
+            for attempt in range(3):  # v0.83.3 a moment apart, and again after "202, try again" (Ben's check)
+                slot = _ddg_last[0] = max(time.monotonic(), _ddg_last[0] + DDG_GAP)  # this search's turn
+                await asyncio.sleep(max(0.0, slot - time.monotonic()))
+                r = await c.post(DDG_URL, data={"q": query, "kl": "us-en"})
+                if r.status_code != 202:
+                    break
+                await asyncio.sleep(1.5 * (attempt + 1))
     except (httpx.HTTPError, OSError) as e:
         raise WebError(f"Web search didn't answer ({e.__class__.__name__}). Check your internet connection.") from e
     if r.status_code != 200:
@@ -321,7 +337,7 @@ async def read(url: str, limit: int = 12000) -> dict[str, str]:
             if not await asyncio.to_thread(_public, host):
                 raise WebError(f"{host} isn't on the public internet, so it won't be opened.")
             try:
-                async with c.stream("GET", url) as r:
+                async with c.stream("GET", url, headers={"User-Agent": ua_for(host)}) as r:
                     if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
                         url = check_url(urljoin(url, r.headers["location"]))
                         continue
@@ -387,7 +403,7 @@ def _drop_old_years(q: str, question: str) -> str:
     return re.sub(r"\s{2,}", " ", q).strip()
 
 
-def _queries(text: str) -> list[str]:
+def _queries(text: str, most: int = 2) -> list[str]:
     out = []
     for line in text.strip().splitlines():
         q = re.sub(r"^\s*(?:[-*\d.)]+\s*)?(?:query\s*\d*\s*:\s*)?", "", line, flags=re.I).strip().strip('"').strip()
@@ -399,7 +415,7 @@ def _queries(text: str) -> list[str]:
         if not q or q.upper().startswith("NONE") or q.endswith(":") or len(q) < 3:
             continue
         out.append(q[:200])
-    return out[:2]
+    return out[:most]
 
 
 AGAIN = re.compile(r"^\s*(please\s+)?(search|look|try|check|dig)\b.{0,30}\b(again|harder|more|deeper|different (wording|words)|"
@@ -430,7 +446,11 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
         if earlier:
             question = (f"{earlier[-1][:1500]}\n(The user asked to search again for this with different words: "
                         f"{question[:200]})")
-    msgs = [{"role": "system", "content": QUERY_PROMPT.format(today=today())},
+    from . import context  # v0.83.3 Ben's check searched UK and Australian passport prices for a US user
+    where = context.region()
+    msgs = [{"role": "system", "content": QUERY_PROMPT.format(today=today()) + (
+                f"\nThe user is in {where}: for prices, rules, stores and services, search for {where} unless they "
+                "named another place." if where else "")},
             {"role": "user", "content": (f"(The assistant's previous reply, for context: {last_ai})\n\n" if last_ai else "")
                                         + f"Latest message: {question[:3000]}"}]
     got: list[str] = []
@@ -471,7 +491,7 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
                                f"Question: {question[:1500]}\nAlready searched: {tried}\nFound:\n{seen}", 80)
         except Exception:  # noqa: BLE001
             again = ""
-        more = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in _lines(again, 3))
+        more = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in _queries(again, 3))
                 if q and q not in queries]
         for i, q in enumerate(more, len(queries)):
             yield ("step", f"web{i}", f"Searching again for “{q}”", "active")
@@ -486,6 +506,7 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
             yield ("step", f"web{i}", f"Searched “{q}” ({len(res)} results)", "done")
         queries += more
     yield ("step", "web", "Web search", "done")
+    hits = rank(hits, question)
     if not hits:
         return
     pages: dict[str, str] = {}
@@ -522,16 +543,40 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
 _HIT = re.compile(r"^\[(\d+)\] (.+?) \((https?://[^\s)]+)\)$", re.M)
 
 
-def add_sources(reply: str, block: str) -> str:
+def add_sources(reply: str, block: str, question: str = "") -> str:
     """v0.82.0 every answer from the web shows where it came from: if the reply left out its Sources list, Burrow adds
     one (the sources it cited, or else the top results), with the same numbers as in the results."""
     hits = {int(n): (t, u) for n, t, u in _HIT.findall(block or "")}
-    if not hits or re.search(r"(?im)^\W*sources\W*$|^\*\*sources\*\*|^#+\s*sources", reply or ""):
-        return reply
+    if not hits or re.search(r"(?im)^\W*sources\W*:?\W*$|^\*\*sources:?\*\*|^#+\s*sources", reply or ""):
+        return renumber(reply) if hits else reply
     cited = [int(n) for n in dict.fromkeys(re.findall(r"\[(\d{1,2})\]", reply or "")) if int(n) in hits]
-    use = cited or sorted(hits)[:4]
-    return (reply.rstrip() + "\n\n**Sources**\n"
-            + "\n".join(f"[{n}] [{hits[n][0][:90]}]({hits[n][1]})" for n in use))
+    use = cited or [n for n in sorted(hits) if not question or relevance({"title": hits[n][0]}, question) > 0][:4]
+    if not use:
+        return reply
+    return renumber(reply.rstrip() + "\n\n**Sources**\n"
+                    + "\n".join(f"[{n}] [{hits[n][0][:90]}]({hits[n][1]})" for n in use))
+
+
+def renumber(reply: str) -> str:
+    """v0.83.3 like Claude: the sources an answer cites are numbered 1, 2, 3 in the order it cites them (Ben's check
+    showed [6], [7], [8]: the numbers of the search results). Citations and the Sources list change together."""
+    if not reply or "```" in reply:
+        return reply
+    order = list(dict.fromkeys(int(n) for n in re.findall(r"\[(\d{1,2})\]", reply)))
+    if not order or order == list(range(1, len(order) + 1)):
+        return reply
+    new = {old: i for i, old in enumerate(order, 1)}
+    out = re.sub(r"\[(\d{1,2})\]", lambda m: f"[{new.get(int(m.group(1)), int(m.group(1)))}]", reply)
+    parts = re.split(r"(?im)(^\W*\**sources:?\**:?\W*$)", out, maxsplit=1)
+    if len(parts) == 3:  # the Sources list in number order
+        lines = parts[2].strip("\n").splitlines()
+        def key(ln: str) -> int:
+            m = re.match(r"\W*\[(\d{1,2})\]", ln)
+            return int(m.group(1)) if m else 999
+        if all(key(ln) < 999 for ln in lines if ln.strip()):
+            parts[2] = "\n" + "\n".join(sorted((ln for ln in lines if ln.strip()), key=key))
+        out = "".join(parts)
+    return out
 
 
 RETRY_PROMPT = """Today's date is {today}. A web search for the question below found little that fits. Write up to 3 NEW,
@@ -546,6 +591,20 @@ _STOP = set("the a an and or of to in on for with is are was were be been do doe
 
 def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]{3,}", (text or "").lower()) if w not in _STOP}
+
+
+def relevance(h: dict[str, str], question: str) -> int:
+    """How many real words of the question a result's title and snippet share."""
+    return len(_words(question.split("\n(The user asked", 1)[0]) & _words(h.get("title", "") + " " + h.get("snippet", "")))
+
+
+def rank(hits: list[dict[str, str]], question: str) -> list[dict[str, str]]:
+    """v0.83.3 (Ben's chat check): best-fitting results first, and results that share no word with the question
+    dropped when others fit (a bad query once put Excel help pages first, and they were read and cited)."""
+    scored = [(relevance(h, question), i, h) for i, h in enumerate(hits)]
+    if any(sc for sc, _, _ in scored):
+        scored = [x for x in scored if x[0] > 0]
+    return [h for _, _, h in sorted(scored, key=lambda x: (-x[0], x[1]))]
 
 
 def weak(hits: list[dict[str, str]], question: str) -> bool:

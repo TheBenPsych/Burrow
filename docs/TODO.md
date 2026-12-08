@@ -75,8 +75,22 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Full check: "show me" drew AI pictures when real photos couldn't be fetched (6 of 8) | Done in v0.83.2 |
 | Full check: searches named "NEW queries:" (model copied its instructions) | Done in v0.83.2 |
 | Full check: sums, conversions and known explanations searched the web first (10) | Done in v0.83.2 |
-| Full check: answers too long for simple questions (10), how-tos without numbered steps (7), "pizza near me" didn't ask where | To do (needs the full answers file) |
-| Claude judges every full answer, not just the rule checks | To do (needs the full answers file) |
+| Claude judges every full answer, not just the rule checks | Done (2026-12-08) |
+| Full check: unrelated search results (Excel help) read and cited under 24 answers | Done in v0.83.3 |
+| Full check: Wikipedia/Wikimedia refused Burrow (403), so real photos always failed | Done in v0.83.3 |
+| Full check: "search said 202" failures from back-to-back searches | Done in v0.83.3 |
+| Full check: raw "<tool_call>" text as the whole reply (4) | Done in v0.83.3 |
+| Full check: "Make it move" suggested under a list of TV deals | Done in v0.83.3 |
+| Full check: "write a batch file" saved as a tool instead of answered | Done in v0.83.3 |
+| Full check: searches ignored the user's country (UK/Australia passport fees) | Done in v0.83.3 |
+| Full check: sources numbered [6] [7] [8] instead of 1, 2, 3 | Done in v0.83.3 |
+| Full check: simple how-tos 200-300 words (10) | Done in v0.83.3 (prompt), re-check next run |
+| Full check: "pizza near me" asked with option buttons (rule false alarm, fixed in the checker) | Done in v0.83.3 |
+| Full check: "steps" rule missed bold numbered steps (checker false alarm) | Done in v0.83.3 |
+| Full check: "premium recommended" answer opened with "premium required" (changed the user's word) | To do (re-check next run) |
+| Full check: "What graphics card do I have?" tried to run a command; Burrow already knows the card | To do |
+| Full check: replies still tell the user to "switch Web to Always", a switch chat-first hides | To do |
+| Ben runs the full check again on v0.83.3 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

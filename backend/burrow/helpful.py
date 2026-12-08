@@ -374,10 +374,12 @@ COMMONS = "https://commons.wikimedia.org/w/api.php"
 async def find_photos(what: str, n: int = 4) -> list[dict[str, str]]:
     """[{title, image, page}] real photos of `what` from Wikimedia Commons."""
     import httpx
+
+    from . import websearch
     params = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6",
               "gsrsearch": f"{what} filetype:bitmap", "gsrlimit": str(n * 3), "prop": "imageinfo",
               "iiprop": "url|mime", "iiurlwidth": "640"}
-    async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "Burrow/1.0 (local desktop app)"}) as c:
+    async with httpx.AsyncClient(timeout=15, headers={"User-Agent": websearch.BOT_UA}) as c:
         r = await c.get(COMMONS, params=params)
     pages = sorted(((r.json().get("query") or {}).get("pages") or {}).values(), key=lambda p: p.get("index", 99))
     out = []
@@ -406,6 +408,20 @@ PHOTOS_NOTE = ("NOTE: real photos of this are shown to the user in a card with y
 NO_PHOTOS_NOTE = ("NOTE: the user wants to see a real thing. Don't write a picture tag and don't draw it (an AI "
                   "drawing of a real thing can be wrong). Describe it in 1 to 3 sentences from the WEB RESULTS and give "
                   "links where they can see real photos.")
+
+
+_TOOL_CALL = re.compile(r"<tool_call>.*?(</tool_call>|$)|<function=[\w.-]+>.*?(</function>|$)", re.S)
+NO_ANSWER = ("I tried to look that up, but the search didn't finish. Ask me again and I'll search once more.")
+
+
+def strip_tool_calls(text: str) -> str:
+    """v0.83.3 (Ben's chat check): the model sometimes writes a raw tool call as its reply ("<tool_call>…"). The call
+    can't run there, so it's taken out; a reply that was nothing else says so instead of showing code."""
+    if "<tool_call>" not in text and "<function=" not in text:
+        return text
+    kept = _TOOL_CALL.sub("", text).strip()
+    body = re.split(r"(?im)^\W*\**sources\**\W*$", kept)[0].strip()
+    return kept if len(body.split()) >= 12 else NO_ANSWER
 
 
 # ---------------- hooks ----------------

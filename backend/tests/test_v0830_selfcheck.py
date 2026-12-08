@@ -183,3 +183,28 @@ def test_show_me_without_photos_never_draws(client, monkeypatch):
     t = res["turns"][0]
     assert any(s["id"] == "photos" and "No real photos found (blocked)" in s["text"] for s in t["steps"]), t["steps"]
     assert "<picture" not in t["reply"]
+
+
+def test_fixes_from_judging_the_full_answers():
+    """v0.83.3: what reading every answer of Ben's first full check found."""
+    from burrow import agent, feel, helpful, modes, websearch
+    # a bad query's Excel help pages were read first and cited under a RAV4 answer
+    hits = [{"title": "Create, load, or edit a query in Excel (Power Query)", "snippet": "", "url": "a"},
+            {"title": "How to fix a rattling roof rack crossbar on a RAV4", "snippet": "", "url": "b"}]
+    assert [h["url"] for h in websearch.rank(hits, "My 2018 RAV4 has a bar on the roof that rattles")] == ["b"]
+    block = "WEB RESULTS\n[1] Manage queries (Power Query) (https://support.microsoft.com/x)\nsnip"
+    assert websearch.add_sources("Use Win + Shift + S.", block, "How do I take a screenshot on Windows 11?") == \
+        "Use Win + Shift + S."
+    # sources numbered 1, 2 in the order cited
+    out = websearch.renumber("About $47k [8], see also [7].\n\n**Sources:**\n[7] B - x\n[8] C - y")
+    assert out.startswith("About $47k [1], see also [2].") and out.endswith("[1] C - y\n[2] B - x")
+    # a raw tool call as the whole reply
+    assert helpful.strip_tool_calls("<tool_call>\n<function=web_search>\nx\n</function>\n</tool_call>\n\n**Sources**\n[1] j") \
+        == helpful.NO_ANSWER
+    # "Make it move" under a list of TV deals
+    assert feel.fit_steps(["Make it move", "Compare the TCL models"], "USER: tv deals\n\nASSISTANT: ...") == \
+        ["Compare the TCL models"]
+    assert agent.wants("write a batch file that backs up my Documents folder to D:\\Backup") is False
+    assert not modes.might_need_web("Generate an image of a dragon flying over a castle", False)
+    assert not modes.might_need_web("what's today's date?", False)
+    assert websearch.ua_for("en.wikipedia.org") == websearch.BOT_UA and websearch.ua_for("example.com") == websearch.UA
