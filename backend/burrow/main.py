@@ -30,6 +30,7 @@ from . import attachments, autoupdate, calc, chatfirst, coder, coding, compare, 
 from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
+from . import selfcheck
 from . import agent, goals, inbox, learn, storypilot
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
 from . import usage
@@ -191,6 +192,7 @@ app.include_router(doctor.router)
 app.include_router(safeupdate.router)
 app.include_router(autopilot.router)
 app.include_router(selftest.router)
+app.include_router(selfcheck.router)  # v0.83.0 Check chat answers
 app.include_router(inbox.router)
 app.include_router(agent.router)
 app.include_router(goals.router)
@@ -2376,6 +2378,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             "also helps: the thinking used up the reply." if reasoning else "")})
                 return
             msg = save()
+            if selfcheck.is_dry(conv):  # v0.83.0 Check chat answers: no pictures, sounds or after-reply helpers
+                yield _sse({"type": "done", "message": msg, "truncated": finish["reason"] == "length"})
+                return
             if pictures.setting_on(conv):  # draw the reply's <picture> tags now that the writing is done
                 pics = pictures.start_for_message(conv, msg or (db.get_message(cont_msg["id"]) if cont_msg else None))
                 if pics:

@@ -33,6 +33,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Fast tool picker | the AI picks the area first, then only that area's tools, so small models stay quick | Done (v0.81.0, a quick word check) |
 | One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
+| Everyday answers like Claude | a bank of 119 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run | Started (v0.83.0) |
 
 ## Burrow runs itself (automation list, from 2026-12-04)
 Ben said yes to all 26 automation ideas on 2026-12-04, and to 18 of the 22 in the second list (the full lists are in

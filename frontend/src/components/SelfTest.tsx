@@ -54,3 +54,53 @@ export function SelfTestCard() {
     </div>
   );
 }
+
+type CheckState = {
+  running: boolean; done: number; total: number; current: string; passed: number; checks: number; file: string;
+  summary: string; error: string; cases: number; quick_cases: number; folder: string; finished_at: number;
+};
+
+/** v0.83.0 Settings → Updates and help: ask the loaded chat model a bank of everyday questions, unattended, and save
+ * the answers to the logs folder for Claude to check. */
+export function ChatCheckCard() {
+  const [st, setSt] = useState<CheckState | null>(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => req<CheckState>("GET", "/api/selfcheck").then(setSt).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!st?.running) return;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [st?.running, load]);
+  const start = async (quick: boolean) => {
+    setErr("");
+    try { setSt(await req<CheckState>("POST", "/api/selfcheck/start", { quick })); } catch (e) { setErr((e as Error).message); }
+  };
+  const stop = async () => { try { setSt(await req<CheckState>("POST", "/api/selfcheck/stop")); } catch { /* it ends anyway */ } };
+  const copy = () => navigator.clipboard?.writeText(st?.summary || "").then(() => toast("Copied. Paste it into your chat with Claude.")).catch(() => {});
+  const finished = !!st && !st.running && st.finished_at > 0;
+  return (
+    <div className="card">
+      <h2>Check chat answers</h2>
+      <p className="hint" style={{ marginTop: 0 }}>Asks your chat model {st?.cases || "100+"} everyday questions, one after another, the way
+        you would: news, prices and coupons, car and home fixes, "show me…", how-tos, sums, writing, code and follow-ups.
+        It uses test chats that change nothing and are deleted afterwards. The full check takes about an hour (the quick one
+        about 20 minutes), so start it and leave Burrow open. The answers are saved in your logs folder for Claude to check.</p>
+      {st?.running && (
+        <p><span className="spinner" /> {st.done} of {st.total} done{st.current ? ` · now: ${st.current}` : ""}
+          {st.checks > 0 && <span className="muted"> · {st.passed}/{st.checks} checks passed so far</span>}</p>
+      )}
+      {finished && !st.error && <p className="ok-note">Done: {st.done} questions, {st.passed}/{st.checks} checks passed. Tell Claude it's finished.</p>}
+      {finished && st.error && <p className="hint">{st.error} ({st.done} of {st.total} questions were saved.)</p>}
+      {st?.file && <p className="hint small">Saved in {st.folder}</p>}
+      {err && <ErrorNote>{err}</ErrorNote>}
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        {st?.running ? <button className="btn" onClick={stop}>Stop</button> : <>
+          <button className="btn primary" onClick={() => start(false)}>Check all {st?.cases || ""} questions</button>
+          <button className="btn" onClick={() => start(true)}>Quick check ({st?.quick_cases || 30})</button>
+        </>}
+        {finished && st.summary && <button className="btn" onClick={copy}>Copy the summary for Claude</button>}
+      </div>
+    </div>
+  );
+}
