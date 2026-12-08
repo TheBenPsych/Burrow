@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.81.2] – 2026-12-08 · Model picks on the Models page, and truer sizes before you download
+## [0.81.3] – 2026-12-08 · Model picks on the Models page, and truer sizes before you download
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -18,6 +18,31 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   guessing from the file name. Builds that keep a bigger table on the drive than Burrow guessed now show the right
   size, and expert models that are a bit too big say they fit with some experts in normal RAM, the same as after
   the download.
+
+## [0.81.2] – 2026-12-08 · Fixes from the first chat-first test
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Copy a picture.** Right-click any picture to copy it, then paste it anywhere with Ctrl+V. The picture viewer has a
+  Copy button too.
+- **A swap log.** Each switch between the chat model and the picture model is written to `logs/swaps.log`, step by
+  step with seconds and free RAM, so slow switches can be tracked down.
+
+### Changes
+- "Make it move" before a picture exists now shows a line under the reply saying the picture starts moving once it's
+  drawn, and the AI no longer says it can't make clips.
+- After a card (models to download, a logo or texture started on its page), the reply stays short instead of also
+  building its own page of the same thing.
+
+### Performance fixes
+- **Faster switching between chat and pictures on 32 GB PCs.** Burrow now counts the part of Qwen4 that stays in RAM
+  (its word table, 14 to 22 GB) before keeping the picture model in RAM too. Before, both were kept, Windows ran out of
+  RAM and swapped to disk, and each switch took 40 to 150 seconds.
+
+### Bug fixes
+- "Make me a Minecraft mod … with their own textures" made a single texture instead of the mod. Whole mods go to the
+  mod builder again; "make a texture for …" still goes to Game art.
 
 ## [0.81.1] – 2026-12-08 · Updates you can see, and no "missing files" message while updating
 

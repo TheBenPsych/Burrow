@@ -166,6 +166,9 @@ function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: strin
   const c = f.choice!;
   const done = c.picked >= 0;
   const verb = (a: string) => a === "get_model" || a === "get_video" ? "Get it" : a === "open" ? "Open" : "Pick";
+  if (c.kind === "note") {  // v0.81.2 a plain line under the reply ("this picture starts moving once it's drawn")
+    return <div className="build-card choice-card one" role="status"><span className="grow">{c.question}</span></div>;
+  }
   if (c.kind === "setting") {
     return <div className={"build-card choice-card one" + (done ? " ok" : "")} role="group" aria-label={c.question}>
       <span className="grow">{done ? <><s>{c.question}</s> · Undone</> : <><IconCheck className="ico" /> {c.question}</>}</span>
