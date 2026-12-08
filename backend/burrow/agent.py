@@ -63,7 +63,10 @@ def wants(text: str) -> bool:
 NOT_A_TOOL_JOB = re.compile(
     r"^(please |can you |could you )?(make (this|it) (sound (more|less|better|nicer|smarter|kinder|professional|formal|polite|friendly|casual)|more|less|shorter|longer|clearer|nicer|politer|friendlier|"
     r"formal|professional|polite|casual)|rewrite|reword|rephrase|proofread|polish|fix the (grammar|spelling))\b"
-    r"(?!.*\b(song|music|clip|video|move|animate|setting)\b)", re.I)
+    r"(?!.*\b(song|music|clip|video|move|animate|setting)\b)"
+    # v0.83.3 Ben's chat check: "write a batch file that backs up…" became a saved tool instead of the file in the reply
+    r"|^(please |can you |could you )?(write|give me|make) (me )?(a |an )?(\w+ ){0,2}(batch file|script|program|"
+    r"function|formula|macro|regex|command)\b(?!.*\b(tool|save it|remember)\b)", re.I)
 
 
 def needs_ok(action: str) -> bool:

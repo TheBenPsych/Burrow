@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.3] – 2026-12-08 · Cleaner web answers, from reading every answer of the chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Sources are numbered 1, 2, 3** in the order the answer uses them, like Claude, instead of the search's own
+  numbers ([6], [7], [8]).
+- **Quick how-tos are shorter**: the best way first, a short numbered list for steps, not every possible way.
+- **Searches use your country** for prices, rules and services (a US user got UK and Australian passport fees).
+
+### Bug fixes
+- **No more unrelated sources.** Results that have nothing to do with the question (Excel help pages under a car
+  answer) are dropped before Burrow reads them, and never added to the Sources list.
+- **Wikipedia and Wikimedia pages open again**, so "show me…" can find real photos (they refused Burrow before).
+- **Fewer "search said 202" failures**: searches are spaced out and retried once.
+- **No raw "<tool_call>" text in replies.** When the model writes a tool call instead of an answer, it's taken out.
+- **"Make it move" is only suggested under a picture**, not under a list of TV deals.
+- **"Write a batch file…" puts the file in the reply** instead of saving it as one of your tools.
+- **"Draw…", "generate an image…" and "what's today's date?" don't search the web first.**
+
 ## [0.83.2] – 2026-12-08 · Fixes from the first full chat check
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

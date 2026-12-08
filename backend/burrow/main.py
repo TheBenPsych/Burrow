@@ -1905,8 +1905,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 return None
             if speaker:
                 text = ctxm.strip_name(text, speaker["name"])
+            if not code_mode:  # v0.83.3 a raw tool call written as the reply can't run: take it out
+                text = helpful.strip_tool_calls(text)
             if web_found[0]:
-                text = websearch.add_sources(text, web_found[0])
+                text = websearch.add_sources(text, web_found[0], said)
             if photos_shown[0]:  # v0.83.0 real photos are shown: no AI drawing of the same thing
                 text = pictures.TAG_RE.sub("", text).strip() or text
             if not speaker and not _is_story(conv):  # v0.83.0 long writing in a document; unbacked prices said rough

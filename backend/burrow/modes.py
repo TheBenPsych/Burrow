@@ -101,6 +101,9 @@ _OWN_TASK = re.compile(
     r"|^(please |can you |could you )?make (this|it) (sound (more|less|better|nicer|smarter|kinder|professional|formal|polite|friendly|casual)|more|less|shorter|longer|clearer|nicer|politer|friendlier)\b"
     r"|^(please |can you |could you )?give me (\d+|a few|some|three|five|ten) (\w+ ){0,2}(name|names|ideas|title|titles)\b"
     r"|^what (can|else can) you do\b"
+    r"|^what('?s| is) (today'?s date|the date( today)?|the day today|today)\s*\??$"
+    r"|^(please |can you |could you )?(draw|paint|sketch|generate|make|create) (me )?(an? |the )?(\w+ ){0,2}"
+    r"(image|picture|drawing|painting|logo|icon|wallpaper|portrait)s?\b"
     r"|^(what('?s| is)|how much is|calculate) [\d.,\s]+(times|x|plus|minus|divided by|\*|\+|-|/)\s*[\d.,]+\s*\??$"
     r"|^how many (cups|ounces|oz|pints|quarts|teaspoons|tablespoons|inches|feet|yards|centimeters|cm|grams|meters|"
     r"millimeters|seconds|minutes|hours|days in a (week|year)|weeks) (are )?in (a|an|one) \w+\s*\??$", re.I)

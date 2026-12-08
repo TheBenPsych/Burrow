@@ -100,7 +100,7 @@ _HEDGE = re.compile(
 _OLD_AS_OF = re.compile(r"\bas of (early |mid-?|late )?(20(1\d|2[0-5]))\b", re.I)
 _UK = re.compile(r"\bNHS\b|£|\bTesco\b|\bArgos\b|\bSainsbury'?s\b|\bcouncil tax\b|\bHalfords\b|\bMOT test\b|\bpostcode\b|"
                  r"\bBoots (pharmacy|the chemist)\b|\bhigh street\b", re.I)
-_STEPS = re.compile(r"^\s*(\d+[.)]|[-*•])\s+\S", re.M)
+_STEPS = re.compile(r"^\s*(\**\d+[.)]|[-*•]\s|\*\*[^*\n]{3,80}\*\*\s*$)\s*\S?", re.M)
 _PIC = re.compile(r"<picture\b", re.I)
 _STOPWORDS = set("what whats where when which with that this from have your there their about would could should "
                  "they them then than into some more most much many does like just best good make give show tell "
@@ -185,7 +185,7 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             need = 40 if r == "answers" else 1
             put(r, words(plain) >= need and not only_q, f"{words(plain)} words" + (", only a question" if only_q else ""))
         elif r == "asks":
-            put(r, "?" in plain or bool(turn.get("cards")), "no question asked")
+            put(r, "?" in plain or "<choices" in reply or bool(turn.get("cards")), "no question asked")
         elif r == "short":
             most = int(spec.get("max_words") or case.get("max_words") or 180)
             put(r, words(plain) <= most, f"{words(plain)} words (most {most})")
