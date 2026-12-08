@@ -71,10 +71,19 @@ STYLE = """HOW TO ANSWER (like a careful, capable assistant):
   for something you or Burrow can do yourselves."""
 
 
+# The long list from every tool's description cost about 870 words of room in every chat (and pushed small chats
+# into folding early); the tools carry their own details when they're offered.
+CAN = ("draw pictures and make them move (short clips); make songs, music and sound effects; search the web; write "
+       "code, web pages, documents and diagrams the user can open, run and download; build and test Minecraft mods and "
+       "apps; make characters and train their look so they always look the same; start projects and big goals that "
+       "run on their own; make logos, 3D models, textures, icons and game art; change Burrow's settings; find and "
+       "download models that fit this PC; remember things about the user; calendar, lists and spending")
+
+
 def guide(conv: dict[str, Any], story: bool) -> str:
     """Fixed instructions for every chat. Plain chats get the full answering style; characters and stories only the
     list (so they don't say "I can't make clips" in the middle of a scene) and keep their own voice."""
-    head = "WHAT BURROW CAN DO ON THIS PC (you can do all of these; use them when asked):\n" + capabilities()
+    head = "WHAT BURROW CAN DO ON THIS PC (you can do all of these; use them when asked): " + CAN + "."
     if story:
         return head + "\nStay in your role and voice; these are only so you never refuse something Burrow can do."
     return head + "\n\n" + STYLE
