@@ -3,6 +3,19 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.2] – 2026-12-08 · Fixes from the first full chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **"Show me…" never draws an AI picture of a real thing.** When Burrow can't fetch real photos, it now looks the thing
+  up on the web and links real photos instead of drawing one. The step now says why the photos couldn't be fetched.
+- **Web searches no longer search for "NEW queries:".** The model sometimes copied a word from its instructions into
+  the search box; those words are now cleaned out.
+- **Sums are worked out, not looked up.** Tips, unit conversions, pay, mortgage and fuel sums with all their numbers in
+  the message answer straight away instead of searching first. Well-known explanations, rewrites and changes to a
+  recipe it just gave don't search either.
+
 ## [0.83.1] – 2026-12-08 · Check chat answers: a test bank of everyday questions
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

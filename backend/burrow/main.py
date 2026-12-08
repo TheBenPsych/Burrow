@@ -2033,16 +2033,20 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             real = helpful.show_real(ask_text) if ask_text and not cont_msg and not _is_story(conv) and web_ok else ""
             if real:  # v0.83.0 "show me the Eiffel tower": real photos, not four AI drawings
                 yield step("photos", f"Finding real photos of {real}")
+                why = ""
                 try:
                     shots = await helpful.find_photos(real)
-                except Exception:  # noqa: BLE001 - no photos: it draws one as before
-                    shots = []
+                except Exception as e:  # noqa: BLE001 - no photos: search the web instead (v0.83.2)
+                    shots, why = [], f" ({str(e)[:80] or type(e).__name__})"
+                photos_shown[0] = True  # a real thing: never an AI drawing of it, photos or not (v0.83.2)
                 if shots:
                     helpful.photos_card(cid, real, shots)
                     late.append(helpful.PHOTOS_NOTE)
-                    photos_shown[0] = True
                     web = "off"
-                yield step("photos", f"Found {len(shots)} real photos" if shots else "No real photos found",
+                else:  # v0.83.2 Ben's check: no photos used to mean an AI drawing; now it looks it up and links photos
+                    late.append(helpful.NO_PHOTOS_NOTE)
+                    web = "on" if web in ("off", "maybe") else web
+                yield step("photos", f"Found {len(shots)} real photos" if shots else f"No real photos found{why}",
                            "done" if shots else "error")
             photo_q = ""
             photo_imgs = [a for a in attachments.of(user_msg or {}) if a.get("kind") == "image"]
