@@ -184,7 +184,7 @@ async def _find_models(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     _card(ctx["cid"], "Pick a model. I checked each one against your graphics card.", cards, 0, kind="models")
     return ("Showed these models on a card under this reply (best first), each with a Get it button that downloads it: "
             + "; ".join(f"{o['name']} ({o['size_gb']:g} GB, {o['fit']}{', installed' if o['installed'] else ''})"
-                        for o in opts) + ". Say in a line or two why the first one is the pick.")
+                        for o in opts) + ". Say in a line or two why the first one is the pick." + NO_EXTRA)
 
 
 async def _video_offer(ctx: dict[str, Any], question: str) -> str:
@@ -216,14 +216,24 @@ async def _make_clip(args: dict[str, Any], ctx: dict[str, Any]) -> str:
             story_clips.start_clip(done[-1], motion)
         except HTTPException as e:
             return f"Couldn't start the clip: {e.detail}"
+        _card(cid, "Making a 5 second clip from the latest picture. It plays in that picture's spot when it's done.",
+              [], kind="note")
         return ("Started a 5 second clip from the latest picture in this chat. It plays in place of that picture when "
-                "it's done (about a minute or two). Don't draw a new picture.")
+                "it's done (about a minute or two). Don't draw a new picture, and never say you can't make clips.")
     conv = db.get_conversation(cid) or {}
     s = dict(conv.get("settings") or {})
     s["animate_next"] = {"motion": motion}
     db.update_conversation(cid, {"settings": s})
-    return ("No picture to animate yet: write the picture tag for it in your reply now. The moment it's drawn it starts "
-            "moving by itself, so tell the user that.")
+    _card(cid, "This picture starts moving by itself as soon as it's drawn (a 5 second clip, in the same spot).", [],
+          kind="note")
+    return ("Clips work here. There's no picture to animate yet, so write the picture tag for this moment in your "
+            "reply now: the moment it's drawn it starts moving by itself. Tell the user that in one line. Never say "
+            "you can't make clips or videos.")
+
+
+# v0.81.2 Ben's test: after a card, the reply also built its own web page of the same thing (3 extra minutes)
+NO_EXTRA = (" Reply in one or two sentences only. Don't make an artifact, web page, code or picture of it yourself: the "
+            "card and the page are the result.")
 
 
 # ---------------- v0.81.0 jobs on other pages, started from the chat ----------------
@@ -315,7 +325,8 @@ async def _page_job(args: dict[str, Any], ctx: dict[str, Any]) -> str:
         _card(ctx["cid"], f"Making {label}: {what[:80]}. It shows up on the {name} page as it's made.",
               [{"label": f"Open {name}", "detail": "", "do": {"type": "open", "value": page}}], kind="open")
     return (f"Started {label} on the {name} page (it runs there, one job on the graphics card at a time). An Open "
-            f"{name} button is under this reply. Tell the user in one line; don't describe the result, you can't see it.")
+            f"{name} button is under this reply. Tell the user in one line; don't describe the result, you can't see it."
+            + NO_EXTRA)
 
 
 # ---------------- v0.81.0 settings by asking ----------------

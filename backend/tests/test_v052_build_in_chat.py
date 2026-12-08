@@ -136,7 +136,9 @@ def test_texture_requests(text, what, kind):
 
 
 @pytest.mark.parametrize("text", ["why does my minecraft texture show purple and black",
-                                  "add the texture to my mod code in java", "make a texture for my story cover"])
+                                  "add the texture to my mod code in java", "make a texture for my story cover",
+                                  "Make me a Minecraft mod for 1.21 Fabric that adds copper tools (pickaxe, axe, shovel, "
+                                  "sword, hoe) with their own textures and crafting recipes."])
 def test_not_texture_requests(text):
     from burrow import coding
     assert coding.texture_request(text) is None

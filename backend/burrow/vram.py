@@ -36,6 +36,34 @@ def _chat_mb() -> int:
 comfy.manager.chat_mb = _chat_mb
 
 
+
+def chat_host_mb(model: dict[str, Any] | None) -> int:
+    """v0.81.2 RAM the chat model needs next to the graphics card: the engine itself, plus the part of the model that
+    stays in RAM (Qwen4's word table is read into RAM on Windows). Ben's test: parking the image model in RAM without
+    counting that made Windows swap to disk, and both swaps took 40 to 150 s."""
+    if not model:
+        return LLAMA_HOST_MB
+    try:
+        lazy = int(llm.model_info(model).get("lazy_bytes") or 0)
+    except Exception:  # noqa: BLE001 - an unreadable file just means no extra
+        lazy = 0
+    return LLAMA_HOST_MB + lazy // (1024 * 1024)
+
+
+def _log_swap(entry: dict[str, Any]) -> None:
+    """v0.81.2 every swap, step by step with seconds and free RAM, in logs/swaps.log (stays on this PC)."""
+    import json
+    try:
+        path = config.LOG_DIR / "swaps.log"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.stat().st_size > 2_000_000:
+            path.replace(path.with_suffix(".old.log"))
+        line = {**entry, "at": time.strftime("%Y-%m-%d %H:%M:%S"), "ram_now_mb": warm.ram().get("available_mb", 0)}
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(line) + "\n")
+    except OSError:
+        pass
+
 class RoomError(RuntimeError):
     def __init__(self, message: str, code: str, details: dict[str, Any] | None = None):
         super().__init__(message)
@@ -88,7 +116,8 @@ class Swapper:
     def say(self, text: str, kind: str = "swap") -> None:
         self.activity = {"text": text, "kind": kind, "since": time.time()}
         if self._timer is not None:
-            self._timer["steps"].append([text, time.monotonic()])
+            # v0.81.2 free RAM at each step goes in the swap log, to see when Windows starts swapping to disk
+            self._timer["steps"].append([text, time.monotonic(), warm.ram().get("available_mb", 0)])
 
     def done(self) -> None:
         self.activity = None
@@ -97,12 +126,13 @@ class Swapper:
             return
         end = time.monotonic()
         steps = []
-        for i, (text, start) in enumerate(t["steps"]):
+        for i, (text, start, *ram) in enumerate(t["steps"]):
             stop = t["steps"][i + 1][1] if i + 1 < len(t["steps"]) else end
-            steps.append({"text": text.rstrip("…"), "seconds": round(stop - start, 1)})
+            steps.append({"text": text.rstrip("…"), "seconds": round(stop - start, 1), **({"ram_free_mb": ram[0]} if ram else {})})
         self.last_swap = {"to": t["to"], "seconds": round(end - t["t0"], 1), "steps": steps, "warm": t["warm"],
                           "at": time.time()}
         self.history = [*self.history, self.last_swap][-HISTORY:]
+        _log_swap(self.last_swap)
 
     def status(self) -> dict[str, Any]:
         parked = comfy.manager.parked and comfy.manager.running()
@@ -129,7 +159,8 @@ class Swapper:
         if voice_plus.engine.running() and not voice_plus.engine.lock.locked() and not voice_plus.book_on_gpu():
             await voice_plus.engine.stop()
 
-    async def free_image_engine(self, tell: Callable[[str], None], gpu_layers: int | None = None) -> None:
+    async def free_image_engine(self, tell: Callable[[str], None], gpu_layers: int | None = None,
+                                chat_model: dict[str, Any] | None = None) -> None:
         """Make the image engine give its VRAM back, keeping as much ready for the next picture as RAM allows:
         1. spare RAM for the model: park it in RAM (next picture skips the engine start and the read from disk);
         2. RAM only for the engine: empty it but keep it running (next picture skips the engine start);
@@ -141,14 +172,15 @@ class Swapper:
                                 "it to finish (or cancel it) and try again.", code="images_busy")
         held = await comfy.manager.vram_mb()
         keep = gpu_layers is None and self.keep_warm()
+        host = chat_host_mb(chat_model)
         # Parked, the model moves from VRAM into RAM; the engine's own RAM is already counted as used.
-        if keep and warm.ram_ok(held + LLAMA_HOST_MB):
+        if keep and warm.ram_ok(held + host):
             tell("Moving the image model to RAM…")
             if await comfy.manager.park():
                 self.mark_warm()
                 self.note = ""
                 return
-        elif keep and warm.ram_ok(LLAMA_HOST_MB):
+        elif keep and warm.ram_ok(host):
             tell("Putting the image model away…")
             if await comfy.manager.park(empty=True):
                 self.note = (f"The image model ({held / 1024:.1f} GB) didn't fit in spare RAM next to chat, so Burrow "
@@ -296,7 +328,7 @@ class Swapper:
             self.begin("chat")
             try:
                 await self.stop_voice()
-                await self.free_image_engine(tell, want.get("gpu_layers"))
+                await self.free_image_engine(tell, want.get("gpu_layers"), model)
                 tell(f"Loading chat model {model['name']}…")
                 try:
                     await llm.manager.load(model["id"], want.get("ctx") or 8192, want.get("gpu_layers"),
@@ -335,7 +367,7 @@ class Swapper:
             model = db.get_model(model_id)
             name = model["name"] if model else ""
             try:
-                await self.free_image_engine(lambda t: self.say(t), gpu_layers)
+                await self.free_image_engine(lambda t: self.say(t), gpu_layers, model)
                 self.say(f"Loading chat model {name}…")
                 try:
                     return await llm.manager.load(model_id, ctx, gpu_layers, force,
