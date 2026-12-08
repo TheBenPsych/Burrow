@@ -2024,7 +2024,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             ask_text = user_msg["content"] if user_msg else (
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
             web = modes.web_now(conv, ask_text, _is_story(conv)) if ask_text and not cont_msg else "off"
-            web_ok = modes.mode_of(conv, "web") is not False and modes.online_allowed()
+            web_ok = modes.mode_of(conv, "web") is not False and modes.web_auto_allowed()  # searches it starts itself
             if web in ("off", "maybe") and web_ok and not _is_story(conv) and helpful.asks_numbers(ask_text) \
                     and not cont_msg:
                 web = "on"  # v0.83.0 prices, specs and dates are checked with a quick search, not guessed
