@@ -3,6 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.81.1] – 2026-12-08 · Updates you can see, and no "missing files" message while updating
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Update now shows the installer's progress bar.** Before, the update ran with nothing on screen for a minute or two,
+  so it was easy to think Burrow had closed and open it again too early.
+
+### Performance fixes
+- **Updates are about a minute faster** when Burrow is installed for every Windows account. Setup no longer resets the
+  sharing rights of the shared engines and models folder on every update (only the first time it makes the folder).
+
+### Bug fixes
+- **Opening Burrow while an update is installing no longer says "This copy of Burrow is missing some of its files".**
+  It now says Burrow is updating and opens by itself when done.
+
 ## [0.81.0] – 2026-12-07 · Ask for settings and page tools in the chat
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

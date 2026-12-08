@@ -503,6 +503,11 @@ def _main() -> int:
             return 2
     if "--reset-pin" in sys.argv:  # v0.79.0: Start menu → Reset Burrow PIN (forgot the PIN)
         return reset_pin()
+    from burrow import selfupdate
+    if selfupdate.update_installing():  # v0.81.1: opened again while the update is still being put in place
+        message("Burrow is installing an update right now.\n\n"
+                "It opens by itself when the update is done, usually within two minutes. You don't need to do anything.")
+        return 0
     lock = single_instance()
     for _ in range(30):  # v0.51.1: an old copy that is still closing (after Update now) gets 15 seconds, quietly
         if lock is not None:

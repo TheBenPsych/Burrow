@@ -49,3 +49,4 @@ desktop.ini
 dist/
 build/
 backend/burrow/static/
+*.egg-info/
