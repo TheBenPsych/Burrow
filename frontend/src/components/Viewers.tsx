@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { GalleryImage, attachmentUrl } from "../api";
 import { EditWithWords } from "./EditWithWords";
-import { IconChevronLeft, IconChevronRight, IconDownload, IconFile, IconVideo, IconX } from "./icons";
+import { IconChevronLeft, IconChevronRight, IconCopy, IconDownload, IconFile, IconVideo, IconX } from "./icons";
 import { Markdown } from "./Markdown";
 import { toast } from "./Toast";
 
@@ -16,6 +16,26 @@ function picId(a: HTMLAnchorElement): string | null {
   const m = PIC.exec(new URL(a.href, location.href).pathname);
   return m ? m[1] : null;
 }
+
+/** v0.81.2 Copy a picture so it pastes anywhere (Ctrl+V). The clipboard only takes PNG, so others are redrawn. */
+export async function copyPicture(id: string) {
+  try {
+    let blob = await (await fetch(`/api/images/${id}/file`)).blob();
+    if (blob.type !== "image/png") {
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width; c.height = bmp.height;
+      c.getContext("2d")!.drawImage(bmp, 0, 0);
+      blob = await new Promise<Blob>((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error("no picture"))), "image/png"));
+    }
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    toast("Picture copied. Paste it anywhere with Ctrl+V.");
+  } catch {
+    toast("Couldn't copy this picture. Use Download instead.");
+  }
+}
+
+const imageIdOf = (src: string) => /\/api\/images\/([A-Za-z0-9_-]+)\/(file|thumb)/.exec(src)?.[1] || "";
 
 export function PictureViewerHost() {
   const [v, setV] = useState<View | null>(null);
@@ -45,9 +65,20 @@ export function PictureViewerHost() {
       e.dataTransfer.setData("DownloadURL", `image/png:burrow-${m[1]}.png:${url}`);
       e.dataTransfer.setData("text/uri-list", url);
     };
+    // v0.81.2 Right-click a picture: copy it (the app window has no menu of its own for that).
+    const menu = (e: MouseEvent) => {
+      const img = e.target as HTMLImageElement | null;
+      if (!img || img.tagName !== "IMG") return;
+      const id = imageIdOf(img.src);
+      if (!id) return;
+      e.preventDefault();
+      copyPicture(id);
+    };
     window.addEventListener("click", click, true);
     window.addEventListener("dragstart", drag);
-    return () => { window.removeEventListener("click", click, true); window.removeEventListener("dragstart", drag); };
+    window.addEventListener("contextmenu", menu);
+    return () => { window.removeEventListener("click", click, true); window.removeEventListener("dragstart", drag);
+      window.removeEventListener("contextmenu", menu); };
   }, []);
   useEffect(() => {
     if (!v || editing) return;
@@ -71,6 +102,7 @@ export function PictureViewerHost() {
       <div className="pv-top">
         <span className="pv-count">{v.ids.length > 1 ? `${v.i + 1} of ${v.ids.length}` : ""}</span>
         <div className="pv-btns">
+          <button className="btn small" onClick={() => copyPicture(id)} title="Copy, then paste anywhere with Ctrl+V"><IconCopy className="ico" /> Copy</button>
           <a className="btn small" href={src} download={`burrow-${id}.png`}><IconDownload className="ico" /> Download</a>
           {v.redo && v.i === v.ids.indexOf(id) && <button className="btn small" onClick={() => { v.redo!(); setV(null); }}>Redo</button>}
           <button className="btn small" onClick={() => setEditing(true)}>Change with words</button>

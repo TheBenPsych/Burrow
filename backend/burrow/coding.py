@@ -99,12 +99,18 @@ _NOT_ART = re.compile(r"\b(java|code|json|model file|blockstate|register|registr
                       r"pack\.mcmeta|resource ?pack format|how (do|to|can)|why|error|crash|fix)\b", re.I)
 
 
+_WHOLE_MOD = re.compile(r"\b(a|my|the|this|new)\s+(\w+\s+){0,3}(mod|modpack|datapack|data pack|resource ?pack|"
+                        r"addon)\b|\bmod (for|that|which|to)\b|\b(recipes?|crafting|fabric|forge|neoforge)\b", re.I)
+
+
 def texture_request(text: str) -> dict[str, str] | None:
     """v0.52.0: "make a Minecraft texture for a grass block" → {"what": "grass block", "kind": "block"}. Such a picture
     is drawn by the Game art texture maker (a real picture made into pixel art), not typed out as a grid of letters by
     the chat model. Questions about textures, and code that uses them, stay with the chat model."""
     t = (text or "").strip()
     if len(t) > 400 or not _TEXTURE.search(t) or not _GAME.search(t) or _NOT_ART.search(t):
+        return None
+    if _WHOLE_MOD.search(t):  # v0.81.2 a whole mod (with textures in it) is a coding job, not one texture
         return None
     if not re.search(r"\b(make|create|draw|design|paint|generate|give me|i need|i want|can you)\b", t, re.I):
         return None
