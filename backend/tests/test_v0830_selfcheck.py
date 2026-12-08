@@ -29,10 +29,12 @@ def test_bank_is_well_formed():
         assert set(c.get("route") or {}) <= {"web", "tools", "story", "code", "photos"}, c["id"]
 
 
-def test_routes_match_the_bank():
+def test_routes_match_the_bank(monkeypatch):
     """What Burrow's own code decides for each everyday question (search, tools, story, code), without a model.
     Cases marked "known" are tracked in docs/TODO.md and skipped here until their fix lands."""
-    from burrow import selfcheck
+    from burrow import helpful, selfcheck
+    # a fresh Burrow: no characters of your own (other tests make one called Ivy, and "show me Ivy" draws her)
+    monkeypatch.setattr(helpful.db, "list_characters", lambda *a, **k: [])
     wrong = {}
     fixed = []
     for c in selfcheck.bank():
