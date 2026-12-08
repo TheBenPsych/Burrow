@@ -66,6 +66,13 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   doesn't make up prices, and searches known problems for a specific car or device (make, model and year).
 - Next-step buttons under replies suggest things to do next ("Make it move" under a new picture) before questions.
 
+## [0.81.4] – 2026-12-08 · Right-click to fix spelling
+
+### Bug fixes
+- **Right-click a misspelled word to fix it.** In the chat box (and every other text box), right-clicking a word with
+  a red squiggle now shows spelling suggestions to pick from, plus Cut, Copy, Paste and "Add to dictionary", like any
+  normal Windows text box. Right-clicking selected text lets you copy it. Right-clicking a picture still copies it.
+
 ## [0.81.3] – 2026-12-08 · Model picks on the Models page, and truer sizes before you download
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

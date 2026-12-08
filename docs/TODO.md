@@ -75,7 +75,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 
 | Item | Status |
 |---|---|
-| Right-click spelling suggestions (thread "Add spelling fixes on right-click") | To do |
+| Right-click spelling suggestions (thread "Add spelling fixes on right-click") | Done in v0.81.4 |
 | Uncensored Qwen4 pick and where recommendations live (thread "Find an uncensored Qwen4 that fits") | To do |
 | Updater: no "missing files" message mid-update | Done in v0.81.1 |
 
