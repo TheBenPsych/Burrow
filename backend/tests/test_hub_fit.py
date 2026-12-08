@@ -1,0 +1,131 @@
+"""v0.81.2: before a download, Burrow reads the first few MB of a file on Hugging Face to see what really goes on the
+graphics card (Qwen4's disk table, expert models whose experts can sit in normal RAM)."""
+import asyncio
+import struct
+
+import httpx
+
+GiB = 1024 ** 3
+
+
+def _s(x: str) -> bytes:
+    b = x.encode()
+    return struct.pack("<Q", len(b)) + b
+
+
+def _header(tensors: list[tuple[str, int]], arch: str = "qwen4", experts: int = 256, pad_kb: int = 0) -> bytes:
+    """Just the header of a GGUF file (no weights). The last tensor runs to the end of the file."""
+    u32 = lambda k, v: _s(k) + struct.pack("<I", 4) + struct.pack("<I", v)  # noqa: E731
+    kvs = [_s("general.architecture") + struct.pack("<I", 8) + _s(arch),
+           u32(f"{arch}.block_count", 40), u32(f"{arch}.context_length", 262144),
+           u32(f"{arch}.embedding_length", 2048), u32(f"{arch}.attention.head_count", 16),
+           u32(f"{arch}.attention.head_count_kv", 2), u32(f"{arch}.expert_count", experts),
+           _s("tokenizer.ggml.pad") + struct.pack("<I", 8) + _s("x" * (pad_kb * 1024))]
+    out = b"GGUF" + struct.pack("<IQQ", 3, len(tensors), len(kvs)) + b"".join(kvs)
+    off = 0
+    for name, n in tensors:
+        out += _s(name) + struct.pack("<I", 1) + struct.pack("<Q", max(n, 1)) + struct.pack("<I", 0) + struct.pack("<Q", off)
+        off += n
+    return out + b"\0" * (-len(out) % 32)
+
+
+def _hub(monkeypatch, repo: str, files: dict[str, tuple[int, bytes]], seen: list | None = None):
+    from burrow import hf
+    hf._HEADER_CACHE.clear()
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        p = req.url.path
+        if p == f"/api/models/{repo}":
+            return httpx.Response(200, json={"id": repo, "tags": ["gguf"]})
+        if p == f"/api/models/{repo}/tree/main":
+            return httpx.Response(200, json=[{"type": "file", "path": f, "lfs": {"size": sz, "oid": "oid-" + f}}
+                                             for f, (sz, _h) in files.items()])
+        for f, (sz, head) in files.items():
+            if p == f"/{repo}/resolve/main/{f}":
+                if seen is not None:
+                    seen.append((f, req.headers.get("Range")))
+                rng = req.headers.get("Range", "")
+                end = int(rng.split("-")[1]) + 1 if rng else len(head)
+                return httpx.Response(206, content=(head + b"\0" * end)[:end])
+        return httpx.Response(404)
+
+    monkeypatch.setattr(hf, "transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(hf.gpu, "status", lambda: {"available": True, "total_mb": 24576, "name": "RTX 3090"})
+
+
+def test_header_from_bytes_reads_sizes():
+    from burrow import gguf
+    size = 31 * GiB
+    head = _header([("blk.0.ffn_up_exps.weight", 18 * GiB), ("per_layer_token_embd.weight", 0)])
+    meta, sizes = gguf.header_from_bytes(head, size)
+    assert meta["general.architecture"] == "qwen4"
+    assert sizes["blk.0.ffn_up_exps.weight"] == 18 * GiB
+    assert 12 * GiB - 4096 < sizes["per_layer_token_embd.weight"] <= 13 * GiB
+    try:
+        gguf.header_from_bytes(head[:100], size)
+        raise AssertionError("short data must ask for more")
+    except gguf.GGUFError as e:
+        assert "Unexpected end" in str(e)
+
+
+def test_qwen4_on_hub_uses_the_real_disk_table(monkeypatch):
+    """A Qwen4 build whose table is bigger than Burrow's name-based guess: the real header wins, and it fits."""
+    from burrow import hf
+    repo = "someone/Qwen4-35B-A3B-Uncensored-GGUF"
+    f1, f2 = "Qwen4-35B-A3B-Uncensored-AD-IQ3_S.gguf", "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf"
+    files = {
+        f1: (int(29 * GiB), _header([("blk.0.ffn_up_exps.weight", int(16.5 * GiB)), ("per_layer_token_embd.weight", 0)])),
+        f2: (int(35.9 * GiB), _header([("blk.0.ffn_up_exps.weight", int(20.5 * GiB)), ("per_layer_token_embd.weight", 0)])),
+    }
+    _hub(monkeypatch, repo, files)
+    out = asyncio.run(hf.repo_files(repo, 8192))
+    by = {g["quant"]: g for g in out["files"]}
+    assert by["IQ3_S"]["measured"] and by["IQ3_S"]["fit"] == "fits", by["IQ3_S"]
+    assert by["IQ3_S"]["need_mb"] < 19 * 1024
+    assert by["Q4_K_M"]["fit"] in ("fits", "tight")
+    assert any(g.get("recommended") for g in out["files"])
+    assert all("part_sizes" not in g for g in out["files"])
+
+
+def test_big_expert_model_fits_with_experts_in_ram(monkeypatch):
+    """Too big for the card on its own, but an expert model: Burrow says it runs with some experts in RAM."""
+    from burrow import hf
+    monkeypatch.setattr(hf.fit, "auto_fit", lambda *a, **k: None)
+    import burrow.warm as warm
+    monkeypatch.setattr(warm, "ram", lambda: {"available_mb": 28 * 1024, "total_mb": 32 * 1024})
+    repo = "someone/Big-80B-A3B-GGUF"
+    f = "Big-80B-A3B-Q4_K_M.gguf"
+    _hub(monkeypatch, repo, {f: (int(30 * GiB), _header([("blk.0.ffn_up_exps.weight", 0)], arch="qwen3next", experts=512))})
+    out = asyncio.run(hf.repo_files(repo, 8192))
+    g = out["files"][0]
+    assert g["fit"] == "tight" and "experts" in g["fit_text"], g
+
+
+def test_ordinary_models_are_not_probed(monkeypatch):
+    from burrow import hf
+    seen: list = []
+    repo = "someone/Story-12B-GGUF"
+    _hub(monkeypatch, repo, {"Story-12B-Q4_K_M.gguf": (int(7.5 * GiB), b"")}, seen)
+    out = asyncio.run(hf.repo_files(repo, 8192))
+    assert out["files"][0]["fit"] == "fits" and not seen
+
+
+def test_bad_header_falls_back_to_the_guess(monkeypatch):
+    from burrow import hf
+    repo = "someone/Qwen4-35B-A3B-Odd-GGUF"
+    _hub(monkeypatch, repo, {"Qwen4-35B-A3B-Odd-IQ4_XS.gguf": (int(30 * GiB), b"not a gguf")})
+    out = asyncio.run(hf.repo_files(repo, 8192))
+    g = out["files"][0]
+    assert not g.get("measured") and g["need_mb"] > 0
+
+
+def test_long_header_is_read_in_a_second_try(monkeypatch):
+    from burrow import hf
+    monkeypatch.setattr(hf, "HEADER_TRIES", (64 * 1024, 4 * 1024 * 1024))
+    seen: list = []
+    repo = "someone/Qwen4-35B-A3B-Long-GGUF"
+    f = "Qwen4-35B-A3B-Long-IQ4_XS.gguf"
+    _hub(monkeypatch, repo, {f: (int(30 * GiB), _header([("blk.0.w", int(19 * GiB)), ("per_layer_token_embd.weight", 0)],
+                                                          pad_kb=200))}, seen)
+    out = asyncio.run(hf.repo_files(repo, 8192))
+    assert out["files"][0]["measured"] and len(seen) == 2

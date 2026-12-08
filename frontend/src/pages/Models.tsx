@@ -7,6 +7,7 @@ import { GlyphSvg } from "../components/glyphs";
 import { Modal } from "../components/Modal";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
+import { ChatPicks } from "../components/ChatPicks";
 
 const QUICK = ["uncensored", "abliterated", "roleplay", "story", "Qwen", "Gemma", "Mistral"];
 
@@ -70,7 +71,7 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
           </div>
           {tab === "installed" && <Installed models={installed} sys={sys} reload={loadInstalled} refreshSys={refreshSys} onGet={() => setTab("get")}
             onStarted={() => api.downloads().then(setDls)} />}
-          {tab === "get" && <Browse sys={sys} onStarted={() => api.downloads().then(setDls)} />}
+          {tab === "get" && <Browse sys={sys} go={go} onStarted={() => api.downloads().then(setDls)} />}
           {tab === "images" && <ImageInstalled reloadKey={imageReload} onGet={() => setTab("get-image")} onStarted={() => api.downloads().then(setDls)} />}
           {tab === "get-image" && <ImageBrowse onStarted={() => api.downloads().then(setDls)} />}
         </div>
@@ -235,7 +236,7 @@ function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
   );
 }
 
-function Browse({ sys, onStarted }: { sys: SystemInfo | null; onStarted: () => void }) {
+function Browse({ sys, go, onStarted }: { sys: SystemInfo | null; go: (page: string, id?: string) => void; onStarted: () => void }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("trending");
   const [results, setResults] = useState<HubResult[] | null>(null);
@@ -250,6 +251,7 @@ function Browse({ sys, onStarted }: { sys: SystemInfo | null; onStarted: () => v
 
   return (
     <div>
+      <ChatPicks go={go} onStarted={onStarted} />
       <form className="search" onSubmit={(e) => { e.preventDefault(); search(q, sort); }}>
         <input type="text" placeholder="Search Hugging Face (e.g. Mistral, Qwen, story, uncensored)" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={sort} onChange={(e) => { setSort(e.target.value); search(q, e.target.value); }} aria-label="Sort">

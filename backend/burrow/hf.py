@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 from urllib.parse import quote
 
 import httpx
 
-from . import config, db, fit, gpu
+from . import config, db, fit, gguf, gpu
 
 SPLIT_RE = re.compile(r"^(?P<base>.+)-(?P<part>\d{5})-of-(?P<total>\d{5})\.gguf$", re.I)
 QUANT_RE = re.compile(
@@ -129,6 +130,7 @@ def group_gguf_files(tree: list[dict[str, Any]]) -> list[dict[str, Any]]:
         g["quant"] = quant_label(g["key"])
         g["parts"] = len(g["files"])
         sizes = g.pop("_sizes")
+        g["part_sizes"] = sizes
         # v0.48.0: the part that stays on the disk (Qwen4's n-gram table) never goes on the graphics card
         g["lazy_bytes"] = fit.lazy_guess(g["key"], g["quant"], [sizes[f] for f in g["files"]])
         if g["quant"] == "GGUF" and g["size_bytes"] < MIN_MODEL_BYTES:
@@ -163,28 +165,116 @@ async def repo_tree(repo: str) -> list[dict[str, Any]]:
     return await _get_json(f"/api/models/{quote(repo, safe='/')}/tree/main", {"recursive": "true"})
 
 
+# v0.81.2: what Burrow learned from the first few MB of a file on Hugging Face, by file id (it never changes).
+_HEADER_CACHE: dict[str, dict[str, Any]] = {}
+HEADER_TRIES = (12 * 1024 * 1024, 48 * 1024 * 1024)  # most headers are 3-10 MB (the word list); a few are bigger
+MAX_HEADER_PROBES = 6
+MOE_NAME_RE = re.compile(r"(?<![a-z0-9])a\d+(?:\.\d+)?b(?![a-z0-9])", re.I)  # "-A3B": a mixture-of-experts model
+
+
+async def _remote_header(repo: str, path: str, size: int, oid: str) -> dict[str, Any] | None:
+    """Metadata summary + the bytes that stay on the disk, read from the start of a file on Hugging Face."""
+    key = oid or f"{repo}/{path}:{size}"
+    if key in _HEADER_CACHE:
+        return _HEADER_CACHE[key]
+    url = f"/{quote(repo, safe='/')}/resolve/main/{quote(path, safe='/')}"
+    for want in HEADER_TRIES:
+        want = min(want, size) if size else want
+        try:
+            async with client(auth=False, timeout=30) as c:
+                r = await c.get(url, headers={"Range": f"bytes=0-{want - 1}", "Accept-Encoding": "identity"})
+            if r.status_code in (401, 403) and "Authorization" in headers():
+                async with client(timeout=30) as c:
+                    r = await c.get(url, headers={"Range": f"bytes=0-{want - 1}", "Accept-Encoding": "identity"})
+            if r.status_code not in (200, 206):
+                return None
+            meta, sizes = gguf.header_from_bytes(r.content[:want], size)
+        except gguf.GGUFError as e:
+            if "Unexpected end" in str(e) and want < size:
+                continue
+            return None
+        except (httpx.HTTPError, ValueError, OverflowError, MemoryError):
+            return None
+        info = gguf.summarize(meta)
+        info["lazy_bytes"] = sum(n for name, n in sizes.items() if name.startswith(gguf.LAZY_TENSORS))
+        _HEADER_CACHE[key] = info
+        return info
+    return None
+
+
+async def _group_header(repo: str, grp: dict[str, Any]) -> dict[str, Any] | None:
+    """Read every part's header (a split model's parts each list their own tensors) and add them up."""
+    sizes = grp.get("part_sizes") or {}
+    got = await asyncio.gather(*(_remote_header(repo, f, sizes.get(f, 0), grp["oids"].get(f, "")) for f in grp["files"]))
+    if not got or got[0] is None or any(g is None for g in got):
+        return None
+    info = dict(got[0])
+    info["lazy_bytes"] = sum(int(g.get("lazy_bytes") or 0) for g in got)  # type: ignore[union-attr]
+    return info
+
+
+def _worth_probing(repo: str, grp: dict[str, Any], budget_mb: int) -> bool:
+    """Read the real header only where the guess can be badly wrong: Qwen4's disk table, and expert models that look
+    too big (their experts can sit in normal RAM). Ordinary models are guessed well from their size."""
+    name = f"{repo.rsplit('/', 1)[-1]} {grp['key'].rsplit('/', 1)[-1]}"
+    if not (fit.LAZY_MODEL_RE.search(name) or MOE_NAME_RE.search(name)):
+        return False
+    size_mb = grp["size_bytes"] / fit.MB
+    return budget_mb <= 0 or budget_mb * 0.5 <= size_mb <= budget_mb * 3
+
+
+def _rate(grp: dict[str, Any], ctx: int, budget: int, info: dict[str, Any] | None) -> None:
+    """Fill in need_mb / fit / fit_text, the same way the My chat models list does after a download."""
+    lazy = int(info["lazy_bytes"]) if info is not None else grp.get("lazy_bytes", 0)
+    weights = max(grp["size_bytes"] - lazy, 0)
+    kv = (info or {}).get("kv_bytes_per_token") or None
+    need = fit.estimate_mb(weights, ctx, kv)
+    level = fit.classify(need, budget)
+    text = fit.describe(level)
+    if level == "too_big" and fit.auto_fit(weights, ctx, kv, budget):
+        level, text = "tight", "Fits: Burrow will shrink its memory a little when it loads"
+    elif level == "too_big" and info is not None:
+        from . import llm, warm  # here, not at the top: llm imports this module's neighbours
+        spill = llm.moe_spill(info, weights, ctx, kv, budget, warm.ram().get("available_mb", 0))
+        if spill:
+            level, text = "tight", "Fits: some of its experts will sit in normal RAM (a little slower)"
+            need = spill["need_mb"]
+    grp["need_mb"] = need
+    grp["fit"] = level
+    grp["fit_text"] = text
+    if info is not None:
+        grp["lazy_bytes"] = lazy
+        grp["measured"] = True  # sizes read from the file itself, not guessed
+
+
 async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     info = await _get_json(f"/api/models/{quote(repo, safe='/')}")
     tree = await repo_tree(repo)
     groups = group_gguf_files(tree)
     g = gpu.status()
     budget = fit.total_budget_mb(g)
+    probe = [grp for grp in groups if _worth_probing(repo, grp, budget)][:MAX_HEADER_PROBES]
+    headers_got = await asyncio.gather(*(_group_header(repo, grp) for grp in probe)) if probe else []
+    found = {id(grp): h for grp, h in zip(probe, headers_got)}
     best = best_shared = None
     for grp in groups:  # sorted small -> large
-        need = fit.estimate_mb(grp["size_bytes"] - grp.get("lazy_bytes", 0), ctx)
-        grp["need_mb"] = need
-        grp["fit"] = fit.classify(need, budget)
-        grp["fit_text"] = fit.describe(grp["fit"])
-        grp["room_for_images"] = budget > 0 and need <= budget - fit.IMAGE_RESERVE_MB
+        _rate(grp, ctx, budget, found.get(id(grp)))
+        need = grp["need_mb"]
+        grp["room_for_images"] = budget > 0 and grp["fit"] == "fits" and need <= budget - fit.IMAGE_RESERVE_MB
         real_quant = grp["quant"] != "GGUF"
         if grp["fit"] == "fits" and real_quant:
             best = grp
         if grp["room_for_images"] and real_quant:
             best_shared = grp
+    if best is None:  # nothing fits outright: the biggest one that still runs (experts in RAM, smaller memory)
+        best = next((grp for grp in reversed(groups) if grp["fit"] == "tight" and grp["quant"] != "GGUF"
+                     and not grp_is_tiny(grp)), None)
     # Prefer a size that leaves room for images (Burrow's story mode), unless it's a very low quality squeeze.
     pick = best_shared if best_shared is not None and not grp_is_tiny(best_shared) else best
     if pick is not None:
         pick["recommended"] = True
+    for grp in groups:
+        grp.pop("part_sizes", None)
     tags = info.get("tags") or []
     return {
         "repo": repo,
