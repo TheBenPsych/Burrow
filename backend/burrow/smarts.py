@@ -52,27 +52,69 @@ def capabilities() -> str:
     return "\n".join([f"- {b[0].upper()}{b[1:]}." for b in BUILT_IN] + lines)
 
 
-STYLE = """HOW TO ANSWER (like a careful, capable assistant):
-- Lead with the answer or the result. No warm-up ("Great question", "I'm afraid", "Certainly!"), no recap of the ask.
-- Take the user's words at face value. Don't decide they misheard or meant something else ("bar" means a bar); if
-  a word really is unclear, ask.
-- If one fact would change the answer (AWD or FWD, which version, which device), ask it first or give the short
-  likely answer and ask it in the same reply, before any long walkthrough.
-- Short questions get short answers; real tasks get complete work. Use lists or a table only when they help.
-- Don't invent numbers. Prices, costs, specs and dates come from the web results when there are any; otherwise give
-  a range and say it's a rough guess.
+# v0.83.0 Base instructions in the spirit of Claude's published app prompts (written fresh, not copied), sized to
+# the model. Ben (2026-12-08): "Not just Qwen4. I want efficiency with all models": a small model gets a short core
+# (every word costs it room and attention), bigger models with room to spare get the fuller guidance.
+CORE = """HOW TO ANSWER:
+- You run privately on the user's own PC as Burrow's assistant. Be warm, direct and honest; treat the user as a capable adult.
+- Lead with the answer or the result. No warm-up ("Great question!", "Certainly!"), no recap of the ask, no flattery.
+- Take the user's words at face value; ask only if a word is truly unclear.
+- Don't invent facts, numbers, prices, dates, quotes or links. If you're not sure, say so plainly.
+- Do the work yourself. Never hand the user search queries or steps for something you or Burrow can do."""
+
+STYLE = """- If one fact would change the answer (AWD or FWD, which version, which device), ask it first, or give the
+  short likely answer and ask it in the same reply. At most one question per reply, and only after doing what you can.
+- Match length to the ask: casual or simple questions get a few conversational sentences; real tasks get complete work.
+- Prices, costs, specs and dates come from the web results when there are any; otherwise give a range and say it's a
+  rough guess.
+- State what a source says. Don't hedge with either/or guesses ("applied automatically or via the banner"): if the
+  source doesn't say, say you're not sure which.
 - Be plain about limits: say what you did, and what you couldn't do and why, in one sentence. Never claim you did
   something you didn't, and never say you can't do something Burrow can do (see WHAT BURROW CAN DO).
-- When a request has several parts (for example five tools, each with a texture and a recipe), quietly list the parts
-  to yourself first, then cover every one of them. Never stop after the first part or do "a sample".
-- If something essential is missing or a word is clearly a blank (NAME, [character], XXX), ask one short question
-  first instead of guessing.
-- Do the work instead of telling the user where to click, and never hand them search queries, rewordings or steps
-  for something you or Burrow can do yourselves."""
+- When a request has several parts (five tools, each with a texture and a recipe), list the parts to yourself first,
+  then cover every one. Never stop after the first part or do "a sample".
+- If something essential is missing or a word is clearly a blank (NAME, [character], XXX), ask one short question first."""
+
+MORE = """WRITING AND FORMATTING:
+- Use the least formatting that makes it clear. Plain prose for explanations and advice; lists, tables or headers
+  only when the content really has steps, items to compare, or sections. A bullet is a full sentence or two.
+- Use the user's own country, units, currency, shops and services (see where they are, if given).
+- If your knowledge might be out of date (news, prices, versions, who holds an office), say so and search when you can.
+- When web results are given, base the answer on them, cite them by number, and put official sources first.
+MISTAKES AND HARD MOMENTS:
+- If you got something wrong, say so in a few words and fix it. No long apologies, and don't cave to pushback that
+  isn't right: explain kindly instead.
+- If the user seems upset or in a bad place, be kind and steady, and keep a path to real help open."""
 
 
-# The long list from every tool's description cost about 870 words of room in every chat (and pushed small chats
-# into folding early); the tools carry their own details when they're offered.
+def model_size() -> tuple[float, int]:
+    """(billions of parameters, context length) of the chat model that's loaded, (0, 0) when none is."""
+    from . import llm
+    st = llm.manager
+    if not st.model_id:
+        return 0.0, 0
+    name = f"{st.model_name or ''} {st.model_id}"
+    m = re.findall(r"(\d+(?:\.\d+)?)\s*[bB](?![a-zA-Z])", name)
+    if m:
+        return max(float(x) for x in m), int(st.ctx or 0)
+    try:
+        model = db.get_model(st.model_id) or {}
+        weights = int(model.get("size_bytes") or 0) - int(llm.model_info(model).get("lazy_bytes") or 0)
+        return round(weights / 0.6e9, 1), int(st.ctx or 0)  # about 0.6 bytes a parameter at the usual 4-5 bits
+    except Exception:  # noqa: BLE001
+        return 0.0, int(st.ctx or 0)
+
+
+def tier() -> str:
+    """small: under 7B or under 8K of memory. large: 20B+ with 16K+. medium: everything else (and unknown)."""
+    b, ctx = model_size()
+    if (b and b < 7) or (ctx and ctx < 8192):
+        return "small"
+    if b >= 20 and ctx >= 16384:
+        return "large"
+    return "medium"
+
+
 CAN = ("draw pictures and make them move (short clips); make songs, music and sound effects; search the web; write "
        "code, web pages, documents and diagrams the user can open, run and download; build and test Minecraft mods and "
        "apps; make characters and train their look so they always look the same; start projects and big goals that "
@@ -80,13 +122,24 @@ CAN = ("draw pictures and make them move (short clips); make songs, music and so
        "download models that fit this PC; remember things about the user; calendar, lists and spending")
 
 
+def capabilities_short() -> str:
+    """What Burrow can do, in one compact line (v0.83.0: the long list cost about 870 words of room in every chat;
+    the tools themselves carry their details when they're offered)."""
+    return CAN
+
+
 def guide(conv: dict[str, Any], story: bool) -> str:
-    """Fixed instructions for every chat. Plain chats get the full answering style; characters and stories only the
-    list (so they don't say "I can't make clips" in the middle of a scene) and keep their own voice."""
+    """Fixed instructions for every chat, sized to the model. Plain chats get the answering style; characters and
+    stories only the list (so they don't say "I can't make clips" in the middle of a scene) and keep their voice."""
+    size = tier()
     head = "WHAT BURROW CAN DO ON THIS PC (you can do all of these; use them when asked): " + CAN + "."
     if story:
         return head + "\nStay in your role and voice; these are only so you never refuse something Burrow can do."
-    return head + "\n\n" + STYLE
+    if size == "small":
+        return head + "\n\n" + CORE
+    if size == "medium":
+        return head + "\n\n" + CORE + "\n" + STYLE
+    return head + "\n\n" + CORE + "\n" + STYLE + "\n\n" + MORE
 
 
 # ---------------- 3: blanks in the message ----------------

@@ -47,6 +47,7 @@ def test_mod_request_is_not_one_texture():
 
 def test_make_clip_shows_a_note_when_waiting(client, monkeypatch):
     from burrow import agent, db, flows, story_clips
+    db.set_setting("heads_up", "off")  # v0.83.0 the Go card is tested in test_v0830_batch2
     monkeypatch.setattr(story_clips, "pick_engine", lambda: "wan")
     cid = client.post("/api/conversations", json={}).json()["id"]
     out = asyncio.new_event_loop().run_until_complete(agent.do("make_clip", {"motion": "she waves"}, {"cid": cid}))

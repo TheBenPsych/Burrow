@@ -3,6 +3,41 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.0] – 2026-12-08 · Smarter replies, part 2
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **"Show me" a real thing shows real photos.** "Show me the Eiffel Tower" now shows real photos from Wikimedia
+  Commons, each linked to where it came from, instead of four AI drawings. Burrow still draws when you ask it to draw,
+  make or imagine something.
+- **Several jobs from one message.** "Draw her at the harbor, make it move, and add calm music" shows a plan card and
+  starts every job in order (the clip starts as soon as the picture is drawn).
+- **Long writing goes in a document.** A long guide, plan or report opens in the side panel as a document you can
+  edit and download, and the chat keeps a short opening.
+- **A heads-up before big jobs.** Clips, music and 3D models say how long they take before they start, with Go, "Go,
+  and don't ask again", and Not now.
+- **It learns from your corrections.** "No, it's AWD" is remembered for the rest of the chat.
+- **It understands your photos.** Send a photo of a part, a plant or an error with "what is this?" and Burrow looks at
+  it first, then searches the web for exactly that.
+- **One card for vague big asks.** "Make me a game" gets one card with two or three quick choices and a Start button.
+
+### Changes
+- **New base instructions, in the style of Claude's.** Warm and direct, answer first, no flattery, says when it's
+  unsure, owns mistakes without long apologies, and uses the least formatting that's clear. They're sized to the model:
+  small models get a short core, big models with room to spare get the fuller guidance.
+- **It knows where you are.** Burrow tells the model your country from Windows, so prices, shops, units and services
+  fit (no more UK-only discounts for a US user). You can set it yourself with the `region` setting.
+- **No more either/or guesses.** It states what a source says, or says it isn't sure.
+- **Numbers get checked.** Questions about prices, specs and release dates search the web first; prices that no search
+  backed up are marked as rough.
+- **"Make it move" is one button.** The separate "Animate" and "Make it move" links under a chat picture are merged.
+- Plain chats no longer show story wording on pictures ("In the story", "Click the picture you want in the story").
+
+### Bug fixes
+- When a picture needs a second try, or fails, the chat now says what happened in one line, with Try again. A clip
+  that runs out of graphics memory is tried once more as a shorter clip.
+
 ## [0.82.0] – 2026-12-08 · Smarter replies, closer to Claude
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

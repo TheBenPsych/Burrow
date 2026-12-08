@@ -208,9 +208,53 @@ def today_text(conv: dict[str, Any], members: list[Any]) -> str:
         return ""
     from . import websearch
     try:
-        return f"Today's date is {websearch.today()}."
+        out = f"Today's date is {websearch.today()}."
     except Exception:  # noqa: BLE001
-        return ""
+        out = ""
+    where = region()  # v0.83.0 Ben's coupon test offered UK-only NHS discounts to a US user
+    if where:
+        out += (f" The user is in {where} (from this PC's settings): use its currency, units, shops, laws and services "
+                "unless they say otherwise.")
+    return out.strip()
+
+
+_COUNTRIES = {"US": "the United States", "GB": "the United Kingdom", "UK": "the United Kingdom", "CA": "Canada",
+              "AU": "Australia", "NZ": "New Zealand", "IE": "Ireland", "IN": "India", "DE": "Germany", "FR": "France",
+              "ES": "Spain", "IT": "Italy", "NL": "the Netherlands", "SE": "Sweden", "NO": "Norway", "DK": "Denmark",
+              "FI": "Finland", "PL": "Poland", "BR": "Brazil", "MX": "Mexico", "JP": "Japan", "KR": "South Korea",
+              "CN": "China", "ZA": "South Africa", "PH": "the Philippines", "SG": "Singapore"}
+_region_cache: list[str] = []
+
+
+def region() -> str:
+    """The user's country, from Settings (region) or this PC's own region setting. "" when unknown."""
+    import locale
+    import sys
+    picked = str(db.get_setting("region", "") or "").strip()
+    if picked:
+        return picked
+    if _region_cache:
+        return _region_cache[0]
+    code = ""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            buf = ctypes.create_unicode_buffer(16)
+            if ctypes.windll.kernel32.GetUserDefaultGeoName(buf, 16):  # type: ignore[attr-defined]
+                code = buf.value
+        except Exception:  # noqa: BLE001
+            code = ""
+    if not code:
+        try:
+            loc = locale.getlocale()[0] or ""
+        except Exception:  # noqa: BLE001
+            loc = ""
+        if "_" in loc:
+            tail = loc.split("_", 1)[1].split(".")[0]
+            code = tail if len(tail) == 2 else next((k for k, v in _COUNTRIES.items() if v.endswith(tail)), "")
+    name = _COUNTRIES.get(code.upper(), code if len(code) > 2 else "")
+    _region_cache.append(name)
+    return name
 
 
 def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary: str | None = None,
@@ -246,6 +290,8 @@ def compose_system(conv: dict[str, Any], project: dict[str, Any] | None, summary
         late.append(keep)
     newest = next((m.get("content") or "" for m in reversed(recent or []) if m.get("role") == "user"), "")
     late.extend(smarts.late_notes(conv, newest if isinstance(newest, str) else ""))
+    from . import helpful  # v0.83.0 corrections and vague big asks
+    late.extend(helpful.late_notes(conv, newest if isinstance(newest, str) else "", story))
     return "\n\n".join(p for p in parts if p)
 
 

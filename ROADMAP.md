@@ -32,6 +32,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Settings by asking | "make the text bigger", "stop reading aloud", with Undo | Done (v0.81.0) |
 | Fast tool picker | the AI picks the area first, then only that area's tools, so small models stay quick | Done (v0.81.0, a quick word check) |
 | Smarter replies | knows what Burrow can do, answers first, asks about blanks, finishes every part, checks its pictures, searches again by itself, always lists sources | Done (v0.82.0) |
+| Smarter replies, part 2 | Claude-style base prompt sized to each model, real photos for "show me", several jobs from one message, documents for long writing, heads-up before big jobs, learns corrections, understands photos, checks numbers, one card for vague asks | Done (v0.83.0) |
 | One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
 
