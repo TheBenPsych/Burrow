@@ -136,6 +136,9 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Civitai search (Models and LoRAs) failing with "error 400 browsingLevel"; readable Civitai error box (thread "Fix Civitai search error on image models") | Done in v0.84.1 |
 | "What's new" notes: garbled arrow (â†’) and lines breaking mid-sentence | Done in v0.84.1 |
 | Plain steps for models that need a Hugging Face sign-in; Download greyed out without a token | Done in v0.85.0 |
+| An easy-to-find list of a chat's suggested story facts (thread "Show a chat's suggested story facts") | Done in v0.85.1 |
+| Story facts in normal chats too (outside projects), kept with that chat | Done in v0.85.1 |
+| Burrow's chat should answer "where do I find X?" about its own features | Done in v0.85.1 (story tools, notes, settings, export; more entries in selfhelp.py as needed) |
 | Model menu cut off at the top in project chats (thread "Fix cut-off model menu in projects") | Done in v0.85.2 |
 | Picks, labels and estimates always from the user's own hardware, never Ben's (friend's 4080 report) | Done in v0.83.8 |
 | Where Models and Recommended setups live (now name menu → All tools; Settings move never built): Ben to pick | To do |
