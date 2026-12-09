@@ -9,7 +9,7 @@ hasn't answered yet.
 ## Pixel Designer (2026-12-09) — Yes, both models
 Options shown: build it with both models (recommended), a chat-model-only designer, or not now. Ben picked **both
 models**, and added: it should also make 3D buildings and assets, it needs a check that there's enough memory to run
-both, and "what could it look like" asks should come back as design sheets, not ordinary pictures. Shipped v0.86.0.
+both, and "what could it look like" asks should come back as design sheets, not ordinary pictures. Shipped v0.87.0.
 
 ---
 

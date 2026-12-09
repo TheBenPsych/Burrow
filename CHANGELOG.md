@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.86.0] – 2026-12-09 · Pixel Designer for Minecraft
+## [0.87.0] – 2026-12-09 · Pixel Designer for Minecraft
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -25,6 +25,33 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Changes
 - Minecraft texture requests in a chat go to the Pixel Designer. With no chat model that can run, they still use the
   Game art texture maker.
+
+## [0.85.2] – 2026-12-09 · Model menu fits in project chats
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **The model menu no longer gets cut off on a project page.** When there isn't room above the button, it opens
+  downward instead, and it always fits the visible area and scrolls inside. The same fix applies to every drop-down menu.
+
+## [0.85.1] – 2026-12-09 · A Story facts list for every project chat
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Story facts button** at the top right of story and project chats (and **Story facts** in every chat's title
+  menu). It shows how many suggested facts are waiting. It opens one list with two parts: **Waiting for you** (facts
+  Burrow suggested: tick, fix the wording, then Add or Dismiss) and **Saved** (every fact already kept, which you can
+  fix or remove). **Look for new facts** reads the newest messages.
+- **Story facts in chats outside a project.** They're kept with that chat and the AI keeps the story true to them.
+  In a project they're still shared by every chat in it.
+- **Burrow knows where its own buttons are.** Ask the chat "where do I see the story facts?" (or the Story keeper,
+  Story map, Next chapter, project notes, chat settings, export, flashcards) and it answers with the clicks.
+
+### Changes
+- **Suggested facts are kept.** Closing the window no longer throws them away: they stay under Waiting for you
+  until you add or dismiss them. A fact that's already saved isn't suggested or saved twice.
+- **"Story notes" in the chat title's menu is now "Story facts"**, opens the same list, and is there in every chat.
 
 ## [0.85.0] – 2026-12-09 · Clear steps for models that need a sign-in
 

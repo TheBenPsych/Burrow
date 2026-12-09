@@ -8,7 +8,7 @@ backend/burrow/      FastAPI app (Python 3.12)
                      (speculative decoding: draft-mtp or ngram-mod, retried without on failure)
   attachments.py     pictures and files sent with a message: saving (Pillow, pypdf, docx/odt/epub), FILES block with
                      BM25-picked chunks; llm.vision_file + main._picture_reader turn on --mmproj when needed
-  designer.py        v0.86.0 Pixel Designer: textures / block models / buildings as JSON drawing steps from the chat
+  designer.py        v0.87.0 Pixel Designer: textures / block models / buildings as JSON drawing steps from the chat
                      model, picture-model drafts, look-and-fix rounds (previews sent to a model that sees), check()
                      memory check (each model fits the card + RAM to swap), design sheets (kind "sheet", children),
                      design_request() routes chat asks; data/designer/<id>/design.json
@@ -105,6 +105,8 @@ backend/burrow/      FastAPI app (Python 3.12)
   autoupdate.py      Stage 7: bundled change list (/api/changelog), the browser's time zone, opt-in night-time installs
   hold.py            "the graphics card is taken" flag: while training runs, llm.load and picture jobs refuse with a message
   jobswitch.py       optional switch to the "builder" model (recommended Coding model or one picked in Settings) and back
+  selfhelp.py        v0.85.1 "where do I find X?" about Burrow itself: word match -> late note with the clicks (GUIDE).
+                     Update an entry whenever its button moves.
   selfcheck.py       v0.83.1 Check chat answers: runs assets/selfcheck_bank.json (everyday questions + rules) through
                      main.chat in test chats (settings.selfcheck: agent.do pretends for tools that change things,
                      no pictures/sounds/after-reply work), writes logs/selfcheck-<time>.jsonl + selfcheck-latest.md.

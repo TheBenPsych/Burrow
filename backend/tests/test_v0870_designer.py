@@ -1,4 +1,4 @@
-"""v0.86.0 Pixel Designer: drawing steps (textures, block models, buildings), safe block names, previews, exports, the
+"""v0.87.0 Pixel Designer: drawing steps (textures, block models, buildings), safe block names, previews, exports, the
 memory check, and a whole design run with a stand-in chat model."""
 
 import asyncio

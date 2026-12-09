@@ -235,7 +235,7 @@ export function ArtCard({ aid, onOpen }: { aid: string; onOpen: () => void }) {
   );
 }
 
-/** v0.86.0 a Pixel Designer design (a design sheet, a 3D block model or a building) started from a chat. */
+/** v0.87.0 a Pixel Designer design (a design sheet, a 3D block model or a building) started from a chat. */
 export function DesignCard({ did, onOpen }: { did: string; onOpen: (id: string) => void }) {
   type D = { id: string; kind: string; name: string; state: string; status: string; error: string; working: boolean; updated?: number; children?: string[] };
   const [d, setD] = useState<D | null>(null);

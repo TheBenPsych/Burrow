@@ -5,7 +5,7 @@ import { IconDownload, IconRefresh, IconSend, IconStop, IconTrash } from "../com
 import { PixelEditor } from "../components/PixelTools";
 import { toast } from "../components/Toast";
 
-// v0.86.0 Pixel Designer: Minecraft textures, 3D block models and buildings, designed by talking. The picture model
+// v0.87.0 Pixel Designer: Minecraft textures, 3D block models and buildings, designed by talking. The picture model
 // makes a first draft, the chat model edits the real pixels / boxes / blocks and checks its own work.
 
 type Kind = "texture" | "model" | "build";

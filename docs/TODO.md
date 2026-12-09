@@ -136,6 +136,10 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Civitai search (Models and LoRAs) failing with "error 400 browsingLevel"; readable Civitai error box (thread "Fix Civitai search error on image models") | Done in v0.84.1 |
 | "What's new" notes: garbled arrow (â†’) and lines breaking mid-sentence | Done in v0.84.1 |
 | Plain steps for models that need a Hugging Face sign-in; Download greyed out without a token | Done in v0.85.0 |
+| An easy-to-find list of a chat's suggested story facts (thread "Show a chat's suggested story facts") | Done in v0.85.1 |
+| Story facts in normal chats too (outside projects), kept with that chat | Done in v0.85.1 |
+| Burrow's chat should answer "where do I find X?" about its own features | Done in v0.85.1 (story tools, notes, settings, export; more entries in selfhelp.py as needed) |
+| Model menu cut off at the top in project chats (thread "Fix cut-off model menu in projects") | Done in v0.85.2 |
 | Picks, labels and estimates always from the user's own hardware, never Ben's (friend's 4080 report) | Done in v0.83.8 |
 | Where Models and Recommended setups live (now name menu → All tools; Settings move never built): Ben to pick | To do |
 | Updater: no "missing files" message mid-update | Done in v0.81.1 |
@@ -147,11 +151,11 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 
 | Item | Status |
 |---|---|
-| Minecraft designer that uses the chat model and the picture model together | Done in v0.86.0 |
-| Also makes 3D buildings and 3D assets | Done in v0.86.0 |
-| Check there's enough memory (graphics card and RAM) to run both | Done in v0.86.0 |
-| Pixel-art model picks sized to the user's own PC | Done in v0.86.0 |
-| "What could my Minecraft item look like" gave realistic pictures with hands; should be design sheets (any chat model, e.g. Ternary Bonsai + Z-Image) | Done in v0.86.0 |
+| Minecraft designer that uses the chat model and the picture model together | Done in v0.87.0 |
+| Also makes 3D buildings and 3D assets | Done in v0.87.0 |
+| Check there's enough memory (graphics card and RAM) to run both | Done in v0.87.0 |
+| Pixel-art model picks sized to the user's own PC | Done in v0.87.0 |
+| "What could my Minecraft item look like" gave realistic pictures with hands; should be design sheets (any chat model, e.g. Ternary Bonsai + Z-Image) | Done in v0.87.0 |
 | Ben tests the Pixel Designer on his PC | To do |
 
 ## Still open from earlier plans

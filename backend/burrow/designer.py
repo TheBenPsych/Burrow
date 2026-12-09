@@ -1,4 +1,4 @@
-"""v0.86.0 Pixel Designer: Minecraft textures, 3D block models and whole buildings, designed by talking.
+"""v0.87.0 Pixel Designer: Minecraft textures, 3D block models and whole buildings, designed by talking.
 
 How it works:
 - Two models work together. The picture model makes a first draft (good shapes and colours): for a texture that
