@@ -60,7 +60,8 @@ def test_broken_model_reports_error(client):
     broken = next(m for m in client.get("/api/models").json() if m["repo"] == "local")
     r = client.post(f"/api/models/{broken['id']}/load", json={"ctx": 2048})
     assert r.status_code == 409
-    assert "failed to load" in r.json()["detail"]
+    assert "didn't start" in r.json()["detail"]  # v0.83.6: a short reason; the engine's log is in details
+    assert "failed to load" in r.json()["details"]["log"]
     assert client.get("/api/system").json()["llm"]["state"] == "error"
 
 

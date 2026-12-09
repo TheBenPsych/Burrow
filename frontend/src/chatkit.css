@@ -39,7 +39,9 @@ details.think.thinking summary { max-width: 100%; }
 .ec-top b { color: var(--text); }
 .ec-top span { color: var(--muted); font-size: 14px; }
 .ec-more summary { cursor: pointer; font-size: 13px; color: var(--faint); }
-.ec-more div { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: pre-wrap; margin-top: 6px; max-height: 180px; overflow: auto; }
+.ec-more div { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px;
+  max-height: 180px; overflow: auto; user-select: text; padding: 8px; border-radius: 8px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.ec-more .ec-copy { margin-top: 6px; }
 .ec-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* message box extras */

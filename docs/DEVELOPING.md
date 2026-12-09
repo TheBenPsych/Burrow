@@ -181,7 +181,8 @@ cd backend && BURROW_DATA_DIR=/tmp/b/data BURROW_MODELS_DIR=/tmp/b/models \
 ## Updating llama.cpp
 Bump `LLAMA_IMAGE` in `docker/Dockerfile` to a newer `server-cuda12-bNNNN` tag, check the server README at that
 build for flag changes (`llm.py` passes `-m -c -ngl --parallel --jinja --no-webui --cache-ram`), and note it in
-the CHANGELOG.
+the CHANGELOG. Also bump `LLAMA_BUILD` in `backend/burrow/desktop.py` and refresh `backend/burrow/archs.py` (the kinds
+of model that build runs, copied from its `src/llama-arch.cpp`; a test fails until `archs.BUILD` matches).
 
 ## Updating ComfyUI
 Bump `COMFY_VERSION` in `docker/Dockerfile`. Check the node classes/inputs Burrow uses (listed in

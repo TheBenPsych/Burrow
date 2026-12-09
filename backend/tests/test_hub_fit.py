@@ -13,7 +13,7 @@ def _s(x: str) -> bytes:
     return struct.pack("<Q", len(b)) + b
 
 
-def _header(tensors: list[tuple[str, int]], arch: str = "qwen4", experts: int = 256, pad_kb: int = 0) -> bytes:
+def _header(tensors: list[tuple[str, int]], arch: str = "qwen4exp", experts: int = 256, pad_kb: int = 0) -> bytes:
     """Just the header of a GGUF file (no weights). The last tensor runs to the end of the file."""
     u32 = lambda k, v: _s(k) + struct.pack("<I", 4) + struct.pack("<I", v)  # noqa: E731
     kvs = [_s("general.architecture") + struct.pack("<I", 8) + _s(arch),
@@ -58,7 +58,7 @@ def test_header_from_bytes_reads_sizes():
     size = 31 * GiB
     head = _header([("blk.0.ffn_up_exps.weight", 18 * GiB), ("per_layer_token_embd.weight", 0)])
     meta, sizes = gguf.header_from_bytes(head, size)
-    assert meta["general.architecture"] == "qwen4"
+    assert meta["general.architecture"] == "qwen4exp"
     assert sizes["blk.0.ffn_up_exps.weight"] == 18 * GiB
     assert 12 * GiB - 4096 < sizes["per_layer_token_embd.weight"] <= 13 * GiB
     try:
@@ -187,3 +187,28 @@ def test_ram_picks_for_a_3090_with_32gb(monkeypatch):
         assert picks and all(p["ram_ok"] and p["ram_gb"] > 0 for p in picks), picks
     small = recommend.ram_plan(data["models"]["qwen4-35b-unc-q6"], 24576 - 1536, 16384)
     assert not small["ok"]  # 16 GB of RAM isn't enough for the Q6
+
+
+def test_picks_use_this_pcs_card(monkeypatch):
+    """Ben's friend (RTX 4080 16 GB, 32 GB RAM): a 9.8 GB Gemma fits outright, and no text claims a card size."""
+    import re
+    from burrow import recommend, warm
+    monkeypatch.setattr(warm, "ram", lambda: {"total_mb": 32768, "available_mb": 26000})
+    data = recommend.bundled()
+    budget = 16376 - 1536
+    m = data["models"]["gemma4-12b-abl-q6"]
+    assert recommend._fit(m, 16384, budget) == "fits"
+    plan = recommend.ram_plan(data["models"]["qwen4-35b-unc"], budget, 32768)
+    assert plan["ok"] and plan["card_gb"] < 14 and plan["ram_gb"] > 0 and plan["speed"]
+    for key, mod in data["models"].items():
+        assert not re.search(r"3090|\d+ GB (cards?|on the graphics card)|fits \d+ GB|graphics card only holds",
+                             mod.get("why", "") + mod.get("speed", "")), key
+
+
+def test_gemma_sliding_window_kv():
+    from burrow import gguf
+    meta = {"general.architecture": "gemma3", "gemma3.block_count": 48, "gemma3.attention.head_count": 16,
+            "gemma3.attention.head_count_kv": 8, "gemma3.embedding_length": 3840, "gemma3.attention.key_length": 256,
+            "gemma3.attention.value_length": 256, "gemma3.attention.sliding_window": 1024}
+    full = 48 * 8 * 512 * 2
+    assert gguf.summarize(meta)["kv_bytes_per_token"] == full // 6

@@ -260,6 +260,15 @@ def _fit(model: dict[str, Any], ctx: int, budget_mb: int) -> str:
     return fit.classify(need, budget_mb)
 
 
+def _card_gb(model: dict[str, Any], ctx: int) -> float:
+    """v0.83.6: about how much of the graphics card this chat model takes on this PC at the setup's memory size."""
+    if model["role"] != "chat" or model["source"] == "soon":
+        return 0.0
+    kv = model.get("kv_kb_per_token")
+    size = int(model.get("gpu_gb", model.get("size_gb", 0)) * 1024 ** 3)
+    return round(fit.estimate_mb(size, ctx, int(kv * 1024) if kv else None) / 1024, 1)
+
+
 def _model_out(key: str, model: dict[str, Any], ctx: int, budget_mb: int) -> dict[str, Any]:
     have = installed(model)
     return {
@@ -270,6 +279,7 @@ def _model_out(key: str, model: dict[str, Any], ctx: int, budget_mb: int) -> dic
         "why": model.get("why", ""), "link": model.get("link", ""), "soon": model["source"] == "soon",
         "installed": bool(have), "installed_id": have["id"] if have else None,
         "fit": _fit(model, ctx, budget_mb),
+        "card_gb": _card_gb(model, ctx),
         "tree": model.get("tree", model.get("family", "")) if model["role"] in ("image", "lora") else "",
     }
 
@@ -389,14 +399,21 @@ def ram_plan(model: dict[str, Any], budget_mb: int, ram_total_mb: int, ctx: int 
     size, kvb = int(model.get("gpu_gb", model.get("size_gb", 0)) * 1024 ** 3), int(kv * 1024) if kv else None
     need = fit.estimate_mb(size, ctx, kvb, "q8_0")
     if budget_mb > 0 and need <= budget_mb * 0.9:
-        return {"ram_gb": 0.0, "ok": True, "on_card": True}
+        return {"ram_gb": 0.0, "ok": True, "on_card": True, "card_gb": round(need / 1024, 1), "speed": ""}
     info = {"experts": model["experts"], "layers": model.get("layers", 40)}
     usable = max(ram_total_mb - RAM_PICK_RESERVE_MB + llm.MOE_RAM_FLOOR_MB, 0)  # moe_spill keeps its own floor
     spill = llm.moe_spill(info, size, ctx, kvb, budget_mb, usable) if budget_mb > 0 else None
     if spill:
-        return {"ram_gb": round(spill["ram_mb"] / 1024, 1), "ok": True, "on_card": False}
+        share = spill["n_cpu_moe"] / max(int(info["layers"]), 1)
+        # v0.83.6: speed in words for this PC, from how much of the model sits in RAM (published runs: a fifth of the
+        # layers in RAM costs about a third of the speed, all of them about two thirds)
+        speed = ("A little slower than a model that fits on your card." if share <= 0.25 else
+                 "Slower than a model that fits on your card: roughly half speed." if share <= 0.6 else
+                 "Much slower than a model that fits on your card, but it runs.")
+        return {"ram_gb": round(spill["ram_mb"] / 1024, 1), "ok": True, "on_card": False,
+                "card_gb": round(spill["need_mb"] / 1024, 1), "speed": speed}
     over = max(need - int(budget_mb * 0.9), 0)
-    return {"ram_gb": round(over / 1024, 1), "ok": False, "on_card": False}
+    return {"ram_gb": round(over / 1024, 1), "ok": False, "on_card": False, "card_gb": 0.0, "speed": ""}
 
 
 def ram_picks(data: dict[str, Any], tier: str, want: str, budget_mb: int) -> list[dict[str, Any]]:
@@ -411,7 +428,7 @@ def ram_picks(data: dict[str, Any], tier: str, want: str, budget_mb: int) -> lis
         plan = ram_plan(m, budget_mb, total)
         out.append({**_model_out(r["model"], m, RAM_PICK_CTX, budget_mb), "slot": "chat",
                     "ram_gb": plan["ram_gb"], "ram_ok": plan["ok"], "ram_total_gb": round(total / 1024),
-                    "speed": m.get("speed", "")})
+                    "card_gb": plan["card_gb"], "speed": plan["speed"]})
     return out
 
 

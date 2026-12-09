@@ -148,7 +148,7 @@ def _gh() -> httpx.AsyncClient:
 
 def unwrap(notes: str) -> str:
     """CHANGELOG.md wraps long lines at 120 characters; join a bullet's indented follow-on lines back onto it, so the
-    notes in the app flow as one paragraph per bullet instead of breaking mid-sentence (v0.83.7)."""
+    notes in the app flow as one paragraph per bullet instead of breaking mid-sentence (v0.83.9)."""
     return re.sub(r"\n[ \t]+(?![-*] |#|\d+\. )(?=\S)", " ", notes)
 
 

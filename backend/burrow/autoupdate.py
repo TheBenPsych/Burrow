@@ -65,7 +65,7 @@ def changelog(since: str = "", upto: str = "", limit: int = 0) -> list[dict[str,
     p = _changelog_path()
     if not p:
         return []
-    text = p.read_text(encoding="utf-8", errors="replace")  # v0.83.7: Windows read it as cp1252 ("â†’" for →)
+    text = p.read_text(encoding="utf-8", errors="replace")  # v0.83.9: Windows read it as cp1252 ("â†’" for →)
     out = []
     for m in re.finditer(r"^## \[([^\]]+)\]([^\n]*)\n(.*?)(?=^## \[|\Z)", text, re.S | re.M):
         v = m.group(1)
