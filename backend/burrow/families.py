@@ -71,7 +71,7 @@ def defaults_for(model: dict[str, Any]) -> dict[str, Any]:
     for names, override in (fam.get("variants_by_base_model") or {}).items():
         if any(n in base_model for n in names.split("|")):
             d.update(override)
-    d.update((fam.get("variants") or {}).get(meta.get("variant") or "", {}))
+    d.update((fam.get("variants") or {}).get(variant_of(model), {}))
     # v0.39.1: a few-step model (Lightning, Hyper, DMD2, Turbo, LCM) gives burnt pictures at 28 steps and a guidance of
     # 6, so it gets the few-step settings it was made for.
     if meta.get("family") in ("sd15", "sdxl"):
@@ -84,6 +84,38 @@ def defaults_for(model: dict[str, Any]) -> dict[str, Any]:
     d.update(maker_ok(meta.get("maker_settings")))
     d["width"] = d["height"] = fam["base"]
     return d
+
+
+def variant_of(model: dict[str, Any]) -> str:
+    """The model's variant: what its file says (Flux "schnell"/"dev"), or "base" for the full Z-Image (v0.86), which
+    needs about 30 steps and a real guidance scale where Turbo needs 8 steps and none."""
+    meta = model.get("meta") or {}
+    if meta.get("family") == "zimage" and zimage_base(model):
+        return "base"
+    return str(meta.get("variant") or "")
+
+
+ZIMAGE_BASE_REPOS = {"comfy-org/z_image", "tongyi-mai/z-image", "unsloth/z-image-gguf", "jayn7/z-image-gguf"}
+
+
+def zimage_base(model: dict[str, Any]) -> bool:
+    """The full Z-Image rather than the fast Turbo one. Fine-tunes that don't say are taken to be Turbo ones (most
+    are), so they never get 30 slow steps."""
+    meta = model.get("meta") or {}
+    words = " ".join(str(x) for x in (model.get("name"), model.get("repo"), *(model.get("files") or []),
+                                      meta.get("hf_path"), meta.get("version_name"), meta.get("base_model")) if x).lower()
+    if "turbo" in words or "distill" in words or FAST_WORDS.search(words):
+        return False
+    if "base" in str(meta.get("base_model") or "").lower():
+        return True
+    if str(model.get("repo") or "").lower() in ZIMAGE_BASE_REPOS:
+        return True
+    stems = [Path(str(x)).name.lower().rsplit(".", 1)[0] for x in (*(model.get("files") or []), meta.get("hf_path")) if x]
+    return any(ZIMAGE_BASE_FILE.match(st) for st in stems)
+
+
+# the official file names: "z_image_bf16", "z-image-Q4_K_M", "zimage_base_fp8" (a fine-tune has a name of its own)
+ZIMAGE_BASE_FILE = re.compile(r"^z[-_ ]?image(?:[-_ ]?base)?(?:[-_ ](?:bf16|fp16|fp8\w*|f16|f32|int8\w*|i?q\d\w*|nvfp4\w*))?$")
 
 
 FAST_WORDS = re.compile(r"(?<![a-z])(?:lightning|hyper(?:sd)?|dmd2?|turbo|lcm|\d{1,2}[ _-]?steps?)(?![a-z])")
@@ -179,7 +211,10 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
         ck = g.add("CheckpointLoaderSimple", ckpt_name=job["model_file"])
         model, clip, vae = out(ck, 0), out(ck, 1), out(ck, 2)
     else:
-        un = g.add("UNETLoader", unet_name=job["model_file"], weight_dtype="default")
+        if str(job["model_file"]).lower().endswith(".gguf"):  # v0.86: GGUF image models, via the bundled loader
+            un = g.add("UnetLoaderGGUF", unet_name=job["model_file"])
+        else:
+            un = g.add("UNETLoader", unet_name=job["model_file"], weight_dtype="default")
         model = out(un)
         tes = job["text_encoders"]
         if fam.get("text_encoder_loader") == "dual":
@@ -222,7 +257,8 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
     pos = out(g.add("CLIPTextEncode", text=job["prompt"], clip=clip))
     if fam.get("guidance_node") and job.get("guidance") is not None and job.get("variant") != "schnell":
         pos = out(g.add("FluxGuidance", conditioning=pos, guidance=float(job["guidance"])))
-    neg_text = job.get("negative", "") if fam["negative"] else ""
+    # v0.86: the full Z-Image listens to a "don't draw" box (it uses a real guidance scale), Turbo doesn't
+    neg_text = job.get("negative", "") if fam["negative"] or job.get("variant") == "base" else ""
     neg = out(g.add("CLIPTextEncode", text=neg_text, clip=clip))
 
     # Two or three people: each one is described (and drawn with their own trained look) only in their own part of

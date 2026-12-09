@@ -405,6 +405,71 @@ def guess_kind(path: str, tags: list[str]) -> str:
     return "checkpoint"
 
 
+# v0.86: kinds of picture model Burrow has no recipe for (yet), told apart by their Hub tags or name
+UNSUPPORTED_IMAGE_KINDS = (
+    ("qwen-image", "Qwen-Image"), ("qwen_image", "Qwen-Image"), ("hidream", "HiDream"),
+    ("stable-diffusion-3", "Stable Diffusion 3"), ("sd3", "Stable Diffusion 3"), ("hunyuan", "Hunyuan"),
+    ("kolors", "Kolors"), ("pixart", "PixArt"), ("sana", "Sana"), ("cogview", "CogView"), ("lumina", "Lumina"),
+    ("auraflow", "AuraFlow"), ("kandinsky", "Kandinsky"), ("deepfloyd", "DeepFloyd"), ("wuerstchen", "Würstchen"),
+    ("stable-cascade", "Stable Cascade"), ("bria", "BRIA"),
+)
+TEXT_ENCODER_GGUF = re.compile(r"(^|/)(text_encoders?|clip|t5|umt5|qwen[^/]*vl|llava|mmproj)|(^|[/_-])(t5xxl|umt5|clip_[lg]|"
+                               r"qwen[-_]?3[-_]?4b|qwen[-_]?2\.5[-_]?vl)", re.I)
+DIFFUSERS_TEXT = ("This repo is in the \"diffusers\" folder layout: the model is split into many pieces made for "
+                  "other programs (Python's diffusers library). Burrow's picture engine needs the model as one "
+                  ".safetensors or .gguf file.")
+OTHER_FILES_TEXT = ("This repo has no picture model file Burrow can use (only files for other programs, or older "
+                    "formats that can run hidden code).")
+
+
+def ready_copy(family: str, words: str) -> dict[str, str] | None:
+    """A Burrow-ready copy (one file) of a popular model that also comes in the diffusers layout."""
+    w = words.lower()
+    if family == "zimage" or "z-image" in w or "z_image" in w or "zimage" in w:
+        if "turbo" in w:
+            return {"repo": "Comfy-Org/z_image_turbo", "label": "Z-Image Turbo"}
+        if "edit" not in w:
+            return {"repo": "Comfy-Org/z_image", "label": "Z-Image"}
+    if family == "flux" or "flux" in w:
+        if "schnell" in w:
+            return {"repo": "Comfy-Org/flux1-schnell", "label": "Flux.1 schnell"}
+        if "dev" in w and not any(x in w for x in ("kontext", "krea", "fill", "redux", "canny", "depth")):
+            return {"repo": "Comfy-Org/flux1-dev", "label": "Flux.1 dev"}
+    return None
+
+
+def _single_file(path: str) -> bool:
+    """A .safetensors file that is a whole model (not one piece of a diffusers folder or a split file)."""
+    return (path.endswith(".safetensors") and not path.startswith(DIFFUSERS_DIRS)
+            and "diffusion_pytorch_model" not in path and "/model-0000" not in f"/{path}")
+
+
+def _image_gguf(path: str) -> bool:
+    """A GGUF picture model (the diffusion part), not a GGUF text encoder that some repos put next to it."""
+    return path.lower().endswith(".gguf") and not path.startswith(DIFFUSERS_DIRS) and not TEXT_ENCODER_GGUF.search(path)
+
+
+def image_runs(paths: list[str], tags: list[str], name: str, family: str) -> dict[str, Any]:
+    """Can Burrow's picture engine run anything in this repo? {"runs": bool, "format": "safetensors"|"gguf"|"",
+    "unsupported_text": str, "ready_copy": {...}|None}"""
+    words = " ".join(tags + [name])
+    other = next((label for key, label in UNSUPPORTED_IMAGE_KINDS
+                  if key in [t.lower() for t in tags] or key in name.lower()), "") if not family else ""
+    if other:
+        return {"runs": False, "format": "", "ready_copy": None,
+                "unsupported_text": f"It's a {other} model, a kind Burrow's picture engine has no recipe for yet."}
+    if any(_single_file(p) for p in paths):
+        return {"runs": True, "format": "safetensors", "unsupported_text": "", "ready_copy": None}
+    if any(_image_gguf(p) for p in paths):
+        return {"runs": True, "format": "gguf", "unsupported_text": "", "ready_copy": None}
+    diffusers = any(p.startswith(DIFFUSERS_DIRS) or p == "model_index.json" for p in paths)
+    copy = ready_copy(family, words) if diffusers else None
+    text = DIFFUSERS_TEXT if diffusers else OTHER_FILES_TEXT
+    if copy:
+        text += f" A ready-made one-file copy of {copy['label']} is one click away."
+    return {"runs": False, "format": "", "unsupported_text": text, "ready_copy": copy}
+
+
 async def search_images(query: str = "", kind: str = "checkpoint", sort: str = "trending",
                         limit: int = 40) -> list[dict[str, Any]]:
     params: dict[str, Any] = {"pipeline_tag": "text-to-image", "limit": limit,
@@ -413,12 +478,14 @@ async def search_images(query: str = "", kind: str = "checkpoint", sort: str = "
         params["filter"] = "lora"
     if query.strip():
         params["search"] = query.strip()
+    # v0.86: each repo's file list too, so ones Burrow can't run are marked (and sorted to the bottom) right away
+    params["expand[]"] = ["downloads", "likes", "lastModified", "createdAt", "gated", "tags", "trendingScore", "siblings"]
     try:
         items = await _get_json("/api/models", params)
     except HubError:
-        if params["sort"] != "trendingScore":
-            raise
-        params["sort"] = "downloads"
+        params.pop("expand[]")  # an older Hub mirror that doesn't know "expand": the list without the checks
+        if params["sort"] == "trendingScore":
+            params["sort"] = "downloads"
         items = await _get_json("/api/models", params)
     out = []
     for m in items:
@@ -426,14 +493,28 @@ async def search_images(query: str = "", kind: str = "checkpoint", sort: str = "
         if not repo:
             continue
         tags = m.get("tags") or []
-        out.append({
+        family = guess_family(tags, repo)
+        row: dict[str, Any] = {
             "repo": repo, "author": repo.split("/")[0], "name": repo.split("/")[-1],
             "downloads": m.get("downloads", 0), "likes": m.get("likes", 0),
             "updated": m.get("lastModified") or m.get("createdAt"), "gated": bool(m.get("gated")),
-            "family": guess_family(tags, repo),
+            "family": family, "format": "", "unsupported": False, "unsupported_text": "", "ready_copy": None,
             "tags": [t for t in tags if not t.startswith(("region:", "license:", "dataset:", "base_model:"))][:10],
-        })
+        }
+        sib = m.get("siblings")
+        if isinstance(sib, list) and sib:
+            paths = [str(f.get("rfilename", "")) for f in sib if isinstance(f, dict)]
+            r = image_runs(paths, tags, repo.split("/")[-1], family)
+            row.update(format=r["format"], unsupported=not r["runs"], unsupported_text=r["unsupported_text"],
+                       ready_copy=r["ready_copy"])
+        out.append(row)
+    out.sort(key=lambda r: bool(r["unsupported"]))  # ones that can't run go to the bottom, marked
     return out
+
+
+def image_quant(path: str) -> str:
+    m = QUANT_RE.search(path.rsplit("/", 1)[-1])
+    return m.group(0).upper() if m else ""
 
 
 async def image_repo_files(repo: str) -> dict[str, Any]:
@@ -444,19 +525,28 @@ async def image_repo_files(repo: str) -> dict[str, Any]:
     files = []
     for item in tree:
         path = item.get("path", "")
-        if item.get("type") != "file" or not path.endswith(".safetensors"):
+        if item.get("type") != "file":
             continue
-        if path.startswith(DIFFUSERS_DIRS) or "/diffusion_pytorch_model" in path or "/model-0000" in path:
+        is_gguf = _image_gguf(path)
+        if not is_gguf and not _single_file(path):
             continue
         size = (item.get("lfs") or {}).get("size") or item.get("size") or 0
+        if is_gguf and size < MIN_MODEL_BYTES:
+            continue
         files.append({
             "path": path, "size_bytes": size, "oid": (item.get("lfs") or {}).get("oid") or item.get("oid") or "",
-            "kind": guess_kind(path, tags), "family": guess_family(tags, path) or family,
+            "kind": "diffusion_model" if is_gguf else guess_kind(path, tags),
+            "family": guess_family(tags, path) or family,
+            "format": "gguf" if is_gguf else "safetensors", "quant": image_quant(path) if is_gguf else "",
         })
-    files.sort(key=lambda f: (f["kind"] != "checkpoint", f["path"]))
+    # one-file .safetensors first, then GGUF from best quality down; helpers last
+    files.sort(key=lambda f: (f["kind"] not in ("checkpoint", "diffusion_model"), f["format"] == "gguf",
+                              -quality_rank(f["quant"]) if f["quant"] else 0, f["path"]))
+    r = image_runs([i.get("path", "") for i in tree if i.get("type") == "file"], tags, repo.split("/")[-1], family)
     return {
         "repo": repo, "gated": bool(info.get("gated")), "family": family,
         "license": next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), ""),
         "diffusers_only": not files and any(i.get("path", "").startswith(DIFFUSERS_DIRS) for i in tree),
-        "files": files,
+        "unsupported": not files, "unsupported_text": "" if files else r["unsupported_text"],
+        "ready_copy": None if files else r["ready_copy"], "files": files,
     }

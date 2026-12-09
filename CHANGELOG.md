@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.86.0] – 2026-12-09 · More image models download and run
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **GGUF image models work.** Many image models on Hugging Face come as GGUF files: the same model packed smaller,
+  in sizes like Q4, Q5 and Q8. Burrow now lists those files, downloads them and draws with them, so smaller graphics
+  cards can run models that were too big before. The add-on that reads them comes inside Burrow (nothing extra to
+  install), and it's the only add-on the picture engine ever loads.
+- **"Best for you" and fit labels on each file**, worked out from your own graphics card: fits, runs slower (part of
+  it waits in normal memory), or too big.
+- **The full Z-Image, not just Turbo.** Recommended setups that offer Z-Image Turbo now also offer the full Z-Image
+  (and its quick INT8 copy): more varied pictures and finer detail, about 30 steps a picture instead of 8. It gets its
+  own settings and a working "things to avoid" box by itself.
+
+### Changes
+- **Models that can't run in Burrow say so in the Hugging Face list**, with the reason in plain words, and sit at the
+  bottom so the ones that work come first. Repos in the "diffusers" folder layout (made for other programs) get a
+  button to open a ready-made one-file copy when there is one, for example Z-Image Turbo or Flux.1.
+
+### Bug fixes
+- **"No .safetensors model files here" on GGUF image repos**, and the "needs a single .safetensors file" message on
+  repos that also had GGUF files: those files are now offered for download.
+
 ## [0.85.1] – 2026-12-09 · A Story facts list for every project chat
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

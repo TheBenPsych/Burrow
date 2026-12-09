@@ -146,6 +146,16 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Don't offer models the chat engine can't run (Strata builds); show the reason | Done in v0.83.7 |
 | False "chat is too long" on a short chat; same message saved twice | Done in v0.83.7 |
 
+## Image model downloads (Ben and a friend, 2026-12-09)
+
+| Item | Status |
+|---|---|
+| Recommended image setups: let us get the normal (full) version, not only Turbo / the quick version | Done in v0.86.0 (full Z-Image and its INT8 copy next to Turbo) |
+| Hugging Face image repos failing with "No .safetensors model files here" (GGUF repos) | Done in v0.86.0 (GGUF image models supported) |
+| Diffusers-folder repos: hide or clearly mark ones Burrow can't run, working ones first | Done in v0.86.0 (marked with the reason, sorted last, one-file copy button) |
+| Fit labels on image files from the user's own card | Done in v0.86.0 |
+| Check a GGUF image model draws on a real graphics card | To do (Ben: try Z-Image Turbo GGUF Q8_0) |
+
 ## Still open from earlier plans
 
 | Item | Status |

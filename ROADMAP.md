@@ -31,6 +31,9 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Every page's tools in the chat | Studio, Video & audio, Design, 3D, Minecraft, Game maker, Apps, Learn, Helpers run from a sentence, results as cards | Started (v0.81.0: logo, 3D models, texture, icons, tiles, game sounds and music, lessons) |
 | Settings by asking | "make the text bigger", "stop reading aloud", with Undo | Done (v0.81.0) |
 | Story facts list | one button per project chat: suggested facts waiting for you + facts saved in the project | Done (v0.85.1) |
+| GGUF image models | GGUF picture models download and run (bundled ComfyUI-GGUF loader), best size picked for your card | Done (v0.86.0) |
+| Honest Hugging Face image list | repos Burrow can't run are marked with the reason and sorted last; one-file copies offered | Done (v0.86.0) |
+| Full Z-Image | offered next to Turbo in recommended setups, with its own settings | Done (v0.86.0) |
 | Knows its own buttons | "where do I find the story facts?" gets the clicks (selfhelp.py, grows over time) | Started (v0.85.1) |
 | Fast tool picker | the AI picks the area first, then only that area's tools, so small models stay quick | Done (v0.81.0, a quick word check) |
 | Smarter replies | knows what Burrow can do, answers first, asks about blanks, finishes every part, checks its pictures, searches again by itself, always lists sources | Done (v0.82.0) |

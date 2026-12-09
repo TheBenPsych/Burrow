@@ -2877,12 +2877,16 @@ async def update_chat_model(mid: str) -> dict[str, Any]:
 # ---------------- image models (Stage 2) ----------------
 
 def scan_image_models() -> int:
-    """Register .safetensors files copied into the image model folders by hand, and forget deleted ones."""
+    """Register .safetensors (and GGUF picture model) files copied into the image model folders by hand, and forget
+    deleted ones."""
     known = {(m["kind"], m["files"][0]) for kind in config.IMAGE_KINDS for m in db.list_models(kind)}
     added = 0
     for kind in config.IMAGE_KINDS:
         folder = config.kind_dir(kind)
-        for p in sorted(folder.glob("*.safetensors")):
+        found = sorted(folder.glob("*.safetensors"))
+        if kind in ("diffusion_model", "checkpoint"):
+            found += sorted(folder.glob("*.gguf"))  # v0.86: GGUF picture models
+        for p in found:
             if (kind, p.name) in known:
                 continue
             info = safetensors_info.inspect(p)
@@ -2923,6 +2927,7 @@ def _image_model_out(m: dict[str, Any]) -> dict[str, Any]:
             te = [images.find_helper(k) for k in fam["helpers"] if families.HELPERS[k]["kind"] == "text_encoder"]
             te_b = max([h["size_bytes"] for h in te if h] or [0])
             est = families.estimate_mb(meta["family"], m["size_bytes"], te_b, 0, d["width"], d["height"], 1)
+        out["negative"] = bool(fam["negative"]) or families.variant_of(m) == "base"  # v0.86: full Z-Image
         out.update(defaults=d, presets=families.size_presets(meta["family"]), missing_helpers=missing,
                    helper_labels=[families.HELPERS[k]["label"] for k in missing], **est)
     return out
@@ -3081,10 +3086,44 @@ async def hf_image_search(q: str = "", kind: str = "checkpoint", sort: str = "tr
 async def hf_image_repo(repo: str) -> dict[str, Any]:
     data = await hf.image_repo_files(repo)
     installed = {m["id"] for kind_ in config.IMAGE_KINDS for m in db.list_models(kind_)}
+    budget = fit.total_budget_mb(await asyncio.to_thread(gpu.status))
+    data["budget_mb"] = budget
     for f in data["files"]:
         f["model_id"] = downloads.model_id_for(repo, f["path"])
         f["installed"] = f["model_id"] in installed
+        f.update(image_file_fit(f, budget))
+    # v0.86: the best file for this computer's graphics card: the biggest (best quality) one that fits, else the
+    # smallest one (the least of it has to wait in normal RAM)
+    models = [f for f in data["files"] if f["kind"] in ("checkpoint", "diffusion_model") and f.get("fit")]
+    fits = [f for f in models if f["fit"] == "fits"]
+    if len(models) > 1:
+        # nothing fits whole: the text encoder can wait in RAM while the picture model works, so the biggest picture
+        # model that fits on its own is next best
+        alone = [f for f in models if f.get("alone_fits")]
+        best = max(fits or alone, key=lambda f: f["size_bytes"]) if fits or alone \
+            else min(models, key=lambda f: f["size_bytes"])
+        best["best"] = True
     return data
+
+
+def image_file_fit(f: dict[str, Any], budget: int) -> dict[str, Any]:
+    """How a picture model file would run on this computer's graphics card: "fits", "slow" (only with part of it
+    in normal RAM) or "too_big", with the VRAM it needs. Helpers and LoRAs get nothing."""
+    fam_name = f.get("family") or ""
+    fam = families.family_info(fam_name)
+    if f.get("kind") not in ("checkpoint", "diffusion_model") or not fam or budget <= 0:
+        return {}
+    te = 0
+    if f["kind"] == "diffusion_model":
+        te = max([families.HELPERS[k]["size_mb"] * 1024 * 1024 for k in fam["helpers"]
+                  if families.HELPERS[k]["kind"] == "text_encoder"] or [0])
+    est = families.estimate_mb(fam_name, int(f.get("size_bytes") or 0), te, 0, fam["base"], fam["base"], 1)
+    label = fit.classify(est["need_mb"], budget)
+    if label == "too_big" and est["min_mb"] <= budget:
+        label = "slow"
+    alone = families.estimate_mb(fam_name, int(f.get("size_bytes") or 0), 0, 0, fam["base"], fam["base"], 1)
+    return {"need_mb": est["need_mb"], "fit": "fits" if label == "tight" else label,
+            "alone_fits": alone["need_mb"] <= budget}
 
 
 def _civitai_model_id(model_id: Any, version_id: Any, file_id: Any) -> str:
@@ -3119,7 +3158,7 @@ class ImageDownloadIn(BaseModel):
 def _safe_name(name: str) -> str:
     import re
     base = re.sub(r"[^A-Za-z0-9._ ()+-]+", "_", name.rsplit("/", 1)[-1]).strip(" .") or "model.safetensors"
-    return base if base.endswith(".safetensors") else base + ".safetensors"
+    return base if base.lower().endswith((".safetensors", ".gguf")) else base + ".safetensors"
 
 
 def _start_helper(key: str) -> dict[str, Any]:
@@ -3158,9 +3197,12 @@ async def start_image_download(d: ImageDownloadIn) -> dict[str, Any]:
             repo=f"civitai/{item['id']}", name=name, items=[{"url": f["download_url"], "dest": _safe_name(f["name"])}],
             size_bytes=f["size_bytes"], meta=meta, kind_hint="lora" if item["type"] == "lora" else "")
     if d.source == "hf":
-        if not REPO_RE.match(d.repo) or not _safe_repo_path(d.path, (".safetensors",)):
-            raise HTTPException(400, "Bad file")  # .safetensors only: never older formats that can run code
-        stem = d.path.rsplit("/", 1)[-1][:-12]
+        if not REPO_RE.match(d.repo) or not _safe_repo_path(d.path, (".safetensors", ".gguf")):
+            raise HTTPException(400, "Bad file")  # .safetensors and .gguf only: never older formats that can run code
+        gguf_file = d.path.lower().endswith(".gguf")
+        stem = d.path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        if gguf_file:  # v0.86: GGUF picture models are always the diffusion part on its own
+            d.kind = "diffusion_model"
         return downloads.manager.start_image(
             model_id=downloads.model_id_for(d.repo, d.path), source="hf", repo=d.repo,
             name=f"{d.repo.split('/')[-1]} · {stem}" if stem.lower() not in d.repo.lower() else stem,

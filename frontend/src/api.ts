@@ -176,7 +176,7 @@ export type ImageModel = { id: string; kind: ImageKind; repo: string; name: stri
     preview?: { url: string; adult: boolean } | null; source?: string; helper?: string };
   family: string; family_label: string; supported: boolean; tree?: string; tree_label?: string; base_id?: string;
   defaults?: ImageDefaults; presets?: SizePreset[]; missing_helpers?: string[]; helper_labels?: string[];
-  need_mb?: number; min_mb?: number };
+  need_mb?: number; min_mb?: number; negative?: boolean };
 export type ImageOptions = { samplers: string[]; schedulers: string[];
   families: Record<string, { label: string; negative: boolean; presets: SizePreset[]; defaults: Partial<ImageDefaults> }>;
   helpers: Record<string, { label: string; size_mb: number; installed: boolean }>;
@@ -225,11 +225,15 @@ export type CivitaiVersion = { id: number; name: string; base_model: string; fam
 export type CivitaiModel = { id: number; name: string; type: "checkpoint" | "lora"; nsfw: boolean; creator: string;
   downloads: number; likes: number; base_model: string; family: string; preview: { url: string; adult: boolean } | null;
   tags: string[]; versions: CivitaiVersion[] };
+export type ReadyCopy = { repo: string; label: string };
 export type HfImageResult = { repo: string; author: string; name: string; downloads: number; likes: number;
-  updated: string; gated: boolean; family: string; tags: string[] };
+  updated: string; gated: boolean; family: string; tags: string[]; format?: "safetensors" | "gguf" | "";
+  unsupported?: boolean; unsupported_text?: string; ready_copy?: ReadyCopy | null };
 export type HfImageFile = { path: string; size_bytes: number; oid: string; kind: ImageKind; family: string; model_id: string;
-  installed: boolean };
+  installed: boolean; format?: "safetensors" | "gguf"; quant?: string; need_mb?: number;
+  fit?: "fits" | "slow" | "too_big"; best?: boolean };
 export type HfImageRepo = { repo: string; gated: boolean; family: string; license: string; diffusers_only: boolean;
+  unsupported?: boolean; unsupported_text?: string; ready_copy?: ReadyCopy | null; budget_mb?: number;
   files: HfImageFile[] };
 
 // ---- video (Stage 5) ----
