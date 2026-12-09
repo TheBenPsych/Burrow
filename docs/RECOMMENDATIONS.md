@@ -93,3 +93,9 @@ community repos (obsxrver, Winnougan) and are not listed until one is tested.
   (all experts in RAM ~41 tok/s, about a fifth of layers in RAM ~86 tok/s).
 - 16 and 12 GB cards: the normal IQ4_XS Qwen4 picks, with part of their experts in RAM.
 - Bigger expert models (gpt-oss-120b, 122B-A10B) need 64 GB+ of RAM, so none are listed for 32 GB PCs.
+
+## Revision 10 (2026-12-09): no fixed card sizes in the text
+- Ben's rule: picks, labels and estimates come from the user's own hardware. `why` texts no longer name a card or a
+  memory size ("fits 24 GB", "about 19 GB on the graphics card", "on an RTX 3090"); the app shows `card_gb`
+  (recommend._card_gb) and, for RAM picks, card + RAM GB and a speed note from recommend.ram_plan. `speed` fields removed.
+- Gemma 4 `kv_kb_per_token`: 12B 64, 31B 150 (5:1 sliding-window layers; only the global layers grow with the chat).

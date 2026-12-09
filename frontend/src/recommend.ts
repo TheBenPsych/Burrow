@@ -7,7 +7,7 @@ export type RecPick = {
   role: "chat" | "image" | "lora" | "video"; source: string; repo: string; civitai_model: number | null;
   quant: string; size_gb: number; family: string; uncensored: boolean; why: string; link: string; soon: boolean;
   installed: boolean; installed_id: string | null; fit: RecFit; strength: number | null; note: string;
-  tree?: string; trained_fit?: number;
+  tree?: string; trained_fit?: number; card_gb?: number;
 };
 export type RecSetup = {
   id: string; project: string; tier: string; variant: "uncensored" | "standard";
