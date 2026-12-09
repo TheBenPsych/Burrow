@@ -3,6 +3,14 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.85.2] – 2026-12-09 · Model menu fits in project chats
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **The model menu no longer gets cut off on a project page.** When there isn't room above the button, it opens
+  downward instead, and it always fits the visible area and scrolls inside. The same fix applies to every drop-down menu.
+
 ## [0.85.1] – 2026-12-09 · A Story facts list for every project chat
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

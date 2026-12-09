@@ -10,12 +10,42 @@ export function Dropdown({ trigger, title, label, className = "", btnClass = "ic
   const setOpen = (v: boolean) => { setOpenRaw(v); onOpenChange?.(v); };
   const ref = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | undefined>(undefined);
-  useEffect(() => {  // v0.30.0: a menu that opens upward never goes under the top bar; it scrolls instead
-    if (!open || !up || !ref.current) { setRoom(undefined); return; }
-    const fit = () => { if (ref.current) setRoom(Math.max(180, ref.current.getBoundingClientRect().top - 64)); };
+  const [flip, setFlip] = useState(false);  // an "up" menu with no room above opens downward instead
+  const menuRef = useRef<HTMLDivElement>(null);
+  const cssMax = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    // v0.85.2: fit the menu inside the visible area. That is the window AND any scrolling box around the button
+    // (a project page scrolls, so the old "room up to the top bar" check let the menu go under its edge).
+    if (!open || !ref.current) { setRoom(undefined); setFlip(false); cssMax.current = undefined; return; }
+    const fit = () => {
+      if (!ref.current) return;
+      const r = ref.current.getBoundingClientRect();
+      let top = up ? 64 : 0, bottom = window.innerHeight;  // 64: never under the top bar
+      for (let el = ref.current.parentElement; el && el !== document.body; el = el.parentElement) {
+        const cs = getComputedStyle(el);
+        if (/(auto|scroll|hidden|clip)/.test(cs.overflowY + cs.overflow)) {
+          const b = el.getBoundingClientRect();
+          top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom);
+        }
+      }
+      const above = r.top - top - 12, below = bottom - r.bottom - 12;
+      const m = menuRef.current;
+      if (m && cssMax.current === undefined) {  // keep any smaller max-height the menu's own CSS asks for
+        const v = parseFloat(getComputedStyle(m).maxHeight);
+        cssMax.current = Number.isFinite(v) ? v : Infinity;
+      }
+      const want = m ? m.scrollHeight : 400;
+      const flipIt = up ? (above < want && below > above) : (below < want && above > below);
+      const opensUp = up !== flipIt;
+      const space = Math.min(cssMax.current ?? Infinity, Math.max(160, Math.floor(opensUp ? above : below)));
+      setFlip(flipIt);
+      setRoom(space);
+    };
     fit();
+    const raf = requestAnimationFrame(fit);  // again once the menu is drawn and its real height is known
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    window.addEventListener("scroll", fit, true);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", fit); window.removeEventListener("scroll", fit, true); };
   }, [open, up]);
   useEffect(() => {
     if (!open) return;
@@ -30,7 +60,7 @@ export function Dropdown({ trigger, title, label, className = "", btnClass = "ic
     <div className={"dd " + className + (open ? " open" : "")} ref={ref}>
       <button className={btnClass} title={open ? undefined : title} aria-label={label || title} aria-haspopup="menu" aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{trigger}</button>
-      {open && <div className={"dd-menu" + (align === "right" ? " right" : "") + (up ? " up" : "")} role="menu"
+      {open && <div ref={menuRef} className={"dd-menu" + (align === "right" ? " right" : "") + (up !== flip ? " up" : "")} role="menu"
         style={room ? { maxHeight: room, overflowY: "auto" } : undefined} onClick={(e) => e.stopPropagation()}>{children(() => setOpen(false))}</div>}
     </div>
   );
