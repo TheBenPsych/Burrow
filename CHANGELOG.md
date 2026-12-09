@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.83.8] – 2026-12-09 · Civitai search works again
+## [0.83.7] – 2026-12-09 · Civitai search works again
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 

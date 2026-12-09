@@ -1,4 +1,4 @@
-"""v0.83.8: Civitai's search refused Burrow's browsing level with a 400 (ZodError). Burrow tries the other way once,
+"""v0.83.7: Civitai's search refused Burrow's browsing level with a 400 (ZodError). Burrow tries the other way once,
 keeps what works, and shows a plain sentence with Civitai's own words folded under Details."""
 import asyncio
 
@@ -61,7 +61,7 @@ def test_refusal_is_a_plain_sentence_with_details(monkeypatch):
 
 
 def test_changelog_reads_utf8_and_joins_wrapped_lines(tmp_path, monkeypatch):
-    """v0.83.8: on Windows the notes showed "â†’" for → and broke sentences at the file's line wraps."""
+    """v0.83.7: on Windows the notes showed "â†’" for → and broke sentences at the file's line wraps."""
     from burrow import autoupdate, config, updater
     p = tmp_path / "CHANGELOG.md"
     p.write_bytes("## [0.1.0] – 2026-12-09 · x\n\n- **A.** Models → Get chat models now show\n  two lists.\n"

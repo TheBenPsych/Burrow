@@ -23,7 +23,7 @@ class CivitaiError(RuntimeError):
         self.details = details
 
 
-# v0.83.8: in Dec 2026 Civitai started answering 400 "browsingLevel: expected number" to Burrow's searches. Which way
+# v0.83.7: in Dec 2026 Civitai started answering 400 "browsingLevel: expected number" to Burrow's searches. Which way
 # its check wants it (left out, or always given) is learned on the first refusal and kept until Burrow restarts.
 level_mode = {"send": True}
 
