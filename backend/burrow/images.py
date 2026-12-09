@@ -516,7 +516,7 @@ class ImageJobs:
                     front: int, people: list[dict[str, Any]] | None = None) -> None:
         d = plan["defaults"]
         settings = {
-            "family": plan["family"], "variant": (model.get("meta") or {}).get("variant", ""),
+            "family": plan["family"], "variant": families.variant_of(model),
             "vpred": lineage.is_vpred(model),
             "loader": "checkpoint" if model["kind"] == "checkpoint" else "split",
             "model_file": model["files"][0], "text_encoders": plan["te_files"], "vae_file": plan["vae_file"],

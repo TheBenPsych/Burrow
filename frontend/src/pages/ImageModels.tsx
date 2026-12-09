@@ -223,13 +223,15 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
           : hfRes.length === 0 && !err ? <div className="empty">Nothing found.</div>
             : <div className="list">{hfRes.map((r) => (
               <div key={r.repo} className="item clickable" onClick={() => setOpenHf(r.repo)}>
-                <div className="grow"><div className="title">{r.name}</div><div className="sub">by {r.author}{r.family ? ` · looks like ${r.family.toUpperCase()}` : ""}</div></div>
+                <div className="grow"><div className="title">{r.name}</div><div className="sub">by {r.author}{r.family ? ` · looks like ${r.family.toUpperCase()}` : ""}{r.format === "gguf" ? " · GGUF (smaller sizes)" : ""}</div>
+                  {r.unsupported && <div className="sub" style={{ color: "var(--bad)" }}>Won't run in Burrow. {r.unsupported_text}</div>}</div>
+                {r.unsupported && <span className="badge too_big" title={r.unsupported_text}>Won't run in Burrow</span>}
                 {r.gated && <span className="badge tight">Login needed</span>}
                 <span className="sub row" style={{ gap: 4 }}><IconDownload className="ico" />{fmtNum(r.downloads)}</span>
               </div>))}</div>
       )}
       {openCiv && <CivitaiModal m={openCiv} adult={adult} onClose={() => setOpenCiv(null)} onStarted={() => { onStarted(); setOpenCiv(null); }} />}
-      {openHf && <HfImageModal repo={openHf} onClose={() => setOpenHf(null)} onStarted={() => { onStarted(); setOpenHf(null); }} />}
+      {openHf && <HfImageModal key={openHf} repo={openHf} onOpen={setOpenHf} onClose={() => setOpenHf(null)} onStarted={() => { onStarted(); setOpenHf(null); }} />}
     </div>
   );
 }
@@ -273,10 +275,15 @@ function CivitaiModal({ m, adult, onClose, onStarted }: { m: CivitaiModel; adult
   );
 }
 
-function HfImageModal({ repo, onClose, onStarted }: { repo: string; onClose: () => void; onStarted: () => void }) {
+const FIT_LABEL: Record<string, [string, string]> = {
+  fits: ["Fits your card", "fits"], slow: ["Runs, slower (part waits in RAM)", "tight"], too_big: ["Too big for your card", "too_big"],
+};
+
+function HfImageModal({ repo, onOpen, onClose, onStarted }: { repo: string; onOpen: (repo: string) => void; onClose: () => void; onStarted: () => void }) {
   const [data, setData] = useState<HfImageRepo | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => { api.hfImageRepo(repo).then(setData).catch((e) => setErr(e.message)); }, [repo]);
+  const hasGguf = !!data?.files.some((f) => f.format === "gguf");
   return (
     <Modal title={repo.split("/")[1] ?? repo} onClose={onClose}>
       <div className="stack">
@@ -287,19 +294,25 @@ function HfImageModal({ repo, onClose, onStarted }: { repo: string; onClose: () 
         </div>
         {err && <ErrorNote>{err}</ErrorNote>}
         {!data && !err && <div className="muted"><span className="spinner" /> Loading files…</div>}
-        {data?.diffusers_only && <div className="notice warn">This repo only has the "diffusers" folder format. Burrow needs a single .safetensors file. Look for a version of this model on Civitai or a repo with one file.</div>}
-        {data && !data.files.length && !data.diffusers_only && <div className="notice">No .safetensors model files here.</div>}
+        {data?.unsupported && <div className="notice bad"><b>This one won't run in Burrow.</b> {data.unsupported_text}
+          {data.ready_copy && <div style={{ marginTop: 8 }}><button className="btn small primary" onClick={() => onOpen(data.ready_copy!.repo)}>Open the one-file {data.ready_copy.label}</button></div>}</div>}
+        {hasGguf && <div className="hint">GGUF files are the same model packed smaller. A lower number (Q4, Q5) is smaller and a little less sharp; Q8 is close to the full model. Burrow marks the best one for your graphics card.</div>}
         <div className="list">
-          {data?.files.map((f) => (
-            <div className="item" key={f.path} style={{ padding: "10px 12px" }}>
-              <div className="grow"><div className="title" style={{ fontSize: 14 }}>{f.path}</div>
-                <div className="sub">{fmtBytes(f.size_bytes)} · {KIND_LABEL[f.kind] ?? f.kind}{f.family ? ` · ${f.family.toUpperCase()}` : ""}</div></div>
-              {f.installed ? <span className="badge fits">Installed</span>
-                : <button className="btn small" onClick={async () => {
-                  setErr(""); try { await api.downloadHfImage(repo, f); onStarted(); } catch (e) { setErr((e as Error).message); }
-                }}><IconDownload /> Download</button>}
-            </div>
-          ))}
+          {data?.files.map((f) => {
+            const fl = f.fit ? FIT_LABEL[f.fit] : null;
+            return (
+              <div className="item" key={f.path} style={{ padding: "10px 12px" }}>
+                <div className="grow"><div className="title" style={{ fontSize: 14 }}>{f.path}</div>
+                  <div className="sub">{fmtBytes(f.size_bytes)} · {KIND_LABEL[f.kind] ?? f.kind}{f.family ? ` · ${f.family.toUpperCase()}` : ""}{f.quant ? ` · ${f.quant}` : ""}{f.need_mb ? ` · about ${fmtGB(f.need_mb)} VRAM` : ""}</div></div>
+                {f.best && <span className="badge fits">Best for you</span>}
+                {fl && <span className={"badge " + fl[1]}>{fl[0]}</span>}
+                {f.installed ? <span className="badge fits">Installed</span>
+                  : <button className={"btn small" + (f.best ? " primary" : "")} onClick={async () => {
+                    setErr(""); try { await api.downloadHfImage(repo, f); onStarted(); } catch (e) { setErr((e as Error).message); }
+                  }}><IconDownload /> Download</button>}
+              </div>
+            );
+          })}
         </div>
       </div>
     </Modal>

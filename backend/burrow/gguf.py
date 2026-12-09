@@ -117,6 +117,37 @@ def tensor_sizes(path: str | Path) -> dict[str, int]:
     return out
 
 
+def tensor_shapes(path: str | Path) -> tuple[dict[str, Any], dict[str, list[int]]]:
+    """v0.88: (metadata, {tensor name: shape}) of a .gguf file, from its header. Image models in GGUF keep their
+    tensor names, so Burrow can tell what kind of picture model one is the same way it does for .safetensors.
+    Shapes are given outermost first, like .safetensors (GGUF stores them the other way round)."""
+    with open(path, "rb") as f:
+        if f.read(4) != b"GGUF":
+            raise GGUFError("Not a GGUF file")
+        version = _read(f, "<I")
+        if version < 2:
+            raise GGUFError("Old GGUF version")
+        n_tensors = _read(f, "<Q")
+        kv_count = _read(f, "<Q")
+        meta: dict[str, Any] = {}
+        for _ in range(kv_count):
+            key = _read_str(f)
+            meta[key] = _read_value(f, _read(f, "<I"), keep_arrays=False)
+        if n_tensors > 1 << 20:
+            raise GGUFError("Too many tensors")
+        shapes: dict[str, list[int]] = {}
+        for _ in range(n_tensors):
+            name = _read_str(f)
+            n_dims = _read(f, "<I")
+            if n_dims > 8:
+                raise GGUFError("Broken tensor list")
+            dims = [_read(f, "<Q") for _ in range(n_dims)]
+            _read(f, "<I")  # type
+            _read(f, "<Q")  # offset
+            shapes[name] = dims[::-1]
+    return meta, shapes
+
+
 def header_from_bytes(data: bytes, file_size: int) -> tuple[dict[str, Any], dict[str, int]]:
     """v0.81.2: the metadata and tensor sizes of a file on Hugging Face, from only its first few MB (an HTTP range
     request), so Burrow can see what really goes on the graphics card before you download it. Raises GGUFError

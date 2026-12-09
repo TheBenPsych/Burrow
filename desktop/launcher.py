@@ -417,6 +417,13 @@ def self_test() -> int:
                     note(**{"install:" + name: job["state"] + (" " + job["error"] if job["error"] else "")})
                     if job["state"] != "done":
                         note(error=f"installing {name} failed: {job['error']}")
+                    elif name == "pictures":  # v0.88: the GGUF loader bundled with Burrow loads in the real engine
+                        from burrow import comfy
+                        note(stage="checking picture add-ons")
+                        bad = comfy.addon_check()
+                        note(**{"addons:pictures": bad or "ok"})
+                        if bad:
+                            note(error="picture add-on check failed: " + bad[:1500])
             if "--sandbox" in sys.argv:  # v0.79.0: the coding sandbox without Docker, for real
                 sandbox_test(note)
     except Exception as e:  # noqa: BLE001

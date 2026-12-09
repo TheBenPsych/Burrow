@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 NODES = {
     "CheckpointLoaderSimple": {"ckpt_name"},
     "UNETLoader": {"unet_name", "weight_dtype"},
+    "UnetLoaderGGUF": {"unet_name"},  # ComfyUI-GGUF (bundled in backend/comfy_nodes)
     "DualCLIPLoader": {"clip_name1", "clip_name2", "type"},
     "CLIPLoader": {"clip_name", "type"},
     "VAELoader": {"vae_name"},
@@ -123,7 +124,15 @@ ap.add_argument("--disable-partner-nodes", action="store_true")
 ap.add_argument("--fast-disk", action="store_true")
 for _flag in ("--offline", "--disable-metadata", "--disable-all-custom-nodes", "--disable-product-tips"):
     ap.add_argument(_flag, action="store_true")
+ap.add_argument("--whitelist-custom-nodes", nargs="+", default=[])
 args = ap.parse_args()
+
+# Like the real engine: the GGUF loader only exists when its add-on folder is listed and allowed (v0.88)
+_nodes_dir = next((ln.split(":", 1)[1].strip().strip("'").replace("''", "'")
+                   for ln in Path(args.extra_model_paths_config).read_text().splitlines()
+                   if ln.strip().startswith("custom_nodes:")), "")
+if "ComfyUI-GGUF" not in args.whitelist_custom_nodes or not (Path(_nodes_dir) / "ComfyUI-GGUF" / "nodes.py").is_file():
+    NODES.pop("UnetLoaderGGUF", None)
 
 base = None
 for line in Path(args.extra_model_paths_config).read_text().splitlines():

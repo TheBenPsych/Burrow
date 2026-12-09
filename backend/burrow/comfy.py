@@ -34,7 +34,54 @@ burrow:
   audio_encoders: audio_encoders
   clip_vision: clip_vision
   vae_approx: vae_approx
+burrow_addons:
+  custom_nodes: '{nodes}'
 """
+
+
+def paths_yaml() -> str:
+    """The engine's folder list: Burrow's model folders, and the folder of add-ons bundled with Burrow."""
+    def q(p: object) -> str:
+        return str(p).replace("'", "''")  # quoted (a ' or # in a folder name)
+    return EXTRA_PATHS.format(base=q(config.IMAGE_DIR), nodes=q(config.COMFY_NODES_DIR))
+
+
+def gguf_ready() -> bool:
+    """The bundled GGUF loader is where the engine will look for it (it ships with Burrow)."""
+    return (config.COMFY_NODES_DIR / "ComfyUI-GGUF" / "nodes.py").is_file()
+
+
+def addon_check(timeout: float = 600) -> str:
+    """Load the picture engine on the processor just far enough to import its add-ons, then quit (ComfyUI's own
+    --quick-test-for-ci). "" when the bundled GGUF loader loaded, otherwise what went wrong. Used by the desktop
+    build's self-test, so a broken copy never ships."""
+    import subprocess
+    import tempfile
+    if not os.path.exists(config.COMFY_MAIN):
+        return "the picture engine isn't installed"
+    with tempfile.TemporaryDirectory(prefix="burrow-addons-") as tmp:
+        paths = os.path.join(tmp, "extra_model_paths.yaml")
+        with open(paths, "w", encoding="utf-8") as f:
+            f.write(paths_yaml())
+        for sub in ("user", "temp", "out", "in"):  # the engine refuses folders that don't exist yet
+            os.makedirs(os.path.join(tmp, sub), exist_ok=True)
+        args = [config.COMFY_PYTHON, config.COMFY_MAIN, "--cpu", "--quick-test-for-ci", "--offline",
+                "--disable-all-custom-nodes", "--whitelist-custom-nodes", *config.COMFY_NODES,
+                "--extra-model-paths-config", paths, "--user-directory", os.path.join(tmp, "user"),
+                "--temp-directory", os.path.join(tmp, "temp"), "--output-directory", os.path.join(tmp, "out"),
+                "--input-directory", os.path.join(tmp, "in")]
+        try:
+            r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=timeout, cwd=os.path.dirname(config.COMFY_MAIN) or None, **host.no_window())
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return f"couldn't run the picture engine: {e}"
+    log = (r.stdout or "") + (r.stderr or "")
+    lines = [ln for ln in log.splitlines() if "ComfyUI-GGUF" in ln]
+    if any("IMPORT FAILED" in ln for ln in lines):
+        return "the GGUF add-on failed to load:\n" + log[-3000:]
+    if not any("seconds" in ln for ln in lines):
+        return "the GGUF add-on didn't load:\n" + log[-3000:]
+    return ""
 
 
 class ComfyError(RuntimeError):
@@ -98,7 +145,7 @@ class ComfyManager:
                 raise ComfyError(self.error)
             paths = self.work / "extra_model_paths.yaml"
             # quoted (a ' or # in a folder name) and UTF-8 (a Windows user name with letters like é)
-            paths.write_text(EXTRA_PATHS.format(base=str(config.IMAGE_DIR).replace("'", "''")), encoding="utf-8")
+            paths.write_text(paths_yaml(), encoding="utf-8")
             safety_gb = config.VRAM_SAFETY_MB / 1024
             args = [
                 config.COMFY_PYTHON, config.COMFY_MAIN,
@@ -107,6 +154,8 @@ class ComfyManager:
                 # privacy: no internet from the engine's own page or paid "partner" nodes, no add-on nodes, and no
                 # prompt or settings written into the picture files (they'd travel along when you share a picture)
                 "--offline", "--disable-metadata", "--disable-all-custom-nodes", "--disable-product-tips",
+                # v0.88: the one exception, Burrow's own bundled copy of the GGUF loader (GGUF image models)
+                "--whitelist-custom-nodes", *config.COMFY_NODES,
                 "--extra-model-paths-config", str(paths),
                 "--input-directory", str(self.work / "input"),
                 "--output-directory", str(self.work / "output"),

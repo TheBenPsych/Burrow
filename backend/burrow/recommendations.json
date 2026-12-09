@@ -1,7 +1,7 @@
 {
  "_about": "Burrow's recommended setups. Burrow downloads this file from GitHub once a day, so it can be improved without an app update. Raise 'revision' with every change. See docs/RECOMMENDATIONS.md.",
  "schema": 1,
- "revision": 11,
+ "revision": 12,
  "updated": "2026-12-09",
  "models": {
   "qwen38-27b-abl": {
@@ -444,6 +444,34 @@
    "link": "https://huggingface.co/Comfy-Org/z_image_turbo",
    "why": "The same model stored in a way RTX 20, 30 and 40-series cards work through faster, at half the size. Made by the picture engine's own team. Pictures can differ very slightly from the full version. Also downloads its text encoder (7.7 GB)."
   },
+  "zimage-base": {
+   "role": "image",
+   "name": "Z-Image (full, realistic)",
+   "source": "hf",
+   "repo": "Comfy-Org/z_image",
+   "path": "split_files/diffusion_models/z_image_bf16.safetensors",
+   "size_gb": 12.3,
+   "vram_gb": 14,
+   "family": "zimage",
+   "kind": "diffusion_model",
+   "uncensored": false,
+   "link": "https://huggingface.co/Comfy-Org/z_image",
+   "why": "The full Z-Image that Turbo was sped up from: more varied pictures, finer detail and a working \"things to avoid\" box, but about 30 steps a picture, so roughly four times slower than Turbo. Also downloads its text encoder (7.7 GB)."
+  },
+  "zimage-base-int8": {
+   "role": "image",
+   "name": "Z-Image (full), quick version (INT8)",
+   "source": "hf",
+   "repo": "Comfy-Org/z_image",
+   "path": "split_files/diffusion_models/z_image_int8_convrot.safetensors",
+   "size_gb": 6.2,
+   "vram_gb": 9,
+   "family": "zimage",
+   "kind": "diffusion_model",
+   "uncensored": false,
+   "link": "https://huggingface.co/Comfy-Org/z_image",
+   "why": "The full Z-Image stored in a way RTX 20, 30 and 40-series cards work through faster, at half the size. Same 30 steps as the full one. Also downloads its text encoder (7.7 GB)."
+  },
   "chroma-hd": {
    "role": "image",
    "name": "Chroma1-HD (realistic, uncensored)",
@@ -754,7 +782,8 @@
     "top_p": 0.8,
     "min_p": 0.0,
     "ctx": 32768
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "allround",
@@ -778,7 +807,8 @@
    "chat_alternatives": [
     "qwen4-35b-heretic",
     "qwen38-27b-abl"
-   ]
+   ],
+   "alternatives": []
   },
   {
    "project": "allround",
@@ -798,7 +828,8 @@
     "top_p": 0.95,
     "min_p": 0.05,
     "ctx": 16384
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "allround",
@@ -818,7 +849,8 @@
     "top_p": 0.95,
     "min_p": 0.05,
     "ctx": 16384
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "allround",
@@ -838,7 +870,8 @@
     "top_p": 0.95,
     "min_p": 0.05,
     "ctx": 16384
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "allround",
@@ -858,7 +891,8 @@
     "top_p": 0.95,
     "min_p": 0.05,
     "ctx": 16384
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "allround",
@@ -878,7 +912,8 @@
     "top_p": 0.95,
     "min_p": 0.05,
     "ctx": 8192
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "allround",
@@ -898,7 +933,8 @@
     "top_p": 0.95,
     "min_p": 0.05,
     "ctx": 8192
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "story",
@@ -929,7 +965,8 @@
    "image": {
     "style": "anime",
     "tamer": true
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "story",
@@ -997,7 +1034,8 @@
    "image": {
     "style": "anime",
     "tamer": true
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "story",
@@ -1061,7 +1099,8 @@
    "image": {
     "style": "anime",
     "tamer": true
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "story",
@@ -1125,7 +1164,8 @@
    "image": {
     "style": "anime",
     "tamer": true
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "story",
@@ -1178,7 +1218,8 @@
    "image": {
     "style": "anime",
     "tamer": true
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "anime",
@@ -1221,7 +1262,8 @@
    "image": {
     "style": "anime",
     "tamer": true
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "anime",
@@ -1264,7 +1306,8 @@
    "image": {
     "style": "anime",
     "tamer": true
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "anime",
@@ -1307,7 +1350,8 @@
    "image": {
     "style": "anime",
     "tamer": true
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "anime",
@@ -1346,7 +1390,9 @@
    "summary": "Photo-like pictures. Z-Image understands full sentences.",
    "tips": [],
    "alternatives": [
-    "zimage-turbo-int8"
+    "zimage-turbo-int8",
+    "zimage-base",
+    "zimage-base-int8"
    ]
   },
   {
@@ -1381,7 +1427,9 @@
    "summary": "Photo-like pictures. Z-Image understands full sentences.",
    "tips": [],
    "alternatives": [
-    "zimage-turbo-int8"
+    "zimage-turbo-int8",
+    "zimage-base",
+    "zimage-base-int8"
    ]
   },
   {
@@ -1416,7 +1464,8 @@
    "summary": "Photo-like pictures. SDXL works best with short, clear descriptions.",
    "tips": [],
    "alternatives": [
-    "zimage-turbo-int8"
+    "zimage-turbo-int8",
+    "zimage-base-int8"
    ]
   },
   {
@@ -1435,7 +1484,8 @@
    "alternatives": [
     "zenith-zimage",
     "chroma-hd",
-    "zimage-turbo-int8"
+    "zimage-turbo-int8",
+    "zimage-base-int8"
    ]
   },
   {
@@ -1450,7 +1500,8 @@
     }
    ],
    "summary": "Photo-like pictures. SDXL works best with short, clear descriptions.",
-   "tips": []
+   "tips": [],
+   "alternatives": []
   },
   {
    "project": "realistic",
@@ -1488,7 +1539,8 @@
     "top_p": 0.95,
     "min_p": 0.0,
     "ctx": 32768
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "coding",
@@ -1508,7 +1560,8 @@
     "top_p": 0.95,
     "min_p": 0.0,
     "ctx": 16384
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "coding",
@@ -1528,7 +1581,8 @@
     "top_p": 0.95,
     "min_p": 0.0,
     "ctx": 16384
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "coding",
@@ -1548,7 +1602,8 @@
     "top_p": 0.95,
     "min_p": 0.0,
     "ctx": 8192
-   }
+   },
+   "alternatives": []
   },
   {
    "project": "video",
@@ -1566,7 +1621,8 @@
     }
    ],
    "summary": "Coming in Stage 5. Burrow unloads the chat model while a clip renders.",
-   "tips": []
+   "tips": [],
+   "alternatives": []
   },
   {
    "project": "video",
@@ -1584,7 +1640,8 @@
     }
    ],
    "summary": "Coming in Stage 5. Burrow unloads the chat model while a clip renders.",
-   "tips": []
+   "tips": [],
+   "alternatives": []
   },
   {
    "project": "video",
@@ -1602,7 +1659,8 @@
     }
    ],
    "summary": "Coming in Stage 5. Burrow unloads the chat model while a clip renders.",
-   "tips": []
+   "tips": [],
+   "alternatives": []
   },
   {
    "project": "video",
@@ -1616,7 +1674,8 @@
     }
    ],
    "summary": "Coming in Stage 5. Burrow unloads the chat model while a clip renders.",
-   "tips": []
+   "tips": [],
+   "alternatives": []
   },
   {
    "project": "pictures",
@@ -1638,7 +1697,9 @@
     "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ],
    "alternatives": [
-    "zimage-turbo-int8"
+    "zimage-turbo-int8",
+    "zimage-base",
+    "zimage-base-int8"
    ]
   },
   {
@@ -1685,7 +1746,9 @@
     "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ],
    "alternatives": [
-    "zimage-turbo-int8"
+    "zimage-turbo-int8",
+    "zimage-base",
+    "zimage-base-int8"
    ]
   },
   {
@@ -1732,7 +1795,8 @@
     "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
    ],
    "alternatives": [
-    "zimage-turbo-int8"
+    "zimage-turbo-int8",
+    "zimage-base-int8"
    ]
   },
   {
@@ -1757,7 +1821,8 @@
    "alternatives": [
     "pony-v6",
     "zenith-zimage",
-    "zimage-turbo-int8"
+    "zimage-turbo-int8",
+    "zimage-base-int8"
    ]
   },
   {
@@ -1778,7 +1843,8 @@
    "summary": "Two picture models. Anime, manga and comic requests use the first, photos and real-looking scenes the second. Burrow switches by itself (Settings → Pictures in chat).",
    "tips": [
     "Characters with a locked or trained look always use a model their look fits, even when the words ask for the other kind."
-   ]
+   ],
+   "alternatives": []
   },
   {
    "project": "pictures",

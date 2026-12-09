@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.87.0"
+VERSION = "0.88.0"
 
 
 def _path(name: str, default: str) -> Path:
@@ -84,6 +84,10 @@ COMFY_PYTHON = os.environ.get("BURROW_COMFY_PYTHON", str(ENGINES_DIR / "comfy-po
 COMFY_PORT = int(os.environ.get("BURROW_COMFY_PORT") or (host.free_port(8188) if host.DESKTOP else 8188))
 # Tests point this at a fake ComfyUI script; normally it is ComfyUI's main.py.
 COMFY_MAIN = os.environ.get("BURROW_COMFY_MAIN", str(COMFY_DIR / "main.py"))
+# v0.88: picture-engine add-ons that ship inside Burrow (backend/comfy_nodes; in the desktop app next to the burrow
+# package, in Docker /opt/burrow/comfy_nodes). Only the ones named in COMFY_NODES ever load.
+COMFY_NODES_DIR = Path(os.environ.get("BURROW_COMFY_NODES_DIR", str(Path(__file__).resolve().parents[1] / "comfy_nodes")))
+COMFY_NODES = ("ComfyUI-GGUF",)  # GGUF image models (UnetLoaderGGUF)
 
 CIVITAI_ENDPOINT = os.environ.get("BURROW_CIVITAI_ENDPOINT", "https://civitai.com").rstrip("/")
 # Since April 2026 adult models live on Civitai Red, and civitai.com's API leaves them out (v0.53.0)

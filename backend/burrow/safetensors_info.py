@@ -129,8 +129,28 @@ def _lumina_family(header: dict[str, Any], prefix: str) -> str:
     return "zimage" if 2560 in shape else "lumina2"
 
 
+# v0.88: the kind of picture model a GGUF file says it is (ComfyUI-GGUF's names), when its tensors don't tell
+GGUF_ARCH_FAMILY = {"flux": "flux", "sdxl": "sdxl", "sd1": "sd15", "lumina2": "zimage", "chroma": "chroma"}
+
+
+def inspect_gguf(path: Path) -> dict[str, Any]:
+    """A GGUF picture model (only the diffusion part: its text encoder and VAE stay separate files)."""
+    from . import gguf
+    meta, shapes = gguf.tensor_shapes(path)
+    out = classify({k: {"shape": v} for k, v in shapes.items()})
+    arch = str(meta.get("general.architecture") or "").lower()
+    if out["kind"] in ("unknown", "checkpoint"):
+        out["kind"] = "diffusion_model"
+    if not out.get("family"):
+        out["family"] = GGUF_ARCH_FAMILY.get(arch, "")
+    out["gguf_arch"] = arch
+    return out
+
+
 def inspect(path: Path) -> dict[str, Any]:
     try:
+        if path.suffix.lower() == ".gguf":
+            return inspect_gguf(path)
         return classify(read_header(path))
-    except (OSError, SafetensorsError):
+    except (OSError, ValueError):  # SafetensorsError and GGUFError are ValueErrors
         return {"kind": "unknown", "family": "", "variant": ""}

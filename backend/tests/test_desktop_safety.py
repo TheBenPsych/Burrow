@@ -110,8 +110,9 @@ def test_picture_engine_paths_file_is_safe_yaml():
     from burrow import comfy
     yaml = pytest.importorskip("yaml")
     odd = r"D:\Ben's #1 models\image"
-    got = yaml.safe_load(comfy.EXTRA_PATHS.format(base=odd.replace("'", "''")))
+    got = yaml.safe_load(comfy.EXTRA_PATHS.format(base=odd.replace("'", "''"), nodes=odd.replace("'", "''")))
     assert got["burrow"]["base_path"] == odd
+    assert got["burrow_addons"]["custom_nodes"] == odd
 
 
 def test_launcher_remembers_its_port(home, monkeypatch):

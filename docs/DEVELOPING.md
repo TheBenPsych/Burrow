@@ -161,6 +161,10 @@ backend/burrow/      FastAPI app (Python 3.12)
   db.py              SQLite (+ message_versions: saved "tails" for reply versions / branching)
                       (chats, projects + notes + cast, characters, settings, installed models)
   gpu.py             nvidia-smi reader
+backend/comfy_nodes/ picture-engine add-ons bundled with Burrow (v0.88.0): ComfyUI-GGUF + a vendored `gguf` reader.
+                     ComfyUI gets it via extra_model_paths `custom_nodes` and `--whitelist-custom-nodes`
+                     (config.COMFY_NODES); shipped by burrow.spec (as plain files) and the Dockerfile. The desktop
+                     build's self-test loads it in the real engine (comfy.addon_check). See its BURROW.md to update it.
 backend/tests/       pytest suite + fake llama-server, fake Hub and fake ComfyUI (checks every workflow's node
                      names, inputs and file references against ComfyUI 0.46) for running without a GPU/internet
 frontend/            React + Vite UI (TypeScript)

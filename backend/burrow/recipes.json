@@ -216,8 +216,17 @@
       "base_model_names": [
         "zimageturbo",
         "z-image turbo",
-        "zimage"
-      ]
+        "zimage",
+        "zimagebase",
+        "z-image base",
+        "z-image"
+      ],
+      "variants": {
+        "base": {
+          "steps": 30,
+          "cfg": 4.0
+        }
+      }
     }
   },
   "styles": {
