@@ -23,6 +23,22 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **Every size in a file list now shows its real memory use.** Burrow read the true size of only the first six
   files; it now reads them all.
 
+## [0.83.5] – 2026-12-09 · Fixes from the third chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Everyday questions get shorter answers**: "is it OK to…", "is it bad to…" and "how often should I…" lead with
+  the answer and keep to the few points that matter.
+
+### Bug fixes
+- **"What graphics card do I have?" gets a real answer.** Burrow tells the chat this PC's graphics card, memory and
+  processor when you ask about your own PC, instead of the model trying to run a command.
+- **Suggested next-step buttons show up more often.** Suggestions written as a numbered list were thrown away.
+- **"Write a complaint email about my internet…" no longer searches the web first** ("internet" was read as "search
+  the internet").
+- **"Who is the current CEO of…" is checked on the web.**
+
 ## [0.83.4] – 2026-12-09 · Web search runs again for news, prices and deals
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

@@ -85,7 +85,9 @@ _URL = re.compile(r"https?://\S+", re.I)
 
 
 _ASKED_FOR_WEB = re.compile(
-    r"\b(search|look (it |this |that |them )?up|google|check (it |this |that )?online|online|on the web|internet|"
+    # v0.83.5 "internet" only as a place to look ("my internet keeps going out" is not an ask to search)
+    r"\b(search|look (it |this |that |them )?up|google|check (it |this |that )?online|online|on the web|"
+    r"(on|search|check|from) the internet|"
     r"browse|find (me )?(the )?(latest|newest|sources?|docs|documentation))\b", re.I)
 # Jobs on text you give it, and chit-chat: the web can't help.
 _NO_WEB_TASK = re.compile(
@@ -96,7 +98,7 @@ _NO_WEB_TASK = re.compile(
 
 # v0.83.1 (everyday-questions bank): jobs on your own words and quick sums never need the web, even with "today" in them
 _OWN_TASK = re.compile(
-    r"^(please |can you |could you )?(write|draft|help me write) (me )?(a |an |the )?(short |quick |nice |polite )?"
+    r"^(please |can you |could you )?(write|draft|help me write) (me )?(a |an |the )?(short |quick |nice |polite |\w+ )?"
     r"(text|message|email|e-mail|note|letter|reply|card|review|toast|speech|caption)\b"
     r"|^(please |can you |could you )?make (this|it) (sound (more|less|better|nicer|smarter|kinder|professional|formal|polite|friendly|casual)|more|less|shorter|longer|clearer|nicer|politer|friendlier)\b"
     r"|^(please |can you |could you )?give me (\d+|a few|some|three|five|ten) (\w+ ){0,2}(name|names|ideas|title|titles)\b"
@@ -139,7 +141,7 @@ _ASKED_FOR_WEB_STORY = re.compile(
 # v0.83.4 (Ben's second check): questions that are plainly about things that change. These always get a search,
 # even when the small helper model says none is needed.
 _CURRENT = re.compile(
-    r"\b(latest|newest|news|right now|currently|today|tonight|last night|yesterday|this (week|weekend|month|year)|"
+    r"\b(latest|newest|news|right now|current|currently|today|tonight|last night|yesterday|this (week|weekend|month|year)|"
     r"coming out|come out|upcoming|soon|next (one|event|game|update|release|direct)|when is the next|who won|score|"
     r"weather|forecast|prices?|how much (is|are|does|do)|cost|worth (it|buying|getting)|still worth|cheapest|deals?|"
     r"on sale|sales? (this|right)|coupons?|promo( code)?|discounts?|under \$\d+|in stock|release date|new (version|model|"

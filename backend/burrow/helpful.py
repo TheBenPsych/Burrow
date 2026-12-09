@@ -452,7 +452,43 @@ def late_notes(conv: dict[str, Any], text: str, story: bool) -> list[str]:
     thing = "" if story else vague_big(text)
     if thing:
         out.append(form_note(thing))
+    pc = "" if story else pc_note(text)
+    if pc:
+        out.append(pc)
     return out
+
+
+# v0.83.5 (Ben's third check): "What graphics card do I have?" tried to run a command and got no answer. Burrow
+# already knows this PC's parts, so questions about them get them in the notes.
+_MY_PC = re.compile(
+    r"\b(my|this|our) (pc|computer|laptop|desktop|rig|machine|system|graphics card|gpu|video card|ram|memory|cpu|"
+    r"processor|specs?)\b|\b(graphics card|gpu|video card|ram|memory|cpu|processor|vram|specs?)\b.{0,25}\b(do|have) "
+    r"i (have|got)\b|\bcan (i|my (pc|computer|laptop)) run\b", re.I)
+
+
+def pc_note(text: str) -> str:
+    if not text or not _MY_PC.search(text):
+        return ""
+    import platform
+
+    from . import gpu, host
+    parts = []
+    try:
+        g = gpu.status()
+        if g.get("available") and g.get("name"):
+            parts.append(f"graphics card {g['name']} with {round((g.get('total_mb') or 0) / 1024)} GB of video memory")
+    except Exception:  # noqa: BLE001
+        pass
+    mem = host.meminfo_mb()
+    if mem:
+        parts.append(f"{round(mem[0] / 1024)} GB of RAM ({round(mem[1] / 1024)} GB free now)")
+    cpu = (platform.processor() or "").strip()
+    if cpu:
+        parts.append(f"processor {cpu[:80]}")
+    if not parts:
+        return ""
+    return ("THIS PC (read by Burrow just now, so it's true; no command is needed to find it): " + "; ".join(parts)
+            + ". Answer questions about the user's own PC from this.")
 
 
 class _Want:  # agent.EXTRA_WANTS entries need .search: these messages get the tool step
