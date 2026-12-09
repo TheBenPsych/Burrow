@@ -348,7 +348,7 @@ Burrow's **Settings → Civitai API key**.
 | Let the AI use tools from another app | **Settings → Skills and connectors → Add a connector**, then paste the MCP server address (for one on this PC, use localhost) |
 | Bring back a chat you just deleted | Click **Undo** in the note at the bottom of the screen (it shows for a few seconds) |
 | Get the story out of Burrow | Click the download icon at the top of a chat (or project) → **Book page** → Print → Save as PDF |
-| Keep your world's notes up to date | In a project chat, click **Story notes**, tick the facts to keep, then **Add** |
+| Keep your world's notes up to date | In a story or project chat, click **Story facts** (top right; in any chat it's also in the menu under the chat's title). Suggested facts wait there until you **Add** or **Dismiss** them; saved ones are listed below |
 | See an older version of a reply | Use the small **‹ 1 / 2 ›** arrows under it |
 | Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
