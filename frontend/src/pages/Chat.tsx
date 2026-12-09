@@ -12,7 +12,7 @@ import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
 import { work } from "../work";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, req, streamChat } from "../api";
+import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, FactsState, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, req, streamChat } from "../api";
 import type { PicClip } from "../components/ChatPicture";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
@@ -379,6 +379,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [nextSpeaker, setNextSpeaker] = useState("");
   const [chapterBusy, setChapterBusy] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
+  const [factsLook, setFactsLook] = useState(false);  // v0.85.1 opened from "Review": look for new facts right away
   const [keeperOpen, setKeeperOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
@@ -1023,7 +1024,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                     <MenuLine />
                     <MenuItem icon={<IconBook />} disabled={chapterBusy || streaming} onClick={() => { close(); nextChapter(); }}
                       hint="Write a recap into the project's notes and start the next chapter">Next chapter</MenuItem>
-                    <MenuItem icon={<IconNote />} onClick={() => { close(); setFactsOpen(true); }} hint="Add new facts from this chat to the project's notes">Story notes</MenuItem>
+                    <MenuItem icon={<IconNote />} onClick={() => { close(); setFactsLook(false); setFactsOpen(true); }} hint="Facts Burrow suggested from this chat, and the ones saved in the project">Story facts</MenuItem>
                   </>}
                   <MenuLine />
                   <MenuItem icon={<IconDownload />} onClick={() => setExporting(true)} right={<IconChevronRight className="ico" />}>Export or open in Write</MenuItem>
@@ -1033,6 +1034,10 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 </>}
             </Dropdown>}
         </h1>
+        {conv.project_id && !incog && <button className="btn small ghost facts-btn" onClick={() => { setFactsLook(false); setFactsOpen(true); }}
+          title="Facts Burrow suggested from this chat, and the ones saved in the project">
+          <IconNote className="ico" /> Story facts{(conv.facts_pending?.length || 0) > 0 &&
+            <span className="badge accent">{conv.facts_pending!.length} waiting</span>}</button>}
         {chapterBusy && <span className="faint small"><span className="spinner" /> Writing recap…</span>}
         {drawer && <button className="btn small ghost" onClick={() => setDrawer(false)}>Close settings</button>}
       </div>
@@ -1055,8 +1060,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           }, 60);
         }} />}
       {keeperOpen && <StoryKeeperDialog convId={conv.id} onClose={() => { setKeeperOpen(false); refreshCtx(); }} />}
-      {factsOpen && <FactsDialog conv={conv} ready={sys?.llm.state === "ready"} onClose={() => setFactsOpen(false)}
-        onSaved={(upto) => { setConv({ ...conv, facts_upto: upto }); setFactsOpen(false); }} />}
+      {factsOpen && <StoryFactsDialog conv={conv} ready={sys?.llm.state === "ready"} look={factsLook} onClose={() => setFactsOpen(false)}
+        onChanged={(f) => setConv((c) => c && c.id === conv.id ? { ...c, facts_upto: f.upto, facts_pending: f.pending } : c)} />}
       {drawer && <ChatSettings conv={conv} onSaved={(c) => { setConv({ ...conv, ...c }); onConvsChanged(); refreshCtx(); }} />}
       {tut && <TutorialModal id="artifacts" onClose={() => setTut(false)} />}
       <div className={"chat-split" + (artList?.length ? " with-art" : "")}>
@@ -1183,7 +1188,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           {conv.project_id && !factsLater && !streaming && newSinceFacts(conv) >= FACTS_EVERY && (
             <div className="think-note"><IconNote className="ico" />
               <span>{newSinceFacts(conv)} new messages since the project's notes were last updated. Want Burrow to pick out new story facts?</span>
-              <button className="btn small primary" onClick={() => setFactsOpen(true)}>Review</button>
+              <button className="btn small primary" onClick={() => { setFactsLook(true); setFactsOpen(true); }}>Review</button>
               <button className="icon-btn" onClick={() => setFactsLater(true)} aria-label="Not now" title="Not now"><IconX className="ico" /></button></div>
           )}
           {members.length >= 2 ? <FirstTime id="group" /> : <FirstTime id="chat" />}
@@ -1738,51 +1743,111 @@ export function ExportOptions({ kind, id, onPick, onWrite, onAudio, onComic, onN
   );
 }
 
-function FactsDialog({ conv, ready, onClose, onSaved }: {
-  conv: Conversation; ready: boolean; onClose: () => void; onSaved: (upto: string) => void;
+/** v0.85.1 one list per chat: the story facts Burrow suggested (kept until you add or dismiss them) and the
+ * ones already saved in the project's Story facts note. */
+function StoryFactsDialog({ conv, ready, look, onClose, onChanged }: {
+  conv: Conversation; ready: boolean; look: boolean; onClose: () => void; onChanged: (s: FactsState) => void;
 }) {
-  const [state, setState] = useState<"loading" | "pick" | "error">("loading");
-  const [facts, setFacts] = useState<{ text: string; on: boolean }[]>([]);
-  const [upto, setUpto] = useState("");
+  const [st, setSt] = useState<FactsState | null>(null);
+  const [wait, setWait] = useState<{ text: string; on: boolean }[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  useEffect(() => {
-    if (!ready) { setState("error"); setErr("Pick a chat model first (the button next to Send): it reads the chat for you."); return; }
-    api.suggestFacts(conv.id).then((r) => {
-      setFacts(r.facts.map((t) => ({ text: t, on: true }))); setUpto(r.upto); setState("pick");
-    }).catch((e) => { setErr((e as Error).message); setState("error"); });
-  }, [conv.id, ready]);
-  const save = async () => {
-    try { await api.saveFacts(conv.id, facts.filter((f) => f.on).map((f) => f.text), upto); onSaved(upto); }
+  const [found, setFound] = useState<number | null>(null);
+  const take = (s: FactsState) => {
+    setSt(s); setWait(s.pending.map((t) => ({ text: t, on: true }))); setSaved(s.saved); setDirty(false); onChanged(s);
+  };
+  const lookNow = async () => {
+    if (!ready) { setErr("Pick a chat model first (the button next to Send): it reads the chat for you."); return; }
+    setBusy("look"); setErr("");
+    try { const r = await api.suggestFacts(conv.id); take(r); setFound(r.found); }
     catch (e) { setErr((e as Error).message); }
+    setBusy("");
+  };
+  useEffect(() => {
+    api.facts(conv.id).then((s) => {
+      take(s);
+      if (look && s.in_project && s.new_messages > 0 && ready) lookNow();
+    }).catch((e) => setErr((e as Error).message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conv.id]);
+  const ticked = wait.filter((f) => f.on);
+  const handle = async (add: boolean) => {
+    setBusy(add ? "add" : "drop"); setErr("");
+    try {
+      const picked = ticked.map((f) => f.text);
+      const original = st?.pending || [];
+      // edited wording: drop the original text by its position, add the edited text
+      const drop = wait.map((f, i) => f.on ? original[i] : "").filter(Boolean);
+      take(await api.saveFacts(conv.id, add ? picked : [], drop));
+      toast(add ? `Added ${picked.length} to Story facts` : `Dismissed ${picked.length}`);
+    } catch (e) { setErr((e as Error).message); }
+    setBusy("");
+  };
+  const saveSaved = async () => {
+    setBusy("saved"); setErr("");
+    try { take(await api.setSavedFacts(conv.id, saved)); toast("Story facts updated"); }
+    catch (e) { setErr((e as Error).message); }
+    setBusy("");
   };
   return (
-    <Modal title="New story facts" onClose={onClose}>
-      {state === "loading" && <div className="row muted"><span className="spinner" /> Reading the new part of this chat… (this can take a minute)</div>}
-      {state === "error" && <ErrorNote>{err}</ErrorNote>}
-      {state === "pick" && (facts.length === 0 ? (
-        <>
-          <p className="muted">Nothing new worth saving was found since last time.</p>
-          <button className="btn primary" onClick={save}>OK</button>
-        </>
-      ) : (
-        <>
-          <p className="hint" style={{ marginTop: 0 }}>Tick the ones to keep. You can fix the wording. They're added to the project's
-            <strong> Story facts</strong> note, so every chat in this project remembers them.</p>
-          <div className="facts">
-            {facts.map((f, i) => (
-              <label key={i} className={"fact" + (f.on ? "" : " off")}>
-                <input type="checkbox" checked={f.on} onChange={() => setFacts(facts.map((x, j) => j === i ? { ...x, on: !x.on } : x))} />
-                <input type="text" value={f.text} onChange={(e) => setFacts(facts.map((x, j) => j === i ? { ...x, text: e.target.value } : x))} />
-              </label>
+    <Modal title="Story facts" onClose={onClose}>
+      {!st && !err && <div className="row muted"><span className="spinner" /> Loading…</div>}
+      {err && <ErrorNote>{err}</ErrorNote>}
+      {st && !st.in_project && (
+        <p className="muted">Story facts are kept in a project, so every chat in it remembers them. To use them, put this chat
+          in a project: click the chat's title at the top, then <strong>Chat settings</strong>, and pick a project.</p>
+      )}
+      {st && st.in_project && <>
+        <p className="hint" style={{ marginTop: 0 }}>Facts from this chat (names, looks, places, events) that every chat in
+          <strong> {st.project_name || "this project"}</strong> should remember.</p>
+
+        <h3 className="facts-h">Waiting for you {wait.length > 0 && <span className="badge accent">{wait.length}</span>}</h3>
+        {wait.length === 0
+          ? <p className="faint small">Nothing waiting. {found === 0 ? "Burrow found nothing new worth saving." : ""}</p>
+          : <>
+            <p className="faint small" style={{ marginTop: 0 }}>Burrow suggested these. Tick the ones you want, fix the wording if you like, then
+              Add or Dismiss. They stay here until you do.</p>
+            <div className="facts">
+              {wait.map((f, i) => (
+                <label key={i} className={"fact" + (f.on ? "" : " off")}>
+                  <input type="checkbox" checked={f.on} onChange={() => setWait(wait.map((x, j) => j === i ? { ...x, on: !x.on } : x))} />
+                  <input type="text" value={f.text} onChange={(e) => setWait(wait.map((x, j) => j === i ? { ...x, text: e.target.value } : x))} />
+                </label>
+              ))}
+            </div>
+            <div className="row" style={{ marginTop: 10 }}>
+              <button className="btn primary" disabled={!ticked.length || !!busy} onClick={() => handle(true)}>Add {ticked.length} to Story facts</button>
+              <button className="btn ghost" disabled={!ticked.length || !!busy} onClick={() => handle(false)}>Dismiss {ticked.length}</button>
+            </div>
+          </>}
+
+        <div className="row facts-look">
+          <span className="faint small">{busy === "look" ? <><span className="spinner" /> Reading the new part of this chat… (this can take a minute)</>
+            : st.new_messages > 0 ? `${st.new_messages} new messages since Burrow last looked.` : "Burrow has read every message so far."}</span>
+          <button className="btn small" disabled={!!busy || st.new_messages === 0} onClick={lookNow}
+            title={ready ? "Read the newest messages for facts" : "Pick a chat model first"}>Look for new facts</button>
+        </div>
+
+        <h3 className="facts-h">Saved in this project {saved.length > 0 && <span className="badge">{saved.length}</span>}</h3>
+        {saved.length === 0
+          ? <p className="faint small">None saved yet.</p>
+          : <div className="facts">
+            {saved.map((f, i) => (
+              <div key={i} className="fact">
+                <input type="text" value={f} onChange={(e) => { setSaved(saved.map((x, j) => j === i ? e.target.value : x)); setDirty(true); }} />
+                <button className="icon-btn" aria-label="Remove this fact" title="Remove this fact"
+                  onClick={() => { setSaved(saved.filter((_, j) => j !== i)); setDirty(true); }}><IconX className="ico" /></button>
+              </div>
             ))}
-          </div>
-          {err && <ErrorNote>{err}</ErrorNote>}
-          <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn primary" onClick={save}>Add {facts.filter((f) => f.on).length} to Story facts</button>
-            <button className="btn ghost" onClick={onClose}>Cancel</button>
-          </div>
-        </>
-      ))}
+          </div>}
+        {dirty && <div className="row" style={{ marginTop: 10 }}>
+          <button className="btn primary" disabled={!!busy} onClick={saveSaved}>Save changes</button>
+          <button className="btn ghost" onClick={() => { setSaved(st.saved); setDirty(false); }}>Undo changes</button>
+        </div>}
+        <p className="faint small">These are also the project's <strong>Story facts</strong> note (open the project, then Notes).</p>
+      </>}
     </Modal>
   );
 }

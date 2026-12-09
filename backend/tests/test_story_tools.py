@@ -83,6 +83,41 @@ def test_story_facts(client, loaded):
     assert client.post(f"/api/conversations/{plain['id']}/facts").status_code == 400
 
 
+def test_story_facts_waiting_list(client, loaded):
+    """v0.85.1: suggestions stay with the chat until added or dismissed; saved facts can be fixed or removed."""
+    from burrow import db
+    p = client.post("/api/projects", json={"name": "Waiting world"}).json()
+    conv = client.post("/api/conversations", json={"project_id": p["id"]}).json()
+    cid = conv["id"]
+    st = client.get(f"/api/conversations/{cid}/facts").json()
+    assert st["in_project"] and st["pending"] == [] and st["saved"] == [] and st["new_messages"] == 0
+    db.add_message(cid, "user", "Tell me about the town")
+    db.add_message(cid, "assistant", "- The town is called Vell.")
+    assert client.get(f"/api/conversations/{cid}/facts").json()["new_messages"] == 2
+    r = client.post(f"/api/conversations/{cid}/facts").json()
+    assert r["new_messages"] == 2 and r["pending"] == r["facts"]
+    db.set_facts_pending(cid, ["Vell has a river", "The mayor is Oda", "vell has a river"])
+    st = client.get(f"/api/conversations/{cid}/facts").json()
+    assert st["pending"] == ["Vell has a river", "The mayor is Oda"] and st["new_messages"] == 0
+    # closing the window keeps them; adding one and dismissing the other empties the list
+    st = client.post(f"/api/conversations/{cid}/facts/save", json={"facts": ["Vell has a big river"], "drop": ["Vell has a river"]}).json()
+    assert st["pending"] == ["The mayor is Oda"] and st["saved"] == ["Vell has a big river"]
+    st = client.post(f"/api/conversations/{cid}/facts/save", json={"drop": ["The mayor is Oda"]}).json()
+    assert st["pending"] == [] and st["saved"] == ["Vell has a big river"]
+    # the same fact isn't saved twice
+    st = client.post(f"/api/conversations/{cid}/facts/save", json={"facts": ["Vell has a big river", "Oda is old"]}).json()
+    assert st["saved"] == ["Vell has a big river", "Oda is old"]
+    # fixing and removing saved facts keeps other writing in the note
+    note = next(n for n in client.get(f"/api/projects/{p['id']}").json()["notes"] if n["title"] == "Story facts")
+    db.update_note(note["id"], {"content": "My own line\n" + note["content"]})
+    st = client.put(f"/api/conversations/{cid}/facts/saved", json={"facts": ["Oda is very old"]}).json()
+    assert st["saved"] == ["Oda is very old"]
+    note = next(n for n in client.get(f"/api/projects/{p['id']}").json()["notes"] if n["title"] == "Story facts")
+    assert note["content"] == "My own line\n- Oda is very old"
+    plain = client.post("/api/conversations", json={}).json()
+    assert client.get(f"/api/conversations/{plain['id']}/facts").json()["in_project"] is False
+
+
 def test_export(client):
     from burrow import db
     p = client.post("/api/projects", json={"name": "Saga"}).json()
@@ -97,3 +132,13 @@ def test_export(client):
     r = client.get(f"/api/projects/{p['id']}/export", params={"format": "html"})
     assert "<strong>dark</strong>" in r.text and "<blockquote>" in r.text and "<h2>Chapter One</h2>" in r.text
     assert client.get(f"/api/conversations/{c1['id']}/stats").json()["words_story"] == 7
+
+
+def test_selfhelp_note():
+    """v0.85.1: questions about Burrow's own buttons get a where-to-click note; story lines don't."""
+    from burrow import selfhelp
+    n = selfhelp.note_for("How do we see story facts that are recommended for us to add by Burrow?")
+    assert "Story facts" in n and "Waiting for you" in n
+    assert "Story keeper" in selfhelp.note_for("where is the story keeper?")
+    assert selfhelp.note_for("Mira walked into the tavern and ordered a drink.") == ""
+    assert selfhelp.note_for("how do I bake bread?") == ""

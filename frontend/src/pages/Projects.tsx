@@ -325,7 +325,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
                 <span>{sharePct < 1 ? "Under 1%" : `${sharePct}%`} of the AI's memory{sharePct > 30 ? ". That's more than fits at once, so each message gets the parts that match it." : " used by this project"}</span>
               </div>
               <p className="hint">World facts, places, history, a story-so-far. Switch a note off to keep it but stop sharing it.
-                Drop text files here to add them. In a chat, <strong>Story notes</strong> finds new facts for you.</p>
+                Drop text files here to add them. In a project chat, <strong>Story facts</strong> (top right) finds new facts for you.</p>
               {notice && <div className="notice" style={{ fontSize: 13, marginBottom: 8 }}>{notice}</div>}
               {p.notes.length === 0 && <div className="hint">No notes yet.</div>}
               {p.notes.map((n) => (

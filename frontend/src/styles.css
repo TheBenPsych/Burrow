@@ -522,6 +522,10 @@ div.field { margin-bottom: 14px; }
 .keeper-events li > span { margin-right: 6px; }
 @media (max-width: 560px) { .keeper-field { grid-template-columns: 1fr; gap: 2px; } }
 .fact.off input[type=text] { color: var(--faint); text-decoration: line-through; }
+.facts-h { font-size: 14px; margin: 16px 0 6px; display: flex; align-items: center; gap: 8px; }
+.facts-look { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; justify-content: space-between; gap: 10px; }
+.facts-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fact .icon-btn { flex: none; }
 
 /* search (Ctrl+K) */
 .overlay.top { place-items: start center; padding-top: 12vh; }

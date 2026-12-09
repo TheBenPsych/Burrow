@@ -30,7 +30,7 @@ from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, 
 from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
-from . import modeltest, selfcheck
+from . import modeltest, selfcheck, selfhelp
 from . import agent, goals, inbox, learn, storypilot
 from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
@@ -1415,9 +1415,47 @@ def _require_ready() -> None:
 FACTS_NOTE = "Story facts"
 
 
+def _facts_note(project: dict[str, Any]) -> dict[str, Any] | None:
+    return next((n for n in project.get("notes", []) if n["title"] == FACTS_NOTE), None)
+
+
+def _fact_lines(note: dict[str, Any] | None) -> list[str]:
+    """The saved facts: each "- " line of the project's Story facts note."""
+    if not note:
+        return []
+    return [ln.strip()[2:].strip() for ln in note["content"].splitlines() if ln.strip().startswith("- ") and ln.strip()[2:].strip()]
+
+
+def _new_since_facts(conv: dict[str, Any], history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    upto = conv.get("facts_upto") or ""
+    idx = next((i for i, m in enumerate(history) if m["id"] == upto), -1)
+    return history[idx + 1:]
+
+
+def _facts_state(conv: dict[str, Any]) -> dict[str, Any]:
+    """v0.85.1: everything the Story facts window shows for one chat."""
+    project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
+    note = _facts_note(project) if project else None
+    history = [m for m in db.list_messages(conv["id"]) if m["role"] in ("user", "assistant")]
+    return {"in_project": bool(project), "project_name": (project or {}).get("name", ""),
+            "pending": conv.get("facts_pending") or [], "saved": _fact_lines(note),
+            "note_id": note["id"] if note else "", "new_messages": len(_new_since_facts(conv, history)),
+            "upto": conv.get("facts_upto") or ""}
+
+
+@app.get("/api/conversations/{cid}/facts")
+def facts_list(cid: str) -> dict[str, Any]:
+    """The chat's story facts: the ones waiting for you, and the ones already saved in the project."""
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise _404("Conversation not found")
+    return _facts_state(conv)
+
+
 @app.post("/api/conversations/{cid}/facts")
 async def suggest_facts(cid: str) -> dict[str, Any]:
-    """Ask the loaded model which new facts from this chat belong in the project's notes."""
+    """Ask the loaded model which new facts from this chat belong in the project's notes. v0.85.1: the
+    suggestions are kept with the chat ("waiting for you") until you add or dismiss them."""
     conv = db.get_conversation(cid)
     if not conv:
         raise _404("Conversation not found")
@@ -1426,40 +1464,69 @@ async def suggest_facts(cid: str) -> dict[str, Any]:
     _require_ready()
     project = db.get_project(conv["project_id"]) or {}
     history = [m for m in db.list_messages(cid) if m["role"] in ("user", "assistant")]
-    upto = conv.get("facts_upto") or ""
-    idx = next((i for i, m in enumerate(history) if m["id"] == upto), -1)
-    new = history[idx + 1:]
+    new = _new_since_facts(conv, history)
     if not new:
-        return {"facts": [], "upto": upto, "new_messages": 0}
+        return {**_facts_state(conv), "facts": [], "found": 0}
     notes = "\n\n".join(f"{n['title']}\n{n['content']}" for n in project.get("notes", []) if n.get("enabled"))
     ctx, _ = _ctx_now()
     facts = await ctxm.suggest_facts(notes, new, ctx, llm.manager.chat_stream, _ai_name(conv))
-    return {"facts": facts, "upto": new[-1]["id"], "new_messages": len(new)}
+    saved = {x.lower() for x in _fact_lines(_facts_note(project))}
+    fresh = [f for f in facts if f.strip() and f.strip().lower() not in saved]
+    db.set_facts_pending(cid, [*(conv.get("facts_pending") or []), *fresh])
+    db.update_conversation(cid, {"facts_upto": new[-1]["id"]})
+    conv = db.get_conversation(cid) or conv
+    return {**_facts_state(conv), "facts": fresh, "found": len(fresh), "new_messages": len(new)}
 
 
 class FactsIn(BaseModel):
-    facts: list[str] = Field(default_factory=list, max_length=50)
+    facts: list[str] = Field(default_factory=list, max_length=100)  # add these to the project's Story facts
+    drop: list[str] = Field(default_factory=list, max_length=100)  # take these off the waiting list
     upto: str = ""
 
 
 @app.post("/api/conversations/{cid}/facts/save")
 def save_facts(cid: str, f: FactsIn) -> dict[str, Any]:
-    """Add the picked facts to the project's "Story facts" note (made if missing), and remember how far we got."""
+    """Add the picked facts to the project's "Story facts" note (made if missing) and take the handled ones off
+    the chat's waiting list."""
     conv = db.get_conversation(cid)
     if not conv or not conv.get("project_id"):
         raise _404("Conversation not found")
-    db.update_conversation(cid, {"facts_upto": f.upto})
-    facts = [x.strip() for x in f.facts if x.strip()]
-    if not facts:
-        return {"note": None}
+    if f.upto:
+        db.update_conversation(cid, {"facts_upto": f.upto})
+    facts = [" ".join(x.split()) for x in f.facts if x.strip()]
+    gone = {" ".join(x.split()).lower() for x in [*f.drop, *f.facts]}
+    db.set_facts_pending(cid, [x for x in conv.get("facts_pending") or [] if x.lower() not in gone])
+    note = None
+    if facts:
+        project = db.get_project(conv["project_id"]) or {}
+        note = _facts_note(project)
+        have = {x.lower() for x in _fact_lines(note)}
+        lines = "\n".join(f"- {x}" for x in facts if x.lower() not in have)
+        if note and lines:
+            note = db.update_note(note["id"], {"content": (note["content"].rstrip() + "\n" + lines).strip()})
+        elif lines:
+            note = db.add_note(conv["project_id"], FACTS_NOTE, lines)
+    return {"note": note, **_facts_state(db.get_conversation(cid) or conv)}
+
+
+class SavedFactsIn(BaseModel):
+    facts: list[str] = Field(default_factory=list, max_length=2000)
+
+
+@app.put("/api/conversations/{cid}/facts/saved")
+def set_saved_facts(cid: str, f: SavedFactsIn) -> dict[str, Any]:
+    """Fix or remove saved facts. Any other writing in the Story facts note (not a "- " line) is kept."""
+    conv = db.get_conversation(cid)
+    if not conv or not conv.get("project_id"):
+        raise _404("Conversation not found")
     project = db.get_project(conv["project_id"]) or {}
-    note = next((n for n in project.get("notes", []) if n["title"] == FACTS_NOTE), None)
-    lines = "\n".join(f"- {x}" for x in facts)
-    if note:
-        note = db.update_note(note["id"], {"content": (note["content"].rstrip() + "\n" + lines).strip()})
-    else:
-        note = db.add_note(conv["project_id"], FACTS_NOTE, lines)
-    return {"note": note}
+    note = _facts_note(project)
+    if not note:
+        raise _404("This project has no Story facts note yet")
+    other = [ln for ln in note["content"].splitlines() if not ln.strip().startswith("- ")]
+    lines = [f"- {' '.join(x.split())}" for x in f.facts if x.strip()]
+    db.update_note(note["id"], {"content": "\n".join([*other, *lines]).strip()})
+    return _facts_state(conv)
 
 
 def _words(text: str) -> int:
@@ -2035,6 +2102,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             fixed_len = len(system)
             ask_text = user_msg["content"] if user_msg else (
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
+            if ask_text and not cont_msg and selfhelp.note_for(ask_text):
+                late.append(selfhelp.note_for(ask_text))  # v0.85.1 "where do I see...?" about Burrow itself
             web = modes.web_now(conv, ask_text, _is_story(conv)) if ask_text and not cont_msg else "off"
             web_ok = modes.mode_of(conv, "web") is not False and modes.web_auto_allowed()  # searches it starts itself
             if web in ("off", "maybe") and web_ok and not _is_story(conv) and helpful.asks_numbers(ask_text) \

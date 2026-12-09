@@ -76,9 +76,15 @@ export type QuickReply = { label: string; text: string; send: boolean };
 export type AboutYou = { personas: Persona[]; persona_default: string; memory_on: boolean; memories: Memory[];
   quick_replies: QuickReply[]; quick_on: "stories" | "all" | "off" };
 export const attachmentUrl = (cid: string, aid: string) => `/api/conversations/${cid}/attachments/${aid}`;
+/** v0.85.1 a chat's story facts: suggestions waiting for you, and the ones saved in its project. */
+export interface FactsState {
+  in_project: boolean; project_name: string; pending: string[]; saved: string[]; note_id: string;
+  new_messages: number; upto: string;
+}
+
 export type Conversation = { id: string; title: string; character_id: string | null; system_prompt: string;
   settings: Record<string, unknown>; updated_at: number; messages?: Message[]; project_id?: string | null;
-  summary?: string; summary_upto?: string; pinned?: boolean; created_at?: number; versions?: Versions; facts_upto?: string;
+  summary?: string; summary_upto?: string; pinned?: boolean; created_at?: number; versions?: Versions; facts_upto?: string; facts_pending?: string[];
   busy?: boolean; story?: boolean; has_pictures?: boolean };
 export type VersionInfo = { id: string; first_at: number; preview: string };
 export type Versions = Record<string, VersionInfo[]>;
@@ -445,8 +451,10 @@ export const api = {
   branchFrom: (cid: string, mid: string) => req<{ messages: Message[]; versions: Versions }>("POST", `/api/conversations/${cid}/messages/${mid}/branch`),
   switchVersion: (cid: string, vid: string) => req<{ messages: Message[]; versions: Versions }>("POST", `/api/conversations/${cid}/versions/${vid}`),
   search: (q: string) => req<SearchHit[]>("GET", `/api/search?q=${encodeURIComponent(q)}`),
-  suggestFacts: (cid: string) => req<{ facts: string[]; upto: string; new_messages: number }>("POST", `/api/conversations/${cid}/facts`),
-  saveFacts: (cid: string, facts: string[], upto: string) => req<{ note: ProjectNote | null }>("POST", `/api/conversations/${cid}/facts/save`, { facts, upto }),
+  facts: (cid: string) => req<FactsState>("GET", `/api/conversations/${cid}/facts`),
+  suggestFacts: (cid: string) => req<FactsState & { facts: string[]; found: number }>("POST", `/api/conversations/${cid}/facts`),
+  saveFacts: (cid: string, facts: string[], drop: string[] = []) => req<FactsState & { note: ProjectNote | null }>("POST", `/api/conversations/${cid}/facts/save`, { facts, drop }),
+  setSavedFacts: (cid: string, facts: string[]) => req<FactsState>("PUT", `/api/conversations/${cid}/facts/saved`, { facts }),
   stats: (cid: string) => req<{ words_story: number; words_total: number }>("GET", `/api/conversations/${cid}/stats`),
   editor: () => req<EditorStatus>("GET", "/api/editor"),
   installEditor: () => req<EditorStatus>("POST", "/api/editor/install"),

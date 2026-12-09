@@ -3,6 +3,23 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.85.1] – 2026-12-09 · A Story facts list for every project chat
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Story facts button** at the top right of every chat that's inside a project. It shows how many suggested facts
+  are waiting. It opens one list with two parts: **Waiting for you** (facts Burrow suggested: tick, fix the wording,
+  then Add or Dismiss) and **Saved in this project** (every fact already kept, which you can fix or remove).
+  **Look for new facts** reads the newest messages.
+- **Burrow knows where its own buttons are.** Ask the chat "where do I see the story facts?" (or the Story keeper,
+  Story map, Next chapter, project notes, chat settings, export, flashcards) and it answers with the clicks.
+
+### Changes
+- **Suggested facts are kept.** Closing the window no longer throws them away: they stay under Waiting for you
+  until you add or dismiss them. A fact that's already saved isn't suggested or saved twice.
+- **"Story notes" in the chat title's menu is now "Story facts"** and opens the same list.
+
 ## [0.85.0] – 2026-12-09 · Clear steps for models that need a sign-in
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
