@@ -265,3 +265,22 @@ def test_fixes_from_bens_second_check(monkeypatch):
     selfcheck._steps_to(turn, {"id": "tool0-x", "text": "Searching the web: [1] Game recap", "state": "done"})
     assert turn["searches"] == ["(search tool)"]
     assert modes.current_facts("who won the game last night") and not modes.current_facts("write a text to my boss today")
+
+
+def test_fixes_from_bens_third_check(monkeypatch):
+    """v0.83.6: no buttons when the helper numbered them, "my internet" read as "search the internet", "current CEO"
+    not searched, and "What graphics card do I have?" with no answer."""
+    from burrow import feel, gpu, helpful, host, modes
+    assert feel.parse_steps("1. Compare the TCL models\n2) **Find OLED deals**") == ["Compare the TCL models", "Find OLED deals"]
+    assert feel.parse_steps("Compare the TCL models\nFind OLED deals") == ["Compare the TCL models", "Find OLED deals"]
+    assert feel.parse_steps("- Compare TCL") == ["Compare TCL"]
+    assert not modes.might_need_web("Write a complaint email to Comcast about my internet going out every night", False)
+    assert modes.asked_for_web("look it up on the internet")
+    assert modes.current_facts("Who is the current CEO of OpenAI?")
+    monkeypatch.setattr(gpu, "status", lambda *a, **k: {"available": True, "name": "NVIDIA GeForce RTX 3090",
+                                                         "total_mb": 24576})
+    monkeypatch.setattr(host, "meminfo_mb", lambda: (32768, 11264))
+    note = helpful.pc_note("What graphics card do I have?")
+    assert "RTX 3090" in note and "24 GB" in note and "32 GB of RAM" in note
+    assert helpful.pc_note("Can my PC run Cyberpunk 2077?")
+    assert not helpful.pc_note("tell me a story about a dragon")
