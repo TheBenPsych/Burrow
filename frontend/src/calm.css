@@ -193,6 +193,11 @@ input.title-rename { max-width: 420px; font-size: 15px; }
 .mm-ctx { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; font-size: 14px; }
 .mm-ctx select { padding: 3px 8px; font-size: 13px; }
 .model-problem { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; z-index: 30; }
+.notice.warn.model-problem, .notice.model-problem {
+  /* v0.83.6: solid, so the greeting behind never shows through, and it scrolls instead of running off the screen */
+  background: linear-gradient(color-mix(in srgb, var(--warn) 10%, transparent), color-mix(in srgb, var(--warn) 10%, transparent)), var(--panel);
+  max-height: min(60vh, 520px); overflow-y: auto; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
+.mp-msg { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* who you're talking to (home) */
 .who-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit;

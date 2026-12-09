@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
-from . import desktop, host, lineage, startup
+from . import archs, desktop, host, lineage, startup
 from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
@@ -1802,8 +1802,15 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             raise HTTPException(400, str(e)) from e
         if not body.content.strip() and not atts:
             raise HTTPException(400, "Message is empty")
-        user_msg = db.add_message(cid, "user", body.content, attachments=atts)
-        history.append(user_msg)
+        last = history[-1] if history else None
+        if (last and last["role"] == "user" and not atts and not attachments.of(last)
+                and last["content"].strip() == body.content.strip()):
+            # v0.83.6: the same message sent again after it got no reply (an error, a model that wasn't ready):
+            # answer the one already there instead of showing it twice
+            user_msg = last
+        else:
+            user_msg = db.add_message(cid, "user", body.content, attachments=atts)
+            history.append(user_msg)
         is_default_title = conv["title"] == "New chat" or conv["title"].startswith("Chat with ")
         if is_default_title and sum(1 for m in history if m["role"] == "user") == 1:
             first = body.content.strip().splitlines()[0][:48] if body.content.strip() else atts[0]["name"][:48]
@@ -2244,6 +2251,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             extra = system[fixed_len:].strip()
             system = system[:fixed_len]
             late_text = "\n\n".join([*late, extra] if extra else late).strip()
+            # v0.83.6: web pages and files read for this turn never take more than half the model's memory (they
+            # could fill it on their own, and the engine then refused the whole turn)
+            late_text = ctxm.fit_system(late_text, ctx, 0.5) or ""
             # v0.74.1: on models that can't reuse a chat once anything earlier in it changed, the notes sent with
             # each earlier message stay with it (in the engine's copy only), so only the new words are read.
             loaded_model = db.get_model(status.get("model_id") or "") if status.get("model_id") else None
@@ -2276,6 +2286,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             heal = selfheal.setting_on()
             catch_loops = heal and not code_mode and not cont_msg
             healed, looped, checked = False, 0, 0
+            trimmed = False
             stream_msgs, stream_gen = messages, gen
             draft = ahead.take(cid, cont_msg["id"]) if cont_msg and not body.nudge else None
             ahead.cancel_all()
@@ -2326,6 +2337,21 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             speedwatch.note_chat(status.get("model_id"), ev["timings"])  # v0.58.0: real speed
                         yield _sse(ev)
                 except llm.LoadError as e:
+                    if e.code == "ctx_full" and not trimmed and not "".join(content).strip() and not cont_msg:
+                        # v0.83.6: Burrow's count of the chat was short of the engine's real one (web pages read for
+                        # this turn, a big file): cut the extras and the oldest messages to the real size, try again
+                        trimmed = True
+                        room = int((e.details or {}).get("n_ctx") or ctx)
+                        ctx = min(ctx, room)
+                        system = ctxm.fit_system(system, ctx, 0.3)
+                        late_text = ctxm.fit_system(late_text, ctx, 0.3) or ""
+                        messages = make_messages(int(ctx * 0.8))
+                        stream_msgs, stream_gen = messages, gen
+                        finish["reason"] = ""
+                        reasoning.clear()
+                        yield step("trim", "This turn was too big for the model's memory, so Burrow trimmed the oldest "
+                                   "parts and tried again", "done")
+                        continue
                     if e.code != "engine_crashed" or healed or not heal or not status.get("model_id"):
                         raise
                     healed = True
@@ -2402,7 +2428,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     else:
                         found = text_
                 if found:
-                    system = (system + "\n\n" if system else "") + found
+                    system = ctxm.fit_system((system + "\n\n" if system else "") + found, ctx, 0.5)
                     web_found[0] = found
                     messages = make_messages(ctx)
                 finish["reason"] = ""
@@ -2518,6 +2544,15 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if auto_title and not _is_story(conv):  # v0.49.0: a new chat that clearly belongs to a project goes there
                 config.background(feel.file_chat(cid))
         except llm.LoadError as e:
+            if e.code == "ctx_full" and "".join(content).strip():
+                # v0.83.6: the reply was written and only a later step (keeping a long answer going, a second
+                # search) ran out of room: keep the reply, offer Continue, and don't show it as an error
+                finish["reason"] = "length"
+                msg = save()
+                yield step("full", "The model's memory is full, so the reply stops here. Continue writes more; a "
+                           "bigger memory size in the model menu gives it more room", "done")
+                yield _sse({"type": "done", "message": msg, "truncated": True})
+                return
             save()
             yield _sse({"type": "error", "detail": str(e)})
         except Exception as e:  # noqa: BLE001
@@ -2617,11 +2652,13 @@ def _model_out(m: dict[str, Any], ctx: int) -> dict[str, Any]:
                                               warm.ram().get("available_mb", 0)):
         level, text = "tight", "Fits: some of its experts will sit in normal RAM (a little slower)"
     st = llm.manager.status()
-    return {
+    out = {
         **m, "info": info, "need_mb": need, "fit": level, "fit_text": text,
         "loaded": st["model_id"] == m["id"] and st["state"] in ("ready", "loading"),
         "can_see": llm.vision_file(m) is not None,
     }
+    archs.mark(out, str(info.get("architecture") or ""))  # v0.83.6: "Won't run" for kinds the engine can't run
+    return out
 
 
 @app.get("/api/models")

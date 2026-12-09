@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import config, db, fit, gguf, gpu
+from . import archs, config, db, fit, gguf, gpu
 
 SPLIT_RE = re.compile(r"^(?P<base>.+)-(?P<part>\d{5})-of-(?P<total>\d{5})\.gguf$", re.I)
 QUANT_RE = re.compile(
@@ -66,19 +66,24 @@ async def _get_json(path: str, params: dict[str, Any] | None = None) -> Any:
     return r.json()
 
 
+SEARCH_FIELDS = ["downloads", "likes", "lastModified", "createdAt", "gated", "tags", "gguf", "trendingScore"]
+
+
 async def search(query: str = "", sort: str = "trending", limit: int = 40) -> list[dict[str, Any]]:
     params: dict[str, Any] = {"filter": "gguf", "limit": limit, "sort": SORTS.get(sort, "trendingScore"),
                               "direction": -1}
     if query.strip():
         params["search"] = query.strip()
+    # v0.83.6: also ask for each repo's GGUF summary, which names the kind of model, so kinds Burrow's chat engine
+    # can't run are marked in the list (asking for any field means naming every field the list uses)
+    params["expand[]"] = SEARCH_FIELDS
     try:
         items = await _get_json("/api/models", params)
     except HubError:
+        params.pop("expand[]")  # an older Hub mirror that doesn't know "expand": the list without the kinds
         if params["sort"] == "trendingScore":  # older Hub mirrors don't know this sort
             params["sort"] = "downloads"
-            items = await _get_json("/api/models", params)
-        else:
-            raise
+        items = await _get_json("/api/models", params)
     out = []
     for m in items:
         repo = m.get("id") or m.get("modelId")
@@ -95,6 +100,8 @@ async def search(query: str = "", sort: str = "trending", limit: int = 40) -> li
             "gated": bool(m.get("gated")),
             "tags": [t for t in tags if not t.startswith(("region:", "base_model:", "license:", "dataset:"))][:12],
         })
+        archs.mark(out[-1], str((m.get("gguf") or {}).get("architecture") or ""))
+    out.sort(key=lambda r: bool(r.get("unsupported")))  # ones that can't run go to the bottom, marked
     return out
 
 
@@ -271,7 +278,7 @@ def quality_rank(quant: str) -> float:
 
 def runs_well(grp: dict[str, Any]) -> bool:
     """Fits on the card, or keeps at most half its layers' experts in normal RAM (more than that gets slow)."""
-    if grp["fit"] == "too_big" or grp["quant"] == "GGUF":
+    if grp["fit"] == "too_big" or grp["quant"] == "GGUF" or grp.get("unsupported"):
         return False
     layers = int(grp.get("layers") or 0)
     return not grp.get("ram_layers") or (layers > 0 and grp["ram_layers"] <= layers // 2)
@@ -323,8 +330,11 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     probe = [grp for grp in groups if _worth_probing(repo, grp, budget)][:MAX_HEADER_PROBES]
     headers_got = await asyncio.gather(*(_group_header(repo, grp) for grp in probe)) if probe else []
     found = {id(grp): h for grp, h in zip(probe, headers_got)}
+    repo_arch = str((info.get("gguf") or {}).get("architecture") or "")
     for grp in groups:  # sorted small -> large
         _rate(grp, ctx, budget, found.get(id(grp)))
+        # v0.83.6: the file's own header names its kind when it was read; otherwise the repo's summary does
+        archs.mark(grp, str((found.get(id(grp)) or {}).get("architecture") or "") or repo_arch)
         grp["room_for_images"] = budget > 0 and grp["fit"] == "fits" and grp["need_mb"] <= budget - fit.IMAGE_RESERVE_MB
     pick, ram_pick = pick_sizes(groups)
     label_duplicates(groups)
@@ -346,6 +356,9 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
         "budget_mb": budget,
         "ctx": ctx,
         "files": groups,
+        "arch": repo_arch,
+        "unsupported": bool(groups) and all(g.get("unsupported") for g in groups),
+        "unsupported_text": archs.why_not(repo_arch) if archs.runs(repo_arch) is False else "",
     }
 
 

@@ -569,7 +569,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     }).catch(() => {});
     const s = streamChat(c.id, body, (ev) => {
       if (ev.type === "speaker") setLive((l) => l && { ...l, speaker: { name: ev.name, avatar: ev.avatar } });
-      else if (ev.type === "user") setConv((x) => x && { ...x, messages: [...(x.messages || []), ev.message] });
+      else if (ev.type === "user") setConv((x) => x && ((x.messages || []).some((m) => m.id === ev.message.id) ? x  // v0.83.6: the same message sent again
+        : { ...x, messages: [...(x.messages || []), ev.message] }));
       else if (ev.type === "content") {
         soFar += ev.text;
         reader?.push(soFar);

@@ -115,6 +115,9 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | No look-alike rows in a model's file list; real sizes for every file | Done in v0.83.5 |
 | Where Models and Recommended setups live (now name menu → All tools; Settings move never built): Ben to pick | To do |
 | Updater: no "missing files" message mid-update | Done in v0.81.1 |
+| Model-load error box readable: one-line reason, scrollable copyable details (thread "Fix model load errors") | Done in v0.83.6 |
+| Don't offer models the chat engine can't run (Strata builds); show the reason | Done in v0.83.6 |
+| False "chat is too long" on a short chat; same message saved twice | Done in v0.83.6 |
 
 ## Still open from earlier plans
 
