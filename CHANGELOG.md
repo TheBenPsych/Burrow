@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.7] – 2026-12-09 · Model picks worked out for your own PC
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Every model pick now shows how much of your own graphics card it takes** ("Fits your card · about 12 GB"), and
+  the RAM picks show "about X GB on your card + Y GB in RAM" with a speed note for your PC.
+- **Pick descriptions no longer mention one particular graphics card or memory size.** Sizes and speeds come from the
+  PC Burrow is running on.
+
+### Bug fixes
+- **Gemma models no longer show "Fits (just)" when they fit easily.** Burrow counted their chat memory as if every
+  layer remembered the whole chat; most Gemma layers only keep the last thousand or so words. This also fixes the
+  sizes shown for Gemma models after download.
+
 ## [0.83.6] – 2026-12-09 · Fixes from the third chat check
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

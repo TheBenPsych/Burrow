@@ -346,7 +346,7 @@ function MakeClip({ startId, eng, loras, sys, go, onStarted, onLorasChanged }: {
         <div className="field"><span className="lbl">Quality</span>
           <div className="row" style={{ gap: 6 }}>
             <button className={"btn small" + (quality === "fast" ? " primary" : "")} onClick={() => setQuality("fast")}
-              title="480p. About 1 to 3 minutes on an RTX 3090.">Fast</button>
+              title="480p. The quickest way to try an idea.">Fast</button>
             <button className={"btn small" + (quality === "hd" ? " primary" : "")} onClick={() => setQuality("hd")}
               title="720p with more steps. Several times slower: best for clips you already like.">HD</button>
           </div></div>

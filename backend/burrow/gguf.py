@@ -194,6 +194,16 @@ def _attn_layer_heads(meta: dict[str, Any], arch: str, layers: float, n_kv: floa
     per_layer = meta.get(f"{arch}.attention.head_count_kv")
     if isinstance(per_layer, list) and per_layer:  # per-layer list: 0 for layers without attention
         return float(sum(x for x in per_layer if isinstance(x, (int, float)) and x > 0))
+    # v0.83.6: sliding-window models (Gemma 2/3/4...): most layers keep only the last ~1000 words, so for a long chat only
+    # the full-attention layers grow. llama.cpp keeps the short window by default.
+    if _num(meta.get(f"{arch}.attention.sliding_window")):
+        pattern = meta.get(f"{arch}.attention.sliding_window_pattern")
+        if isinstance(pattern, list) and pattern and all(isinstance(x, bool) for x in pattern):
+            full = sum(1 for x in pattern if not x)
+            return float(max(full, 1)) * n_kv
+        every = {"gemma2": 2, "gemma3": 6, "gemma3n": 5}.get(arch, 6 if arch.startswith("gemma") else 0)
+        if every:
+            return math.ceil(layers / every) * n_kv
     interval = _num(meta.get(f"{arch}.full_attention_interval"))
     if not interval and any(k.startswith(f"{arch}.ssm.") for k in meta):
         interval = 4  # hybrid with no interval written: llama.cpp's default for these models is every 4th layer
