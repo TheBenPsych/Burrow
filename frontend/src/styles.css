@@ -1022,3 +1022,22 @@ button.flow-pic:hover { border-color: var(--accent); }
 /* v0.78.0 text boxes written without a type (on some tool pages) get the same look as the others */
 input:not([type]) { background: var(--surface, var(--bg)); color: inherit; font: inherit; border: 1px solid var(--line); border-radius: 9px; padding: 7px 11px; outline: none; }
 input:not([type]):focus { border-color: var(--accent); }
+
+/* v0.84.0 Compare models → Test models */
+.mt-picks { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+.mt-table-wrap { overflow-x: auto; }
+.mt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mt-table th { text-align: left; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: bottom; }
+.mt-table td { padding: 7px 10px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.mt-table td:first-child { color: var(--muted); white-space: nowrap; }
+.mt-best { color: var(--good); font-weight: 600; }
+.mt-case { padding: 0; margin: 0 0 8px; }
+.mt-case > *:not(.mt-case-head) { margin: 0 14px 12px; }
+.mt-case-head { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; color: inherit; text-align: left; padding: 10px 14px; cursor: pointer; font: inherit; }
+.mt-dot { min-width: 44px; text-align: center; font-size: 12px; padding: 2px 6px; border-radius: 99px; background: var(--panel-2); font-variant-numeric: tabular-nums; }
+.mt-dot.ok { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.mt-dot.part { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.mt-dot.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.mt-fail { color: var(--bad); margin-top: 3px; overflow-wrap: anywhere; }
+.mt-prompt { white-space: pre-wrap; font-size: 13px; background: var(--panel-2); padding: 10px; border-radius: 8px; }
+.mt-reply { max-height: 420px; overflow: auto; }

@@ -26,6 +26,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 📝 **Write page**: write your own story with the AI as your editor. Select a passage and ask it to rewrite,
   expand, shorten or fix it, or to keep writing; you decide what goes in. Turn any chat's story into a manuscript.
 - ⚖️ **Compare two models**: one message, two replies side by side, with a blind test and a scoreboard.
+- 🧪 **Test models**: give several of your models the same ready-made tests (coding, reasoning, following
+  instructions, writing) and see a side-by-side table: score, coding tests passed, speed, time to first word, load
+  time and memory. The code each model writes is really run against hidden tests in Burrow's sandbox.
 - 🔌 **Other apps can use Burrow** (off by default): apps on this PC that speak "OpenAI-compatible", like SillyTavern,
   can use the loaded chat model with a private key.
 - 📁 **Projects**: keep related chats together (a story world, or any other job), with shared instructions, a cast of

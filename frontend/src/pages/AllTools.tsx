@@ -45,6 +45,7 @@ export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups 
       { key: "setups", label: "Recommended setups", say: "What fits my PC best?", icon: <IconWand />, badge: newerSetups },
       { key: "training", label: "LoRA training", say: "Train Mira's look so she always looks the same", icon: <IconSpark /> },
       { key: "compare", label: "Compare models", say: "Which of my models writes better?", icon: <IconChart /> },
+      { key: "modeltest", label: "Test models", say: "Which of my models is best at coding?", icon: <IconChart /> },
       { key: "customize", label: "Customize", say: "Add a reply style that sounds like a pirate", icon: <IconSliders /> },
     ] },
   ], [inboxOpen, modelUpdates, newerSetups]);

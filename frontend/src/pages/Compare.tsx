@@ -3,13 +3,33 @@ import { Character, CompareScore, InstalledModel, api, streamCompare } from "../
 import { ErrorNote } from "../components/CopyForClaude";
 import { Markdown } from "../components/Markdown";
 import { IconStop } from "../components/icons";
+import { ModelTest } from "../components/ModelTest";
 
 type Go = (page: string, id?: string) => void;
 type Slot = { text: string; step: string; done: boolean; tps?: number };
 const empty = (): Slot[] => [{ text: "", step: "", done: false }, { text: "", step: "", done: false }];
 
 /** Models → Compare two models: one message, two replies, you pick the better one (blind if you like). */
-export function ComparePage({ go }: { go: Go }) {
+export function ComparePage({ go, start = "two" }: { go: Go; start?: "two" | "test" }) {
+  const [tab, setTab] = useState<"two" | "test">(start);
+  return (
+    <>
+      <div className="topbar"><h1><button className="crumb" onClick={() => go("models")}>Models</button><span className="crumb-sep">/</span>Compare models</h1></div>
+      <div className="page narrow">
+        <div>
+          <div className="tabs">
+            <button className={tab === "two" ? "on" : ""} onClick={() => setTab("two")}>Two models, your message</button>
+            <button className={tab === "test" ? "on" : ""} onClick={() => setTab("test")}>Test models</button>
+          </div>
+          {tab === "two" ? <CompareTwo /> : <ModelTest />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** One message to two models, you vote. */
+function CompareTwo() {
   const [models, setModels] = useState<InstalledModel[]>([]);
   const [chars, setChars] = useState<Character[]>([]);
   const [pick, setPick] = useState<[string, string]>(["", ""]);
@@ -65,9 +85,6 @@ export function ComparePage({ go }: { go: Go }) {
 
   return (
     <>
-      <div className="topbar"><h1><button className="crumb" onClick={() => go("models")}>Models</button><span className="crumb-sep">/</span>Compare two models</h1></div>
-      <div className="page narrow">
-        <div>
           <p className="muted" style={{ marginTop: 0 }}>Send one message to two models and pick the better reply. Burrow loads them one at
             a time (each gets the whole graphics card), then puts your chat model back. With <b>Blind test</b> on, you don't see which
             is which until you vote.</p>
@@ -134,8 +151,6 @@ export function ComparePage({ go }: { go: Go }) {
               <button className="btn small ghost" style={{ marginTop: 8 }} onClick={async () => setScores((await api.clearScores()).scores)}>Clear the scoreboard</button>
             </div>
           )}
-        </div>
-      </div>
     </>
   );
 }
