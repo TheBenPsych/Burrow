@@ -56,7 +56,8 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
   return (
     <>
       <div className="topbar"><h1>Models</h1>
-        <button className="btn ghost" onClick={() => go("compare")} title="Send one message to two models and pick the better reply">Compare two models</button></div>
+        <button className="btn ghost" onClick={() => go("compare")} title="Send one message to two models and pick the better reply">Compare two models</button>
+        <button className="btn ghost" onClick={() => go("modeltest")} title="Ready-made coding, reasoning and writing tests on several models, with speed and memory numbers">Test models</button></div>
       <div className="page narrow">
         <div>
           <FirstTime id="memory" />

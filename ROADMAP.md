@@ -363,6 +363,7 @@ On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan a
 | 4 | Writing page: a manuscript with AI help inline | ✅ v0.14.0 |
 | 5 | "Write my line" and one-click reply buttons | ✅ v0.13.0 |
 | 6 | Compare two models side by side, blind test | ✅ v0.15.0 |
+| 6b | Test models: ready-made tests on several models, graded code, speed and memory table | ✅ v0.84.0 |
 | 7 | Let other apps use Burrow's models (local API, off by default) | ✅ v0.15.0 |
 | 8 | Secure (https) phone connection | ✅ v0.16.0 |
 

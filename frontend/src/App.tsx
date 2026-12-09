@@ -343,6 +343,7 @@ export function App() {
     case "browser": body = <BrowserPage go={go} />; break;
     case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
     case "compare": body = <ComparePage go={go} />; break;
+    case "modeltest": body = <ComparePage go={go} start="test" />; break;
     case "write": body = <WritePage key={route.id || "all"} id={route.id} go={go} />; break;
     case "send": body = <SendPage />; break;
     case "studio": body = <StudioPage key={route.id || "photo"} id={route.id} go={go} />; break;

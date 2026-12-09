@@ -106,6 +106,15 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
 
+## Test models (2026-12-09)
+
+| Item | Status |
+|---|---|
+| Test several installed models with ready-made prompts, side by side with key stats (speed, first word, load time, card and PC memory, context) | Done in v0.84.0 |
+| Coding prompts graded for real: the code runs against hidden tests in the sandbox | Done in v0.84.0 |
+| Everyday questions from Check chat answers as an optional suite through the real chat | Done in v0.84.0 |
+| Ben runs Test models on his installed models and sends the summary | To do |
+
 ## Testing
 
 | Item | Status |

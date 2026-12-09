@@ -51,6 +51,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "setups": ("Recommended setups", "the best models for this PC in one click"),
     "training": ("LoRA training", "training a character's look by hand"),
     "compare": ("Compare models", "the same question to two models side by side"),
+    "modeltest": ("Test models", "ready-made coding, reasoning and writing tests on several models with speed and memory stats"),
     "projects": ("Projects", "folders of chats with their own instructions"),
     "artifacts": ("Artifacts", "pages, diagrams and documents made in chats"),
     "settings": ("Settings", "every setting"),
