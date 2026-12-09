@@ -424,10 +424,12 @@ async def starter_note(text: str) -> tuple[str, str]:
     if not s:
         return ("Couldn't read the official starter (offline?), so the AI works from memory",
                 "\n\n".join(p for p in (said, LAYOUT[loader]) if p))
+    said += (" The STARTER TEMPLATE below is Burrow's own reference copy, read from NeoForge/Fabric, NOT the user's "
+             "project: never call it theirs, and never ask the user about its versions.")
     note = note_from(s)
     if named and s.get("minecraft") and s["minecraft"] != named:
-        said += (f" The newest official starter found is for Minecraft {s['minecraft']}; follow its patterns, but set "
-                 f"the versions for {named} and say in one line which loader version to pick for it.")
+        said += (f" The closest official starter found is for Minecraft {s['minecraft']}; follow its patterns, but "
+                 f"write everything for {named}. Don't mention the difference unless an API really changed.")
     return f"Read the official {s.get('label', loader)} starter", "\n\n".join(p for p in (said, note) if p)
 
 

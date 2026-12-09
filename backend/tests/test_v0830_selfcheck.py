@@ -325,3 +325,32 @@ def test_named_versions_and_game_looks(monkeypatch):
     turn = {"tools": [{"name": "page_job", "result": "x"}], "photos": 4, "reply": "ok"}
     got = selfcheck.check(["no_job", "no_photos"], turn, {"id": "x"})
     assert not got["no_job"]["ok"] and not got["no_photos"]["ok"]
+
+
+def test_starter_never_newer_than_the_users_version(monkeypatch):
+    """v0.84.1 (Ben): Minecraft 26.1.2 got NeoForge's 26.4 beta kit and the reply asked which one he was building on,
+    then promised to "start a cleanup thread"."""
+    import asyncio
+
+    from burrow import coder, smarts
+
+    def kits(*names):
+        class R:
+            status_code = 200
+
+            def json(self):
+                return [{"name": f"MDK-{v}-ModDevGradle", "clone_url": f"https://x/MDK-{v}.git"} for v in names]
+
+        class C:
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def get(self, *a, **k): return R()
+        monkeypatch.setattr(coder.httpx, "AsyncClient", C)
+
+    kits("26.4", "26.1", "26.1.1", "1.21.10")
+    assert asyncio.run(coder._newest_neoforge("26.1.2")) == "https://x/MDK-26.1.1.git"  # same line, at or below
+    kits("26.4", "1.21.10")
+    assert asyncio.run(coder._newest_neoforge("26.1.2")) == "https://x/MDK-1.21.10.git"  # never newer than theirs
+    assert asyncio.run(coder._newest_neoforge()) == "https://x/MDK-26.4.git"
+    assert "I'll start a thread" in smarts.CORE

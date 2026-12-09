@@ -104,6 +104,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Friend's test: NeoForge mod for Minecraft 26.1.2 got "you mean 1.21.x, right?" and three questions | Done in v0.84.1 |
 | Ben: "Show me the texture for a Minecraft grass block" showed grey Commons photos and started a texture job | Done in v0.84.1 |
 | Check cases for named versions (NeoForge 26.1.2, Minecraft 26.1) and game "show me" | Done in v0.84.1 |
+| Ben: 26.1.2 NeoForge chat got the 26.4 beta starter, asked "which pair are you building against?" and promised a "cleanup thread" | Done in v0.84.1 |
 | Ben runs the full check again on v0.84.1 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |

@@ -1218,8 +1218,8 @@ async def stop(tid: str) -> None:
 
 async def _newest_neoforge(version: str = "") -> str:
     """The newest NeoForge starter kit repo (NeoForgeMDKs/MDK-<version>-ModDevGradle). v0.84.1: with `version`
-    (the Minecraft version the user named), that version's kit when there is one ("26.1.2", else "26.1")."""
-    want = [version, ".".join(version.split(".")[:2])] if version else []
+    (the Minecraft version the user named), that version's kit, else the closest one at or below it."""
+    want = [version] if version else []
     exact: dict[str, str] = {}
     best: tuple[tuple[int, ...], str] | None = None
     async with httpx.AsyncClient(timeout=20, headers={"Accept": "application/vnd.github+json"}) as c:
@@ -1241,6 +1241,17 @@ async def _newest_neoforge(version: str = "") -> str:
     for w in want:
         if w in exact:
             return exact[w]
+    if version and exact:
+        # v0.84.1 (Ben: 26.1.2 got the 26.4 beta kit): no kit for that exact version, so the closest one at or below
+        # it, same line first (26.1.x), never a newer Minecraft than the user's
+        def key(v: str) -> tuple[int, ...]:
+            return tuple(int(x) for x in v.split(".") if x.isdigit())
+        mine = key(version)
+        older = [v for v in exact if key(v) <= mine]
+        same = [v for v in older if key(v)[:2] == mine[:2]]
+        pick = max(same or older, key=key, default="")
+        if pick:
+            return exact[pick]
     if not best:
         raise sandbox.SandboxError("Couldn't find NeoForge's newest starter kit on GitHub. Are you online?")
     return best[1]

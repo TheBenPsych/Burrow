@@ -11,9 +11,11 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **Burrow trusts the version you name.** Ask for a mod for Minecraft 26.1.2 and it writes it for 26.1.2, instead of
   asking whether you meant an older version it remembers. It picks small details (mod id, names) itself and asks
   at most one question.
-- **NeoForge mods use the starter for your Minecraft version** when NeoForge has one, not always the newest.
-- **"Check chat answers" has 3 new questions** (a Minecraft 26.1.2 mod, what's new in Minecraft 26.1, and the
-  grass block texture), 122 in all.
+- **NeoForge mods use the starter for your Minecraft version**, or the closest one that isn't newer, instead of
+  always the newest (a 26.1.2 mod got the 26.4 beta starter, and the reply asked you which one you meant).
+- **No promises of work Burrow can't start**, like "I'll start a cleanup thread".
+- **"Check chat answers" has 4 new questions** (two Minecraft 26.1.2 mods, what's new in Minecraft 26.1, and the
+  grass block texture), 123 in all.
 
 ### Bug fixes
 - **"Show me the texture for a Minecraft grass block"** links where you can see the real one, instead of showing
