@@ -39,6 +39,20 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
 | Everyday answers like Claude | a bank of 123 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.84.1 |
 
+## Pixel Designer (v0.87.0)
+
+Ben (2026-12-09): a Minecraft designer that uses both models, makes 3D buildings and assets too, checks there's enough
+memory to run both, and answers "what could it look like" with design sheets instead of ordinary pictures.
+
+| Part | What | Status |
+| --- | --- | --- |
+| Textures | picture model draft, chat model edits pixels with tools, look-and-fix rounds | Done (v0.87.0) |
+| 3D block models | boxes in Minecraft's block model format, mod files or resource pack | Done (v0.87.0) |
+| Buildings | real blocks, data pack placed with one command | Done (v0.87.0) |
+| Memory check | each model fits the card and RAM covers swapping; else chat model alone | Done (v0.87.0) |
+| Design sheets from a chat | several different 16×16 textures for "what could it look like" | Done (v0.87.0) |
+| Next | animated textures and texture sets from the designer; mobs and armor | Later |
+
 ## Burrow runs itself (automation list, from 2026-12-04)
 Ben said yes to all 26 automation ideas on 2026-12-04, and to 18 of the 22 in the second list (the full lists are in
 docs/DECISIONS.md). Built in this order:

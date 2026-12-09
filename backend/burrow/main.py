@@ -27,7 +27,7 @@ from . import artifacts, civitai, comfy, config, db, downloads, faces, families,
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import archs, desktop, host, lineage, startup
 from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
-from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
+from . import browse, crashlog, designer, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import modeltest, selfcheck, selfhelp
@@ -182,6 +182,7 @@ app.include_router(crashlog.router)
 app.include_router(gameart_more.router)
 app.include_router(mctest.router)
 app.include_router(gameart.router)
+app.include_router(designer.router)
 app.include_router(browse.router)
 app.include_router(sharepack.router)
 app.include_router(storypack.router)
@@ -1157,6 +1158,61 @@ async def _texture_reply(conv: dict[str, Any], said: str, art: dict[str, str]) -
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
+async def _design_reply(conv: dict[str, Any], said: str, want: dict[str, Any]) -> StreamingResponse:
+    """v0.87.0: a Minecraft look asked for in a chat: the Pixel Designer makes a design sheet (or a 3D model / building)
+    and the chat shows it under the reply as it fills in. With no chat model that can run, a texture ask falls back
+    to the Game art texture maker (it needs only the picture model)."""
+    t0 = time.time()
+    plan = await asyncio.to_thread(designer.check, "texture" if want["kind"] == "sheet" else want["kind"])
+    if plan["verdict"] == "none" and want["kind"] == "sheet":
+        what = want.get("name") or (coding.texture_request(said) or {}).get("what") or said[:120]
+        return await _texture_reply(conv, said, {"what": what, "kind": want.get("tex_kind") or "item"})
+    user_msg = db.add_message(conv["id"], "user", said)
+    if conv["title"] == "New chat":
+        db.update_conversation(conv["id"], {"title": said.strip().splitlines()[0][:48]})
+    name = want.get("name") or ""
+    how = (f"Your picture model ({plan['image']['name']}) draws first drafts, then {plan['chat']['name']} fixes the "
+           "real pixels" + (" and looks at each one." if plan["chat"].get("sees") else ".")) if plan["verdict"] == "both" \
+        else f"{plan['chat'].get('name') or 'Your chat model'} designs them pixel by pixel."
+    did = ""
+    try:
+        if plan["verdict"] == "none":
+            raise HTTPException(409, plan["chat"].get("reason") or "No chat model can run on this PC.")
+        if want["kind"] == "sheet":
+            d = designer.start_sheet(want["what"], want.get("tex_kind") or "item", int(want.get("count") or 4),
+                                     conv["id"], name)
+            text = (f"I'm designing {d['count']} Minecraft-style versions of **{name or 'it'}** as a design sheet of real "
+                    f"{d['size']}×{d['size']} {d['tex_kind']} textures in the Pixel Designer. {how} The sheet fills in "
+                    "below as each version is finished. Open any version to change it in plain words, or download it.")
+            step = {"text": f"Design sheet started ({d['count']} versions)", "state": "done"}
+        else:
+            d = designer.chat_job(want["kind"], want["what"])
+            label = "building" if want["kind"] == "build" else "3D block model"
+            text = (f"I'm designing this as a Minecraft {label} in the Pixel Designer, made of real "
+                    f"{'blocks' if want['kind'] == 'build' else 'boxes'}. {how.replace('pixels', 'design')} It shows "
+                    "below when it's ready, and you can ask for changes there.")
+            step = {"text": f"Pixel Designer started ({label})", "state": "done"}
+        did = d["id"]
+    except HTTPException as e:
+        text = f"I'd design this in the Pixel Designer, but it can't start: {e.detail}"
+        step = {"text": "The Pixel Designer couldn't start", "state": "error"}
+    msg = db.add_message(conv["id"], "assistant", text)
+    msg = db.set_stats(msg["id"], {"secs": round(time.time() - t0, 1), "tokens": 0, "tps": 0, "steps": [step]}) or msg
+    if did:
+        conv = db.get_conversation(conv["id"]) or conv
+        s = conv.get("settings") or {}
+        db.update_conversation(conv["id"], {"settings": {**s, "designs": {**(s.get("designs") or {}), msg["id"]: did}}})
+    if conv.get("project_id"):
+        db.touch_project(conv["project_id"])
+
+    async def events() -> AsyncIterator[str]:
+        yield _sse({"type": "user", "message": user_msg})
+        yield _sse({"type": "step", "id": "design", **step})
+        yield _sse({"type": "content", "text": text})
+        yield _sse({"type": "done", "message": msg, "truncated": False})
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
 def _pick_kind(conv: dict[str, Any], user_msg: dict[str, Any] | None, history: list[dict[str, Any]]) -> dict[str, Any]:
     """v0.45.1: in a project where Burrow decides, the first message picks the chat: a clear story or role-play ask
     gets the Storyteller, anything else the normal assistant. Decided once per chat."""
@@ -1857,6 +1913,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     running = _chat_tasks.get(cid)
     if running and not running.done():
         raise HTTPException(409, "Burrow is still writing the last reply in this chat. Wait for it, or press Stop.")
+    # v0.87.0: "what could my Minecraft item look like?" / "build me a castle in Minecraft" goes to the Pixel Designer
+    # (a design sheet of real 16x16 textures, a 3D block model or a building), whichever chat model is loaded
+    want = (designer.design_request(body.content) if body.content.strip() and not (body.cont or body.regenerate or
+            body.nudge or body.attachments or body.research or body.browser) else None)
+    if want and not ctxm.group_members(conv):
+        return await _design_reply(conv, body.content, want)
     # v0.52.0: "make a Minecraft texture for…" is drawn by the Game art texture maker, not typed out by the chat model
     art = (coding.texture_request(body.content) if body.content.strip() and not (body.cont or body.regenerate or
            body.nudge or body.attachments or body.research or body.browser) else None)

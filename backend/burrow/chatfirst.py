@@ -41,6 +41,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "minecraft": ("Minecraft", "Minecraft mods, resource packs, mobs, biomes, servers, modpacks"),
     "games": ("Game maker", "small games, mods for other games, level designer, card and board games"),
     "gameart": ("Game art", "pixel art, tilesets, icon packs"),
+    "designer": ("Pixel Designer", "Minecraft textures, 3D block models and buildings designed by talking, with look-and-fix"),
     "apps": ("Apps and bots", "Windows apps, Firefox add-ons, Discord bots, publishing a website"),
     "browser": ("Browser", "reading and using web pages"),
     "write": ("Write", "long writing with rewrite, expand, shorten and fix tools"),
@@ -279,6 +280,16 @@ async def _job_texture(a: dict[str, Any]) -> Any:
     return await gameart.start_texture(gameart.TextureIn(what=a["what"][:300], kind=kind))
 
 
+async def _job_mc_build(a: dict[str, Any]) -> Any:
+    from . import designer
+    return designer.chat_job("build", a["what"])
+
+
+async def _job_mc_model(a: dict[str, Any]) -> Any:
+    from . import designer
+    return designer.chat_job("model", a["what"])
+
+
 async def _job_icons(a: dict[str, Any]) -> Any:
     from . import gamemaker
     style = a.get("style") if a.get("style") in ("pixel", "painted", "flat") else "painted"
@@ -311,6 +322,8 @@ JOBS: dict[str, tuple[str, str, Any]] = {
     "logo": ("design", "logo ideas", _job_logo),
     "3d_props": ("3d", "3D models", _job_props),
     "texture": ("gameart", "a pixel-art texture", _job_texture),
+    "mc_build": ("designer", "a Minecraft building", _job_mc_build),
+    "mc_model": ("designer", "a 3D Minecraft block model", _job_mc_model),
     "icons": ("games", "an icon pack", _job_icons),
     "tileset": ("games", "a tileset", _job_tileset),
     "game_sounds": ("games", "game sound effects", _job_sounds),
@@ -570,7 +583,8 @@ agent.ACTIONS.update({
     "page_job": {"fn": _page_job, "changes": True, "say": "Starting it on its page",
                  "desc": "Start making something on one of Burrow's pages, straight from the chat. Jobs: logo (logo "
                          "ideas), 3d_props (3D models; items = the things), texture (a Minecraft/pixel item or block "
-                         "texture), icons (an icon pack; items = names), tileset (game tiles; items = terrains), "
+                         "texture), mc_build (a Minecraft building made of real blocks, as a data pack: house, castle, "
+                         "tower...), mc_model (a 3D Minecraft block model: a chair, lamp, statue...), icons (an icon pack; items = names), tileset (game tiles; items = terrains), "
                          "game_sounds (sound effects; items = names), game_music (a looping track), lesson (a lesson "
                          "chat on a topic; style = their level).",
                  "params": {"job": "string", "what": "string (what to make, in the user's words)",

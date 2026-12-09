@@ -30,6 +30,7 @@ export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups 
       { key: "minecraft", label: "Minecraft", say: "Make a Minecraft mod that adds copper tools", icon: <IconCube /> },
       { key: "games", label: "Game maker", say: "Make a tiny platformer game", icon: <IconPad /> },
       { key: "gameart", label: "Game art", say: "Make a 16-colour tileset for a forest", icon: <IconPixels /> },
+      { key: "designer", label: "Pixel Designer", say: "Build me a cozy spruce cabin in Minecraft", icon: <IconCube /> },
       { key: "apps", label: "Apps and bots", say: "Make a Discord bot that rolls dice", icon: <IconGlobe /> },
       { key: "browser", label: "Browser", say: "Read this page and sum it up for me", icon: <IconGlobe /> },
     ] },

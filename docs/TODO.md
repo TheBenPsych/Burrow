@@ -147,6 +147,17 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Don't offer models the chat engine can't run (Strata builds); show the reason | Done in v0.83.7 |
 | False "chat is too long" on a short chat; same message saved twice | Done in v0.83.7 |
 
+## Pixel Designer (2026-12-09)
+
+| Item | Status |
+|---|---|
+| Minecraft designer that uses the chat model and the picture model together | Done in v0.87.0 |
+| Also makes 3D buildings and 3D assets | Done in v0.87.0 |
+| Check there's enough memory (graphics card and RAM) to run both | Done in v0.87.0 |
+| Pixel-art model picks sized to the user's own PC | Done in v0.87.0 |
+| "What could my Minecraft item look like" gave realistic pictures with hands; should be design sheets (any chat model, e.g. Ternary Bonsai + Z-Image) | Done in v0.87.0 |
+| Ben tests the Pixel Designer on his PC | To do |
+
 ## Still open from earlier plans
 
 | Item | Status |
