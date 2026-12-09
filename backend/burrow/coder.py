@@ -1217,7 +1217,7 @@ async def stop(tid: str) -> None:
 # ---------- starters (Ben pressed the button, so these may go online once) ----------
 
 async def _newest_neoforge(version: str = "") -> str:
-    """The newest NeoForge starter kit repo (NeoForgeMDKs/MDK-<version>-ModDevGradle). v0.83.7: with `version`
+    """The newest NeoForge starter kit repo (NeoForgeMDKs/MDK-<version>-ModDevGradle). v0.84.1: with `version`
     (the Minecraft version the user named), that version's kit when there is one ("26.1.2", else "26.1")."""
     want = [version, ".".join(version.split(".")[:2])] if version else []
     exact: dict[str, str] = {}

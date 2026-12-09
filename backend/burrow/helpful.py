@@ -365,12 +365,12 @@ def show_real(text: str) -> str:
     names = {str(c.get("name") or "").lower() for c in db.list_characters()}
     if any(n and n in what.lower() for n in names):  # one of the user's own characters: draw them
         return ""
-    if _DIGITAL.search(what):  # v0.83.7 a game's texture is not on Wikimedia Commons (Ben got grey noise)
+    if _DIGITAL.search(what):  # v0.84.1 a game's texture is not on Wikimedia Commons (Ben got grey noise)
         return ""
     return what
 
 
-# v0.83.7 (Ben: "Show me the texture for a Minecraft grass block" got grey Commons photos AND started making a texture).
+# v0.84.1 (Ben: "Show me the texture for a Minecraft grass block" got grey Commons photos AND started making a texture).
 # Things inside games and apps are seen on their own sites and wikis, not in real photos.
 _DIGITAL = re.compile(r"\b(textures?|sprites?|skins?|icons?|logos?|fonts?|ui|menus?|screenshots?|in[- ]game|pixel art|"
                       r"emojis?|minecraft|roblox|fortnite|terraria|stardew|pokemon|pok\u00e9mon|zelda|mario|sims|"
@@ -382,7 +382,7 @@ DIGITAL_NOTE = ("NOTE: the user wants to SEE something from a game, app or websi
 
 
 def show_digital(text: str) -> bool:
-    """v0.83.7 "show me the texture for a Minecraft grass block": a look at a real thing inside a game or app."""
+    """v0.84.1 "show me the texture for a Minecraft grass block": a look at a real thing inside a game or app."""
     m = SHOW.match(text or "")
     return bool(m and _DIGITAL.search(m.group("what")) and not re.search(
         r"\b(draw|paint|make|generate|create|design|render|imagine)\b", text, re.I))

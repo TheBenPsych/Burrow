@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.83.9] – 2026-12-09 · Trusts the version you name; "show me" for game things
+## [0.84.1] – 2026-12-09 · Trusts the version you name; "show me" for game things
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -18,6 +18,40 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Bug fixes
 - **"Show me the texture for a Minecraft grass block"** links where you can see the real one, instead of showing
   unrelated grey photos and starting to make a new texture.
+
+## [0.84.0] – 2026-12-09 · Test models: ready-made tests on several models, side by side
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Test models.** Compare models now has a second tab, **Test models** (also under Models and All tools). Tick the
+  models you want and the kinds of test, press Start, and Burrow gives each model the same ready-made prompts, one
+  model at a time. You get a table side by side: overall score, a score for each kind of test, coding tests passed,
+  writing speed, time to the first word, reading speed, load time, graphics card memory, PC memory, context and
+  total time, with the best in each row in green. Open any test to read every model's answer next to each other.
+- **Coding answers are really checked.** 15 coding prompts (Python and JavaScript, easy to hard, including fixing a
+  broken function). Burrow takes the code from each answer and runs it against hidden tests in its locked sandbox
+  (no internet, no access to your files), so "passed 6 of 6" means the code actually works.
+- **Reasoning, following instructions and writing tests** with right answers or exact rules (JSON only, exactly 3
+  bullets, a word limit, banned words, all capitals).
+- **Everyday questions as an extra.** The quick set from Check chat answers can run on each model through Burrow's
+  real chat, with web search and tools (slow, so it's off by default).
+- **Safe on your PC.** Models load one at a time through the usual fit checks; a model that doesn't fit is skipped,
+  never forced. Your chat model is put back afterwards. Past results are kept, and **Copy summary** gives Claude
+  the whole table and every miss.
+
+## [0.83.9] – 2026-12-09 · Civitai search works again
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **Models → Get image models → Civitai works again, for both Models and LoRAs.** Civitai changed how its search
+  checks one of Burrow's settings and turned every search down with "error 400". Burrow now notices that, asks the
+  other way, and remembers what works.
+- **Civitai problems are explained in one plain sentence.** Civitai's own message is folded under "Details", and
+  Copy for Claude still includes it.
+- **The "What's new" notes show arrows and other symbols correctly.** An arrow like "Models → Get chat models"
+  showed as jumbled letters on Windows. Long notes also no longer break in the middle of a sentence.
 
 ## [0.83.8] – 2026-12-09 · Model picks worked out for your own PC
 

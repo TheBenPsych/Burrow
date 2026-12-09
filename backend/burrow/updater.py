@@ -146,12 +146,18 @@ def _gh() -> httpx.AsyncClient:
     )
 
 
+def unwrap(notes: str) -> str:
+    """CHANGELOG.md wraps long lines at 120 characters; join a bullet's indented follow-on lines back onto it, so the
+    notes in the app flow as one paragraph per bullet instead of breaking mid-sentence (v0.83.9)."""
+    return re.sub(r"\n[ \t]+(?![-*] |#|\d+\. )(?=\S)", " ", notes)
+
+
 def changelog_since(text: str, current: str) -> list[dict[str, str]]:
     """Sections of CHANGELOG.md newer than the running version."""
     out = []
     for m in re.finditer(r"^## \[([^\]]+)\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.S | re.M):
         if parse_version(m.group(1)) > parse_version(current):
-            out.append({"version": m.group(1), "notes": m.group(2).strip()})
+            out.append({"version": m.group(1), "notes": unwrap(m.group(2).strip())})
     return out
 
 
@@ -188,7 +194,7 @@ async def check() -> dict[str, Any]:
                 result["available"] = True
                 cl = await c.get(f"/repos/{REPO}/contents/CHANGELOG.md", params={"ref": BRANCH})
                 if cl.status_code == 200:
-                    result["notes"] = changelog_since(cl.text, config.VERSION)
+                    result["notes"] = changelog_since(cl.content.decode("utf-8", "replace"), config.VERSION)
                 lo, hi = estimate_minutes(result["notes"])
                 result["minutes"] = [lo, hi]
     except httpx.HTTPError as e:

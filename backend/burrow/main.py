@@ -30,7 +30,7 @@ from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, 
 from . import browse, crashlog, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
-from . import selfcheck
+from . import modeltest, selfcheck
 from . import agent, goals, inbox, learn, storypilot
 from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
@@ -194,6 +194,7 @@ app.include_router(safeupdate.router)
 app.include_router(autopilot.router)
 app.include_router(selftest.router)
 app.include_router(selfcheck.router)  # v0.83.1 Check chat answers
+app.include_router(modeltest.router)  # v0.84.0 Test models
 app.include_router(inbox.router)
 app.include_router(agent.router)
 app.include_router(goals.router)
@@ -230,7 +231,7 @@ async def _room_error(_req: Any, e: RoomError) -> JSONResponse:
 
 @app.exception_handler(civitai.CivitaiError)
 async def _civitai_error(_req: Any, e: civitai.CivitaiError) -> JSONResponse:
-    return JSONResponse({"detail": str(e), "code": "civitai_error"}, status_code=502)
+    return JSONResponse({"detail": str(e), "code": "civitai_error", "details": e.details}, status_code=502)
 
 
 @app.exception_handler(hf.HubError)
@@ -2041,7 +2042,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 web = "on"  # v0.83.0 prices, specs and dates are checked with a quick search, not guessed
             real = helpful.show_real(ask_text) if ask_text and not cont_msg and not _is_story(conv) and web_ok else ""
             if not real and ask_text and not cont_msg and not _is_story(conv) and helpful.show_digital(ask_text):
-                late.append(helpful.DIGITAL_NOTE)  # v0.83.7 a game texture: link where to see it, don't make one
+                late.append(helpful.DIGITAL_NOTE)  # v0.84.1 a game texture: link where to see it, don't make one
                 photos_shown[0] = True  # no AI drawing of it either
                 if web_ok:
                     web = "on" if web in ("off", "maybe") else web

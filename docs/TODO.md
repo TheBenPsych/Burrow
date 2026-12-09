@@ -101,13 +101,22 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Third check: "Who is the current CEO of OpenAI?" not searched | Done in v0.83.6 |
 | Third check: everyday answers over 180 words (9) | Done in v0.83.6 (prompt), re-check next run |
 | Third check: "difference between SSD and NVMe / git pull and fetch" searched first (harmless, sources added) | Won't fix for now |
-| Friend's test: NeoForge mod for Minecraft 26.1.2 got "you mean 1.21.x, right?" and three questions | Done in v0.83.9 |
-| Ben: "Show me the texture for a Minecraft grass block" showed grey Commons photos and started a texture job | Done in v0.83.9 |
-| Check cases for named versions (NeoForge 26.1.2, Minecraft 26.1) and game "show me" | Done in v0.83.9 |
-| Ben runs the full check again on v0.83.9 | To do |
+| Friend's test: NeoForge mod for Minecraft 26.1.2 got "you mean 1.21.x, right?" and three questions | Done in v0.84.1 |
+| Ben: "Show me the texture for a Minecraft grass block" showed grey Commons photos and started a texture job | Done in v0.84.1 |
+| Check cases for named versions (NeoForge 26.1.2, Minecraft 26.1) and game "show me" | Done in v0.84.1 |
+| Ben runs the full check again on v0.84.1 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
+
+## Test models (2026-12-09)
+
+| Item | Status |
+|---|---|
+| Test several installed models with ready-made prompts, side by side with key stats (speed, first word, load time, card and PC memory, context) | Done in v0.84.0 |
+| Coding prompts graded for real: the code runs against hidden tests in the sandbox | Done in v0.84.0 |
+| Everyday questions from Check chat answers as an optional suite through the real chat | Done in v0.84.0 |
+| Ben runs Test models on his installed models and sends the summary | To do |
 
 ## Testing
 
@@ -123,6 +132,8 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Model picks on Models → Get chat models, truer sizes before download (thread "Find an uncensored Qwen4 that fits") | Done in v0.81.3 |
 | Two kinds of picks: fits on the card, and card + RAM; star = best quality that fits; "Uses RAM" badge | Done in v0.83.5 |
 | No look-alike rows in a model's file list; real sizes for every file | Done in v0.83.5 |
+| Civitai search (Models and LoRAs) failing with "error 400 browsingLevel"; readable Civitai error box (thread "Fix Civitai search error on image models") | Done in v0.84.1 |
+| "What's new" notes: garbled arrow (â†’) and lines breaking mid-sentence | Done in v0.84.1 |
 | Picks, labels and estimates always from the user's own hardware, never Ben's (friend's 4080 report) | Done in v0.83.8 |
 | Where Models and Recommended setups live (now name menu → All tools; Settings move never built): Ben to pick | To do |
 | Updater: no "missing files" message mid-update | Done in v0.81.1 |

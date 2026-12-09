@@ -35,7 +35,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Smarter replies, part 2 | Claude-style base prompt sized to each model, real photos for "show me", several jobs from one message, documents for long writing, heads-up before big jobs, learns corrections, understands photos, checks numbers, one card for vague asks | Done (v0.83.0) |
 | One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
-| Everyday answers like Claude | a bank of 122 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.83.9 |
+| Everyday answers like Claude | a bank of 122 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.84.1 |
 
 ## Burrow runs itself (automation list, from 2026-12-04)
 Ben said yes to all 26 automation ideas on 2026-12-04, and to 18 of the 22 in the second list (the full lists are in
@@ -363,6 +363,7 @@ On 2026-12-01 Burrow was compared with LM Studio, Atomic Chat, Open WebUI, Jan a
 | 4 | Writing page: a manuscript with AI help inline | ✅ v0.14.0 |
 | 5 | "Write my line" and one-click reply buttons | ✅ v0.13.0 |
 | 6 | Compare two models side by side, blind test | ✅ v0.15.0 |
+| 6b | Test models: ready-made tests on several models, graded code, speed and memory table | ✅ v0.84.0 |
 | 7 | Let other apps use Burrow's models (local API, off by default) | ✅ v0.15.0 |
 | 8 | Secure (https) phone connection | ✅ v0.16.0 |
 

@@ -295,7 +295,7 @@ async def _fetch_fabric(client: httpx.AsyncClient) -> dict[str, Any]:
 
 
 def named_mc(text: str) -> str:
-    """v0.83.7 the Minecraft version the user typed ("Minecraft 26.1.2", "MC 1.21.4", "for 26.1"), or ""."""
+    """v0.84.1 the Minecraft version the user typed ("Minecraft 26.1.2", "MC 1.21.4", "for 26.1"), or ""."""
     m = re.search(r"\b(?:minecraft|mc|neo ?forge|fabric|forge)(?: java)?(?: edition)?(?: version)?\s*(?:for\s*)?v?"
                   r"((?:1\.\d{1,2}|2\d\.\d{1,2})(?:\.\d{1,2})?)\b", text or "", re.I)
     if not m:
@@ -329,7 +329,7 @@ def online_ok() -> bool:
 
 async def starter(loader: str, fresh: bool = False, version: str = "") -> dict[str, Any] | None:
     """The official starter for `loader`, from the cache when it's less than a day old. None when offline (or
-    going online is off in Settings → Privacy) and nothing is cached. v0.83.7: NeoForge has one starter per
+    going online is off in Settings → Privacy) and nothing is cached. v0.84.1: NeoForge has one starter per
     Minecraft version, so a version the user named gets that one (cached under its own key)."""
     if loader == "neoforge" and version:
         loader_key = f"neoforge@{version}"

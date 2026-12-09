@@ -51,6 +51,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "setups": ("Recommended setups", "the best models for this PC in one click"),
     "training": ("LoRA training", "training a character's look by hand"),
     "compare": ("Compare models", "the same question to two models side by side"),
+    "modeltest": ("Test models", "ready-made coding, reasoning and writing tests on several models with speed and memory stats"),
     "projects": ("Projects", "folders of chats with their own instructions"),
     "artifacts": ("Artifacts", "pages, diagrams and documents made in chats"),
     "settings": ("Settings", "every setting"),
@@ -437,7 +438,7 @@ def pick_tools(text: str) -> list[str] | None:
     if not names:
         return None
     if _LOOK.search(text or "") and not _MAKE_ASK.search(text or ""):
-        # v0.83.7 "show me the texture for a grass block" is a look, not a job (Ben's chat started making one)
+        # v0.84.1 "show me the texture for a grass block" is a look, not a job (Ben's chat started making one)
         names = [n for n in names if n not in ("make_clip", "make_song", "page_job")]
     return [n for n in ALWAYS + names if n in agent.ACTIONS]
 

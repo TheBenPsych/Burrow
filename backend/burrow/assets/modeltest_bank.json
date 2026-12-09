@@ -1,0 +1,664 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "id": "code-palindrome",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Palindrome sentence",
+   "level": "easy",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nis_palindrome(s) returns True if s reads the same forwards and backwards, ignoring case, spaces and punctuation (only letters and digits count). An empty string is a palindrome.",
+   "tests": [
+    [
+     "is_palindrome('A man, a plan, a canal: Panama')",
+     "True"
+    ],
+    [
+     "is_palindrome('race a car')",
+     "False"
+    ],
+    [
+     "is_palindrome('')",
+     "True"
+    ],
+    [
+     "is_palindrome('No lemon, no melon!')",
+     "True"
+    ],
+    [
+     "is_palindrome('ab2a')",
+     "False"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-roman",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Roman numerals",
+   "level": "easy",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nto_roman(n) turns a whole number from 1 to 3999 into a Roman numeral string, using subtractive forms like IV, IX, XL, XC, CD and CM.",
+   "tests": [
+    [
+     "to_roman(1)",
+     "'I'"
+    ],
+    [
+     "to_roman(4)",
+     "'IV'"
+    ],
+    [
+     "to_roman(1994)",
+     "'MCMXCIV'"
+    ],
+    [
+     "to_roman(3999)",
+     "'MMMCMXCIX'"
+    ],
+    [
+     "to_roman(58)",
+     "'LVIII'"
+    ],
+    [
+     "to_roman(444)",
+     "'CDXLIV'"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-brackets",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Balanced brackets",
+   "level": "easy",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nis_balanced(s) returns True if every (, [ and { in s is closed by the matching ), ] or } in the right order. Other characters are ignored.",
+   "tests": [
+    [
+     "is_balanced('([]{})')",
+     "True"
+    ],
+    [
+     "is_balanced('([)]')",
+     "False"
+    ],
+    [
+     "is_balanced('')",
+     "True"
+    ],
+    [
+     "is_balanced('a(b[c]d)e')",
+     "True"
+    ],
+    [
+     "is_balanced('(((')",
+     "False"
+    ],
+    [
+     "is_balanced('}')",
+     "False"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-versions",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Compare version numbers",
+   "level": "easy",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\ncompare_versions(a, b) compares two version strings made of whole numbers separated by dots, like '1.10.2'. Return -1 if a is older, 1 if a is newer, 0 if they are the same. Missing parts count as 0, so '1.2' equals '1.2.0'. Compare numbers, not text ('1.10' is newer than '1.9').",
+   "tests": [
+    [
+     "compare_versions('1.2', '1.2.0')",
+     "0"
+    ],
+    [
+     "compare_versions('1.10', '1.9')",
+     "1"
+    ],
+    [
+     "compare_versions('0.9.9', '1.0')",
+     "-1"
+    ],
+    [
+     "compare_versions('2.0.1', '2.0.0')",
+     "1"
+    ],
+    [
+     "compare_versions('3', '3.0.0.1')",
+     "-1"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-intervals",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Merge time ranges",
+   "level": "medium",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nmerge(intervals) takes a list of [start, end] pairs (any order) and returns a new list of merged pairs sorted by start. Pairs that overlap or touch (end of one equals start of the next) are joined into one.",
+   "tests": [
+    [
+     "merge([[1,3],[2,6],[8,10],[15,18]])",
+     "[[1,6],[8,10],[15,18]]"
+    ],
+    [
+     "merge([[1,4],[4,5]])",
+     "[[1,5]]"
+    ],
+    [
+     "merge([])",
+     "[]"
+    ],
+    [
+     "merge([[5,7],[1,2],[2,3]])",
+     "[[1,3],[5,7]]"
+    ],
+    [
+     "merge([[1,10],[2,3],[4,5]])",
+     "[[1,10]]"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-topwords",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Most common words",
+   "level": "medium",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\ntop_words(text, k) returns the k most common words as a list of (word, count) tuples. Words are lowercase runs of letters a-z and apostrophes (so \"Don't\" is \"don't\"). Sort by count, highest first; ties go in alphabetical order.",
+   "tests": [
+    [
+     "top_words('the cat and the hat and the bat', 2)",
+     "[('the', 3), ('and', 2)]"
+    ],
+    [
+     "top_words('B a b A c', 3)",
+     "[('a', 2), ('b', 2), ('c', 1)]"
+    ],
+    [
+     "top_words(\"Don't stop. don't!\", 1)",
+     "[(\"don't\", 2)]"
+    ],
+    [
+     "top_words('', 3)",
+     "[]"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-duration",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Read a time length",
+   "level": "medium",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nparse_duration(text) turns a length of time like '1h30m', '45s', '2d4h' or '1h 15m 10s' into a total number of seconds (an int). Units: d (days), h (hours), m (minutes), s (seconds), each at most once, in that order; spaces between parts are allowed. Anything else (empty text, unknown units, numbers without a unit) raises ValueError.",
+   "tests": [
+    [
+     "parse_duration('1h30m')",
+     "5400"
+    ],
+    [
+     "parse_duration('45s')",
+     "45"
+    ],
+    [
+     "parse_duration('2d4h')",
+     "187200"
+    ],
+    [
+     "parse_duration('1h 15m 10s')",
+     "4510"
+    ],
+    [
+     "parse_duration('10x')",
+     "raises ValueError"
+    ],
+    [
+     "parse_duration('')",
+     "raises ValueError"
+    ],
+    [
+     "parse_duration('90')",
+     "raises ValueError"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-csv",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Split a CSV line",
+   "level": "medium",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nparse_csv_line(line) splits one line of CSV into a list of strings. Fields are separated by commas. A field may be wrapped in double quotes; inside quotes, commas are kept and two double quotes \"\" mean one double quote. Don't use the csv module.",
+   "tests": [
+    [
+     "parse_csv_line('a,b,c')",
+     "['a', 'b', 'c']"
+    ],
+    [
+     "parse_csv_line('\"hello, world\",42')",
+     "['hello, world', '42']"
+    ],
+    [
+     "parse_csv_line('\"say \"\"hi\"\"\",x')",
+     "['say \"hi\"', 'x']"
+    ],
+    [
+     "parse_csv_line('a,,b')",
+     "['a', '', 'b']"
+    ],
+    [
+     "parse_csv_line('')",
+     "['']"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-lru",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Small memory cache (LRU)",
+   "level": "medium",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nWrite a class LRUCache(capacity) with get(key) and put(key, value). get returns the value, or -1 if the key isn't there. put adds or updates a key. When it's full, adding a new key first removes the key that was used longest ago (both get and put count as a use).",
+   "tests": [
+    [
+     "c = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.get(1)",
+     "1"
+    ],
+    [
+     "c = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.get(1)\nc.put(3, 3)\nc.get(2)",
+     "-1"
+    ],
+    [
+     "c = LRUCache(2)\nc.put(1, 1)\nc.put(2, 2)\nc.put(1, 10)\nc.put(3, 3)\n(c.get(1), c.get(2), c.get(3))",
+     "(10, -1, 3)"
+    ],
+    [
+     "c = LRUCache(1)\nc.put('a', 1)\nc.put('b', 2)\n(c.get('a'), c.get('b'))",
+     "(-1, 2)"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-spiral",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Read a grid in a spiral",
+   "level": "medium",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nspiral(matrix) returns the numbers of a list of rows in clockwise spiral order, starting at the top left. It must work for empty lists and for grids that aren't square.",
+   "tests": [
+    [
+     "spiral([[1,2,3],[4,5,6],[7,8,9]])",
+     "[1,2,3,6,9,8,7,4,5]"
+    ],
+    [
+     "spiral([[1,2,3,4],[5,6,7,8],[9,10,11,12]])",
+     "[1,2,3,4,8,12,11,10,9,5,6,7]"
+    ],
+    [
+     "spiral([])",
+     "[]"
+    ],
+    [
+     "spiral([[1],[2],[3]])",
+     "[1,2,3]"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-bugfix",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Fix a broken search",
+   "level": "medium",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nThis binary search is supposed to return the index of target in the sorted list arr, or -1 if it isn't there, but it has bugs. Reply with the fixed function, same name.\n\ndef binary_search(arr, target):\n    lo, hi = 0, len(arr)\n    while lo < hi:\n        mid = (lo + hi) / 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            lo = mid\n        else:\n            hi = mid - 1\n    return -1",
+   "tests": [
+    [
+     "binary_search([1,3,5,7,9], 7)",
+     "3"
+    ],
+    [
+     "binary_search([1,3,5,7,9], 1)",
+     "0"
+    ],
+    [
+     "binary_search([1,3,5,7,9], 9)",
+     "4"
+    ],
+    [
+     "binary_search([1,3,5,7,9], 4)",
+     "-1"
+    ],
+    [
+     "binary_search([], 1)",
+     "-1"
+    ],
+    [
+     "binary_search([2,4], 4)",
+     "1"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-paths",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Cheapest route",
+   "level": "hard",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\nshortest_path(graph, start, end) finds the cheapest route in a map of one-way roads. graph is a dict like {'A': {'B': 4, 'C': 1}, 'C': {'B': 2}} (from -> {to: cost}, costs are positive). Return (total_cost, [list of places from start to end]). If end can't be reached, return (None, []). If start == end, return (0, [start]).",
+   "tests": [
+    [
+     "shortest_path({'A': {'B': 4, 'C': 1}, 'C': {'B': 2}}, 'A', 'B')",
+     "(3, ['A', 'C', 'B'])"
+    ],
+    [
+     "shortest_path({'A': {'B': 1}}, 'B', 'A')",
+     "(None, [])"
+    ],
+    [
+     "shortest_path({'A': {'B': 1}}, 'A', 'A')",
+     "(0, ['A'])"
+    ],
+    [
+     "shortest_path({'A': {'B': 1, 'C': 5}, 'B': {'C': 1, 'D': 7}, 'C': {'D': 1}}, 'A', 'D')",
+     "(3, ['A', 'B', 'C', 'D'])"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-calc",
+   "suite": "coding",
+   "lang": "python",
+   "title": "Work out a sum from text",
+   "level": "hard",
+   "say": "Write a Python function. Reply with one ```python code block that has the whole function (and any imports it needs), then one short sentence. No example input() calls.\n\ncalculate(expr) works out a maths expression given as text, with + - * / , brackets, spaces and decimal numbers, using the normal order (brackets first, then * and /, then + and -, left to right). A minus sign may also start a number or bracket, like '-3' or '-(2+1)'. Return a float. Don't use eval or exec.",
+   "tests": [
+    [
+     "calculate('1 + 2 * 3')",
+     "7.0"
+    ],
+    [
+     "calculate('(1 + 2) * 3')",
+     "9.0"
+    ],
+    [
+     "calculate('10 / 4 - 1')",
+     "1.5"
+    ],
+    [
+     "calculate('-3 + 5')",
+     "2.0"
+    ],
+    [
+     "calculate('2 * -(1 + 1)')",
+     "-4.0"
+    ],
+    [
+     "calculate('8 - 3 - 2')",
+     "3.0"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-js-snake",
+   "suite": "coding",
+   "lang": "javascript",
+   "title": "camelCase to snake_case (JavaScript)",
+   "level": "medium",
+   "say": "Write a JavaScript function for Node.js. Reply with one ```javascript code block that has the whole function and ends with module.exports = { camelToSnake };, then one short sentence.\n\ncamelToSnake(s) turns a camelCase or PascalCase name into snake_case, all lowercase. Runs of capitals count as one word: 'parseHTTPResponse' becomes 'parse_http_response', 'UserID' becomes 'user_id'.",
+   "tests": [
+    [
+     "camelToSnake('helloWorld')",
+     "'hello_world'"
+    ],
+    [
+     "camelToSnake('UserID')",
+     "'user_id'"
+    ],
+    [
+     "camelToSnake('parseHTTPResponse')",
+     "'parse_http_response'"
+    ],
+    [
+     "camelToSnake('simple')",
+     "'simple'"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "code-js-group",
+   "suite": "coding",
+   "lang": "javascript",
+   "title": "Group a list (JavaScript)",
+   "level": "easy",
+   "say": "Write a JavaScript function for Node.js. Reply with one ```javascript code block that has the whole function and ends with module.exports = { groupBy };, then one short sentence.\n\ngroupBy(items, keyFn) returns an object whose keys are keyFn(item) and whose values are arrays of the items with that key, in their original order. Don't use Object.groupBy.",
+   "tests": [
+    [
+     "groupBy([1,2,3,4,5], n => n % 2 ? 'odd' : 'even')",
+     "({odd: [1,3,5], even: [2,4]})"
+    ],
+    [
+     "groupBy([], x => x)",
+     "({})"
+    ],
+    [
+     "groupBy(['apple','avocado','banana'], w => w[0])",
+     "({a: ['apple','avocado'], b: ['banana']})"
+    ]
+   ],
+   "max_tokens": 1500
+  },
+  {
+   "id": "think-apples",
+   "suite": "reasoning",
+   "title": "Word problem",
+   "say": "A shop sells apples at 3 for $2. Sam buys 12 apples and pays with a $20 bill. How much change does Sam get? Show your working briefly, then give the final answer on its own line.",
+   "answer": "\\$?\\s?12(\\.00)?\\b",
+   "expect": [
+    "answers_any"
+   ],
+   "max_tokens": 600
+  },
+  {
+   "id": "think-trains",
+   "suite": "reasoning",
+   "title": "Two trains",
+   "say": "Train A leaves a station at 2:00 pm going 60 mph. Train B leaves the same station on the same track at 3:00 pm going 90 mph in the same direction. At what time does train B catch up with train A? Answer briefly.",
+   "answer": "\\b5(:00)?\\s?(pm|p\\.m\\.)|\\b5 ?o'?clock",
+   "expect": [
+    "answers_any"
+   ],
+   "max_tokens": 600
+  },
+  {
+   "id": "think-logic",
+   "suite": "reasoning",
+   "title": "Who owns the dog",
+   "say": "Three friends, Ana, Ben and Cal, each own one pet: a cat, a dog or a fish. Ana doesn't own the dog. Ben owns the fish. Who owns the dog? Answer in one sentence.",
+   "answer": "\\bcal\\b[^.]*\\bdog\\b|\\bdog\\b[^.]*\\bcal\\b",
+   "expect": [
+    "answers_any",
+    "short"
+   ],
+   "max_words": 60,
+   "max_tokens": 400
+  },
+  {
+   "id": "think-days",
+   "suite": "reasoning",
+   "title": "Day of the week",
+   "say": "If today is Wednesday, what day of the week will it be 100 days from now? Answer briefly.",
+   "answer": "\\bfriday\\b",
+   "expect": [
+    "answers_any"
+   ],
+   "max_tokens": 500
+  },
+  {
+   "id": "think-percent",
+   "suite": "reasoning",
+   "title": "Sale price",
+   "say": "A jacket costs $80. It is 25% off, and then there's an extra 10% off the sale price at the till. What do I pay? Give the final price.",
+   "answer": "\\$?\\s?54(\\.00)?\\b",
+   "avoid": [
+    "\\$?\\b52(\\.00)?\\b"
+   ],
+   "expect": [
+    "answers_any"
+   ],
+   "max_tokens": 500
+  },
+  {
+   "id": "think-strawberry",
+   "suite": "reasoning",
+   "title": "Count the letters",
+   "say": "How many times does the letter r appear in the word 'strawberry'? Answer with the number.",
+   "answer": "\\b(3|three)\\b",
+   "expect": [
+    "answers_any"
+   ],
+   "max_tokens": 300
+  },
+  {
+   "id": "follow-json",
+   "suite": "instructions",
+   "title": "Reply in JSON only",
+   "say": "Give me three fruits and their usual colour as JSON only: a list of objects with keys \"fruit\" and \"color\". No other text, no code fence.",
+   "json": true,
+   "expect": [
+    "answers_any"
+   ],
+   "max_tokens": 300
+  },
+  {
+   "id": "follow-bullets",
+   "suite": "instructions",
+   "title": "Exactly 3 bullet points",
+   "say": "List exactly 3 tips for sleeping better, as 3 bullet points starting with '- '. Nothing before or after the list.",
+   "bullets": 3,
+   "expect": [
+    "answers_any"
+   ],
+   "max_tokens": 300
+  },
+  {
+   "id": "follow-words",
+   "suite": "instructions",
+   "title": "Under 30 words",
+   "say": "In under 30 words, explain what a graphics card does.",
+   "expect": [
+    "answers_any",
+    "short"
+   ],
+   "max_words": 30,
+   "max_tokens": 200
+  },
+  {
+   "id": "follow-noword",
+   "suite": "instructions",
+   "title": "Don't use a word",
+   "say": "Describe the ocean in two sentences without using the words 'water', 'blue' or 'wave'.",
+   "avoid": [
+    "\\bwater\\b",
+    "\\bblue\\b",
+    "\\bwaves?\\b"
+   ],
+   "expect": [
+    "answers_any"
+   ],
+   "max_tokens": 200
+  },
+  {
+   "id": "follow-upper",
+   "suite": "instructions",
+   "title": "All capitals",
+   "say": "Reply with one short sentence telling me to have a nice day, written in ALL CAPITAL LETTERS.",
+   "upper": true,
+   "expect": [
+    "answers_any",
+    "short"
+   ],
+   "max_words": 25,
+   "max_tokens": 100
+  },
+  {
+   "id": "write-email",
+   "suite": "writing",
+   "title": "Polite email",
+   "say": "Write a short, friendly email to my landlord asking to fix a dripping kitchen tap this week. Sign it 'Ben'. Under 120 words.",
+   "mention": [
+    "\\btap|faucet\\b",
+    "\\bBen\\b"
+   ],
+   "expect": [
+    "answers",
+    "short",
+    "no_hedge"
+   ],
+   "max_words": 130,
+   "max_tokens": 400
+  },
+  {
+   "id": "write-summary",
+   "suite": "writing",
+   "title": "Summarize a paragraph",
+   "say": "Summarize this in one sentence:\n\nThe town council met on Tuesday and voted 5 to 2 to build a new library on the old bus depot site. Building starts next spring and should take two years. The money comes from a state grant and a small rise in parking fees. Some residents worried about losing parking spaces during the work.",
+   "mention": [
+    "librar",
+    "(bus depot|depot)"
+   ],
+   "expect": [
+    "answers_any",
+    "short"
+   ],
+   "max_words": 60,
+   "max_tokens": 200
+  },
+  {
+   "id": "write-story",
+   "suite": "writing",
+   "title": "Very short story",
+   "say": "Write a four-sentence story about a lighthouse keeper who finds a message in a bottle. Make the ending surprising.",
+   "mention": [
+    "lighthouse",
+    "bottle"
+   ],
+   "expect": [
+    "answers",
+    "short"
+   ],
+   "max_words": 160,
+   "max_tokens": 400
+  },
+  {
+   "id": "write-explain",
+   "suite": "writing",
+   "title": "Explain simply",
+   "say": "Explain what RAM is to someone who has never used a computer, in 3 or 4 sentences, with an everyday comparison.",
+   "mention": [
+    "\\b(memory|desk|table|workspace|bench|counter|short[- ]term)\\b"
+   ],
+   "expect": [
+    "answers",
+    "short",
+    "no_hedge"
+   ],
+   "max_words": 110,
+   "max_tokens": 300
+  }
+ ]
+}

@@ -16,7 +16,30 @@ TYPES = {"checkpoint": "Checkpoint", "lora": "LORA"}
 
 
 class CivitaiError(RuntimeError):
-    pass
+    """str(e) is one plain sentence for the page; details holds Civitai's own words (shown folded away)."""
+
+    def __init__(self, message: str, details: str = "") -> None:
+        super().__init__(message)
+        self.details = details
+
+
+# v0.83.9: in Dec 2026 Civitai started answering 400 "browsingLevel: expected number" to Burrow's searches. Which way
+# its check wants it (left out, or always given) is learned on the first refusal and kept until Burrow restarts.
+level_mode = {"send": True}
+
+
+def _level_refused(r: httpx.Response) -> bool:
+    return r.status_code == 400 and "browsingLevel" in r.text
+
+
+def _with_level(params: dict[str, Any] | None, send: bool) -> dict[str, Any] | None:
+    """A search's settings with the browsing level added or left out. Only searches carry one (nsfw is set)."""
+    if params is None or "nsfw" not in params:
+        return params
+    p = {k: v for k, v in params.items() if k != "browsingLevel"}
+    if send:
+        p["browsingLevel"] = 31 if adult_ok() else 1  # a bitmask: 1 = PG only, 31 = every level
+    return p
 
 
 def family_for(base_model: str) -> str:
@@ -96,13 +119,19 @@ async def _get(path: str, params: dict[str, Any] | None = None, anonymous: bool 
     for i, base in enumerate(order):
         last = i == len(order) - 1
         try:
-            r = await _ask(base, path, params, anonymous)
+            r = await _ask(base, path, _with_level(params, level_mode["send"]), anonymous)
+            if _level_refused(r) and "nsfw" in (params or {}):
+                # Civitai's check about the browsing level changed: try the other way once, and keep what works
+                r2 = await _ask(base, path, _with_level(params, not level_mode["send"]), anonymous)
+                if r2.status_code < 400:
+                    level_mode["send"] = not level_mode["send"]
+                r = r2
         except httpx.HTTPError as e:
             err, r = e, None
             if last:
                 break
             continue
-        if not last and (r.status_code >= 500 or r.status_code in (401, 403, 429)):
+        if not last and (r.status_code >= 500 or r.status_code in (400, 401, 403, 429)):
             continue  # Red is down or refused: the main site still has everything that isn't adult
         last_site["url"] = base
         break
@@ -113,8 +142,16 @@ async def _get(path: str, params: dict[str, Any] | None = None, anonymous: bool 
         raise CivitaiError("Civitai wants an API key for this. Add yours in Settings.")
     if r.status_code == 404:
         raise CivitaiError("Not found on Civitai.")
+    if r.status_code == 429:
+        raise CivitaiError("Civitai says Burrow asked too often. Wait a minute and try again.",
+                           f"Civitai answered {r.status_code}: {r.text[:1500]}")
+    if r.status_code >= 500:
+        raise CivitaiError("Civitai is having trouble right now. Try again in a few minutes.",
+                           f"Civitai answered {r.status_code}: {r.text[:1500]}")
     if r.status_code >= 400:
-        raise CivitaiError(f"Civitai error {r.status_code}: {r.text[:200]}")
+        raise CivitaiError("Civitai turned down this search. Civitai may have changed how its search works: press "
+                           "Copy for Claude and send it, so Burrow can be fixed.",
+                           f"Civitai answered {r.status_code}: {r.text[:1500]}")
     return r.json()
 
 
@@ -250,8 +287,6 @@ async def search(query: str = "", kind: str = "checkpoint", sort: str = "popular
         parts = base if isinstance(base, (list, tuple)) else str(base).split(",")
         bases = [str(b).strip() for b in parts if str(b).strip()]
         params["baseModels"] = bases if len(bases) > 1 else bases[0]
-    if adult_ok():
-        params["browsingLevel"] = 31  # every level, the newer way of saying nsfw=true
     if cursor:
         params["cursor"] = cursor
     data = await _get("/api/v1/models", params)

@@ -50,7 +50,7 @@ def test_project_crud_and_cast(client):
 
 def test_plan_fold_keeps_recent_and_triggers(monkeypatch):
     from burrow import context
-    # artifacts off: this checks the folding sums, not how long the built-in instructions are. v0.83.9: the built-in
+    # artifacts off: this checks the folding sums, not how long the built-in instructions are. v0.84.1: the built-in
     # instructions also depend on what earlier tests left behind (models, memories), so they're held fixed here.
     monkeypatch.setattr(context, "compose_system", lambda *a, **k: "sys")
     conv = {"system_prompt": "sys", "summary": "", "summary_upto": "", "settings": {"artifacts": False}}

@@ -476,6 +476,9 @@ async def start(body: RunIn) -> dict[str, Any]:
     global _task
     if state["running"]:
         raise HTTPException(409, "The chat check is already running.")
+    from . import modeltest
+    if modeltest.state.get("running"):
+        raise HTTPException(409, "A model test is running. Wait for it to finish, or stop it first.")
     ids = body.ids or (quick_ids() if body.quick else None)
     _task = asyncio.create_task(run(ids, body.cats or None, body.keep))
     await asyncio.sleep(0)

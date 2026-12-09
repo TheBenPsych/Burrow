@@ -287,7 +287,7 @@ def test_fixes_from_bens_third_check(monkeypatch):
 
 
 def test_named_versions_and_game_looks(monkeypatch):
-    """v0.83.7: a friend's NeoForge mod for Minecraft 26.1.2 got "you mean 1.21.x, right?" and three questions; Ben's
+    """v0.84.1: a friend's NeoForge mod for Minecraft 26.1.2 got "you mean 1.21.x, right?" and three questions; Ben's
     "Show me the texture for a Minecraft grass block" got grey Commons photos and started making a texture."""
     import asyncio
 
