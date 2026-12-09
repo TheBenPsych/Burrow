@@ -14,6 +14,24 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **Files without a size name show "Unlabeled"** (hover to see the file name) instead of a bare "GGUF".
 - **The file list no longer mentions the picture-model icon**, which went away with the new star rules.
 
+## [0.84.1] – 2026-12-09 · Trusts the version you name; "show me" for game things
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Burrow trusts the version you name.** Ask for a mod for Minecraft 26.1.2 and it writes it for 26.1.2, instead of
+  asking whether you meant an older version it remembers. It picks small details (mod id, names) itself and asks
+  at most one question.
+- **NeoForge mods use the starter for your Minecraft version**, or the closest one that isn't newer, instead of
+  always the newest (a 26.1.2 mod got the 26.4 beta starter, and the reply asked you which one you meant).
+- **No promises of work Burrow can't start**, like "I'll start a cleanup thread".
+- **"Check chat answers" has 4 new questions** (two Minecraft 26.1.2 mods, what's new in Minecraft 26.1, and the
+  grass block texture), 123 in all.
+
+### Bug fixes
+- **"Show me the texture for a Minecraft grass block"** links where you can see the real one, instead of showing
+  unrelated grey photos and starting to make a new texture.
+
 ## [0.84.0] – 2026-12-09 · Test models: ready-made tests on several models, side by side
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

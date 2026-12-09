@@ -147,6 +147,10 @@ RULES = """CODING MODE: this message asks for code. Answer like a careful senior
 - Write complete, working code. Every name must match everywhere it is used: package names, class names, file
   names, ids, keys and paths. Spell them the same way every time.
 - Put every file in the folder it really belongs in, and show each file's full path above its code block.
+- The version the user names (Minecraft, a loader, a library) is real and is the one to target, even if it's newer
+  than anything you know: never ask whether they meant an older one. Choose small details yourself (mod id, package,
+  class and file names) from what they said, say what you picked in one line, and write the code now. Ask at most
+  one question, only when you truly can't go on without it (and still write what you can).
 - Use the APIs of the version you target. When STARTER TEMPLATE notes are given, they are fresh from the official
   source: copy their versions, import names and registration code exactly, and trust them over your memory.
 - Never mix ecosystems (for example Forge/NeoForge files such as mods.toml in a Fabric mod, or Fabric files in a
@@ -290,9 +294,19 @@ async def _fetch_fabric(client: httpx.AsyncClient) -> dict[str, Any]:
             "snippets": "\n\n".join(snippets)[:6000], "at": time.time()}
 
 
-async def _fetch_neoforge(client: httpx.AsyncClient) -> dict[str, Any]:
+def named_mc(text: str) -> str:
+    """v0.84.1 the Minecraft version the user typed ("Minecraft 26.1.2", "MC 1.21.4", "for 26.1"), or ""."""
+    m = re.search(r"\b(?:minecraft|mc|neo ?forge|fabric|forge)(?: java)?(?: edition)?(?: version)?\s*(?:for\s*)?v?"
+                  r"((?:1\.\d{1,2}|2\d\.\d{1,2})(?:\.\d{1,2})?)\b", text or "", re.I)
+    if not m:
+        m = re.search(r"\b(?:for|on|in|version)\s+((?:1\.\d{1,2}|2\d\.\d{1,2})(?:\.\d{1,2})?)\b(?=.{0,40}"
+                      r"\b(minecraft|mod|neo ?forge|fabric)\b)", text or "", re.I)
+    return m.group(1) if m else ""
+
+
+async def _fetch_neoforge(client: httpx.AsyncClient, version: str = "") -> dict[str, Any]:
     from .coder import _newest_neoforge  # the same lookup the Code page's starter button uses
-    url = await _newest_neoforge()
+    url = await _newest_neoforge(version)
     repo = url.removeprefix("https://github.com/").removesuffix(".git")
     props_txt = await _get(client, repo, "gradle.properties")
     props = _props(props_txt)
@@ -313,26 +327,31 @@ def online_ok() -> bool:
     return modes.online_allowed()
 
 
-async def starter(loader: str, fresh: bool = False) -> dict[str, Any] | None:
+async def starter(loader: str, fresh: bool = False, version: str = "") -> dict[str, Any] | None:
     """The official starter for `loader`, from the cache when it's less than a day old. None when offline (or
-    going online is off in Settings → Privacy) and nothing is cached."""
+    going online is off in Settings → Privacy) and nothing is cached. v0.84.1: NeoForge has one starter per
+    Minecraft version, so a version the user named gets that one (cached under its own key)."""
+    if loader == "neoforge" and version:
+        loader_key = f"neoforge@{version}"
+    else:
+        loader_key, version = loader, ""
     cache = _load_cache()
-    have = cache.get(loader)
+    have = cache.get(loader_key)
     if have and not fresh and time.time() - float(have.get("at", 0)) < CACHE_HOURS * 3600:
         return have
     if not online_ok():
         return have
-    lock = _locks.setdefault(loader, asyncio.Lock())
+    lock = _locks.setdefault(loader_key, asyncio.Lock())
     async with lock:
-        have = _load_cache().get(loader)
+        have = _load_cache().get(loader_key)
         if have and not fresh and time.time() - float(have.get("at", 0)) < CACHE_HOURS * 3600:
             return have
         try:
             async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
-                got = await (_fetch_fabric(client) if loader == "fabric" else _fetch_neoforge(client))
+                got = await (_fetch_fabric(client) if loader == "fabric" else _fetch_neoforge(client, version))
         except Exception:  # noqa: BLE001 - offline, GitHub down, a file moved: use what we had
-            return have
-        _cache[loader] = got
+            return have or (await starter(loader, fresh) if version else None)
+        _cache[loader_key] = got
         _save_cache()
         return got
 
@@ -398,10 +417,20 @@ async def starter_note(text: str) -> tuple[str, str]:
     loader = minecraft(text)
     if not loader:
         return "", ""
-    s = await starter(loader)
+    named = named_mc(text)
+    s = await starter(loader, version=named)
+    said = (f"The user's Minecraft version is {named}: it is real (newer than your memory), so target it and never "
+            "ask whether they meant an older one." if named else "")
     if not s:
-        return ("Couldn't read the official starter (offline?), so the AI works from memory", LAYOUT[loader])
-    return f"Read the official {s.get('label', loader)} starter", note_from(s)
+        return ("Couldn't read the official starter (offline?), so the AI works from memory",
+                "\n\n".join(p for p in (said, LAYOUT[loader]) if p))
+    said += (" The STARTER TEMPLATE below is Burrow's own reference copy, read from NeoForge/Fabric, NOT the user's "
+             "project: never call it theirs, and never ask the user about its versions.")
+    note = note_from(s)
+    if named and s.get("minecraft") and s["minecraft"] != named:
+        said += (f" The closest official starter found is for Minecraft {s['minecraft']}; follow its patterns, but "
+                 f"write everything for {named}. Don't mention the difference unless an API really changed.")
+    return f"Read the official {s.get('label', loader)} starter", "\n\n".join(p for p in (said, note) if p)
 
 
 # ---------------------------------------------------------------- 3. self-check
