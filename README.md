@@ -196,7 +196,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🧩 **Apps, bots and websites**: real Windows apps (.exe), Firefox add-ons, Discord bots that run safely in the
   sandbox, and websites published with GitHub Pages after you say yes.
 - 🩺 **Test everything**: one button checks every big part of Burrow and makes a report to paste to Claude.
-- ✅ **Check chat answers**: Burrow asks itself 119 everyday questions (news, coupons, car fixes, how-tos, sums…) and saves the answers for Claude to check (Settings → Updates and help).
+- ✅ **Check chat answers**: Burrow asks itself 123 everyday questions (news, coupons, car fixes, how-tos, sums…) and saves the answers for Claude to check (Settings → Updates and help).
 - 🔔 **Model updates**: Burrow tells you when a newer version of a model is out, whether it still fits, and updates
   it in one click.
 

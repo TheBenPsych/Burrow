@@ -437,7 +437,15 @@ def pick_tools(text: str) -> list[str] | None:
             names += [t for t in tools if t not in names]
     if not names:
         return None
+    if _LOOK.search(text or "") and not _MAKE_ASK.search(text or ""):
+        # v0.84.1 "show me the texture for a grass block" is a look, not a job (Ben's chat started making one)
+        names = [n for n in names if n not in ("make_clip", "make_song", "page_job")]
     return [n for n in ALWAYS + names if n in agent.ACTIONS]
+
+
+_LOOK = re.compile(r"^\s*(please\s+)?(can you\s+|could you\s+)?(show me|let me see|what does|what do|what('?s| is) the)\b",
+                   re.I)
+_MAKE_ASK = re.compile(r"\b(draw|paint|make|generate|create|design|render|animate|build)\b", re.I)
 
 
 # ---------------- the card's buttons ----------------

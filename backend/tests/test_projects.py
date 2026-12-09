@@ -48,9 +48,11 @@ def test_project_crud_and_cast(client):
     assert client.get(f"/api/projects/{p['id']}").status_code == 404
 
 
-def test_plan_fold_keeps_recent_and_triggers():
+def test_plan_fold_keeps_recent_and_triggers(monkeypatch):
     from burrow import context
-    # artifacts off: this checks the folding sums, not how long the built-in instructions are
+    # artifacts off: this checks the folding sums, not how long the built-in instructions are. v0.84.1: the built-in
+    # instructions also depend on what earlier tests left behind (models, memories), so they're held fixed here.
+    monkeypatch.setattr(context, "compose_system", lambda *a, **k: "sys")
     conv = {"system_prompt": "sys", "summary": "", "summary_upto": "", "settings": {"artifacts": False}}
     hist = [{"id": str(i), "role": "user" if i % 2 == 0 else "assistant", "content": "x" * 1500} for i in range(30)]
     fold = context.plan_fold(conv, None, hist, ctx=8192, max_tokens=4096)
