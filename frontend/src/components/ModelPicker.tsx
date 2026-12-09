@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB } from "../api";
 import { sortModels } from "../pages/Models";
+import { ProblemDetails } from "./ChatKit";
 
 const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536, 131072];
 
@@ -11,7 +12,7 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
   const [pick, setPick] = useState("");
   const [ctx, setCtx] = useState(8192);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<{ msg: string; plan?: LoadPlan } | null>(null);
+  const [problem, setProblem] = useState<{ msg: string; log?: string; plan?: LoadPlan } | null>(null);
   const llm = sys?.llm;
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
     } catch (e) {
       const err = e as ApiError;
       if (err.code === "superseded") return; // you picked something else (or unloaded) while it was loading
-      setProblem({ msg: err.message, plan: err.code === "too_big" ? err.details : undefined });
+      setProblem({ msg: err.message, log: err.details?.log, plan: err.code === "too_big" ? err.details : undefined });
     } finally {
       setBusy(false); refresh();
     }
@@ -67,8 +68,10 @@ export function ModelPicker({ sys, refresh, onGoModels }: {
       </div>
       {loadedHere && llm?.fit_note && <span className="hint" style={{ maxWidth: 560, textAlign: "right" }}>{llm.fit_note}</span>}
       {problem && (
-        <div className={"notice " + (problem.plan ? "warn" : "bad")} style={{ maxWidth: 560 }}>
-          {problem.msg}
+        <div className={"notice model-problem-inline " + (problem.plan ? "warn" : "bad")} style={{ maxWidth: 560 }}>
+          <div className="mp-msg">{problem.msg}</div>
+          {problem.log && <ProblemDetails text={problem.log} />}
+          {!problem.plan && <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => setProblem(null)}>Dismiss</button>}
           {problem.plan && (
             <div className="row wrap" style={{ marginTop: 10 }}>
               {problem.plan.suggested_ctx && (

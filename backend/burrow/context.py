@@ -43,6 +43,16 @@ def approx_tokens(text: str) -> int:
     return int(len(text) / reuse.chars_per_token()) + 4
 
 
+def fit_system(system: str | None, ctx: int, share: float = 0.45) -> str | None:
+    """v0.83.6: the instructions plus anything added for this turn (web pages read, attached files) cut down to a share
+    of the model's real memory, keeping the start (the rules come first; the added material comes last)."""
+    if not system or approx_tokens(system) <= ctx * share:
+        return system
+    from . import reuse
+    keep = max(int(ctx * share * reuse.chars_per_token()) - 80, 400)
+    return system[:keep].rstrip() + "\n\n[The rest was cut so this turn fits in the model's memory.]"
+
+
 def reply_reserve(max_tokens: int, ctx: int) -> int:
     """Room kept free for the reply. Capped so a big 'max reply length' doesn't squeeze out the story."""
     return max(256, min(int(max_tokens or 1024), max(1024, ctx // 4)))
