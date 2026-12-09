@@ -113,6 +113,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Model picks on Models → Get chat models, truer sizes before download (thread "Find an uncensored Qwen4 that fits") | Done in v0.81.3 |
 | Two kinds of picks: fits on the card, and card + RAM; star = best quality that fits; "Uses RAM" badge | Done in v0.83.5 |
 | No look-alike rows in a model's file list; real sizes for every file | Done in v0.83.5 |
+| Civitai search (Models and LoRAs) failing with "error 400 browsingLevel"; readable Civitai error box (thread "Fix Civitai search error on image models") | Done in v0.83.8 |
 | Where Models and Recommended setups live (now name menu → All tools; Settings move never built): Ben to pick | To do |
 | Updater: no "missing files" message mid-update | Done in v0.81.1 |
 

@@ -3,6 +3,17 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.8] – 2026-12-09 · Civitai search works again
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **Models → Get image models → Civitai works again, for both Models and LoRAs.** Civitai changed how its search
+  checks one of Burrow's settings and turned every search down with "error 400". Burrow now notices that, asks the
+  other way, and remembers what works.
+- **Civitai problems are explained in one plain sentence.** Civitai's own message is folded under "Details", and
+  Copy for Claude still includes it.
+
 ## [0.83.5] – 2026-12-09 · Two kinds of model picks: on the card, and card + RAM
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

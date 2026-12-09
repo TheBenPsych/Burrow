@@ -7,6 +7,12 @@ import { GlyphSvg } from "../components/glyphs";
 import { Modal } from "../components/Modal";
 import { ErrorNote } from "../components/CopyForClaude";
 
+/** The website's own words behind a plain error, when the server sent them (ApiError.details). */
+const detailText = (e: unknown): string => {
+  const d = (e as { details?: unknown })?.details;
+  return typeof d === "string" ? d : "";
+};
+
 const KIND_LABEL: Record<string, string> = {
   checkpoint: "Model", diffusion_model: "Model", lora: "LoRA", vae: "Helper", text_encoder: "Helper", controlnet: "Pose guide",
 };
@@ -121,6 +127,7 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
   const [next, setNext] = useState("");
   const [hfRes, setHfRes] = useState<HfImageResult[] | null>(null);
   const [err, setErr] = useState("");
+  const [errMore, setErrMore] = useState("");  // Civitai's own words, folded under the plain sentence
   const [openCiv, setOpenCiv] = useState<CivitaiModel | null>(null);
   const [openHf, setOpenHf] = useState<string | null>(null);
   const [recBusy, setRecBusy] = useState(false);
@@ -137,17 +144,17 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
   useEffect(() => { if (kind === "lora" && !base && fits.length) setBase(fits[0].base); }, [kind, fits.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const search = useCallback(async (more = false) => {
-    setErr("");
+    setErr(""); setErrMore("");
     if (source === "civitai") {
       if (!more) setCiv(null);
       try {
         const r = await api.civitai(q, kind, sort, base, more ? next : "");
         setCiv((c) => (more && c ? [...c, ...r.items] : r.items)); setNext(r.next); setSite(r.site || "");
-      } catch (e) { setErr((e as Error).message); setCiv([]); }
+      } catch (e) { setErr((e as Error).message); setErrMore(detailText(e)); setCiv([]); }
     } else {
       setHfRes(null);
       try { setHfRes(await api.hfImages(q, kind, sort === "popular" ? "downloads" : sort === "new" ? "new" : sort === "liked" ? "likes" : "trending")); }
-      catch (e) { setErr((e as Error).message); setHfRes([]); }
+      catch (e) { setErr((e as Error).message); setErrMore(detailText(e)); setHfRes([]); }
     }
   }, [source, kind, sort, base, q, next]);
   useEffect(() => { search(); }, [source, kind, sort, base]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -187,7 +194,7 @@ export function ImageBrowse({ onStarted }: { onStarted: () => void }) {
         </select>
         <button className="btn primary" type="submit">Search</button>
       </form>
-      {err && <ErrorNote style={{ marginBottom: 12 }}>{err}</ErrorNote>}
+      {err && <ErrorNote style={{ marginBottom: 12 }} details={errMore}>{err}</ErrorNote>}
       {source === "civitai" && site === "Civitai Red" && civ !== null &&
         <div className="hint" style={{ marginBottom: 10 }}>Results from Civitai Red, where adult models live since April 2026 (turn adult results off in Settings to search only civitai.com).</div>}
       {source === "civitai" ? (
