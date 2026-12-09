@@ -94,6 +94,11 @@ community repos (obsxrver, Winnougan) and are not listed until one is tested.
 - 16 and 12 GB cards: the normal IQ4_XS Qwen4 picks, with part of their experts in RAM.
 - Bigger expert models (gpt-oss-120b, 122B-A10B) need 64 GB+ of RAM, so none are listed for 32 GB PCs.
 
+## Revision 11 (2026-12-09): pixel-art add-ons for the Pixel Designer
+- New LoRA entries (not in any setup): `pixel-ill` (Detailed Pixel Art for Illustrious, Civitai 1130279, trigger words
+  come from Civitai) with fallback `pixel-xl` (nerijs/pixel-art-xl for regular SDXL, matched by name). designer.py
+  suggests the one for the picture model's family tree (PIXEL_LORAS) and downloads it through recommend.get_model.
+
 ## Revision 10 (2026-12-09): no fixed card sizes in the text
 - Ben's rule: picks, labels and estimates come from the user's own hardware. `why` texts no longer name a card or a
   memory size ("fits 24 GB", "about 19 GB on the graphics card", "on an RTX 3090"); the app shows `card_gb`

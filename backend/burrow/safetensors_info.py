@@ -129,7 +129,7 @@ def _lumina_family(header: dict[str, Any], prefix: str) -> str:
     return "zimage" if 2560 in shape else "lumina2"
 
 
-# v0.86: the kind of picture model a GGUF file says it is (ComfyUI-GGUF's names), when its tensors don't tell
+# v0.88: the kind of picture model a GGUF file says it is (ComfyUI-GGUF's names), when its tensors don't tell
 GGUF_ARCH_FAMILY = {"flux": "flux", "sdxl": "sdxl", "sd1": "sd15", "lumina2": "zimage", "chroma": "chroma"}
 
 

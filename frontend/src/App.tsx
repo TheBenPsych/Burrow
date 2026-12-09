@@ -40,6 +40,7 @@ import { ProjectPage, ProjectsPage } from "./pages/Projects";
 import { VideoPage } from "./pages/Video";
 import { SoundsPage } from "./pages/Sounds";
 import { GameArtPage } from "./pages/GameArt";
+import { DesignerPage } from "./pages/Designer";
 import { BrowserPage } from "./pages/Browser";
 import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
@@ -340,6 +341,7 @@ export function App() {
     case "video": body = <VideoPage key={route.id || "new"} id={route.id} sys={sys} go={go} />; break;
     case "sounds": body = <SoundsPage />; break;
     case "gameart": body = <GameArtPage go={go} />; break;
+    case "designer": body = <DesignerPage key={route.id || "list"} id={route.id} go={go} />; break;
     case "browser": body = <BrowserPage go={go} />; break;
     case "training": body = <TrainingPage key={route.id || "all"} id={route.id} go={go} />; break;
     case "compare": body = <ComparePage go={go} />; break;

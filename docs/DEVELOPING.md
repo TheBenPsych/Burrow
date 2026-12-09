@@ -8,6 +8,10 @@ backend/burrow/      FastAPI app (Python 3.12)
                      (speculative decoding: draft-mtp or ngram-mod, retried without on failure)
   attachments.py     pictures and files sent with a message: saving (Pillow, pypdf, docx/odt/epub), FILES block with
                      BM25-picked chunks; llm.vision_file + main._picture_reader turn on --mmproj when needed
+  designer.py        v0.87.0 Pixel Designer: textures / block models / buildings as JSON drawing steps from the chat
+                     model, picture-model drafts, look-and-fix rounds (previews sent to a model that sees), check()
+                     memory check (each model fits the card + RAM to swap), design sheets (kind "sheet", children),
+                     design_request() routes chat asks; data/designer/<id>/design.json
   compare.py         Compare two models: one message, both replies, votes (/api/compare, router)
   modeltest.py       v0.84.0 Test models: assets/modeltest_bank.json on several models one at a time (swapper, fit checks),
                      timings + memory, coding answers run against hidden tests in the sandbox (_modeltest folder),
@@ -157,7 +161,7 @@ backend/burrow/      FastAPI app (Python 3.12)
   db.py              SQLite (+ message_versions: saved "tails" for reply versions / branching)
                       (chats, projects + notes + cast, characters, settings, installed models)
   gpu.py             nvidia-smi reader
-backend/comfy_nodes/ picture-engine add-ons bundled with Burrow (v0.86.0): ComfyUI-GGUF + a vendored `gguf` reader.
+backend/comfy_nodes/ picture-engine add-ons bundled with Burrow (v0.88.0): ComfyUI-GGUF + a vendored `gguf` reader.
                      ComfyUI gets it via extra_model_paths `custom_nodes` and `--whitelist-custom-nodes`
                      (config.COMFY_NODES); shipped by burrow.spec (as plain files) and the Dockerfile. The desktop
                      build's self-test loads it in the real engine (comfy.addon_check). See its BURROW.md to update it.

@@ -17,7 +17,7 @@ PKG = ROOT / "backend" / "burrow"
 for f in PKG.rglob("*"):
     if f.is_file() and f.suffix not in (".py", ".pyc") and "__pycache__" not in f.parts:
         datas.append((str(f), str(Path("burrow") / f.parent.relative_to(PKG))))
-# v0.86: picture-engine add-ons bundled with Burrow (run by ComfyUI's own Python, so kept as plain files, .py included)
+# v0.88: picture-engine add-ons bundled with Burrow (run by ComfyUI's own Python, so kept as plain files, .py included)
 for f in (ROOT / "backend" / "comfy_nodes").rglob("*"):
     if f.is_file() and f.suffix != ".pyc" and "__pycache__" not in f.parts:
         datas.append((str(f), str(Path("comfy_nodes") / f.parent.relative_to(ROOT / "backend" / "comfy_nodes"))))

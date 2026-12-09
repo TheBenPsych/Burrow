@@ -33,7 +33,8 @@ export function GameArtPage({ go }: { go: (page: string, id?: string) => void })
       <div className="topbar"><h1>Game art</h1></div>
       <div className="page narrow">
         <p className="muted" style={{ marginTop: 0 }}>Make pixel-art textures for Minecraft mods and sprite sheets for games with your
-          picture model, or find out why Minecraft crashed. Pictures are made one at a time on your graphics card.</p>
+          picture model, or find out why Minecraft crashed. Pictures are made one at a time on your graphics card.
+          Want to talk it through and have the chat model fix the pixels too? Try the <a href="#/designer">Pixel Designer</a>.</p>
         <div className="seg" style={{ maxWidth: 640, marginBottom: 14 }}>
           <button className={tab === "texture" ? "on" : ""} onClick={() => setTab("texture")}>Minecraft textures</button>
           <button className={tab === "set" ? "on" : ""} onClick={() => setTab("set")}>Texture sets</button>

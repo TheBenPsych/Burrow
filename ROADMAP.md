@@ -31,9 +31,9 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Every page's tools in the chat | Studio, Video & audio, Design, 3D, Minecraft, Game maker, Apps, Learn, Helpers run from a sentence, results as cards | Started (v0.81.0: logo, 3D models, texture, icons, tiles, game sounds and music, lessons) |
 | Settings by asking | "make the text bigger", "stop reading aloud", with Undo | Done (v0.81.0) |
 | Story facts list | one button per project chat: suggested facts waiting for you + facts saved in the project | Done (v0.85.1) |
-| GGUF image models | GGUF picture models download and run (bundled ComfyUI-GGUF loader), best size picked for your card | Done (v0.86.0) |
-| Honest Hugging Face image list | repos Burrow can't run are marked with the reason and sorted last; one-file copies offered | Done (v0.86.0) |
-| Full Z-Image | offered next to Turbo in recommended setups, with its own settings | Done (v0.86.0) |
+| GGUF image models | GGUF picture models download and run (bundled ComfyUI-GGUF loader), best size picked for your card | Done (v0.88.0) |
+| Honest Hugging Face image list | repos Burrow can't run are marked with the reason and sorted last; one-file copies offered | Done (v0.88.0) |
+| Full Z-Image | offered next to Turbo in recommended setups, with its own settings | Done (v0.88.0) |
 | Knows its own buttons | "where do I find the story facts?" gets the clicks (selfhelp.py, grows over time) | Started (v0.85.1) |
 | Fast tool picker | the AI picks the area first, then only that area's tools, so small models stay quick | Done (v0.81.0, a quick word check) |
 | Smarter replies | knows what Burrow can do, answers first, asks about blanks, finishes every part, checks its pictures, searches again by itself, always lists sources | Done (v0.82.0) |
@@ -41,6 +41,20 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
 | Everyday answers like Claude | a bank of 123 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.84.1 |
+
+## Pixel Designer (v0.87.0)
+
+Ben (2026-12-09): a Minecraft designer that uses both models, makes 3D buildings and assets too, checks there's enough
+memory to run both, and answers "what could it look like" with design sheets instead of ordinary pictures.
+
+| Part | What | Status |
+| --- | --- | --- |
+| Textures | picture model draft, chat model edits pixels with tools, look-and-fix rounds | Done (v0.87.0) |
+| 3D block models | boxes in Minecraft's block model format, mod files or resource pack | Done (v0.87.0) |
+| Buildings | real blocks, data pack placed with one command | Done (v0.87.0) |
+| Memory check | each model fits the card and RAM covers swapping; else chat model alone | Done (v0.87.0) |
+| Design sheets from a chat | several different 16×16 textures for "what could it look like" | Done (v0.87.0) |
+| Next | animated textures and texture sets from the designer; mobs and armor | Later |
 
 ## Burrow runs itself (automation list, from 2026-12-04)
 Ben said yes to all 26 automation ideas on 2026-12-04, and to 18 of the 22 in the second list (the full lists are in

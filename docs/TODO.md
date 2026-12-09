@@ -139,6 +139,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | An easy-to-find list of a chat's suggested story facts (thread "Show a chat's suggested story facts") | Done in v0.85.1 |
 | Story facts in normal chats too (outside projects), kept with that chat | Done in v0.85.1 |
 | Burrow's chat should answer "where do I find X?" about its own features | Done in v0.85.1 (story tools, notes, settings, export; more entries in selfhelp.py as needed) |
+| Model menu cut off at the top in project chats (thread "Fix cut-off model menu in projects") | Done in v0.85.2 |
 | Picks, labels and estimates always from the user's own hardware, never Ben's (friend's 4080 report) | Done in v0.83.8 |
 | Where Models and Recommended setups live (now name menu → All tools; Settings move never built): Ben to pick | To do |
 | Updater: no "missing files" message mid-update | Done in v0.81.1 |
@@ -146,14 +147,25 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Don't offer models the chat engine can't run (Strata builds); show the reason | Done in v0.83.7 |
 | False "chat is too long" on a short chat; same message saved twice | Done in v0.83.7 |
 
+## Pixel Designer (2026-12-09)
+
+| Item | Status |
+|---|---|
+| Minecraft designer that uses the chat model and the picture model together | Done in v0.87.0 |
+| Also makes 3D buildings and 3D assets | Done in v0.87.0 |
+| Check there's enough memory (graphics card and RAM) to run both | Done in v0.87.0 |
+| Pixel-art model picks sized to the user's own PC | Done in v0.87.0 |
+| "What could my Minecraft item look like" gave realistic pictures with hands; should be design sheets (any chat model, e.g. Ternary Bonsai + Z-Image) | Done in v0.87.0 |
+| Ben tests the Pixel Designer on his PC | To do |
+
 ## Image model downloads (Ben and a friend, 2026-12-09)
 
 | Item | Status |
 |---|---|
-| Recommended image setups: let us get the normal (full) version, not only Turbo / the quick version | Done in v0.86.0 (full Z-Image and its INT8 copy next to Turbo) |
-| Hugging Face image repos failing with "No .safetensors model files here" (GGUF repos) | Done in v0.86.0 (GGUF image models supported) |
-| Diffusers-folder repos: hide or clearly mark ones Burrow can't run, working ones first | Done in v0.86.0 (marked with the reason, sorted last, one-file copy button) |
-| Fit labels on image files from the user's own card | Done in v0.86.0 |
+| Recommended image setups: let us get the normal (full) version, not only Turbo / the quick version | Done in v0.88.0 (full Z-Image and its INT8 copy next to Turbo) |
+| Hugging Face image repos failing with "No .safetensors model files here" (GGUF repos) | Done in v0.88.0 (GGUF image models supported) |
+| Diffusers-folder repos: hide or clearly mark ones Burrow can't run, working ones first | Done in v0.88.0 (marked with the reason, sorted last, one-file copy button) |
+| Fit labels on image files from the user's own card | Done in v0.88.0 |
 | Check a GGUF image model draws on a real graphics card | To do (Ben: try Z-Image Turbo GGUF Q8_0) |
 
 ## Still open from earlier plans

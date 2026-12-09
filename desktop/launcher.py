@@ -417,7 +417,7 @@ def self_test() -> int:
                     note(**{"install:" + name: job["state"] + (" " + job["error"] if job["error"] else "")})
                     if job["state"] != "done":
                         note(error=f"installing {name} failed: {job['error']}")
-                    elif name == "pictures":  # v0.86: the GGUF loader bundled with Burrow loads in the real engine
+                    elif name == "pictures":  # v0.88: the GGUF loader bundled with Burrow loads in the real engine
                         from burrow import comfy
                         note(stage="checking picture add-ons")
                         bad = comfy.addon_check()

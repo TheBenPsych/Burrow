@@ -154,7 +154,7 @@ class ComfyManager:
                 # privacy: no internet from the engine's own page or paid "partner" nodes, no add-on nodes, and no
                 # prompt or settings written into the picture files (they'd travel along when you share a picture)
                 "--offline", "--disable-metadata", "--disable-all-custom-nodes", "--disable-product-tips",
-                # v0.86: the one exception, Burrow's own bundled copy of the GGUF loader (GGUF image models)
+                # v0.88: the one exception, Burrow's own bundled copy of the GGUF loader (GGUF image models)
                 "--whitelist-custom-nodes", *config.COMFY_NODES,
                 "--extra-model-paths-config", str(paths),
                 "--input-directory", str(self.work / "input"),

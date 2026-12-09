@@ -118,7 +118,7 @@ def tensor_sizes(path: str | Path) -> dict[str, int]:
 
 
 def tensor_shapes(path: str | Path) -> tuple[dict[str, Any], dict[str, list[int]]]:
-    """v0.86: (metadata, {tensor name: shape}) of a .gguf file, from its header. Image models in GGUF keep their
+    """v0.88: (metadata, {tensor name: shape}) of a .gguf file, from its header. Image models in GGUF keep their
     tensor names, so Burrow can tell what kind of picture model one is the same way it does for .safetensors.
     Shapes are given outermost first, like .safetensors (GGUF stores them the other way round)."""
     with open(path, "rb") as f:

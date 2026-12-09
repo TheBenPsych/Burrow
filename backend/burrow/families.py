@@ -87,7 +87,7 @@ def defaults_for(model: dict[str, Any]) -> dict[str, Any]:
 
 
 def variant_of(model: dict[str, Any]) -> str:
-    """The model's variant: what its file says (Flux "schnell"/"dev"), or "base" for the full Z-Image (v0.86), which
+    """The model's variant: what its file says (Flux "schnell"/"dev"), or "base" for the full Z-Image (v0.88), which
     needs about 30 steps and a real guidance scale where Turbo needs 8 steps and none."""
     meta = model.get("meta") or {}
     if meta.get("family") == "zimage" and zimage_base(model):
@@ -211,7 +211,7 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
         ck = g.add("CheckpointLoaderSimple", ckpt_name=job["model_file"])
         model, clip, vae = out(ck, 0), out(ck, 1), out(ck, 2)
     else:
-        if str(job["model_file"]).lower().endswith(".gguf"):  # v0.86: GGUF image models, via the bundled loader
+        if str(job["model_file"]).lower().endswith(".gguf"):  # v0.88: GGUF image models, via the bundled loader
             un = g.add("UnetLoaderGGUF", unet_name=job["model_file"])
         else:
             un = g.add("UNETLoader", unet_name=job["model_file"], weight_dtype="default")
@@ -257,7 +257,7 @@ def build_workflow(job: dict[str, Any]) -> dict[str, Any]:
     pos = out(g.add("CLIPTextEncode", text=job["prompt"], clip=clip))
     if fam.get("guidance_node") and job.get("guidance") is not None and job.get("variant") != "schnell":
         pos = out(g.add("FluxGuidance", conditioning=pos, guidance=float(job["guidance"])))
-    # v0.86: the full Z-Image listens to a "don't draw" box (it uses a real guidance scale), Turbo doesn't
+    # v0.88: the full Z-Image listens to a "don't draw" box (it uses a real guidance scale), Turbo doesn't
     neg_text = job.get("negative", "") if fam["negative"] or job.get("variant") == "base" else ""
     neg = out(g.add("CLIPTextEncode", text=neg_text, clip=clip))
 

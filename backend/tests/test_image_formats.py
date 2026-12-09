@@ -1,4 +1,4 @@
-"""v0.86: GGUF picture models (bundled ComfyUI-GGUF loader), repos Burrow can't run marked in the Hugging Face list,
+"""v0.88: GGUF picture models (bundled ComfyUI-GGUF loader), repos Burrow can't run marked in the Hugging Face list,
 fit labels from this computer's own graphics card, and the full (non-Turbo) Z-Image."""
 
 import json

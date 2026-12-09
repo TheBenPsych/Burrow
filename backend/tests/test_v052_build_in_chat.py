@@ -145,8 +145,12 @@ def test_not_texture_requests(text):
 
 
 def test_texture_in_chat_goes_to_game_art(client, monkeypatch):
-    from burrow import db, gameart
+    """v0.87.0: textures asked for in a chat go to the Pixel Designer; with no chat model that can run, they still
+    go to the Game art texture maker (it needs only the picture model)."""
+    from burrow import db, designer, gameart
     asked = {}
+    real = designer.check
+    monkeypatch.setattr(designer, "check", lambda kind="texture": {**real(kind), "verdict": "none"})
 
     async def fake_start(body):
         asked.update(what=body.what, kind=body.kind)

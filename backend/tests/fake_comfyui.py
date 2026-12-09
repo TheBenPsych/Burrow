@@ -127,7 +127,7 @@ for _flag in ("--offline", "--disable-metadata", "--disable-all-custom-nodes", "
 ap.add_argument("--whitelist-custom-nodes", nargs="+", default=[])
 args = ap.parse_args()
 
-# Like the real engine: the GGUF loader only exists when its add-on folder is listed and allowed (v0.86)
+# Like the real engine: the GGUF loader only exists when its add-on folder is listed and allowed (v0.88)
 _nodes_dir = next((ln.split(":", 1)[1].strip().strip("'").replace("''", "'")
                    for ln in Path(args.extra_model_paths_config).read_text().splitlines()
                    if ln.strip().startswith("custom_nodes:")), "")

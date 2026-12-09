@@ -405,7 +405,7 @@ def guess_kind(path: str, tags: list[str]) -> str:
     return "checkpoint"
 
 
-# v0.86: kinds of picture model Burrow has no recipe for (yet), told apart by their Hub tags or name
+# v0.88: kinds of picture model Burrow has no recipe for (yet), told apart by their Hub tags or name
 UNSUPPORTED_IMAGE_KINDS = (
     ("qwen-image", "Qwen-Image"), ("qwen_image", "Qwen-Image"), ("hidream", "HiDream"),
     ("stable-diffusion-3", "Stable Diffusion 3"), ("sd3", "Stable Diffusion 3"), ("hunyuan", "Hunyuan"),
@@ -478,7 +478,7 @@ async def search_images(query: str = "", kind: str = "checkpoint", sort: str = "
         params["filter"] = "lora"
     if query.strip():
         params["search"] = query.strip()
-    # v0.86: each repo's file list too, so ones Burrow can't run are marked (and sorted to the bottom) right away
+    # v0.88: each repo's file list too, so ones Burrow can't run are marked (and sorted to the bottom) right away
     params["expand[]"] = ["downloads", "likes", "lastModified", "createdAt", "gated", "tags", "trendingScore", "siblings"]
     try:
         items = await _get_json("/api/models", params)

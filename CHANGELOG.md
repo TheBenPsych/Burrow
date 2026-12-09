@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.86.0] – 2026-12-09 · More image models download and run
+## [0.88.0] – 2026-12-09 · More image models download and run
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -26,6 +26,37 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Bug fixes
 - **"No .safetensors model files here" on GGUF image repos**, and the "needs a single .safetensors file" message on
   repos that also had GGUF files: those files are now offered for download.
+
+## [0.87.0] – 2026-12-09 · Pixel Designer for Minecraft
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Pixel Designer** (All tools → Pixel Designer). Describe a Minecraft texture, a 3D block model or a whole building
+  and Burrow designs it. Your picture model draws a first draft, then your chat model edits the real pixels, boxes or
+  blocks with drawing tools. A chat model that can see pictures looks at every version and fixes what's wrong. Ask for
+  changes in plain words ("make the handle darker"), undo, or edit the pixels by hand.
+- **Design sheets from a chat.** "What could my Minecraft item look like?" now comes back as a sheet of several
+  different real 16×16 Minecraft textures, not ordinary pictures. "Build me a cabin in Minecraft" and "make a 3D chair
+  block model" go to the Pixel Designer too. This works with any chat model, including ones that can't see pictures.
+- **Buildings as data packs**: drop the ZIP in your world, type one command, and it builds.
+- **3D block models as mod files or a resource pack** (it can also wear one of your designed textures).
+- **Memory check before each design**: Burrow checks that the chat model and the picture model each fit on this PC's
+  graphics card and that there's enough RAM to swap between them. If not, the chat model designs by itself and says why.
+- **Pixel-art add-ons suggested for your picture model's family**, plus a chat model that can see pictures when yours
+  can't, picked to fit your own PC.
+
+### Changes
+- Minecraft texture requests in a chat go to the Pixel Designer. With no chat model that can run, they still use the
+  Game art texture maker.
+
+## [0.85.2] – 2026-12-09 · Model menu fits in project chats
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **The model menu no longer gets cut off on a project page.** When there isn't room above the button, it opens
+  downward instead, and it always fits the visible area and scrolls inside. The same fix applies to every drop-down menu.
 
 ## [0.85.1] – 2026-12-09 · A Story facts list for every project chat
 
