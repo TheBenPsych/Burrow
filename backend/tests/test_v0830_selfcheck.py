@@ -208,3 +208,60 @@ def test_fixes_from_judging_the_full_answers():
     assert not modes.might_need_web("Generate an image of a dragon flying over a castle", False)
     assert not modes.might_need_web("what's today's date?", False)
     assert websearch.ua_for("en.wikipedia.org") == websearch.BOT_UA and websearch.ua_for("example.com") == websearch.UA
+
+
+def test_fixes_from_bens_second_check(monkeypatch):
+    """v0.83.4: news, prices and deals got no search (label-only helper output, or NONE), and a reply that was a raw
+    web search call said the search "didn't finish"."""
+    import asyncio
+
+    from burrow import agent, helpful, modes, selfcheck, websearch
+    searched = []
+
+    async def fake_search(q, n):
+        searched.append(q)
+        return [{"title": "Apple iPhone news", "url": "https://example.com/a", "snippet": "new iPhone"}]
+
+    async def fake_read(url, limit=4500):
+        return {"text": "page"}
+    monkeypatch.setattr(websearch, "search", fake_search)
+    monkeypatch.setattr(websearch, "read", fake_read)
+
+    def run(said, question, recent=(), **kw):
+        async def stream(msgs, opts):
+            yield {"type": "content", "text": said}
+
+        async def go():
+            return [ev async for ev in websearch.research(question, list(recent), stream, **kw)]
+        searched.clear()
+        return asyncio.new_event_loop().run_until_complete(go())
+
+    # the helper wrote only a label: the question itself is searched
+    assert run("NEW queries:", "Is there a new iPhone coming out soon?", auto=True)[-1][0] == "found"
+    assert searched and "iphone" in searched[0].lower()
+    # the helper said NONE to a plainly current question: still searched
+    run("NONE", "how much is bitcoin worth right now", auto=True)
+    assert searched
+    # ...but NONE stays NONE for a sum or a how-to
+    run("NONE", "What's 15% tip on $86.40?", auto=True)
+    run("NONE", "Explain how a heat pump works", auto=True)
+    assert not searched
+    # "are you sure? check online" checks the earlier question, not its own words
+    run("NONE", "are you sure? check online", [{"role": "user", "content": "Who is the current CEO of OpenAI?"},
+                                                {"role": "assistant", "content": "Sam Altman."}], force=True)
+    assert searched and "openai" in searched[0].lower() and "sure" not in searched[0].lower()
+    # the place is said before "reply NONE", not after it
+    assert websearch.QUERY_PROMPT.index("{where}") < websearch.QUERY_PROMPT.index("reply with exactly: NONE")
+    # a reply that is only a web search call: Burrow runs that search
+    call = "<tool_call>\n<function=web_search>\n<parameter=query>\nUS passport renewal cost\n</parameter>\n</function>\n</tool_call>"
+    assert helpful.search_call(call) == "US passport renewal cost"
+    assert helpful.search_call("<tool_call><function=run_command><parameter=command>dir</parameter></function></tool_call>") == ""
+    assert helpful.search_call("A normal answer.") == ""
+    assert "didn't finish" not in helpful.NO_ANSWER
+    # the chat's own search tool numbers its results, so the reply gets Sources; the check counts it as a search
+    out = asyncio.new_event_loop().run_until_complete(agent._search_web({"query": "cowboys eagles"}, {}))
+    assert websearch.has_hits(out)
+    turn = {"steps": [], "searches": [], "reads": [], "tools": []}
+    selfcheck._steps_to(turn, {"id": "tool0-x", "text": "Searching the web: [1] Game recap", "state": "done"})
+    assert turn["searches"] == ["(search tool)"]
+    assert modes.current_facts("who won the game last night") and not modes.current_facts("write a text to my boss today")

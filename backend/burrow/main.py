@@ -2161,6 +2161,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         yield step(sid, text_, state)
                     else:
                         system = (system + "\n\n" if system else "") + text_
+                        if not web_found[0] and websearch.has_hits(text_):  # v0.83.4 its own web search lists sources too
+                            web_found[0] = text_
             if ask_text and not cont_msg and meaning.recall_on(conv) and meaning.wants_recall(ask_text):
                 yield step("recall", "Looking through your past chats")  # v0.28.0
                 try:
@@ -2383,6 +2385,40 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 finally:
                     await agen.aclose()
                 yield step("thinklong", "Moved on from thinking to writing", "done")
+            # v0.83.4 (Ben's second check): a reply that was only a raw web search call ("<tool_call>…web_search…")
+            # gets that search for real, then the reply is written again from the results (it used to say the search
+            # "didn't finish" when none had run).
+            want_q = helpful.search_call("".join(content)) if (not code_mode and not cont_msg and web_ok
+                                                                and modes.online_allowed()) else ""
+            if want_q:
+                content.clear()
+                yield _sse({"type": "replace", "text": ""})
+                found = ""
+                async for kind, sid, text_, state in websearch.research(
+                        f"{want_q}\n(The user asked: {ask_text[:1500]})", [], helper.quick(llm.manager.chat_stream),
+                        force=True):
+                    if kind == "step":
+                        yield step(f"again-{sid}", text_, state)
+                    else:
+                        found = text_
+                if found:
+                    system = (system + "\n\n" if system else "") + found
+                    web_found[0] = found
+                    messages = make_messages(ctx)
+                finish["reason"] = ""
+                agen = llm.manager.chat_stream(messages, {**gen, "think": False, "lane": "main"})
+                try:
+                    async for ev in agen:
+                        if ev["type"] == "content":
+                            content.append(ev["text"])
+                        elif ev["type"] == "reasoning":
+                            continue
+                        elif ev["type"] == "finish":
+                            finish["reason"] = ev["reason"]
+                            continue
+                        yield _sse(ev)
+                finally:
+                    await agen.aclose()
             # v0.29.0: replies never cut off. A long answer that hit the length limit keeps going by itself (a few
             # times, while the chat's memory has room). Stories keep their set length: "Continue" is there for them.
             more = 0

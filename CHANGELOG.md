@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.4] – 2026-12-09 · Web search runs again for news, prices and deals
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **News, prices, deals and "what's the latest" questions search the web again.** In 0.83.3 about 20 of them got
+  no search at all and replied "the search didn't finish". The small model that picks the searches sometimes wrote
+  only a heading, or said no search was needed. Now Burrow searches the question's own words whenever that happens
+  on a question that is plainly about something that changes.
+- **When the reply itself asks for a web search, Burrow does that search** and writes the answer again from what it
+  found, instead of giving up.
+- **"Are you sure? Check online" checks your earlier question**, not the words "are you sure".
+- **Answers that used the chat's own search tool list their sources too.**
+- **Replies no longer tell you to switch a setting** when a search finds nothing; they offer to try other words.
+
 ## [0.83.3] – 2026-12-08 · Cleaner web answers, from reading every answer of the chat check
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

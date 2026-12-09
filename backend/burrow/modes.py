@@ -136,6 +136,21 @@ _ASKED_FOR_WEB_STORY = re.compile(
     r"use the (web|internet))\b", re.I)
 
 
+# v0.83.4 (Ben's second check): questions that are plainly about things that change. These always get a search,
+# even when the small helper model says none is needed.
+_CURRENT = re.compile(
+    r"\b(latest|newest|news|right now|currently|today|tonight|last night|yesterday|this (week|weekend|month|year)|"
+    r"coming out|come out|upcoming|soon|next (one|event|game|update|release|direct)|when is the next|who won|score|"
+    r"weather|forecast|prices?|how much (is|are|does|do)|cost|worth (it|buying|getting)|still worth|cheapest|deals?|"
+    r"on sale|sales? (this|right)|coupons?|promo( code)?|discounts?|under \$\d+|in stock|release date|new (version|model|"
+    r"iphone|phone|gpu|graphics card|console)|stock price|reviews?|where can i (get|buy|find)|near me|somewhere)\b", re.I)
+
+
+def current_facts(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(t) and not _OWN_TASK.search(t) and not is_calculation(t) and bool(_CURRENT.search(t))
+
+
 def asked_for_web(text: str, story: bool = False) -> bool:
     """You asked for it outright: "check online", "look it up", "google", a link. In stories only the clear asks
     ("check online", "search the web", a link) count (v0.39.1)."""
@@ -169,7 +184,8 @@ def web_note(conv: dict[str, Any] | None, web: str) -> str:
                 "in a WEB RESULTS section of Burrow's notes for this reply. Never say you can't browse, can't check "
                 "online or have no web access. If the user asked you to look something up and there are no WEB RESULTS "
                 "in the notes, say the search didn't find "
-                "anything useful and ask them to try other words or switch Web to Always for this chat.")
+                "anything useful this time and offer to try again with other words (never tell them to change a "
+                "setting or switch).")
     if not online_allowed():
         return ("WEB SEARCH: off, because going online is switched off in Settings → Privacy. If the user asks you to "
                 "look something up, tell them to turn it on there.")

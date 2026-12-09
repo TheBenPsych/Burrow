@@ -207,8 +207,9 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             put(r, not m, f"said “{m.group(0)}”" if m else "")
         elif r == "carries_topic":
             topic = _content_words((first or {}).get("say", "")) | _content_words((first or {}).get("reply", "")[:600])
-            said = _content_words(" ".join(searches)) if searches else _content_words(reply)
-            put(r, bool(topic & said), f"searched {searches[:2]}" if searches else "reply left the topic")
+            typed = [q for q in searches if q != "(search tool)"]
+            said = _content_words(" ".join(typed)) if typed else _content_words(reply)
+            put(r, bool(topic & said), f"searched {typed[:2]}" if typed else "reply left the topic")
         elif r == "button":
             put(r, bool(turn.get("pressed")), "no suggested next-step buttons")
     for rx in spec.get("mention") or []:
@@ -240,6 +241,8 @@ def _steps_to(turn: dict[str, Any], ev: dict[str, Any]) -> None:
         say = text.split(":", 1)[0]
         name = next((n for n, a in agent.ACTIONS.items() if a.get("say") == say), say)
         turn["tools"].append({"name": name, "result": text[len(say) + 1:].strip()[:200]})
+        if name == "search_web" and ev.get("state") == "done":  # v0.83.4 the chat's own search tool counts as a search
+            turn["searches"].append("(search tool)")
 
 
 async def run_turn(cid: str, text: str) -> dict[str, Any]:
