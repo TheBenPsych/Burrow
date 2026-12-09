@@ -197,13 +197,15 @@ function Installed({ models, sys, reload, refreshSys, onGet, onStarted }: {
                 <div className="title">{m.name}</div>
                 <div className="sub">{m.repo === "local" ? "Added by hand" : m.repo} · {fmtBytes(m.size_bytes)}
                   {m.info.context_length ? ` · up to ${Math.round(m.info.context_length / 1024)}k memory` : ""}</div>
+                {m.unsupported && <div className="sub" style={{ color: "var(--bad)" }}>Won't run in Burrow. {m.unsupported_text} You can delete this one.</div>}
               </div>
               {sp && <span className="badge speed-badge" title={`${sp.rating}. A token is about three quarters of a word. First word after ${sp.first_s}s. Tested ${new Date(sp.tested_at * 1000).toLocaleDateString()}${sp.ctx ? ` with ${sp.ctx / 1024}k memory` : ""}.`}>
                 {sp.tok_s} tok/s</span>}
               {loaded && <button className="btn small ghost" disabled={!!busy} onClick={() => speedTest(m)}
                 title="Time a short reply to see how fast this model writes on your PC">
                 {busy === "speed:" + m.id ? <><span className="spinner" /> Testing…</> : <><IconGauge /> {sp ? "Test again" : "Speed test"}</>}</button>}
-              <FitBadge fit={m.fit} text={m.fit_text} need={m.need_mb} />
+              {m.unsupported ? <span className="badge too_big" title={m.unsupported_text}>Won't run in Burrow</span>
+                : <FitBadge fit={m.fit} text={m.fit_text} need={m.need_mb} />}
               {upd?.update && <>
                 <span className={"badge " + (upd.fit || "accent")} title="A newer version of this file is on Hugging Face">
                   Update available{upd.need_mb ? ` · ${fmtGB(upd.need_mb)} VRAM` : ""}{upd.fit === "too_big" ? " · too big now" : ""}</span>
@@ -275,7 +277,9 @@ function Browse({ sys, go, onStarted }: { sys: SystemInfo | null; go: (page: str
                   <div className="grow">
                     <div className="title">{r.name}</div>
                     <div className="sub">by {r.author}{r.updated ? ` · updated ${new Date(r.updated).toLocaleDateString()}` : ""}</div>
+                    {r.unsupported && <div className="sub" style={{ color: "var(--bad)" }}>Won't run in Burrow. {r.unsupported_text}</div>}
                   </div>
+                  {r.unsupported && <span className="badge too_big" title={r.unsupported_text}>Won't run in Burrow</span>}
                   {r.gated && <span className="badge tight" title="Needs a Hugging Face account and token">Login needed</span>}
                   <span className="sub row" style={{ gap: 4 }}><IconDownload className="ico" />{fmtNum(r.downloads)}</span>
                   <span className="sub row" style={{ gap: 4 }}><IconHeart className="ico" />{fmtNum(r.likes)}</span>
@@ -312,6 +316,7 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
         {err && <ErrorNote>{err}</ErrorNote>}
         {!data && !err && <div className="muted"><span className="spinner" /> Loading files…</div>}
         {data && data.files.length === 0 && <div className="notice">No .gguf chat model files in this repo.</div>}
+        {data?.unsupported && <div className="notice bad"><b>This one won't run in Burrow.</b> {data.unsupported_text}</div>}
         {data?.vision && (
           <label className="toggle"><input type="checkbox" checked={withEyes} onChange={(e) => setWithEyes(e.target.checked)} />
             Also get picture reading ({fmtBytes(data.vision.size_bytes)}), so you can show this model pictures in chat</label>)}
@@ -324,8 +329,10 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
               {f.ram_recommended && <span className="badge accent" title={`Best quality that runs well using your normal RAM too${f.ram_mb ? ` (about ${fmtGB(f.ram_mb)} goes in RAM)` : ""}`}>Uses RAM</span>}
               <div className="grow sub">{f.variant && <b>{f.variant} · </b>}{fmtBytes(f.size_bytes)}{f.parts > 1 ? ` · ${f.parts} parts` : ""}
                 {!!f.ram_mb && ` · ${fmtGB(f.ram_mb)} in RAM`}</div>
-              <FitBadge fit={f.fit} text={f.fit_text} need={f.need_mb} />
+              {f.unsupported ? <span className="badge too_big" title={f.unsupported_text}>Won't run</span>
+                : <FitBadge fit={f.fit} text={f.fit_text} need={f.need_mb} />}
               {f.installed ? <span className="badge fits">Installed</span>
+                : f.unsupported ? <button className="btn small" disabled title={f.unsupported_text}><IconDownload /> Download</button>
                 : <button className={"btn small" + (f.recommended || f.ram_recommended ? " primary" : "")} onClick={() => get(f)}
                   title={f.fit === "too_big" ? "Too big to run fully on your GPU. It would be slow." : "Download"}>
                   <IconDownload /> Download</button>}

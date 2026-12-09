@@ -90,6 +90,44 @@ class LoadError(RuntimeError):
         self.details = details or {}
 
 
+def ctx_full(text: str) -> LoadError | None:
+    """v0.83.6: the engine's "this request is bigger than the memory I was started with" answer, as a plain error
+    with the real numbers (code ctx_full), so the chat can trim and try again instead of showing a raw message."""
+    low = text.lower()
+    if "exceed_context_size" not in low and "exceeds the available context" not in low:
+        return None
+    got: dict[str, Any] = {}
+    try:
+        err = json.loads(text).get("error") or {}
+        got = {"n_prompt_tokens": int(err.get("n_prompt_tokens") or 0), "n_ctx": int(err.get("n_ctx") or 0)}
+    except (ValueError, AttributeError, TypeError):
+        pass
+    sizes = (f" (it needed about {got['n_prompt_tokens']:,} tokens; the model was loaded with room for {got['n_ctx']:,})"
+             if got.get("n_prompt_tokens") and got.get("n_ctx") else "")
+    return LoadError("The model's memory filled up before it could answer" + sizes + ".", code="ctx_full", details=got)
+
+
+def load_reason(name: str, tail: str) -> tuple[str, str]:
+    """One plain sentence for why the chat engine didn't start, from the last lines of its log."""
+    low = tail.lower()
+    from . import archs
+    kind = archs.arch_from_tail(tail)
+    if kind and kind.lower() in archs.KNOWN:  # Burrow's engine knows it, so this PC still has an older engine
+        return (f"{name} needs a newer chat engine. Close Burrow and open it again: it updates the chat engine by "
+                "itself when it starts (it needs the internet for about a minute).", "engine_old")
+    if kind:
+        archs.learn(kind)  # search and the model list mark this kind from now on
+        return f"{name} can't run in Burrow. " + archs.why_not(kind), "unsupported"
+    if "out of memory" in low or "failed to allocate" in low or "cudamalloc" in low:
+        return (f"{name} ran out of graphics memory while loading. Pick a smaller size or a smaller memory size "
+                "in the model menu.", "load_failed")
+    if "no such file" in low or "failed to open" in low:
+        return f"Burrow couldn't open the file for {name}. Delete it in Models and download it again.", "load_failed"
+    if "invalid magic" in low or "corrupt" in low or "tensor data is not within" in low:
+        return f"The file for {name} looks broken or unfinished. Delete it in Models and download it again.", "load_failed"
+    return f"{name} didn't start. The details below say what the chat engine reported.", "load_failed"
+
+
 CRASHED = ("The chat engine stopped in the middle of the reply. This usually means it ran out of memory: try a "
            "smaller context size or a smaller model, then load it again.\n")
 
@@ -376,6 +414,11 @@ class LlamaManager:
         path = config.LLM_DIR / model["files"][0]
         if not path.exists():
             raise LoadError(f"Model file is missing: {model['files'][0]}", code="missing_file")
+        from . import archs  # v0.83.6: a kind of model the engine can't run is refused before anything is closed
+        kind = str(model_info(model).get("architecture") or "")
+        if archs.runs(kind) is False:
+            raise LoadError(f"{model['name']} can't run in Burrow. " + archs.why_not(kind), code="unsupported",
+                            details={"arch": kind})
         mmproj = vision_file(model) if vision else None
         if mmproj:  # the picture reader takes its own memory on the graphics card: count it in the fit check
             model = {**model, "size_bytes": model["size_bytes"] + mmproj.stat().st_size + VISION_EXTRA_MB * fit.MB,
@@ -564,12 +607,10 @@ class LlamaManager:
             tail = self._log_tail()
             await self.unload()
             self.state = "error"
-            self.error = "The model failed to load.\n" + tail
-            if "unknown model architecture" in tail.lower():
-                self.error = ("This model is newer than Burrow's chat engine. Close Burrow and open it again: it updates "
-                              "the chat engine by itself when it starts (it needs the internet for about a minute).\n"
-                              + tail)
-            raise LoadError(self.error)
+            # v0.83.6: a short reason on top; the engine's own log goes in "details" (a scrollable box you can copy)
+            reason, code = load_reason(model["name"], tail)
+            self.error = reason + "\n" + tail
+            raise LoadError(reason, code=code, details={"log": tail})
         self.state = "ready"
         from . import faster
         faster.loaded()  # v0.57.0: the first reply may pick up a saved long chat
@@ -695,6 +736,9 @@ class LlamaManager:
                     async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
                         if r.status_code != 200:
                             text = (await r.aread()).decode(errors="replace")
+                            full = ctx_full(text)
+                            if full:
+                                raise full
                             raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
                         async for line in r.aiter_lines():
                             if not line.startswith("data:"):
@@ -759,6 +803,9 @@ class LlamaManager:
                     async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
                         if r.status_code != 200:
                             text = (await r.aread()).decode(errors="replace")
+                            full = ctx_full(text)
+                            if full:
+                                raise full
                             code = "no_tools" if "tool" in text.lower() else "engine_error"
                             raise LoadError(f"The chat engine returned an error: {text[:500]}", code=code)
                         async for line in r.aiter_lines():

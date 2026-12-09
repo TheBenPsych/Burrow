@@ -74,27 +74,57 @@ export function FoldLong({ text }: { text: string }) {
 }
 
 // ------------------------------------------------------------------------------------------------ friendly error cards
-function friendly(detail: string, model?: boolean): { title: string; tip: string } {
+/** v0.83.6: what a problem's details say, split into the plain first line and the engine log under it. */
+export function splitDetail(detail: string): { reason: string; log: string } {
+  const lines = detail.split("\n");
+  const at = lines.findIndex((l, i) => i > 0 && /^\s*(\d+\.\d+\.\d+\.\d+ [IWE] |\$ |[A-Za-z]:\\|llama_|ggml_|srv |main:)/.test(l));
+  return at > 0 ? { reason: lines.slice(0, at).join("\n").trim(), log: lines.slice(at).join("\n") } : { reason: detail, log: "" };
+}
+
+export function friendly(detail: string, model?: boolean): { title: string; tip: string } {
   const d = detail.toLowerCase();
-  if (model || /out of memory|cuda|vram|failed to load|couldn't load|could not load/.test(d))
+  if (/can't run in burrow|won't run|for a different program/.test(d))
+    return { title: "This model can't run in Burrow", tip: "Pick another download of the same model in Models. Most GGUF repos work." };
+  if (/needs a newer chat engine/.test(d))
+    return { title: "The chat engine needs an update", tip: "Close Burrow and open it again: it updates by itself." };
+  if (model || /out of memory|cuda|vram|failed to load|couldn't load|could not load|didn't start/.test(d))
     return { title: "The chat model couldn't start", tip: "Try a smaller model or a shorter context in Models. Burrow checks what fits first." };
   if (/network|fetch|connect|timed? ?out|econn|502|503|504/.test(d))
     return { title: "Burrow lost the connection for a moment", tip: "This usually fixes itself. Try again." };
   if (/pick a chat model|no model|not loaded/.test(d))
     return { title: "No chat model is ready yet", tip: "Pick one with the button next to Send." };
-  if (/too long|context|length limit|tokens/.test(d))
-    return { title: "This chat is too long for the model", tip: "Continue in a new chat, or pick a bigger context in Models." };
+  // v0.83.6: only the engine's own "doesn't fit" message (it used to match any "context" or "tokens", so a load
+  // problem that said "context size" showed as "This chat is too long")
+  if (/exceeds? the available context|exceed_context_size|memory filled up|too long for the model/.test(d))
+    return { title: "This turn didn't fit in the model's memory", tip: "Try again: Burrow now trims it to fit. A bigger memory size in the model menu also helps." };
   return { title: "Something went wrong with that reply", tip: "Try again. If it keeps happening, the details below help." };
+}
+
+/** The engine's own words, folded away, in a box that scrolls and can be copied (for pasting to Claude). */
+export function ProblemDetails({ text }: { text: string }) {
+  if (!text.trim()) return null;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); toast("Details copied"); }
+    catch { toast("Couldn't copy. Select the text and press Ctrl+C instead."); }
+  };
+  return (
+    <details className="ec-more"><summary>Details</summary>
+      <div tabIndex={0}>{text}</div>
+      <button className="btn small ghost ec-copy" onClick={copy}>Copy details</button>
+    </details>
+  );
 }
 
 export function ErrorCard({ detail, onRetry, onDismiss, model, onOpenModels }: {
   detail: string; onRetry?: () => void; onDismiss?: () => void; model?: boolean; onOpenModels?: () => void;
 }) {
   const f = friendly(detail, model);
+  const { reason, log } = splitDetail(detail);
+  const said = reason && reason !== detail && reason.length < 400 ? reason : "";
   return (
     <div className="error-card" role="alert">
-      <div className="ec-top"><b>{f.title}</b><span>{f.tip}</span></div>
-      <details className="ec-more"><summary>Details</summary><div>{detail}</div></details>
+      <div className="ec-top"><b>{f.title}</b><span>{said || f.tip}</span></div>
+      <ProblemDetails text={log || detail} />
       <div className="ec-row">
         {onRetry && <button className="btn small primary" onClick={onRetry}>Try again</button>}
         {onOpenModels && <button className="btn small" onClick={onOpenModels}>Open Models</button>}
