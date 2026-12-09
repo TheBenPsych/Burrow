@@ -120,6 +120,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Model picks on Models → Get chat models, truer sizes before download (thread "Find an uncensored Qwen4 that fits") | Done in v0.81.3 |
 | Two kinds of picks: fits on the card, and card + RAM; star = best quality that fits; "Uses RAM" badge | Done in v0.83.5 |
 | No look-alike rows in a model's file list; real sizes for every file | Done in v0.83.5 |
+| Picks, labels and estimates always from the user's own hardware, never Ben's (friend's 4080 report) | Done in v0.83.8 |
 | Where Models and Recommended setups live (now name menu → All tools; Settings move never built): Ben to pick | To do |
 | Updater: no "missing files" message mid-update | Done in v0.81.1 |
 | Model-load error box readable: one-line reason, scrollable copyable details (thread "Fix model load errors") | Done in v0.83.7 |
