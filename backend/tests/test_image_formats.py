@@ -268,3 +268,23 @@ def test_recommended_setups_offer_the_full_zimage_next_to_turbo():
             assert "zimage-base" in keys, s["project"]
         if "zimage-turbo-int8" in keys:
             assert "zimage-base-int8" in keys, s["project"]
+
+
+def test_addon_check_runs_the_engine_with_real_folders(tmp_path, monkeypatch):
+    """The desktop build's self-test (comfy.addon_check): the engine refuses folders that don't exist yet."""
+    from burrow import comfy, config
+    fake = tmp_path / "main.py"
+    fake.write_text(
+        "import os, sys\n"
+        "a = sys.argv\n"
+        "for flag in ('--user-directory', '--temp-directory', '--output-directory', '--input-directory'):\n"
+        "    p = a[a.index(flag) + 1]\n"
+        "    if not os.path.isdir(p):\n"
+        "        sys.exit(f'main.py: error: argument {flag}: The path {p!r} does not exist.')\n"
+        "assert '--quick-test-for-ci' in a and 'ComfyUI-GGUF' in a\n"
+        "print('   0.1 seconds: /x/ComfyUI-GGUF')\n")
+    monkeypatch.setattr(config, "COMFY_MAIN", str(fake))
+    monkeypatch.setattr(config, "COMFY_PYTHON", sys.executable)
+    assert comfy.addon_check(60) == ""
+    fake.write_text("print('   0.0 seconds (IMPORT FAILED): /x/ComfyUI-GGUF')\n")
+    assert "failed to load" in comfy.addon_check(60)

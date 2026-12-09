@@ -63,6 +63,8 @@ def addon_check(timeout: float = 600) -> str:
         paths = os.path.join(tmp, "extra_model_paths.yaml")
         with open(paths, "w", encoding="utf-8") as f:
             f.write(paths_yaml())
+        for sub in ("user", "temp", "out", "in"):  # the engine refuses folders that don't exist yet
+            os.makedirs(os.path.join(tmp, sub), exist_ok=True)
         args = [config.COMFY_PYTHON, config.COMFY_MAIN, "--cpu", "--quick-test-for-ci", "--offline",
                 "--disable-all-custom-nodes", "--whitelist-custom-nodes", *config.COMFY_NODES,
                 "--extra-model-paths-config", paths, "--user-directory", os.path.join(tmp, "user"),
