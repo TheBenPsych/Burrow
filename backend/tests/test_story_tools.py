@@ -80,7 +80,7 @@ def test_story_facts(client, loaded):
     assert len(notes) == 1 and notes[0]["content"].endswith("- The gate is iron")
     assert client.post(f"/api/conversations/{conv['id']}/facts").json()["new_messages"] == 0
     plain = client.post("/api/conversations", json={}).json()
-    assert client.post(f"/api/conversations/{plain['id']}/facts").status_code == 400
+    assert client.post(f"/api/conversations/{plain['id']}/facts").json()["in_project"] is False
 
 
 def test_story_facts_waiting_list(client, loaded):
@@ -116,6 +116,24 @@ def test_story_facts_waiting_list(client, loaded):
     assert note["content"] == "My own line\n- Oda is very old"
     plain = client.post("/api/conversations", json={}).json()
     assert client.get(f"/api/conversations/{plain['id']}/facts").json()["in_project"] is False
+
+
+def test_story_facts_outside_a_project(client, loaded):
+    """v0.85.1: a chat that isn't in a project keeps its own Story facts, and the AI reads them."""
+    from burrow import db, main
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    db.set_facts_pending(cid, ["Kai is a pilot", "The ship is red"])
+    st = client.post(f"/api/conversations/{cid}/facts/save", json={"facts": ["Kai is a pilot"], "drop": ["The ship is red"]}).json()
+    assert st["in_project"] is False and st["pending"] == [] and st["saved"] == ["Kai is a pilot"]
+    st = client.post(f"/api/conversations/{cid}/facts/save", json={"facts": ["kai is a pilot", "Kai is 30"]}).json()
+    assert st["saved"] == ["Kai is a pilot", "Kai is 30"]
+    assert "- Kai is 30" in main.chat_facts_note(db.get_conversation(cid))
+    st = client.put(f"/api/conversations/{cid}/facts/saved", json={"facts": ["Kai is 31"]}).json()
+    assert st["saved"] == ["Kai is 31"]
+    db.add_message(cid, "user", "Go on")
+    db.add_message(cid, "assistant", "- Kai lands the ship.")
+    r = client.post(f"/api/conversations/{cid}/facts").json()
+    assert r["new_messages"] == 2 and r["in_project"] is False
 
 
 def test_export(client):

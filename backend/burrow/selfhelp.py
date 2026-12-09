@@ -18,12 +18,12 @@ ASKS = re.compile(
 # (feature words, where to click). The first matching entries are used (at most two).
 GUIDE: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(story|suggested|recommended) facts?\b|\bfacts? (list|for (this|a|the) (chat|story))\b|\bstory notes\b", re.I),
-     "Story facts (only for chats inside a project): the **Story facts** button at the top of the chat, next to the "
-     "chat's title, shows a number when Burrow has suggestions waiting. It opens a list with two parts: "
-     "**Waiting for you** (facts Burrow suggested: tick and Add, or Dismiss; they stay there until you do) and "
-     "**Saved in this project** (every fact already kept; fix or remove any). **Look for new facts** reads the newest "
-     "messages. The same list is in the chat title's menu as **Story facts**, and the saved ones are also the "
-     "project's **Story facts** note (open the project, then Notes)."),
+     "Story facts (any chat): the **Story facts** button at the top right of a story or project chat shows a number "
+     "when Burrow has suggestions waiting. In any chat it's also in the menu under the chat's title: click the title, "
+     "then **Story facts**. It opens a list with two parts: **Waiting for you** (facts Burrow suggested: tick and "
+     "Add, or Dismiss; they stay there until you do) and **Saved** (every fact already kept; fix or remove any). "
+     "**Look for new facts** reads the newest messages. In a project the saved facts are shared by every chat in it "
+     "(they're the project's Story facts note); outside a project they're kept with that one chat."),
     (re.compile(r"\bstory keeper\b|\bwhat (everyone|they) (is|are) wearing\b", re.I),
      "Story keeper: click the chat's title at the top, then **Story keeper**. It shows what everyone is wearing, how "
      "they are and what has happened."),

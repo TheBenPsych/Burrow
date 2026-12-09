@@ -1432,13 +1432,34 @@ def _new_since_facts(conv: dict[str, Any], history: list[dict[str, Any]]) -> lis
     return history[idx + 1:]
 
 
+CHAT_FACTS = "story_facts"  # v0.85.1 a chat outside a project keeps its saved facts in its own settings
+
+
+def _chat_facts(conv: dict[str, Any]) -> list[str]:
+    return [str(x).strip() for x in (conv.get("settings") or {}).get(CHAT_FACTS) or [] if str(x).strip()]
+
+
+def _set_chat_facts(conv: dict[str, Any], facts: list[str]) -> None:
+    settings = dict(conv.get("settings") or {})
+    settings[CHAT_FACTS] = [" ".join(x.split())[:500] for x in facts if x.strip()][:300]
+    db.update_conversation(conv["id"], {"settings": settings})
+
+
+def chat_facts_note(conv: dict[str, Any]) -> str:
+    """v0.85.1 the saved story facts of a chat that isn't in a project (a project's facts are in its notes)."""
+    if conv.get("project_id"):
+        return ""
+    facts = _chat_facts(conv)[-80:]
+    return ("Story facts for this chat (keep the story true to them):\n" + "\n".join(f"- {x}" for x in facts)) if facts else ""
+
+
 def _facts_state(conv: dict[str, Any]) -> dict[str, Any]:
     """v0.85.1: everything the Story facts window shows for one chat."""
     project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
     note = _facts_note(project) if project else None
     history = [m for m in db.list_messages(conv["id"]) if m["role"] in ("user", "assistant")]
     return {"in_project": bool(project), "project_name": (project or {}).get("name", ""),
-            "pending": conv.get("facts_pending") or [], "saved": _fact_lines(note),
+            "pending": conv.get("facts_pending") or [], "saved": _fact_lines(note) if project else _chat_facts(conv),
             "note_id": note["id"] if note else "", "new_messages": len(_new_since_facts(conv, history)),
             "upto": conv.get("facts_upto") or ""}
 
@@ -1459,18 +1480,21 @@ async def suggest_facts(cid: str) -> dict[str, Any]:
     conv = db.get_conversation(cid)
     if not conv:
         raise _404("Conversation not found")
-    if not conv.get("project_id"):
-        raise HTTPException(400, "Story facts are saved into a project. Move this chat into a project first (chat Settings).")
     _require_ready()
-    project = db.get_project(conv["project_id"]) or {}
+    project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
     history = [m for m in db.list_messages(cid) if m["role"] in ("user", "assistant")]
     new = _new_since_facts(conv, history)
     if not new:
         return {**_facts_state(conv), "facts": [], "found": 0}
-    notes = "\n\n".join(f"{n['title']}\n{n['content']}" for n in project.get("notes", []) if n.get("enabled"))
+    if project:
+        notes = "\n\n".join(f"{n['title']}\n{n['content']}" for n in project.get("notes", []) if n.get("enabled"))
+        have = _fact_lines(_facts_note(project))
+    else:  # v0.85.1 chats outside a project keep their own list
+        have = _chat_facts(conv)
+        notes = (FACTS_NOTE + "\n" + "\n".join(f"- {x}" for x in have)) if have else ""
     ctx, _ = _ctx_now()
     facts = await ctxm.suggest_facts(notes, new, ctx, llm.manager.chat_stream, _ai_name(conv))
-    saved = {x.lower() for x in _fact_lines(_facts_note(project))}
+    saved = {x.lower() for x in have}
     fresh = [f for f in facts if f.strip() and f.strip().lower() not in saved]
     db.set_facts_pending(cid, [*(conv.get("facts_pending") or []), *fresh])
     db.update_conversation(cid, {"facts_upto": new[-1]["id"]})
@@ -1489,7 +1513,7 @@ def save_facts(cid: str, f: FactsIn) -> dict[str, Any]:
     """Add the picked facts to the project's "Story facts" note (made if missing) and take the handled ones off
     the chat's waiting list."""
     conv = db.get_conversation(cid)
-    if not conv or not conv.get("project_id"):
+    if not conv:
         raise _404("Conversation not found")
     if f.upto:
         db.update_conversation(cid, {"facts_upto": f.upto})
@@ -1497,7 +1521,12 @@ def save_facts(cid: str, f: FactsIn) -> dict[str, Any]:
     gone = {" ".join(x.split()).lower() for x in [*f.drop, *f.facts]}
     db.set_facts_pending(cid, [x for x in conv.get("facts_pending") or [] if x.lower() not in gone])
     note = None
-    if facts:
+    if facts and not conv.get("project_id"):  # v0.85.1 kept with the chat itself
+        conv = db.get_conversation(cid) or conv
+        have = _chat_facts(conv)
+        low = {x.lower() for x in have}
+        _set_chat_facts(conv, [*have, *[x for x in facts if x.lower() not in low]])
+    elif facts:
         project = db.get_project(conv["project_id"]) or {}
         note = _facts_note(project)
         have = {x.lower() for x in _fact_lines(note)}
@@ -1517,8 +1546,11 @@ class SavedFactsIn(BaseModel):
 def set_saved_facts(cid: str, f: SavedFactsIn) -> dict[str, Any]:
     """Fix or remove saved facts. Any other writing in the Story facts note (not a "- " line) is kept."""
     conv = db.get_conversation(cid)
-    if not conv or not conv.get("project_id"):
+    if not conv:
         raise _404("Conversation not found")
+    if not conv.get("project_id"):  # v0.85.1 a chat's own list
+        _set_chat_facts(conv, f.facts)
+        return _facts_state(db.get_conversation(cid) or conv)
     project = db.get_project(conv["project_id"]) or {}
     note = _facts_note(project)
     if not note:
@@ -2092,6 +2124,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 late.append(feedback_note(body.feedback))
             if lessons_note(conv):
                 late.append(lessons_note(conv))
+            if chat_facts_note(conv):  # v0.85.1 saved story facts of a chat outside a project
+                late.append(chat_facts_note(conv))
             system = ctxm.compose_system(conv, project, conv.get("summary", "") if done else "", recent, speaker, late)
             if code_mode and _is_story(conv):  # v0.41.0: the story character steps aside for a coding question
                 system = coding.system_for_story(f"Today's date is {websearch.today()}.", ctxm.project_about(project))

@@ -1018,13 +1018,13 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                       } catch (e) { toast((e as Error).message); }
                     }} hint="The story carries on by itself while Burrow is open and you're away">
                       {conv.settings?.keep_writing_goal ? "Stop writing by itself" : "Keep writing while I'm away"}</MenuItem>}
+                  {!incog && <MenuItem icon={<IconNote />} onClick={() => { close(); setFactsLook(false); setFactsOpen(true); }} hint="Facts Burrow suggested from this chat, and the ones already saved">Story facts</MenuItem>}
                   <MenuItem icon={<IconGlobe />} onClick={() => { close(); setMapOpen(true); }} hint="Paths, timeline, who feels what, and a map of the world">Story map</MenuItem>
                   <MenuItem icon={<IconMusic />} onClick={() => { close(); setMusicOpen(true); }} hint="The AI writes a theme that fits the story">Music for this story</MenuItem>
                   {conv.project_id && <>
                     <MenuLine />
                     <MenuItem icon={<IconBook />} disabled={chapterBusy || streaming} onClick={() => { close(); nextChapter(); }}
                       hint="Write a recap into the project's notes and start the next chapter">Next chapter</MenuItem>
-                    <MenuItem icon={<IconNote />} onClick={() => { close(); setFactsLook(false); setFactsOpen(true); }} hint="Facts Burrow suggested from this chat, and the ones saved in the project">Story facts</MenuItem>
                   </>}
                   <MenuLine />
                   <MenuItem icon={<IconDownload />} onClick={() => setExporting(true)} right={<IconChevronRight className="ico" />}>Export or open in Write</MenuItem>
@@ -1034,8 +1034,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 </>}
             </Dropdown>}
         </h1>
-        {conv.project_id && !incog && <button className="btn small ghost facts-btn" onClick={() => { setFactsLook(false); setFactsOpen(true); }}
-          title="Facts Burrow suggested from this chat, and the ones saved in the project">
+        {(conv.project_id || storyChat || (conv.facts_pending?.length || 0) > 0) && !incog && <button className="btn small ghost facts-btn" onClick={() => { setFactsLook(false); setFactsOpen(true); }}
+          title="Facts Burrow suggested from this chat, and the ones already saved">
           <IconNote className="ico" /> Story facts{(conv.facts_pending?.length || 0) > 0 &&
             <span className="badge accent">{conv.facts_pending!.length} waiting</span>}</button>}
         {chapterBusy && <span className="faint small"><span className="spinner" /> Writing recap…</span>}
@@ -1185,9 +1185,9 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           {!atBottom && msgs.length > 0 && <button className="to-bottom" aria-label="Jump to the newest message" title="Jump to the newest message"
             onClick={() => { const el = scroller.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }}><IconChevronDown /></button>}
 
-          {conv.project_id && !factsLater && !streaming && newSinceFacts(conv) >= FACTS_EVERY && (
+          {(conv.project_id || storyChat) && !incog && !factsLater && !streaming && newSinceFacts(conv) >= FACTS_EVERY && (
             <div className="think-note"><IconNote className="ico" />
-              <span>{newSinceFacts(conv)} new messages since the project's notes were last updated. Want Burrow to pick out new story facts?</span>
+              <span>{newSinceFacts(conv)} new messages since Burrow last looked for story facts. Want it to pick out new ones?</span>
               <button className="btn small primary" onClick={() => { setFactsLook(true); setFactsOpen(true); }}>Review</button>
               <button className="icon-btn" onClick={() => setFactsLater(true)} aria-label="Not now" title="Not now"><IconX className="ico" /></button></div>
           )}
@@ -1795,13 +1795,11 @@ function StoryFactsDialog({ conv, ready, look, onClose, onChanged }: {
     <Modal title="Story facts" onClose={onClose}>
       {!st && !err && <div className="row muted"><span className="spinner" /> Loading…</div>}
       {err && <ErrorNote>{err}</ErrorNote>}
-      {st && !st.in_project && (
-        <p className="muted">Story facts are kept in a project, so every chat in it remembers them. To use them, put this chat
-          in a project: click the chat's title at the top, then <strong>Chat settings</strong>, and pick a project.</p>
-      )}
-      {st && st.in_project && <>
-        <p className="hint" style={{ marginTop: 0 }}>Facts from this chat (names, looks, places, events) that every chat in
-          <strong> {st.project_name || "this project"}</strong> should remember.</p>
+      {st && <>
+        <p className="hint" style={{ marginTop: 0 }}>{st.in_project
+          ? <>Facts from this chat (names, looks, places, events) that every chat in <strong>{st.project_name || "this project"}</strong> should remember.</>
+          : <>Facts from this chat (names, looks, places, events) that the AI should keep true. They're kept with this chat.
+            Put the chat in a project to share them with other chats.</>}</p>
 
         <h3 className="facts-h">Waiting for you {wait.length > 0 && <span className="badge accent">{wait.length}</span>}</h3>
         {wait.length === 0
@@ -1830,7 +1828,7 @@ function StoryFactsDialog({ conv, ready, look, onClose, onChanged }: {
             title={ready ? "Read the newest messages for facts" : "Pick a chat model first"}>Look for new facts</button>
         </div>
 
-        <h3 className="facts-h">Saved in this project {saved.length > 0 && <span className="badge">{saved.length}</span>}</h3>
+        <h3 className="facts-h">{st.in_project ? "Saved in this project" : "Saved for this chat"} {saved.length > 0 && <span className="badge">{saved.length}</span>}</h3>
         {saved.length === 0
           ? <p className="faint small">None saved yet.</p>
           : <div className="facts">
@@ -1846,7 +1844,7 @@ function StoryFactsDialog({ conv, ready, look, onClose, onChanged }: {
           <button className="btn primary" disabled={!!busy} onClick={saveSaved}>Save changes</button>
           <button className="btn ghost" onClick={() => { setSaved(st.saved); setDirty(false); }}>Undo changes</button>
         </div>}
-        <p className="faint small">These are also the project's <strong>Story facts</strong> note (open the project, then Notes).</p>
+        {st.in_project && <p className="faint small">These are also the project's <strong>Story facts</strong> note (open the project, then Notes).</p>}
       </>}
     </Modal>
   );
