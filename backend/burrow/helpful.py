@@ -411,7 +411,23 @@ NO_PHOTOS_NOTE = ("NOTE: the user wants to see a real thing. Don't write a pictu
 
 
 _TOOL_CALL = re.compile(r"<tool_call>.*?(</tool_call>|$)|<function=[\w.-]+>.*?(</function>|$)", re.S)
-NO_ANSWER = ("I tried to look that up, but the search didn't finish. Ask me again and I'll search once more.")
+NO_ANSWER = ("Sorry, I didn't get to a real answer that time. Ask me again and I'll look it up properly.")
+_SEARCH_FN = re.compile(r"<function=\w*search\w*>|\"name\"\s*:\s*\"\w*search\w*\"", re.I)
+_CALL_ARG = re.compile(r"<parameter=\w+>\s*(.+?)\s*(?:</parameter>|$)|\"(?:query|q|search)\"\s*:\s*\"([^\"]+)\"", re.S)
+
+
+def search_call(text: str) -> str:
+    """v0.83.4 (Ben's second check): a reply that is only a raw web search call ("<tool_call><function=web_search>…").
+    Returns the search it wanted, so Burrow runs it for real and writes the reply again; "" for anything else."""
+    if "<tool_call>" not in text and "<function=" not in text:
+        return ""
+    calls = [m.group(0) for m in _TOOL_CALL.finditer(text)]
+    call = next((c for c in calls if _SEARCH_FN.search(c)), "")
+    left = _TOOL_CALL.sub("", text)
+    if not call or len(re.split(r"(?im)^\W*\**sources\**\W*$", left)[0].split()) >= 40:
+        return ""
+    m = _CALL_ARG.search(call)
+    return " ".join((m.group(1) or m.group(2) or "").split())[:200] if m else ""
 
 
 def strip_tool_calls(text: str) -> str:

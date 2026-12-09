@@ -375,7 +375,7 @@ queries, one per line, and nothing else. When unsure, search. If the user asks t
 always search. Don't put a year in a query unless the user named that
 year (write "latest" instead). If the latest message asks to search again, write different queries (other words,
 names of the people or groups involved) for the earlier question it refers to. Write only the queries themselves: no
-labels, headings or notes. If no search is needed (chit-chat, stories, role-play, opinions, things that never
+labels, headings or notes.{where} If no search is needed (chit-chat, stories, role-play, opinions, things that never
 change, sums and unit conversions you can work out, well-known explanations, writing or rewriting the user's own
 text, changing a recipe or answer you already gave), reply with exactly: NONE"""
 
@@ -418,13 +418,15 @@ def _queries(text: str, most: int = 2) -> list[str]:
     return out[:most]
 
 
+CHECK = re.compile(r"^\s*(are you sure|is that (right|true|correct|still true)|really\b|double.?check|verify|"
+                   r"(can you |please )?check (it |that |this )?(online|on the web|again))", re.I)
 AGAIN = re.compile(r"^\s*(please\s+)?(search|look|try|check|dig)\b.{0,30}\b(again|harder|more|deeper|different (wording|words)|"
                    r"other (words|wording))\b|^\s*(try|search) again\b", re.I)
 
 
 def _fallback_query(question: str) -> str:
     """When you asked for a search outright but the AI suggested none: search your own words, minus the asking."""
-    question = question.split("\n(The user asked to search again", 1)[0]
+    question = question.split("\n(The user asked", 1)[0]
     q = re.sub(r"\b(please|can you|could you|check online|look (it |this |that )?up|search( the web)?( for)?|google|"
                r"online|on the web|for me)\b", " ", question, flags=re.I)
     q = re.sub(r"^(for|about|on)\s+", "", " ".join(q.split()), flags=re.I)
@@ -446,11 +448,17 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
         if earlier:
             question = (f"{earlier[-1][:1500]}\n(The user asked to search again for this with different words: "
                         f"{question[:200]})")
-    from . import context  # v0.83.3 Ben's check searched UK and Australian passport prices for a US user
+    elif CHECK.search(question) and len(question.split()) <= 12:
+        # v0.83.4 "are you sure? check online" checks the EARLIER answer (Ben's check searched "are you sure?")
+        earlier = [m["content"] for m in recent if m["role"] == "user" and m["content"].strip() != question.strip()]
+        if earlier:
+            question = f"{earlier[-1][:1500]}\n(The user asked to check this online: {question[:200]})"
+    from . import context, modes  # v0.83.3 Ben's check searched UK and Australian passport prices for a US user
     where = context.region()
-    msgs = [{"role": "system", "content": QUERY_PROMPT.format(today=today()) + (
-                f"\nThe user is in {where}: for prices, rules, stores and services, search for {where} unless they "
-                "named another place." if where else "")},
+    # v0.83.4 the place goes BEFORE the "reply NONE" line: after it, the small helper model answered NONE far more often
+    msgs = [{"role": "system", "content": QUERY_PROMPT.format(today=today(), where=(
+                f" The user is in {where}: for prices, rules, stores and services, search for {where} unless they "
+                "named another place." if where else ""))},
             {"role": "user", "content": (f"(The assistant's previous reply, for context: {last_ai})\n\n" if last_ai else "")
                                         + f"Latest message: {question[:3000]}"}]
     got: list[str] = []
@@ -462,8 +470,13 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
         if not auto:
             yield ("step", "web", f"Couldn't decide on a search ({e}). Answering without the web.", "error")
         return
-    queries = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in _queries("".join(got))) if q]
-    if not queries and force:  # you asked for a search: there is one, even if the AI thought otherwise
+    said = "".join(got)
+    queries = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in _queries(said)) if q]
+    # v0.83.4 Ben's second check: news, prices and deals got no search at all. The helper wrote only a label ("NEW
+    # queries:") or said NONE to "who won last night". Then Burrow searches the question's own words: when you asked,
+    # when the question is plainly about current facts, or when the helper wanted a search but wrote no usable query.
+    wanted = bool(said.strip()) and "NONE" not in said.upper()
+    if not queries and (force or wanted or modes.current_facts(question)):
         queries = [_fallback_query(question)]
     if not queries:
         if not auto:
@@ -541,6 +554,10 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
 
 
 _HIT = re.compile(r"^\[(\d+)\] (.+?) \((https?://[^\s)]+)\)$", re.M)
+
+
+def has_hits(block: str) -> bool:
+    return bool(_HIT.search(block or ""))
 
 
 def add_sources(reply: str, block: str, question: str = "") -> str:

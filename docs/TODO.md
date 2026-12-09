@@ -89,8 +89,12 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Full check: "steps" rule missed bold numbered steps (checker false alarm) | Done in v0.83.3 |
 | Full check: "premium recommended" answer opened with "premium required" (changed the user's word) | To do (re-check next run) |
 | Full check: "What graphics card do I have?" tried to run a command; Burrow already knows the card | To do |
-| Full check: replies still tell the user to "switch Web to Always", a switch chat-first hides | To do |
-| Ben runs the full check again on v0.83.3 | To do |
+| Full check: replies still tell the user to "switch Web to Always", a switch chat-first hides | Done in v0.83.4 |
+| Ben runs the full check again on v0.83.3 (447/508, 12 min) | Done (2026-12-08) |
+| Second check: news, shopping and local questions got no web search and replied "the search didn't finish" (about 20) | Done in v0.83.4 |
+| Second check: "are you sure? check online" searched "are you sure?" | Done in v0.83.4 |
+| Second check: answers from the chat's search tool had no Sources, and the check didn't count that search | Done in v0.83.4 |
+| Ben runs the full check again on v0.83.4 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

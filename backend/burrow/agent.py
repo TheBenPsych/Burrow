@@ -149,7 +149,9 @@ async def _search_web(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     if not modes.online_allowed():
         return "Going online is off in Settings → Privacy."
     hits = await websearch.search(_s(args, "query", 200), 5)
-    return "\n".join(f"- {h.get('title', '')}: {h.get('snippet', '')[:300]} ({h.get('url', '')})" for h in hits) or "Nothing found."
+    # v0.83.4 numbered like Burrow's own web results, so the reply cites them and gets a Sources list
+    return "\n".join(f"[{n}] {h.get('title', '')} ({h.get('url', '')})\n{h.get('snippet', '')[:300]}"
+                     for n, h in enumerate(hits, 1)) or "Nothing found."
 
 
 async def _search_chats(args: dict[str, Any], ctx: dict[str, Any]) -> str:
@@ -441,7 +443,7 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
                 text = f"Failed: {e}"
                 yield ("step", sid, f"{a.get('say', 'Tool')} failed ({str(e)[:100]})", "error")
             _log(conv, {"tool": call["name"], "args": (call.get("arguments") or "")[:400], "result": text[:300]})
-            done.append(f"[{call['name']}] {text}")
+            done.append(f"[{call['name']}]" + ("\n" if text.startswith("[1] ") else " ") + text)
             msgs.append({"role": "tool", "tool_call_id": call["id"], "content": text})
     if done:
         # v0.82.0 the results are the truth: Ben's test reply said "I can't make clips" right after starting one
