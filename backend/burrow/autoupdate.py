@@ -65,7 +65,7 @@ def changelog(since: str = "", upto: str = "", limit: int = 0) -> list[dict[str,
     p = _changelog_path()
     if not p:
         return []
-    text = p.read_text(errors="replace")
+    text = p.read_text(encoding="utf-8", errors="replace")  # v0.83.8: Windows read it as cp1252 ("â†’" for →)
     out = []
     for m in re.finditer(r"^## \[([^\]]+)\]([^\n]*)\n(.*?)(?=^## \[|\Z)", text, re.S | re.M):
         v = m.group(1)
@@ -77,7 +77,7 @@ def changelog(since: str = "", upto: str = "", limit: int = 0) -> list[dict[str,
         if upto and pv > updater.parse_version(upto):
             continue
         date = re.search(r"\d{4}-\d{2}-\d{2}", m.group(2))
-        out.append({"version": v, "date": date.group(0) if date else "", "notes": m.group(3).strip()})
+        out.append({"version": v, "date": date.group(0) if date else "", "notes": updater.unwrap(m.group(3).strip())})
     return out[:limit] if limit else out
 
 

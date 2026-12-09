@@ -13,6 +13,8 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   other way, and remembers what works.
 - **Civitai problems are explained in one plain sentence.** Civitai's own message is folded under "Details", and
   Copy for Claude still includes it.
+- **The "What's new" notes show arrows and other symbols correctly.** An arrow like "Models → Get chat models"
+  showed as jumbled letters on Windows. Long notes also no longer break in the middle of a sentence.
 
 ## [0.83.5] – 2026-12-09 · Two kinds of model picks: on the card, and card + RAM
 
