@@ -19,6 +19,21 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **"Show me the texture for a Minecraft grass block"** links where you can see the real one, instead of showing
   unrelated grey photos and starting to make a new texture.
 
+## [0.83.8] – 2026-12-09 · Model picks worked out for your own PC
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Every model pick now shows how much of your own graphics card it takes** ("Fits your card · about 12 GB"), and
+  the RAM picks show "about X GB on your card + Y GB in RAM" with a speed note for your PC.
+- **Pick descriptions no longer mention one particular graphics card or memory size.** Sizes and speeds come from the
+  PC Burrow is running on.
+
+### Bug fixes
+- **Gemma models no longer show "Fits (just)" when they fit easily.** Burrow counted their chat memory as if every
+  layer remembered the whole chat; most Gemma layers only keep the last thousand or so words. This also fixes the
+  sizes shown for Gemma models after download.
+
 ## [0.83.7] – 2026-12-09 · Clearer model errors, no models that can't run, no false "chat is too long"
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

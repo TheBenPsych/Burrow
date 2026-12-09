@@ -72,7 +72,8 @@ export function ChatPicks({ go, onStarted }: { go: (page: string, id?: string) =
               {i === 0 && <span className="badge accent">Best pick</span>}
               {p.quant && <span className="badge" title="Size option (quantization)">{p.quant}</span>}
               <span className="badge">{p.size_gb.toFixed(1)} GB file</span>
-              {FIT[p.fit] && <span className={"badge " + p.fit}>{FIT[p.fit]}</span>}
+              {FIT[p.fit] && <span className={"badge " + p.fit} title="Worked out for your graphics card">
+                {FIT[p.fit]}{p.card_gb ? ` · about ${p.card_gb.toFixed(0)} GB` : ""}</span>}
               <span className="grow" />
               {p.installed ? <span className="badge fits"><IconCheck className="ico" /> Downloaded</span>
                 : p.fit !== "too_big" && <button className={"btn small" + (i === 0 ? " primary" : "")} disabled={busy === p.key}
@@ -107,7 +108,7 @@ export function RamPicks({ picks, busy, done, get }: {
               {p.quant && <span className="badge" title="Size option (quantization)">{p.quant}</span>}
               <span className="badge">{p.size_gb.toFixed(1)} GB file</span>
               {p.ram_ok
-                ? <span className="badge tight" title="Part of its experts sit in normal RAM">{p.ram_gb > 0 ? `About ${p.ram_gb.toFixed(0)} GB in RAM` : "Fits on the card"}</span>
+                ? <span className="badge tight" title="Part of its experts sit in normal RAM">{p.ram_gb > 0 ? `About ${(p.card_gb || 0).toFixed(0)} GB on your card + ${p.ram_gb.toFixed(0)} GB in RAM` : "Fits on your card"}</span>
                 : <span className="badge too_big">Needs more RAM than this PC has{p.ram_total_gb ? ` (${p.ram_total_gb} GB)` : ""}</span>}
               <span className="grow" />
               {p.installed ? <span className="badge fits"><IconCheck className="ico" /> Downloaded</span>
