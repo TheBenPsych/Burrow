@@ -22,7 +22,9 @@ export type RecOverview = {
   revision: number; updated: string; source: string; error: string; uncensored: boolean; tiers: RecTier[];
   detected_tier: string | null; tier: string; gpu_name: string; budget_mb: number; projects: RecProject[];
   newer: { project: string; label: string; id: string }[];
+  ram_picks?: RamPick[];  // v0.83.5: bigger models that keep part of themselves in normal RAM
 };
+export type RamPick = RecPick & { ram_gb: number; ram_ok: boolean; ram_total_gb: number; speed: string };
 export type RecInstallResult = { id: string; ok: boolean;
   results: { slot: string; name: string; state: "started" | "installed" | "error" | "soon"; error?: string; model?: string }[] };
 

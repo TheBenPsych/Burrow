@@ -304,9 +304,10 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
           {data?.license && <span className="badge">License: {data.license}</span>}
           {data?.gated && <span className="badge tight">Login needed</span>}
         </div>
-        <div className="hint">Each file is the same model at a different quality. Bigger = smarter but uses more VRAM.
-          Q4_K_M is the usual sweet spot. <IconStar className="ico inline filled" /> marks the best pick for your GPU (at 8k memory), and <IconImage className="ico inline" /> means it
-          leaves room to run an image model at the same time (for story mode).</div>
+        <div className="hint">Each file is the same model at a different quality: higher is smarter but needs more memory.
+          <IconStar className="ico inline filled" /> marks the best quality that fits on your graphics card. <b>Uses RAM</b> marks
+          the best quality that still runs well with part of it in your normal RAM (smarter, a little slower).
+          <IconImage className="ico inline" /> means it leaves room for a picture model at the same time.</div>
         {err && <ErrorNote>{err}</ErrorNote>}
         {!data && !err && <div className="muted"><span className="spinner" /> Loading files…</div>}
         {data && data.files.length === 0 && <div className="notice">No .gguf chat model files in this repo.</div>}
@@ -319,10 +320,12 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
               <span className="quant">{f.quant}</span>
               {f.recommended && <span className="file-flag" title="Best pick for your GPU"><IconStar className="ico filled" /></span>}
               {f.room_for_images && <span className="file-flag" title="Leaves room for an image model at the same time"><IconImage className="ico" /></span>}
-              <div className="grow sub">{fmtBytes(f.size_bytes)}{f.parts > 1 ? ` · ${f.parts} parts` : ""}</div>
+              {f.ram_recommended && <span className="badge accent" title={`Best quality that runs well using your normal RAM too${f.ram_mb ? ` (about ${fmtGB(f.ram_mb)} goes in RAM)` : ""}`}>Uses RAM</span>}
+              <div className="grow sub">{f.variant && <b>{f.variant} · </b>}{fmtBytes(f.size_bytes)}{f.parts > 1 ? ` · ${f.parts} parts` : ""}
+                {!!f.ram_mb && ` · ${fmtGB(f.ram_mb)} in RAM`}</div>
               <FitBadge fit={f.fit} text={f.fit_text} need={f.need_mb} />
               {f.installed ? <span className="badge fits">Installed</span>
-                : <button className={"btn small" + (f.recommended ? " primary" : "")} onClick={() => get(f)}
+                : <button className={"btn small" + (f.recommended || f.ram_recommended ? " primary" : "")} onClick={() => get(f)}
                   title={f.fit === "too_big" ? "Too big to run fully on your GPU. It would be slow." : "Download"}>
                   <IconDownload /> Download</button>}
             </div>

@@ -129,3 +129,61 @@ def test_long_header_is_read_in_a_second_try(monkeypatch):
                                                           pad_kb=200))}, seen)
     out = asyncio.run(hf.repo_files(repo, 8192))
     assert out["files"][0]["measured"] and len(seen) == 2
+
+
+def _g(quant, size_gb, fit="fits", ram_layers=0, key=None, parts=1):
+    g = {"quant": quant, "size_bytes": int(size_gb * GiB), "fit": fit, "key": key or f"M-{quant}", "parts": parts}
+    if ram_layers:
+        g.update(ram_layers=ram_layers, layers=40)
+    return g
+
+
+def test_star_is_best_quality_on_the_card_not_room_for_images():
+    """Ben's screenshot: IQ2_XS got the star because it left room for a picture model. Now: best that fits the card."""
+    from burrow import hf
+    groups = [_g("IQ2_XXS", 21.6), _g("IQ2_XS", 22.6), _g("IQ3_S", 29, "tight"), _g("IQ4_XS", 33, "tight"),
+              _g("Q4_K_M", 35.9, "tight", ram_layers=6), _g("Q5_K_M", 40.7, "tight", ram_layers=14),
+              _g("Q6_K", 50.4, "tight", ram_layers=24), _g("Q8_0", 55.9, "too_big")]
+    star, ram = hf.pick_sizes(groups)
+    assert star["quant"] == "IQ4_XS"
+    assert ram["quant"] == "Q5_K_M"  # Q6_K has more than half its layers in RAM: too slow to recommend
+
+
+def test_quality_beats_file_size():
+    from burrow import hf
+    assert hf.quality_rank("Q4_K_M") > hf.quality_rank("IQ4_XS") > hf.quality_rank("IQ3_S") > hf.quality_rank("IQ2_XS")
+    assert hf.quality_rank("UD-Q4_K_XL") > hf.quality_rank("Q4_K_M")
+    star, _ = hf.pick_sizes([_g("IQ4_XS", 33), _g("Q4_K_M", 30)])
+    assert star["quant"] == "Q4_K_M"
+
+
+def test_only_tiny_sizes_still_get_a_star():
+    from burrow import hf
+    star, ram = hf.pick_sizes([_g("IQ2_XS", 10), _g("Q4_K_M", 40, "too_big")])
+    assert star["quant"] == "IQ2_XS" and ram is None
+
+
+def test_lookalike_rows_get_names():
+    from burrow import hf
+    groups = [_g("IQ3_S", 29, key="Qwen4-35B-A3B-Uncensored-AD-IQ3_S"),
+              _g("IQ3_S", 29, key="Qwen4-35B-A3B-Uncensored-v2-AD-IQ3_S"),
+              _g("Q4_K_M", 35.9, key="Q4_K_M/Qwen4-35B-A3B-Q4_K_M", parts=2),
+              _g("Q4_K_M", 35.9, key="Qwen4-35B-A3B-Q4_K_M")]
+    hf.label_duplicates(groups)
+    v = [g.get("variant") for g in groups]
+    assert v[0] != v[1] and "v2" in v[1]
+    assert v[2] and v[2] != v[3]
+
+
+def test_ram_picks_for_a_3090_with_32gb(monkeypatch):
+    from burrow import recommend, warm
+    import burrow.gpu as gpu
+    monkeypatch.setattr(gpu, "status", lambda: {"available": True, "total_mb": 24576, "name": "RTX 3090"})
+    monkeypatch.setattr(warm, "ram", lambda: {"total_mb": 32768, "available_mb": 26000})
+    data = recommend.bundled()
+    assert not recommend.validate(data)
+    for want in ("standard", "uncensored"):
+        picks = recommend.ram_picks(data, "24", want, 24576 - 1536)
+        assert picks and all(p["ram_ok"] and p["ram_gb"] > 0 for p in picks), picks
+    small = recommend.ram_plan(data["models"]["qwen4-35b-unc-q6"], 24576 - 1536, 16384)
+    assert not small["ok"]  # 16 GB of RAM isn't enough for the Q6
