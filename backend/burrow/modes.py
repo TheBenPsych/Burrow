@@ -85,7 +85,7 @@ _URL = re.compile(r"https?://\S+", re.I)
 
 
 _ASKED_FOR_WEB = re.compile(
-    # v0.83.5 "internet" only as a place to look ("my internet keeps going out" is not an ask to search)
+    # v0.83.6 "internet" only as a place to look ("my internet keeps going out" is not an ask to search)
     r"\b(search|look (it |this |that |them )?up|google|check (it |this |that )?online|online|on the web|"
     r"(on|search|check|from) the internet|"
     r"browse|find (me )?(the )?(latest|newest|sources?|docs|documentation))\b", re.I)

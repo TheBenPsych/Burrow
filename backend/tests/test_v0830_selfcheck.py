@@ -268,7 +268,7 @@ def test_fixes_from_bens_second_check(monkeypatch):
 
 
 def test_fixes_from_bens_third_check(monkeypatch):
-    """v0.83.5: no buttons when the helper numbered them, "my internet" read as "search the internet", "current CEO"
+    """v0.83.6: no buttons when the helper numbered them, "my internet" read as "search the internet", "current CEO"
     not searched, and "What graphics card do I have?" with no answer."""
     from burrow import feel, gpu, helpful, host, modes
     assert feel.parse_steps("1. Compare the TCL models\n2) **Find OLED deals**") == ["Compare the TCL models", "Find OLED deals"]

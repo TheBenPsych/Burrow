@@ -139,7 +139,7 @@ def parse_steps(text: str) -> list[str]:
     out = []
     lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
     for ln in lines:
-        # v0.83.5 (Ben's third check): small helpers also number them or bold them; those were all dropped (no buttons)
+        # v0.83.6 (Ben's third check): small helpers also number them or bold them; those were all dropped (no buttons)
         m = re.match(r"^(?:[-*•]|\d+[.)])\s*(.+)$", ln)
         s = m.group(1) if m else (ln if len(lines) <= 4 and len(ln.split()) <= 8 else "")
         s = s.strip().strip("*").strip().strip("\"'“”").strip()

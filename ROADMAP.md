@@ -35,7 +35,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Smarter replies, part 2 | Claude-style base prompt sized to each model, real photos for "show me", several jobs from one message, documents for long writing, heads-up before big jobs, learns corrections, understands photos, checks numbers, one card for vague asks | Done (v0.83.0) |
 | One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
-| Everyday answers like Claude | a bank of 119 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from two full checks | Started (v0.83.1), fixes v0.83.2-v0.83.5 |
+| Everyday answers like Claude | a bank of 119 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.83.6 |
 
 ## Burrow runs itself (automation list, from 2026-12-04)
 Ben said yes to all 26 automation ideas on 2026-12-04, and to 18 of the 22 in the second list (the full lists are in

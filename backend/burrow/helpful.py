@@ -458,7 +458,7 @@ def late_notes(conv: dict[str, Any], text: str, story: bool) -> list[str]:
     return out
 
 
-# v0.83.5 (Ben's third check): "What graphics card do I have?" tried to run a command and got no answer. Burrow
+# v0.83.6 (Ben's third check): "What graphics card do I have?" tried to run a command and got no answer. Burrow
 # already knows this PC's parts, so questions about them get them in the notes.
 _MY_PC = re.compile(
     r"\b(my|this|our) (pc|computer|laptop|desktop|rig|machine|system|graphics card|gpu|video card|ram|memory|cpu|"

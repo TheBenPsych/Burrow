@@ -88,20 +88,20 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Full check: "pizza near me" asked with option buttons (rule false alarm, fixed in the checker) | Done in v0.83.3 |
 | Full check: "steps" rule missed bold numbered steps (checker false alarm) | Done in v0.83.3 |
 | Full check: "premium recommended" answer opened with "premium required" (changed the user's word) | Done (fine in the third check) |
-| Full check: "What graphics card do I have?" tried to run a command; Burrow already knows the card | Done in v0.83.5 |
+| Full check: "What graphics card do I have?" tried to run a command; Burrow already knows the card | Done in v0.83.6 |
 | Full check: replies still tell the user to "switch Web to Always", a switch chat-first hides | Done in v0.83.4 |
 | Ben runs the full check again on v0.83.3 (447/508, 12 min) | Done (2026-12-08) |
 | Second check: news, shopping and local questions got no web search and replied "the search didn't finish" (about 20) | Done in v0.83.4 |
 | Second check: "are you sure? check online" searched "are you sure?" | Done in v0.83.4 |
 | Second check: answers from the chat's search tool had no Sources, and the check didn't count that search | Done in v0.83.4 |
 | Ben runs the full check again on v0.83.4 (490/508, 24 min; search regression fixed) | Done (2026-12-09) |
-| Third check: "What graphics card do I have?" got no answer (model tried to run a command) | Done in v0.83.5 |
-| Third check: no next-step buttons when the helper numbered its suggestions (2) | Done in v0.83.5 |
-| Third check: "complaint email about my internet" searched the web ("internet" = search ask) | Done in v0.83.5 |
-| Third check: "Who is the current CEO of OpenAI?" not searched | Done in v0.83.5 |
-| Third check: everyday answers over 180 words (9) | Done in v0.83.5 (prompt), re-check next run |
+| Third check: "What graphics card do I have?" got no answer (model tried to run a command) | Done in v0.83.6 |
+| Third check: no next-step buttons when the helper numbered its suggestions (2) | Done in v0.83.6 |
+| Third check: "complaint email about my internet" searched the web ("internet" = search ask) | Done in v0.83.6 |
+| Third check: "Who is the current CEO of OpenAI?" not searched | Done in v0.83.6 |
+| Third check: everyday answers over 180 words (9) | Done in v0.83.6 (prompt), re-check next run |
 | Third check: "difference between SSD and NVMe / git pull and fetch" searched first (harmless, sources added) | Won't fix for now |
-| Ben runs the full check again on v0.83.5 | To do |
+| Ben runs the full check again on v0.83.6 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
