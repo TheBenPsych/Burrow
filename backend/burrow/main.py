@@ -231,7 +231,7 @@ async def _room_error(_req: Any, e: RoomError) -> JSONResponse:
 
 @app.exception_handler(civitai.CivitaiError)
 async def _civitai_error(_req: Any, e: civitai.CivitaiError) -> JSONResponse:
-    return JSONResponse({"detail": str(e), "code": "civitai_error"}, status_code=502)
+    return JSONResponse({"detail": str(e), "code": "civitai_error", "details": e.details}, status_code=502)
 
 
 @app.exception_handler(hf.HubError)

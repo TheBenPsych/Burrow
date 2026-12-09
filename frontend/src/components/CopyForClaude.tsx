@@ -75,13 +75,20 @@ function FixIt({ text }: { text: string }) {
 }
 
 /** A red error box with a "Copy for Claude" button (and a Fix it button when Burrow knows the fix). */
-export function ErrorNote({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+/** A problem in one plain sentence; `details` (the raw words from the engine or website) stays folded away. */
+export function ErrorNote({ children, style, details }: { children: ReactNode; style?: CSSProperties; details?: string }) {
   const text = typeof children === "string" ? children : Array.isArray(children) ? children.filter((c) => typeof c === "string").join(" ") : "";
   return (
     <div className="notice bad error-note" style={style}>
       <div>{children}</div>
+      {details && (
+        <details className="error-details" style={{ marginTop: 6 }}>
+          <summary className="small">Details</summary>
+          <pre className="small" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 180, overflow: "auto", margin: "6px 0 0" }}>{details}</pre>
+        </details>
+      )}
       <FixIt text={text} />
-      <div className="row" style={{ marginTop: 8 }}><CopyForClaude error={text} /></div>
+      <div className="row" style={{ marginTop: 8 }}><CopyForClaude error={details ? `${text}\n${details}` : text} /></div>
     </div>
   );
 }
