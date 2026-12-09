@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.83.7] – 2026-12-09 · Model picks worked out for your own PC
+## [0.83.8] – 2026-12-09 · Model picks worked out for your own PC
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -17,6 +17,29 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **Gemma models no longer show "Fits (just)" when they fit easily.** Burrow counted their chat memory as if every
   layer remembered the whole chat; most Gemma layers only keep the last thousand or so words. This also fixes the
   sizes shown for Gemma models after download.
+
+## [0.83.7] – 2026-12-09 · Clearer model errors, no models that can't run, no false "chat is too long"
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Model errors are short and readable.** When a chat model can't start, the box now says why in one plain sentence.
+  The chat engine's own log sits under "Details" in a box that scrolls, with a "Copy details" button. The box is
+  solid, so the greeting behind it no longer shows through.
+- **Models that need a different program are marked.** Some GGUF downloads (for example "Strata" builds) are made
+  for another program with its own engine, so Burrow's chat engine can't run them. Burrow now reads the kind of model
+  before you download: search puts these at the bottom with the reason, their files can't be downloaded, and one
+  already on your PC shows "Won't run" in the model menu instead of failing after a long wait.
+  Repos that are tagged GGUF but hold no GGUF model file (only files for other programs) are marked the same way.
+
+### Bug fixes
+- **No more false "This chat is too long".** Any error that mentioned "context" or "tokens" showed that title, even a
+  short chat. Now it only shows when the model's memory really is full.
+- **A turn that doesn't fit is trimmed and answered.** Web pages read for a reply could fill the model's memory on
+  their own. They now take at most half of it, and if the engine still says it's full, Burrow trims the oldest parts
+  and tries again by itself. If the reply was already written, it's kept with a Continue button instead of an error.
+- **The same message isn't saved twice.** Sending a message again after it got no reply now answers the one already
+  in the chat.
 
 ## [0.83.6] – 2026-12-09 · Fixes from the third chat check
 

@@ -13,7 +13,7 @@ def _s(x: str) -> bytes:
     return struct.pack("<Q", len(b)) + b
 
 
-def _header(tensors: list[tuple[str, int]], arch: str = "qwen4", experts: int = 256, pad_kb: int = 0) -> bytes:
+def _header(tensors: list[tuple[str, int]], arch: str = "qwen4exp", experts: int = 256, pad_kb: int = 0) -> bytes:
     """Just the header of a GGUF file (no weights). The last tensor runs to the end of the file."""
     u32 = lambda k, v: _s(k) + struct.pack("<I", 4) + struct.pack("<I", v)  # noqa: E731
     kvs = [_s("general.architecture") + struct.pack("<I", 8) + _s(arch),
@@ -58,7 +58,7 @@ def test_header_from_bytes_reads_sizes():
     size = 31 * GiB
     head = _header([("blk.0.ffn_up_exps.weight", 18 * GiB), ("per_layer_token_embd.weight", 0)])
     meta, sizes = gguf.header_from_bytes(head, size)
-    assert meta["general.architecture"] == "qwen4"
+    assert meta["general.architecture"] == "qwen4exp"
     assert sizes["blk.0.ffn_up_exps.weight"] == 18 * GiB
     assert 12 * GiB - 4096 < sizes["per_layer_token_embd.weight"] <= 13 * GiB
     try:

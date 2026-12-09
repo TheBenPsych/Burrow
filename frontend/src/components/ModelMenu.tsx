@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB, req } from "../api";
 import { sortModels } from "../pages/Models";
+import { ProblemDetails } from "./ChatKit";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { IconBox, IconCheck, IconChevronDown, IconChevronRight, IconPower } from "./icons";
 
@@ -32,6 +33,7 @@ const short = (name: string) => name.replace(/-GGUF$/i, "").replace(/[-_.]?(Q\d[
 /** Claude-style model button next to Send: the loaded model's name, a menu to switch, and memory size. */
 /** v0.77.0 a plain fit tag from the model's size and this PC's graphics card. Loading still goes through the fit checks. */
 export function fitTag(m: InstalledModel, sys: SystemInfo | null): { t: string; cls: string } | null {
+  if (m.unsupported) return { t: "Won't run", cls: "bad" };
   const total = sys?.gpu?.available ? sys.gpu.total_mb || 0 : 0;
   if (!total || !m.need_mb) return null;
   const room = total - (sys?.safety_mb || 0);
@@ -48,7 +50,7 @@ export function ModelMenu({ sys, refresh, onGoModels, think, onThink }: { sys: S
   const [models, setModels] = useState<InstalledModel[] | null>(null);
   const [ctx, setCtx] = useState(8192);
   const [busy, setBusy] = useState("");
-  const [problem, setProblem] = useState<{ id: string; msg: string; plan?: LoadPlan } | null>(null);
+  const [problem, setProblem] = useState<{ id: string; msg: string; log?: string; plan?: LoadPlan } | null>(null);
   const llm = sys?.llm;
   const [roles, setRoles] = useState<Record<string, string>>({});
   const [real, setReal] = useState<Record<string, { words_s?: number; load_s?: number }>>({});
@@ -69,7 +71,8 @@ export function ModelMenu({ sys, refresh, onGoModels, think, onThink }: { sys: S
     try { await api.load(id, c, layers); setCtx(c); }
     catch (e) {
       const err = e as ApiError;
-      if (err.code !== "superseded") setProblem({ id, msg: err.message, plan: err.code === "too_big" ? err.details : undefined });
+      if (err.code !== "superseded") setProblem({ id, msg: err.message, log: err.details?.log,
+        plan: err.code === "too_big" || err.code === "ram_short" ? err.details : undefined });
     } finally { setBusy(""); refresh(); }
   };
   const unload = async () => { setBusy("unload"); try { await api.unload(); } finally { setBusy(""); refresh(); } };
@@ -139,7 +142,8 @@ export function ModelMenu({ sys, refresh, onGoModels, think, onThink }: { sys: S
       </Dropdown>
       {problem && (
         <div className="model-problem notice warn" role="alert">
-          {problem.msg}
+          <div className="mp-msg">{problem.msg}</div>
+          {problem.log && <ProblemDetails text={problem.log} />}
           <div className="row wrap" style={{ marginTop: 8 }}>
             {problem.plan?.suggested_ctx && <button className="btn small" onClick={() => load(problem.id, problem.plan!.suggested_ctx!)}>
               Use {problem.plan.suggested_ctx / 1024}k memory instead</button>}
