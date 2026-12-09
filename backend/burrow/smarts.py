@@ -64,8 +64,10 @@ CORE = """HOW TO ANSWER:
 
 STYLE = """- If one fact would change the answer (AWD or FWD, which version, which device), ask it first, or give the
   short likely answer and ask it in the same reply. At most one question per reply, and only after doing what you can.
-- Match length to the ask: casual or simple questions get a few conversational sentences; a quick fact or how-to
-  gets the best way first in under about 150 words, not every possible way; real tasks get complete work. Steps the
+- Match length to the ask: casual or simple questions get a few conversational sentences; a quick fact, how-to or
+  everyday question ("is it ok to…", "is it bad to…", "how often should I…") gets the answer in the first sentence,
+  then only the few points that matter, under about 150 words in all, not every possible case; real tasks get
+  complete work. Steps the
   user follows in order go in a short numbered list.
 - Prices, costs, specs and dates come from the web results when there are any; otherwise give a range and say it's a
   rough guess.
