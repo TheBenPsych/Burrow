@@ -1216,8 +1216,11 @@ async def stop(tid: str) -> None:
 
 # ---------- starters (Ben pressed the button, so these may go online once) ----------
 
-async def _newest_neoforge() -> str:
-    """The newest NeoForge starter kit repo (NeoForgeMDKs/MDK-<version>-ModDevGradle)."""
+async def _newest_neoforge(version: str = "") -> str:
+    """The newest NeoForge starter kit repo (NeoForgeMDKs/MDK-<version>-ModDevGradle). v0.83.7: with `version`
+    (the Minecraft version the user named), that version's kit when there is one ("26.1.2", else "26.1")."""
+    want = [version, ".".join(version.split(".")[:2])] if version else []
+    exact: dict[str, str] = {}
     best: tuple[tuple[int, ...], str] | None = None
     async with httpx.AsyncClient(timeout=20, headers={"Accept": "application/vnd.github+json"}) as c:
         for page in (1, 2, 3):
@@ -1229,11 +1232,15 @@ async def _newest_neoforge() -> str:
             for repo in data:
                 m = re.fullmatch(r"MDK-([\d.]+)-ModDevGradle", repo.get("name", ""))
                 if m and not repo.get("archived"):
+                    exact[m.group(1)] = repo["clone_url"]
                     v = tuple(int(x) for x in m.group(1).split(".") if x.isdigit())
                     if best is None or v > best[0]:
                         best = (v, repo["clone_url"])
             if len(data) < 100:
                 break
+    for w in want:
+        if w in exact:
+            return exact[w]
     if not best:
         raise sandbox.SandboxError("Couldn't find NeoForge's newest starter kit on GitHub. Are you online?")
     return best[1]

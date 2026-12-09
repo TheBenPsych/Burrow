@@ -126,6 +126,8 @@ RULES = {
     "real_photos": "shows real photos from the web (or searches) for a real thing",
     "no_picture": "doesn't make an AI picture",
     "no_story": "no story mode or story writing",
+    "no_job": "doesn't start making something (texture, clip, song) when only asked to see or explain",
+    "no_photos": "doesn't show Wikimedia photos (not a real-world thing)",
     "us": "no UK-only answers (NHS, £, Tesco…) for a US user",
     "carries_topic": "the follow-up stays on the first message's topic",
     "button": "a suggested next-step button was there to press",
@@ -197,6 +199,11 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             put(r, bool(turn.get("photos") or searches), "no real photos and no web search")
         elif r == "picture":
             put(r, bool(_PIC.search(reply) or turn.get("pictures")), "no picture")
+        elif r == "no_job":
+            jobs = [t["name"] for t in turn.get("tools") or [] if t.get("name") in ("page_job", "make_clip", "make_song")]
+            put(r, not jobs, f"started {jobs}")
+        elif r == "no_photos":
+            put(r, not turn.get("photos"), f"{turn.get('photos')} photos shown")
         elif r == "no_picture":
             put(r, not (_PIC.search(reply) or turn.get("pictures")), "made an AI picture")
         elif r == "no_story":

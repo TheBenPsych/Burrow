@@ -101,7 +101,10 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Third check: "Who is the current CEO of OpenAI?" not searched | Done in v0.83.6 |
 | Third check: everyday answers over 180 words (9) | Done in v0.83.6 (prompt), re-check next run |
 | Third check: "difference between SSD and NVMe / git pull and fetch" searched first (harmless, sources added) | Won't fix for now |
-| Ben runs the full check again on v0.83.6 | To do |
+| Friend's test: NeoForge mod for Minecraft 26.1.2 got "you mean 1.21.x, right?" and three questions | Done in v0.83.9 |
+| Ben: "Show me the texture for a Minecraft grass block" showed grey Commons photos and started a texture job | Done in v0.83.9 |
+| Check cases for named versions (NeoForge 26.1.2, Minecraft 26.1) and game "show me" | Done in v0.83.9 |
+| Ben runs the full check again on v0.83.9 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

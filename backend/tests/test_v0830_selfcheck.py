@@ -284,3 +284,44 @@ def test_fixes_from_bens_third_check(monkeypatch):
     assert "RTX 3090" in note and "24 GB" in note and "32 GB of RAM" in note
     assert helpful.pc_note("Can my PC run Cyberpunk 2077?")
     assert not helpful.pc_note("tell me a story about a dragon")
+
+
+def test_named_versions_and_game_looks(monkeypatch):
+    """v0.83.7: a friend's NeoForge mod for Minecraft 26.1.2 got "you mean 1.21.x, right?" and three questions; Ben's
+    "Show me the texture for a Minecraft grass block" got grey Commons photos and started making a texture."""
+    import asyncio
+
+    from burrow import chatfirst, coder, coding, helpful, selfcheck, smarts
+    monkeypatch.setattr(helpful.db, "list_characters", lambda: [])
+    assert coding.named_mc("make a neoforge block mod for minecraft 26.1.2 with these png files") == "26.1.2"
+    assert coding.named_mc("Fabric 1.21.4 mod that adds a ruby") == "1.21.4"
+    assert coding.named_mc("make me a minecraft mod") == ""
+    assert "never ask whether they meant an older one" in coding.RULES
+    assert "Never ask if they meant an older version" in smarts.CORE
+
+    # the starter for the version the user named, when NeoForge has one
+    class R:
+        status_code = 200
+
+        def json(self):
+            return [{"name": f"MDK-{v}-ModDevGradle", "clone_url": f"https://github.com/NeoForgeMDKs/MDK-{v}-ModDevGradle.git"}
+                    for v in ("26.1.2", "26.2", "1.21.10")]
+
+    class C:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def get(self, *a, **k): return R()
+    monkeypatch.setattr(coder.httpx, "AsyncClient", C)
+    assert asyncio.run(coder._newest_neoforge("26.1.2")).endswith("MDK-26.1.2-ModDevGradle.git")
+    assert asyncio.run(coder._newest_neoforge()).endswith("MDK-26.2-ModDevGradle.git")
+    assert asyncio.run(coder._newest_neoforge("1.21.10")).endswith("MDK-1.21.10-ModDevGradle.git")
+
+    text = "Show me the texture for a Minecraft grass block"
+    assert helpful.show_real(text) == "" and helpful.show_digital(text)
+    assert "page_job" not in (chatfirst.pick_tools(text) or ["page_job"])
+    assert "page_job" in chatfirst.pick_tools("make a texture for a grass block")
+    assert helpful.show_real("Show me the Eiffel tower") and not helpful.show_digital("Show me the Eiffel tower")
+    turn = {"tools": [{"name": "page_job", "result": "x"}], "photos": 4, "reply": "ok"}
+    got = selfcheck.check(["no_job", "no_photos"], turn, {"id": "x"})
+    assert not got["no_job"]["ok"] and not got["no_photos"]["ok"]

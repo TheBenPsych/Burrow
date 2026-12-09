@@ -3,6 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.9] – 2026-12-09 · Trusts the version you name; "show me" for game things
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Burrow trusts the version you name.** Ask for a mod for Minecraft 26.1.2 and it writes it for 26.1.2, instead of
+  asking whether you meant an older version it remembers. It picks small details (mod id, names) itself and asks
+  at most one question.
+- **NeoForge mods use the starter for your Minecraft version** when NeoForge has one, not always the newest.
+- **"Check chat answers" has 3 new questions** (a Minecraft 26.1.2 mod, what's new in Minecraft 26.1, and the
+  grass block texture), 122 in all.
+
+### Bug fixes
+- **"Show me the texture for a Minecraft grass block"** links where you can see the real one, instead of showing
+  unrelated grey photos and starting to make a new texture.
+
 ## [0.83.6] – 2026-12-09 · Fixes from the third chat check
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

@@ -2033,6 +2033,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                     and not cont_msg:
                 web = "on"  # v0.83.0 prices, specs and dates are checked with a quick search, not guessed
             real = helpful.show_real(ask_text) if ask_text and not cont_msg and not _is_story(conv) and web_ok else ""
+            if not real and ask_text and not cont_msg and not _is_story(conv) and helpful.show_digital(ask_text):
+                late.append(helpful.DIGITAL_NOTE)  # v0.83.7 a game texture: link where to see it, don't make one
+                photos_shown[0] = True  # no AI drawing of it either
+                if web_ok:
+                    web = "on" if web in ("off", "maybe") else web
             if real:  # v0.83.0 "show me the Eiffel tower": real photos, not four AI drawings
                 yield step("photos", f"Finding real photos of {real}")
                 why = ""
