@@ -12,11 +12,18 @@ from conftest import write_gguf
 
 @pytest.fixture(scope="module")
 def client():
-    from burrow import config, main
-    write_gguf(config.LLM_DIR / "someone__Ctx-GGUF" / "ctx-Q4_K_M.gguf")
-    write_gguf(config.LLM_DIR / "strata-engine__Qwen4-Strata" / "Qwen4-35B-A3B-PLE-strata-Q8_0.gguf")
+    import shutil
+    from burrow import config, db, main
+    dirs = [config.LLM_DIR / "someone__Ctx-GGUF", config.LLM_DIR / "strata-engine__Qwen4-Strata"]
+    write_gguf(dirs[0] / "ctx-Q4_K_M.gguf")
+    write_gguf(dirs[1] / "Qwen4-35B-A3B-PLE-strata-Q8_0.gguf")
     with TestClient(main.app) as c:
         yield c
+        for m in c.get("/api/models").json():  # leave the model list as the other test files expect it
+            if m["repo"] in ("someone/Ctx-GGUF", "strata-engine/Qwen4-Strata"):
+                db.delete_model(m["id"])
+    for d in dirs:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def sse(resp):
@@ -90,8 +97,11 @@ def test_search_and_repo_mark_kinds_that_cant_run(monkeypatch):
             return httpx.Response(200, json=[
                 {"id": "strata-engine/Qwen4-35B-A3B-Strata", "downloads": 1_000_000, "likes": 619, "tags": ["gguf"],
                  "gguf": {"architecture": "strata-ple"}},
+                {"id": "alesha-pro/Looped-Qwen3.8-Flash-Next", "downloads": 50, "likes": 1, "tags": ["gguf", "vllm"],
+                 "siblings": [{"rfilename": "README.md"}, {"rfilename": "ckpt_final.safetensors"}]},
                 {"id": "unsloth/Qwen4-35B-A3B-GGUF", "downloads": 9, "likes": 3, "tags": ["gguf"],
-                 "gguf": {"architecture": "qwen4exp"}}])
+                 "gguf": {"architecture": "qwen4exp"},
+                 "siblings": [{"rfilename": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"}]}])
         if p == "/api/models/strata-engine/Qwen4-35B-A3B-Strata":
             return httpx.Response(200, json={"id": "x", "tags": ["gguf"], "gguf": {"architecture": "strata-ple"}})
         if p == "/api/models/strata-engine/Qwen4-35B-A3B-Strata/tree/main":
@@ -105,8 +115,10 @@ def test_search_and_repo_mark_kinds_that_cant_run(monkeypatch):
     monkeypatch.setattr(hf.gpu, "status", lambda *a, **k: {"available": True, "total_mb": 24576, "name": "RTX 3090"})
     res = asyncio.run(hf.search("Qwen4"))
     assert "gguf" in seen["expand"] and "downloads" in seen["expand"]
-    assert [r["repo"] for r in res] == ["unsloth/Qwen4-35B-A3B-GGUF", "strata-engine/Qwen4-35B-A3B-Strata"]
-    assert res[1]["unsupported"] and not res[0].get("unsupported")
+    assert res[0]["repo"] == "unsloth/Qwen4-35B-A3B-GGUF" and not res[0].get("unsupported")
+    assert {r["repo"] for r in res[1:]} == {"strata-engine/Qwen4-35B-A3B-Strata", "alesha-pro/Looped-Qwen3.8-Flash-Next"}
+    assert all(r["unsupported"] for r in res[1:])
+    assert "no GGUF" in next(r for r in res if "Looped" in r["repo"])["unsupported_text"]
 
     repo = asyncio.run(hf.repo_files("strata-engine/Qwen4-35B-A3B-Strata"))
     assert repo["unsupported"] and "strata-ple" in repo["unsupported_text"]

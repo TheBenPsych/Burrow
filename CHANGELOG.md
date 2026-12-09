@@ -15,6 +15,7 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   for another program with its own engine, so Burrow's chat engine can't run them. Burrow now reads the kind of model
   before you download: search puts these at the bottom with the reason, their files can't be downloaded, and one
   already on your PC shows "Won't run" in the model menu instead of failing after a long wait.
+  Repos that are tagged GGUF but hold no GGUF model file (only files for other programs) are marked the same way.
 
 ### Bug fixes
 - **No more false "This chat is too long".** Any error that mentioned "context" or "tokens" showed that title, even a

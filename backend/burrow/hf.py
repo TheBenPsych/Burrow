@@ -66,7 +66,9 @@ async def _get_json(path: str, params: dict[str, Any] | None = None) -> Any:
     return r.json()
 
 
-SEARCH_FIELDS = ["downloads", "likes", "lastModified", "createdAt", "gated", "tags", "gguf", "trendingScore"]
+SEARCH_FIELDS = ["downloads", "likes", "lastModified", "createdAt", "gated", "tags", "gguf", "trendingScore", "siblings"]
+NO_GGUF_TEXT = ("This repo has no GGUF model file to download, only files for other programs (for example vLLM), "
+                "so there's nothing Burrow's chat engine can run.")
 
 
 async def search(query: str = "", sort: str = "trending", limit: int = 40) -> list[dict[str, Any]]:
@@ -101,6 +103,13 @@ async def search(query: str = "", sort: str = "trending", limit: int = 40) -> li
             "tags": [t for t in tags if not t.startswith(("region:", "base_model:", "license:", "dataset:"))][:12],
         })
         archs.mark(out[-1], str((m.get("gguf") or {}).get("architecture") or ""))
+        sib = m.get("siblings")
+        if isinstance(sib, list) and sib and not any(
+                str(f.get("rfilename", "")).lower().endswith(".gguf") and "mmproj" not in str(f.get("rfilename", "")).lower()
+                for f in sib if isinstance(f, dict)):
+            # v0.83.6: tagged "gguf" on the Hub but holds no GGUF model (Ben found "Looped-Qwen3.8-Flash-Next")
+            out[-1]["unsupported"] = True
+            out[-1]["unsupported_text"] = NO_GGUF_TEXT
     out.sort(key=lambda r: bool(r.get("unsupported")))  # ones that can't run go to the bottom, marked
     return out
 
