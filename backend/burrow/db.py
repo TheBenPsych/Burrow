@@ -203,7 +203,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if "facts_upto" not in cols:  # last message already checked for story facts
         conn.execute("ALTER TABLE conversations ADD COLUMN facts_upto TEXT NOT NULL DEFAULT ''")
     if "facts_pending" not in cols:  # v0.85.1: story facts Burrow suggested that you haven't added or dismissed yet
-        conn.execute("ALTER TABLE conversations ADD COLUMN facts_pending TEXT NOT NULL DEFAULT '[]'")
+        conn.execute("ALTER TABLE conversations ADD COLUMN facts_pending TEXT NOT NULL DEFAULT ''")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
     if "pinned" not in cols:
         conn.execute("ALTER TABLE projects ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
@@ -315,7 +315,8 @@ def _conv(r: sqlite3.Row | None) -> dict[str, Any] | None:
     d["settings"] = json.loads(d["settings"] or "{}")
     d["pinned"] = bool(d.get("pinned"))
     try:
-        d["facts_pending"] = [str(x) for x in json.loads(d.get("facts_pending") or "[]") if str(x).strip()]
+        raw = d.get("facts_pending")
+        d["facts_pending"] = [str(x) for x in (json.loads(raw) if raw else []) if str(x).strip()]
     except (ValueError, TypeError):
         d["facts_pending"] = []
     return d
