@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.83.6] – 2026-12-09 · Clearer model errors, no models that can't run, no false "chat is too long"
+## [0.83.7] – 2026-12-09 · Clearer model errors, no models that can't run, no false "chat is too long"
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -25,6 +25,22 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   and tries again by itself. If the reply was already written, it's kept with a Continue button instead of an error.
 - **The same message isn't saved twice.** Sending a message again after it got no reply now answers the one already
   in the chat.
+
+## [0.83.6] – 2026-12-09 · Fixes from the third chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Everyday questions get shorter answers**: "is it OK to…", "is it bad to…" and "how often should I…" lead with
+  the answer and keep to the few points that matter.
+
+### Bug fixes
+- **"What graphics card do I have?" gets a real answer.** Burrow tells the chat this PC's graphics card, memory and
+  processor when you ask about your own PC, instead of the model trying to run a command.
+- **Suggested next-step buttons show up more often.** Suggestions written as a numbered list were thrown away.
+- **"Write a complaint email about my internet…" no longer searches the web first** ("internet" was read as "search
+  the internet").
+- **"Who is the current CEO of…" is checked on the web.**
 
 ## [0.83.5] – 2026-12-09 · Two kinds of model picks: on the card, and card + RAM
 
