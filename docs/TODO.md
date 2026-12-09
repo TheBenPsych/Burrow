@@ -131,6 +131,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | No look-alike rows in a model's file list; real sizes for every file | Done in v0.83.5 |
 | Civitai search (Models and LoRAs) failing with "error 400 browsingLevel"; readable Civitai error box (thread "Fix Civitai search error on image models") | Done in v0.83.9 |
 | "What's new" notes: garbled arrow (â†’) and lines breaking mid-sentence | Done in v0.83.9 |
+| Plain steps for models that need a Hugging Face sign-in; Download greyed out without a token | Done in v0.85.0 |
 | Picks, labels and estimates always from the user's own hardware, never Ben's (friend's 4080 report) | Done in v0.83.8 |
 | Where Models and Recommended setups live (now name menu → All tools; Settings move never built): Ben to pick | To do |
 | Updater: no "missing files" message mid-update | Done in v0.81.1 |
