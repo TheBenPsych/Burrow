@@ -111,7 +111,7 @@ export type HubResult = { repo: string; author: string; name: string; downloads:
   updated: string; gated: boolean; tags: string[] };
 export type HubFile = { key: string; files: string[]; size_bytes: number; oids: Record<string, string>;
   quant: string; parts: number; need_mb: number; fit: FitLevel; fit_text: string; recommended?: boolean;
-  room_for_images?: boolean;
+  room_for_images?: boolean; ram_recommended?: boolean; ram_mb?: number; variant?: string;
   model_id: string; installed: boolean };
 export type HubRepo = { repo: string; gated: boolean; license: string; tags: string[]; budget_mb: number;
   ctx: number; files: HubFile[]; vision?: HubVision | null };

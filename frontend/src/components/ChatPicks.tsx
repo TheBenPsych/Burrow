@@ -1,7 +1,7 @@
 // v0.81.2: "Recommended for your PC" at the top of Models → Get chat models, so the picks are where people look for
 // models. Same list as the Recommended setups page (fetched from GitHub daily), chat models only.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RecOverview, RecPick, recApi } from "../recommend";
+import { RamPick, RecOverview, RecPick, recApi } from "../recommend";
 import "../setups.css";
 import { IconCheck, IconDownload } from "./icons";
 import { ErrorNote } from "./CopyForClaude";
@@ -63,6 +63,7 @@ export function ChatPicks({ go, onStarted }: { go: (page: string, id?: string) =
       </div>
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="setup-picks">
+        <div className="lbl">Fits on your graphics card: fastest</div>
         {picks.length === 0 && <div className="hint">No chat picks for this card yet.</div>}
         {picks.map(({ pick: p, job }, i) => (
           <div key={p.key} className="setup-pick">
@@ -82,9 +83,68 @@ export function ChatPicks({ go, onStarted }: { go: (page: string, id?: string) =
           </div>
         ))}
       </div>
+      <RamPicks picks={data.ram_picks || []} busy={busy} done={done} get={get} />
       <div className="row" style={{ marginTop: 6 }}>
         <button className="btn small ghost" onClick={() => go("setups")}>See full setups (chat + pictures)</button>
       </div>
+    </div>
+  );
+}
+
+/** "Uses your graphics card and RAM together" picks (also on the Recommended setups page). */
+export function RamPicks({ picks, busy, done, get }: {
+  picks: RamPick[]; busy: string; done: Record<string, string>; get: (key: string) => void;
+}) {
+  if (!picks.length) return null;
+  return (
+    <div className="setup-picks">
+        <div className="lbl">Uses your graphics card and RAM together: smarter, a little slower</div>
+        {picks.map((p: RamPick, i) => (
+          <div key={"ram" + p.key} className="setup-pick">
+            <div className="row wrap" style={{ gap: 8 }}>
+              <a className="pick-name" href={p.link || undefined} target="_blank" rel="noreferrer">{p.name}</a>
+              {i === 0 && p.ram_ok && <span className="badge accent">Best quality</span>}
+              {p.quant && <span className="badge" title="Size option (quantization)">{p.quant}</span>}
+              <span className="badge">{p.size_gb.toFixed(1)} GB file</span>
+              {p.ram_ok
+                ? <span className="badge tight" title="Part of its experts sit in normal RAM">{p.ram_gb > 0 ? `About ${p.ram_gb.toFixed(0)} GB in RAM` : "Fits on the card"}</span>
+                : <span className="badge too_big">Needs more RAM than this PC has{p.ram_total_gb ? ` (${p.ram_total_gb} GB)` : ""}</span>}
+              <span className="grow" />
+              {p.installed ? <span className="badge fits"><IconCheck className="ico" /> Downloaded</span>
+                : p.ram_ok && <button className="btn small" disabled={busy === p.key}
+                  onClick={() => get(p.key)}><IconDownload /> {busy === p.key ? "Starting…" : "Get"}</button>}
+            </div>
+            <div className="sub">{p.why}{p.speed ? ` ${p.speed}` : ""}</div>
+            {done[p.key] && <div className="hint"><IconDownload className="ico" /> {done[p.key]}</div>}
+          </div>
+        ))}
+        <div className="hint">Keep a browser with lots of tabs closed while these run: they share your normal RAM.</div>
+      </div>
+  );
+}
+
+/** RamPicks with its own Get buttons, for pages that don't have them. */
+export function RamPicksCard({ picks, onStarted }: { picks: RamPick[]; onStarted?: () => void }) {
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState<Record<string, string>>({});
+  if (!picks.length) return null;
+  const get = async (key: string) => {
+    setBusy(key); setErr("");
+    try {
+      const r = await recApi.getModel(key);
+      setDone((d) => ({ ...d, [key]: r.state === "installed" ? "Already downloaded." : "Downloading. Watch it on the Models page." }));
+      onStarted?.();
+    } catch (e) { setErr((e as Error).message); }
+    setBusy("");
+  };
+  return (
+    <div className="card setup-card">
+      <h2>Bigger and smarter: uses your RAM too</h2>
+      <div className="hint">These don't fit on your graphics card alone, so Burrow keeps part of them in normal RAM. They write
+        better and run a little slower. The picks above fit on the card and are the fastest.</div>
+      {err && <ErrorNote>{err}</ErrorNote>}
+      <RamPicks picks={picks} busy={busy} done={done} get={get} />
     </div>
   );
 }

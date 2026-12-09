@@ -168,7 +168,7 @@ async def repo_tree(repo: str) -> list[dict[str, Any]]:
 # v0.81.2: what Burrow learned from the first few MB of a file on Hugging Face, by file id (it never changes).
 _HEADER_CACHE: dict[str, dict[str, Any]] = {}
 HEADER_TRIES = (12 * 1024 * 1024, 48 * 1024 * 1024)  # most headers are 3-10 MB (the word list); a few are bigger
-MAX_HEADER_PROBES = 6
+MAX_HEADER_PROBES = 16  # v0.83.5: every size worth a look (was 6, which left the bigger ones guessed)
 MOE_NAME_RE = re.compile(r"(?<![a-z0-9])a\d+(?:\.\d+)?b(?![a-z0-9])", re.I)  # "-A3B": a mixture-of-experts model
 
 
@@ -239,12 +239,79 @@ def _rate(grp: dict[str, Any], ctx: int, budget: int, info: dict[str, Any] | Non
         if spill:
             level, text = "tight", "Fits: some of its experts will sit in normal RAM (a little slower)"
             need = spill["need_mb"]
+            grp["ram_mb"] = spill["ram_mb"]
+            grp["ram_layers"] = spill["n_cpu_moe"]
+            grp["layers"] = int(info.get("layers") or 0)
     grp["need_mb"] = need
     grp["fit"] = level
     grp["fit_text"] = text
     if info is not None:
         grp["lazy_bytes"] = lazy
         grp["measured"] = True  # sizes read from the file itself, not guessed
+
+
+# v0.83.5: quality order of the usual sizes, lowest first ("UD-" and "_XL" builds count a little higher). The star goes
+# to the best quality that runs, not the biggest file: a Qwen4 build can keep more of itself on the drive and so be
+# smaller on the card than a lower-quality size.
+QUALITY = ["TQ1_0", "IQ1_S", "IQ1_M", "TQ2_0", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ2_M", "Q2_K", "Q2_K_S", "Q2_K_L",
+           "IQ3_XXS", "IQ3_XS", "Q3_K_S", "IQ3_S", "IQ3_M", "Q3_K_M", "Q3_K_L", "Q3_K_XL", "IQ4_XS", "IQ4_NL",
+           "Q4_0", "Q4_K_S", "Q4_1", "MXFP4", "MXFP4_MOE", "Q4_K_M", "Q4_K_L", "Q4_K_XL", "Q5_0", "Q5_K_S", "Q5_1",
+           "Q5_K_M", "Q5_K_L", "Q5_K_XL", "Q6_K", "Q6_K_L", "Q6_K_XL", "Q8_0", "Q8_K_XL", "BF16", "F16", "F32"]
+
+
+def quality_rank(quant: str) -> float:
+    q = quant.upper()
+    ud = q.startswith("UD-")
+    q = q.removeprefix("UD-")
+    if q in QUALITY:
+        return QUALITY.index(q) + (0.5 if ud else 0)
+    m = re.match(r"I?Q(\d)", q)
+    return QUALITY.index(f"Q{m.group(1)}_K_M") - 0.1 if m and f"Q{m.group(1)}_K_M" in QUALITY else -1
+
+
+def runs_well(grp: dict[str, Any]) -> bool:
+    """Fits on the card, or keeps at most half its layers' experts in normal RAM (more than that gets slow)."""
+    if grp["fit"] == "too_big" or grp["quant"] == "GGUF":
+        return False
+    layers = int(grp.get("layers") or 0)
+    return not grp.get("ram_layers") or (layers > 0 and grp["ram_layers"] <= layers // 2)
+
+
+def pick_sizes(groups: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """(the star: best quality that runs fully on the graphics card,
+        the best quality that runs well with some experts in normal RAM, if that's better than the star)."""
+    def best(cands: list[dict[str, Any]]) -> dict[str, Any] | None:
+        cands = [g for g in cands if not grp_is_tiny(g)] or cands
+        return max(cands, key=lambda g: (quality_rank(g["quant"]), g["size_bytes"]), default=None)
+    on_card = best([g for g in groups if runs_well(g) and not g.get("ram_layers")])
+    with_ram = best([g for g in groups if runs_well(g) and g.get("ram_layers")])
+    if on_card is None:
+        return with_ram, None
+    if with_ram is not None and quality_rank(with_ram["quant"]) > quality_rank(on_card["quant"]):
+        return on_card, with_ram
+    return on_card, None
+
+
+def label_duplicates(groups: list[dict[str, Any]]) -> None:
+    """Two builds of the same size in one repo (a "v2", a folder): name each so they don't look like one listed twice."""
+    by: dict[str, list[dict[str, Any]]] = {}
+    for g in groups:
+        by.setdefault(g["quant"].upper(), []).append(g)
+    for same in by.values():
+        if len(same) < 2:
+            continue
+        names = [g["key"].rsplit("/", 1)[-1] for g in same]
+        pre = 0
+        while all(len(n) > pre for n in names) and len({n[pre] for n in names}) == 1:
+            pre += 1
+        shorts = [re.sub(re.escape(g["quant"]), "", n[pre:], flags=re.I).strip("-_. ") for g, n in zip(same, names)]
+        if len(set(shorts)) == len(shorts) and all(shorts):
+            for g, sh in zip(same, shorts):
+                g["variant"] = sh
+            continue
+        for g, sh in zip(same, shorts):  # same name: tell them apart by how they're stored
+            folder = g["key"].rsplit("/", 1)[0] if "/" in g["key"] else ""
+            g["variant"] = sh or (f"{folder} folder" if folder else ("split download" if g["parts"] > 1 else "single file"))
 
 
 async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
@@ -256,23 +323,15 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     probe = [grp for grp in groups if _worth_probing(repo, grp, budget)][:MAX_HEADER_PROBES]
     headers_got = await asyncio.gather(*(_group_header(repo, grp) for grp in probe)) if probe else []
     found = {id(grp): h for grp, h in zip(probe, headers_got)}
-    best = best_shared = None
     for grp in groups:  # sorted small -> large
         _rate(grp, ctx, budget, found.get(id(grp)))
-        need = grp["need_mb"]
-        grp["room_for_images"] = budget > 0 and grp["fit"] == "fits" and need <= budget - fit.IMAGE_RESERVE_MB
-        real_quant = grp["quant"] != "GGUF"
-        if grp["fit"] == "fits" and real_quant:
-            best = grp
-        if grp["room_for_images"] and real_quant:
-            best_shared = grp
-    if best is None:  # nothing fits outright: the biggest one that still runs (experts in RAM, smaller memory)
-        best = next((grp for grp in reversed(groups) if grp["fit"] == "tight" and grp["quant"] != "GGUF"
-                     and not grp_is_tiny(grp)), None)
-    # Prefer a size that leaves room for images (Burrow's story mode), unless it's a very low quality squeeze.
-    pick = best_shared if best_shared is not None and not grp_is_tiny(best_shared) else best
+        grp["room_for_images"] = budget > 0 and grp["fit"] == "fits" and grp["need_mb"] <= budget - fit.IMAGE_RESERVE_MB
+    pick, ram_pick = pick_sizes(groups)
+    label_duplicates(groups)
     if pick is not None:
         pick["recommended"] = True
+    if ram_pick is not None:
+        ram_pick["ram_recommended"] = True
     for grp in groups:
         grp.pop("part_sizes", None)
     tags = info.get("tags") or []

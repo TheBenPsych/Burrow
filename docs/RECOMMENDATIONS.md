@@ -81,3 +81,15 @@ community repos (obsxrver, Winnougan) and are not listed until one is tested.
   v0.75.2 and newer add a "No graphics card" tier in memory (`recommend.plus_no_card`) from the smallest card's
   chat-only setups, so older versions that read the same file see no change.
 - `zimage-turbo-int8` is now also an alternative on the 12 GB `realistic` and `pictures` setups.
+
+## Revision 9 (2026-12-09): picks that use normal RAM too
+- New top-level list `ram_picks`: `{tier, variant, model}`. Each model must be an expert (MoE) chat model with
+  `experts`, `layers`, `gpu_gb` and `kv_kb_per_token`; optional `speed` text. Burrow shows them under "Uses your
+  graphics card and RAM together" on Models → Get chat models and on Recommended setups, with how much goes in RAM
+  (recommend.ram_plan: estimate at 32K memory, q8 KV, keeping 8 GB of RAM for Windows and the browser).
+- 24 GB: Qwen4 35B-A3B at Q6 (unsloth UD-Q6_K_XL, 28.4 GiB to place) and the same uncensored build as the main pick
+  at Q6_K (29.4 GiB, its word table is Q8_0 = 21.8 GB on the drive) and Q5_K_M (25.9 GiB, table Q5_1 = 15.4 GB).
+  Table types checked in bartowski's `layouts/*.tensor-types.txt`. Speeds are estimates from published 3090 runs
+  (all experts in RAM ~41 tok/s, about a fifth of layers in RAM ~86 tok/s).
+- 16 and 12 GB cards: the normal IQ4_XS Qwen4 picks, with part of their experts in RAM.
+- Bigger expert models (gpt-oss-120b, 122B-A10B) need 64 GB+ of RAM, so none are listed for 32 GB PCs.

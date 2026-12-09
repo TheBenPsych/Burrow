@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { SetupCard } from "../components/RecommendedSetup";
+import { RamPicksCard } from "../components/ChatPicks";
 import { IconRefresh } from "../components/icons";
 import { RecOverview, recApi } from "../recommend";
 import { ErrorNote } from "../components/CopyForClaude";
@@ -71,6 +72,7 @@ export function SetupsPage({ go }: { go: (page: string, id?: string) => void }) 
                   onInstalled={() => load({ uncensored: data.uncensored, tier })} />
               ))}
             </div>
+            <RamPicksCard picks={data.ram_picks || []} onStarted={() => load({ uncensored: data.uncensored, tier })} />
             <div className="row"><button className="btn ghost" onClick={() => go("models")}>See downloads on the Models page</button></div>
           </>}
           {!data && !err && <div className="empty"><span className="spinner" /> Loading…</div>}

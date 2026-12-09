@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.83.5] – 2026-12-09 · Two kinds of model picks: on the card, and card + RAM
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Picks that use your normal RAM too.** Models → Get chat models and Recommended setups now show two lists: models
+  that fit on your graphics card (fastest), and bigger, higher-quality sizes that keep part of themselves in normal
+  RAM (smarter, a little slower). Each shows about how much goes in RAM, and says so if your PC doesn't have enough.
+- **A second badge in a model's file list.** The star marks the best quality that fits on your graphics card, and
+  "Uses RAM" marks the best quality that still runs well with part of it in RAM.
+
+### Bug fixes
+- **The star no longer goes to a very small size.** It used to prefer sizes that left room for a picture model, so
+  it could star a low-quality IQ2 file. Burrow swaps chat and pictures by itself, so the star now goes to the best
+  quality that fits.
+- **Look-alike rows in a file list now say how they differ** (for example "v2" or "split download") instead of
+  showing the same size name twice.
+- **Every size in a file list now shows its real memory use.** Burrow read the true size of only the first six
+  files; it now reads them all.
+
 ## [0.83.4] – 2026-12-09 · Web search runs again for news, prices and deals
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

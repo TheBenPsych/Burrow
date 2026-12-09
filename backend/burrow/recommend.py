@@ -94,6 +94,11 @@ def validate(data: Any) -> list[str]:
         for a in s.get("chat_alternatives", []):  # v0.55.0: other chat models for the same job
             if a not in models or models[a]["role"] != "chat":
                 errs.append(f"setup {sid}: bad chat alternative {a}")
+    for r in data.get("ram_picks", []) or []:  # v0.83.5: bigger models that keep some experts in normal RAM
+        if not isinstance(r, dict) or r.get("tier") not in tier_ids or r.get("variant") not in ("uncensored", "standard") \
+                or r.get("model") not in models or models[r["model"]]["role"] != "chat" \
+                or not models[r["model"]].get("experts"):
+            errs.append(f"ram pick {r}: needs a tier, a variant and an expert chat model")
     return errs
 
 
@@ -367,7 +372,47 @@ def overview(uncensored: bool | None = None, tier: str | None = None) -> dict[st
         "detected_tier": detected["id"] if detected else None, "tier": chosen["id"],
         "gpu_name": g.get("name", ""), "budget_mb": budget, "projects": projects,
         "newer": newer_available(),
+        "ram_picks": ram_picks(data, chosen["id"], want, budget),
     }
+
+
+# v0.83.5: RAM Burrow counts on for Windows, the browser and Burrow itself when it plans experts in normal RAM.
+RAM_PICK_RESERVE_MB = 8 * 1024
+RAM_PICK_CTX = 32768
+
+
+def ram_plan(model: dict[str, Any], budget_mb: int, ram_total_mb: int, ctx: int = RAM_PICK_CTX) -> dict[str, Any]:
+    """How a bigger expert model splits between the graphics card and normal RAM on this PC.
+    ram_gb = experts that sit in normal RAM; ok = this PC has the RAM for it (with Windows and the browser open)."""
+    from . import llm
+    kv = model.get("kv_kb_per_token")
+    size, kvb = int(model.get("gpu_gb", model.get("size_gb", 0)) * 1024 ** 3), int(kv * 1024) if kv else None
+    need = fit.estimate_mb(size, ctx, kvb, "q8_0")
+    if budget_mb > 0 and need <= budget_mb * 0.9:
+        return {"ram_gb": 0.0, "ok": True, "on_card": True}
+    info = {"experts": model["experts"], "layers": model.get("layers", 40)}
+    usable = max(ram_total_mb - RAM_PICK_RESERVE_MB + llm.MOE_RAM_FLOOR_MB, 0)  # moe_spill keeps its own floor
+    spill = llm.moe_spill(info, size, ctx, kvb, budget_mb, usable) if budget_mb > 0 else None
+    if spill:
+        return {"ram_gb": round(spill["ram_mb"] / 1024, 1), "ok": True, "on_card": False}
+    over = max(need - int(budget_mb * 0.9), 0)
+    return {"ram_gb": round(over / 1024, 1), "ok": False, "on_card": False}
+
+
+def ram_picks(data: dict[str, Any], tier: str, want: str, budget_mb: int) -> list[dict[str, Any]]:
+    """The list's "uses your RAM too" chat picks for this tier, standard or uncensored, best first."""
+    from . import warm
+    total = int(warm.ram().get("total_mb", 0) or 0)
+    out = []
+    for r in data.get("ram_picks", []) or []:
+        if r.get("tier") != tier or r.get("variant") != want or r.get("model") not in data["models"]:
+            continue
+        m = data["models"][r["model"]]
+        plan = ram_plan(m, budget_mb, total)
+        out.append({**_model_out(r["model"], m, RAM_PICK_CTX, budget_mb), "slot": "chat",
+                    "ram_gb": plan["ram_gb"], "ram_ok": plan["ok"], "ram_total_gb": round(total / 1024),
+                    "speed": m.get("speed", "")})
+    return out
 
 
 def find_setup(sid: str) -> dict[str, Any] | None:
@@ -451,7 +496,9 @@ async def get_model(key: str) -> dict[str, Any]:
         raise RecError("That model isn't in the list any more. Refresh the page.")
     budget = fit.total_budget_mb(gpu.status())
     if m["role"] == "chat" and budget and _fit(m, 8192, budget) == "too_big":
-        raise RecError("Too big for your graphics card.")
+        from . import warm
+        if not (m.get("experts") and ram_plan(m, budget, int(warm.ram().get("total_mb", 0) or 0))["ok"]):
+            raise RecError("Too big for your graphics card and RAM together.")
     r = await _start_one(key, data, 32768)
     return {**r, "name": data["models"][r["model"]].get("name", r["model"])}
 
