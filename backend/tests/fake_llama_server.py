@@ -19,6 +19,10 @@ if os.environ.get("FAKE_LLAMA_ARGS"):  # tests read the command line the engine 
 if args.m and "nospec" in args.m and "--spec-type" in sys.argv:
     print("error: speculative decoding not supported for this model (fake)", flush=True)
     raise SystemExit(1)
+if args.m and "strata" in args.m:  # v0.83.6: a kind of model this engine doesn't know
+    print("0.00.174.683 E llama_model_load: error loading model: unknown model architecture: 'strata-ple'", flush=True)
+    print("0.00.174.691 E llama_model_load_from_file_impl: failed to load model", flush=True)
+    raise SystemExit(1)
 if args.m and "broken" in args.m:
     print("error: failed to load model (fake)", flush=True)
     raise SystemExit(1)
@@ -98,6 +102,18 @@ class H(BaseHTTPRequestHandler):
         if os.environ.get("FAKE_LLAMA_BODIES"):  # tests check the sampling settings Burrow sent
             with open(os.environ["FAKE_LLAMA_BODIES"], "a") as _f:
                 _f.write(json.dumps(body) + "\n")
+        limit = int(os.environ.get("FAKE_LLAMA_NCTX_CHARS") or 0)  # v0.83.6: a model with little memory
+        if limit and body.get("messages") and len(json.dumps(body["messages"])) > limit:
+            out = json.dumps({"error": {"code": 400, "type": "exceed_context_size_error",
+                                        "message": "the request exceeds the available context size, try increasing it",
+                                        "n_prompt_tokens": len(json.dumps(body["messages"])) // 3,
+                                        "n_ctx": limit // 3}}).encode()
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+            return
         if body.get("tools"):
             return self.agent(body)
         last = body["messages"][-1]["content"]

@@ -4,7 +4,7 @@ import struct
 import pytest
 
 
-def _gguf(path, tensors, arch="qwen4"):
+def _gguf(path, tensors, arch="qwen4exp"):
     """A tiny but valid GGUF file: tensors = [(name, bytes)]."""
     def s(x):
         b = x.encode()
