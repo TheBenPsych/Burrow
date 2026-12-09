@@ -234,3 +234,33 @@ export function ArtCard({ aid, onOpen }: { aid: string; onOpen: () => void }) {
     </div>
   );
 }
+
+/** v0.86.0 a Pixel Designer design (a design sheet, a 3D block model or a building) started from a chat. */
+export function DesignCard({ did, onOpen }: { did: string; onOpen: (id: string) => void }) {
+  type D = { id: string; kind: string; name: string; state: string; status: string; error: string; working: boolean; updated?: number; children?: string[] };
+  const [d, setD] = useState<D | null>(null);
+  const [gone, setGone] = useState(false);
+  const load = useCallback(() => req<D>("GET", `/api/designer/${did}`).then(setD).catch(() => setGone(true)), [did]);
+  useEffect(() => { load(); }, [load]);
+  const busy = !d || d.working || d.state === "queued" || d.state === "working";
+  useEffect(() => {
+    if (!busy || gone) return;
+    const h = window.setInterval(load, 2500);
+    return () => window.clearInterval(h);
+  }, [busy, gone, load]);
+  if (gone) return null;
+  const label = d?.kind === "sheet" ? "design sheet" : d?.kind === "build" ? "building" : d?.kind === "model" ? "3D model" : "design";
+  return (
+    <div className={"build-card" + (d?.state === "done" ? " ok" : "")} role="status" aria-live="polite">
+      <div className="build-head">
+        {busy ? <span className="spinner" /> : d?.state === "done" ? <IconCheck className="ico good" /> : <IconX className="ico" />}
+        <b className="grow">{busy ? `Designing the ${label}…` : d?.state === "done" ? `Your ${label} is ready` : "It stopped"}</b>
+        <button className="btn small ghost" onClick={() => onOpen(did)}>Open in Pixel Designer</button>
+      </div>
+      {busy && d?.status && <div className="build-now hint">{d.status}</div>}
+      {d?.error && <div className="build-done hint">{d.error}</div>}
+      {d && <img className="design-card-img" src={`/api/designer/${did}/preview.png?size=512&v=${d.updated || 0}`} alt={`${d.name} ${label}`}
+        onClick={() => onOpen(did)} />}
+    </div>
+  );
+}

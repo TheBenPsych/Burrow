@@ -50,7 +50,7 @@ import { ModelMenu, describe } from "../components/ModelMenu";
 import { PlusMenu, Tri, triOf, withMode } from "../components/Plus";
 import { ErrorNote } from "../components/CopyForClaude";
 import { FolderSources } from "../components/FolderSources";
-import { ActionCards, ArtCard, BuildCard, BuildRef, ReplyStats } from "../components/BuildCard";
+import { ActionCards, ArtCard, BuildCard, BuildRef, DesignCard, ReplyStats } from "../components/BuildCard";
 
 type Step = { id: string; text: string; state: "active" | "done" | "error" };
 type Live = { content: string; reasoning: string; steps: Step[]; thinkStart?: number; thinkEnd?: number;
@@ -1106,6 +1106,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <FlowCard key={fid} fid={fid} onOpen={go} onSend={sendText} />)}
                 {m.role === "assistant" && (conv.settings.art as Record<string, string> | undefined)?.[m.id] &&
                   <ArtCard aid={(conv.settings.art as Record<string, string>)[m.id]} onOpen={() => go("gameart")} />}
+                {m.role === "assistant" && (conv.settings.designs as Record<string, string> | undefined)?.[m.id] &&
+                  <DesignCard did={(conv.settings.designs as Record<string, string>)[m.id]} onOpen={(id) => go("designer", id)} />}
                 {m.role === "assistant" && (conv.settings.builds as Record<string, BuildRef> | undefined)?.[m.id]
                   ? <BuildCard build={(conv.settings.builds as Record<string, BuildRef>)[m.id]} onOpen={(pid) => go("code", pid)} />
                   : m.role === "assistant" && i === msgs.length - 1 && !streaming && hasCode(m.content) &&

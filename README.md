@@ -100,6 +100,10 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   figure you can spin around, open in Blender or send to a 3D printer (.stl).
 - 🟩 **Game art**: **Game art** (All tools → Game art) makes 16×16 pixel-art Minecraft textures (items and blocks) that go straight
   into your mod's textures folder, and sprite sheets for games (one character in many poses, lined up in one PNG).
+- 🎨 **Pixel Designer**: **All tools → Pixel Designer** designs Minecraft textures, 3D block models and whole buildings
+  from a sentence. Your picture model draws a draft, your chat model fixes the real pixels or blocks and checks its own
+  work, and you ask for changes in plain words. Ask a chat "what could my Minecraft item look like?" and you get a
+  design sheet of real 16×16 textures. Buildings download as a data pack you place with one command.
 - 🩹 **Crash log fixer**: paste a Minecraft crash report or latest.log into any chat (or All tools → Game art → Fix a crash)
   and Burrow says which mod is to blame and how to fix it, step by step.
 - 📁 **Ask your folder**: add a folder of your own files to a project and the AI answers from them, naming the file.
