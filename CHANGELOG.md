@@ -3,6 +3,17 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.85.0] – 2026-12-09 · Clear steps for models that need a sign-in
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **"Login needed" now explains itself.** Models whose makers ask for a free Hugging Face sign-in say so in plain words,
+  with three steps to get access and a button that opens the right Settings card. Download stays greyed out until a
+  token is saved, so it can't fail halfway.
+- **Files without a size name show "Unlabeled"** (hover to see the file name) instead of a bare "GGUF".
+- **The file list no longer mentions the picture-model icon**, which went away with the new star rules.
+
 ## [0.84.1] – 2026-12-09 · Trusts the version you name; "show me" for game things
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

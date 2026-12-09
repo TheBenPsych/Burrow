@@ -280,20 +280,25 @@ function Browse({ sys, go, onStarted }: { sys: SystemInfo | null; go: (page: str
                     {r.unsupported && <div className="sub" style={{ color: "var(--bad)" }}>Won't run in Burrow. {r.unsupported_text}</div>}
                   </div>
                   {r.unsupported && <span className="badge too_big" title={r.unsupported_text}>Won't run in Burrow</span>}
-                  {r.gated && <span className="badge tight" title="Needs a Hugging Face account and token">Login needed</span>}
+                  {r.gated && <span className="badge tight" title="Its makers ask you to sign in to Hugging Face and accept their terms before downloading. Open it for the steps.">Needs sign-in</span>}
                   <span className="sub row" style={{ gap: 4 }}><IconDownload className="ico" />{fmtNum(r.downloads)}</span>
                   <span className="sub row" style={{ gap: 4 }}><IconHeart className="ico" />{fmtNum(r.likes)}</span>
                 </div>
               ))}
             </div>
           )}
-      {open && <RepoModal repo={open} onClose={() => setOpen(null)} onStarted={() => { onStarted(); setOpen(null); }} />}
+      {open && <RepoModal repo={open} go={go} onClose={() => setOpen(null)} onStarted={() => { onStarted(); setOpen(null); }} />}
     </div>
   );
 }
 
-function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => void; onStarted: () => void }) {
+function RepoModal({ repo, go, onClose, onStarted }: {
+  repo: string; go: (page: string, id?: string) => void; onClose: () => void; onStarted: () => void;
+}) {
   const [data, setData] = useState<HubRepo | null>(null);
+  const [hasToken, setHasToken] = useState<boolean | null>(null);
+  useEffect(() => { api.settings().then((x) => setHasToken(!!x.hf_token_set)).catch(() => setHasToken(null)); }, []);
+  const locked = !!data?.gated && hasToken === false;  // v0.83.9: a gated model can't download without a token
   const [err, setErr] = useState("");
   const [withEyes, setWithEyes] = useState(true);
   useEffect(() => { api.hubRepo(repo).then(setData).catch((e) => setErr(e.message)); }, [repo]);
@@ -307,12 +312,30 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
         <div className="row wrap" style={{ gap: 6 }}>
           <a href={`https://huggingface.co/${repo}`} target="_blank" rel="noreferrer" className="ext-link">View on Hugging Face <GlyphSvg name="external" /></a>
           {data?.license && <span className="badge">License: {data.license}</span>}
-          {data?.gated && <span className="badge tight">Login needed</span>}
+          {data?.gated && <span className="badge tight" title="The people who made this model ask everyone to sign in to Hugging Face and accept their terms before downloading.">
+            Needs a free Hugging Face sign-in</span>}
         </div>
         <div className="hint">Each file is the same model at a different quality: higher is smarter but needs more memory.
-          <IconStar className="ico inline filled" /> marks the best quality that fits on your graphics card. <b>Uses RAM</b> marks
-          the best quality that still runs well with part of it in your normal RAM (smarter, a little slower).
-          <IconImage className="ico inline" /> means it leaves room for a picture model at the same time.</div>
+          {" "}<IconStar className="ico inline filled" /> marks the best quality that fits on your graphics card. <b>Uses RAM</b> marks
+          the best quality that still runs well with part of it in your normal RAM (smarter, a little slower).</div>
+        {data?.gated && (hasToken === false ? (
+          <div className="notice warn">
+            <b>This one needs a free Hugging Face account before it can download.</b> Its makers ask everyone to sign in and
+            accept their terms first. Do this once:
+            <ol style={{ margin: "6px 0 6px 18px", padding: 0 }}>
+              <li>Click <b>View on Hugging Face</b> above. Sign in (or make a free account), then click the button that agrees to
+                the terms and asks for access.</li>
+              <li>Open <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">huggingface.co/settings/tokens</a>,
+                click <b>Create new token</b>, choose <b>Read</b>, and copy it.</li>
+              <li>Click the button below, paste the token into <b>Hugging Face token</b>, and press <b>Save</b>. Then open this model again.</li>
+            </ol>
+            <button className="btn small" onClick={() => { onClose(); go("settings", "privacy"); }}>Open Settings</button>
+            {" "}Or pick a different model: most don't need this.
+          </div>
+        ) : hasToken && (
+          <div className="hint">This model asks for a Hugging Face sign-in. Burrow uses your saved token. If the download is refused,
+            open its page and make sure you clicked to accept its terms.</div>
+        ))}
         {err && <ErrorNote>{err}</ErrorNote>}
         {!data && !err && <div className="muted"><span className="spinner" /> Loading files…</div>}
         {data && data.files.length === 0 && <div className="notice">No .gguf chat model files in this repo.</div>}
@@ -323,9 +346,8 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
         <div className="list">
           {data?.files.map((f) => (
             <div className="item" key={f.key} style={{ padding: "10px 12px" }}>
-              <span className="quant">{f.quant}</span>
+              <span className="quant" title={f.files[0]}>{f.quant === "GGUF" ? "Unlabeled" : f.quant}</span>
               {f.recommended && <span className="file-flag" title="Best pick for your GPU"><IconStar className="ico filled" /></span>}
-              {f.room_for_images && <span className="file-flag" title="Leaves room for an image model at the same time"><IconImage className="ico" /></span>}
               {f.ram_recommended && <span className="badge accent" title={`Best quality that runs well using your normal RAM too${f.ram_mb ? ` (about ${fmtGB(f.ram_mb)} goes in RAM)` : ""}`}>Uses RAM</span>}
               <div className="grow sub">{f.variant && <b>{f.variant} · </b>}{fmtBytes(f.size_bytes)}{f.parts > 1 ? ` · ${f.parts} parts` : ""}
                 {!!f.ram_mb && ` · ${fmtGB(f.ram_mb)} in RAM`}</div>
@@ -334,7 +356,8 @@ function RepoModal({ repo, onClose, onStarted }: { repo: string; onClose: () => 
               {f.installed ? <span className="badge fits">Installed</span>
                 : f.unsupported ? <button className="btn small" disabled title={f.unsupported_text}><IconDownload /> Download</button>
                 : <button className={"btn small" + (f.recommended || f.ram_recommended ? " primary" : "")} onClick={() => get(f)}
-                  title={f.fit === "too_big" ? "Too big to run fully on your GPU. It would be slow." : "Download"}>
+                  disabled={locked}
+                  title={locked ? "Sign in to Hugging Face first: see the steps above." : f.fit === "too_big" ? "Too big to run fully on your GPU. It would be slow." : "Download"}>
                   <IconDownload /> Download</button>}
             </div>
           ))}
