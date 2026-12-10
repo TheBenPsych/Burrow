@@ -126,11 +126,14 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Programs\Burrow\Burrow.exe") { throw "a second copy was installed for one account next to the shared one" }
           if (-not (Test-Path "$env:ProgramFiles\Burrow\Burrow.exe")) { throw "the shared copy went missing" }
           Start-Process "$env:ProgramFiles\Burrow\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+      # Pull requests keep their installer for 1 day (to try a change before it merges). On main it is already in the
+      # release, so it isn't stored twice. Stored files count against the account's Actions storage.
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
         with:
           name: Burrow-Setup
           path: dist/Burrow-Setup.exe
-          retention-days: 14
+          retention-days: 1
       - name: Publish the installer
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
