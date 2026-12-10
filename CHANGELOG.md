@@ -3,6 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.88.1] – 2026-12-10 · Lighter automatic checks on GitHub
+
+Nothing changes inside Burrow. This update only makes the automatic checks that run on GitHub after each change
+use less time.
+
+### Performance fixes
+- **Fewer, shorter automatic checks.** Changes that only touch notes or docs skip the app tests, a newer change
+  stops the older check that was still running, downloads are reused between checks, and a stuck check stops on its
+  own instead of running for hours.
+
 ## [0.88.0] – 2026-12-09 · More image models download and run
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
