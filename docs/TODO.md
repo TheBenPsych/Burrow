@@ -174,6 +174,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 |---|---|
 | Cut GitHub Actions minutes without losing the safety checks | Done in v0.88.1 (docs-only skip, cancel older runs, caching, time limits) |
 | Steps for Ben to set a $0 Actions budget so GitHub can never charge | Done in v0.88.1 (sent in the thread) |
+| Clear old Actions storage and keep it small (storage alert 2026-12-10) | Done 2026-12-10 (285 old installer copies deleted, 1-day keep on PRs only) |
 | Ben: check which repo used the minutes (Burrow is public, so its runs are free) | To do (Ben) |
 
 ## Still open from earlier plans
