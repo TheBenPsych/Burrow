@@ -168,6 +168,14 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Fit labels on image files from the user's own card | Done in v0.88.0 |
 | Check a GGUF image model draws on a real graphics card | To do (Ben: try Z-Image Turbo GGUF Q8_0) |
 
+## GitHub Actions minutes (2026-12-10)
+
+| Item | Status |
+|---|---|
+| Cut GitHub Actions minutes without losing the safety checks | Done in v0.88.1 (docs-only skip, cancel older runs, caching, time limits) |
+| Steps for Ben to set a $0 Actions budget so GitHub can never charge | Done in v0.88.1 (sent in the thread) |
+| Ben: check which repo used the minutes (Burrow is public, so its runs are free) | To do (Ben) |
+
 ## Still open from earlier plans
 
 | Item | Status |

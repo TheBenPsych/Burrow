@@ -191,6 +191,16 @@ cd backend && BURROW_DATA_DIR=/tmp/b/data BURROW_MODELS_DIR=/tmp/b/models \
   BURROW_COMFY_PYTHON="$PWD/../.venv/bin/python" ../.venv/bin/python -m burrow   # http://localhost:7700
 ```
 
+## GitHub checks (CI) and Actions minutes
+- `ci.yml` (Linux tests + frontend build, and the tests on Windows) and `desktop.yml` (builds Burrow-Setup.exe, runs
+  its self-tests, publishes the release on main) run on every pull request and every push to main.
+- They skip changes that only touch top-level `*.md` files, `docs/` or `screenshots/`. A newer push to the same pull
+  request cancels the older run (main is never cancelled, so every release still publishes). pip and npm downloads
+  are cached, and every job has a time limit.
+- The repo is public, so GitHub-hosted runners are free for it. Windows minutes cost 2x and macOS 10x on private
+  repos, so keep new jobs on Linux unless they really need Windows, and never add a macOS job to a private repo.
+- To run the checks by hand (for example after a docs-only push): Actions tab, pick the workflow, Run workflow.
+
 ## Updating llama.cpp
 Bump `LLAMA_IMAGE` in `docker/Dockerfile` to a newer `server-cuda12-bNNNN` tag, check the server README at that
 build for flag changes (`llm.py` passes `-m -c -ngl --parallel --jinja --no-webui --cache-ram`), and note it in
