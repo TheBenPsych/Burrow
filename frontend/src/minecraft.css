@@ -31,4 +31,4 @@
 .pill.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, transparent); }
 .pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
 .pill.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
-.design-card-img { display: block; max-width: 100%; max-height: 420px; margin-top: 8px; border-radius: 10px; image-rendering: pixelated; cursor: pointer; }
+.design-card-img { display: block; width: 100%; max-width: 660px; height: auto; margin-top: 8px; border-radius: 10px; image-rendering: pixelated; cursor: pointer; }

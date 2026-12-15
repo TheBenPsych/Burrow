@@ -3,6 +3,22 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.88.3] – 2026-12-15 · Easier-to-read design sheets, and fixes from the fifth chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Design sheets are easy to read in the chat**: versions show two to a row, bigger, with clean pixels (no grid
+  lines) and bigger names.
+- **"Check chat answers" makes sure the chat model has its usual memory** before it starts, and the summary says how
+  much it had. The fifth check ran with only 4K, which made 5 answers fail and 2 follow-ups forget the question.
+
+### Bug fixes
+- **A turn that's still too big after trimming gets a second, tighter try** instead of an error.
+- **Real photos aren't followed by a drawn map or picture of the same thing.**
+- **The check's own answers**: "days until Christmas" is worked out on the day of the run, and "What graphics card
+  do I have?" passes with a short, right answer.
+
 ## [0.88.2] – 2026-12-15 · Ready for new model kinds
 
 A small update. Nothing you see changes.

@@ -765,8 +765,8 @@ def render_model(els: list[dict[str, Any]], size: int = 512, turn: int = 0) -> A
     return render_boxes(boxes + [([0, 0, 0], [16, 0.01, 16], (60, 58, 66, 255), (60, 58, 66, 255))], size, turn)
 
 
-def render_texture(g: Grid, size: int = 512) -> Any:
-    """Big pixels on a checkerboard, with a faint grid, and (for blocks) a 3×3 tiled strip to show seams."""
+def render_texture(g: Grid, size: int = 512, lines: bool = True) -> Any:
+    """Big pixels on a checkerboard, with a faint grid (lines=False: clean pixels, for sheets)."""
     from PIL import Image, ImageDraw
     n = len(g)
     cell = max(1, size // n)
@@ -780,7 +780,7 @@ def render_texture(g: Grid, size: int = 512) -> Any:
                 dr.rectangle(box, fill=(70, 70, 70, 255) if (x + y) % 2 else (100, 100, 100, 255))
             else:
                 dr.rectangle(box, fill=tuple(c))
-    if cell >= 8:
+    if cell >= 8 and lines:
         for i in range(n + 1):
             dr.line([(i * cell, 0), (i * cell, n * cell)], fill=(0, 0, 0, 60))
             dr.line([(0, i * cell), (n * cell, i * cell)], fill=(0, 0, 0, 60))
@@ -1883,34 +1883,36 @@ def sheet_image(d: dict[str, Any]) -> Any:
         except HTTPException:
             continue
     n = max(len(kids), int(d.get("count") or 1))
-    cols = min(n, 4)
+    # v0.88.3 (Ben: "hard to read the text and see the pictures until I click into them"): two columns for 2 or 4
+    # versions so the sheet shows big in a chat card, clean pixels with no grid lines, and bigger names
+    cols = 2 if n in (2, 4) else min(n, 3)
     rows = (n + cols - 1) // cols
-    cell_w, cell_h, big = 200, 236, 160
-    W, H = cols * cell_w + 20, rows * cell_h + 56
+    cell_w, cell_h, big = 320, 350, 256
+    W, H = cols * cell_w + 20, rows * cell_h + 64
     im = Image.new("RGBA", (W, H), (30, 28, 34, 255))
     dr = ImageDraw.Draw(im)
     try:
-        font = ImageFont.load_default(size=15)
-        small = ImageFont.load_default(size=12)
+        font = ImageFont.load_default(size=24)
+        small = ImageFont.load_default(size=20)
     except TypeError:  # older Pillow
         font = small = ImageFont.load_default()
-    dr.text((14, 14), f"{d.get('name') or 'Design'}: design sheet", fill=(240, 236, 228, 255), font=font)
+    dr.text((16, 16), f"{d.get('name') or 'Design'}: design sheet", fill=(240, 236, 228, 255), font=font)
     for i in range(n):
-        x0, y0 = 10 + (i % cols) * cell_w, 46 + (i // cols) * cell_h
-        dr.rounded_rectangle([x0 + 4, y0, x0 + cell_w - 6, y0 + cell_h - 10], 10, fill=(44, 41, 50, 255))
+        x0, y0 = 10 + (i % cols) * cell_w, 56 + (i // cols) * cell_h
+        dr.rounded_rectangle([x0 + 4, y0, x0 + cell_w - 6, y0 + cell_h - 10], 12, fill=(44, 41, 50, 255))
         k = kids[i] if i < len(kids) else None
-        bx, by = x0 + (cell_w - big) // 2, y0 + 10
+        bx, by = x0 + 16, y0 + 14
         if k is None or not k.get("grid"):
-            dr.text((bx + 40, by + 70), "waiting…", fill=(150, 146, 140, 255), font=small)
+            dr.text((bx + 80, by + 110), "waiting…", fill=(150, 146, 140, 255), font=small)
             continue
         g = grid_of(k)
-        tex = render_texture(g, big).resize((big, big))
+        tex = render_texture(g, big, lines=False).resize((big, big), Image.NEAREST)
         im.paste(tex, (bx, by))
         real = Image.open(io.BytesIO(grid_png(g, 2)))
-        im.paste(real, (x0 + cell_w - 6 - real.width - 8, by + big + 8), real)
-        title = (k.get("name") or "").split(": ", 1)[-1][:24]
+        im.paste(real, (x0 + cell_w - 6 - real.width - 14, by + big + 14), real)
+        title = (k.get("name") or "").split(": ", 1)[-1][:20]
         state = "" if k.get("state") == "done" else " (working)" if k.get("state") in ("working", "queued") else ""
-        dr.text((x0 + 14, by + big + 10), f"{i + 1}. {title}{state}", fill=(230, 226, 218, 255), font=small)
+        dr.text((x0 + 16, by + big + 18), f"{i + 1}. {title}{state}", fill=(236, 232, 224, 255), font=small)
     return im
 
 

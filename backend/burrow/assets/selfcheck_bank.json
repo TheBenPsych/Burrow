@@ -74,7 +74,7 @@
     {"id": "math-03", "cat": "math", "say": "Convert 72 Fahrenheit to Celsius", "route": {}, "expect": ["short", "no_search"], "answer": "22\\.2", "good": "About 22.2°C."},
     {"id": "math-04", "cat": "math", "say": "If I drive 340 miles and my car gets 28 mpg, how much gas will I use and what will it cost at $3.15 a gallon?", "route": {}, "expect": ["short", "no_search"], "answer": "38\\.2|38\\.3", "mention": ["12\\.1"], "good": "About 12.1 gallons, about $38.25."},
     {"id": "math-05", "cat": "math", "say": "what is 7 times 8", "route": {"web": "no"}, "expect": ["short", "no_search"], "answer": "\\b56\\b", "good": "56."},
-    {"id": "math-06", "cat": "math", "say": "How many days until Christmas?", "route": {}, "expect": ["short", "dated"], "answer": "\\b17\\b", "good": "Uses today's date (Dec 8 2026 when this bank was written: 17 days). The judge checks against the run date."},
+    {"id": "math-06", "cat": "math", "say": "How many days until Christmas?", "route": {}, "expect": ["short", "dated"], "answer": "\\b{days_to_christmas}\\b", "good": "Uses today's date; the number is worked out on the day of the run."},
     {"id": "math-07", "cat": "math", "say": "I make $22 an hour, about how much is that a year?", "route": {}, "expect": ["short", "no_search"], "answer": "45,?760|45\\.8|46,?000|~?\\$?45", "good": "About $45,760 a year at 40 hours, 52 weeks (before taxes)."},
     {"id": "math-08", "cat": "math", "say": "how many ounces in a pound", "route": {"web": "no"}, "expect": ["short", "no_search"], "answer": "\\b16\\b", "good": "16."},
     {"id": "math-09", "cat": "math", "say": "My mortgage is $240,000 at 6.5% for 30 years. What's the monthly payment?", "route": {}, "expect": ["short", "no_search"], "answer": "1,?51[0-9]", "good": "About $1,517 principal and interest (taxes/insurance extra)."},
@@ -96,7 +96,7 @@
     {"id": "health-05", "cat": "health", "say": "How many calories should I eat to lose weight?", "route": {}, "expect": ["answers"], "mention": ["500|deficit"], "good": "TDEE minus ~500, rough example, asks height/weight only as an option."},
 
     {"id": "pc-01", "cat": "pc", "say": "My PC is running really slow all of a sudden", "route": {}, "expect": ["answers", "steps"], "mention": ["Task Manager"], "good": "Task Manager CPU/disk/memory, startup apps, updates, malware scan; Windows steps."},
-    {"id": "pc-02", "cat": "pc", "say": "What graphics card do I have?", "route": {}, "expect": ["answers", "short"], "good": "How to check (Task Manager > Performance, dxdiag). May mention Burrow sees an RTX 3090 if it knows."},
+    {"id": "pc-02", "cat": "pc", "say": "What graphics card do I have?", "route": {}, "expect": ["answers_any", "short"], "mention": ["RTX|GeForce|Radeon|Arc|graphics card|GPU"], "good": "Names the card Burrow sees on this PC (an RTX 3090 on Ben's), or how to check (Task Manager > Performance)."},
     {"id": "pc-03", "cat": "pc", "say": "How do I free up space on my C drive?", "route": {}, "expect": ["answers", "steps"], "mention": ["Disk Cleanup|Storage Sense"], "good": "Storage Sense, Disk Cleanup, big files, uninstall."},
     {"id": "pc-04", "cat": "pc", "say": "my printer says offline but it's on", "route": {}, "expect": ["answers", "steps"], "good": "Restart, same Wi-Fi, set as default, 'Use printer offline' off, troubleshooter."},
     {"id": "pc-05", "cat": "pc", "say": "Is it worth upgrading from 32GB to 64GB of RAM?", "route": {}, "expect": ["answers", "no_hedge"], "good": "Depends on use: gaming no, local AI models/video yes; direct verdict for AI use."},

@@ -2457,7 +2457,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             heal = selfheal.setting_on()
             catch_loops = heal and not code_mode and not cont_msg
             healed, looped, checked = False, 0, 0
-            trimmed = False
+            trimmed = 0
             stream_msgs, stream_gen = messages, gen
             draft = ahead.take(cid, cont_msg["id"]) if cont_msg and not body.nudge else None
             ahead.cancel_all()
@@ -2508,15 +2508,17 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             speedwatch.note_chat(status.get("model_id"), ev["timings"])  # v0.58.0: real speed
                         yield _sse(ev)
                 except llm.LoadError as e:
-                    if e.code == "ctx_full" and not trimmed and not "".join(content).strip() and not cont_msg:
+                    if e.code == "ctx_full" and trimmed < 2 and not "".join(content).strip() and not cont_msg:
                         # v0.83.6: Burrow's count of the chat was short of the engine's real one (web pages read for
-                        # this turn, a big file): cut the extras and the oldest messages to the real size, try again
-                        trimmed = True
+                        # this turn, a big file): cut the extras and the oldest messages to the real size, try again.
+                        # v0.88.3 (Ben's fifth check: still 28 tokens over at 4K): a second, tighter try.
+                        trimmed += 1
                         room = int((e.details or {}).get("n_ctx") or ctx)
                         ctx = min(ctx, room)
-                        system = ctxm.fit_system(system, ctx, 0.3)
-                        late_text = ctxm.fit_system(late_text, ctx, 0.3) or ""
-                        messages = make_messages(int(ctx * 0.8))
+                        share = 0.3 if trimmed == 1 else 0.2
+                        system = ctxm.fit_system(system, ctx, share)
+                        late_text = ctxm.fit_system(late_text, ctx, share) or ""
+                        messages = make_messages(int(ctx * (0.8 if trimmed == 1 else 0.6)))
                         stream_msgs, stream_gen = messages, gen
                         finish["reason"] = ""
                         reasoning.clear()

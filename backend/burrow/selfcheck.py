@@ -225,8 +225,22 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
         m = re.search(rx, reply, re.I)
         put(f"avoid:{rx}", not m, f"said “{m.group(0)}”" if m else "")
     if spec.get("answer"):
-        put("answer", bool(re.search(spec["answer"], reply, re.I)), f"answer /{spec['answer']}/ not found")
+        rx = _dated(spec["answer"])
+        put("answer", bool(re.search(rx, reply, re.I)), f"answer /{rx}/ not found")
     return out
+
+
+def _dated(rx: str) -> str:
+    """v0.88.3 answers that change with the date: {days_to_christmas} becomes today's number (the bank was written on
+    Dec 8 with "17", so Ben's Dec 15 run marked the right answer, 10, wrong)."""
+    if "{days_to_christmas}" in rx:
+        import datetime
+        today = datetime.date.today()
+        xmas = datetime.date(today.year, 12, 25)
+        if xmas < today:
+            xmas = datetime.date(today.year + 1, 12, 25)
+        rx = rx.replace("{days_to_christmas}", str((xmas - today).days))
+    return rx
 
 
 # ---------------- running a case through the real chat ----------------
@@ -386,6 +400,15 @@ def summary(results: list[dict[str, Any]], model: str, started: float) -> str:
              "", f"Version {config.VERSION} · model {model or '?'} · {len(results)} cases · "
              f"{passed}/{total} checks passed · {round((time.time() - started) / 60)} min", ""]
     from . import modes
+    if state.get("note"):
+        lines += [f"Note: {state['note']}", ""]
+    sizes = [int(r.get("ctx") or 0) for r in results if r.get("ctx")]
+    if sizes:
+        lines[-2] += f" · chat memory {min(sizes) // 1024}K"
+        if min(sizes) < SMALL_CTX:
+            lines += [f"Note: the chat model had only {min(sizes) // 1024}K of memory for part of this run (it was "
+                      "fitted into the free space), so long answers with web results can fail. Restart Burrow, or "
+                      "close other programs, and run the check again.", ""]
     if not modes.web_auto_allowed():
         lines += ["Note: searching the web by itself is switched off (Settings → Privacy), so search checks fail.", ""]
     fails: dict[str, int] = {}
@@ -417,6 +440,30 @@ def quick_ids(per_cat: int = 2) -> list[str]:
     return out
 
 
+SMALL_CTX = 8192
+
+
+async def roomy_chat() -> str:
+    """v0.88.3 (Ben's fifth check ran with the chat model squeezed to 4K of memory, so 5 answers with web results
+    failed): before a run, a chat model that was fitted below its usual memory is loaded again at its usual size, with
+    the picture model put away first when it's in the way. Returns a note for the summary ("" when nothing to say)."""
+    from . import llm, startup
+    from .vram import swapper
+    st = llm.manager.status()
+    ctx = int(st.get("ctx") or 0)
+    if st.get("state") != "ready" or not ctx or ctx >= SMALL_CTX:
+        return ""
+    model, want, _ = startup.pick()
+    if not model or model["id"] != st.get("model_id") or int(want or 0) <= ctx:
+        return ""
+    try:
+        await swapper.load_chat(model["id"], int(want), None, False)
+    except Exception as e:  # noqa: BLE001 - the run still goes ahead with what there is
+        return f"Couldn't give the chat model more memory before the run ({str(e)[:120]})."
+    now = int(llm.manager.status().get("ctx") or 0)
+    return f"The chat model had {ctx // 1024}K of memory; Burrow reloaded it with {now // 1024}K before the run."
+
+
 async def run(ids: list[str] | None = None, cats: list[str] | None = None, keep: bool = False) -> None:
     from . import llm
     cases = [c for c in bank() if (not ids or c["id"] in ids) and (not cats or c["cat"] in cats)]
@@ -424,16 +471,18 @@ async def run(ids: list[str] | None = None, cats: list[str] | None = None, keep:
     stamp = time.strftime("%Y%m%d-%H%M", time.localtime(started))
     path = config.LOG_DIR / f"selfcheck-{stamp}.jsonl"
     state.update(running=True, started_at=started, finished_at=0.0, done=0, total=len(cases), passed=0, checks=0,
-                 file=str(path), summary="", error="", current="")
+                 file=str(path), summary="", error="", current="", note="")
     results: list[dict[str, Any]] = []
     model = ""
     try:
         clear_leftovers()
+        state["note"] = await roomy_chat()
         for case in cases:
             state["current"] = case["id"]
             res = await run_case(case, keep)
             model = model or llm.manager.status().get("model_name") or ""
             res["model"] = model
+            res["ctx"] = int(llm.manager.status().get("ctx") or 0)
             res["version"] = config.VERSION
             res["at"] = time.strftime("%Y-%m-%d %H:%M:%S")
             results.append(res)
