@@ -6,6 +6,13 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
+## Manga Colorizer (2026-12-15) — Yes, later (plan only)
+Ben's own idea, not a list: drop in B&W manga pages or a chapter folder, an installable image model colors them,
+line art and text stay clean, reference pictures keep character colors the same, before/after preview. Ben asked
+for a plan only, to build later. Plan: docs/plans/manga-colorizer.md.
+
+---
+
 ## Pixel Designer (2026-12-09) — Yes, both models
 Options shown: build it with both models (recommended), a chat-model-only designer, or not now. Ben picked **both
 models**, and added: it should also make 3D buildings and assets, it needs a check that there's enough memory to run
