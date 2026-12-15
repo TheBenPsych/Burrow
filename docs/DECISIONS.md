@@ -6,6 +6,12 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
+## Image to 3D tool (2026-12-15) — Planned, not built yet
+Ben's own idea, not from a list: drop in a picture (like an anime character), an installable picture-to-3D model
+turns it into a 3D model to preview and export as STL or 3MF for his 3D printer. 3D models should be another
+installable model kind, like picture and video models. Ben said **plan only, don't build yet**, and keep the design
+flexible. Plan and model research: docs/plans/image-to-3d.md. Building it waits for Ben's go.
+
 ## Pixel Designer (2026-12-09) — Yes, both models
 Options shown: build it with both models (recommended), a chat-model-only designer, or not now. Ben picked **both
 models**, and added: it should also make 3D buildings and assets, it needs a check that there's enough memory to run

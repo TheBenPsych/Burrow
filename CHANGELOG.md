@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.88.2] – 2026-12-15 · Ready for new model kinds
+
+A small update. Nothing you see changes.
+
+### Changes
+- **Recommended model lists keep working when new model kinds arrive.** If a newer Burrow adds a kind of model this
+  version doesn't know yet (3D models are planned), this version skips those entries instead of ignoring the whole
+  updated list.
+
 ## [0.88.1] – 2026-12-10 · Lighter automatic checks on GitHub
 
 Nothing changes inside Burrow. This update only makes the automatic checks that run on GitHub after each change

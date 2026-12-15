@@ -229,3 +229,28 @@ def test_uncensored_qwen4_and_chat_alternatives(client, monkeypatch):
     assert got["state"] == "started" and got["model"] == "qwen4-35b-heretic"
     assert started == [("synthetic0x/Qwen4-35B-A3B-Heretic-GGUF", "IQ4_XS", ["mmproj-Qwen4-35B-A3B-Heretic-BF16.gguf"])]
     assert client.post("/api/recommendations/models/nope/get").status_code == 400
+
+
+def test_future_model_kinds_are_skipped_not_fatal():
+    """A newer list with a kind this Burrow doesn't know (e.g. picture-to-3D) still loads, minus those entries."""
+    import copy
+
+    from burrow import recommend
+    data = copy.deepcopy(recommend.bundled())
+    first = next(iter(data["models"]))
+    data["models"]["trellis2"] = {"role": "3d", "source": "hf", "repo": "Comfy-Org/TRELLIS.2", "path": "x.safetensors"}
+    data["models"][first].setdefault("fallbacks", []).append("trellis2")
+    s0 = data["setups"][0]
+    s0["picks"].append({"slot": "3d", "model": "trellis2"})
+    s0.setdefault("alternatives", []).append("trellis2")
+    assert recommend.validate(data)  # as it is, an older Burrow would refuse the whole list
+    out = recommend.drop_future(data)
+    assert recommend.validate(out) == []
+    assert "trellis2" not in out["models"] and "trellis2" not in out["models"][first]["fallbacks"]
+    assert all(p["slot"] != "3d" for p in out["setups"][0]["picks"])
+    assert "trellis2" in data["models"]  # the input is left alone
+    # a real mistake is still caught
+    bad = copy.deepcopy(recommend.bundled())
+    bad["setups"][0]["picks"].append({"slot": "chat", "model": "no-such-model"})
+    assert recommend.validate(recommend.drop_future(bad))
+    assert recommend.drop_future(recommend.bundled()) is not None
