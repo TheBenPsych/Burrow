@@ -37,6 +37,42 @@ class RecError(RuntimeError):
 
 # ---------------- loading and checking the file ----------------
 
+KNOWN_ROLES = ("chat", "image", "lora", "video")
+
+
+def drop_future(data: Any) -> Any:
+    """The list without the model kinds and slots this Burrow doesn't know yet (v0.88.2).
+
+    The list on GitHub is read by every Burrow, old and new. When a newer Burrow adds a model kind (for example
+    picture-to-3D models) or a new slot, older ones skip those entries instead of throwing the whole list away.
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("models"), dict):
+        return data
+    gone = {k for k, m in data["models"].items() if isinstance(m, dict) and isinstance(m.get("role"), str)
+            and m["role"] not in KNOWN_ROLES}  # anything else odd is left for validate() to report
+    future_slot = any(isinstance(s, dict) and any(isinstance(p, dict) and isinstance(p.get("slot"), str)
+                                                  and p["slot"] not in SLOTS for p in s.get("picks", []))
+                      for s in data.get("setups", []) or [])
+    if not gone and not future_slot:
+        return data
+
+    def keep(p: Any) -> bool:
+        return not (isinstance(p, dict) and (p.get("model") in gone or (isinstance(p.get("slot"), str)
+                                                                         and p["slot"] not in SLOTS)))
+    models = {k: ({**m, "fallbacks": [f for f in m["fallbacks"] if f not in gone]}
+                  if isinstance(m, dict) and isinstance(m.get("fallbacks"), list) else m)
+              for k, m in data["models"].items() if k not in gone}
+    out = {**data, "models": models}
+    if isinstance(data.get("setups"), list):
+        out["setups"] = [{**s, **{k: [x for x in s[k] if x not in gone] for k in ("alternatives", "chat_alternatives")
+                                  if isinstance(s.get(k), list)},
+                          **({"picks": [p for p in s["picks"] if keep(p)]} if isinstance(s.get("picks"), list) else {})}
+                         if isinstance(s, dict) else s for s in data["setups"]]
+    if isinstance(data.get("ram_picks"), list):
+        out["ram_picks"] = [r for r in data["ram_picks"] if not isinstance(r, dict) or r.get("model") not in gone]
+    return out
+
+
 def validate(data: Any) -> list[str]:
     """Problems that make a recommendations file unusable (empty list = fine)."""
     if not isinstance(data, dict):
@@ -54,7 +90,7 @@ def validate(data: Any) -> list[str]:
             or not isinstance(setups, list):
         return errs + ["models, tiers, projects and setups are required"]
     for key, m in models.items():
-        if not isinstance(m, dict) or m.get("role") not in ("chat", "image", "lora", "video"):
+        if not isinstance(m, dict) or m.get("role") not in KNOWN_ROLES:
             errs.append(f"model {key}: bad role")
             continue
         src = m.get("source")
@@ -107,6 +143,7 @@ def _read(path: Path) -> dict[str, Any] | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    data = drop_future(data)
     return data if not validate(data) else None
 
 
@@ -181,6 +218,7 @@ async def refresh(force: bool = False) -> dict[str, Any]:
             if r.status_code != 200:
                 raise RecError(f"GitHub answered {r.status_code}")
             new = r.json() if r.headers.get("content-type", "").startswith("application/json") else json.loads(r.text)
+            new = drop_future(new)
             errs = validate(new)
             if errs:
                 raise RecError("the newest list has a problem (" + errs[0] + ")")

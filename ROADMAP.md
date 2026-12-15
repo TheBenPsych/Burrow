@@ -42,6 +42,17 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
 | Everyday answers like Claude | a bank of 123 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.84.1 |
 
+## Image to 3D (planned, not built)
+
+Ben (2026-12-15): picture in, 3D model out, preview, export STL or 3MF for a 3D printer, with 3D models as an
+installable model kind. Plan: [docs/plans/image-to-3d.md](docs/plans/image-to-3d.md).
+
+| Part | What | Status |
+|---|---|---|
+| Room in the design | older Burrows skip model kinds they don't know in the recommended list | Done (v0.88.2) |
+| Choice of 3D models | TRELLIS.2 (default, MIT), Pixal3D, Hunyuan3D; "3D" filter on the Models page | Planned |
+| 3MF export | next to the STL and GLB the Figure tool makes now | Planned |
+
 ## Pixel Designer (v0.87.0)
 
 Ben (2026-12-09): a Minecraft designer that uses both models, makes 3D buildings and assets too, checks there's enough

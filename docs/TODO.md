@@ -177,6 +177,18 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Clear old Actions storage and keep it small (storage alert 2026-12-10) | Done 2026-12-10 (285 old installer copies deleted, 1-day keep on PRs only) |
 | Ben: check which repo used the minutes (Burrow is public, so its runs are free) | To do (Ben) |
 
+## Image to 3D tool (Ben, 2026-12-15) — planned, not built
+
+Plan: [plans/image-to-3d.md](plans/image-to-3d.md).
+
+| Item | Status |
+|---|---|
+| Keep the design open for 3D models as an installable model kind (older Burrows skip unknown model kinds in the recommended list) | Done in v0.88.2 |
+| Picture to 3D with a choice of installable 3D models (TRELLIS.2 default, Pixal3D, Hunyuan3D), "3D" filter on the Models page | To do (planned, waits for Ben's go) |
+| Preview the 3D model in Burrow | To do (planned; the Figure tool already previews its GLB) |
+| Export STL and 3MF for a 3D printer | To do (planned; STL exists, 3MF not yet) |
+| Ben tests picture to 3D on his graphics card | To do (after it's built) |
+
 ## Manga Colorizer (Ben, 2026-12-15) — planned, not built
 
 Plan: docs/plans/manga-colorizer.md. Build nothing until Ben says go.

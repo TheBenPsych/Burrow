@@ -6,6 +6,12 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
+## Image to 3D tool (2026-12-15) — Planned, not built yet
+Ben's own idea, not from a list: drop in a picture (like an anime character), an installable picture-to-3D model
+turns it into a 3D model to preview and export as STL or 3MF for his 3D printer. 3D models should be another
+installable model kind, like picture and video models. Ben said **plan only, don't build yet**, and keep the design
+flexible. Plan and model research: docs/plans/image-to-3d.md. Building it waits for Ben's go.
+
 ## Manga Colorizer (2026-12-15) — Yes, later (plan only)
 Ben's own idea, not a list: drop in B&W manga pages or a chapter folder, an installable image model colors them,
 line art and text stay clean, reference pictures keep character colors the same, before/after preview. Ben asked
