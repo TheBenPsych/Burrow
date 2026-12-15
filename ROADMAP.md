@@ -685,6 +685,8 @@ agent lives inside Burrow:
 - Trainers dislike spaces in model file names: copy or link the base model to a name without spaces.
 
 ## Ideas parked for later
+- Manga Colorizer: color B&W manga pages or chapters with an image model, clean lines and text, same character
+  colors from reference pictures, before/after preview. Planned, not built: docs/plans/manga-colorizer.md.
 - (Private web search for chat models was built in v0.10.1, see "Web search and talk-first coding" above.)
 - (Voice, phone access and the lorebook moved to the ideas list above.)
 

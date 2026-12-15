@@ -12,6 +12,13 @@ turns it into a 3D model to preview and export as STL or 3MF for his 3D printer.
 installable model kind, like picture and video models. Ben said **plan only, don't build yet**, and keep the design
 flexible. Plan and model research: docs/plans/image-to-3d.md. Building it waits for Ben's go.
 
+## Manga Colorizer (2026-12-15) — Yes, later (plan only)
+Ben's own idea, not a list: drop in B&W manga pages or a chapter folder, an installable image model colors them,
+line art and text stay clean, reference pictures keep character colors the same, before/after preview. Ben asked
+for a plan only, to build later. Plan: docs/plans/manga-colorizer.md.
+
+---
+
 ## Pixel Designer (2026-12-09) — Yes, both models
 Options shown: build it with both models (recommended), a chat-model-only designer, or not now. Ben picked **both
 models**, and added: it should also make 3D buildings and assets, it needs a check that there's enough memory to run

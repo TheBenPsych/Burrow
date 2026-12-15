@@ -189,6 +189,19 @@ Plan: [plans/image-to-3d.md](plans/image-to-3d.md).
 | Export STL and 3MF for a 3D printer | To do (planned; STL exists, 3MF not yet) |
 | Ben tests picture to 3D on his graphics card | To do (after it's built) |
 
+## Manga Colorizer (Ben, 2026-12-15) — planned, not built
+
+Plan: docs/plans/manga-colorizer.md. Build nothing until Ben says go.
+
+| Item | Status |
+|---|---|
+| Color black-and-white manga pages: one page or a whole chapter folder | Planned (not built) |
+| Keep line art and text clean (keep the original page's lines, take only color from the model) | Planned (not built) |
+| Reference pictures so each character keeps the same hair, eye and outfit colors on every page | Planned (not built) |
+| Before/after preview | Planned (not built) |
+| Runs on installable image models (first pick FLUX.2 Klein + colorize LoRA, SDXL ControlNet fallback) | Planned (not built) |
+| Keep today's code flexible for it (blockers listed in the plan) | Done 2026-12-15 (checked, nothing blocks it) |
+
 ## Still open from earlier plans
 
 | Item | Status |
