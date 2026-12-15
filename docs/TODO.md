@@ -105,7 +105,15 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Ben: "Show me the texture for a Minecraft grass block" showed grey Commons photos and started a texture job | Done in v0.84.1 |
 | Check cases for named versions (NeoForge 26.1.2, Minecraft 26.1) and game "show me" | Done in v0.84.1 |
 | Ben: 26.1.2 NeoForge chat got the 26.4 beta starter, asked "which pair are you building against?" and promised a "cleanup thread" | Done in v0.84.1 |
-| Ben runs the full check again on v0.84.1 | To do |
+| Ben runs the full check again (v0.88.2: 496/529, 20 min) | Done (2026-12-15) |
+| Fifth check: the chat model had only 4K of memory all run (5 errors, 2 follow-ups lost the question) | Done in v0.88.3 (reloads at usual size first; summary shows memory) |
+| Fifth check: a turn still 28 tokens too big after one trim | Done in v0.88.3 (second, tighter trim) |
+| Fifth check: SVG map drawn under real photos of Utah's parks | Done in v0.88.3 |
+| Fifth check: "days until Christmas" fixed to Dec 8; graphics card answer marked too short | Done in v0.88.3 (checker) |
+| Ben: design sheet names and pictures too small to see in the chat card | Done in v0.88.3 |
+| Find why the chat model was fitted to 4K before the fifth check (RAM was short: 4-5 GB free) | To do (re-check next run's memory line) |
+| "Pizza near me" answered for a city taken from search results instead of asking | To do |
+| Ben runs the full check again on v0.88.3 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

@@ -354,3 +354,39 @@ def test_starter_never_newer_than_the_users_version(monkeypatch):
     assert asyncio.run(coder._newest_neoforge("26.1.2")) == "https://x/MDK-1.21.10.git"  # never newer than theirs
     assert asyncio.run(coder._newest_neoforge()) == "https://x/MDK-26.4.git"
     assert "I'll start a thread" in smarts.CORE
+
+
+def test_fixes_from_bens_fifth_check(monkeypatch):
+    """v0.88.3: the run's chat model had 4K of memory (5 answers failed), the Christmas answer was fixed to Dec 8,
+    and the design sheet was too small to read in a chat card."""
+    import asyncio
+    import datetime
+
+    from burrow import designer, llm, selfcheck, startup
+    want = (datetime.date(datetime.date.today().year, 12, 25) - datetime.date.today()).days
+    if want >= 0:
+        got = selfcheck.check([], {"reply": f"There are {want} days until Christmas."}, {"id": "x"},
+                              spec={"answer": "\\b{days_to_christmas}\\b"})
+        assert got["answer"]["ok"]
+    # a chat model squeezed to 4K is loaded again at its usual size before the run
+    loads = []
+    monkeypatch.setattr(llm.manager, "status", lambda: {"state": "ready", "ctx": 4096, "model_id": "m1"})
+    monkeypatch.setattr(startup, "pick", lambda: ({"id": "m1"}, 16384, None))
+
+    async def load_chat(mid, ctx, layers, force):
+        loads.append((mid, ctx))
+        return {}
+    from burrow.vram import swapper
+    monkeypatch.setattr(swapper, "load_chat", load_chat)
+    assert "4K" in asyncio.run(selfcheck.roomy_chat()) and loads == [("m1", 16384)]
+    text = selfcheck.summary([{"id": "a", "passed": 1, "total": 1, "checks": {}, "ctx": 4096, "turns": [{"secs": 1}]}], "m", 0)
+    assert "chat memory 4K" in text and "only 4K" in text
+    # the sheet: two columns for four versions, clean pixels
+    g = [[(10, 200, 10, 255)] * 16 for _ in range(16)]
+    kids = {f"k{i}": {"id": f"k{i}", "kind": "texture", "name": f"Grass: v{i}", "state": "done", "grid": g, "size": 16}
+            for i in range(4)}
+    monkeypatch.setattr(designer, "load", lambda cid: kids[cid])
+    monkeypatch.setattr(designer, "grid_of", lambda k: k["grid"])
+    im = designer.sheet_image({"name": "Grass", "children": list(kids), "count": 4})
+    assert im.size[0] < 700 and im.size[1] > 700
+    assert designer.render_texture(g, 256, lines=False).getpixel((16, 16)) == (10, 200, 10, 255)

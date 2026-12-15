@@ -421,7 +421,7 @@ def photos_card(cid: str, what: str, found: list[dict[str, str]]) -> None:
 
 
 PHOTOS_NOTE = ("NOTE: real photos of this are shown to the user in a card with your reply (from Wikimedia "
-               "Commons). Don't write a picture tag and don't draw it. Answer in 1 to 3 sentences about it. If they "
+               "Commons). Don't write a picture tag, don't draw it and don't make an SVG, map or page of it. Answer in 1 to 3 sentences about it. If they "
                "want an AI picture instead, they can ask you to draw it.")
 
 
