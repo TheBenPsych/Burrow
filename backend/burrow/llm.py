@@ -298,6 +298,7 @@ class LlamaManager:
         self.gpu_layers = -1
         self.est_mb = 0
         self.kv_cache = "f16"
+        self.cpu_moe = 0  # v0.89.1: experts kept in normal RAM (slower replies), shown in status
         self.spec = ""  # "mtp" / "ngram" / "": the "faster replies" trick in use
         self.vision = False  # loaded with its picture reader (mmproj)
         self.fit_note = ""  # e.g. "Loaded with 12K memory instead of 16K so it fits"
@@ -329,6 +330,7 @@ class LlamaManager:
             "gpu_layers": self.gpu_layers,
             "est_mb": self.est_mb if self.state in ("loading", "ready") else 0,
             "kv_cache": self.kv_cache,
+            "cpu_moe": self.cpu_moe if self.state in ("loading", "ready") else 0,
             "fit_note": self.fit_note if self.state in ("loading", "ready") else "",
             "error": self.error,
             "speed_up": self.spec if self.state in ("loading", "ready") else "",
@@ -484,6 +486,7 @@ class LlamaManager:
             self.model_id, self.model_name, self.ctx = model_id, model["name"], ctx
             self.kv_cache, self.fit_note = kv_cache, note
             self.gpu_layers = -1 if gpu_layers is None else gpu_layers
+            self.cpu_moe = cpu_moe
             self.est_mb = plan["need_mb"] if gpu_layers is None else min(plan["need_mb"], plan["budget_mb"])
 
             # v0.74.1: two extras that cost a little graphics memory, so each is only switched on when the fit check

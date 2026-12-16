@@ -215,6 +215,8 @@ function DesignView({ id, go, onChanged, all }: { id: string; go: (page: string,
             <button className="btn small" onClick={() => setTurn((t) => (t + 1) % 4)}>Turn ⟳</button>
           </div>}
           {d.kind === "texture" && d.tex_kind === "block" && <div style={{ marginTop: 8 }}>
+            <div className="hint">The block from a corner (top, side and bottom):</div>
+            <img className="designer-tiled" src={`/api/designer/${id}/cube.png?size=256&v=${v}`} alt="Block from a corner" />
             <div className="hint">Tiled 3 × 3 (seams show here):</div>
             <img className="designer-tiled" src={`/api/designer/${id}/tiled.png?v=${v}`} alt="Tiled" />
           </div>}

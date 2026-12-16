@@ -527,3 +527,20 @@ def _register() -> None:
 
 
 _register()
+
+
+# ---------------- v0.89.1 "near me" without a town ----------------
+
+_NEAR = re.compile(r"\b(near me|nearby|near here|around here|close to me|close by|in my (area|town|city|neighbou?rhood))\b",
+                   re.I)
+_PLACE = re.compile(r"\b\d{5}\b|\b(in|near|around|at) [A-Z][a-z]+|\b[A-Z][a-z]+, ?[A-Z]{2}\b")
+NEAR_ME_NOTE = ("The user asked for something near them, but Burrow doesn't know their town. Don't search and don't "
+                "name any place, business or address. Ask in one short question for their city or ZIP code, and in "
+                "one or two sentences say what makes a good pick (so they know what to look for meanwhile).")
+
+
+def near_me_no_place(text: str, earlier: list[str] | None = None) -> bool:
+    """ "pizza near me" with no town in this message or the chat so far ."""
+    if not _NEAR.search(text or ""):
+        return False
+    return not any(_PLACE.search(t or "") for t in [text, *(earlier or [])[-6:]])

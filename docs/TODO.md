@@ -100,7 +100,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Third check: "complaint email about my internet" searched the web ("internet" = search ask) | Done in v0.83.6 |
 | Third check: "Who is the current CEO of OpenAI?" not searched | Done in v0.83.6 |
 | Third check: everyday answers over 180 words (9) | Done in v0.83.6 (prompt), re-check next run |
-| Third check: "difference between SSD and NVMe / git pull and fetch" searched first (harmless, sources added) | Won't fix for now |
+| Third check: "difference between SSD and NVMe / git pull and fetch" searched first (harmless, sources added) | Done in v0.89.1 (well-known questions skip the search) |
 | Friend's test: NeoForge mod for Minecraft 26.1.2 got "you mean 1.21.x, right?" and three questions | Done in v0.84.1 |
 | Ben: "Show me the texture for a Minecraft grass block" showed grey Commons photos and started a texture job | Done in v0.84.1 |
 | Check cases for named versions (NeoForge 26.1.2, Minecraft 26.1) and game "show me" | Done in v0.84.1 |
@@ -111,9 +111,17 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Fifth check: SVG map drawn under real photos of Utah's parks | Done in v0.88.3 |
 | Fifth check: "days until Christmas" fixed to Dec 8; graphics card answer marked too short | Done in v0.88.3 (checker) |
 | Ben: design sheet names and pictures too small to see in the chat card | Done in v0.88.3 |
-| Find why the chat model was fitted to 4K before the fifth check (RAM was short: 4-5 GB free) | To do (re-check next run's memory line) |
-| "Pizza near me" answered for a city taken from search results instead of asking | To do |
-| Ben runs the full check again on v0.88.3 | To do |
+| Find why the chat model was fitted to 4K before the fifth check (RAM was short: 4-5 GB free) | Done (RAM too short to put experts in RAM, so the memory shrank instead) |
+| "Pizza near me" answered for a city taken from search results instead of asking | Done in v0.89.1 |
+| Ben runs the full check again on v0.88.3 (511/528, 39 min, chat memory 16K) | Done (2026-12-16) |
+| Sixth check: replies 38% slower after v0.88.3 (the check's bigger memory moved part of Qwen4 into normal RAM) | Done in v0.89.1 (grows memory only while the model stays on the card; test chats don't count toward speed; the alarm says when the setup changed) |
+| Sixth check: everyday answers over 180 words (11) | Done in v0.89.1 (no needless search; sources list not counted; results note keeps it short) |
+| Sixth check: oil changes, boiling eggs, SSD vs NVMe, git pull vs fetch and "make it for 8 people" searched the web | Done in v0.89.1 |
+| Sixth check: no next-step buttons under two sourced answers | Done in v0.89.1 (helper reads the answer without links, tries twice) |
+| Ben: design sheet said "No chat model could be loaded" while the model was loading | Done in v0.89.1 |
+| Ben: design sheet title cut off ("design shee") | Done in v0.89.1 |
+| Ben: show block designs as a 3D cube from a corner, with how each side looks | Done in v0.89.1 |
+| Ben runs the full check again on v0.89.1 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

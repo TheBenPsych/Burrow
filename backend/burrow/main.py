@@ -2208,6 +2208,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if web in ("off", "maybe") and web_ok and not _is_story(conv) and helpful.asks_numbers(ask_text) \
                     and not cont_msg:
                 web = "on"  # v0.83.0 prices, specs and dates are checked with a quick search, not guessed
+            if ask_text and not cont_msg and not _is_story(conv) and web != "must" \
+                    and helpful.near_me_no_place(ask_text, [m["content"] for m in recent if m["role"] == "user"]):
+                web = "off"  # v0.89.1 "pizza near me": Burrow doesn't know your town, so it asks instead of guessing one
+                late.append(helpful.NEAR_ME_NOTE)
             real = helpful.show_real(ask_text) if ask_text and not cont_msg and not _is_story(conv) and web_ok else ""
             if not real and ask_text and not cont_msg and not _is_story(conv) and helpful.show_digital(ask_text):
                 late.append(helpful.DIGITAL_NOTE)  # v0.84.1 a game texture: link where to see it, don't make one
@@ -2510,7 +2514,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             speed["ms"] += float(ev["timings"].get("predicted_ms") or 0)
                             speed["read_ms"] += float(ev["timings"].get("prompt_ms") or 0)
                             speed["read_n"] += int(ev["timings"].get("prompt_n") or 0)
-                            speedwatch.note_chat(status.get("model_id"), ev["timings"])  # v0.58.0: real speed
+                            if not selfcheck.is_dry(conv):  # v0.89.1: test chats (long web answers) don't count
+                                speedwatch.note_chat(status.get("model_id"), ev["timings"], status)  # v0.58.0
                         yield _sse(ev)
                 except llm.LoadError as e:
                     if e.code == "ctx_full" and trimmed < 2 and not "".join(content).strip() and not cont_msg:
