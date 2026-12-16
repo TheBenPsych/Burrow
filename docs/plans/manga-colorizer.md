@@ -3,7 +3,8 @@
 Ben's ask (2026-12-15): drop in black-and-white manga pages (one page or a whole chapter folder), and Burrow colors
 them with an installable image model. Line art and text stay clean. Reference pictures keep each character's hair, eye
 and outfit colors the same on every page. A before/after preview. It is one more tool on top of the installable
-image models. **Plan only: nothing here is built yet.**
+image models. **Built in v0.90.0** (backend/burrow/colorize.py, frontend/src/pages/Colorizer.tsx). It is an
+engine_jobs Kit with its own FLUX.2 workflow, so the general picture pipeline (blockers 1-4 below) didn't need changing.
 
 ## How it would work (user's view)
 

@@ -3,6 +3,7 @@ import { PageGuard } from "./components/PageGuard";
 import { AvPage } from "./pages/AvStudio";
 import { DesignPage } from "./pages/Design";
 import { ThreeDPage } from "./pages/ThreeD";
+import { ColorizerPage } from "./pages/Colorizer";
 import { MinecraftPage } from "./pages/Minecraft";
 import { GameMakerPage } from "./pages/GameMaker";
 import { AppsPage } from "./pages/Apps";
@@ -354,6 +355,7 @@ export function App() {
     case "apps": body = <AppsPage key={route.id || "windows"} id={route.id} go={go} />; break;
     case "games": body = <GameMakerPage key={route.id || "make"} id={route.id} go={go} />; break;
     case "minecraft": body = <MinecraftPage key={route.id || "pack"} id={route.id} go={go} />; break;
+    case "colorize": body = <ColorizerPage id={route.id} go={go} />; break;
     case "3d": body = <ThreeDPage key={route.id || "props"} id={route.id} go={go} />; break;
     case "learn": body = <LearnPage key={route.id || "tutor"} id={route.id} go={go} />; break;
     case "helpers": body = <HelpersPage key={route.id || "today"} id={route.id} />; break;

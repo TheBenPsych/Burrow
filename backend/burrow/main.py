@@ -28,7 +28,7 @@ from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updat
 from . import archs, desktop, host, lineage, startup
 from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, designer, folder, gameart, gameart_more, mctest, sharepack, storypack
-from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, colorize, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import modeltest, selfcheck, selfhelp
 from . import agent, goals, inbox, learn, storypilot
@@ -177,6 +177,7 @@ app.include_router(novel.router)
 app.include_router(music.router)
 app.include_router(talk.router)
 app.include_router(figure.router)
+app.include_router(colorize.router)  # v0.90.0 Manga Colorizer
 app.include_router(story_clips.router)
 app.include_router(crashlog.router)
 app.include_router(gameart_more.router)
