@@ -296,9 +296,34 @@ def _spec(name: str, a: dict[str, Any]) -> dict[str, Any]:
                                              "parameters": {"type": "object", "properties": props, "required": a["required"]}}}
 
 
+# v0.89.0 (batch 16, 6): every tool call can carry a few words for the progress line, so it says what and why
+NOTE_KEY = "progress_note"
+_NOTE_SPEC = {"type": "string", "description": "a few plain words for the user's progress line: what you're doing and "
+                                               "why (like \"since 26.1 is newer than what I know\")"}
+
+
+def _with_note(spec: dict[str, Any]) -> dict[str, Any]:
+    params = spec["function"].get("parameters") or {}
+    props = params.get("properties")
+    if isinstance(props, dict) and NOTE_KEY not in props:
+        spec["function"]["parameters"] = {**params, "properties": {**props, NOTE_KEY: _NOTE_SPEC}}
+    return spec
+
+
+def progress_line(say: str, args: dict[str, Any]) -> str:
+    """"Asking you to pick" + the model's reason: "Asking you to pick, since the loader decides the rest"."""
+    note = " ".join(str(args.get(NOTE_KEY) or "").split())[:110].rstrip(" .")
+    if not note:
+        return say
+    first = note.split(" ", 1)[0].lower()
+    if first in ("since", "because", "so", "to", "as", "for", "while", "before", "after"):
+        return f"{say}, {note[0].lower()}{note[1:]}"
+    return f"{note[0].upper()}{note[1:]}"  # a full line of its own ("Looking up what changed in 26.1")
+
+
 def specs(names: list[str] | None = None, coordinator: bool = False) -> list[dict[str, Any]]:
     """coordinator (v0.61.0): a project's coordinator chat also gets the thread tools."""
-    return [_spec(n, a) for n, a in ACTIONS.items() if (names is None or n in names)
+    return [_with_note(_spec(n, a)) for n, a in ACTIONS.items() if (names is None or n in names)
             and (n != "run_my_tool" or my_tools()) and (coordinator or not a.get("coordinator"))]
 
 
@@ -433,12 +458,18 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
         for call in calls:
             a = ACTIONS.get(call["name"]) or {}
             sid = f"tool{n}-{call['id']}"
-            yield ("step", sid, a.get("say", "Using a tool"), "active")
             try:
                 args = json.loads(call.get("arguments") or "{}")
-                text = await do(call["name"], args if isinstance(args, dict) else {}, ctx)
+            except ValueError:
+                args = {}
+            args = args if isinstance(args, dict) else {}
+            line = progress_line(a.get("say", "Using a tool"), args)
+            args.pop(NOTE_KEY, None)
+            yield ("step", sid, line, "active")
+            try:
+                text = await do(call["name"], args, ctx)
                 state = "done" if not text.startswith(("Couldn't", "The tool failed", "No such")) else "error"
-                yield ("step", sid, (a.get("say", "Tool") + ": " + text)[:200], state)
+                yield ("step", sid, (line + (" · " if line != a.get("say", "Tool") else ": ") + text)[:240], state)
             except Exception as e:  # noqa: BLE001
                 text = f"Failed: {e}"
                 yield ("step", sid, f"{a.get('say', 'Tool')} failed ({str(e)[:100]})", "error")

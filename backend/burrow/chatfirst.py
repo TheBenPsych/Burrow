@@ -111,10 +111,12 @@ def _s(args: dict[str, Any], k: str, n: int) -> str:
     return str(args.get(k) or "").strip()[:n]
 
 
-def _card(cid: str, question: str, options: list[dict[str, Any]], recommended: int = 0, kind: str = "ask") -> dict[str, Any]:
+def _card(cid: str, question: str, options: list[dict[str, Any]], recommended: int = 0, kind: str = "ask",
+          context: str = "", why: str = "") -> dict[str, Any]:
+    # v0.89.0 (batch 16, 1): a card can explain itself: one line on what's going on and why the pick is recommended
     return flows.create("choice", cid, question=question[:200], options=options[:4],
                         recommended=max(0, min(int(recommended or 0), len(options[:4]) - 1)), picked=-1, card=kind,
-                        result="")
+                        result="", context=context[:200], why=why[:200])
 
 
 # ---------------- the tools ----------------
@@ -127,7 +129,9 @@ async def _ask_choice(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     for o in raw if isinstance(raw, list) else []:
         label = str((o.get("label") if isinstance(o, dict) else o) or "").strip()[:60]
         if label:
-            opts.append({"label": label, "detail": str((o.get("detail") if isinstance(o, dict) else "") or "")[:200],
+            od = o if isinstance(o, dict) else {}
+            opts.append({"label": label, "detail": str(od.get("detail") or "")[:200],
+                         "gain": str(od.get("gain") or "").strip()[:120], "cost": str(od.get("cost") or "").strip()[:120],
                          "do": {"type": "send", "value": label}})
     if len(opts) < 2:
         return "A choice needs at least two options."
@@ -146,7 +150,8 @@ async def _ask_choice(args: dict[str, Any], ctx: dict[str, Any]) -> str:
         flows.save(f)
         return ("Showed the questions as one card with a Start button; the user's answers come back as their next "
                 "message. Say one short line and don't list the questions.")
-    _card(ctx["cid"], _s(args, "question", 200) or "Which one?", opts, int(args.get("recommended") or 0))
+    _card(ctx["cid"], _s(args, "question", 200) or "Which one?", opts, int(args.get("recommended") or 0),
+          context=_s(args, "context", 200), why=_s(args, "why", 200))
     return ("Showed the choices as a card under this reply; the user's tap comes back as their next message. Ask the "
             "question in one line and don't list the options again.")
 
@@ -538,10 +543,11 @@ def view(f: dict[str, Any]) -> dict[str, Any]:
                                        if (o.get("do") or {}).get("type") == "app_setting"), None)}
             if d.get("card") == "setting" else None,
             "choice": {"question": d.get("question", ""), "kind": d.get("card", "ask"), "groups": d.get("groups") or [],
+                       "context": d.get("context", ""), "why": d.get("why", ""),
                        "recommended": d.get("recommended", 0), "picked": d.get("picked", -1),
                        "result": d.get("result", ""),
                        "options": [{"label": o.get("label", ""), "detail": o.get("detail", ""), "badge": o.get("badge", ""),
-                                    "image": o.get("image", ""),
+                                    "image": o.get("image", ""), "gain": o.get("gain", ""), "cost": o.get("cost", ""),
                                     "action": (o.get("do") or {}).get("type", "")} for o in d.get("options") or []]}}
 
 
@@ -556,7 +562,11 @@ agent.ACTIONS.update({
                        "question": {"type": "string"},
                        "options": {"type": "array", "items": {"type": "object", "required": ["label"], "properties": {
                            "label": {"type": "string", "description": "a few words"},
-                           "detail": {"type": "string", "description": "one short sentence"}}}},
+                           "detail": {"type": "string", "description": "one short sentence"},
+                           "gain": {"type": "string", "description": "its main upside, a few words"},
+                           "cost": {"type": "string", "description": "its main downside, a few words"}}}},
+                       "context": {"type": "string", "description": "one line on what's going on, so the card makes sense alone"},
+                       "why": {"type": "string", "description": "one short sentence: why the recommended option fits best"},
                        "recommended": {"type": "number", "description": "index of the best option, from 0"},
                        "more": {"type": "array", "description": "optional: up to 2 more questions for the same card "
                                 "(only for a big, vague ask)", "items": {"type": "object", "properties": {

@@ -2195,6 +2195,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 recent = recent[-coding.STORY_KEEP:]
             elif code_mode:
                 late.append(coding.RULES)
+            if gen.get("think") and not cont_msg:  # v0.89.0 (batch 16, 5) how to think, like Claude
+                late.append(smarts.THINK_GUIDE)
             fixed_len = len(system)
             ask_text = user_msg["content"] if user_msg else (
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
@@ -2421,6 +2423,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             # it already read of this chat (before, a long story was read again from the start before every reply).
             extra = system[fixed_len:].strip()
             system = system[:fixed_len]
+            if ask_text and not cont_msg and not _is_story(conv) and (web_found[0] or files or "WHAT YOU JUST DID" in extra):
+                late.append(smarts.CHECKED_NOTE)  # v0.89.0 (batch 16, 3) what it checked, and what's a guess
             late_text = "\n\n".join([*late, extra] if extra else late).strip()
             # v0.83.6: web pages and files read for this turn never take more than half the model's memory (they
             # could fill it on their own, and the engine then refused the whole turn)

@@ -1,4 +1,5 @@
 import { ReadingSide } from "./Learn";
+import { ThinkBox } from "../components/ThinkSteps";
 import { learnApi } from "../learning";
 import { HandoffDialog } from "../components/Bridges";
 import { PromptsDialog, fillComposer } from "../components/Prompts";
@@ -1146,8 +1147,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 {liveWho && <div className="av"><Glyph v={liveWho.avatar} label={liveWho.name} /></div>}
                 <div className="bubble">
                   {liveWho && <div className="who">{liveWho.name}</div>}
-                  {live.reasoning && <details className={"think" + (live.thinkEnd ? "" : " thinking")}><summary><IconBulb className="ico" />
-                    {live.thinkEnd ? `Thought for ${thinkSecs} second${thinkSecs === 1 ? "" : "s"}` : <>Thinking… {thinkSecs}s<span className="think-now">{lastLine(live.reasoning)}</span></>}</summary><div>{live.reasoning}</div></details>}
+                  {live.reasoning && <ThinkBox text={live.reasoning} live={!live.thinkEnd} now={live.thinkEnd ? "" : lastLine(live.reasoning)}
+                    head={live.thinkEnd ? `Thought for ${thinkSecs} second${thinkSecs === 1 ? "" : "s"}` : `Thinking… ${thinkSecs}s`} />}
                   {live.content && <ReplyBody text={live.content} streaming versionOf={versionOf("live")} onOpen={openArt("live")}
                     pickable={false} openId={art?.id} />}
                   <div className="writing" aria-label="Writing"><span className="logo-slot"><Logo small /></span></div>
@@ -1410,7 +1411,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
           </div>
         ) : isUser ? <><MessageAttachments m={m} /><FoldLong text={m.content} /></> : (
           <>
-            {m.reasoning && <details className="think"><summary><IconBulb className="ico" />Thought process</summary><div>{m.reasoning}</div></details>}
+            {m.reasoning && <ThinkBox text={m.reasoning} head="Thought process" />}
             <ReplyBody text={extra !== undefined ? m.content + extra : m.content} streaming={extra !== undefined}
               versionOf={versionOf} onOpen={onOpen} onPick={onPick} pickable={!!onPick} openId={openId}
               pictures={pictures} picHandlers={picHandlers} convId={m.conversation_id} messageId={m.id} />

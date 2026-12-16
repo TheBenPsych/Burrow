@@ -483,8 +483,9 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
             yield ("step", "web", "No web search needed for this one", "done")
         return
     hits: list[dict[str, str]] = []
+    why = modes.web_why(question.split("\n(The user", 1)[0], asked=force or not auto)
     for i, q in enumerate(queries):
-        yield ("step", f"web{i}", f"Searching the web for “{q}”", "active")
+        yield ("step", f"web{i}", f"Searching the web for “{q}”" + (f", {why}" if i == 0 else ""), "active")
         try:
             res = await search(q, 5)
         except WebError as e:

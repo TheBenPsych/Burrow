@@ -74,6 +74,24 @@ def think_level(text: str, story: bool) -> str:
 
 # ---------------------------------------------------------------- web
 
+_WHY_PRICE = re.compile(r"\b(price|prices|cost|costs|cheap(est)?|deal|deals|sale|how much|\$|£|€)", re.I)
+_WHY_NEW = re.compile(r"\b(version|release[sd]?|update[sd]?|patch|newest|latest version|20[2-3][0-9]|\d+\.\d+(\.\d+)?)\b", re.I)
+_WHY_NOW = re.compile(r"\b(news|latest|today|tonight|yesterday|this (week|month)|right now|currently|score|weather|"
+                      r"who won|stock)\b", re.I)
+
+
+def web_why(text: str, asked: bool = False) -> str:
+    """v0.89.0 (batch 16, 6): a few words on why Burrow is searching, for the progress line."""
+    t = text or ""
+    if _WHY_PRICE.search(t):
+        return "since prices change"
+    if _WHY_NOW.search(t):
+        return "since this changes day to day"
+    if _WHY_NEW.search(t):
+        return "since it may be newer than what I know"
+    return "as you asked" if asked else "to check the facts"
+
+
 _WEB_WORDS = re.compile(
     r"\b(latest|newest|current(ly)?|today|tonight|yesterday|this (week|month|year)|right now|recent(ly)?|"
     r"news|price|prices|cost|release[sd]?|version|update[sd]?|weather|score|stock|"

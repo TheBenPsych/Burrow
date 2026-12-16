@@ -8,8 +8,8 @@ type Flow = {
   id: string; kind: "train_look" | "goal" | "clip" | "choice"; state: string; stage: string; error: string;
   setting?: { key: string; applied: boolean; value: string | null } | null;
   choice?: { question: string; kind: string; recommended: number; picked: number; result: string;
-    groups?: { question: string; options: string[] }[];
-    options: { label: string; detail: string; badge: string; action: string; image?: string }[] };
+    groups?: { question: string; options: string[] }[]; context?: string; why?: string;
+    options: { label: string; detail: string; badge: string; action: string; image?: string; gain?: string; cost?: string }[] };
   stages: { key: string; label: string }[];
   character?: { id: string; name: string; locked: boolean; trained: boolean };
   presets?: Record<string, { label: string; hint: string }>; best?: [number, number];
@@ -216,13 +216,18 @@ function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: strin
   }
   return (
     <div className={"build-card choice-card" + (done ? " ok" : "")} role="group" aria-label={c.question}>
+      {c.context && <p className="choice-context">{c.context}</p>}
       <div className="build-head"><b className="grow">{c.question}</b></div>
       <div className="choice-list">{c.options.map((o, i) => {
         const rec = i === c.recommended && !done;
         return <div key={i} className={"choice-row" + (rec ? " rec" : "") + (c.picked === i ? " picked" : "") + (done && c.picked !== i ? " faded" : "")}>
           <div className="grow"><b>{o.label}</b>{rec && <span className="badge accent">Recommended</span>}
             {o.badge && <span className="badge">{o.badge}</span>}
-            {o.detail && <small>{o.detail}</small>}</div>
+            {o.detail && <small>{o.detail}</small>}
+            {/* v0.89.0 (batch 16, 1): each option's main gain and cost, and why the recommended one fits */}
+            {(o.gain || o.cost) && <small className="choice-gc">{o.gain && <span className="gain">+ {o.gain}</span>}
+              {o.cost && <span className="cost">− {o.cost}</span>}</small>}
+            {rec && c.why && <small className="choice-why">Why: {c.why}</small>}</div>
           {!done && <button className={"btn small" + (rec ? " primary" : "")} disabled={busy} onClick={() => pick(i)}>{verb(o.action)}</button>}
           {c.picked === i && <span className="choice-tick"><IconCheck className="ico" /></span>}
         </div>;
