@@ -36,6 +36,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "av": ("Video and audio", "subtitles, dubbing, background removal, clean audio, voice changer, GIFs, split a song"),
     "sounds": ("Music and sounds", "songs, loops, sound effects"),
     "design": ("Design", "logos, vector art, fonts, animated intros, stream kits, stickers and emotes"),
+    "colorize": ("Manga Colorizer", "colouring black-and-white manga or comic pages and whole chapters, same colours on every page"),
     "3d": ("3D", "3D props, materials, rigged characters, 3D printing, skyboxes, sprites from 3D"),
     "code": ("Code", "coding projects with files, running and checking code"),
     "minecraft": ("Minecraft", "Minecraft resource packs, builds, mobs, biomes, quests, servers and modpacks (not mods: "
@@ -65,7 +66,7 @@ ROLES = {"chat": "chat", "story": "chat", "writing": "chat", "coding": "chat", "
 WANTS = re.compile(
     r"\b(clip|video|animate|make (it|her|him|them|this) move|moving|models?|loras?|download|faster|slower|better "
     r"(model|writer)|open|take me|where (is|are|do)|which (one|should)|options?|choose|pick|logo|mod|minecraft|3d|"
-    r"subtitles?|photo|sticker|discord|game|tileset|flashcards?|tutor|spending|budget|email|letter|trip|"
+    r"subtitles?|manga|colou?ri[sz]e|colou?r (in|my|these|this)|photo|sticker|discord|game|tileset|flashcards?|tutor|spending|budget|email|letter|trip|"
     r"icons?|texture|sound effects?|settings?|bigger|smaller|dark mode|light mode|read (it )?aloud|teach me|"
     r"(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -](chapters?|parts?|episodes?|characters))\b", re.I)
 

@@ -104,6 +104,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   from a sentence. Your picture model draws a draft, your chat model fixes the real pixels or blocks and checks its own
   work, and you ask for changes in plain words. Ask a chat "what could my Minecraft item look like?" and you get a
   design sheet of real 16×16 textures. Buildings download as a data pack you place with one command.
+- 🖍️ **Manga Colorizer**: **All tools → Manga Colorizer** colours black-and-white manga pages, a chapter folder or a
+  .zip/.cbz. Lines and lettering stay exactly as drawn, a colour reference (or your saved characters) keeps everyone's
+  colours the same on every page, and a before/after slider shows page 1 before the rest. Download as .cbz, .zip or PDF.
 - 🩹 **Crash log fixer**: paste a Minecraft crash report or latest.log into any chat (or All tools → Game art → Fix a crash)
   and Burrow says which mod is to blame and how to fix it, step by step.
 - 📁 **Ask your folder**: add a folder of your own files to a project and the AI answers from them, naming the file.

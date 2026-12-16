@@ -99,7 +99,7 @@ def test_rules_from_bens_first_test():
 
 
 def test_deleted_chats_wait_in_the_trash(client):
-    """v0.89.2 (Ben's idea): a deleted chat goes to the Trash for 24 hours; restore it or delete it for good."""
+    """v0.90.1 (Ben's idea): a deleted chat goes to the Trash for 24 hours; restore it or delete it for good."""
     import time
     from burrow import db, main
     a = client.post("/api/conversations", json={}).json()["id"]

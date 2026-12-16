@@ -28,7 +28,7 @@ from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updat
 from . import archs, desktop, host, lineage, startup
 from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, designer, folder, gameart, gameart_more, mctest, sharepack, storypack
-from . import backup, backupfolder, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
+from . import backup, backupfolder, colorize, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
 from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, selftest
 from . import modeltest, selfcheck, selfhelp
 from . import agent, goals, inbox, learn, storypilot
@@ -63,7 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     notify.watch_pictures()  # v0.49.0: a pop-up when long picture jobs finish (only while Burrow is open)
     reminders = asyncio.create_task(everyday.reminder_watch())  # v0.65.0: calendar pop-ups (only while Burrow is open)
     goaled = asyncio.create_task(goals.resume_waiting())  # v0.46.0: big goals carry on after a restart
-    trashed = asyncio.create_task(_trash_watch())  # v0.89.2: chats in the Trash for a day are deleted for good
+    trashed = asyncio.create_task(_trash_watch())  # v0.90.1: chats in the Trash for a day are deleted for good
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if db.get_setting("look_check", True) and pictures.image_models():
@@ -179,6 +179,7 @@ app.include_router(novel.router)
 app.include_router(music.router)
 app.include_router(talk.router)
 app.include_router(figure.router)
+app.include_router(colorize.router)  # v0.90.0 Manga Colorizer
 app.include_router(story_clips.router)
 app.include_router(crashlog.router)
 app.include_router(gameart_more.router)
@@ -820,7 +821,7 @@ def patch_conversation(cid: str, p: ConversationPatch) -> dict[str, Any]:
 def delete_conversation(cid: str) -> dict[str, bool]:
     conv = db.get_conversation(cid)
     if conv and not (conv.get("settings") or {}).get("incognito"):
-        db.trash_conversation(cid)  # v0.89.2 to the Trash for a day; incognito chats still go at once
+        db.trash_conversation(cid)  # v0.90.1 to the Trash for a day; incognito chats still go at once
         return {"ok": True, "trash": True}
     _delete_for_good(cid)
     return {"ok": True}

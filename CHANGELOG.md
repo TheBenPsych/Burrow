@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.89.2] – 2026-12-16 · A Trash for deleted chats, and fixes from the first test of the new answers
+## [0.90.1] – 2026-12-16 · A Trash for deleted chats, and fixes from the first test of the new answers
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -19,6 +19,23 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **No second row of buttons** under a reply that already shows a choice card.
 - **No "let me search again" in a reply** (it can't search mid-reply) and no sending you off to check a website.
 - **No "Great pick!" openers**, and several questions go on one card instead of a list at the end.
+
+## [0.90.0] – 2026-12-16 · Manga Colorizer
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Manga Colorizer** (All tools → Manga Colorizer, or ask a chat to colour your manga): drop in black-and-white
+  pages, a whole chapter folder, or a .zip/.cbz file, and Burrow colours them with an installable picture model.
+  - **Clean lines and lettering**: the colours go under your original full-size page, so every line, letter and bit
+    of screentone stays exactly as drawn. Speech bubbles can stay paper-white.
+  - **Same colours on every page**: add a coloured cover or character sheet, or pick your saved characters (their
+    portrait and colours are used). With no reference, coloured page 1 guides the rest.
+  - **Page 1 first**, with a before/after slider, then "Colour the rest". Each page is saved as soon as it's done, so
+    if Burrow closes, it carries on where it stopped.
+  - **Downloads** as a comic file (.cbz), pictures (.zip, optionally with the originals) or a PDF.
+  - Two download sizes: Burrow picks the one that suits your graphics card, and it goes through the usual memory
+    checks (the chat model is put away while it works).
 
 ## [0.89.1] – 2026-12-16 · Blocks shown as 3D cubes, and fixes from the sixth chat check
 

@@ -336,7 +336,7 @@ def set_facts_pending(cid: str, facts: list[str]) -> None:
 
 
 # v0.63.0: a thread you undid is hidden too (Undo brings it back)
-# v0.89.2 a deleted chat waits in the Trash for a day (settings.trashed = when), hidden like these
+# v0.90.1 a deleted chat waits in the Trash for a day (settings.trashed = when), hidden like these
 _NOT_INCOGNITO = ("COALESCE(json_extract(settings, '$.incognito'), 0) = 0"
                   " AND COALESCE(json_extract(settings, '$.undone'), 0) = 0"
                   " AND COALESCE(json_extract(settings, '$.trashed'), 0) = 0")
@@ -403,7 +403,7 @@ TRASH_HOURS = 24
 
 
 def trash_conversation(cid: str) -> None:
-    """v0.89.2 (Ben's idea): a deleted chat goes to the Trash first and is deleted for good a day later."""
+    """v0.90.1 (Ben's idea): a deleted chat goes to the Trash first and is deleted for good a day later."""
     with tx() as conn:
         conn.execute("UPDATE conversations SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.trashed', ?) "
                      "WHERE id = ?", (time.time(), cid))

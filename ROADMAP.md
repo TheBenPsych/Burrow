@@ -685,9 +685,13 @@ agent lives inside Burrow:
 - Needs 15-25 varied pictures of the character (Burrow's gallery + character looks can help make them).
 - Trainers dislike spaces in model file names: copy or link the base model to a name without spaces.
 
+## Manga Colorizer (v0.90.0)
+Colours black-and-white manga pages or whole chapters with FLUX.2 Klein 9B and a manga colouring LoRA, keeps the
+original lines and lettering, keeps colours the same with references or saved characters, page 1 first with a
+before/after slider, downloads as .cbz/.zip/PDF. Plan: docs/plans/manga-colorizer.md. Later: an SDXL ControlNet route
+for very small cards, and checking it on a real graphics card.
+
 ## Ideas parked for later
-- Manga Colorizer: color B&W manga pages or chapters with an image model, clean lines and text, same character
-  colors from reference pictures, before/after preview. Planned, not built: docs/plans/manga-colorizer.md.
 - (Private web search for chat models was built in v0.10.1, see "Web search and talk-first coding" above.)
 - (Voice, phone access and the lorebook moved to the ideas list above.)
 

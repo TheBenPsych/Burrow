@@ -205,18 +205,19 @@ Plan: [plans/image-to-3d.md](plans/image-to-3d.md).
 | Export STL and 3MF for a 3D printer | To do (planned; STL exists, 3MF not yet) |
 | Ben tests picture to 3D on his graphics card | To do (after it's built) |
 
-## Manga Colorizer (Ben, 2026-12-15) — planned, not built
+## Manga Colorizer (Ben, 2026-12-15; build asked 2026-12-16)
 
-Plan: docs/plans/manga-colorizer.md. Build nothing until Ben says go.
+Plan: docs/plans/manga-colorizer.md.
 
 | Item | Status |
 |---|---|
-| Color black-and-white manga pages: one page or a whole chapter folder | Planned (not built) |
-| Keep line art and text clean (keep the original page's lines, take only color from the model) | Planned (not built) |
-| Reference pictures so each character keeps the same hair, eye and outfit colors on every page | Planned (not built) |
-| Before/after preview | Planned (not built) |
-| Runs on installable image models (first pick FLUX.2 Klein + colorize LoRA, SDXL ControlNet fallback) | Planned (not built) |
+| Color black-and-white manga pages: one page or a whole chapter folder | Done in v0.90.0 (also .zip/.cbz) |
+| Keep line art and text clean (keep the original page's lines, take only color from the model) | Done in v0.90.0 |
+| Reference pictures so each character keeps the same hair, eye and outfit colors on every page | Done in v0.90.0 (pictures or saved characters) |
+| Before/after preview | Done in v0.90.0 (slider, page 1 first) |
+| Runs on installable image models (FLUX.2 Klein + colorize LoRA, two sizes by graphics card) | Done in v0.90.0 (SDXL ControlNet route for very small cards: later) |
 | Keep today's code flexible for it (blockers listed in the plan) | Done 2026-12-15 (checked, nothing blocks it) |
+| Ben tries the Manga Colorizer on his PC (a few pages, with and without a reference) | To do (Ben) |
 
 ## Still open from earlier plans
 
@@ -240,9 +241,9 @@ Plan: docs/plans/manga-colorizer.md. Build nothing until Ben says go.
 | 7. Explains the why on plans and fixes | Done in v0.89.0 |
 | 8. One offer at the end, not a list of questions | Done in v0.89.0 |
 | Check batch 16 on Ben's PC (next "Check chat answers" run: thinking length, "Checked:" lines, choice cards) | To do |
-| Ben's test: "Open Minecraft" for a mod plan opened the packs page (confusing) | Done in v0.89.2 |
-| Ben's test: thinking summary showed "Keep formatting light" instead of the decision | Done in v0.89.2 |
-| Ben's test: choice card plus a second row of text buttons, "Great pick" opener, list of 3 questions at the end | Done in v0.89.2 |
-| Ben's test: "let me search again" written mid-reply, then "check the website yourself" | Done in v0.89.2 |
-| Trash for deleted chats: kept 24 hours, restore or delete for good (Ben's idea) | Done in v0.89.2 |
+| Ben's test: "Open Minecraft" for a mod plan opened the packs page (confusing) | Done in v0.90.1 |
+| Ben's test: thinking summary showed "Keep formatting light" instead of the decision | Done in v0.90.1 |
+| Ben's test: choice card plus a second row of text buttons, "Great pick" opener, list of 3 questions at the end | Done in v0.90.1 |
+| Ben's test: "let me search again" written mid-reply, then "check the website yourself" | Done in v0.90.1 |
+| Trash for deleted chats: kept 24 hours, restore or delete for good (Ben's idea) | Done in v0.90.1 |
 | Ben's test: logo "3 concepts" picture drew only the first logo, the other 2 panels empty (chat deleted; need the Code view next time) | To do |

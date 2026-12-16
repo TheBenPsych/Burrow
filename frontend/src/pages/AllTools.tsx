@@ -2,7 +2,7 @@ import { ReactNode, useMemo, useState } from "react";
 import { saveDraft } from "../components/ChatKit";
 import {
   IconBook, IconBox, IconBulb, IconCheck, IconCode, IconCube, IconFilm, IconGlobe, IconImage, IconMusic, IconPad, IconPixels,
-  IconSearch, IconShapes, IconSpark, IconUsers, IconVideo, IconWand, IconChart, IconSliders,
+  IconSearch, IconShapes, IconSpark, IconUsers, IconVideo, IconWand, IconChart, IconSliders, IconPalette,
 } from "../components/icons";
 
 // v0.80.0 chat-first Burrow: the sidebar shows only what Claude shows (Chats, Projects, Artifacts). Every other page
@@ -23,6 +23,7 @@ export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups 
       { key: "av", label: "Video and audio", say: "Add subtitles to my clip", icon: <IconFilm /> },
       { key: "sounds", label: "Music and sounds", say: "Make a calm piano loop", icon: <IconMusic /> },
       { key: "design", label: "Design", say: "Make a logo for my stream", icon: <IconShapes /> },
+      { key: "colorize", label: "Manga Colorizer", say: "Colour my manga chapter", icon: <IconPalette /> },
       { key: "3d", label: "3D", say: "Make a 3D treasure chest", icon: <IconBox /> },
     ] },
     { name: "Build", tools: [

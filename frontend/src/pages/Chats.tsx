@@ -96,7 +96,7 @@ export function ChatsPage({ convs, projects, go, refreshConvs }: {
 
 const left = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h left` : s >= 60 ? `${Math.floor(s / 60)} min left` : "less than a minute left";
 
-/** v0.89.2 (Ben's idea): deleted chats wait here for 24 hours. Bring one back, or delete it for good now. */
+/** v0.90.1 (Ben's idea): deleted chats wait here for 24 hours. Bring one back, or delete it for good now. */
 function TrashDialog({ onClose, refreshConvs, go }: { onClose: () => void; refreshConvs: () => void; go: (page: string, id?: string) => void }) {
   const [chats, setChats] = useState<{ id: string; title: string; left_s: number }[] | null>(null);
   const [err, setErr] = useState("");

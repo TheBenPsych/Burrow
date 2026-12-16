@@ -451,7 +451,7 @@ export const api = {
   patchConversation: (id: string, p: Partial<Pick<Conversation, "title" | "system_prompt" | "settings" | "pinned">> & { project_id?: string }) =>
     req<Conversation>("PATCH", `/api/conversations/${id}`, p),
   deleteConversation: (id: string) => req("DELETE", `/api/conversations/${id}`),
-  // v0.89.2 the Trash: deleted chats wait a day before they're gone for good
+  // v0.90.1 the Trash: deleted chats wait a day before they're gone for good
   trash: () => req<{ hours: number; chats: { id: string; title: string; project_id?: string | null; updated_at: number; left_s: number }[] }>("GET", "/api/trash"),
   restoreChat: (id: string) => req("POST", `/api/trash/${id}/restore`),
   deleteForever: (id: string) => req("DELETE", `/api/trash/${id}`),

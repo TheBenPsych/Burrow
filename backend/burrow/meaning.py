@@ -277,7 +277,7 @@ def chat_pieces(conv: dict[str, Any] | None, max_chats: int = 400) -> tuple[list
     project, else chats outside projects (conv None: every chat). Never incognito chats, never this chat."""
     pid = (conv or {}).get("project_id")
     where = ("COALESCE(json_extract(settings, '$.incognito'), 0) = 0"
-             " AND COALESCE(json_extract(settings, '$.trashed'), 0) = 0")  # v0.89.2 not chats in the Trash
+             " AND COALESCE(json_extract(settings, '$.trashed'), 0) = 0")  # v0.90.1 not chats in the Trash
     args: list[Any] = []
     if conv is not None:
         where += " AND id != ? AND " + ("project_id = ?" if pid else "(project_id IS NULL OR project_id = '')")
