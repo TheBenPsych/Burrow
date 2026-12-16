@@ -3,6 +3,28 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.89.0] – 2026-12-16 · Answers and thinking more like Claude's
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Choice cards explain themselves**: a line on what's going on, each option's main upside and downside, and why
+  the recommended one fits you.
+- **Thinking you can read**: the thinking box is split into short titled steps (tap one to read it), and when it's
+  done the closed line says what it settled on.
+- **Progress lines say why**: "Searching the web for … since prices change", and tools carry a few words on why
+  they're being used.
+
+### Changes
+- **A clear pick, with reasons**: "which should I get?" answers name one pick first, the reasons, the main downside,
+  and when the other choice is better.
+- **Says what it checked**: answers built from web results, your files or tools end with one "Checked:" line, and
+  guesses are called guesses.
+- **Better thinking habits**: when thinking is on, the model gets a short guide (what's asked, what it knows, two
+  ways, pick one, check every part) and is told not to go round in circles.
+- **Plans and fixes explain why** each step is there, and say what caused a problem before the fix.
+- **One offer at the end** of a reply instead of a list of questions.
+
 ## [0.88.3] – 2026-12-15 · Easier-to-read design sheets, and fixes from the fifth chat check
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

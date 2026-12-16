@@ -31,6 +31,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Every page's tools in the chat | Studio, Video & audio, Design, 3D, Minecraft, Game maker, Apps, Learn, Helpers run from a sentence, results as cards | Started (v0.81.0: logo, 3D models, texture, icons, tiles, game sounds and music, lessons) |
 | Settings by asking | "make the text bigger", "stop reading aloud", with Undo | Done (v0.81.0) |
 | Story facts list | one button per project chat: suggested facts waiting for you + facts saved in the project | Done (v0.85.1) |
+| Answers and thinking like Claude's (idea batch 16) | choice cards that explain themselves, a clear pick with reasons, "Checked:" line, readable thinking steps, thinking guide, progress lines that say why, why on plans and fixes, one offer at the end | Done (v0.89.0) |
 | GGUF image models | GGUF picture models download and run (bundled ComfyUI-GGUF loader), best size picked for your card | Done (v0.88.0) |
 | Honest Hugging Face image list | repos Burrow can't run are marked with the reason and sorted last; one-file copies offered | Done (v0.88.0) |
 | Full Z-Image | offered next to Turbo in recommended setups, with its own settings | Done (v0.88.0) |

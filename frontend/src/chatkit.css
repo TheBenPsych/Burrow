@@ -275,6 +275,12 @@ details.think.thinking summary { max-width: 100%; }
 .choice-card .choice-row.faded { opacity: .55; }
 .choice-card .choice-row .grow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .choice-card .choice-row small { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+/* v0.89.0 (batch 16, 1) cards that explain themselves */
+.choice-card .choice-context { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+.choice-card .choice-row small.choice-gc { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.choice-card .choice-gc .gain { color: var(--good); }
+.choice-card .choice-gc .cost { color: var(--muted); }
+.choice-card .choice-row small.choice-why { color: var(--text); }
 .choice-card .choice-tick { color: var(--good); display: grid; place-items: center; }
 .choice-card.one { display: flex; align-items: center; gap: 12px; }
 /* v0.83.0 plan card (several jobs in order) and the one-card questions for a vague big ask */
@@ -284,3 +290,16 @@ details.think.thinking summary { max-width: 100%; }
 .choice-card .form-q .chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .choice-card .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
 .choice-card .photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }
+
+/* v0.89.0 (batch 16, 4) thinking you can read: titled steps inside the thinking box */
+.think-sum { color: var(--faint); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(46ch, 52vw); }
+details.think .think-steps { display: flex; flex-direction: column; gap: 2px; }
+details.think details.think-step > summary { display: flex; align-items: center; gap: 8px; padding: 3px 0; border: 0; border-radius: 0;
+  background: none; color: var(--muted); font-size: 13.5px; cursor: pointer; list-style: none; margin: 0; }
+details.think details.think-step > summary::-webkit-details-marker { display: none; }
+details.think details.think-step > summary .ico { width: 13px; height: 13px; color: var(--good); flex: none; }
+details.think details.think-step.active > summary { color: var(--text); }
+details.think details.think-step > div { white-space: pre-wrap; padding: 2px 0 8px 21px; color: var(--muted); font-size: 13px; }
+.think-dot { width: 8px; height: 8px; margin: 0 2.5px; border-radius: 50%; background: var(--accent); flex: none; animation: think-pulse 1.2s ease-in-out infinite; }
+@keyframes think-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .think-dot { animation: none; } }

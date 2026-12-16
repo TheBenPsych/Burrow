@@ -223,4 +223,12 @@ Plan: docs/plans/manga-colorizer.md. Build nothing until Ben says go.
 | Item | Status |
 |---|---|
 | Show Ben an idea batch on making recommendations and thinking more descriptive | Done (batch 16 on the idea picker) |
-| Build the batch 16 cards Ben says Yes to | Waiting on Ben's picks |
+| 1. Choice cards that explain themselves | Done in v0.89.0 |
+| 2. A clear pick, with reasons | Done in v0.89.0 |
+| 3. Says what it checked and what's a guess | Done in v0.89.0 |
+| 4. Thinking you can read | Done in v0.89.0 |
+| 5. Better thinking habits | Done in v0.89.0 |
+| 6. Progress lines that say why | Done in v0.89.0 |
+| 7. Explains the why on plans and fixes | Done in v0.89.0 |
+| 8. One offer at the end, not a list of questions | Done in v0.89.0 |
+| Check batch 16 on Ben's PC (next "Check chat answers" run: thinking length, "Checked:" lines, choice cards) | To do |
