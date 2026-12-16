@@ -23,7 +23,8 @@ turns it into a 3D model to preview and export as STL or 3MF for his 3D printer.
 installable model kind, like picture and video models. Ben said **plan only, don't build yet**, and keep the design
 flexible. Plan and model research: docs/plans/image-to-3d.md. Building it waits for Ben's go.
 
-## Manga Colorizer (2026-12-15) — Yes, later (plan only)
+## Manga Colorizer (2026-12-15) — Yes; built 2026-12-16
+On 2026-12-16 Ben said "We should set this up now", so it was built in v0.90.0.
 Ben's own idea, not a list: drop in B&W manga pages or a chapter folder, an installable image model colors them,
 line art and text stay clean, reference pictures keep character colors the same, before/after preview. Ben asked
 for a plan only, to build later. Plan: docs/plans/manga-colorizer.md.

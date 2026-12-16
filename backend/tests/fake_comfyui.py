@@ -95,6 +95,10 @@ NODES = {
     "VAEDecodeHunyuan3D": {"samples", "vae", "num_chunks", "octree_resolution"},
     "VoxelToMesh": {"voxel", "algorithm", "threshold"},
     "SaveGLB": {"mesh", "filename_prefix"},
+    # Manga Colorizer (v0.90.0), FLUX.2 Klein as in comfy_extras/nodes_flux.py and nodes_edit_model.py (ComfyUI 0.46)
+    "ReferenceLatent": {"conditioning", "latent"},
+    "Flux2Scheduler": {"steps", "width", "height"},
+    "EmptyFlux2LatentImage": {"width", "height", "batch_size"},
 }
 # optional inputs (may be given or left out)
 OPTIONAL = {"TextEncodeAceStepAudio1.5": {"generate_audio_codes", "cfg_scale", "temperature", "top_p", "top_k", "min_p"},
@@ -107,7 +111,7 @@ OPTIONAL = {"TextEncodeAceStepAudio1.5": {"generate_audio_codes", "cfg_scale", "
 FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "clip_name": "text_encoders",
            "clip_name1": "text_encoders", "clip_name2": "text_encoders", "vae_name": "vae", "lora_name": "loras",
            "control_net_name": "controlnet", "name": "model_patches", "audio_encoder_name": "audio_encoders"}
-CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan", "qwen_image", "stable_audio"}}
+CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan", "qwen_image", "stable_audio", "flux2"}}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=8188)
