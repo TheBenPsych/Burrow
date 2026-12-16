@@ -378,6 +378,7 @@ def test_fixes_from_bens_fifth_check(monkeypatch):
         return {}
     from burrow.vram import swapper
     monkeypatch.setattr(swapper, "load_chat", load_chat)
+    monkeypatch.setattr(selfcheck, "on_card_ctx", lambda model, want: want)
     assert "4K" in asyncio.run(selfcheck.roomy_chat()) and loads == [("m1", 16384)]
     text = selfcheck.summary([{"id": "a", "passed": 1, "total": 1, "checks": {}, "ctx": 4096, "turns": [{"secs": 1}]}], "m", 0)
     assert "chat memory 4K" in text and "only 4K" in text

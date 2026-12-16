@@ -178,6 +178,39 @@ def asked_for_web(text: str, story: bool = False) -> bool:
     return bool((_ASKED_FOR_WEB_STORY if story else _ASKED_FOR_WEB).search(t) or _URL.search(t))
 
 
+# v0.89.1 (Ben's sixth check: "SSD vs NVMe", "git pull vs fetch", "how do I boil an egg" and "make it for 8 people"
+# all searched the web). Claude answers well-known explanations, everyday how-tos and changes to its own last answer
+# from what it knows. Anything about a named product, version, year, place or price still goes to the helper.
+_EVERGREEN = re.compile(
+    r"^(please |can you |could you |so |ok |okay )?("
+    r"what('?s| is| are) the differences? between|differences? between|explain\b|"
+    r"how (do|does|can|should|would) (i|you|we|a|an|the|it|they|my)\b|how to\b|"
+    r"how (often|long|much|many)\b.{0,40}\bshould (i|you|we|a|an|the)\b|"
+    r"is it (bad|ok|okay|safe|good|healthy|normal|fine|better|worse|true) (to|that|if)\b|"
+    r"why (do|does|is|are|did|can't|cant|don't|dont)\b|what does .{1,40} mean\b|what (is|are) (a|an) \w+( \w+)?\s*\??$)",
+    re.I)
+_SPECIFIC = re.compile(
+    r"\d+\.\d+|\b(19|20)\d\d\b|\b(minecraft|neoforge|forge|fabric|mod|mods|modpack|api|sdk|library|package|npm|pip|"
+    r"framework|plugin|version|model|iphone|galaxy|pixel|recall|law|laws|legal|tax|visa|passport|deadline|schedule|"
+    r"hours|open|near|store|stores|restaurant|in (my|the) (area|city|town|state))\b", re.I)
+_REWORK = re.compile(
+    r"^(now |ok |okay |and |can you |could you |please )*(make (it|them|that|this)|turn (it|that) into|convert (it|that)|"
+    r"change (it|that)|scale (it|that)|double (it|that)|halve (it|that)|triple|simpler|shorter|longer|less|more|"
+    r"in (metric|grams|celsius|fahrenheit|cups)|for \d+( people| servings)?|without\b|with no\b|"
+    r"explain (it|that)|say (it|that)|again but|same but|vegan|vegetarian|gluten.free|dairy.free)", re.I)
+
+
+def well_known(text: str) -> bool:
+    """A question Claude would answer without searching: a well-known explanation or everyday how-to, or a change to
+    the last answer ("make it for 8 people", "simpler")."""
+    t = (text or "").strip()
+    if not t or _CURRENT.search(t) or _WEB_WORDS.search(t) or asked_for_web(t):
+        return False
+    if _REWORK.search(t) and len(t.split()) <= 12:
+        return True
+    return bool(_EVERGREEN.search(t)) and not _SPECIFIC.search(t) and len(t.split()) <= 30
+
+
 def might_need_web(text: str, story: bool) -> bool:
     """A cheap first look: could this message need the web? Stories and role-play almost never do (only when
     you ask for it outright). In other chats the AI decides for almost every real question or request (v0.35.1:
@@ -190,6 +223,8 @@ def might_need_web(text: str, story: bool) -> bool:
     if story:
         return False
     if _OWN_TASK.search(t) or is_calculation(t):  # v0.83.1 a message to your boss, a quick sum, "what can you do?": nothing to look up
+        return False
+    if well_known(t):  # v0.89.1
         return False
     if _WEB_WORDS.search(t):
         return True
