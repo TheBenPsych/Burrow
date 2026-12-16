@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.89.1] – 2026-12-16 · Fixes from the first test of the new answers
+## [0.89.2] – 2026-12-16 · Fixes from the first test of the new answers
 
 A small update. It takes about 1 to 2 minutes for the desktop app.
 
