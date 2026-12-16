@@ -3,9 +3,14 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.89.2] – 2026-12-16 · Fixes from the first test of the new answers
+## [0.89.2] – 2026-12-16 · A Trash for deleted chats, and fixes from the first test of the new answers
 
-A small update. It takes about 1 to 2 minutes for the desktop app.
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Trash for deleted chats**: a deleted chat waits in the Trash for 24 hours before it's gone for good. Open
+  **Chats → Trash** to bring one back, open it again, delete it for good now, or empty the whole Trash. Incognito
+  chats are still deleted straight away.
 
 ### Bug fixes
 - **Asking for a mod plan no longer opens the Minecraft page.** That page is for resource packs, builds, mobs and

@@ -63,6 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     notify.watch_pictures()  # v0.49.0: a pop-up when long picture jobs finish (only while Burrow is open)
     reminders = asyncio.create_task(everyday.reminder_watch())  # v0.65.0: calendar pop-ups (only while Burrow is open)
     goaled = asyncio.create_task(goals.resume_waiting())  # v0.46.0: big goals carry on after a restart
+    trashed = asyncio.create_task(_trash_watch())  # v0.89.2: chats in the Trash for a day are deleted for good
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if db.get_setting("look_check", True) and pictures.image_models():
@@ -85,6 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     healthy.cancel()
     piloted.cancel()
     goaled.cancel()
+    trashed.cancel()
     reminders.cancel()
     secure.cancel()
     await tls.front.stop()
@@ -816,10 +818,72 @@ def patch_conversation(cid: str, p: ConversationPatch) -> dict[str, Any]:
 @app.delete("/api/conversations/{cid}")
 @app.post("/api/conversations/{cid}/delete")  # v0.21.0: sent when the tab closes during the Undo wait
 def delete_conversation(cid: str) -> dict[str, bool]:
+    conv = db.get_conversation(cid)
+    if conv and not (conv.get("settings") or {}).get("incognito"):
+        db.trash_conversation(cid)  # v0.89.2 to the Trash for a day; incognito chats still go at once
+        return {"ok": True, "trash": True}
+    _delete_for_good(cid)
+    return {"ok": True}
+
+
+def _delete_for_good(cid: str) -> None:
     db.delete_conversation(cid)
     pictures.tidy(cid)
     attachments.delete_chat(cid)
+
+
+def empty_old_trash() -> int:
+    """Chats that have been in the Trash for a day are deleted for good (on open, then every half hour)."""
+    due = db.trash_due()
+    for cid in due:
+        try:
+            _delete_for_good(cid)
+        except Exception:  # noqa: BLE001 - try again next time
+            pass
+    return len(due)
+
+
+async def _trash_watch() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(empty_old_trash)
+        except Exception:  # noqa: BLE001
+            pass
+        await asyncio.sleep(1800)
+
+
+@app.get("/api/trash")
+def get_trash() -> dict[str, Any]:
+    now = time.time()
+    return {"hours": db.TRASH_HOURS, "chats": [
+        {"id": c["id"], "title": c["title"], "project_id": c.get("project_id"), "updated_at": c["updated_at"],
+         "trashed": c["settings"].get("trashed"),
+         "left_s": max(0, int(db.TRASH_HOURS * 3600 - (now - float(c["settings"].get("trashed") or now))))}
+        for c in db.list_trash()]}
+
+
+@app.post("/api/trash/{cid}/restore")
+def restore_from_trash(cid: str) -> dict[str, bool]:
+    if not db.restore_conversation(cid):
+        raise _404("That chat isn't in the Trash")
     return {"ok": True}
+
+
+@app.delete("/api/trash/{cid}")
+def delete_from_trash(cid: str) -> dict[str, bool]:
+    conv = db.get_conversation(cid)
+    if not conv or not (conv.get("settings") or {}).get("trashed"):
+        raise _404("That chat isn't in the Trash")
+    _delete_for_good(cid)
+    return {"ok": True}
+
+
+@app.delete("/api/trash")
+def empty_trash() -> dict[str, int]:
+    ids = [c["id"] for c in db.list_trash()]
+    for cid in ids:
+        _delete_for_good(cid)
+    return {"deleted": len(ids)}
 
 
 @app.post("/api/conversations/{cid}/attachments")

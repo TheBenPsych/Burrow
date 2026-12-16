@@ -174,7 +174,7 @@ function ConvRow({ c, route, go, refreshConvs, project, dragging, unseen }: Side
   const peekT = useRef(0);
   const on = route.page === "chat" && route.id === c.id;
   const star = async () => { await api.patchConversation(c.id, { pinned: !c.pinned }); refreshConvs(); };
-  const remove = () => { deleteChatsWithUndo([c.id], "Chat deleted", refreshConvs); refreshConvs(); if (on) go("chat"); };
+  const remove = () => { deleteChatsWithUndo([c.id], "Chat moved to Trash", refreshConvs); refreshConvs(); if (on) go("chat"); };
   const done = !c.busy && unseen.includes(c.id);
   const unpeek = () => { clearTimeout(peekT.current); window.dispatchEvent(new CustomEvent("burrow-peek", { detail: null })); };
   return (

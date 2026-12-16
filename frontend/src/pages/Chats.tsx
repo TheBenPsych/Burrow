@@ -1,8 +1,8 @@
 import { deleteChatsWithUndo } from "../components/Toast";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Conversation, Project, api, fmtAgo } from "../api";
 import { Glyph } from "../components/glyphs";
-import { ConfirmDialog } from "../components/Modal";
+import { ConfirmDialog, Modal } from "../components/Modal";
 import { RenameInput } from "../components/Sidebar";
 import { IconPlus, IconSearch, IconStar, IconTrash } from "../components/icons";
 
@@ -18,6 +18,7 @@ export function ChatsPage({ convs, projects, go, refreshConvs }: {
   const [when, setWhen] = useState("");
   const [pics, setPics] = useState(false);
   const [renaming, setRenaming] = useState("");
+  const [trashOpen, setTrashOpen] = useState(false);
   const selecting = picked.size > 0;
   const filtering = !!(proj || when || pics);
   const shown = useMemo(() => {
@@ -31,7 +32,7 @@ export function ChatsPage({ convs, projects, go, refreshConvs }: {
   const removePicked = async () => {
     setAsking(false);
     const ids = [...picked];
-    deleteChatsWithUndo(ids, ids.length === 1 ? "Chat deleted" : `${ids.length} chats deleted`, refreshConvs);
+    deleteChatsWithUndo(ids, ids.length === 1 ? "Chat moved to Trash" : `${ids.length} chats moved to Trash`, refreshConvs);
     setPicked(new Set());
   };
   return (
@@ -39,7 +40,10 @@ export function ChatsPage({ convs, projects, go, refreshConvs }: {
       <div className="calm-inner">
         <div className="calm-head">
           <h1>Your chat history</h1>
-          <button className="btn primary" onClick={() => go("chat")}><IconPlus className="ico" /> New chat</button>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn ghost" onClick={() => setTrashOpen(true)}><IconTrash className="ico" /> Trash</button>
+            <button className="btn primary" onClick={() => go("chat")}><IconPlus className="ico" /> New chat</button>
+          </div>
         </div>
         <label className="calm-search"><IconSearch className="ico" />
           <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your chats…" aria-label="Search your chats" /></label>
@@ -84,7 +88,40 @@ export function ChatsPage({ convs, projects, go, refreshConvs }: {
         </div>
       </div>
       {asking && <ConfirmDialog title={`Delete ${picked.size === 1 ? "1 chat" : `${picked.size} chats`}?`} yes="Delete" danger
-        onNo={() => setAsking(false)} onYes={removePicked}>The chats and all their messages will be deleted. This can't be undone.</ConfirmDialog>}
+        onNo={() => setAsking(false)} onYes={removePicked}>They go to the Trash, and are deleted for good after 24 hours. Until then you can bring them back from the Trash.</ConfirmDialog>}
+      {trashOpen && <TrashDialog onClose={() => setTrashOpen(false)} refreshConvs={refreshConvs} go={go} />}
     </div>
+  );
+}
+
+const left = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h left` : s >= 60 ? `${Math.floor(s / 60)} min left` : "less than a minute left";
+
+/** v0.89.2 (Ben's idea): deleted chats wait here for 24 hours. Bring one back, or delete it for good now. */
+function TrashDialog({ onClose, refreshConvs, go }: { onClose: () => void; refreshConvs: () => void; go: (page: string, id?: string) => void }) {
+  const [chats, setChats] = useState<{ id: string; title: string; left_s: number }[] | null>(null);
+  const [err, setErr] = useState("");
+  const [sure, setSure] = useState(false);
+  const load = useCallback(() => api.trash().then((t) => setChats(t.chats)).catch((e) => setErr(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+  const act = async (fn: () => Promise<unknown>) => { setErr(""); try { await fn(); } catch (e) { setErr((e as Error).message); } await load(); refreshConvs(); };
+  return (
+    <Modal title="Trash" onClose={onClose}>
+      <p className="hint" style={{ marginTop: 0 }}>Deleted chats wait here for 24 hours, then they're deleted for good.</p>
+      {err && <p className="warn-text">{err}</p>}
+      {chats === null ? <p className="hint">Loading…</p> : chats.length === 0 ? <div className="empty">The Trash is empty.</div> : (
+        <div className="chat-list">{chats.map((c) => (
+          <div key={c.id} className="chat-row">
+            <div className="grow"><div className="chat-row-t">{c.title}</div><div className="chat-row-s">{left(c.left_s)}</div></div>
+            <button className="btn small" onClick={() => act(async () => { await api.restoreChat(c.id); })}>Restore</button>
+            <button className="btn small ghost" onClick={() => act(async () => { await api.restoreChat(c.id); onClose(); go("chat", c.id); })}>Restore and open</button>
+            <button className="btn small danger" onClick={() => act(() => api.deleteForever(c.id))}>Delete for good</button>
+          </div>))}</div>)}
+      {!!chats?.length && (sure
+        ? <div className="row" style={{ gap: 8, marginTop: 12 }}><span className="grow">Delete all {chats.length} for good? This can't be undone.</span>
+            <button className="btn small ghost" onClick={() => setSure(false)}>Cancel</button>
+            <button className="btn small danger" onClick={() => { setSure(false); act(() => api.emptyTrash()); }}>Empty the Trash</button></div>
+        : <div className="row" style={{ marginTop: 12, justifyContent: "flex-end" }}>
+            <button className="btn small danger" onClick={() => setSure(true)}><IconTrash className="ico" /> Empty the Trash</button></div>)}
+    </Modal>
   );
 }
