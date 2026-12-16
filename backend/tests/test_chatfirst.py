@@ -62,7 +62,7 @@ def test_open_tool_card(client):
     from burrow import agent
     cid = _new_conv(client)
     assert "No such page" in _run(agent.do("open_tool", {"page": "nowhere"}, {"cid": cid}))
-    _run(agent.do("open_tool", {"page": "minecraft", "why": "Mods are built there."}, {"cid": cid}))
+    _run(agent.do("open_tool", {"page": "minecraft", "why": "Resource packs are made there."}, {"cid": cid}))
     f = _card(cid)
     assert f["choice"]["options"][0]["label"] == "Open Minecraft"
     assert client.post(f"/api/flows/{f['id']}/act", json={"action": "pick", "index": 0}).json()["open"] == "minecraft"

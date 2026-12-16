@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.89.1] – 2026-12-16 · Fixes from the first test of the new answers
+
+A small update. It takes about 1 to 2 minutes for the desktop app.
+
+### Bug fixes
+- **Asking for a mod plan no longer opens the Minecraft page.** That page is for resource packs, builds, mobs and
+  servers; mods are made right in the chat. Asking for a plan or advice also no longer starts a project by itself.
+- **The thinking summary says what it decided**, not a note about how long or how formatted the reply should be.
+- **No second row of buttons** under a reply that already shows a choice card.
+- **No "let me search again" in a reply** (it can't search mid-reply) and no sending you off to check a website.
+- **No "Great pick!" openers**, and several questions go on one card instead of a list at the end.
+
 ## [0.89.0] – 2026-12-16 · Answers and thinking more like Claude's
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

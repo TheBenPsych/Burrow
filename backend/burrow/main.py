@@ -2009,6 +2009,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         finish = {"reason": ""}
         saved = False
         photos_shown = [False]  # v0.83.0 real photos found for "show me …"
+        choice_card = [False]  # v0.89.1 a choice card was made this turn: no second set of buttons in the text
         web_found = [""]  # v0.82.0 the web results block, so the saved reply always lists its sources
         t0 = time.time()
         speed = {"n": 0, "ms": 0.0, "read_ms": 0.0, "read_n": 0}  # v0.52.0: tokens written and time spent (engine)
@@ -2078,6 +2079,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 text = helpful.strip_tool_calls(text)
             if web_found[0]:
                 text = websearch.add_sources(text, web_found[0], said)
+            if choice_card[0]:  # v0.89.1 Ben's test: the card AND a row of the same kind of buttons in the text
+                text = artifacts.CHOICES_RE.sub("", text).strip() or text
             if photos_shown[0]:  # v0.83.0 real photos are shown: no AI drawing of the same thing
                 text = pictures.TAG_RE.sub("", text).strip() or text
             if not speaker and not _is_story(conv):  # v0.83.0 long writing in a document; unbacked prices said rough
@@ -2341,6 +2344,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         yield step(sid, text_, state)
                     else:
                         system = (system + "\n\n" if system else "") + text_
+                        choice_card[0] = choice_card[0] or "[ask_choice]" in text_
                         if not web_found[0] and websearch.has_hits(text_):  # v0.83.4 its own web search lists sources too
                             web_found[0] = text_
             if ask_text and not cont_msg and meaning.recall_on(conv) and meaning.wants_recall(ask_text):

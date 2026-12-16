@@ -78,3 +78,21 @@ def test_progress_note_is_not_passed_to_the_tool(client, monkeypatch):
     evs = asyncio.run(run())
     assert seen == {"a": 1}
     assert evs[0][2] == "Testing, to check it" and evs[1][2].startswith("Testing, to check it · ok")
+
+
+def test_mods_are_not_sent_to_the_minecraft_page(client):
+    from burrow import chatfirst
+    conv = _conv(client)
+    out = asyncio.run(chatfirst._open_tool({"page": "minecraft", "why": "Create a glowing sword mod with a recipe"},
+                                           {"cid": conv["id"]}))
+    assert out.startswith("Not opened") and "chat" in out
+    out = asyncio.run(chatfirst._open_tool({"page": "minecraft", "why": "Make a cozy resource pack"}, {"cid": conv["id"]}))
+    assert out.startswith("Put an Open Minecraft button")
+    assert "not mods" in chatfirst.PAGES["minecraft"][1]
+
+
+def test_rules_from_bens_first_test():
+    from burrow import agent, smarts
+    assert "Great pick" in smarts.CORE and "let me search again" in smarts.CORE
+    assert "ask_choice card" in smarts.CORE
+    assert "don't start projects" in agent.RULES

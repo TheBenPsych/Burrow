@@ -414,7 +414,7 @@ RULES = ("You can use the user's Burrow tools for this message. Use a tool only 
          "Do the work for the user instead of telling them where to click: when a real choice is theirs, use "
          "ask_choice (a card with buttons) rather than a long question; to change a setting, use change_setting; to "
          "make a logo, 3D model, texture, icons, tiles, game sounds or music, or a lesson, use page_job; only when "
-         "none of those fit, use open_tool. When one message asks for several things, call every tool needed in "
+         "none of those fit, use open_tool. When the user asks for a plan, an explanation or advice, just answer: don't start projects, goals or pages for it. When one message asks for several things, call every tool needed in "
          "this same turn, in the order asked.")
 
 
