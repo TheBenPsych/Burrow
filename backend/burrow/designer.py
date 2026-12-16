@@ -797,6 +797,86 @@ def tiled(g: Grid, times: int = 3, scale: int = 8) -> Any:
     return out
 
 
+FACES = ("side", "top", "bottom")
+
+
+def faces_of(d: dict[str, Any]) -> dict[str, Grid]:
+    """v0.89.1 (Ben: show a block "like a corner", not only the flat side): a block texture has a side (the main
+    grid), a top and a bottom. Faces the designer didn't draw are worked out from the side: a grass-style side (a
+    different band along the top) gives a top of that band's colours and a bottom of the rest; any other block uses
+    its side everywhere."""
+    side = grid_of(d)
+    out = {"side": side}
+    drawn = d.get("faces") or {}
+    auto = auto_faces(side)
+    for f in ("top", "bottom"):
+        g = drawn.get(f)
+        out[f] = [[tuple(c) if c else None for c in row] for row in g] if g else auto[f]
+    return out
+
+
+def auto_faces(side: Grid) -> dict[str, Grid]:
+    import random
+    n = len(side)
+    band = max(2, n // 4)
+    def colors(rows: Grid) -> list[tuple[int, ...]]:
+        return [tuple(c) for row in rows for c in row if c is not None]
+    top_c, rest_c = colors(side[:band]), colors(side[band:])
+    if not top_c or not rest_c:
+        return {"top": [list(r) for r in side], "bottom": [list(r) for r in side]}
+    def avg(cs: list[tuple[int, ...]]) -> list[float]:
+        return [sum(c[i] for c in cs) / len(cs) for i in range(3)]
+    a, b = avg(top_c), avg(rest_c)
+    if sum(abs(a[i] - b[i]) for i in range(3)) < 60:  # same material all the way down (stone, planks, ore)
+        return {"top": [list(r) for r in side], "bottom": [list(r) for r in side]}
+    # the band's own colours (top rows that differ from the body: the grass on a grass block side)
+    own = [c for c in top_c if sum(abs(c[i] - b[i]) for i in range(3)) >= 40] or top_c
+    rnd = random.Random(len(own) * 31 + n)
+    top = [[rnd.choice(own) for _ in range(n)] for _ in range(n)]
+    low = side[band:]
+    bottom = [[low[(y + rnd.randrange(len(low))) % len(low)][(x + rnd.randrange(n)) % n] or rnd.choice(rest_c)
+               for x in range(n)] for y in range(n)]
+    return {"top": top, "bottom": bottom}
+
+
+def render_cube(faces: dict[str, Grid], size: int = 256) -> Any:
+    """The block seen from a corner: its top and two sides, pixel by pixel, lit from the top-left."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(im)
+    n = len(faces["side"])
+    s = size / (2 * 0.866 * n) * 0.98  # one pixel's edge length on screen
+    cx, top_y = size / 2, size / 2 - n * s
+    # corners of the cube: up at top_y; the top face is a diamond, the sides hang below it
+    def tp(x: float, z: float) -> tuple[float, float]:  # a point on the top face (x east, z south)
+        return cx + (x - z) * s * 0.866, top_y + (x + z) * s * 0.5
+    for z in range(n):
+        for x in range(n):
+            c = faces["top"][z][x]
+            if c is None:
+                continue
+            dr.polygon([tp(x, z), tp(x + 1, z), tp(x + 1, z + 1), tp(x, z + 1)], fill=tuple(shade(tuple(c), 1.05)))
+    # south face (left, lit) and east face (right, darker): x/z along the bottom edge of the top face, y down
+    for y in range(n):
+        for i in range(n):
+            c = faces["side"][y][i]
+            if c is None:
+                continue
+            x0, y0 = tp(i, n)
+            x1, y1 = tp(i + 1, n)
+            dr.polygon([(x0, y0 + y * s), (x1, y1 + y * s), (x1, y1 + (y + 1) * s), (x0, y0 + (y + 1) * s)],
+                       fill=tuple(shade(tuple(c), 0.82)))
+            x0, y0 = tp(n, n - i)
+            x1, y1 = tp(n, n - i - 1)
+            dr.polygon([(x0, y0 + y * s), (x1, y1 + y * s), (x1, y1 + (y + 1) * s), (x0, y0 + (y + 1) * s)],
+                       fill=tuple(shade(tuple(c), 0.62)))
+    return im
+
+
+def is_block(d: dict[str, Any]) -> bool:
+    return d.get("kind") == "texture" and d.get("tex_kind") == "block"
+
+
 def _png(im: Any) -> bytes:
     b = io.BytesIO()
     im.save(b, "PNG")
@@ -1083,7 +1163,10 @@ no black outlines (use a dark shade of the colour). {style}"""
 
 TEXTURE_STYLE = {
     "block": "A block texture fills every pixel and must tile without a seam: the left edge continues on the right "
-             "and the top on the bottom. Keep noise subtle and even.",
+             "and the top on the bottom. Keep noise subtle and even. The canvas starts as the block's SIDE. If the "
+             "top or bottom looks different (grass, logs, crafting tables, pumpkins), switch with "
+             "{\"op\":\"face\",\"face\":\"top\"} (or \"bottom\", or back to \"side\"; add \"from\":\"side\" to start "
+             "from a copy) and draw that face too. Burrow shows the block as a 3D cube from a corner.",
     "item": "An item is one shape on a see-through background with a 1-pixel darker outline. Tools and swords go "
             "diagonally from the bottom-left (handle) to the top-right (head), using most of the square.",
 }
@@ -1130,6 +1213,9 @@ def rules(d: dict[str, Any]) -> str:
 
 def state_text(d: dict[str, Any]) -> str:
     if d["kind"] == "texture":
+        if is_block(d) and d.get("faces"):
+            return "\n".join(f"{f}: " + texture_text(g) for f, g in faces_of(d).items()
+                              if f == "side" or f in (d.get("faces") or {}))
         return texture_text(grid_of(d))
     if d["kind"] == "model":
         return model_text(d.get("elements") or [])
@@ -1150,13 +1236,32 @@ def apply_ops(d: dict[str, Any], ops: list[Any]) -> list[str]:
     if not isinstance(ops, list):
         return ["'ops' must be a list of steps."]
     if d["kind"] == "texture":
-        g = grid_of(d)
+        grids: dict[str, Grid] = {"side": grid_of(d)}
+        for f, fg in (d.get("faces") or {}).items():
+            if f in FACES and fg:
+                grids[f] = [[tuple(c) if c else None for c in row] for row in fg]
+        on = "side"
         for i, op in enumerate(ops[:200]):
             try:
-                apply_texture_op(g, op if isinstance(op, dict) else {}, seed=len(d.get("undo") or []) + i)
+                op = op if isinstance(op, dict) else {}
+                if op.get("op") == "face":  # v0.89.1: blocks draw their top and bottom too
+                    f = str(op.get("face") or "").lower()
+                    if not is_block(d) or f not in FACES:
+                        raise ValueError("only block textures have faces: side, top or bottom")
+                    src = str(op.get("from") or "").lower()
+                    if f not in grids:
+                        grids[f] = [list(r) for r in (grids[src] if src in grids else blank(len(grids["side"])))]
+                    elif src in grids and src != f:
+                        grids[f] = [list(r) for r in grids[src]]
+                    on = f
+                    continue
+                apply_texture_op(grids[on], op, seed=len(d.get("undo") or []) + i)
             except (ValueError, KeyError, TypeError, IndexError) as e:
                 notes.append(f"Step {i + 1} skipped: {e}")
-        set_grid(d, g)
+        set_grid(d, grids["side"])
+        extra = {f: [[list(c) if c else None for c in row] for row in g] for f, g in grids.items() if f != "side"}
+        if extra:
+            d["faces"] = extra
     elif d["kind"] == "model":
         els = d.setdefault("elements", [])
         for i, op in enumerate(ops[:200]):
@@ -1347,6 +1452,7 @@ async def _run(did: str, request: str, first: bool) -> None:
             images = [_data_url(_png(preview(d, 0, 512)))] if sees else []
             if sees and d["kind"] == "texture" and d.get("tex_kind") == "block":
                 images.append(_data_url(_png(tiled(grid_of(d), 3, 6))))  # tiled 3x3, so seams show
+                images.append(_data_url(_png(render_cube(faces_of(d), 384))))  # the block from a corner
         d = load(did)
         d.setdefault("history", []).append(request)
         d["state"] = "done"
@@ -1622,6 +1728,15 @@ def api_tiled(did: str) -> Response:
     return Response(_png(tiled(grid_of(d), 3, 8)), media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/api/designer/{did}/cube.png")
+def api_cube(did: str, size: int = 256) -> Response:
+    d = load(did)
+    if not is_block(d):
+        raise HTTPException(400, "Only block textures have a cube view.")
+    return Response(_png(render_cube(faces_of(d), max(64, min(size, 1024)))), media_type="image/png",
+                    headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/designer/{did}/draft/{name}")
 def api_draft(did: str, name: str) -> Response:
     if not re.fullmatch(r"(draft|ref)\d\.png", name):
@@ -1642,6 +1757,10 @@ def api_export(did: str, version: str = "", ns: str = "burrow", replace: str = "
     from . import mc
     d = load(did)
     name = mc.slug(d.get("name") or d["what"], "design")
+    if is_block(d) and d.get("faces"):  # v0.89.1: a block with its own top or bottom exports every face
+        sc = max(1, min(scale, 32))
+        return _zip({f"{name}_{f}.png" if f != "side" else f"{name}.png": grid_png(g, sc)
+                     for f, g in faces_of(d).items() if f == "side" or f in d["faces"]}, f"{name} textures")
     if d["kind"] == "texture":
         data = grid_png(grid_of(d), max(1, min(scale, 32)))
         return Response(data, media_type="image/png",
@@ -1894,9 +2013,16 @@ def sheet_image(d: dict[str, Any]) -> Any:
     try:
         font = ImageFont.load_default(size=24)
         small = ImageFont.load_default(size=20)
+        tiny = ImageFont.load_default(size=14)
     except TypeError:  # older Pillow
-        font = small = ImageFont.load_default()
-    dr.text((16, 16), f"{d.get('name') or 'Design'}: design sheet", fill=(240, 236, 228, 255), font=font)
+        font = small = tiny = ImageFont.load_default()
+    # v0.89.1: the title is shortened to fit the sheet (it was cut off at the edge: "design shee")
+    name = str(d.get("name") or "Design")
+    head = f"{name}: design sheet"
+    while len(name) > 4 and dr.textlength(head, font=font) > W - 32:
+        name = name[:-2].rstrip()
+        head = f"{name}…: design sheet"
+    dr.text((16, 16), head, fill=(240, 236, 228, 255), font=font)
     for i in range(n):
         x0, y0 = 10 + (i % cols) * cell_w, 56 + (i // cols) * cell_h
         dr.rounded_rectangle([x0 + 4, y0, x0 + cell_w - 6, y0 + cell_h - 10], 12, fill=(44, 41, 50, 255))
@@ -1906,10 +2032,20 @@ def sheet_image(d: dict[str, Any]) -> Any:
             dr.text((bx + 80, by + 110), "waiting…", fill=(150, 146, 140, 255), font=small)
             continue
         g = grid_of(k)
-        tex = render_texture(g, big, lines=False).resize((big, big), Image.NEAREST)
-        im.paste(tex, (bx, by))
-        real = Image.open(io.BytesIO(grid_png(g, 2)))
-        im.paste(real, (x0 + cell_w - 6 - real.width - 14, by + big + 14), real)
+        if is_block(k):  # v0.89.1: the block from a corner, with each face flat beside it
+            fc = faces_of(k)
+            cube = render_cube(fc, 224)
+            im.paste(cube, (bx, by + 16), cube)
+            fx = x0 + cell_w - 6 - 64 - 12
+            for j, f in enumerate(FACES):
+                face = Image.open(io.BytesIO(grid_png(fc[f], 4)))
+                im.paste(face, (fx, by + j * 84), face)
+                dr.text((fx, by + j * 84 + 64), f, fill=(170, 166, 160, 255), font=tiny)
+        else:
+            tex = render_texture(g, big, lines=False).resize((big, big), Image.NEAREST)
+            im.paste(tex, (bx, by))
+            real = Image.open(io.BytesIO(grid_png(g, 2)))
+            im.paste(real, (x0 + cell_w - 6 - real.width - 14, by + big + 14), real)
         title = (k.get("name") or "").split(": ", 1)[-1][:20]
         state = "" if k.get("state") == "done" else " (working)" if k.get("state") in ("working", "queued") else ""
         dr.text((x0 + 16, by + big + 18), f"{i + 1}. {title}{state}", fill=(236, 232, 224, 255), font=small)

@@ -52,6 +52,8 @@ def route_of(text: str) -> dict[str, Any]:
         web = "maybe" if modes.might_need_web(text, False) else "off"
     if web in ("off", "maybe") and helpful.asks_numbers(text):
         web = "on"  # prices, specs and dates get a quick search (main.chat, v0.83.0)
+    if helpful.near_me_no_place(text) and web != "must":
+        web = "off"  # v0.89.1 asks for your town instead
     photos = helpful.show_real(text)
     if photos:
         web = "photos"  # "show me <a real thing>": real photos first, the web search is skipped when some are found
@@ -141,6 +143,19 @@ def words(text: str) -> int:
     return len(re.findall(r"\b\w+\b", text or ""))
 
 
+_SOURCES = re.compile(r"\n\s*(\*\*)?(sources?|references?)(\*\*)?\s*:?(\*\*)?\s*\n.*$", re.I | re.S)
+_CHECKED = re.compile(r"^\s*[*_]*(checked|not checked)\s*:.*$", re.I | re.M)
+
+
+def body_words(text: str) -> int:
+    """v0.89.1: words in the answer itself. The sources list, the "Checked:" line and links aren't counted, as they
+    aren't what makes an answer long to read."""
+    t = _SOURCES.sub("", text or "")
+    t = _CHECKED.sub("", t)
+    t = re.sub(r"https?://\S+|\[\d+\]", " ", t)
+    return words(t)
+
+
 def _content_words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]{4,}", (text or "").lower()) if w not in _STOPWORDS}
 
@@ -190,7 +205,7 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             put(r, "?" in plain or "<choices" in reply or bool(turn.get("cards")), "no question asked")
         elif r == "short":
             most = int(spec.get("max_words") or case.get("max_words") or 180)
-            put(r, words(plain) <= most, f"{words(plain)} words (most {most})")
+            put(r, body_words(plain) <= most, f"{body_words(plain)} words (most {most})")
         elif r == "steps":
             put(r, len(_STEPS.findall(reply)) >= 3, "no list of steps")
         elif r == "code":
@@ -443,6 +458,16 @@ def quick_ids(per_cat: int = 2) -> list[str]:
 SMALL_CTX = 8192
 
 
+def on_card_ctx(model: dict[str, Any], want: int) -> int:
+    """The biggest chat memory up to `want` that keeps the whole model on the graphics card (0 if none)."""
+    from . import llm
+    plan = llm.manager.plan(model, want)
+    if plan["level"] != "too_big":
+        return want
+    auto = plan.get("auto") or {}
+    return int(auto.get("ctx") or 0)
+
+
 async def roomy_chat() -> str:
     """v0.88.3 (Ben's fifth check ran with the chat model squeezed to 4K of memory, so 5 answers with web results
     failed): before a run, a chat model that was fitted below its usual memory is loaded again at its usual size, with
@@ -456,6 +481,12 @@ async def roomy_chat() -> str:
     model, want, _ = startup.pick()
     if not model or model["id"] != st.get("model_id") or int(want or 0) <= ctx:
         return ""
+    # v0.89.1 (Ben's sixth check: replies 38% slower afterwards): only grow the memory as far as the model still fits
+    # on the graphics card. Going bigger moved some of its experts into normal RAM, which made every reply slower.
+    want = await asyncio.to_thread(on_card_ctx, model, int(want))
+    if want <= ctx:
+        return (f"The chat model has {ctx // 1024}K of memory. A bigger memory would move part of it into normal RAM "
+                "and slow every reply, so Burrow left it as it is.")
     try:
         await swapper.load_chat(model["id"], int(want), None, False)
     except Exception as e:  # noqa: BLE001 - the run still goes ahead with what there is

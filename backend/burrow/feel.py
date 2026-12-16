@@ -159,13 +159,23 @@ async def next_steps(cid: str) -> list[str]:
     first = action_steps(cid, msgs[-1])  # v0.82.0 real next actions first ("Make it move" under a new picture)
     if not helper.picked_id():
         return first  # the rest only with the small helper model, so the graphics card is never used for this
-    chat = "\n\n".join(f"{m['role'].upper()}: {m['content'][:1200]}" for m in msgs)
+    chat = "\n\n".join(f"{m['role'].upper()}: {_for_steps(m['content'])}" for m in msgs)
     project = db.get_project(conv["project_id"]) if conv.get("project_id") else None
     if project:
         about = (project.get("description") or project.get("instructions") or "").strip()[:300]
         chat = f"(This chat is in the project \"{project['name']}\"{': ' + about if about else ''})\n\n" + chat
     got = fit_steps(parse_steps(await _ask(NEXT_PROMPT, chat, 80)), chat)
+    if not got and not first:  # v0.89.1 (Ben's sixth check: no buttons under two sourced answers): one more try
+        got = fit_steps(parse_steps(await _ask(NEXT_PROMPT, chat[-1500:], 80)), chat)
     return list(dict.fromkeys(first + [g for g in got if g.lower() not in {f.lower() for f in first}]))[:3]
+
+
+def _for_steps(text: str) -> str:
+    """A message as the helper reads it for next steps: no sources list or links (they crowded out the answer in
+    sourced replies), the start and the end (where an offer usually is)."""
+    t = re.sub(r"\n\s*(\*\*)?sources?(\*\*)?\s*:?(\*\*)?\s*\n.*$", "", text or "", flags=re.I | re.S)
+    t = re.sub(r"https?://\S+|\[\d+\]", "", t).strip()
+    return t if len(t) <= 1200 else t[:850] + " … " + t[-350:]
 
 
 def action_steps(cid: str, last: dict[str, Any]) -> list[str]:

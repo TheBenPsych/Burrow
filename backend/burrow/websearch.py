@@ -549,7 +549,9 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
              "If they don't clearly answer it, give what they do show, then say plainly what's still unknown; "
              "never ask the user to reword the question or change a setting (Burrow already searched again by itself). Cite the results you use "
              "like [3], using the numbers below. End with a short Sources list of only the results you cited, each "
-             "keeping its SAME number from below (never renumber them 1, 2, 3), like: [3] Title - link\n\n"
+             "keeping its SAME number from below (never renumber them 1, 2, 3), like: [3] Title - link\n"
+             "Results don't make the answer longer: give only the few points that answer the question (an everyday "
+             "question gets about 150 words before the Sources list).\n\n"
              + "\n\n".join(lines))
     yield ("found", "", block, "")
 

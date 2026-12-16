@@ -70,7 +70,9 @@ def test_asking_outright_always_searches(monkeypatch):
 
 def test_the_ai_decides_for_most_questions():
     assert _m().might_need_web("Make a Fabric 1.21 block that glows on moss", story=False)
-    assert _m().might_need_web("Explain how a LoRA works in simple words", story=False)
+    assert _m().might_need_web("Which LoRA trainer is best for Flux right now?", story=False)
+    # v0.89.1: well-known explanations are answered like Claude does, without a search
+    assert not _m().might_need_web("Explain how a heat pump works in simple words", story=False)
 
 
 def test_forced_search_falls_back_to_your_words():

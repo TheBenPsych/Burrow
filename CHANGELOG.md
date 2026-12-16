@@ -3,6 +3,32 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.89.1] – 2026-12-16 · Blocks shown as 3D cubes, and fixes from the sixth chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Blocks as 3D cubes**: block designs on a design sheet show the block from a corner, with its top, side and
+  bottom next to it. The designer can draw a different top and bottom (grass, logs), and a block with its own top or
+  bottom downloads with every face.
+
+### Changes
+- **Fewer needless web searches**: well-known explanations and everyday how-tos ("SSD vs NVMe", "how do I boil an
+  egg") and changes to the last answer ("make it for 8 people", "simpler") are answered straight away.
+- **"Near me" asks where you are** instead of guessing a town from search results.
+- **Shorter answers from web results**, and "simpler" gives a clearly shorter answer.
+- **The speed alarm says why** when the chat model was loaded differently (part of it in normal RAM, or a much
+  longer memory), and test chats from Check chat answers no longer count toward speeds.
+
+### Performance fixes
+- **Check chat answers no longer slows replies**: it only gives the chat model more memory while the whole model
+  still fits on the graphics card.
+
+### Bug fixes
+- **Design sheets no longer stop with "No chat model could be loaded"** while the chat model is still loading.
+- **Design sheet titles fit** instead of being cut off.
+- **Next-step buttons show under sourced answers** again.
+
 ## [0.89.0] – 2026-12-16 · Answers and thinking more like Claude's
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

@@ -268,19 +268,30 @@ def _answers(g: dict[str, Any], seen: set[str]) -> list[str]:
     return out
 
 
-async def _ensure_model() -> None:
-    from . import startup  # late import
+async def _ensure_model(wait: float = 900.0) -> None:
+    """A chat model is ready when this returns. v0.89.1 (Ben: "it was already loaded and then it tried to load
+    again"): a model that is still loading, or a swap that is still running, is waited for instead of failing with
+    "No chat model could be loaded"."""
+    from . import images, startup  # late import
     from .vram import swapper
-    if llm.manager.status()["state"] == "ready":
-        return
-    if swapper.swapped_out:
-        from . import images
-        await swapper.ensure_chat(images_busy=images.manager.busy)
-        return
-    if startup.can_auto_load():
-        await startup.auto_load(delay=0)
-    if llm.manager.status()["state"] != "ready":
-        raise llm.LoadError("No chat model could be loaded for the goal.", code="not_loaded")
+    end = time.monotonic() + wait
+    tried = False
+    while True:
+        if llm.manager.status()["state"] == "ready":
+            return
+        if swapper.swapped_out:
+            await swapper.ensure_chat(images_busy=images.manager.busy)
+            return
+        busy = llm.manager.status()["state"] == "loading" or swapper.lock.locked()
+        if busy and time.monotonic() < end:
+            await asyncio.sleep(1.0)
+            continue
+        if not busy and not tried and startup.can_auto_load():
+            tried = True
+            await startup.auto_load(delay=0)
+            continue
+        break
+    raise llm.LoadError("No chat model could be loaded for the goal.", code="not_loaded")
 
 
 async def run(gid: str) -> dict[str, Any]:
