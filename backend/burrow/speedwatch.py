@@ -32,11 +32,19 @@ def _avg(old: float | None, new: float, n: int) -> float:
 
 # ---------------------------------------------------------------------------------------------- real speed
 
-def note_chat(model_id: str | None, timings: dict[str, Any]) -> None:
+def setup_of(status: dict[str, Any] | None) -> dict[str, Any]:
+    """v0.89.1: how the chat model was loaded when a speed was timed. A model with some experts in normal RAM, or a
+    much longer chat memory, is slower for that reason, not because of an update."""
+    st = status or {}
+    return {"ctx": int(st.get("ctx") or 0), "ram": bool(int(st.get("cpu_moe") or 0) > 0
+                                                         or int(st.get("gpu_layers", -1) if st.get("gpu_layers") is not None else -1) >= 0)}
+
+
+def note_chat(model_id: str | None, timings: dict[str, Any], status: dict[str, Any] | None = None) -> None:
     tps = float(timings.get("predicted_per_second") or 0)
     if not model_id or tps <= 0 or int(timings.get("predicted_n") or 0) < 20:
         return
-    _note(model_id, "tok_s", tps)
+    _note(model_id, "tok_s", tps, setup_of(status) if status is not None else None)
 
 
 def note_load(model_id: str | None, seconds: float) -> None:
@@ -60,7 +68,7 @@ def note_picture(job: dict[str, Any]) -> None:
     _note(p["model_id"], "pic_s", secs / n / max(mp, 0.25))
 
 
-def _note(model_id: str, key: str, value: float) -> None:
+def _note(model_id: str, key: str, value: float, setup: dict[str, Any] | None = None) -> None:
     r = db.get_setting(REAL, {}) or {}
     rec = dict(r.get(model_id) or {})
     n = int(rec.get(f"{key}_n") or 0)
@@ -68,7 +76,7 @@ def _note(model_id: str, key: str, value: float) -> None:
     rec[f"{key}_n"] = n + 1
     r[model_id] = rec
     db.set_setting(REAL, r)
-    _note_version(model_id, key, value)
+    _note_version(model_id, key, value, setup)
 
 
 def real_speed() -> dict[str, Any]:
@@ -90,10 +98,12 @@ def real_speed() -> dict[str, Any]:
 
 # ---------------------------------------------------------------------------------------------- slowdown alarm
 
-def _note_version(model_id: str, key: str, value: float) -> None:
+def _note_version(model_id: str, key: str, value: float, setup: dict[str, Any] | None = None) -> None:
     allv = db.get_setting(BY_VERSION, {}) or {}
     ver = dict(allv.get(config.VERSION) or {})
     rec = dict(ver.get(model_id) or {})
+    if setup:
+        rec["setup"] = setup
     n = int(rec.get(f"{key}_n") or 0)
     rec[key] = _avg(rec.get(key), value, n)
     rec[f"{key}_n"] = n + 1
@@ -131,8 +141,25 @@ def slowdown(model_id: str, key: str) -> dict[str, Any] | None:
     ratio = b / a if key == "tok_s" else a / b
     if ratio >= SLOWER:
         return None
-    return {"model_id": model_id, "key": key, "before": a, "now": b, "from": prev, "to": config.VERSION,
-            "slower_pct": round((1 - ratio) * 100)}
+    out = {"model_id": model_id, "key": key, "before": a, "now": b, "from": prev, "to": config.VERSION,
+           "slower_pct": round((1 - ratio) * 100)}
+    why = setup_change(before.get("setup"), now.get("setup"))
+    if why:
+        out["why"] = why
+    return out
+
+
+def setup_change(a: dict[str, Any] | None, b: dict[str, Any] | None) -> str:
+    """The plain reason two speeds differ when the model was loaded differently ("" when it wasn't)."""
+    if not a or not b:
+        return ""
+    if b.get("ram") and not a.get("ram"):
+        return ("The chat model is loaded differently now: part of it sits in normal RAM (to give it a longer chat "
+                "memory), which is slower than having it all on the graphics card. That isn't the update itself.")
+    if int(b.get("ctx") or 0) >= 2 * int(a.get("ctx") or 1) and int(a.get("ctx") or 0):
+        return (f"The chat model now has a longer chat memory ({int(b['ctx']) // 1024}K instead of "
+                f"{int(a['ctx']) // 1024}K), which makes long replies a little slower. That isn't the update itself.")
+    return ""
 
 
 def check_slowdown(model_id: str, key: str) -> dict[str, Any] | None:
@@ -150,7 +177,8 @@ def check_slowdown(model_id: str, key: str) -> dict[str, Any] | None:
     what = "Pictures" if key == "pic_s" else "Replies"
     unit = "s a picture" if key == "pic_s" else "tokens a second"
     body = (f"{what} with {m.get('name') or 'this model'} got about {s['slower_pct']}% slower after the update.\n\n"
-            f"Before (v{s['from']}): {s['before']} {unit}\nNow (v{s['to']}): {s['now']} {unit}")
+            f"Before (v{s['from']}): {s['before']} {unit}\nNow (v{s['to']}): {s['now']} {unit}"
+            + (f"\n\n{s['why']}" if s.get("why") else ""))
     opts = (["Go back to v" + s["from"]] if safeupdate.can_roll_back() else []) + ["Copy a report for Claude", "Keep it"]
     inbox.add("question", f"{what} got slower after the update", body, opts,
               ref={"handler": "slowdown", **{k: str(v) for k, v in s.items()}})

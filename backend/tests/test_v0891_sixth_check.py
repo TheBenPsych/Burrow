@@ -1,0 +1,92 @@
+"""v0.89.1: fixes from Ben's sixth chat check and his design sheet test."""
+import asyncio
+
+
+def test_well_known_questions_skip_the_web():
+    from burrow import modes
+    for q in ["what's the difference between an SSD and NVMe", "What's the difference between git pull and git fetch?",
+              "how do i boil an egg so the yolk is still a little runny", "make it for 8 people", "simpler",
+              "Explain how a heat pump works", "is it bad to sleep with a fan on"]:
+        assert not modes.might_need_web(q, False), q
+    for q in ["What's a good pizza place near me?", "what's the sales tax in texas", "How do I register a block in NeoForge?",
+              "What tire pressure should a 2020 Honda Civic have?", "Are there any good deals on 4K TVs right now?"]:
+        assert modes.might_need_web(q, False), q
+
+
+def test_bigger_memory_only_while_the_model_stays_on_the_card(monkeypatch):
+    from burrow import llm, selfcheck, startup
+    from burrow.vram import swapper
+    loads = []
+    monkeypatch.setattr(llm.manager, "status", lambda: {"state": "ready", "ctx": 4096, "model_id": "m1"})
+    monkeypatch.setattr(startup, "pick", lambda: ({"id": "m1"}, 16384, None))
+
+    async def load_chat(mid, ctx, layers, force):
+        loads.append((mid, ctx))
+        return {}
+    monkeypatch.setattr(swapper, "load_chat", load_chat)
+    # 16K would move experts into RAM; the card fits 8K
+    monkeypatch.setattr(llm.manager, "plan", lambda m, c: {"level": "too_big", "auto": {"ctx": 8192}})
+    asyncio.run(selfcheck.roomy_chat())
+    assert loads == [("m1", 8192)]
+    loads.clear()
+    monkeypatch.setattr(llm.manager, "plan", lambda m, c: {"level": "too_big", "auto": {"ctx": 4096}})
+    assert "left it" in asyncio.run(selfcheck.roomy_chat()) and not loads
+
+
+def test_speed_alarm_says_when_the_setup_changed():
+    from burrow import speedwatch
+    a = speedwatch.setup_of({"ctx": 4096, "cpu_moe": 0, "gpu_layers": -1})
+    b = speedwatch.setup_of({"ctx": 16384, "cpu_moe": 6, "gpu_layers": -1})
+    assert "normal RAM" in speedwatch.setup_change(a, b)
+    assert speedwatch.setup_change(a, a) == ""
+
+
+def test_goal_waits_for_a_model_that_is_loading(monkeypatch):
+    from burrow import goals, llm
+    from burrow.vram import swapper
+    states = iter(["loading", "loading", "ready"])
+    cur = {"s": "loading"}
+
+    def status():
+        return {"state": cur["s"]}
+    monkeypatch.setattr(llm.manager, "status", status)
+    monkeypatch.setattr(swapper, "swapped_out", None, raising=False)
+    real_sleep = asyncio.sleep
+
+    async def fast_sleep(_):
+        cur["s"] = next(states)
+        await real_sleep(0)
+    monkeypatch.setattr(goals.asyncio, "sleep", fast_sleep)
+    asyncio.run(goals._ensure_model())  # no error: it waited for the load to finish
+
+
+def test_block_faces_and_cube():
+    from burrow import designer
+    n = 16
+    side = [[(60, 160, 40, 255) if y < 4 else (110, 75, 40, 255) for x in range(n)] for y in range(n)]
+    d = {"id": "0123456789abcdef", "kind": "texture", "tex_kind": "block", "size": n,
+         "grid": [[list(c) for c in r] for r in side]}
+    f = designer.faces_of(d)
+    assert f["top"][5][5][:3] == (60, 160, 40) and f["bottom"][5][5][:3] == (110, 75, 40)
+    notes = designer.apply_ops(d, [{"op": "face", "face": "top"},
+                                   {"op": "rect", "x": 0, "y": 0, "w": 16, "h": 16, "c": "#44aa22", "filled": True}])
+    assert not notes and d["faces"]["top"][0][0][:3] == [68, 170, 34] and d["grid"][10][0][:3] == [110, 75, 40]
+    im = designer.render_cube(designer.faces_of(d), 256)
+    assert im.getpixel((128, 60))[3] == 255 and im.getpixel((2, 2))[3] == 0
+    item = {**d, "tex_kind": "item"}
+    assert designer.apply_ops(item, [{"op": "face", "face": "top"}])  # items have no faces
+
+
+def test_near_me_asks_for_the_town():
+    from burrow import helpful, selfcheck
+    assert helpful.near_me_no_place("What's a good pizza place near me?")
+    assert not helpful.near_me_no_place("good pizza near me", ["I live in Austin"])
+    assert not helpful.near_me_no_place("pizza near me 78701")
+    assert selfcheck.route_of("What's a good pizza place near me?")["web"] == "off"
+
+
+def test_length_check_skips_sources_and_buttons_read_the_answer():
+    from burrow import feel, selfcheck
+    reply = "Short answer here.\n\nChecked: [1]\n\nSources:\n[1] A long title - https://example.com/a/b/c\n"
+    assert selfcheck.body_words(reply) == 3
+    assert "http" not in feel._for_steps(reply) and "Short answer" in feel._for_steps(reply)
