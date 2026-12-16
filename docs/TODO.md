@@ -217,3 +217,10 @@ Plan: docs/plans/manga-colorizer.md. Build nothing until Ben says go.
 | Chat tools for the rest of the pages (Studio, AV, Minecraft, Apps, Helpers) | To do |
 | One Library page | To do |
 | Follow-ups act on the last card | To do |
+
+## More descriptive answers and thinking, like Claude (batch 16, 2026-12-16)
+
+| Item | Status |
+|---|---|
+| Show Ben an idea batch on making recommendations and thinking more descriptive | Done (batch 16 on the idea picker) |
+| Build the batch 16 cards Ben says Yes to | Waiting on Ben's picks |

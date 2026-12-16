@@ -6,6 +6,16 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
+## Idea batches, batch 16 (2026-12-16) — Waiting
+Ben noticed Claude's recommendations and visible thinking became more descriptive and asked to bring that into
+Burrow's chat. Shown 8 cards on the Burrow idea picker (https://claude.ai/artifact/G966wCQ3QvnHXDzjHVUj6M):
+1 choice cards that explain themselves (context line, each option's gain and cost, why it's recommended), 2 a clear
+pick with reasons, 3 says what it checked and what's a guess, 4 thinking you can read (step headings and a summary
+line), 5 better thinking habits (a short how-to-think guide, fewer loops), 6 progress lines that say why, 7 explains
+the why on plans and fixes, 8 one offer at the end instead of a list of questions.
+Checked first: no card repeats a No (batch 15's "short answers to short questions" and batch 8's "effort level" are
+not re-pitched).
+
 ## Image to 3D tool (2026-12-15) — Planned, not built yet
 Ben's own idea, not from a list: drop in a picture (like an anime character), an installable picture-to-3D model
 turns it into a 3D model to preview and export as STL or 3MF for his 3D printer. 3D models should be another
