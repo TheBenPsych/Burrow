@@ -150,4 +150,6 @@ def test_attachment_checks(client):
     client.post(f"/api/conversations/{conv['id']}/attachments", json={"name": "a.txt", "data": base64.b64encode(b"hi").decode()})
     assert (attachments.UPLOADS_DIR / conv["id"]).exists()
     client.delete(f"/api/conversations/{conv['id']}")
+    assert (attachments.UPLOADS_DIR / conv["id"]).exists()  # v0.90.1 in the Trash for a day: files kept
+    client.delete(f"/api/trash/{conv['id']}")
     assert not (attachments.UPLOADS_DIR / conv["id"]).exists()

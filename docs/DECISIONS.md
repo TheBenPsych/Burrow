@@ -6,6 +6,10 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
+## Trash for deleted chats (2026-12-16) — Yes, built
+Ben's own idea, not from a list (after he deleted chats he wanted back): deleted chats go to a Trash that empties
+itself after 24 hours, and he can delete them for good from there sooner. Built in v0.90.1 (Chats → Trash).
+
 ## Idea batches, batch 16 (2026-12-16) — Yes to all 8
 Ben noticed Claude's recommendations and visible thinking became more descriptive and asked to bring that into
 Burrow's chat. Shown 8 cards on the Burrow idea picker (https://claude.ai/artifact/G966wCQ3QvnHXDzjHVUj6M):

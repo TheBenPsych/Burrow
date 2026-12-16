@@ -74,9 +74,17 @@ function merge(steps: ThinkStep[]): ThinkStep[] {
   return out;
 }
 
-/** What it settled on: the last step's heading, when there's more than one step. */
+// v0.89.1 Ben's test: the summary said "Keep formatting light" / "Keep it under maybe 300 words": steps about how
+// to write the reply (length, format, tone) aren't what it decided, so the summary skips them.
+const META = /\b(format(ting)?|words?|length|long|short|concise|brief|tone|style of (the )?(reply|answer)|reply|answer|response|draft(ing)?|write|writing|markdown|bullets?|headings?|sources|cite|citations?)\b/i;
+
+/** What it settled on: the last step's heading that isn't about how to write the reply (more than one step only). */
 export function decided(steps: ThinkStep[]): string {
-  return steps.length > 1 ? steps[steps.length - 1].title : "";
+  if (steps.length < 2) return "";
+  for (let i = steps.length - 1; i >= 1; i--) {
+    if (!META.test(steps[i].title)) return steps[i].title;
+  }
+  return "";
 }
 
 export function ThinkBox({ text, head, live, now }: { text: string; head: string; live?: boolean; now?: string }) {

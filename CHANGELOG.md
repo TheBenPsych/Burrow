@@ -3,6 +3,23 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.90.1] – 2026-12-16 · A Trash for deleted chats, and fixes from the first test of the new answers
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Trash for deleted chats**: a deleted chat waits in the Trash for 24 hours before it's gone for good. Open
+  **Chats → Trash** to bring one back, open it again, delete it for good now, or empty the whole Trash. Incognito
+  chats are still deleted straight away.
+
+### Bug fixes
+- **Asking for a mod plan no longer opens the Minecraft page.** That page is for resource packs, builds, mobs and
+  servers; mods are made right in the chat. Asking for a plan or advice also no longer starts a project by itself.
+- **The thinking summary says what it decided**, not a note about how long or how formatted the reply should be.
+- **No second row of buttons** under a reply that already shows a choice card.
+- **No "let me search again" in a reply** (it can't search mid-reply) and no sending you off to check a website.
+- **No "Great pick!" openers**, and several questions go on one card instead of a list at the end.
+
 ## [0.90.0] – 2026-12-16 · Manga Colorizer
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

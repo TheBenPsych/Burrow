@@ -160,5 +160,5 @@ def test_delete_chat_by_post_for_tab_close(client):
     """v0.21.0: closing the tab during the Undo wait sends a POST (sendBeacon can't send DELETE)."""
     from burrow import db
     conv = db.create_conversation("Gone soon", None, "")
-    assert client.post(f"/api/conversations/{conv['id']}/delete").json() == {"ok": True}
-    assert db.get_conversation(conv["id"]) is None
+    assert client.post(f"/api/conversations/{conv['id']}/delete").json() == {"ok": True, "trash": True}
+    assert db.get_conversation(conv["id"])["settings"]["trashed"]  # v0.90.1 in the Trash for a day

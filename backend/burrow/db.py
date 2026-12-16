@@ -336,8 +336,10 @@ def set_facts_pending(cid: str, facts: list[str]) -> None:
 
 
 # v0.63.0: a thread you undid is hidden too (Undo brings it back)
+# v0.90.1 a deleted chat waits in the Trash for a day (settings.trashed = when), hidden like these
 _NOT_INCOGNITO = ("COALESCE(json_extract(settings, '$.incognito'), 0) = 0"
-                  " AND COALESCE(json_extract(settings, '$.undone'), 0) = 0")
+                  " AND COALESCE(json_extract(settings, '$.undone'), 0) = 0"
+                  " AND COALESCE(json_extract(settings, '$.trashed'), 0) = 0")
 
 
 def list_conversations(project_id: str | None = None, include_incognito: bool = False) -> list[dict[str, Any]]:
@@ -397,6 +399,39 @@ def touch_conversation(cid: str) -> None:
         conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (time.time(), cid))
 
 
+TRASH_HOURS = 24
+
+
+def trash_conversation(cid: str) -> None:
+    """v0.90.1 (Ben's idea): a deleted chat goes to the Trash first and is deleted for good a day later."""
+    with tx() as conn:
+        conn.execute("UPDATE conversations SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.trashed', ?) "
+                     "WHERE id = ?", (time.time(), cid))
+
+
+def restore_conversation(cid: str) -> bool:
+    with tx() as conn:
+        return conn.execute("UPDATE conversations SET settings = json_remove(settings, '$.trashed') WHERE id = ? "
+                            "AND json_extract(settings, '$.trashed') IS NOT NULL", (cid,)).rowcount > 0
+
+
+def list_trash() -> list[dict[str, Any]]:
+    """Chats in the Trash, most recently deleted first."""
+    with tx() as conn:
+        rows = conn.execute("SELECT * FROM conversations WHERE COALESCE(json_extract(settings, '$.trashed'), 0) > 0 "
+                            "ORDER BY json_extract(settings, '$.trashed') DESC").fetchall()
+        return [_conv(r) for r in rows]  # type: ignore[misc]
+
+
+def trash_due(now: float | None = None) -> list[str]:
+    """Ids of chats that have been in the Trash for a day or more."""
+    cut = (now or time.time()) - TRASH_HOURS * 3600
+    with tx() as conn:
+        return [r[0] for r in conn.execute(
+            "SELECT id FROM conversations WHERE COALESCE(json_extract(settings, '$.trashed'), 0) > 0 "
+            "AND json_extract(settings, '$.trashed') <= ?", (cut,)).fetchall()]
+
+
 def delete_conversation(cid: str) -> None:
     with tx() as conn:
         conn.execute("DELETE FROM conversations WHERE id = ?", (cid,))
@@ -424,7 +459,8 @@ def _project(conn: sqlite3.Connection, r: sqlite3.Row | None) -> dict[str, Any] 
         " WHERE pc.project_id = ? ORDER BY c.created_at", (d["id"],))]
     d["notes"] = [dict(n, enabled=bool(n["enabled"])) for n in conn.execute(
         "SELECT * FROM project_notes WHERE project_id = ? ORDER BY created_at, rowid", (d["id"],))]
-    d["chat_count"] = conn.execute("SELECT COUNT(*) FROM conversations WHERE project_id = ?", (d["id"],)).fetchone()[0]
+    d["chat_count"] = conn.execute(f"SELECT COUNT(*) FROM conversations WHERE project_id = ? AND {_NOT_INCOGNITO}",
+                                   (d["id"],)).fetchone()[0]
     return d
 
 
@@ -716,6 +752,7 @@ def search(q: str, limit: int = 40) -> list[dict[str, Any]]:
             f"SELECT m.id, m.conversation_id, m.content, m.created_at FROM messages m JOIN conversations c ON c.id = m.conversation_id"
             f" WHERE {conds} AND COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0"
             " AND COALESCE(json_extract(c.settings, '$.undone'), 0) = 0"
+            " AND COALESCE(json_extract(c.settings, '$.trashed'), 0) = 0"
             " ORDER BY m.created_at DESC, m.rowid DESC LIMIT 400", args):
             cid = r["conversation_id"]
             if cid not in out:

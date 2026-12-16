@@ -63,6 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     notify.watch_pictures()  # v0.49.0: a pop-up when long picture jobs finish (only while Burrow is open)
     reminders = asyncio.create_task(everyday.reminder_watch())  # v0.65.0: calendar pop-ups (only while Burrow is open)
     goaled = asyncio.create_task(goals.resume_waiting())  # v0.46.0: big goals carry on after a restart
+    trashed = asyncio.create_task(_trash_watch())  # v0.90.1: chats in the Trash for a day are deleted for good
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if db.get_setting("look_check", True) and pictures.image_models():
@@ -85,6 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     healthy.cancel()
     piloted.cancel()
     goaled.cancel()
+    trashed.cancel()
     reminders.cancel()
     secure.cancel()
     await tls.front.stop()
@@ -817,10 +819,72 @@ def patch_conversation(cid: str, p: ConversationPatch) -> dict[str, Any]:
 @app.delete("/api/conversations/{cid}")
 @app.post("/api/conversations/{cid}/delete")  # v0.21.0: sent when the tab closes during the Undo wait
 def delete_conversation(cid: str) -> dict[str, bool]:
+    conv = db.get_conversation(cid)
+    if conv and not (conv.get("settings") or {}).get("incognito"):
+        db.trash_conversation(cid)  # v0.90.1 to the Trash for a day; incognito chats still go at once
+        return {"ok": True, "trash": True}
+    _delete_for_good(cid)
+    return {"ok": True}
+
+
+def _delete_for_good(cid: str) -> None:
     db.delete_conversation(cid)
     pictures.tidy(cid)
     attachments.delete_chat(cid)
+
+
+def empty_old_trash() -> int:
+    """Chats that have been in the Trash for a day are deleted for good (on open, then every half hour)."""
+    due = db.trash_due()
+    for cid in due:
+        try:
+            _delete_for_good(cid)
+        except Exception:  # noqa: BLE001 - try again next time
+            pass
+    return len(due)
+
+
+async def _trash_watch() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(empty_old_trash)
+        except Exception:  # noqa: BLE001
+            pass
+        await asyncio.sleep(1800)
+
+
+@app.get("/api/trash")
+def get_trash() -> dict[str, Any]:
+    now = time.time()
+    return {"hours": db.TRASH_HOURS, "chats": [
+        {"id": c["id"], "title": c["title"], "project_id": c.get("project_id"), "updated_at": c["updated_at"],
+         "trashed": c["settings"].get("trashed"),
+         "left_s": max(0, int(db.TRASH_HOURS * 3600 - (now - float(c["settings"].get("trashed") or now))))}
+        for c in db.list_trash()]}
+
+
+@app.post("/api/trash/{cid}/restore")
+def restore_from_trash(cid: str) -> dict[str, bool]:
+    if not db.restore_conversation(cid):
+        raise _404("That chat isn't in the Trash")
     return {"ok": True}
+
+
+@app.delete("/api/trash/{cid}")
+def delete_from_trash(cid: str) -> dict[str, bool]:
+    conv = db.get_conversation(cid)
+    if not conv or not (conv.get("settings") or {}).get("trashed"):
+        raise _404("That chat isn't in the Trash")
+    _delete_for_good(cid)
+    return {"ok": True}
+
+
+@app.delete("/api/trash")
+def empty_trash() -> dict[str, int]:
+    ids = [c["id"] for c in db.list_trash()]
+    for cid in ids:
+        _delete_for_good(cid)
+    return {"deleted": len(ids)}
 
 
 @app.post("/api/conversations/{cid}/attachments")
@@ -2010,6 +2074,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
         finish = {"reason": ""}
         saved = False
         photos_shown = [False]  # v0.83.0 real photos found for "show me …"
+        choice_card = [False]  # v0.89.1 a choice card was made this turn: no second set of buttons in the text
         web_found = [""]  # v0.82.0 the web results block, so the saved reply always lists its sources
         t0 = time.time()
         speed = {"n": 0, "ms": 0.0, "read_ms": 0.0, "read_n": 0}  # v0.52.0: tokens written and time spent (engine)
@@ -2079,6 +2144,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 text = helpful.strip_tool_calls(text)
             if web_found[0]:
                 text = websearch.add_sources(text, web_found[0], said)
+            if choice_card[0]:  # v0.89.1 Ben's test: the card AND a row of the same kind of buttons in the text
+                text = artifacts.CHOICES_RE.sub("", text).strip() or text
             if photos_shown[0]:  # v0.83.0 real photos are shown: no AI drawing of the same thing
                 text = pictures.TAG_RE.sub("", text).strip() or text
             if not speaker and not _is_story(conv):  # v0.83.0 long writing in a document; unbacked prices said rough
@@ -2346,6 +2413,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         yield step(sid, text_, state)
                     else:
                         system = (system + "\n\n" if system else "") + text_
+                        choice_card[0] = choice_card[0] or "[ask_choice]" in text_
                         if not web_found[0] and websearch.has_hits(text_):  # v0.83.4 its own web search lists sources too
                             web_found[0] = text_
             if ask_text and not cont_msg and meaning.recall_on(conv) and meaning.wants_recall(ask_text):

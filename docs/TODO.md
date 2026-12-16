@@ -241,3 +241,9 @@ Plan: docs/plans/manga-colorizer.md.
 | 7. Explains the why on plans and fixes | Done in v0.89.0 |
 | 8. One offer at the end, not a list of questions | Done in v0.89.0 |
 | Check batch 16 on Ben's PC (next "Check chat answers" run: thinking length, "Checked:" lines, choice cards) | To do |
+| Ben's test: "Open Minecraft" for a mod plan opened the packs page (confusing) | Done in v0.90.1 |
+| Ben's test: thinking summary showed "Keep formatting light" instead of the decision | Done in v0.90.1 |
+| Ben's test: choice card plus a second row of text buttons, "Great pick" opener, list of 3 questions at the end | Done in v0.90.1 |
+| Ben's test: "let me search again" written mid-reply, then "check the website yourself" | Done in v0.90.1 |
+| Trash for deleted chats: kept 24 hours, restore or delete for good (Ben's idea) | Done in v0.90.1 |
+| Ben's test: logo "3 concepts" picture drew only the first logo, the other 2 panels empty (chat deleted; need the Code view next time) | To do |

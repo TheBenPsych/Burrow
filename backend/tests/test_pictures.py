@@ -173,6 +173,7 @@ def test_regenerate_cancels_and_stopped_tags_can_be_drawn(client):
     assert client.get(f"/api/conversations/{conv['id']}/pictures").json()["items"] == []
     assert len([p for p in pictures.list_for(conv["id"])]) == 0
     client.delete(f"/api/conversations/{conv['id']}")
+    client.delete(f"/api/trash/{conv['id']}")  # v0.90.1 deleted for good from the Trash
     from burrow import db
     with db.tx() as conn:
         assert conn.execute("SELECT COUNT(*) FROM message_pictures WHERE conversation_id = ?", (conv["id"],)).fetchone()[0] == 0

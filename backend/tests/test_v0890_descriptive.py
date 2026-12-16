@@ -78,3 +78,56 @@ def test_progress_note_is_not_passed_to_the_tool(client, monkeypatch):
     evs = asyncio.run(run())
     assert seen == {"a": 1}
     assert evs[0][2] == "Testing, to check it" and evs[1][2].startswith("Testing, to check it · ok")
+
+
+def test_mods_are_not_sent_to_the_minecraft_page(client):
+    from burrow import chatfirst
+    conv = _conv(client)
+    out = asyncio.run(chatfirst._open_tool({"page": "minecraft", "why": "Create a glowing sword mod with a recipe"},
+                                           {"cid": conv["id"]}))
+    assert out.startswith("Not opened") and "chat" in out
+    out = asyncio.run(chatfirst._open_tool({"page": "minecraft", "why": "Make a cozy resource pack"}, {"cid": conv["id"]}))
+    assert out.startswith("Put an Open Minecraft button")
+    assert "not mods" in chatfirst.PAGES["minecraft"][1]
+
+
+def test_rules_from_bens_first_test():
+    from burrow import agent, smarts
+    assert "Great pick" in smarts.CORE and "let me search again" in smarts.CORE
+    assert "ask_choice card" in smarts.CORE
+    assert "don't start projects" in agent.RULES
+
+
+def test_deleted_chats_wait_in_the_trash(client):
+    """v0.90.1 (Ben's idea): a deleted chat goes to the Trash for 24 hours; restore it or delete it for good."""
+    import time
+    from burrow import db, main
+    a = client.post("/api/conversations", json={}).json()["id"]
+    b = client.post("/api/conversations", json={}).json()["id"]
+    assert client.delete(f"/api/conversations/{a}").json()["trash"] is True
+    listed = [c["id"] for c in client.get("/api/conversations").json()]
+    assert a not in listed and b in listed
+    t = client.get("/api/trash").json()
+    assert t["hours"] == 24 and t["chats"][0]["id"] == a and 0 < t["chats"][0]["left_s"] <= 24 * 3600
+    assert client.post(f"/api/trash/{a}/restore").json() == {"ok": True}
+    assert a in [c["id"] for c in client.get("/api/conversations").json()]
+    assert client.post(f"/api/trash/{a}/restore").status_code == 404
+    client.delete(f"/api/conversations/{a}")
+    assert client.delete(f"/api/trash/{b}").status_code == 404  # not in the Trash: never deleted from here
+    assert client.delete(f"/api/trash/{a}").json() == {"ok": True} and db.get_conversation(a) is None
+    # a day later the Trash empties itself
+    client.delete(f"/api/conversations/{b}")
+    assert b not in db.trash_due()
+    assert b in db.trash_due(now=time.time() + 24 * 3600 + 5)
+    with db.tx() as conn:
+        conn.execute("UPDATE conversations SET settings = json_set(settings, '$.trashed', ?) WHERE id = ?",
+                     (time.time() - 25 * 3600, b))
+    assert main.empty_old_trash() >= 1 and db.get_conversation(b) is None
+
+
+def test_incognito_chats_skip_the_trash(client):
+    from burrow import db
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    db.update_conversation(cid, {"settings": {"incognito": True}})
+    assert client.delete(f"/api/conversations/{cid}").json() == {"ok": True}
+    assert db.get_conversation(cid) is None

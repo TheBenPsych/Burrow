@@ -1031,7 +1031,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                   <MenuItem icon={<IconDownload />} onClick={() => setExporting(true)} right={<IconChevronRight className="ico" />}>Export or open in Write</MenuItem>
                   {words > 0 && <div className="mi-note">{words.toLocaleString()} words written by the AI</div>}
                   <MenuLine />
-                  <MenuItem icon={<IconTrash />} danger onClick={() => { close(); deleteChatsWithUndo([conv.id], "Chat deleted", onConvsChanged); onConvsChanged(); go("chat"); }}>Delete</MenuItem>
+                  <MenuItem icon={<IconTrash />} danger onClick={() => { close(); deleteChatsWithUndo([conv.id], "Chat moved to Trash", onConvsChanged); onConvsChanged(); go("chat"); }}>Delete</MenuItem>
                 </>}
             </Dropdown>}
         </h1>

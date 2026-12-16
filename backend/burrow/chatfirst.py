@@ -39,7 +39,8 @@ PAGES: dict[str, tuple[str, str]] = {
     "colorize": ("Manga Colorizer", "colouring black-and-white manga or comic pages and whole chapters, same colours on every page"),
     "3d": ("3D", "3D props, materials, rigged characters, 3D printing, skyboxes, sprites from 3D"),
     "code": ("Code", "coding projects with files, running and checking code"),
-    "minecraft": ("Minecraft", "Minecraft mods, resource packs, mobs, biomes, servers, modpacks"),
+    "minecraft": ("Minecraft", "Minecraft resource packs, builds, mobs, biomes, quests, servers and modpacks (not mods: "
+                               "mods are written right in the chat)"),
     "games": ("Game maker", "small games, mods for other games, level designer, card and board games"),
     "gameart": ("Game art", "pixel art, tilesets, icon packs"),
     "designer": ("Pixel Designer", "Minecraft textures, 3D block models and buildings designed by talking, with look-and-fix"),
@@ -164,6 +165,11 @@ async def _open_tool(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     if not ctx.get("cid"):
         return "Opening a page needs a chat."
     name = PAGES[page][0]
+    why = _s(args, "why", 200)
+    if page == "minecraft" and re.search(r"\bmods?\b", why, re.I) and not re.search(r"modpack|resource|pack\b|server", why, re.I):
+        # v0.89.1 Ben's test: "plan a mod" opened the Minecraft page (packs and servers), where mods aren't made
+        return ("Not opened: Minecraft mods are made right here in the chat, not on a page. Write the plan or the code "
+                "in your reply; the Build and check buttons under it build and test the mod.")
     _card(ctx["cid"], _s(args, "why", 200) or f"This is best done on the {name} page.",
           [{"label": f"Open {name}", "detail": PAGES[page][1].capitalize() + ".", "do": {"type": "open", "value": page}}],
           kind="open")
