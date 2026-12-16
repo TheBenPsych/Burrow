@@ -236,4 +236,4 @@ Plan: docs/plans/manga-colorizer.md. Build nothing until Ben says go.
 | Ben's test: thinking summary showed "Keep formatting light" instead of the decision | Done in v0.89.2 |
 | Ben's test: choice card plus a second row of text buttons, "Great pick" opener, list of 3 questions at the end | Done in v0.89.2 |
 | Ben's test: "let me search again" written mid-reply, then "check the website yourself" | Done in v0.89.2 |
-| Ben's test: logo "3 concepts" picture had 2 of 3 panels empty | To do (look at the picture's code from Ben's chat) |
+| Ben's test: logo "3 concepts" picture drew only the first logo, the other 2 panels empty (chat deleted; need the Code view next time) | To do |
