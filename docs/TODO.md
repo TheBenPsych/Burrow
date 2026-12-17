@@ -121,7 +121,11 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Ben: design sheet said "No chat model could be loaded" while the model was loading | Done in v0.89.1 |
 | Ben: design sheet title cut off ("design shee") | Done in v0.89.1 |
 | Ben: show block designs as a 3D cube from a corner, with how each side looks | Done in v0.89.1 |
-| Ben runs the full check again on v0.89.1 | To do |
+| Ben runs the full check again (v0.90.2: 529/536, 26 min, chat memory 16K) | Done (2026-12-17) |
+| Seventh check: "Draw this scene from the story" suggested under TV deals and flight prices | Done in v0.90.4 |
+| Seventh check: bold-step paragraphs, daily-limit dose answer and the wifi password answer marked wrong | Done in v0.90.4 (checker) |
+| Seventh check: "is it bad to sleep with a fan on" ran 235 words | Watch next run (prompt already asks for ~150) |
+| Ben runs the full check again on v0.90.4 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

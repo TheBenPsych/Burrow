@@ -90,3 +90,13 @@ def test_length_check_skips_sources_and_buttons_read_the_answer():
     reply = "Short answer here.\n\nChecked: [1]\n\nSources:\n[1] A long title - https://example.com/a/b/c\n"
     assert selfcheck.body_words(reply) == 3
     assert "http" not in feel._for_steps(reply) and "Short answer" in feel._for_steps(reply)
+
+
+def test_seventh_check_story_buttons_and_bold_steps():
+    """v0.90.4: no "Draw this scene from the story" under TV deals; bold-led paragraphs count as steps."""
+    from burrow import feel, selfcheck
+    assert feel.fit_steps(["Draw this scene from the story", "Compare 65-inch models"], "USER: tv deals") == \
+        ["Compare 65-inch models"]
+    assert feel.fit_steps(["Write the next chapter"], "USER: tell me a story about a fox") == ["Write the next chapter"]
+    reply = "**Make a trap.** Fill a cup.\n\n**Find the source.** Check fruit.\n\n**Clean up.** Wipe counters."
+    assert selfcheck.check(["steps"], {"reply": reply}, {"id": "x"})["steps"]["ok"]

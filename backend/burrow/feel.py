@@ -191,7 +191,20 @@ def action_steps(cid: str, last: dict[str, Any]) -> list[str]:
 def fit_steps(steps: list[str], chat: str) -> list[str]:
     """Drop copied example suggestions that have nothing to do with the chat."""
     low = chat.lower()
-    return [s for s in steps if not (s.lower().rstrip(".!") in _COPIED and _COPIED[s.lower().rstrip(".!")] not in low)]
+    out = []
+    for s in steps:
+        t = s.lower().rstrip(".!")
+        # v0.90.4 (Ben's seventh check: "Draw this scene from the story" under TV deals and flight prices): copied
+        # examples count when they START the suggestion, and story suggestions need a story in the chat
+        if any(t.startswith(k) and mark not in low for k, mark in _COPIED.items()):
+            continue
+        if _STORYISH.search(t) and not _STORYISH.search(low):
+            continue
+        out.append(s)
+    return out
+
+
+_STORYISH = re.compile(r"\b(story|stories|scene|chapter|plot|character)\b")
 
 
 # ---------------- chats file themselves ----------------
