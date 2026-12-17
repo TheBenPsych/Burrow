@@ -140,7 +140,10 @@ def ctx_full(text: str) -> LoadError | None:
     """v0.83.6: the engine's "this request is bigger than the memory I was started with" answer, as a plain error
     with the real numbers (code ctx_full), so the chat can trim and try again instead of showing a raw message."""
     low = text.lower()
-    if "exceed_context_size" not in low and "exceeds the available context" not in low:
+    # v0.90.7: "Context size has been exceeded." is the engine running out of free memory cells while it works
+    # (two lanes share one memory, so the side lane's leftovers can fill it): not a sign that the chat is too long
+    busy = "context size has been exceeded" in low
+    if "exceed_context_size" not in low and "exceeds the available context" not in low and not busy:
         return None
     got: dict[str, Any] = {}
     try:
@@ -148,8 +151,13 @@ def ctx_full(text: str) -> LoadError | None:
         got = {"n_prompt_tokens": int(err.get("n_prompt_tokens") or 0), "n_ctx": int(err.get("n_ctx") or 0)}
     except (ValueError, AttributeError, TypeError):
         pass
+    if busy and not got.get("n_prompt_tokens"):
+        got["busy"] = True
     sizes = (f" (it needed about {got['n_prompt_tokens']:,} tokens; the model was loaded with room for {got['n_ctx']:,})"
              if got.get("n_prompt_tokens") and got.get("n_ctx") else "")
+    if got.get("busy"):
+        return LoadError("The model's memory was busy with another job for a moment. Try again: it has been cleared.",
+                         code="ctx_full", details=got)
     return LoadError("The model's memory filled up before it could answer" + sizes + ".", code="ctx_full", details=got)
 
 
@@ -790,7 +798,7 @@ class LlamaManager:
             slot = 0 if params.get("lane") == "main" and self.lanes == 2 else reuse.slot_for(self.lanes, body)
             if slot is not None and "id_slot" not in body:
                 body["id_slot"] = slot
-            finished = False
+            finished = wrote = False
             try:
                 async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
                     async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
@@ -798,6 +806,8 @@ class LlamaManager:
                             text = (await r.aread()).decode(errors="replace")
                             full = ctx_full(text)
                             if full:
+                                if full.details.get("busy"):
+                                    await self.free_side_lane()
                                 raise full
                             raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
                         async for line in r.aiter_lines():
@@ -811,6 +821,19 @@ class LlamaManager:
                                 chunk = json.loads(data)
                             except json.JSONDecodeError:
                                 continue
+                            if isinstance(chunk, dict) and chunk.get("error"):
+                                # v0.90.7: the engine stopped this reply part-way with an error. It used to be
+                                # skipped, so the reply just ended (or a later step showed a raw error).
+                                text = json.dumps(chunk)
+                                full = ctx_full(text)
+                                await self.free_side_lane()
+                                if full and wrote:
+                                    finished = True  # keep what was written; the chat offers Continue
+                                    yield {"type": "finish", "reason": "length"}
+                                    break
+                                if full:
+                                    raise full
+                                raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
                             for choice in chunk.get("choices", []):
                                 if choice.get("finish_reason"):
                                     finished = True
@@ -819,6 +842,7 @@ class LlamaManager:
                                 if delta.get("reasoning_content"):
                                     yield {"type": "reasoning", "text": delta["reasoning_content"]}
                                 if delta.get("content"):
+                                    wrote = True
                                     yield {"type": "content", "text": delta["content"]}
                             if chunk.get("timings"):
                                 yield {"type": "timings", "timings": chunk["timings"]}
@@ -865,6 +889,8 @@ class LlamaManager:
                             text = (await r.aread()).decode(errors="replace")
                             full = ctx_full(text)
                             if full:
+                                if full.details.get("busy"):
+                                    await self.free_side_lane()
                                 raise full
                             code = "no_tools" if "tool" in text.lower() else "engine_error"
                             raise LoadError(f"The chat engine returned an error: {text[:500]}", code=code)
@@ -878,6 +904,16 @@ class LlamaManager:
                                 chunk = json.loads(data)
                             except json.JSONDecodeError:
                                 continue
+                            if isinstance(chunk, dict) and chunk.get("error"):  # v0.90.7: stopped part-way
+                                text = json.dumps(chunk)
+                                full = ctx_full(text)
+                                await self.free_side_lane()
+                                if full and (content or calls):
+                                    finish = "length"
+                                    break
+                                if full:
+                                    raise full
+                                raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
                             for choice in chunk.get("choices", []):
                                 if choice.get("finish_reason"):
                                     finish = choice["finish_reason"]
@@ -912,6 +948,17 @@ class LlamaManager:
             out_calls.append({"id": c["id"] or f"call_{i}_{int(time.time() * 1000) % 100000}", "name": c["name"].strip(),
                               "arguments": c["arguments"]})
         return {"content": "".join(content), "reasoning": "".join(reasoning), "tool_calls": out_calls, "finish": finish}
+
+    async def free_side_lane(self) -> None:
+        """v0.90.7: with two lanes the engine's memory is shared, and the side lane keeps its last job's text there.
+        When a reply runs out of free memory, clear that lane (best effort) so trying again has the full room."""
+        if self.lanes < 2 or self.state != "ready":
+            return
+        try:
+            async with httpx.AsyncClient(timeout=5) as c:
+                await c.post(self.base_url + "/slots/1", params={"action": "erase"})
+        except Exception:  # noqa: BLE001 - an engine without the slots endpoint just tries again as it is
+            pass
 
     async def _crashed(self) -> bool:
         """Did the engine die? (Waits a moment, so a crash that just happened shows up with its log.)"""

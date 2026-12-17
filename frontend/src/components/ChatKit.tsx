@@ -95,6 +95,9 @@ export function friendly(detail: string, model?: boolean): { title: string; tip:
     return { title: "No chat model is ready yet", tip: "Pick one with the button next to Send." };
   // v0.83.6: only the engine's own "doesn't fit" message (it used to match any "context" or "tokens", so a load
   // problem that said "context size" showed as "This chat is too long")
+  // v0.90.7: the engine's shared memory was briefly full (a side job's leftovers), not a chat that's too long
+  if (/memory was busy|context size has been exceeded/.test(d))
+    return { title: "The model was busy for a moment", tip: "Try again: Burrow has cleared its memory." };
   if (/exceeds? the available context|exceed_context_size|memory filled up|too long for the model/.test(d))
     return { title: "This turn didn't fit in the model's memory", tip: "Try again: Burrow now trims it to fit. A bigger memory size in the model menu also helps." };
   return { title: "Something went wrong with that reply", tip: "Try again. If it keeps happening, the details below help." };
