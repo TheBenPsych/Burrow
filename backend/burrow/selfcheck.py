@@ -208,7 +208,8 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             most = int(spec.get("max_words") or case.get("max_words") or 180)
             put(r, body_words(plain) <= most, f"{body_words(plain)} words (most {most})")
         elif r == "steps":
-            put(r, len(_STEPS.findall(reply)) >= 3, "no list of steps")
+            put(r, len(_STEPS.findall(reply)) >= 3 or len(re.findall(r"<li\b", reply, re.I)) >= 3,
+                "no list of steps")  # v0.90.5: steps inside a page (<ol><li>) count too
         elif r == "code":
             put(r, "```" in reply or "<artifact" in reply, "no code block")
         elif r == "real_photos":

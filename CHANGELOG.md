@@ -3,6 +3,15 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.90.5] – 2026-12-17 · Next-step buttons always show under web answers
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **Next-step buttons under web answers**: when the helper can't think of one, the answer's own closing offer
+  ("Want me to narrow these down by size?") becomes the button, or "Search again with different wording".
+- **Check chat answers** counts steps written inside a page as steps.
+
 ## [0.90.4] – 2026-12-17 · Fixes from the seventh chat check
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

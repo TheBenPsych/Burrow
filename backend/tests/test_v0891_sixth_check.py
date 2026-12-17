@@ -100,3 +100,13 @@ def test_seventh_check_story_buttons_and_bold_steps():
     assert feel.fit_steps(["Write the next chapter"], "USER: tell me a story about a fox") == ["Write the next chapter"]
     reply = "**Make a trap.** Fill a cup.\n\n**Find the source.** Check fruit.\n\n**Clean up.** Wipe counters."
     assert selfcheck.check(["steps"], {"reply": reply}, {"id": "x"})["steps"]["ok"]
+
+
+def test_eighth_check_offer_buttons_and_page_steps():
+    """v0.90.5: a sourced answer always gets a next-step button; steps inside a page count."""
+    from burrow import feel, selfcheck
+    assert feel.offer_steps("Deals.\n\nWant me to narrow these down by size?\n\nSources:\n[1] a - https://a") == \
+        ["Narrow these down by size"]
+    assert feel.offer_steps("Fares.\n\nSources:\n[1] a - https://a") == ["Search again with different wording"]
+    page = '<artifact id="t" type="html"><ol><li>Cook</li><li>Chop</li><li>Serve</li></ol></artifact>'
+    assert selfcheck.check(["steps"], {"reply": page}, {"id": "x"})["steps"]["ok"]
