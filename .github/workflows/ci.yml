@@ -39,7 +39,8 @@ jobs:
       # It fails on a page error, a crashed or blank page, a server crash, or a tab that leaves its page. About 2 minutes.
       - name: Get the browser version for the cache
         id: pw
-        run: echo "v=$(pip show playwright | sed -n 's/^Version: //p')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "v=$(pip show playwright | sed -n 's/^Version: //p')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
