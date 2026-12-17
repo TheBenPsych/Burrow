@@ -28,3 +28,9 @@ can judge the answers against how Claude itself would answer, then fix what's wr
 
 ## Adding a case
 Copy a line in the bank, give it a new `id`, and run `pytest -q backend/tests/test_v0830_selfcheck.py`.
+
+## Retiring cases (v0.90.6)
+Ben asked (2026-12-17) to stop re-asking what keeps working and add new scenarios instead. A case that passed every
+check in four runs in a row gets `"retired": "<version>"`. A full run skips retired cases and spot-checks 10 of them
+(a different 10 each day), so a later break still shows up. CI still checks every case's routing. After each run,
+retire what stayed green and add new scenarios for areas the bank doesn't cover yet.

@@ -483,3 +483,7 @@ talk to type, tutorials for every feature (Ben's own idea), and more. Shipped v0
 - Burrow is a Windows app. Ben uses only the Windows app since 2026-12-04, and asked on 2026-12-06 that nothing need
   Docker (done in v0.79.0). The Docker version stays as an optional extra for other people, never in beginner steps.
 - Look: "Hearth" UI, default Ember Night, Tunnel logo, Lexend font.
+
+## 2026-12-17 · Check chat answers: retire steady questions
+- Ben: stop asking what consistently works and create new unique scenarios. Yes (built v0.90.6: retired cases with
+  daily spot-checks, 38 new scenarios).

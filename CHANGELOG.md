@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.90.6] – 2026-12-17 · Check chat answers asks new questions
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Check chat answers asks new questions**: 101 questions that passed every recent run are retired (10 of them are
+  still spot-checked each run), and 38 new scenarios were added: trick questions, pushing back on a right answer,
+  "which should I pick", plans, explaining simply, writing with limits, times and units, everyday health and money,
+  questions about Burrow, new follow-ups and Minecraft.
+
+### Bug fixes
+- **"What about the deluxe one?"** after an answer from the web now searches again for it, instead of answering
+  without a search.
+
 ## [0.90.5] – 2026-12-17 · Next-step buttons always show under web answers
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

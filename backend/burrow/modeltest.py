@@ -321,7 +321,7 @@ async def run_case(model: dict[str, Any], case: dict[str, Any], think: bool, can
 
 async def run_everyday(case_id: str) -> dict[str, Any]:
     """One Check-chat-answers case through Burrow's real chat (search, tools, the whole pipeline)."""
-    case = next(c for c in selfcheck.bank() if c["id"] == case_id)
+    case = next(c for c in selfcheck.bank(True) if c["id"] == case_id)
     r = await selfcheck.run_case(case)
     first = r["turns"][0] if r["turns"] else {}
     secs = sum(t.get("secs", 0) for t in r["turns"])

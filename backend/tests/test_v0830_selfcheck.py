@@ -12,7 +12,7 @@ from conftest import write_gguf
 
 def test_bank_is_well_formed():
     from burrow import selfcheck
-    cases = selfcheck.bank()
+    cases = selfcheck.bank(True)
     assert len(cases) >= 100
     ids = [c["id"] for c in cases]
     assert len(ids) == len(set(ids))
@@ -37,7 +37,7 @@ def test_routes_match_the_bank(monkeypatch):
     monkeypatch.setattr(helpful.db, "list_characters", lambda *a, **k: [])
     wrong = {}
     fixed = []
-    for c in selfcheck.bank():
+    for c in selfcheck.bank(True):
         probs = selfcheck.route_problems(c)
         if c.get("known") and not probs and c.get("route"):
             fixed.append(c["id"])
@@ -112,7 +112,7 @@ def test_a_run_writes_results_and_changes_nothing(client, monkeypatch):
     cases = [{"id": "t-hello", "cat": "chat", "say": "hi there", "expect": ["no_search"], "good": "hello"},
              {"id": "t-char", "cat": "chat", "say": "Please make a character, a sea captain", "expect": [],
               "then": [{"say": "thanks", "expect": ["short"]}], "good": "pretends"}]
-    monkeypatch.setattr(selfcheck, "bank", lambda: cases)
+    monkeypatch.setattr(selfcheck, "bank", lambda everything=False: cases)
     before = {c["name"] for c in db.list_characters()}
     chats_before = len(db.list_conversations(include_incognito=True))
     r = client.post("/api/selfcheck/start", json={})
