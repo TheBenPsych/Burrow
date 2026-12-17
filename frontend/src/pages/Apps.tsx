@@ -39,7 +39,7 @@ export function AppsPage({ id, go }: { id: string | null; go: Go }) {
     <div className="calm-head"><h1>Apps, bots and websites</h1></div>
     <p className="calm-lead">Describe what you want and the coding helper builds it on the Code page. This page does the last step: build the .exe,
       pack the add-on, run the bot, or publish the site.</p>
-    <div className="tabs">{KINDS.map(([k, l]) => <button key={k} className={kind === k ? "on" : ""} onClick={() => { setKind(k); window.location.hash = `apps/${k}`; }}>{l}</button>)}</div>
+    <div className="tabs">{KINDS.map(([k, l]) => <button key={k} className={kind === k ? "on" : ""} onClick={() => { setKind(k); window.location.hash = `#/apps/${k}`; }}>{l}</button>)}</div>
     <p className="muted small">{info[2]}</p>
     {kind !== "website" && <NewApp kind={kind} go={go} onMade={load} />}
     {mine.length === 0 && <p className="muted">{kind === "website" ? "No Code projects yet. Make a web page on the Code page first." : "Nothing made yet."}</p>}

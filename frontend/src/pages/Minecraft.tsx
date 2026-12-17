@@ -65,7 +65,7 @@ export function MinecraftPage({ id }: { id: string | null; go: Go }) {
     <div className="calm-head"><h1>Minecraft</h1></div>
     <p className="calm-lead">Packs, builds, mobs, worlds, quests, add-ons, servers and modpacks. Mods themselves are made on the Code page.</p>
     <div className="tabs" style={{ flexWrap: "wrap" }}>
-      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `minecraft/${k}`; }}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `#/minecraft/${k}`; }}>{l}</button>)}
     </div>
     <p className="muted small">{info[2]}</p>
     {tab === "pack" && <Pack opts={opts} />}

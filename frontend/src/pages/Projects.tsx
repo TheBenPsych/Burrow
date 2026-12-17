@@ -409,6 +409,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
       {del && (
         <Modal title={`Delete "${p.name}"?`} onClose={() => setDel(false)}>
           <p>The project's instructions, cast list and notes will be deleted. Your characters themselves are kept.</p>
+          <p className="muted small">Chats you delete with it wait in Chats → Trash for 24 hours, in case you want one back.</p>
           <div className="row wrap">
             <button className="btn" onClick={async () => { await api.deleteProject(p.id, false); onChanged(); go("projects"); }}>Delete, keep its {p.chat_count} chats</button>
             <button className="btn danger" onClick={async () => { await api.deleteProject(p.id, true); onChanged(); go("projects"); }}>Delete it and its chats</button>

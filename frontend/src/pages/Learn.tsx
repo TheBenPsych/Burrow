@@ -20,7 +20,7 @@ export function LearnPage({ id, go }: { id: string | null; go: Go }) {
     <p className="calm-lead">Learn a language or anything else, read documents with the AI beside you, turn paper and recordings into
       text, and get help with PC problems. All on your own PC.</p>
     <div className="tabs" style={{ flexWrap: "wrap" }}>
-      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `learn/${k}`; }}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `#/learn/${k}`; }}>{l}</button>)}
     </div>
     {tab === "tutor" && <Tutor go={go} />}
     {tab === "teach" && <Teach go={go} />}

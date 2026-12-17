@@ -20,7 +20,7 @@ export function HelpersPage({ id }: { id: string | null }) {
     <p className="calm-lead">Everyday jobs, done with your own chat model on your own PC. Nothing is sent anywhere unless you tick
       "Look it up online", and the email helper never sends anything by itself.</p>
     <div className="tabs" style={{ flexWrap: "wrap" }}>
-      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `helpers/${k}`; }}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `#/helpers/${k}`; }}>{l}</button>)}
     </div>
     {tab === "today" && <Today />}
     {tab === "spending" && <Spending />}

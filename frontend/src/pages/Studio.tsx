@@ -20,7 +20,7 @@ export function StudioPage({ id, go }: { id: string | null; go: Go }) {
     <p className="calm-lead">Fix your own photos, sort your pictures, edit many at once, draw from a sketch, blend models and make
       prints. Your originals are never changed: every edit is a new copy in the gallery.</p>
     <div className="tabs" style={{ flexWrap: "wrap" }}>
-      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `studio/${k}`; }}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `#/studio/${k}`; }}>{l}</button>)}
     </div>
     {tab === "photo" && <PhotoStudio />}
     {tab === "library" && <LibraryTab go={go} />}

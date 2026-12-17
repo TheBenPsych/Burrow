@@ -21,7 +21,7 @@ export function DesignPage({ id, go }: { id: string | null; go: Go }) {
     <p className="calm-lead">Logos that scale to any size, your own handwriting as a font, video intros, a full stream kit, and
       sticker and emote packs. Only drawing new pictures uses the graphics card; the rest runs on the processor.</p>
     <div className="tabs" style={{ flexWrap: "wrap" }}>
-      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `design/${k}`; }}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `#/design/${k}`; }}>{l}</button>)}
     </div>
     {tab === "logo" && <LogoTab />}
     {tab === "font" && <FontTab />}

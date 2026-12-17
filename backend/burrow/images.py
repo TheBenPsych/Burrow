@@ -300,6 +300,7 @@ class ImageJobs:
 
     # ---------- queue ----------
 
+    @config.on_loop
     def start(self, p: dict[str, Any]) -> dict[str, Any]:
         try:  # v0.49.0: a story draft written ahead gives the graphics card back at once
             from . import ahead

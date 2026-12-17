@@ -174,6 +174,7 @@ class DownloadManager:
             return job
         return self._add(job)
 
+    @config.on_loop
     def _add(self, job: dict[str, Any], keep_order: bool = False) -> dict[str, Any]:
         job.update(downloaded=0, speed=0.0, state="queued", error="",
                    created_at=job["created_at"] if keep_order and job.get("created_at") else time.time())
@@ -182,6 +183,7 @@ class DownloadManager:
         self._tasks[mid] = asyncio.create_task(self._run(job))
         return job
 
+    @config.on_loop
     def cancel(self, job_id: str) -> bool:
         task = self._tasks.get(job_id)
         job = self.jobs.get(job_id)
@@ -192,6 +194,7 @@ class DownloadManager:
         job["state"] = "cancelled"
         return True
 
+    @config.on_loop
     def pause(self, job_id: str) -> dict[str, Any] | None:
         """Stop a download for now but keep everything it fetched, so Resume carries on from there."""
         job = self.jobs.get(job_id)

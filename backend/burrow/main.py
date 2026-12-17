@@ -45,6 +45,7 @@ CONTINUE_PROMPT = ("[Continue your last reply exactly where it stopped, mid-sent
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    config.MAIN_LOOP = asyncio.get_running_loop()  # v0.90.2: jobs started from helper threads are run here
     db.connect()
     catalog.adopt()  # v0.54.0: models another Windows account downloaded into the shared folder, with their details
     scan_local_models()
@@ -668,7 +669,19 @@ def patch_project(pid: str, p: ProjectIn) -> dict[str, Any]:
 @app.delete("/api/projects/{pid}")
 def delete_project(pid: str, delete_chats: bool = False) -> dict[str, bool]:
     threads.forget_project(pid)  # v0.61.0: its threads stop and go (their chats follow delete_chats)
-    db.delete_project(pid, delete_chats)
+    # v0.90.2 (Ben, 2026-12-17): chats deleted with their project wait in the Trash for a day like any deleted chat
+    # (restored, they come back as plain chats). Incognito chats still go at once, with their files.
+    if delete_chats:
+        for c in db.project_chat_ids(pid):
+            st = (db.get_conversation(c["id"]) or {}).get("settings") or {}
+            if st.get("incognito"):
+                try:
+                    _delete_for_good(c["id"])
+                except Exception:  # noqa: BLE001 - the project goes either way
+                    pass
+            elif not st.get("trashed"):
+                db.trash_conversation(c["id"])
+    db.delete_project(pid, False)  # what's left (now in the Trash) is only unhooked from the project
     folder.clear(pid)  # v0.45.0: the folder's text goes with the project
     return {"ok": True}
 

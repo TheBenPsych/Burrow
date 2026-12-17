@@ -605,7 +605,10 @@ async def api_print_fix(request: Request, name: str = "model.stl", height_mm: fl
     data = await request.body()
     if len(data) > 300 * 1024 * 1024:
         raise HTTPException(413, "That file is too big (over 300 MB).")
-    v, t, y_up = await asyncio.to_thread(_load_any, name, data)
+    try:
+        v, t, y_up = await asyncio.to_thread(_load_any, name, data)
+    except (ValueError, KeyError, IndexError, struct.error) as e:  # v0.90.2: was a bare "Internal Server Error"
+        raise HTTPException(400, f"Burrow couldn't read that file ({e}).") from None
     v, t = await asyncio.to_thread(meshkit.repair, _z_up(v, y_up), t, flat_base_mm, height_mm)
     out = meshkit.stl(v, t, b"Burrow repaired")
     rep = meshkit.print_report(v, t)
