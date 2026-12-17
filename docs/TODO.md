@@ -262,7 +262,7 @@ empty and wrong inputs, the whole test suite, the UI build, and a read of the ne
 | Deleting a project with its chats left their uploaded files on the drive | Done in v0.90.2 (they go when the chats leave the Trash) |
 | 3D print "fix" showed "Internal Server Error" for an unreadable file | Done in v0.90.2 |
 | Deleting a project together with its chats: chats go to the Trash for 24 hours (Ben: yes, 2026-12-17) | Done in v0.90.2 |
-| A click-through browser check of every page and tab on every GitHub change (would have caught the first two) | To do |
+| A click-through browser check of every page and tab on every GitHub change (Ben: "Go for it", 2026-12-17) | Done 2026-12-17 (backend/tests/ui_clickthrough.py, a step in the GitHub checks; catches the tab bug, not the "Get it" one, which the v0.90.2 tests cover) |
 | Tests replace the download step, so "does the button really start a download" was never checked; add real-start tests for the other buttons | To do |
 | Health check "Take it off the list" also drops models when a whole models drive is unplugged | To do |
 | The job list for Audio and video grows for as long as Burrow stays open (small memory creep) | To do |

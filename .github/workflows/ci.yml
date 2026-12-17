@@ -35,6 +35,21 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci && npm run typecheck && npm run build
         working-directory: frontend
+      # v0.90.3: a real browser opens every page of the built UI and clicks every tab (backend/tests/ui_clickthrough.py).
+      # It fails on a page error, a crashed or blank page, a server crash, or a tab that leaves its page. About 2 minutes.
+      - name: Get the browser version for the cache
+        id: pw
+        run: |
+          echo "v=$(pip show playwright | sed -n 's/^Version: //p')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.v }}
+      - name: Install the test browser
+        run: python -m playwright install --with-deps --only-shell chromium
+      - name: Click through every page and tab
+        timeout-minutes: 10
+        run: python backend/tests/ui_clickthrough.py
 
   # v0.32.0: the desktop app runs Burrow on Windows, so every change is also tested on a Windows machine.
   windows:

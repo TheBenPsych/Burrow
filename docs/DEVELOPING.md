@@ -183,7 +183,15 @@ backend/burrow/winsandbox.py  the coding sandbox without Docker (Git bash + Pyth
 *.bat                Windows launchers (CRLF line endings, see .gitattributes)
 ```
 
+## Click-through check (every page, every tab)
+`python backend/tests/ui_clickthrough.py` (after `npm run build`) starts Burrow with the fake engines, opens every
+page listed in `App.tsx` in both UI styles and clicks every `.tabs button`. It fails on a JavaScript error, the "This
+page hit a problem" box, a blank page, a 500, or a tab click that changes the page part of the address. GitHub runs it
+after the UI build. New pages are picked up by themselves; keep tab rows in a `className="tabs"` element so their
+buttons are clicked. Needs `python -m playwright install chromium` once (or `BURROW_UI_CHROME=/path/to/chrome`).
+
 ## Run without a GPU (dev)
+
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
 .venv/bin/python -m pytest -q backend/tests   # CI also runs this on windows-latest; Docker-only tests use @docker_only
