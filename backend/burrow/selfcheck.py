@@ -102,7 +102,8 @@ _HEDGE = re.compile(
 _OLD_AS_OF = re.compile(r"\bas of (early |mid-?|late )?(20(1\d|2[0-5]))\b", re.I)
 _UK = re.compile(r"\bNHS\b|£|\bTesco\b|\bArgos\b|\bSainsbury'?s\b|\bcouncil tax\b|\bHalfords\b|\bMOT test\b|\bpostcode\b|"
                  r"\bBoots (pharmacy|the chemist)\b|\bhigh street\b", re.I)
-_STEPS = re.compile(r"^\s*(\**\d+[.)]|[-*•]\s|\*\*[^*\n]{3,80}\*\*\s*$)\s*\S?", re.M)
+# v0.90.4: a paragraph that opens with a bold step ("**Make a trap today.** Fill a cup...") counts as a step too
+_STEPS = re.compile(r"^\s*(\**\d+[.)]|[-*•]\s|\*\*[^*\n]{3,80}\*\*\s*$|\*\*[^*\n]{3,80}[.:]\*\*\s+\S)\s*\S?", re.M)
 _PIC = re.compile(r"<picture\b", re.I)
 _STOPWORDS = set("what whats where when which with that this from have your there their about would could should "
                  "they them then than into some more most much many does like just best good make give show tell "

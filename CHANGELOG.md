@@ -3,6 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.90.4] – 2026-12-17 · Fixes from the seventh chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **No story buttons outside stories**: "Draw this scene from the story" no longer shows under answers like TV deals
+  or flight prices.
+- **Check chat answers judges fairer**: steps written as bold-headed paragraphs count as steps, and a few answers
+  that were right are no longer marked wrong.
+
 ## [0.90.3] – 2026-12-17 · Faster start for the chat model and the first picture
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
