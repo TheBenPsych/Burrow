@@ -442,7 +442,8 @@ AREAS: list[tuple[re.Pattern[str], list[str]]] = [
      ["make_clip", "make_song", "page_job"]),
     (re.compile(r"\b(models?|loras?|download|faster|slower|fits?|vram|graphics card|gpu)\b", re.I), ["find_models"]),
     (re.compile(r"\b(character|persona|look|train|lora)\b", re.I), ["make_character", "train_look"]),
-    (re.compile(r"\b(project|goal|chapters?|parts?|episodes?|draft|document|manuscript|plan)\b", re.I),
+    # v0.90.8: "plan" left out (Ben's tenth check: "make me a weekly meal plan" started a big goal instead of answering)
+    (re.compile(r"\b(project|goal|chapters?|parts?|episodes?|draft|document|manuscript)\b", re.I),
      ["new_project", "start_goal", "write_document"]),
     (re.compile(r"\b(settings?|text|font|bigger|smaller|dark|light|theme|colou?rs?|read (it )?aloud|sound|motion|"
                 r"wide|zoom|ask (me )?(first|before))\b", re.I), ["change_setting"]),

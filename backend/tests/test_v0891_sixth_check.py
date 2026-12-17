@@ -125,3 +125,18 @@ def test_ninth_check_retired_cases_and_follow_on_search():
               {"role": "assistant", "content": "Good.\n\nSources:\n[1] a - https://a"}]
     assert "Ninja Creami" in websearch.follow_on("what about the deluxe one", recent)
     assert websearch.follow_on("what about the deluxe one", recent[:1] + [{"role": "assistant", "content": "Hi"}]) == ""
+
+
+def test_tenth_check_no_needless_search_pushback_and_no_goal_for_plans():
+    """v0.90.8: well-known asks skip the web; a wrong correction gets a check-first note; plans aren't big goals."""
+    from burrow import chatfirst, modes
+    for q in ["How many r's are in the word strawberry?", "Is a tomato a fruit or a vegetable?",
+              "Make me a weekly meal plan for a family of 4 on about $100", "how long does a cold usually last",
+              "What's the 50/30/20 budget rule?", "I don't have brown sugar", "How many days until New Year's Day?",
+              "I burned my hand on the stove, what should I do right now?"]:
+        assert not modes.might_need_web(q, False), q
+    for q in ["Give me the latest news on Artemis", "how much is a PS5 right now", "Make a NeoForge mod for Minecraft 26.1.2"]:
+        assert modes.might_need_web(q, False), q
+    assert modes.pushback("No, it's Sydney") and modes.pushback("that's wrong, my teacher said vegetable")
+    assert not modes.pushback("No, I meant a cup of flour by weight") and not modes.pushback("Thanks!")
+    assert "start_goal" not in (chatfirst.pick_tools("Make me a weekly meal plan for a family of 4") or [])

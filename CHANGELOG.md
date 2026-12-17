@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.90.8] – 2026-12-17 · Fixes from the tenth chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Fewer needless web searches**: riddles, plans, recipes and swaps, captions, rewrites, first aid, rules of thumb
+  and "how many days until New Year's" are answered straight away.
+- **Stands by a right answer**: when you say "No, it's Sydney", the AI checks first and kindly keeps a correct
+  answer instead of agreeing.
+- **Shorter answers** for "explain it to a kid" and "X or Y?" picks.
+
+### Bug fixes
+- **"Make me a meal plan"** answers in the chat instead of starting a big background goal.
+- **No more "let me search again"** endings that never search.
+
 ## [0.90.7] – 2026-12-17 · No more false "out of room" errors on finished replies
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
