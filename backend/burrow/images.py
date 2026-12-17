@@ -466,7 +466,7 @@ class ImageJobs:
         if self._cancelled(job):
             return
         if comfy.manager.status()["state"] != "ready":
-            msg = "Starting the image engine (the first time takes about a minute)…"
+            msg = f"Starting the image engine ({comfy.start_hint()})…"
             job["status"] = msg
             swapper.say(msg, "image")
             await comfy.manager.ensure_started()

@@ -139,6 +139,7 @@ class ComfyManager:
         async with self._lock:
             if self.running() and self.state == "ready":
                 return
+            t0 = time.monotonic()
             await self._stop()
             if not os.path.exists(config.COMFY_MAIN):
                 self.state, self.error = "error", "The image engine isn't installed in this copy of Burrow."
@@ -175,6 +176,7 @@ class ComfyManager:
                 self.state, self.error = "error", "The image engine failed to start.\n" + tail
                 raise ComfyError(self.error)
             self.state = "ready"
+            note_start_seconds(time.monotonic() - t0)
 
     async def _spawn(self, args: list[str], timeout: float) -> bool:
         """Start the engine program with these flags and wait until it answers."""
@@ -426,3 +428,30 @@ def _explain_history_error(st: dict[str, Any]) -> str:
 
 
 manager = ComfyManager()
+
+
+START_S = "image_engine_start_s"  # v0.90.3: how long the image engine took to start on this PC, last few times
+
+
+def note_start_seconds(seconds: float) -> None:
+    from . import db  # late import: the database isn't needed to run the engine
+    try:
+        old = float(db.get_setting(START_S, 0) or 0)
+        db.set_setting(START_S, round(seconds if not old else old * 0.5 + seconds * 0.5, 1))
+    except Exception:  # noqa: BLE001 - only used for the waiting message
+        pass
+
+
+def start_hint() -> str:
+    """The words in brackets after "Starting the image engine": the real time on this PC once Burrow has seen one."""
+    from . import db
+    try:
+        s = float(db.get_setting(START_S, 0) or 0)
+    except Exception:  # noqa: BLE001
+        s = 0.0
+    if s <= 0:
+        return "the first time takes about a minute"
+    if s < 90:
+        return f"about {max(5, int(round(s / 5.0)) * 5)} seconds"
+    return f"about {round(s / 60)} minutes"
+

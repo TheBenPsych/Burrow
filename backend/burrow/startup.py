@@ -82,10 +82,10 @@ def _set(st: str, name: str = "", note: str = "") -> None:
     state.update({"state": st, "model_name": name, "note": note, "at": time.time()})
 
 
-async def auto_load(delay: float = 1.0) -> None:
+async def auto_load(delay: float = 0.25) -> None:
     """Started by the app at launch. Never raises."""
     try:
-        await asyncio.sleep(delay)  # let the page and the other start-up jobs go first
+        await asyncio.sleep(delay)  # let the page and the other start-up jobs go first (v0.90.3: 1 s -> 0.25 s)
         from . import desktop
         if desktop.engine_outdated():  # v0.48.0: a newer chat engine first (Qwen4 needs it); the old one stays on failure
             swapper.say("Updating the chat engine so newer models (like Qwen4) can run…")
@@ -120,6 +120,7 @@ async def auto_load(delay: float = 1.0) -> None:
             swapper.done()
         _set("ready", model["name"])
         await warm_up()
+        await swapper.prestart_images()  # v0.90.3: the first picture skips the engine start, when there's room
         restore_image_files()
         swapper.preload_images()  # only reads into RAM that's really spare; stops the moment anything needs it
     except asyncio.CancelledError:

@@ -16,11 +16,16 @@ is it closed. The model you'll want next is preloaded into spare RAM (see warm.p
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from collections.abc import Callable
 from typing import Any
 
 from . import comfy, config, db, gpu, llm, warm
+
+EARLY_ENGINE = "start_image_engine_early"  # setting, default on (v0.90.3)
+EARLY_ENGINE_VRAM_MB = 512  # what the bare image engine takes on the graphics card (about 300-400 MB), with some room
+EARLY_ENGINE_RAM_MB = 4096  # and in RAM (Python, the maths libraries)
 
 # RAM the chat engine itself needs next to its model (prompt cache + buffers), on top of the safety floor.
 LLAMA_HOST_MB = 3072
@@ -193,6 +198,39 @@ class Swapper:
         tell("Freeing the image model…")
         await comfy.manager.stop()
 
+    async def prestart_images(self) -> bool:
+        """v0.90.3: start the image engine in the background once the chat model is ready, with no model in it, so the
+        first picture skips the engine start (52 to 86 s on Ben's PC). Only when the graphics card and RAM have room
+        for the bare engine next to chat; it is then "kept running" like after a picture, so loading a bigger chat
+        model or low RAM closes it as before. Never raises."""
+        try:
+            from . import hold, pictures
+            if not db.get_setting(EARLY_ENGINE, True) or not self.keep_warm():
+                return False
+            if comfy.manager.running() or hold.busy() or self.lock.locked():
+                return False
+            if not os.path.exists(config.COMFY_MAIN) or not pictures.image_models():
+                return False
+            g = await asyncio.to_thread(gpu.status, 0)
+            if not g.get("available") or g.get("no_card"):
+                return False
+            if int(g.get("free_mb") or 0) < EARLY_ENGINE_VRAM_MB + config.VRAM_SAFETY_MB:
+                return False
+            if not warm.ram_ok(EARLY_ENGINE_RAM_MB):
+                return False
+            await comfy.manager.ensure_started()
+            if comfy.manager.busy or self.lock.locked():
+                return True  # a picture started meanwhile: it uses the engine now
+            gpu.invalidate()
+            g = await asyncio.to_thread(gpu.status, 0)
+            if g.get("available") and int(g.get("free_mb") or 0) < config.VRAM_SAFETY_MB:
+                await comfy.manager.stop()  # it took more than expected: the chat model keeps its safety room
+                return False
+            comfy.manager.parked = comfy.manager.emptied = True  # running, holding no model
+            return True
+        except Exception:  # noqa: BLE001 - only a speed-up
+            return False
+
     def preload_chat(self) -> bool:
         """After pictures: read the put-away chat model into spare RAM so bringing it back is quick."""
         if not self.keep_warm() or not self.swapped_out:
@@ -207,7 +245,8 @@ class Swapper:
         holds_model = comfy.manager.running() and not comfy.manager.emptied
         if not self.keep_warm() or not self.last_image_files or holds_model:
             return False
-        return warm.preloader.start(list(self.last_image_files), "image model")
+        # v0.90.3: as much as fits (Z-Image with its text reader is ~20 GB, more than spare RAM next to Qwen4)
+        return warm.preloader.start(list(self.last_image_files), "image model", partial=True)
 
     def start_watchdog(self) -> None:
         if self._watch is None or self._watch.done():

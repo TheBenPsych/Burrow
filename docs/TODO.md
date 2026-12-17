@@ -268,3 +268,20 @@ empty and wrong inputs, the whole test suite, the UI build, and a read of the ne
 | The job list for Audio and video grows for as long as Burrow stays open (small memory creep) | To do |
 | Chat.tsx (1,900 lines) and main.py (4,000 lines) are hard to change safely; split them over time | To do |
 | Nothing has run on a real graphics card in these checks (cloud has none): Manga Colorizer, Pixel Designer, GGUF picture models, Test models still wait on Ben's PC | To do (Ben) |
+
+## Faster start to Qwen4 (Ben, 2026-12-17: "From launching Burrow to Qwen 4 starting was around 30s. Can that be improved?")
+
+Ben's log: the engine took 24.4 s, 21.5 s of it reading the 19 GB model (about 0.9 GB/s, 1 MB pieces through the
+Windows file cache).
+
+| Item | Status |
+|---|---|
+| Read models straight from the drive in 64 MB pieces (engine "dio" mode), cached read after preloading, fall back on failure | Done in v0.90.3 |
+| Remember the engine's switch list instead of starting the engine to ask on every open | Done in v0.90.3 |
+| Start loading 0.75 s sooner after opening; health check waits for the load | Done in v0.90.3 |
+| Image model first start (Ben, 2026-12-17: "Are we also able to improve image model load time?"): start the picture engine in the background after the chat model is ready, when there's room | Done in v0.90.3 |
+| Preload as much of the last picture model as fits in spare RAM (was all or nothing) | Done in v0.90.3 |
+| "Starting the image engine" message shows the measured time on this PC | Done in v0.90.3 |
+| Picture model load itself (20-40 s for Z-Image bf16 + text reader, ~20 GB from the drive) not changed yet | To do (idea: smaller fp8 text reader) |
+| Check the new load times on Ben's PC (the number next to "Ready", and the first picture) | To do (Ben) |
+

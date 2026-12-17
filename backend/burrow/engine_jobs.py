@@ -278,7 +278,7 @@ class EngineJobs:
                            f"{kit.ram_mb / 1024:.0f} GB. Close other programs and try again. Burrow stopped to "
                            "protect your PC.", "low_ram")
         if comfy.manager.status()["state"] != "ready":
-            job["status"] = "Starting the engine (the first time takes about a minute)…"
+            job["status"] = f"Starting the engine ({comfy.start_hint()})…"
             swapper.say(job["status"], "image")
             await comfy.manager.ensure_started()
         if job["id"] in self._cancel:

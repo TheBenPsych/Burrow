@@ -964,7 +964,7 @@ class VideoJobs:
             # an engine started the old way keeps pinned copies of models in RAM: start it again the light way
             await comfy.manager.stop()
         if comfy.manager.status()["state"] != "ready":
-            msg = "Starting the engine (the first time takes about a minute)…"
+            msg = f"Starting the engine ({comfy.start_hint()})…"
             job["status"] = msg
             swapper.say(msg, "image")
             await comfy.manager.ensure_started()

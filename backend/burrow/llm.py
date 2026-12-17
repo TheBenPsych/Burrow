@@ -22,6 +22,7 @@ from . import config, db, fit, gguf, gpu, hold, host, warm
 
 
 _help_cache: dict[str, str] = {}
+HELP_SAVED = "engine_help_saved"  # {key: engine path|mtime, text}
 
 
 def _engine_help() -> str:
@@ -33,12 +34,26 @@ def _engine_help() -> str:
     except OSError:
         return ""
     if key not in _help_cache:
+        # v0.90.3: asking the engine for its help text starts it up (graphics libraries and all), which took a second
+        # or two of every app start before the chat model could begin loading. Keep the answer per engine file.
+        try:
+            saved = db.get_setting(HELP_SAVED, {}) or {}
+        except Exception:  # noqa: BLE001 - no database yet: just ask the engine
+            saved = {}
+        if saved.get("key") == key and saved.get("text"):
+            _help_cache[key] = str(saved["text"])
+            return _help_cache[key]
         try:
             out = subprocess.run([exe, "--help"], capture_output=True, text=True, timeout=30,
                                  errors="replace", **host.no_window())
             _help_cache[key] = (out.stdout or "") + (out.stderr or "")
         except Exception:  # noqa: BLE001 - no help text means "add nothing extra"
             _help_cache[key] = ""
+        if _help_cache[key]:
+            try:
+                db.set_setting(HELP_SAVED, {"key": key, "text": _help_cache[key]})
+            except Exception:  # noqa: BLE001
+                pass
     return _help_cache[key]
 
 
@@ -49,21 +64,52 @@ def fit_off_args(help_text: str | None = None) -> list[str]:
     return ["--fit", "off"] if re.search(r"(^|[\s,])--fit\b(?!-)", text, re.M) else []
 
 
-def no_mmap_args(help_text: str | None = None) -> list[str]:
+def no_mmap_args(help_text: str | None = None, read: str = "none") -> list[str]:
     """Switches that read the model into memory once instead of mapping the file. Older engines call it
-    --no-mmap, newer ones --load-mode none. If the engine knows neither, add nothing: loading must still work."""
+    --no-mmap, newer ones --load-mode none (or dio, see read_mode). If the engine knows neither, add nothing:
+    loading must still work."""
     text = _engine_help() if help_text is None else help_text
     if "--load-mode" in text:
-        return ["--load-mode", "none"]
+        return ["--load-mode", read]
     if "--no-mmap" in text:
         return ["--no-mmap"]
     return []
 
 
 LAZY_MAPPED = "lazy_mapped_models"  # {model_id: True}: read-in didn't start for this word-table model: map it whole
+DIO_OFF = "direct_read_off_models"  # {model_id: True}: the engine didn't start reading this model straight from the drive
+FAST_READ = "fast_model_read"  # setting, default on: read models straight from the drive in big pieces
 
 
-def file_args(lazy: int, help_text: str, windows: bool, read_ok: bool = True) -> tuple[list[str], bool, bool]:
+def engine_has_dio(help_text: str) -> bool:
+    return bool(re.search(r"^\s*-\s*dio\s*:", help_text, re.M))
+
+
+def read_mode(help_text: str, model_id: str, paths: list[Path], warm_cached: Any = None) -> str:
+    """v0.90.3: how a read-in model comes off the drive: "dio" or "none".
+
+    The usual read ("none") goes through Windows' file cache in 1 MB pieces: Ben's Qwen4 (19 GB) took 21 of the
+    24 seconds of its start-up that way, about 0.9 GB/s from a drive that can do several times that. The engine's
+    direct read ("dio") skips the file cache and reads 64 MB at a time, which is what a fast drive needs. But when
+    Burrow has just put the model in spare RAM (preloading, after pictures), the cached read is the quicker one,
+    because the direct read would ignore that copy and go back to the drive."""
+    if not engine_has_dio(help_text):
+        return "none"
+    try:
+        if not db.get_setting(FAST_READ, True) or model_id in (db.get_setting(DIO_OFF, {}) or {}):
+            return "none"
+    except Exception:  # noqa: BLE001
+        return "none"
+    if warm_cached is None:
+        from . import warm as warm_mod
+        warm_cached = warm_mod.preloader.cached_share
+    if paths and warm_cached(paths[0]) >= 0.5:
+        return "none"
+    return "dio"
+
+
+def file_args(lazy: int, help_text: str, windows: bool, read_ok: bool = True,
+              read: str = "none") -> tuple[list[str], bool, bool]:
     """How the engine reads the model file: (switches, mapped, read_in).
 
     Windows counts a mapped model file as used RAM for as long as the engine runs (Linux doesn't), so the 19 GB model
@@ -73,13 +119,13 @@ def file_args(lazy: int, help_text: str, windows: bool, read_ok: bool = True) ->
     Windows Qwen4 is read in too. Mapping the whole 20 GB file made loading crawl (2+ minutes) when RAM was busy,
     and the engine itself warns about it. mapped = Burrow must trim the engine's memory now and then."""
     if not lazy:
-        return (no_mmap_args(help_text) if windows else []), False, False
+        return (no_mmap_args(help_text, read) if windows else []), False, False
     args = ["-ot", "per_layer_token_embd=CPU"]
     if "--lazy-mode" not in help_text:
         return args, windows, False
     args += ["--lazy-mode", "on"]
     if windows and read_ok and "--load-mode" in help_text:
-        return args + ["--load-mode", "none"], False, True
+        return args + ["--load-mode", read], False, True
     return args, windows, False
 
 
@@ -311,6 +357,7 @@ class LlamaManager:
         self.cache_ram_mb = CACHE_RAM_MB  # normal RAM the engine may use to keep chats it read lately
         self.mapped = False  # the engine maps its model file (Qwen4): Windows needs its memory trimmed now and then
         self.read_in = False  # v0.78.3: a word-table model read in once instead of mapped (see file_args)
+        self.direct = False  # v0.90.3: the model was read straight from the drive (read_mode "dio")
         self.load_seconds = 0.0  # how long the last load took, start to ready (shown next to "Ready")
         self._lock = asyncio.Lock()
         self._log_path = config.LOG_DIR / "llama-server.log"
@@ -340,6 +387,7 @@ class LlamaManager:
             "lanes": self.lanes if self.state in ("loading", "ready") else 1,
             "bites": self.bites if self.state in ("loading", "ready") else 0,
             "cache_ram_mb": self.cache_ram_mb,
+            "direct_read": self.direct if self.state in ("loading", "ready") else False,
         }
 
     def can_see(self) -> bool:
@@ -528,8 +576,10 @@ class LlamaManager:
             args += await asyncio.to_thread(fit_off_args)
             lazy = int(model_info(model).get("lazy_bytes") or 0)
             read_ok = model_id not in (db.get_setting(LAZY_MAPPED, {}) or {})
-            load_args, self.mapped, self.read_in = file_args(lazy, help_text, host.WINDOWS, read_ok)
+            read = read_mode(help_text, model_id, [path]) if host.WINDOWS else "none"
+            load_args, self.mapped, self.read_in = file_args(lazy, help_text, host.WINDOWS, read_ok, read)
             args += load_args
+            self.direct = "dio" in load_args
             if cpu_moe:
                 args += ["--n-cpu-moe", str(cpu_moe)]
             if kv_cache != "f16":  # a quantized V cache needs flash attention
@@ -598,6 +648,13 @@ class LlamaManager:
             off.add(model_id)
             db.set_setting("spec_off_models", sorted(off))
             return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=False, vision=vision,
+                                   extras=extras)
+        if not ok and self.direct and self.proc is proc:
+            # v0.90.3: the engine didn't start reading straight from the drive: use the usual read, and remember.
+            off = dict(db.get_setting(DIO_OFF, {}) or {})
+            off[model_id] = True
+            db.set_setting(DIO_OFF, off)
+            return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=fast, vision=vision,
                                    extras=extras)
         if not ok and self.read_in and self.proc is proc:
             # v0.78.3: the engine didn't start with the model read in: map the whole file like before, and remember.
@@ -695,7 +752,7 @@ class LlamaManager:
             await host.stop_tree(proc, 10)
         self.state, self.model_id, self.model_name, self.est_mb = "idle", None, None, 0
         self.kv_cache, self.fit_note = "f16", ""
-        self.spec, self.vision, self.mapped, self.read_in = "", False, False, False
+        self.spec, self.vision, self.mapped, self.read_in, self.direct = "", False, False, False, False
         self.lanes, self.bites, self.draft_n = 1, 0, None
         from . import reuse
         reuse.forget_engine()
