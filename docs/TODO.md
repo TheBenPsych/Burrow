@@ -285,6 +285,15 @@ empty and wrong inputs, the whole test suite, the UI build, and a read of the ne
 | Chat.tsx (1,900 lines) and main.py (4,000 lines) are hard to change safely; split them over time | To do |
 | Nothing has run on a real graphics card in these checks (cloud has none): Manga Colorizer, Pixel Designer, GGUF picture models, Test models still wait on Ben's PC | To do (Ben) |
 
+## False "ran out of context room" error (a Burrow user via Ben, 2026-12-17)
+
+| Item | Status |
+|---|---|
+| A reply comes through but Burrow still shows a false "ran out of context room" error (engine's "Context size has been exceeded." when its shared memory was briefly full) | Done in v0.90.7 (cleared and tried again quietly) |
+| The same engine error part-way through a reply was skipped | Done in v0.90.7 (reply kept, Continue offered) |
+| Continue on a long chat stopped with "didn't fit" instead of trimming | Done in v0.90.7 |
+| Ask for a screenshot next time it happens, to check it's gone | To do (Ben's friend) |
+
 ## Faster start to Qwen4 (Ben, 2026-12-17: "From launching Burrow to Qwen 4 starting was around 30s. Can that be improved?")
 
 Ben's log: the engine took 24.4 s, 21.5 s of it reading the 19 GB model (about 0.9 GB/s, 1 MB pieces through the

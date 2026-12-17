@@ -97,13 +97,23 @@ async def compare(body: CompareIn) -> StreamingResponse:
                     yield _sse({"type": "step", "slot": slot, "text": f"Loading {name}…"})
                     await swapper.load_chat(m["id"], body.ctx, None, False)
                 yield _sse({"type": "step", "slot": slot, "text": f"{name.capitalize() if body.blind else name} is writing…"})
-                async for ev in llm.manager.chat_stream(msgs, _params(m, story, body.max_tokens)):
-                    if ev["type"] == "content":
-                        yield _sse({"type": "content", "slot": slot, "text": ev["text"]})
-                    elif ev["type"] == "timings":
-                        t = ev["timings"]
-                        if t.get("predicted_per_second"):
-                            yield _sse({"type": "speed", "slot": slot, "tps": round(float(t["predicted_per_second"]), 1)})
+                for attempt in range(2):
+                    wrote = False
+                    try:
+                        async for ev in llm.manager.chat_stream(msgs, _params(m, story, body.max_tokens)):
+                            if ev["type"] == "content":
+                                wrote = True
+                                yield _sse({"type": "content", "slot": slot, "text": ev["text"]})
+                            elif ev["type"] == "timings":
+                                t = ev["timings"]
+                                if t.get("predicted_per_second"):
+                                    yield _sse({"type": "speed", "slot": slot,
+                                                "tps": round(float(t["predicted_per_second"]), 1)})
+                        break
+                    except llm.LoadError as e:
+                        # v0.90.7: the engine's memory was busy (freed by chat_stream): one quiet second try
+                        if e.code != "ctx_full" or wrote or attempt or not (e.details or {}).get("busy"):
+                            raise
                 yield _sse({"type": "slot_done", "slot": slot})
             if before and before.get("model_id") and before["model_id"] != llm.manager.status().get("model_id"):
                 yield _sse({"type": "step", "slot": -1, "text": "Putting your chat model back…"})

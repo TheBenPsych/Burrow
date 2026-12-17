@@ -18,6 +18,20 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **"Make me a meal plan"** answers in the chat instead of starting a big background goal.
 - **No more "let me search again"** endings that never search.
 
+## [0.90.7] – 2026-12-17 · No more false "out of room" errors on finished replies
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **False "ran out of room" errors**: when the chat model's memory was only busy for a moment (often with a quick side
+  job's leftovers), a reply that came through could still end with an error about the memory or context being full.
+  Burrow now clears that memory and tries again by itself, with no error.
+- **A reply stopped part-way by the chat engine** is kept and offered Continue, instead of ending without a word.
+- **Continue on a long chat** trims the oldest parts to fit, like a normal reply, instead of stopping with an error.
+- **Long answers that keep going by themselves** keep the answer so far (with its pictures and sounds) when the
+  memory runs out, instead of a "memory is full" note.
+- **Compare models** tries once more when the engine's memory was briefly busy.
+
 ## [0.90.6] – 2026-12-17 · Check chat answers asks new questions
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
