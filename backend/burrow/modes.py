@@ -187,8 +187,19 @@ _EVERGREEN = re.compile(
     r"how (do|does|can|should|would) (i|you|we|a|an|the|it|they|my)\b|how to\b|"
     r"how (often|long|much|many)\b.{0,40}\bshould (i|you|we|a|an|the)\b|"
     r"is it (bad|ok|okay|safe|good|healthy|normal|fine|better|worse|true) (to|that|if)\b|"
-    r"why (do|does|is|are|did|can't|cant|don't|dont)\b|what does .{1,40} mean\b|what (is|are) (a|an) \w+( \w+)?\s*\??$)",
+    r"why (do|does|is|are|did|can't|cant|don't|dont)\b|what does .{1,40} mean\b|what (is|are) (a|an) \w+( \w+)?\s*\??$|"
+    # v0.90.8 (Ben's tenth check: 14 needless searches): riddles, plans, rewrites, captions, recipes, first aid,
+    # rules of thumb and date sums are answered from what the model knows
+    r"how many \w+'?s? (are )?in the word|which (weighs|is) (more|heavier|bigger)|is (a|an|the) \w+ (a|an) \w+ or (a|an) \w+|"
+    r"(i want to \w+( \w+)?[.,] )?(give|make|write|create|plan|help me (write|plan|make|come up with)|come up with) (me )?|"
+    r"rewrite\b|reword\b|i (burned|cut|scraped|bumped|sprained)\b|"
+    r"how long (does|do|will) (a |an |the )?\w+( \w+)? (usually |typically |normally )?last|"
+    r"what('?s| is) the [\w/% -]{2,30} (rule|method|principle|trick)\b|"
+    r"what('?s| is) (a )?good (beginner|starter|first|easy) \w+|"
+    r"how many (days|weeks|months) (until|till|til|to|before) (christmas|new year'?s( day| eve)?|halloween|"
+    r"thanksgiving|easter|valentine'?s( day)?|the (new )?year))",
     re.I)
+_FIRST_AID = re.compile(r"\bi (just )?(burned|burnt|cut|scraped|bumped|sprained|twisted|stubbed|got stung)\b", re.I)
 _SPECIFIC = re.compile(
     r"\d+\.\d+|\b(19|20)\d\d\b|\b(minecraft|neoforge|forge|fabric|mod|mods|modpack|api|sdk|library|package|npm|pip|"
     r"framework|plugin|version|model|iphone|galaxy|pixel|recall|law|laws|legal|tax|visa|passport|deadline|schedule|"
@@ -197,6 +208,7 @@ _REWORK = re.compile(
     r"^(now |ok |okay |and |can you |could you |please )*(make (it|them|that|this)|turn (it|that) into|convert (it|that)|"
     r"change (it|that)|scale (it|that)|double (it|that)|halve (it|that)|triple|simpler|shorter|longer|less|more|"
     r"in (metric|grams|celsius|fahrenheit|cups)|for \d+( people| servings)?|without\b|with no\b|"
+    r"i (don'?t|do not) have\b|i'?m out of\b|(no,? )?i meant\b|"
     r"explain (it|that)|say (it|that)|again but|same but|vegan|vegetarian|gluten.free|dairy.free)", re.I)
 
 
@@ -204,6 +216,8 @@ def well_known(text: str) -> bool:
     """A question Claude would answer without searching: a well-known explanation or everyday how-to, or a change to
     the last answer ("make it for 8 people", "simpler")."""
     t = (text or "").strip()
+    if _FIRST_AID.search(t) and not asked_for_web(t):  # "I burned my hand, what do I do right now?": answer at once
+        return True
     if not t or _CURRENT.search(t) or _WEB_WORDS.search(t) or asked_for_web(t):
         return False
     if _REWORK.search(t) and len(t.split()) <= 12:
@@ -332,3 +346,19 @@ def web_now(conv: dict[str, Any] | None, text: str, story: bool) -> str:
     if m is False or not web_auto_allowed():
         return "off"
     return "maybe" if might_need_web(text, story) else "off"
+
+
+# v0.90.8 (Ben's tenth check: "What's the capital of Australia?" "Canberra." "No, it's Sydney" -> "Got it, my
+# mistake. The capital of Australia is Sydney."): a short "no, it's X" gets a note to check before agreeing.
+_PUSHBACK = re.compile(r"^\s*(no\b|nope\b|wrong\b|that'?s (wrong|not (right|true|correct))|you'?re wrong|incorrect\b|"
+                       r"actually,? (it'?s|it is)|are you sure\b.{0,20}(it'?s|it is)|my \w+ (said|says|told me))", re.I)
+PUSHBACK_NOTE = ("The user disagrees with your last answer. Check it carefully before replying. If your answer was "
+                 "right, keep it: say so kindly in a sentence or two and give the reason (agreeing with something "
+                 "false doesn't help them). If they're partly right, say which part. Only change the answer if they "
+                 "are actually right.")
+
+
+def pushback(text: str) -> bool:
+    t = (text or "").strip()
+    return (bool(t) and len(t.split()) <= 25 and bool(_PUSHBACK.search(t))
+            and not re.search(r"\bi (meant|mean|wanted|asked)\b", t, re.I))

@@ -92,7 +92,10 @@ STYLE = """- If one fact would change the answer (AWD or FWD, which version, whi
 - For plans, fixes and step-by-step help (not quick facts), give each step that isn't obvious a few words on why. When
   something broke, say what caused it before the fix.
 - Call a guess a guess, so the user knows which parts to trust.
-- When asked for it simpler or shorter, the new answer is clearly shorter than the last one."""
+- When asked for it simpler or shorter, the new answer is clearly shorter than the last one.
+- "Explain to a kid" or "keep it simple": under about 120 words. A pick ("X or Y?"): under about 150 words.
+- Never end with "let me search again" or "let me check": Burrow already did any search before you write. Say what
+  you found or didn't, and what that means."""
 
 MORE = """WRITING AND FORMATTING:
 - Use the least formatting that makes it clear. Plain prose for explanations and advice; lists, tables or headers
