@@ -12,6 +12,7 @@ p.add_argument("--host", default="127.0.0.1")
 p.add_argument("--port", type=int, default=8081)
 p.add_argument("--slot-save-path", default="")  # v0.57.0: save and load what was read
 args, _ = p.parse_known_args()
+BUSY_SEEN: set[str] = set()  # v0.90.7: asks that already got one "memory busy" error
 import sys  # noqa: E402
 if os.environ.get("FAKE_LLAMA_ARGS"):  # tests read the command line the engine was started with
     with open(os.environ["FAKE_LLAMA_ARGS"], "w") as _f:
@@ -84,6 +85,15 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path.startswith("/slots/") and "action=erase" in self.path:  # v0.90.7: clear a lane
+            if os.environ.get("FAKE_LLAMA_SLOTS"):
+                with open(os.environ["FAKE_LLAMA_SLOTS"], "a") as f:
+                    f.write("erase " + self.path.split("?")[0] + "\n")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"ok":true}')
+            return
         if self.path.startswith("/slots/"):  # v0.57.0: ?action=save|restore {"filename"}
             name = os.path.basename(body.get("filename", ""))
             path = os.path.join(args.slot_save_path, name) if args.slot_save_path and name else ""
@@ -109,6 +119,18 @@ class H(BaseHTTPRequestHandler):
                                         "n_prompt_tokens": len(json.dumps(body["messages"])) // 3,
                                         "n_ctx": limit // 3}}).encode()
             self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+            return
+        # v0.90.7: the engine's shared memory is briefly full (llama_decode found no free cells), once per ask
+        said = json.dumps(body.get("messages") or [])
+        if "busy once please" in said and said not in BUSY_SEEN:
+            BUSY_SEEN.add(said)
+            out = json.dumps({"error": {"code": 500, "type": "server_error",
+                                        "message": "Context size has been exceeded."}}).encode()
+            self.send_response(500)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(out)))
             self.end_headers()
@@ -189,6 +211,11 @@ class H(BaseHTTPRequestHandler):
                       {"content": "</script></body></html>\n</artifact>\nThe cave is ready."}]
             finish = "stop"
         for n, d in enumerate(chunks):
+            if "stop midway please" in last and n == 3:  # v0.90.7: an error part-way through the stream
+                err = {"error": {"code": 500, "type": "server_error", "message": "Context size has been exceeded."}}
+                self.wfile.write(f"data: {json.dumps(err)}\n\n".encode())
+                self.wfile.flush()
+                return
             if "please crash" in last and n == 2:
                 print("CUDA error: out of memory (fake)", flush=True)
                 os._exit(1)

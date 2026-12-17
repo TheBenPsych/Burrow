@@ -2599,11 +2599,19 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                                 speedwatch.note_chat(status.get("model_id"), ev["timings"], status)  # v0.58.0
                         yield _sse(ev)
                 except llm.LoadError as e:
-                    if e.code == "ctx_full" and trimmed < 2 and not "".join(content).strip() and not cont_msg:
+                    if e.code == "ctx_full" and trimmed < 2 and not "".join(content).strip():
                         # v0.83.6: Burrow's count of the chat was short of the engine's real one (web pages read for
                         # this turn, a big file): cut the extras and the oldest messages to the real size, try again.
                         # v0.88.3 (Ben's fifth check: still 28 tokens over at 4K): a second, tighter try.
+                        # v0.90.7: Continue gets the same retry (it used to stop with an error card), and when the
+                        # engine's memory was only busy (the side lane's leftovers), the first retry keeps the chat
+                        # whole: the side lane was cleared, so the same turn fits.
                         trimmed += 1
+                        if (e.details or {}).get("busy") and trimmed == 1:
+                            finish["reason"] = ""
+                            reasoning.clear()
+                            yield step("trim", "Made room in the model's memory and started the reply again", "done")
+                            continue
                         room = int((e.details or {}).get("n_ctx") or ctx)
                         ctx = min(ctx, room)
                         share = 0.3 if trimmed == 1 else 0.2
@@ -2613,8 +2621,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         stream_msgs, stream_gen = messages, gen
                         finish["reason"] = ""
                         reasoning.clear()
-                        yield step("trim", "This turn was too big for the model's memory, so Burrow trimmed the oldest "
-                                   "parts and tried again", "done")
+                        yield step("trim", "Left out the oldest parts of this chat so the reply fits in the model's "
+                                   "memory", "done")
                         continue
                     if e.code != "engine_crashed" or healed or not heal or not status.get("model_id"):
                         raise
@@ -2729,6 +2737,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                          {"role": "user", "content": coding.continue_prompt(so_far, CONTINUE_PROMPT)}]
                 first_bit = not in_code
                 agen = llm.manager.chat_stream(again, {**gen, "think": False, "lane": "main"})
+                full_now = False
                 try:
                     async for ev in agen:
                         if ev["type"] == "content":
@@ -2742,8 +2751,18 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                             yield _sse({"type": "content", "text": text_})
                         elif ev["type"] == "finish":
                             finish["reason"] = ev["reason"]
+                except llm.LoadError as e:
+                    # v0.90.7: keeping a long answer going is extra; if that part doesn't fit, the answer so far is
+                    # kept as a normal reply with Continue (it used to skip pictures and show a "memory is full" note)
+                    if e.code != "ctx_full":
+                        raise
+                    finish["reason"] = "length"
+                    full_now = True
                 finally:
                     await agen.aclose()
+                if full_now:
+                    yield step("more", "Kept the answer so far. Continue writes the rest", "done")
+                    break
                 if in_code:  # glue the rest of the file on exactly, and show the joined version
                     joined = coding.join_continuation(so_far, "".join(content)[len(so_far):])
                     content[:] = [joined]
@@ -2813,8 +2832,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 # search) ran out of room: keep the reply, offer Continue, and don't show it as an error
                 finish["reason"] = "length"
                 msg = save()
-                yield step("full", "The model's memory is full, so the reply stops here. Continue writes more; a "
-                           "bigger memory size in the model menu gives it more room", "done")
+                yield step("full", "The reply stops here for now. Continue writes the rest", "done")
                 yield _sse({"type": "done", "message": msg, "truncated": True})
                 return
             save()
