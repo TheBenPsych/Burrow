@@ -120,6 +120,7 @@ async def auto_load(delay: float = 0.25) -> None:
             swapper.done()
         _set("ready", model["name"])
         await warm_up()
+        await swapper.prestart_images()  # v0.90.3: the first picture skips the engine start, when there's room
         restore_image_files()
         swapper.preload_images()  # only reads into RAM that's really spare; stops the moment anything needs it
     except asyncio.CancelledError:

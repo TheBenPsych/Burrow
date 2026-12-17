@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.90.3] – 2026-12-17 · Faster start: chat model ready sooner after opening Burrow
+## [0.90.3] – 2026-12-17 · Faster start for the chat model and the first picture
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -18,6 +18,14 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **About 1 to 2 seconds less before loading starts.** Burrow used to ask the chat engine which switches it knows
   every time it opened (which starts the engine's graphics parts). It now remembers the answer until the engine
   changes, and starts loading sooner after opening.
+- **The first picture after opening Burrow starts much sooner.** Starting the picture engine took 52 to 86 seconds
+  on a 3090 test PC. Burrow now starts it quietly in the background once the chat model is ready, with no picture
+  model in it. It only does this when the graphics card and RAM have room for it next to the chat model, and it is
+  closed again if a bigger chat model or low RAM needs the space.
+- **More of the last picture model is read into spare RAM ahead of time.** Before, a picture model bigger than the
+  spare RAM was skipped completely. Now as much as fits is read in, so less has to come from the drive.
+- **The "Starting the image engine" message shows the real wait on your PC** (for example "about 40 seconds")
+  instead of always saying "the first time takes about a minute".
 - **The start-up health check waits for the chat model to finish loading**, so it doesn't use the drive at the same
   time.
 
