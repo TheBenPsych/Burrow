@@ -210,6 +210,11 @@ async def run(auto_fix: bool = True) -> dict[str, Any]:
 async def watch() -> None:
     """Check on open, then every half hour while Burrow is open. Waits a little first so opening stays quick."""
     await asyncio.sleep(20)
+    from . import llm  # v0.90.3: never compete with the chat model for the drive while it loads at start-up
+    for _ in range(240):
+        if llm.manager.state != "loading":
+            break
+        await asyncio.sleep(0.5)
     while True:
         try:
             await run()

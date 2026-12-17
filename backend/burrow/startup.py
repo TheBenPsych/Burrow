@@ -82,10 +82,10 @@ def _set(st: str, name: str = "", note: str = "") -> None:
     state.update({"state": st, "model_name": name, "note": note, "at": time.time()})
 
 
-async def auto_load(delay: float = 1.0) -> None:
+async def auto_load(delay: float = 0.25) -> None:
     """Started by the app at launch. Never raises."""
     try:
-        await asyncio.sleep(delay)  # let the page and the other start-up jobs go first
+        await asyncio.sleep(delay)  # let the page and the other start-up jobs go first (v0.90.3: 1 s -> 0.25 s)
         from . import desktop
         if desktop.engine_outdated():  # v0.48.0: a newer chat engine first (Qwen4 needs it); the old one stays on failure
             swapper.say("Updating the chat engine so newer models (like Qwen4) can run…")

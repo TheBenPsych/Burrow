@@ -3,6 +3,24 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.90.3] – 2026-12-17 · Faster start: chat model ready sooner after opening Burrow
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Performance fixes
+- **The chat model loads faster when you open Burrow.** Before, the model was read from your drive in small 1 MB
+  pieces through Windows' file cache. On a 3090 test PC that took 21 of the 24 seconds the engine spent getting
+  ready, at about 0.9 GB a second. Burrow now has the engine read straight from the drive in 64 MB pieces, which fast
+  SSDs handle much better. This helps every chat model on every Windows PC, not just one model.
+  - If Burrow has just put the model in spare RAM (for example after drawing pictures), it still uses the cached
+    read, because that is quicker then.
+  - If the engine can't start this way, Burrow loads the model the usual way and remembers to do that for that model.
+- **About 1 to 2 seconds less before loading starts.** Burrow used to ask the chat engine which switches it knows
+  every time it opened (which starts the engine's graphics parts). It now remembers the answer until the engine
+  changes, and starts loading sooner after opening.
+- **The start-up health check waits for the chat model to finish loading**, so it doesn't use the drive at the same
+  time.
+
 ## [0.90.2] – 2026-12-17 · Bug hunt: tool tabs, "Get it" buttons and the Trash
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

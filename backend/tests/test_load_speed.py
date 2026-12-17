@@ -70,3 +70,61 @@ def test_linux_and_plain_models_unchanged():
     assert llm.file_args(0, HELP_NEW, windows=True) == (["--load-mode", "none"], False, False)
     assert llm.file_args(0, "--no-mmap", windows=True) == (["--no-mmap"], False, False)
     assert llm.file_args(0, HELP_NEW, windows=False) == ([], False, False)
+
+
+HELP_DIO = ("-lm, --load-mode MODE  model loading mode (default: auto)\n- none: no special loading mode\n"
+            "- mmap: memory-map model\n- dio: use DirectIO if available\n--lazy-mode --fit")
+
+
+def test_direct_read_when_engine_has_it(monkeypatch, tmp_path):
+    """v0.90.3: a read-in model comes straight off the drive in big pieces, unless Burrow just put it in spare RAM."""
+    from burrow import db, llm
+    path = tmp_path / "m.gguf"
+    assert llm.engine_has_dio(HELP_DIO) and not llm.engine_has_dio(HELP_NEW)
+    assert llm.read_mode(HELP_DIO, "m", [path], lambda p: 0.0) == "dio"
+    assert llm.read_mode(HELP_DIO, "m", [path], lambda p: 0.8) == "none"  # mostly in RAM already
+    assert llm.read_mode(HELP_NEW, "m", [path], lambda p: 0.0) == "none"  # older engine
+    db.set_setting(llm.DIO_OFF, {"m": True})
+    assert llm.read_mode(HELP_DIO, "m", [path], lambda p: 0.0) == "none"  # it failed before
+    db.set_setting(llm.DIO_OFF, {})
+    db.set_setting(llm.FAST_READ, False)
+    assert llm.read_mode(HELP_DIO, "m", [path], lambda p: 0.0) == "none"  # switched off
+    db.set_setting(llm.FAST_READ, True)
+    args, mapped, read_in = llm.file_args(5, HELP_DIO, windows=True, read="dio")
+    assert args[-2:] == ["--load-mode", "dio"] and mapped is False and read_in is True
+    assert llm.file_args(0, HELP_DIO, windows=True, read="dio") == (["--load-mode", "dio"], False, False)
+    assert llm.file_args(0, HELP_DIO, windows=False, read="dio") == ([], False, False)
+
+
+def test_preloader_reports_cached_share(tmp_path, monkeypatch):
+    import threading
+
+    from burrow import config, warm
+    monkeypatch.setattr(config, "PRELOAD", True)
+    monkeypatch.setattr(warm, "ram_ok", lambda *a, **k: True)
+    f = tmp_path / "a.gguf"
+    f.write_bytes(b"x" * 1000)
+    pre = warm.Preloader()
+    assert pre.cached_share(f) == 0.0
+    pre._run([f], 0, "test", threading.Event())
+    assert pre.cached_share(f) == 1.0
+    assert pre.cached_share(f, max_age=-1) == 0.0
+
+
+def test_engine_help_is_kept_between_starts(monkeypatch, tmp_path):
+    import subprocess
+
+    from burrow import config, llm
+    exe = tmp_path / "llama-server"
+    exe.write_text("x")
+    monkeypatch.setattr(config, "LLAMA_SERVER_BIN", str(exe))
+    calls = []
+
+    def fake_run(*a, **k):
+        calls.append(1)
+        return subprocess.CompletedProcess(a, 0, stdout="--load-mode", stderr="")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    llm._help_cache.clear()
+    assert llm._engine_help() == "--load-mode" and len(calls) == 1
+    llm._help_cache.clear()  # the app was closed and opened again
+    assert llm._engine_help() == "--load-mode" and len(calls) == 1

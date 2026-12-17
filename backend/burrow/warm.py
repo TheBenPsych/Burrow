@@ -76,6 +76,7 @@ class Preloader:
         self._stop = threading.Event()
         self.current: str = ""
         self.last: dict[str, Any] | None = None
+        self.read: dict[str, tuple[float, int, int]] = {}  # v0.90.3: path -> (when, bytes read, file size)
 
     def busy(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
@@ -140,6 +141,10 @@ class Preloader:
             except OSError:
                 state = "failed"
                 break
+            try:
+                self.read[str(p)] = (time.monotonic(), n * CHUNK, p.stat().st_size)
+            except OSError:
+                pass
             if stop.is_set():
                 if state == "done":
                     state = "cancelled"
@@ -147,6 +152,14 @@ class Preloader:
         self.current = ""
         self.last = {"reason": reason, "state": state, "size_mb": size_mb, "read_mb": done // (1024 * 1024),
                      "seconds": round(time.monotonic() - t0, 1)}
+
+    def cached_share(self, path: Path, max_age: float = 3600.0) -> float:
+        """v0.90.3: how much of a file Burrow itself read into spare RAM within the last hour (0 to 1). A model that is
+        mostly there loads quicker through the file cache than straight from the drive (llm.read_mode)."""
+        hit = self.read.get(str(path))
+        if not hit or time.monotonic() - hit[0] > max_age or hit[2] <= 0:
+            return 0.0
+        return min(1.0, hit[1] / hit[2])
 
     def status(self) -> dict[str, Any]:
         return {"busy": self.busy(), "file": self.current, "last": self.last}
