@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "0.90.1"
+VERSION = "0.90.2"
 
 
 def _path(name: str, default: str) -> Path:
@@ -112,9 +112,46 @@ _background: set = set()
 def background(coro):  # noqa: ANN001 - any coroutine; returns its Task
     import asyncio
     import contextvars
-    # A fresh context: work started from inside a reply (titles, filing the chat, story notes) is background work, so
-    # it waits its turn behind your next reply instead of inheriting the reply's "goes first" pass (v0.57.0).
-    task = asyncio.get_running_loop().create_task(coro, context=contextvars.Context())
-    _background.add(task)
-    task.add_done_callback(_background.discard)
-    return task
+
+    def make():  # noqa: ANN202
+        # A fresh context: work started from inside a reply (titles, filing the chat, story notes) is background work,
+        # so it waits its turn behind your next reply instead of inheriting the reply's "goes first" pass (v0.57.0).
+        task = asyncio.get_running_loop().create_task(coro, context=contextvars.Context())
+        _background.add(task)
+        task.add_done_callback(_background.discard)
+        return task
+    try:
+        return on_loop(make)()
+    except BaseException:
+        if getattr(coro, "cr_frame", None) is not None and not getattr(coro, "cr_running", False):
+            coro.close()  # never started: no "was never awaited" warning
+        raise
+
+
+# v0.90.2: Burrow's jobs (downloads, pictures, clips, training) live on one event loop. Plain (non-async) web
+# handlers run on helper threads, where asyncio.create_task fails with "no running event loop": that is why "Get it"
+# for the Manga Colorizer, the picture editor, music, talking clips, figures and 3D scans did nothing. on_loop makes
+# a function safe to call from anywhere: on the loop it runs as before, from a helper thread it is run on the loop.
+MAIN_LOOP = None  # set when the app starts (main.lifespan)
+
+
+def on_loop(fn):  # noqa: ANN001, ANN201
+    import asyncio
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*a, **kw):  # noqa: ANN002, ANN003, ANN202
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        else:
+            return fn(*a, **kw)
+        loop = MAIN_LOOP
+        if loop is None or not loop.is_running():
+            raise RuntimeError("no running event loop")
+
+        async def call():  # noqa: ANN202
+            return fn(*a, **kw)
+        return asyncio.run_coroutine_threadsafe(call(), loop).result(60)
+    return wrapper

@@ -718,6 +718,7 @@ class VideoJobs:
             return None
         return round(sp * j.get("frames", 81) / 81)
 
+    @config.on_loop
     def start(self, p: dict[str, Any]) -> dict[str, Any]:
         engine = p.get("engine") or ""
         if engine not in ENGINES:

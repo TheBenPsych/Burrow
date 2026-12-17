@@ -51,7 +51,7 @@ export function AvPage({ id, go }: { id: string | null; go: Go }) {
     <p className="calm-lead">Edit videos and sound on your own PC. Most tools run on the processor, so the graphics card stays free
       for pictures and chat. Your files are never changed: every result is a new file below.</p>
     <div className="tabs" style={{ flexWrap: "wrap" }}>
-      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `av/${k}`; }}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `#/av/${k}`; }}>{l}</button>)}
     </div>
     <p className="muted small">{info[2]}</p>
     {tab === "edit" && <EditTab run={run} busy={busy} />}

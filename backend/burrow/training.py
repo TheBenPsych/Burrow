@@ -567,6 +567,7 @@ class Trainer:
         return {"settings": st, "estimate_s": estimate_s(int(st["steps"]), int(st["batch"]), int(st["resolution"])),
                 "vram_need_mb": VRAM_NEED.get(int(st["batch"]), 13000)}
 
+    @config.on_loop
     def start(self, c: dict[str, Any], settings: dict[str, Any], trigger: str) -> dict[str, Any]:
         s = self.get(c["id"])
         if not s:

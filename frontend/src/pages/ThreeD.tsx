@@ -34,7 +34,7 @@ export function ThreeDPage({ id }: { id: string | null; go: Go }) {
     <p className="calm-lead">Make 3D models, materials, skies and sprites for games, Blender and 3D printing. Only the steps that draw
       or shape something new use the graphics card, one at a time with the usual fit checks.</p>
     <div className="tabs" style={{ flexWrap: "wrap" }}>
-      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `3d/${k}`; }}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `#/3d/${k}`; }}>{l}</button>)}
     </div>
     <p className="muted small">{info[2]}</p>
     {tab === "props" && <Props />}

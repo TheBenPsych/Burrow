@@ -45,6 +45,7 @@ CONTINUE_PROMPT = ("[Continue your last reply exactly where it stopped, mid-sent
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    config.MAIN_LOOP = asyncio.get_running_loop()  # v0.90.2: jobs started from helper threads are run here
     db.connect()
     catalog.adopt()  # v0.54.0: models another Windows account downloaded into the shared folder, with their details
     scan_local_models()
@@ -668,7 +669,14 @@ def patch_project(pid: str, p: ProjectIn) -> dict[str, Any]:
 @app.delete("/api/projects/{pid}")
 def delete_project(pid: str, delete_chats: bool = False) -> dict[str, bool]:
     threads.forget_project(pid)  # v0.61.0: its threads stop and go (their chats follow delete_chats)
+    gone = [c["id"] for c in db.project_chat_ids(pid)] if delete_chats else []
     db.delete_project(pid, delete_chats)
+    for cid in gone:  # v0.90.2: their waiting pictures stop and their uploaded files go too (they were left on disk)
+        try:
+            pictures.tidy(cid)
+            attachments.delete_chat(cid)
+        except Exception:  # noqa: BLE001 - the project is gone either way
+            pass
     folder.clear(pid)  # v0.45.0: the folder's text goes with the project
     return {"ok": True}
 

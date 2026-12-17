@@ -384,11 +384,19 @@ def update_conversation(cid: str, data: dict[str, Any]) -> dict[str, Any] | None
             fields[k] = data[k]
     if "pinned" in data:
         fields["pinned"] = int(bool(data["pinned"]))
-    if "settings" in data:
-        fields["settings"] = json.dumps(data["settings"] or {})
-    if fields:
+    if fields or "settings" in data:
         fields["updated_at"] = time.time()
         with tx() as conn:
+            if "settings" in data:
+                # v0.90.2: only the Trash itself (trash_conversation / restore_conversation) moves a chat in or out
+                # of the Trash. Settings are saved whole from copies read earlier (a reply still being written, an
+                # open page), and such a save used to pull a deleted chat back out, or put a restored one back in.
+                new = {k: v for k, v in (data["settings"] or {}).items() if k != "trashed"}
+                row = conn.execute("SELECT json_extract(settings, '$.trashed') FROM conversations WHERE id = ? "
+                                   "AND json_valid(settings)", (cid,)).fetchone()
+                if row and row[0]:
+                    new["trashed"] = row[0]
+                fields["settings"] = json.dumps(new)
             sets = ", ".join(f"{k} = ?" for k in fields)
             conn.execute(f"UPDATE conversations SET {sets} WHERE id = ?", (*fields.values(), cid))
     return get_conversation(cid)
@@ -534,6 +542,12 @@ def update_project(pid: str, p: dict[str, Any]) -> dict[str, Any] | None:
 def touch_project(pid: str) -> None:
     with tx() as conn:
         conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (time.time(), pid))
+
+
+def project_chat_ids(pid: str) -> list[dict[str, Any]]:
+    """Every chat of a project, hidden ones (incognito, undone, in the Trash) included."""
+    with tx() as conn:
+        return [{"id": r[0]} for r in conn.execute("SELECT id FROM conversations WHERE project_id = ?", (pid,))]
 
 
 def delete_project(pid: str, delete_chats: bool = False) -> None:
@@ -937,6 +951,7 @@ def artifact_messages(limit: int = 2000) -> list[dict[str, Any]]:
         "SELECT m.id, m.conversation_id, m.content, m.created_at, c.title AS chat_title, c.project_id FROM messages m "
         "JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'assistant' AND (m.content LIKE '%<artifact%' "
         "OR m.content LIKE '%```html%' OR m.content LIKE '%```svg%' OR m.content LIKE '%```mermaid%' OR m.content LIKE '%<svg%') "
-        "AND (NOT json_valid(c.settings) OR COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0) "
+        "AND (NOT json_valid(c.settings) OR (COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0 "
+        "AND COALESCE(json_extract(c.settings, '$.trashed'), 0) = 0)) "  # v0.90.2 not from chats in the Trash
         "ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]

@@ -12,6 +12,11 @@ backend/burrow/      FastAPI app (Python 3.12)
                      model, picture-model drafts, look-and-fix rounds (previews sent to a model that sees), check()
                      memory check (each model fits the card + RAM to swap), design sheets (kind "sheet", children),
                      design_request() routes chat asks; data/designer/<id>/design.json
+  colorize.py        v0.90.0 Manga Colorizer: books in data/colorizer/<id>, FLUX.2 Klein + colouring LoRA through
+                     engine_jobs, merge() lays the colours under the original page's own lines (/api/colorizer, router)
+  config.on_loop     v0.90.2: plain (non-async) route handlers run on helper threads, where asyncio.create_task fails.
+                     Anything that starts a task (job managers' start, downloads._add, config.background) is wrapped
+                     so it runs on the app's loop from any thread. Wrap new job managers the same way
   compare.py         Compare two models: one message, both replies, votes (/api/compare, router)
   modeltest.py       v0.84.0 Test models: assets/modeltest_bank.json on several models one at a time (swapper, fit checks),
                      timings + memory, coding answers run against hidden tests in the sandbox (_modeltest folder),

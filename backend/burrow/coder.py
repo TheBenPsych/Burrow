@@ -1186,6 +1186,7 @@ def _close_open_calls(t: dict[str, Any], why: str) -> None:
             msgs.append({"role": "tool", "tool_call_id": c["id"], "content": why})
 
 
+@config.on_loop
 def start(t: dict[str, Any], text: str) -> None:
     running = busy()
     if running:

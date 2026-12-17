@@ -77,7 +77,7 @@ export function GameMakerPage({ id, go }: { id: string | null; go: Go }) {
     <p className="calm-lead">Games, levels, cards, art, effects, music, voices and sounds. Drawing and sound making use the graphics card one
       job at a time with the usual fit checks; everything else runs on the processor.</p>
     <div className="tabs" style={{ flexWrap: "wrap" }}>
-      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `games/${k}`; }}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.location.hash = `#/games/${k}`; }}>{l}</button>)}
     </div>
     <p className="muted small">{info[2]}</p>
     {tab === "make" && <MakeGame go={go} />}

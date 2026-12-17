@@ -247,3 +247,24 @@ Plan: docs/plans/manga-colorizer.md.
 | Ben's test: "let me search again" written mid-reply, then "check the website yourself" | Done in v0.90.1 |
 | Trash for deleted chats: kept 24 hours, restore or delete for good (Ben's idea) | Done in v0.90.1 |
 | Ben's test: logo "3 concepts" picture drew only the first logo, the other 2 panels empty (chat deleted; need the Code view next time) | To do |
+
+## Bug hunt (Ben, 2026-12-17: "see what gaps we have or issues with bugs or code")
+
+How it was checked: every page and every tab opened in a test browser (both UI styles), every web route called with
+empty and wrong inputs, the whole test suite, the UI build, and a read of the newest code (Trash, Manga Colorizer).
+
+| Item | Status |
+|---|---|
+| Tabs on nine tool pages jumped to the home page (address written without the slash) | Done in v0.90.2 |
+| "Get it" did nothing for Manga Colorizer, picture editor, music, talking clips, figures, 3D from photos | Done in v0.90.2 |
+| A late settings save could pull a chat out of the Trash, or put a restored one back in | Done in v0.90.2 |
+| Artifacts page listed pages from chats in the Trash | Done in v0.90.2 |
+| Deleting a project with its chats left their uploaded files on the drive | Done in v0.90.2 |
+| 3D print "fix" showed "Internal Server Error" for an unreadable file | Done in v0.90.2 |
+| Deleting a project together with its chats skips the Trash (gone at once): Ben to pick | To do (Ben's choice) |
+| A click-through browser check of every page and tab on every GitHub change (would have caught the first two) | To do |
+| Tests replace the download step, so "does the button really start a download" was never checked; add real-start tests for the other buttons | To do |
+| Health check "Take it off the list" also drops models when a whole models drive is unplugged | To do |
+| The job list for Audio and video grows for as long as Burrow stays open (small memory creep) | To do |
+| Chat.tsx (1,900 lines) and main.py (4,000 lines) are hard to change safely; split them over time | To do |
+| Nothing has run on a real graphics card in these checks (cloud has none): Manga Colorizer, Pixel Designer, GGUF picture models, Test models still wait on Ben's PC | To do (Ben) |

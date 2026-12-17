@@ -212,6 +212,7 @@ class EditJobs:
     def list(self) -> list[dict[str, Any]]:
         return sorted(self.jobs.values(), key=lambda j: j["created_at"], reverse=True)[:20]
 
+    @config.on_loop
     def start(self, p: dict[str, Any]) -> dict[str, Any]:
         missing = [FILES[k]["label"] for k in FILES if not find_file(k)]
         if missing:

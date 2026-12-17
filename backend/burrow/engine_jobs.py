@@ -193,6 +193,7 @@ class EngineJobs:
     def get(self, jid: str) -> dict[str, Any] | None:
         return self.jobs.get(jid)
 
+    @config.on_loop
     def start(self, kit: Kit, params: dict[str, Any], run: RunFn, label: str = "") -> dict[str, Any]:
         if not kit.ready():
             raise JobError(f"{kit.label} isn't installed yet. Press Get it first.", "missing_files")

@@ -66,7 +66,8 @@ if (!window.location.hash.replace(/^#\/?/, "")) {
 }
 
 function parseHash(): { page: string; id: string | null } {
-  const [, page = "chat", id = null] = window.location.hash.replace(/^#/, "").split("/");
+  // v0.90.2: "#/page/id" and "#page/id" both work (tab buttons on nine tool pages wrote the second and landed on home)
+  const [page = "chat", id = null] = window.location.hash.replace(/^#\/?/, "").split("/");
   return { page: page || "chat", id };
 }
 
