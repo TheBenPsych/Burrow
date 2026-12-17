@@ -167,7 +167,28 @@ async def next_steps(cid: str) -> list[str]:
     got = fit_steps(parse_steps(await _ask(NEXT_PROMPT, chat, 80)), chat)
     if not got and not first:  # v0.89.1 (Ben's sixth check: no buttons under two sourced answers): one more try
         got = fit_steps(parse_steps(await _ask(NEXT_PROMPT, chat[-1500:], 80)), chat)
+    if not got and not first:  # v0.90.5 (Ben's eighth check): still none, so take the reply's own closing offer
+        got = offer_steps(msgs[-1]["content"] or "")
     return list(dict.fromkeys(first + [g for g in got if g.lower() not in {f.lower() for f in first}]))[:3]
+
+
+_OFFER = re.compile(r"(?:want me to|would you like me to|should i|shall i|i can|i could|happy to)\s+([^?.!\n]{4,90})[?.!]",
+                    re.I)
+
+
+def offer_steps(reply: str) -> list[str]:
+    """The offer at the end of a reply ("Want me to narrow these down by size or budget?") as a button. Without one,
+    a sourced answer gets "Search again with different wording" (it searches the same question)."""
+    body = re.sub(r"\n\s*(\*\*)?(sources?|checked)(\*\*)?\s*:.*$", "", reply or "", flags=re.I | re.S)
+    found = _OFFER.findall(body[-600:])
+    if found:
+        s = re.sub(r"^(help you |go ahead and )", "", found[-1].strip())
+        s = re.sub(r"\b(your|you)\b", lambda m: "my" if m.group(1).lower() == "your" else "me", s)
+        s = s[0].upper() + s[1:]
+        return [s[:60].rsplit(" ", 1)[0] if len(s) > 60 else s]
+    if re.search(r"^\s*(\*\*)?sources?(\*\*)?\s*:", reply or "", re.I | re.M):
+        return ["Search again with different wording"]
+    return []
 
 
 def _for_steps(text: str) -> str:
