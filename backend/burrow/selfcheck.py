@@ -33,8 +33,24 @@ state: dict[str, Any] = {"running": False, "started_at": 0.0, "finished_at": 0.0
 _task: asyncio.Task | None = None
 
 
-def bank() -> list[dict[str, Any]]:
-    return json.loads(BANK_PATH.read_text(encoding="utf-8"))["cases"]
+SPOT_CHECK = 10  # retired cases re-asked in each full run, a different few each day
+
+
+def bank(everything: bool = False) -> list[dict[str, Any]]:
+    """The cases a run asks. v0.90.6 (Ben: "stop asking what's consistently working right and create new unique
+    scenarios"): cases marked "retired" passed every run for a while, so they're skipped (everything=True lists
+    them too, for the CI routing checks)."""
+    cases = json.loads(BANK_PATH.read_text(encoding="utf-8"))["cases"]
+    return cases if everything else [c for c in cases if not c.get("retired")]
+
+
+def spot_checks(n: int = SPOT_CHECK) -> list[dict[str, Any]]:
+    """A few retired cases, a different set each day, so something that broke later still gets noticed."""
+    old = [c for c in bank(True) if c.get("retired")]
+    if not old:
+        return []
+    start = (int(time.time() // 86400) * n) % len(old)
+    return [old[(start + i) % len(old)] for i in range(min(n, len(old)))]
 
 
 def categories() -> list[str]:
@@ -499,7 +515,12 @@ async def roomy_chat() -> str:
 
 async def run(ids: list[str] | None = None, cats: list[str] | None = None, keep: bool = False) -> None:
     from . import llm
-    cases = [c for c in bank() if (not ids or c["id"] in ids) and (not cats or c["cat"] in cats)]
+    if ids:
+        cases = [c for c in bank(True) if c["id"] in ids]
+    else:
+        cases = [c for c in bank() if not cats or c["cat"] in cats]
+        if not cats:
+            cases += spot_checks()
     started = time.time()
     stamp = time.strftime("%Y%m%d-%H%M", time.localtime(started))
     path = config.LOG_DIR / f"selfcheck-{stamp}.jsonl"
@@ -549,7 +570,7 @@ class RunIn(BaseModel):
 
 @router.get("/api/selfcheck")
 def get_state() -> dict[str, Any]:
-    return {**state, "cases": len(bank()), "quick_cases": len(quick_ids()), "categories": categories(),
+    return {**state, "cases": len(bank()) + len(spot_checks()), "quick_cases": len(quick_ids()), "categories": categories(),
             "folder": str(config.LOG_DIR)}
 
 

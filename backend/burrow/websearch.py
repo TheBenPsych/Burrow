@@ -423,6 +423,23 @@ CHECK = re.compile(r"^\s*(are you sure|is that (right|true|correct|still true)|r
 AGAIN = re.compile(r"^\s*(please\s+)?(search|look|try|check|dig)\b.{0,30}\b(again|harder|more|deeper|different (wording|words)|"
                    r"other (words|wording))\b|^\s*(try|search) again\b", re.I)
 
+# v0.90.6 (Ben's ninth check: "what about the deluxe one" after Ninja Creami reviews ran no search, and the reply said
+# the search found nothing new): a short follow-up to an answer built from web results searches again, with the
+# earlier question for context.
+FOLLOW_ON = re.compile(r"^\s*(and |ok |okay |so |but )?(what about|how about|and the|what of|same for|same but|"
+                       r"compare (it|that|them) (to|with)|vs\.?|versus)\b", re.I)
+
+
+def follow_on(question: str, recent: list[dict[str, Any]]) -> str:
+    """ "what about the deluxe one" after a sourced answer -> the earlier question plus this one ("" otherwise)."""
+    if not FOLLOW_ON.search(question or "") or len((question or "").split()) > 14:
+        return ""
+    last_ai = next((m["content"] for m in reversed(recent) if m["role"] == "assistant"), "") or ""
+    if not re.search(r"^\s*(\*\*)?sources?(\*\*)?\s*:|\[\d+\]", last_ai, re.I | re.M):
+        return ""
+    earlier = [m["content"] for m in recent if m["role"] == "user" and m["content"].strip() != question.strip()]
+    return f"{earlier[-1][:300]} {question}" if earlier else ""
+
 
 def _fallback_query(question: str) -> str:
     """When you asked for a search outright but the AI suggested none: search your own words, minus the asking."""
@@ -478,6 +495,8 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
     wanted = bool(said.strip()) and "NONE" not in said.upper()
     if not queries and (force or wanted or modes.current_facts(question)):
         queries = [_fallback_query(question)]
+    if not queries and follow_on(question, recent):
+        queries = [_fallback_query(follow_on(question, recent))]
     if not queries:
         if not auto:
             yield ("step", "web", "No web search needed for this one", "done")

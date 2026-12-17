@@ -129,7 +129,10 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Eighth check: no next-step button under TV deals and flight prices | Done in v0.90.5 (the reply's own offer, or "Search again", becomes the button) |
 | Eighth check: recipe steps inside a page not counted as steps | Done in v0.90.5 (checker) |
 | Eighth check: 4 answers 2 to 73 words over the 180-word guide | Watch (3 were within 5 words) |
-| Ben runs the full check again on v0.90.5 | To do |
+| Ben runs the full check again (v0.90.5: 529/535, 26 min) | Done (2026-12-17) |
+| Ben: stop re-asking cases that keep passing; add new, different scenarios | Done in v0.90.6 (101 retired with 10 spot-checks a run; 38 new: false premises, pushback, picks, plans, explain simply, writing, time, health, money, Burrow, follow-ups, Minecraft) |
+| Ninth check: "what about the deluxe one" ran no search and claimed the search found nothing new | Done in v0.90.6 |
+| Ben runs the check on v0.90.6 (new scenarios) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

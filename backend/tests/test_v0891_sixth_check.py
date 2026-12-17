@@ -110,3 +110,18 @@ def test_eighth_check_offer_buttons_and_page_steps():
     assert feel.offer_steps("Fares.\n\nSources:\n[1] a - https://a") == ["Search again with different wording"]
     page = '<artifact id="t" type="html"><ol><li>Cook</li><li>Chop</li><li>Serve</li></ol></artifact>'
     assert selfcheck.check(["steps"], {"reply": page}, {"id": "x"})["steps"]["ok"]
+
+
+def test_ninth_check_retired_cases_and_follow_on_search():
+    """v0.90.6: steady cases are retired (spot-checked), new scenarios run; "what about X" after a sourced answer
+    searches again."""
+    from burrow import selfcheck, websearch
+    active, every = selfcheck.bank(), selfcheck.bank(True)
+    assert len(every) > len(active) >= 50 and not any(c.get("retired") for c in active)
+    spots = selfcheck.spot_checks()
+    assert len(spots) == selfcheck.SPOT_CHECK and all(c.get("retired") for c in spots)
+    assert {"tricky", "pushback", "pick", "plan"} <= {c["cat"] for c in active}
+    recent = [{"role": "user", "content": "Look up reviews for the Ninja Creami"},
+              {"role": "assistant", "content": "Good.\n\nSources:\n[1] a - https://a"}]
+    assert "Ninja Creami" in websearch.follow_on("what about the deluxe one", recent)
+    assert websearch.follow_on("what about the deluxe one", recent[:1] + [{"role": "assistant", "content": "Hi"}]) == ""
