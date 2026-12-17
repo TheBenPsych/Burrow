@@ -6,6 +6,10 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
+## Bug hunt follow-up (2026-12-17) — Yes
+Asked: should chats deleted together with their project go to the Trash for 24 hours like other chats? Ben: **Yes**.
+Built in v0.90.2 (restored chats come back as plain chats; incognito chats still go at once).
+
 ## Trash for deleted chats (2026-12-16) — Yes, built
 Ben's own idea, not from a list (after he deleted chats he wanted back): deleted chats go to a Trash that empties
 itself after 24 hours, and he can delete them for good from there sooner. Built in v0.90.1 (Chats → Trash).

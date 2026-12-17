@@ -7,6 +7,10 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
+### Changes
+- **Deleting a project together with its chats sends those chats to the Trash** for 24 hours, like any deleted chat.
+  Bring one back from **Chats → Trash** and it returns as a plain chat. Before, they were gone at once.
+
 ### Bug fixes
 - **Tabs on the tool pages stay on the page.** Clicking a tab on Minecraft, Game maker, 3D, Studio, Audio and video,
   Design, Learn, Helpers or Apps and bots used to throw you back to the home page.
@@ -17,8 +21,8 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   setting) could pop back out of the Trash, and a chat you restored could slip back in. Now only Delete and Restore
   move a chat in or out.
 - **The Artifacts page no longer lists pages from chats that are in the Trash.**
-- **Deleting a project together with its chats also removes those chats' uploaded files** and stops their waiting
-  pictures. The files used to stay on the drive.
+- **Uploaded files no longer stay behind when a project is deleted with its chats.** They now go when those chats
+  leave the Trash.
 - **3D print helper: a file it can't read gets a plain message** instead of "Internal Server Error".
 
 ## [0.90.1] – 2026-12-16 · A Trash for deleted chats, and fixes from the first test of the new answers

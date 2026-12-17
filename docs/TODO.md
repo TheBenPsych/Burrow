@@ -259,9 +259,9 @@ empty and wrong inputs, the whole test suite, the UI build, and a read of the ne
 | "Get it" did nothing for Manga Colorizer, picture editor, music, talking clips, figures, 3D from photos | Done in v0.90.2 |
 | A late settings save could pull a chat out of the Trash, or put a restored one back in | Done in v0.90.2 |
 | Artifacts page listed pages from chats in the Trash | Done in v0.90.2 |
-| Deleting a project with its chats left their uploaded files on the drive | Done in v0.90.2 |
+| Deleting a project with its chats left their uploaded files on the drive | Done in v0.90.2 (they go when the chats leave the Trash) |
 | 3D print "fix" showed "Internal Server Error" for an unreadable file | Done in v0.90.2 |
-| Deleting a project together with its chats skips the Trash (gone at once): Ben to pick | To do (Ben's choice) |
+| Deleting a project together with its chats: chats go to the Trash for 24 hours (Ben: yes, 2026-12-17) | Done in v0.90.2 |
 | A click-through browser check of every page and tab on every GitHub change (would have caught the first two) | To do |
 | Tests replace the download step, so "does the button really start a download" was never checked; add real-start tests for the other buttons | To do |
 | Health check "Take it off the list" also drops models when a whole models drive is unplugged | To do |

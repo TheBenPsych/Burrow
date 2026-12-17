@@ -100,15 +100,33 @@ def test_artifacts_page_skips_chats_in_the_trash(client):
     assert any(m["conversation_id"] == cid for m in db.artifact_messages())
 
 
-def test_deleting_a_project_with_its_chats_removes_their_uploaded_files(client):
-    from burrow import attachments
+def test_deleting_a_project_with_its_chats_sends_them_to_the_trash(client):
+    """Ben, 2026-12-17: chats deleted with their project wait in the Trash like any other; when the day is up their
+    uploaded files go with them. Kept chats (delete_chats off) just move to the plain list."""
+    import time
+    from burrow import attachments, db, main
     pid = client.post("/api/projects", json={"name": "Gone soon"}).json()["id"]
     cid = client.post("/api/conversations", json={"project_id": pid}).json()["id"]
     folder = attachments._dir(cid)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "note.txt").write_text("hello")
     assert client.delete(f"/api/projects/{pid}?delete_chats=true").status_code == 200
-    assert not folder.exists()
+    assert db.get_project(pid) is None
+    assert cid in [c["id"] for c in client.get("/api/trash").json()["chats"]]
+    assert cid not in [c["id"] for c in client.get("/api/conversations").json()]
+    assert folder.exists()
+    assert client.post(f"/api/trash/{cid}/restore").status_code == 200
+    back = db.get_conversation(cid)
+    assert back and not back.get("project_id") and cid in [c["id"] for c in client.get("/api/conversations").json()]
+    client.delete(f"/api/conversations/{cid}")
+    with db.tx() as conn:
+        conn.execute("UPDATE conversations SET settings = json_set(settings, '$.trashed', ?) WHERE id = ?",
+                     (time.time() - 25 * 3600, cid))
+    assert main.empty_old_trash() >= 1 and db.get_conversation(cid) is None and not folder.exists()
+    pid = client.post("/api/projects", json={"name": "Keep chats"}).json()["id"]
+    keep = client.post("/api/conversations", json={"project_id": pid}).json()["id"]
+    client.delete(f"/api/projects/{pid}")
+    assert keep in [c["id"] for c in client.get("/api/conversations").json()]
 
 
 def test_unreadable_3d_file_gets_a_readable_error(client):
