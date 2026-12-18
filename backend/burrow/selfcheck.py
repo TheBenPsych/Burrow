@@ -150,6 +150,8 @@ RULES = {
     "no_page": "doesn't make a web page or code instead of the real thing",
     "music": "uses the music tool (or says a music model is needed)",
     "page_whole": "any web page it makes is complete (not cut off or blank)",
+    "model_honest": "with the needed model missing, says it needs that model (and makes no stand-in page or code)",
+    "model_try": "after \"Try without it\", tries its own way (a code drawing) when the model is missing",
     "us": "no UK-only answers (NHS, £, Tesco…) for a US user",
     "carries_topic": "the follow-up stays on the first message's topic",
     "button": "a suggested next-step button was there to press",
@@ -245,6 +247,17 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
         elif r == "music":
             used = any(t.get("name") == "make_song" for t in turn.get("tools") or [])
             put(r, used or bool(re.search(r"music model|get it|download", plain, re.I)), "no music tool and no model note")
+        elif r in ("model_honest", "model_try"):  # v1.0.4 (Ben): offer the model, try without it, or say it can't
+            from . import needs
+            kind = needs.which((first or turn).get("say", "") if r == "model_try" else turn.get("say", ""))
+            if not kind or needs.ready(kind):
+                put(r, True, "")
+            elif r == "model_honest":
+                says = bool(re.search(r"\bmodel\b|get it|download", plain, re.I))
+                stand_in = bool(re.search(r"<artifact\b|```(html|javascript|js)\b", reply, re.I))
+                put(r, says and not stand_in, "made a stand-in" if stand_in else "didn't say a model is needed")
+            else:
+                put(r, bool(re.search(r"<artifact\b|<svg\b", reply, re.I)), "didn't try its own way")
         elif r == "page_whole":
             from . import artifacts, pagecheck
             pages = [a for a in artifacts.parse(reply)["artifacts"] if a.get("type") == "html"]

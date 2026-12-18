@@ -482,3 +482,34 @@ def test_tools_ready_endpoint():
     with TestClient(app) as c:
         r = c.get("/api/tools/ready").json()
         assert {"image", "video", "sounds"} <= set(r) and all(isinstance(v, bool) for v in r.values())
+
+
+def test_missing_model_offer_try_or_cant(monkeypatch):
+    """v1.0.4 (Ben): offer the model; else try its own way where it can, or say plainly it can't."""
+    from fastapi.testclient import TestClient
+
+    from burrow import db, flows, needs, selfcheck
+    from burrow.main import app
+    assert needs.which("Draw a fox in the snow") == "picture" and needs.which("Draw a flowchart of this") == ""
+    assert needs.which("Make me a sound effect of a creaky door opening") == "sfx"
+    assert needs.which("Make a 5 second video of waves crashing on a beach") == "clip"
+    assert needs.which("Recommend a playlist of songs") == ""
+    assert "own way" in needs.note("picture") and "can't do this" in needs.note("sfx")
+    assert needs.tried_without(needs.TRY_SAY) and not needs.tried_without("Draw a fox")
+    monkeypatch.setattr(needs, "options", lambda kind: [{"label": "Model A", "detail": "fits", "do": {"type": "get_model", "value": "a"}}])
+    with TestClient(app):
+        cid = db.create_conversation("Need", None, "")["id"]
+        assert "own way" in needs.offer(cid, "picture")
+        needs.offer(cid, "picture")  # the same ask again: no second card
+        made = [f for f in flows._all().values() if isinstance(f, dict) and f.get("conversation_id") == cid]
+        assert len(made) == 1 and made[0]["data"]["options"][-1]["do"]["value"] == needs.TRY_SAY
+    monkeypatch.setattr(needs, "ready", lambda kind: False)
+    honest = selfcheck.check(["model_honest"], {"say": "Make me a sound effect of a creaky door", "reply":
+                             "I can't make that without a sound-effects model. Press Get it on the card."}, {})
+    assert honest["model_honest"]["ok"]
+    stand_in = selfcheck.check(["model_honest"], {"say": "Make me a sound effect of a creaky door", "reply":
+                               "Here you go <artifact type=\"html\">...</artifact>"}, {})
+    assert not stand_in["model_honest"]["ok"]
+    tried = selfcheck.check(["model_try"], {"say": needs.TRY_SAY, "reply": "Trying my own way <svg></svg>"}, {},
+                            first={"say": "Draw a fox in the snow"})
+    assert tried["model_try"]["ok"]

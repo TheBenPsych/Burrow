@@ -170,6 +170,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in v1.0.4 |
 | Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in v1.0.4 |
 | Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in v1.0.4 |
+| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in v1.0.4 |
 | Ben runs both checks again on v1.0.4 (the summary's "Threads:" line says if two ran at once) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |

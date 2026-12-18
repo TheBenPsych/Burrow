@@ -254,18 +254,16 @@ def tools_ready() -> dict[str, bool]:
     return out
 
 
-_MUSIC_OFFERED: dict[str, float] = {}
-
-
 async def music_offer(ctx: dict[str, Any]) -> str:
     """v1.0.4 (Ben's test: "Make a calm piano loop" with no music model wrote a blank web page instead): a Get it card
     for the music models, best first."""
     from . import music
     if not ctx.get("cid"):
         return "Music needs a music model first: sidebar → All tools → Music and sounds → Get it."
-    if time.time() - _MUSIC_OFFERED.get(ctx["cid"], 0) < 120:  # one card per ask, whoever asks for it
+    from . import needs
+    if time.time() - needs._OFFERED.get(f"{ctx['cid']}:music", 0) < 120:  # one card per ask, whoever asks for it
         return "The Get it card for music models is already under this reply. Say so in one line." + NO_EXTRA
-    _MUSIC_OFFERED[ctx["cid"]] = time.time()
+    needs._OFFERED[f"{ctx['cid']}:music"] = time.time()
     opts = []
     for key in ("music", "music_long"):
         st = music.KITS[key].status()
@@ -280,6 +278,10 @@ async def _video_offer(ctx: dict[str, Any], question: str) -> str:
     from . import video
     if not ctx.get("cid"):
         return "Needs a chat."
+    from . import needs
+    if time.time() - needs._OFFERED.get(f"{ctx['cid']}:clip", 0) < 120:  # v1.0.4 the card is already there
+        return "Clips need a video model first; the card with a Get it button is already under this reply. Say so in one line."
+    needs._OFFERED[f"{ctx['cid']}:clip"] = time.time()
     engines = [e for e in video.engines_out() if "image" in e["modes"] and e["key"] != "wan22_motion"]
     engines.sort(key=lambda e: (not e["recommended"], e["fit"] == "too_big"))
     opts = [{"label": e["label"], "detail": f"{e['about'][:140]} {e['missing_mb'] / 1024:.0f} GB to download.",
