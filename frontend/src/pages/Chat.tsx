@@ -974,7 +974,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       <div className={"topbar chat-top" + (incog ? " incog" : "")}>
         {incog && <span className="incog-tag" title="This chat isn't saved: it's not in your chat list or search, uses no memories, and is deleted when you leave it."><IconGhost className="ico" />Incognito</span>}
         <h1 title={conv.title}>
-          {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button>
+          {project && <><button className="crumb" title={conv.settings?.coordinator === true ? "Edit the project: instructions, notes and cast" : "Open the project"}
+            onClick={() => go(conv.settings?.coordinator === true ? "project-info" : "project", project.id)}><IconFolder className="ico" />{project.name}</button>
             <button className="icon-btn crumb-new" title={`New chat in ${project.name}`} aria-label={`New chat in ${project.name}`} onClick={newInProject}><IconPlus /></button>
             <span className="crumb-sep">/</span></>}
           {renaming

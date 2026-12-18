@@ -50,7 +50,7 @@ export function Sidebar(p: SidebarProps) {
   ];
   // v1.0 All tools opens as a drawer from the right, over the page you're on
   const openTools = () => window.dispatchEvent(new Event("burrow-tools-drawer"));
-  const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project");
+  const isOn = (key: string) => route.page === key || (key === "projects" && (route.page === "project" || route.page === "project-info"));
   const toolBadges = (p.modelUpdates || 0) + (p.newerSetups || 0);
   const link = (n: Nav) => (
     <button key={n.key} className={isOn(n.key) ? "on" : ""} onClick={() => go(n.key)} title={n.label} aria-current={isOn(n.key) ? "page" : undefined}>
@@ -61,8 +61,12 @@ export function Sidebar(p: SidebarProps) {
   const starred = convs.filter((c) => c.pinned);
   // v1.0 projects are folders with their chats inside; Recents shows only chats that aren't in a project
   const recent = convs.filter((c) => !c.pinned && !c.project_id);
-  const folders = projects.filter((x) => convs.some((c) => c.project_id === x.id && !c.pinned))
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated_at - a.updated_at).slice(0, 12);
+  // v1.0 (Ben): every project is listed, like Claude's sidebar: starred first, then the busiest lately. Click one to open
+  // its coordinator with its threads beside it; the arrow shows its chats.
+  const lastIn = (pid: string) => Math.max(0, ...convs.filter((c) => c.project_id === pid).map((c) => c.updated_at));
+  const folders = [...projects].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)
+    || Math.max(b.updated_at, lastIn(b.id)) - Math.max(a.updated_at, lastIn(a.id))).slice(0, 14);
+  const hereProject = route.page === "chat" ? convs.find((c) => c.id === route.id)?.project_id || "" : route.page === "project-info" ? route.id || "" : "";
   const [openF, setOpenF] = useState<string[]>(readOpenFolders);
   const flip = (id: string) => setOpenF((o) => { const n = o.includes(id) ? o.filter((x) => x !== id) : [...o, id]; saveOpenFolders(n); return n; });
   const initial = (name || "You").trim().charAt(0).toUpperCase();
@@ -124,16 +128,17 @@ export function Sidebar(p: SidebarProps) {
             const open = openF.includes(x.id);
             const inside = convs.filter((c) => c.project_id === x.id && !c.pinned);
             return <div key={x.id} className={"folder" + (open ? " open" : "")}>
-              <div className={"conv folder-row" + (route.page === "project" && route.id === x.id ? " on" : "")}>
-                <button className="folder-flip" onClick={() => flip(x.id)} aria-expanded={open} aria-label={(open ? "Close " : "Open ") + x.name}>
-                  <IconChevronRight className="ico" /></button>
-                <span className="t" onClick={() => go("project", x.id)} title="Open the project">
-                  <span className="pi small"><Glyph v={x.icon} fallback="folder" /></span>{x.name}</span>
-                <span className="folder-n">{inside.length}</span>
+              <div className={"conv folder-row" + (hereProject === x.id ? " here" : "")} onClick={() => go("project", x.id)}
+                title="Open the project: its coordinator and threads">
+                <span className="pi proj-glyph"><Glyph v={x.icon} fallback="folder" /></span>
+                <span className="t">{x.name}</span>
+                {inside.length > 0 && <button className="folder-flip" onClick={(e) => { e.stopPropagation(); flip(x.id); }} aria-expanded={open}
+                  aria-label={(open ? "Hide the chats in " : "Show the chats in ") + x.name} title={open ? "Hide its chats" : `Show its ${inside.length} chats`}>
+                  <IconChevronRight className="ico" /></button>}
               </div>
-              {open && <div className="folder-chats">
+              {open && inside.length > 0 && <div className="folder-chats">
                 {inside.slice(0, 8).map((c) => <ConvRow key={c.id} c={c} {...p} {...rowProps} />)}
-                {inside.length > 8 && <button className="conv all" onClick={() => go("project", x.id)}><span className="t">All {inside.length} chats</span><IconChevronRight className="ico" /></button>}
+                {inside.length > 8 && <button className="conv all" onClick={() => go("project-info", x.id)}><span className="t">All {inside.length} chats</span><IconChevronRight className="ico" /></button>}
               </div>}
             </div>;
           })}</div>

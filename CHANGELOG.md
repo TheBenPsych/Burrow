@@ -18,6 +18,10 @@ the new Teal lagoon once (the old colour schemes were retired); pick another in 
   open.
 - **All tools in the sidebar**, opening as a drawer from the right, so the chat you're in stays put.
 - **Reply length** as a simple Short / Normal / Long choice in Settings → Chat.
+- **Projects open like Claude's**: click a project in the sidebar and its coordinator chat opens on the left with all
+  its threads on the right, grouped into Working, Plans, Idle and Done, each with a one-line status and how long ago it
+  changed. Things the threads made show in a row at the top, you can search threads, and the **Context** tab shows
+  the project's instructions, notes and cast (Edit the project opens the full project page).
 
 ### Changes
 - **A cleaner, more modern look**: neutral charcoal greys instead of warm brown-orange, one font for titles and menus.
@@ -27,7 +31,8 @@ the new Teal lagoon once (the old colour schemes were retired); pick another in 
   **More**. Searching settings still finds everything.
 - **Ctrl+B hides the sidebar completely** (and brings it back). The button at the top left does the same.
 - The graphics card and memory meter moved from the bottom of the sidebar into the model menu next to Send.
-- Recents only list chats that aren't in a project (those sit in their project's folder), grouped by day.
+- The sidebar lists your projects (starred first). The small arrow on a project shows its chats; Recents only lists
+  chats that aren't in a project, grouped by day.
 - The welcome screen asks for Dark, Light or Match my computer, Solid or Glass, and a colour.
 
 ## [0.98.0] – 2026-12-18 · Change a picture with one sentence, sharper cut-outs and a faster first picture

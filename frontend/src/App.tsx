@@ -31,6 +31,7 @@ import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
 import { CarryOn } from "./components/CarryOn";
 import { SearchDialog } from "./components/SearchDialog";
 import { IconSidebar, IconX } from "./components/icons";
+import { threadsApi } from "./threads";
 import { AskHost } from "./components/Ask";
 import { TipHost } from "./components/Tips";
 import { CodePanelHost } from "./components/CodePanel";
@@ -347,7 +348,11 @@ export function App() {
     case "models": body = <ModelsPage sys={sys} refreshSys={refreshSys} section={route.id} go={go} />; break;
     case "characters": body = <CharactersPage onChat={(id) => newChatWith(id)} />; break;
     case "projects": body = <ProjectsPage go={go} onChanged={refreshConvs} />; break;
-    case "project": body = route.id ? <ProjectPage key={route.id} id={route.id} sys={sys} refreshSys={refreshSys} go={go} onChanged={refreshConvs} />
+    // v1.0 (Ben): opening a project shows its coordinator chat with all its threads beside it, like Claude's projects.
+    // The project's notes, instructions and cast are on "project-info" (Context → Edit the project).
+    case "project": body = route.id ? <OpenProject key={route.id} id={route.id} onChanged={refreshConvs} />
+      : <ProjectsPage go={go} onChanged={refreshConvs} />; break;
+    case "project-info": body = route.id ? <ProjectPage key={route.id} id={route.id} sys={sys} refreshSys={refreshSys} go={go} onChanged={refreshConvs} />
       : <ProjectsPage go={go} onChanged={refreshConvs} />; break;
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
       onUpdate={() => setDialog("update")} updateFail={updateFail} section={route.id} />; break;
@@ -474,4 +479,14 @@ function ToolsDrawer({ onClose, children }: { onClose: () => void; children: Rea
       {children}
     </aside>
   </div>;
+}
+
+/** v1.0 a project opens on its coordinator chat (made the first time), with the threads on the right. */
+function OpenProject({ id, onChanged }: { id: string; onChanged: () => void }) {
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    threadsApi.coordinator(id).then((c) => { onChanged(); window.location.replace(`#/chat/${c.id}`); })
+      .catch((e) => setErr((e as Error).message));
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="page narrow">{err ? <div className="notice warn">{err}</div> : <div className="empty"><span className="spinner" /></div>}</div>;
 }
