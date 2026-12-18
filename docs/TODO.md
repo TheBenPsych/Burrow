@@ -379,6 +379,6 @@ Windows file cache).
 | Batch 22: spiral logo routes | Done: favourites 1, 2, 8 |
 | Batch 23: polished spirals | Done: Ben chose batch 22 #1, the basic spiral (final logo) |
 | Batch 24: redesign directions | Done: looks 1, 5, 6 |
-| No yellow-orange theme or logo colour (Ben) | In progress: batch 25 colour themes |
+| No yellow-orange theme or logo colour (Ben) | In progress: Teal lagoon full mockups sent, waiting on Ben |
 | Build: new spiral logo and icons (with the redesign, so colours match) | To do |
 | Build: redesign | To do |

@@ -557,4 +557,7 @@ canvas (layout), 8 No sidebar, one dock (layout). Picks (2026-12-18): **1 Ember 
 
 ## 2026-12-18 · Version 1 makeover, batch 25: colour themes
 Each shown on looks 1, 5 and 6: 1 Teal lagoon, 2 Violet dusk, 3 Ocean blue, 4 Rose quartz, 5 Moss and fern, 6 Aurora
-(teal to violet), 7 Ruby, 8 Silver. Picks: waiting.
+(teal to violet), 7 Ruby, 8 Silver. Ben was unsure of all and asked what it needs. Claude recommended Teal lagoon
+colour, Solid dark as the default look, Windows glass as an option, and dropping Floating glass. Ben: "let's see full
+mockups". Mockups (Home, Chat with pictures, Settings, each Solid dark and Windows glass):
+https://claude.ai/artifact/NK5hLbc4R921jU7XZBtjpv . Waiting on Ben: changes or "build it".
