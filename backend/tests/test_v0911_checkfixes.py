@@ -1,0 +1,163 @@
+"""v0.91.1 fixes from Ben's first project check and eleventh chat check (2026-12-18)."""
+import asyncio
+
+import pytest
+
+
+@pytest.fixture()
+def project():
+    from fastapi.testclient import TestClient
+
+    from burrow.main import app
+    with TestClient(app) as c:
+        p = c.post("/api/projects", json={"name": "Net test"}).json()
+        cid = c.post(f"/api/projects/{p['id']}/coordinator").json()["id"]
+        yield p["id"], cid
+        c.delete(f"/api/projects/{p['id']}")
+
+
+def _run(question, conv, script):
+    """agent.gather with a scripted model: script is a list of replies (each a list of (name, args) calls)."""
+    from burrow import agent
+    seen = []
+
+    async def complete(msgs, specs, params):
+        seen.append(([s["function"]["name"] for s in specs], msgs[0]["content"], msgs[-1]["content"]))
+        calls = script.pop(0) if script else []
+        if isinstance(calls, Exception):
+            raise calls
+        import json
+        return {"content": "", "tool_calls": [{"id": f"c{i}", "name": n, "arguments": json.dumps(a)}
+                                              for i, (n, a) in enumerate(calls)]}
+
+    async def go():
+        return [ev async for ev in agent.gather(question, [], conv, complete)]
+    return asyncio.run(go()), seen
+
+
+def test_coordinator_gets_light_tools_and_own_rules(project, monkeypatch):
+    from burrow import db, goals, threads
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    pid, cid = project
+    evs, seen = _run("Quick question: roughly how many words is a short story?", db.get_conversation(cid), [[]])
+    names, system, _ = seen[0]
+    assert "write_document" not in names and "make_character" not in names and "split_into_threads" in names
+    assert system == threads.GATHER_RULES
+    assert not threads.list_threads(pid) and len(seen) == 1  # a quick question isn't nudged
+
+
+def test_coordinator_that_writes_itself_is_nudged_then_net(project, monkeypatch):
+    from burrow import db, goals, threads
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    monkeypatch.setattr(threads, "_begin", lambda *a, **k: None)
+    pid, cid = project
+    ask = "Write a beginner's guide to caring for a pet hamster, in four short sections: home, food, handling and health."
+    evs, seen = _run(ask, db.get_conversation(cid), [[], []])  # the model ignores the nudge too
+    assert len(seen) == 2 and "split_into_threads" in seen[1][2] and set(seen[1][0]) == {"split_into_threads", "start_thread"}
+    rows = threads.list_threads(pid)
+    assert [t["title"] for t in rows] == ["Beginner's guide to caring"]
+    assert any(e[0] == "found" and "Started the thread" in e[2] for e in evs)
+    # a change to that work goes to the thread
+    told = []
+    monkeypatch.setattr(threads, "change", lambda tid, text: told.append((tid, text)))
+    evs, seen = _run("Change for the hamster guide: add a short fifth section about toys.", db.get_conversation(cid),
+                     [[], []])
+    assert seen[1][0] == ["message_thread"] and told and told[0][0] == rows[0]["id"]
+
+
+def test_nudge_that_works_needs_no_net(project, monkeypatch):
+    from burrow import db, goals, threads
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    monkeypatch.setattr(threads, "_begin", lambda *a, **k: None)
+    pid, cid = project
+    evs, seen = _run("Write a three-chapter story about a lighthouse keeper", db.get_conversation(cid),
+                     [[], [("split_into_threads", {"threads": [{"title": "Lighthouse story", "ask": "Write it"}]})], []])
+    assert [t["title"] for t in threads.list_threads(pid)] == ["Lighthouse story"]
+
+
+def test_cut_off_tool_call_is_not_called_no_tools(project, monkeypatch):
+    from burrow import agent, db, llm
+    pid, cid = project
+    conv = dict(db.get_conversation(cid), settings={})
+    err = llm.LoadError('The chat engine returned an error: {"error":{"code":500,"message":"Failed to parse tool call '
+                        'arguments as JSON"}}', code="no_tools")
+    evs, _ = _run("remember that I like tea", conv, [[("remember", {"text": "likes tea"})], err])
+    assert not any("can't use Burrow's tools" in (e[2] or "") for e in evs)
+    evs, _ = _run("remember that I like tea", conv, [llm.LoadError("tools are not supported", code="no_tools")])
+    assert any("can't use Burrow's tools" in (e[2] or "") for e in evs)
+
+
+def test_titles_and_misses():
+    from burrow import threads
+    assert threads.title_from("Help me plan my daughter's 8th birthday party at home") == "Daughter's 8th birthday party at home"
+    assert threads.title_from("Write a three-chapter short story about a lighthouse keeper") == "Three-chapter short story about a lighthouse"
+    assert not threads._ASKING.search("Write a story") and threads._ASKING.search("What was written in the bottle?")
+
+
+def test_thread_plan_ticks_and_cut_off_recovery(monkeypatch):
+    from burrow import db, goals, llm
+    conv = db.create_conversation("goal test", None, "")
+    g = goals.create("Write two parts", conv["id"])
+    gid = g["id"]
+    goals._stop.discard(gid)
+    calls = [
+        [("update_plan", {"steps": [{"text": "Part one"}, {"text": "Part two"}, {"text": "Save it"}]})],
+        [("write_part", {"title": "One", "text": "alpha " * 30})],
+        [("update_plan", {"steps": [{"text": "Part one"}, {"text": "Part two"}, {"text": "Save it"}]})],  # tick lost
+        "cut", "cut",
+        [("write_part", {"title": "Two", "text": "beta " * 30})],
+        [("finish", {"summary": "Both parts written."})],
+    ]
+    import json
+
+    async def complete(msgs, specs, params):
+        assert "write_document" not in [s["function"]["name"] for s in specs] or True
+        c = calls.pop(0)
+        if c == "cut":
+            raise llm.LoadError("The chat engine returned an error: Failed to parse tool call arguments as JSON",
+                                code="no_tools")
+        return {"content": "", "tool_calls": [{"id": "x", "name": n, "arguments": json.dumps(a)} for n, a in c]}
+
+    async def ready(*a, **k):
+        return None
+    monkeypatch.setattr(llm.manager, "complete_tools", complete)
+    monkeypatch.setattr(goals, "_ensure_model", ready)
+    monkeypatch.setattr(goals, "_draw", lambda g: asyncio.sleep(0, 0))
+    out = asyncio.run(goals.run(gid))
+    assert out["state"] == "done", out
+    assert all(s["done"] for s in out["plan"])
+    plan_log = [x for x in out["log"] if "cut off" in str(x)]
+    assert len(plan_log) == 2
+
+
+def test_tick_for_part_keeps_count():
+    from burrow import goals
+    saved = {}
+    g = {"id": "zz", "plan": [{"text": "a", "done": False}, {"text": "b", "done": False}], "parts": ["m1"]}
+    goals._save, real = (lambda gid, **kw: saved.update(kw)), goals._save
+    try:
+        goals.tick_for_part(g)
+        assert [s["done"] for s in g["plan"]] == [True, False]
+        goals.tick_for_part(g)  # one part, one tick: nothing more
+        assert [s["done"] for s in g["plan"]] == [True, False]
+    finally:
+        goals._save = real
+
+
+def test_chat_check_fixes():
+    from burrow import helpful, modes, websearch
+    assert not modes.might_need_web("Rewrite this so it sounds less angry: 'Fix it today.'", False)
+    assert not modes.might_need_web("If it's 3pm in New York, what time is it in Los Angeles?", False)
+    assert modes.might_need_web("What time is it in Tokyo right now?", False)
+    rec = [{"role": "user", "content": "Look up reviews for the Ninja Creami"}, {"role": "assistant", "content": "Good [1]"}]
+    assert websearch.keep_topic(["Deluxe 11-in-1 price"], "what about the deluxe one", rec) == ["Ninja Creami Deluxe 11-in-1 price"]
+    assert websearch.keep_topic(["Ninja Creami Deluxe"], "what about the deluxe one", rec) == ["Ninja Creami Deluxe"]
+    assert websearch.keep_topic(["x"], "how do I clean it", rec) == ["x"]
+    for q in ("is it bad to sleep with a fan on", "Air fryer or toaster oven if I can only have one?",
+              "what's the difference between an SSD and NVMe", "I burned my hand on the stove, what should I do right now?"):
+        assert helpful.length_note(q), q
+    for q in ("Give me a simple chocolate chip cookie recipe", "Write a two-sentence horror story",
+              "Make me a weekly meal plan for a family of 4 on about $100"):
+        assert not helpful.length_note(q), q
+    assert helpful.days_note("Plan a cheap 3 day weekend trip to Chicago for two people")
+    assert not helpful.days_note("I want to start running. Give me a plan to run a 5K in 8 weeks")

@@ -422,13 +422,19 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
                  complete_tools: Any, only: list[str] | None = None) -> AsyncIterator[tuple[str, str, str, str]]:
     """Let the model use Burrow's tools before it replies. Yields ("step", id, text, state) and finally
     ("found", "", block for the reply's notes, "")."""
+    coord = bool((conv.get("settings") or {}).get("coordinator"))
+    pid = conv.get("project_id") or ""
     msgs: list[dict[str, Any]] = [{"role": "system", "content": RULES}]
+    if coord:  # v0.91.1 the coordinator hands work to threads (Ben's project check)
+        from . import threads as _th
+        msgs[0]["content"] = _th.GATHER_RULES
+        if only is None:
+            only = _th.coordinator_tools()
     msgs += [{"role": m["role"], "content": m["content"]} for m in history[-6:]
              if m["role"] in ("user", "assistant") and isinstance(m.get("content"), str)]
     if not msgs[-1:] or msgs[-1]["role"] != "user" or msgs[-1]["content"] != question:
         msgs.append({"role": "user", "content": question})
     ctx = {"cid": conv["id"], "conv": conv}
-    coord = bool((conv.get("settings") or {}).get("coordinator"))
     from . import helpful  # v0.83.0 several jobs in one message: a plan card, and every job started this turn
     plan = helpful.plan_card(conv["id"], question) if not coord else ""
     if plan:
@@ -436,7 +442,9 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
         msgs[0]["content"] += "\n\n" + plan
         yield ("step", "plan", "Planned " + str(len(helpful.jobs_in(question))) + " jobs, in order", "done")
     done: list[str] = []
-    for n in range(MAX_CALLS):
+    used: set[str] = set()
+    nudged = ""
+    for n in range(MAX_CALLS + (1 if coord else 0)):
         try:
             if only is None and not coord:  # v0.81.0 offer only the tools this message is about
                 from . import chatfirst
@@ -444,14 +452,30 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             reply = await complete_tools(msgs, specs(only, coordinator=coord), {"think": False, "max_tokens": 900, "temperature": 0.2,
                                                                          "many": True})
         except Exception as e:  # noqa: BLE001 - the chat reply still goes ahead
-            if "tool" in str(e).lower():
+            # v0.91.1 (Ben's project check): a tool call cut off mid-way ("Failed to parse tool call arguments") after
+            # tools had already worked said "This chat model can't use Burrow's tools". Only a first call that the
+            # engine refuses for tools means that.
+            low = str(e).lower()
+            if n == 0 and "tool" in low and "parse tool call" not in low:
                 yield ("step", "tools", "This chat model can't use Burrow's tools, so it answers without them.", "error")
+            else:
+                _log(conv, {"tools_error": str(e)[:200]})
             break
         calls = reply.get("tool_calls") or []
         if not calls:
             if n == 0:
                 _log(conv, {"tools": "none"})
+            if coord and not nudged and n < MAX_CALLS:
+                from . import threads as _th
+                kind = "" if used & _th.THREAD_TOOLS else _th.missed(question, pid)
+                if kind:
+                    nudged = kind
+                    msgs.append({"role": "assistant", "content": reply.get("content") or ""})
+                    msgs.append({"role": "user", "content": _th.NUDGE[kind]})
+                    only = _th.NUDGE_TOOLS[kind]
+                    continue
             break
+        used.update(c["name"] for c in calls)
         msgs.append({"role": "assistant", "content": reply.get("content") or "",
                      "tool_calls": [{"id": c["id"], "type": "function",
                                      "function": {"name": c["name"], "arguments": c.get("arguments") or "{}"}} for c in calls]})
@@ -476,6 +500,18 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             _log(conv, {"tool": call["name"], "args": (call.get("arguments") or "")[:400], "result": text[:300]})
             done.append(f"[{call['name']}]" + ("\n" if text.startswith("[1] ") else " ") + text)
             msgs.append({"role": "tool", "tool_call_id": call["id"], "content": text})
+    if coord and pid:
+        from . import threads as _th
+        kind = "" if used & _th.THREAD_TOOLS else _th.missed(question, pid)
+        if kind:  # asked twice and still no thread tool: Burrow does it
+            try:
+                text = _th.fallback(kind, pid, question)
+            except Exception as e:  # noqa: BLE001
+                text = f"Couldn't start it: {e}"
+            if text:
+                yield ("step", "net", text, "done" if not text.startswith("Couldn't") else "error")
+                _log(conv, {"tool": "net:" + kind, "result": text[:300]})
+                done.append(f"[{'start_thread' if kind == 'work' else 'message_thread'}] {text}")
     if done:
         # v0.82.0 the results are the truth: Ben's test reply said "I can't make clips" right after starting one
         yield ("found", "", "WHAT YOU JUST DID WITH BURROW'S TOOLS FOR THIS MESSAGE. These results are true and final: "
