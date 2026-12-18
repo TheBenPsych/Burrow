@@ -127,3 +127,11 @@
 /* v0.93.0 face match line under a picture of a saved character */
 .pic-match { font-size: 12px; color: var(--good, #7fbf7f); }
 .pic-match.miss { color: var(--warn, #e0a050); }
+
+/* v0.100.0 one Library */
+.lib-tile { display: flex; flex-direction: column; text-align: left; }
+.lib-tile .art-thumb { border: 0; padding: 0; cursor: pointer; width: 100%; background: none; }
+.lib-tile .art-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lib-tile .art-thumb audio { width: 92%; }
+.lib-actions { display: flex; gap: 6px; padding: 0 10px 10px; }
+.lib-more { display: flex; justify-content: center; margin: 18px 0; }

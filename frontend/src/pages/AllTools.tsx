@@ -40,6 +40,7 @@ export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups 
       { key: "characters", label: "Characters", say: "Make a new character for my story", icon: <IconUsers /> },
       { key: "learn", label: "Learn", say: "Teach me some Japanese", icon: <IconBulb /> },
       { key: "helpers", label: "Helpers", say: "Plan dinners for this week", icon: <IconCheck /> },
+      { key: "library", label: "Library", say: "Show me everything I've made this week", icon: <IconImage /> },
       { key: "inbox", label: "Inbox", say: "Things the AI is waiting on you for", icon: <IconCheck />, badge: inboxOpen },
     ] },
     { name: "Your setup", tools: [

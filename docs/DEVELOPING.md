@@ -24,6 +24,13 @@ backend/burrow/      FastAPI app (Python 3.12)
   shape3d.py         v0.99.0 TRELLIS.2 (template 3d_pixal3d_trellis2_image_to_model.json, switch set to TRELLIS)
                      and the Direct3D-V3 detail pass (its template's loader files become a kit); figure.py picks the
                      model and writes .stl and .3mf (meshkit.write_3mf)
+  moretools.py       v0.100.0 more chatfirst.JOBS (ringtone, gif, photo_fix, mc_pack, app, letter, trip, meals; the
+                     job gets "_cid"), and redo_last: page_job/make_song/make_clip are wrapped to save the chat's
+                     settings.last_job, which "again but darker" reruns with the change worked in
+  library.py         v0.100.0 GET /api/library: pictures, clips, tracks, Video-and-audio items and 3D models in one
+                     newest-first list (each source in try, so a missing table shows nothing)
+  modelalerts.py     v0.100.0 weekly Inbox card per new recommended model that fits and isn't installed (first look
+                     only learns the list; off with online_checks=off; BURROW_MODEL_ALERTS=off in tests)
   lighthelper.py     v0.98.0 lighter text reader (fp8) for picture families that have one: fetched after a normal
                      picture, tested once with the same seed (two scratch pictures, grey difference <= 0.06), kept
                      or dropped; recipes.json helpers carry "light_of"; setting light_text_reader

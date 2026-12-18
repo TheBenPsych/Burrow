@@ -47,6 +47,7 @@ export function Sidebar(p: SidebarProps) {
     { key: "chats", label: "Chats", icon: <IconChat /> },
     { key: "projects", label: "Projects", icon: <IconFolder /> },
     { key: "artifacts", label: "Artifacts", icon: <IconShapes /> },
+    { key: "library", label: "Library", icon: <IconImage /> },  // v0.100.0 everything Burrow made, in one place
     ...(p.inboxOpen ? [{ key: "inbox", label: "Waiting for you", icon: <IconCheck />, badge: p.inboxOpen }] : []),
   ];
   const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project");
