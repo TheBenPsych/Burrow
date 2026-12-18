@@ -13,6 +13,7 @@ it's done. Pictures are drawn at the end in one go (text first, then one model s
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import time
 from typing import Any
@@ -217,17 +218,51 @@ def _may_run(g: dict[str, Any]) -> bool:
     return autopilot.away()
 
 
+# v0.91.4 (Ben: "Yes do that idea"): two threads side by side. The chat engine already keeps two lanes that share one
+# memory (reuse.py), so a second thread costs no extra graphics card memory: it writes in the other lane while the
+# first one writes, instead of waiting in line (the party check's games thread waited 61 s for the food list).
+_active: dict[str, int] = {}  # goal id -> engine lane it writes in
+_lane = contextvars.ContextVar("goal_lane", default=None)
+
+
+def side_by_side() -> int:
+    """How many goals may write at once: 2 when the engine has two lanes and room for them, else 1."""
+    if not db.get_setting("threads_side_by_side", True):
+        return 1
+    st = llm.manager
+    from . import reuse
+    return 2 if st.state == "ready" and st.lanes == 2 and int(st.ctx or 0) >= reuse.LANE_MIN_CTX else 1
+
+
+async def _run_in_lane(gid: str, lane: int) -> None:
+    _active[gid] = lane
+    _lane.set(lane)
+    try:
+        await run(gid)
+    finally:
+        _active.pop(gid, None)
+
+
 async def _run_all() -> None:
+    tasks: dict[str, asyncio.Task[None]] = {}
     while True:
-        queued = [g for g in all_goals(200) if g["state"] in ("queued", "paused")]
+        for gid in [k for k, t in tasks.items() if t.done()]:
+            tasks.pop(gid)
+        queued = [g for g in all_goals(200) if g["state"] in ("queued", "paused") and g["id"] not in tasks]
         ready = [g for g in reversed(queued) if _may_run(g)]
-        if not ready:
+        room = side_by_side() - len(tasks)
+        if ready and room > 0:
+            free = [n for n in (0, 1) if n not in _active.values()]
+            g = ready[0]
+            tasks[g["id"]] = asyncio.get_running_loop().create_task(_run_in_lane(g["id"], free[0] if free else 0))
+            await asyncio.sleep(0.2)  # let it mark itself running before looking again
+            continue
+        if not tasks and not ready:
             if not queued:
                 return
             await asyncio.sleep(30)  # waiting for you to be away
             continue
-        async with _lock:
-            await run(ready[0]["id"])
+        await asyncio.sleep(1.0)
 
 
 def _specs(in_thread: bool = False) -> list[dict[str, Any]]:
@@ -323,6 +358,7 @@ async def run(gid: str) -> dict[str, Any]:
     seen: set[str] = set()
     cut = 0
     restarts = 0
+    crowded = 0
     ctx = {"cid": g["conversation_id"], "conv": conv, "goal": gid}
     try:
         for step in range(MAX_STEPS):
@@ -345,9 +381,18 @@ async def run(gid: str) -> dict[str, Any]:
                 while msgs[head]["role"] == "tool":
                     msgs.pop(head)
             try:
-                reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {"think": False, "max_tokens": 3000,
-                                                                          "temperature": 0.7, "many": True})
+                lane = _lane.get()
+                reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {
+                    "think": False, "max_tokens": 3000, "temperature": 0.7, "many": True,
+                    "extra": {"id_slot": lane} if lane is not None and len(_active) > 1 else {}})
             except llm.LoadError as e:
+                if e.code == "ctx_full" and len(_active) > 1 and crowded < 3:
+                    # two threads filled the shared memory: wait for the other one to finish, then do the step again
+                    crowded += 1
+                    _log(g, "Waiting for the other thread to make room in the chat model's memory")
+                    while len(_active) > 1:
+                        await asyncio.sleep(2)
+                    continue
                 if e.code in ("loading", "lost", "not_loaded", "engine_crashed") and restarts < 3:
                     # v0.91.2 (Ben's project check: Chapter 1 stopped with "Lost the connection" while the engine
                     # restarted): wait for the chat model and do the step again.
