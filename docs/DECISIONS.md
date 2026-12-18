@@ -552,4 +552,9 @@ spiral**, is the logo ("still the best with a basic spiral"). Logo is final.
 
 ## 2026-12-18 · Version 1 makeover, batch 24: redesign directions
 1 Ember evolved, 2 One box light, 3 Midnight studio, 4 Paper and ink, 5 Windows glass, 6 Floating glass, 7 Chat plus
-canvas (layout), 8 No sidebar, one dock (layout). Picks: waiting.
+canvas (layout), 8 No sidebar, one dock (layout). Picks (2026-12-18): **1 Ember evolved, 5 Windows glass, 6 Floating glass**
+("tinker more"). Ben also wants the logo colour changed and **no yellow-orange colour theme**.
+
+## 2026-12-18 · Version 1 makeover, batch 25: colour themes
+Each shown on looks 1, 5 and 6: 1 Teal lagoon, 2 Violet dusk, 3 Ocean blue, 4 Rose quartz, 5 Moss and fern, 6 Aurora
+(teal to violet), 7 Ruby, 8 Silver. Picks: waiting.

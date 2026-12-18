@@ -378,6 +378,7 @@ Windows file cache).
 | Batch 21: logo ideas for Burrow | Done: Ben liked the spiral (10) |
 | Batch 22: spiral logo routes | Done: favourites 1, 2, 8 |
 | Batch 23: polished spirals | Done: Ben chose batch 22 #1, the basic spiral (final logo) |
-| Batch 24: redesign directions | In progress (waiting on Ben's picks) |
+| Batch 24: redesign directions | Done: looks 1, 5, 6 |
+| No yellow-orange theme or logo colour (Ben) | In progress: batch 25 colour themes |
 | Build: new spiral logo and icons (with the redesign, so colours match) | To do |
 | Build: redesign | To do |
