@@ -63,6 +63,7 @@ export const IconSpeaker = P("M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a
 export const IconChevronDown = P("M6 9l6 6 6-6");
 export const IconChevronRight = P("M9 6l6 6-6 6");
 export const IconDots = P("M5 12h.01M12 12h.01M19 12h.01");
+export const IconSort = P("M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4");
 export const IconLayers = P("M12 3 2 8l10 5 10-5-10-5ZM2 13l10 5 10-5M2 17.5l10 5 10-5");
 export const IconUpdate = P("M12 3v12M7 10l5 5 5-5M4 21h16");
 export const IconChevronLeft = P("M15 6l-6 6 6 6");

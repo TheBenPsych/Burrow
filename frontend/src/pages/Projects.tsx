@@ -5,12 +5,15 @@ import { Storage, threadsApi, tidyApi } from "../threads";
 import { Character, CodeProject, InstalledModel, Project, ProjectNote, SystemInfo, api, approxTokens, fmtAgo, fmtBytes } from "../api";
 import { Composer } from "../components/Composer";
 import { FirstTime } from "../tutorials";
-import { IconChat, IconChevronRight, IconCode, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPlus, IconSearch, IconStar, IconTrash, IconUpload, IconUsers } from "../components/icons";
+import { IconChat, IconChevronRight, IconCode, IconDots, IconDownload, IconEdit, IconFolder, IconKey, IconNote, IconPin, IconPlus, IconSearch, IconSort, IconStar, IconTrash, IconUpload, IconUsers } from "../components/icons";
 import { Modal } from "../components/Modal";
-import { Glyph, GlyphPicker, GlyphSvg, PROJECT_ICONS, glyphFor } from "../components/glyphs";
+import { Glyph, GlyphSvg } from "../components/glyphs";
+import { IconButtonPicker, IconColorPicker, ProjectIcon } from "../components/ProjectIcon";
+import { Dropdown, MenuItem } from "../components/Menu";
 import { ModelMenu } from "../components/ModelMenu";
 import { RecommendedSetup } from "../components/RecommendedSetup";
 import { pendingFirst } from "./Chat";
+import { TEXT_FILES, readNoteFile } from "../notefiles";
 import { ExportOptions } from "../components/ChatExtras";
 import { AudiobookDialog } from "../components/Audiobook";
 import { ComicDialog } from "../components/ComicPages";
@@ -20,16 +23,6 @@ import { FolderCard } from "../components/FolderCard";
 import { ProjectGoalCard } from "../components/WorkCards";
 import { toast } from "../components/Toast";
 
-const TEXT_FILES = ".txt,.md,.markdown,.text,.html,.htm";
-
-async function readNoteFile(f: File): Promise<string> {
-  let text = await f.text();
-  if (/\.html?$/i.test(f.name)) {
-    const doc = new DOMParser().parseFromString(text, "text/html");
-    text = (doc.body?.innerText || doc.body?.textContent || "");
-  }
-  return text.replace(/\r\n/g, "\n").trim();
-}
 
 
 /** All projects, as a calm card grid (v0.20.0, like Claude): search, sort, starred first. */
@@ -63,50 +56,43 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
     const l = (list || []).filter((p) => !t || `${p.name} ${p.description}`.toLowerCase().includes(t));
     return [...l].sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : (b.updated_at ?? 0) - (a.updated_at ?? 0));
   }, [list, q, sort]);
-  const starred = shown.filter((p) => p.pinned);
-  const rest = shown.filter((p) => !p.pinned);
-  const card = (p: Project) => (
-    <div key={p.id} role="button" tabIndex={0} className="proj-card" onClick={() => go("project", p.id)}
-      onKeyDown={(e) => { if (e.key === "Enter") go("project", p.id); }}>
-      <div className="proj-card-top">
-        <div className="proj-icon"><Glyph v={p.icon} fallback="folder" /></div>
-        <button className={"icon-btn proj-star" + (p.pinned ? " on" : "")} title={p.pinned ? "Unstar" : "Star (keeps it at the top)"}
-          aria-pressed={!!p.pinned} aria-label="Star" onClick={(e) => star(e, p)}><IconStar /></button>
-      </div>
-      <strong>{p.name}</strong>
-      <div className="desc">{p.description || <span className="faint">No description</span>}</div>
-      <div className="faint small">{p.chat_count} {p.chat_count === 1 ? "chat" : "chats"} · updated {fmtAgo(p.updated_at)}</div>
+  // v1.0 (Ben): a calm two-column list like Claude's projects: coloured icon, name, when it was last used, a pin
+  const row = (p: Project) => (
+    <div key={p.id} role="button" tabIndex={0} className="proj-row" onClick={() => go("project", p.id)}
+      onKeyDown={(e) => { if (e.key === "Enter") go("project", p.id); }} title={p.description || undefined}>
+      <ProjectIcon p={p} />
+      <span className="proj-row-t"><b>{p.name}</b><small>{fmtAgo(Math.max(p.updated_at, ...(p.conversations || []).map((c) => c.updated_at)))}</small></span>
+      <button className={"icon-btn proj-pin" + (p.pinned ? " on" : "")} title={p.pinned ? "Unpin" : "Pin to the top"}
+        aria-pressed={!!p.pinned} aria-label="Pin" onClick={(e) => star(e, p)}><IconPin /></button>
     </div>
   );
+  const [searching, setSearching] = useState(false);
   return (
-    <div className="page calm-page">
-      <div className="calm-inner wide">
+    <div className="page calm-page projects-v1">
+      <div className="calm-inner">
         <div className="calm-head"><h1>Projects</h1>
-          <div className="row" style={{ gap: 8 }}>
-            <label className="btn" title="Open a .burrowstory file someone shared: the whole story, its characters, lore and pictures">
-              <IconUpload /> {opening ? "Opening…" : "Open a story file"}
-              <input type="file" hidden accept=".burrowstory" disabled={opening} onChange={(e) => { openStory(e.target.files?.[0]); e.target.value = ""; }} /></label>
-            <button className="btn" onClick={() => setFromFolder(true)} title="A project that answers from the files in a folder on your PC">From a folder</button>
-            <button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> New project</button></div></div>
-        <p className="calm-lead">A project keeps related chats together, like one story world. Its instructions, cast and knowledge are
-          shared by every chat in it.</p>
+          <div className="row" style={{ gap: 4 }}>
+            <button className={"icon-btn" + (searching ? " on" : "")} title="Search projects" aria-label="Search projects" onClick={() => { setSearching(!searching); setQ(""); }}><IconSearch /></button>
+            <button className="icon-btn" title={sort === "recent" ? "Sorted by recent activity (click for A to Z)" : "Sorted A to Z (click for recent activity)"}
+              aria-label="Change the order" onClick={() => setSort(sort === "recent" ? "name" : "recent")}><IconSort /></button>
+            <Dropdown align="right" title="More ways to start a project" trigger={<IconDots />}>
+              {(close) => <>
+                <MenuItem icon={<IconFolder />} onClick={() => { close(); setFromFolder(true); }} hint="Answers from the files in a folder on your PC">From a folder</MenuItem>
+                <label className="mi" title="A .burrowstory file someone shared: the whole story, its characters, lore and pictures">
+                  <IconUpload className="ico" /><span className="mi-txt">{opening ? "Opening…" : "Open a story file"}</span>
+                  <input type="file" hidden accept=".burrowstory" disabled={opening} onChange={(e) => { close(); openStory(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              </>}
+            </Dropdown>
+            <button className="btn primary" onClick={() => setMaking(true)}>New project</button></div></div>
+        {searching && <label className="calm-search"><IconSearch className="ico" />
+          <input type="text" value={q} autoFocus onChange={(e) => setQ(e.target.value)} placeholder="Search projects…" aria-label="Search projects" /></label>}
         {err && <ErrorNote>{err}</ErrorNote>}
-        {list && list.length === 0 ? (
-          <div className="empty"><div className="big"><GlyphSvg name="folder" /></div>No projects yet.
-            <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> Make your first project</button></div></div>
-        ) : <>
-          <div className="proj-tools">
-            <label className="calm-search"><IconSearch className="ico" />
-              <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects…" aria-label="Search projects" /></label>
-            <label className="proj-sort"><span className="faint small">Sort by</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as "recent" | "name")} aria-label="Sort projects">
-                <option value="recent">Recent activity</option><option value="name">Name</option></select></label>
-          </div>
-          {list === null && <div className="proj-grid">{[0, 1, 2].map((i) => <div key={i} className="proj-card skel" />)}</div>}
-          {list && shown.length === 0 && <div className="empty">Nothing matches that.</div>}
-          {starred.length > 0 && <><div className="calm-sub"><span>Starred</span></div><div className="proj-grid">{starred.map(card)}</div></>}
-          {rest.length > 0 && <>{starred.length > 0 && <div className="calm-sub"><span>All projects</span></div>}<div className="proj-grid">{rest.map(card)}</div></>}
-        </>}
+        {list && list.length === 0 && <div className="empty"><div className="big"><GlyphSvg name="folder" /></div>No projects yet. A project keeps related
+          work together: a coordinator you talk to, and threads that do the work.
+          <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => setMaking(true)}><IconPlus /> Make your first project</button></div></div>}
+        {list === null && <div className="proj-list">{[0, 1, 2, 3].map((i) => <div key={i} className="proj-row skel" />)}</div>}
+        {list && list.length > 0 && shown.length === 0 && <div className="empty">Nothing matches that.</div>}
+        <div className="proj-list">{[...shown.filter((p) => p.pinned), ...shown.filter((p) => !p.pinned)].map(row)}</div>
       </div>
       {fromFolder && <FromFolderDialog onClose={() => setFromFolder(false)} onMade={(id) => { onChanged(); go("project", id); }} />}
       {making && <NewProjectDialog onClose={() => setMaking(false)} onMade={(p) => { onChanged(); go("project", p.id); }} />}
@@ -114,35 +100,71 @@ export function ProjectsPage({ go, onChanged }: { go: (page: string, id?: string
   );
 }
 
+/** v1.0 (Ben): a short New project box like Claude's: a name (the icon and its colour sit inside the box), what you
+ * want to work on, and any files to start with. What you want to work on goes to the coordinator as its first message. */
 export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onMade: (p: Project) => void }) {
   const [name, setName] = useState("");
-  const [icon, setIcon] = useState("📖");
-  const [description, setDescription] = useState("");
-  const [kind, setKind] = useState<"auto" | "story" | "assistant">("auto");
+  const [icon, setIcon] = useState("📁");
+  const [color, setColor] = useState("teal");
+  const [work, setWork] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [typed, setTyped] = useState<{ title: string; content: string }[]>([]);
+  const [writing, setWriting] = useState<{ title: string; content: string } | null>(null);
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const add = (l: FileList | null) => {
+    const ok = Array.from(l || []).filter((f) => /\.(txt|md|markdown|text|html?)$/i.test(f.name));
+    if (l && ok.length < l.length) setErr("Only text files (.txt, .md, .html) can be added here for now. The rest were left out.");
+    setFiles((x) => [...x, ...ok]);
+  };
   const make = async () => {
+    setBusy(true); setErr("");
     try {
-      // v0.45.1: only a story project starts every chat with the Storyteller; otherwise the first message decides
-      const story = kind === "story" ? (await api.characters()).find((c) => c.name === "Storyteller") : undefined;
-      onMade(await api.createProject({ name: name.trim() || "New project", icon, description, kind, character_id: story?.id ?? null }));
-    } catch (e) { setErr((e as Error).message); }
+      const p = await api.createProject({ name: name.trim() || work.trim().split(/\s+/).slice(0, 5).join(" ") || "New project", icon, color,
+        description: work.trim().slice(0, 2000), kind: "auto" });
+      for (const f of files) {
+        const text = await readNoteFile(f);
+        if (text) await api.addNote(p.id, { title: f.name.replace(/\.[^.]+$/, ""), content: text.slice(0, 200000) });
+      }
+      for (const n of typed) if (n.content.trim()) await api.addNote(p.id, { title: n.title.trim() || "Note", content: n.content });
+      if (work.trim()) { const c = await threadsApi.coordinator(p.id); pendingFirst.set(c.id, work.trim()); }
+      onMade(p);
+    } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (
     <Modal title="New project" onClose={onClose}>
-      <label className="field"><span>Name</span>
-        <input type="text" value={name} autoFocus placeholder="e.g. The Ashen Isles" onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && make()} /></label>
-      <div className="field"><span className="label">Icon</span>
-        <GlyphPicker value={icon} options={PROJECT_ICONS} onPick={setIcon} /></div>
-      <label className="field"><span>What is it about? (optional, just for you)</span>
-        <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      <KindPicker value={kind} onPick={setKind} />
-      <RecommendedSetup defaultProject={glyphFor(icon) === "book" ? "story" : "allround"} />
-      <p className="hint">You can add the world's rules, characters and notes on the next screen.</p>
-      {err && <ErrorNote>{err}</ErrorNote>}
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn primary" onClick={make}>Create project</button>
-        <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <div className="np">
+        <label className="field"><span>Name</span>
+          <div className="np-name"><IconButtonPicker icon={icon} color={color} onIcon={setIcon} onColor={setColor} />
+            <input type="text" value={name} autoFocus placeholder="e.g. The Ashen Isles" onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && !busy && make()} /></div></label>
+        <label className="field"><span>What do you want to work on? <i className="faint">(optional)</i></span>
+          <textarea rows={3} value={work} placeholder="e.g. Write a mystery set in a rainy neon city, three chapters long"
+            onChange={(e) => setWork(e.target.value)} /></label>
+        <div className={"np-ctx" + (over ? " over" : "")} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
+          <div className="np-ctx-head"><b>Context</b> <i className="faint">(optional)</i>
+            <button type="button" className="icon-btn" title="Write a note" aria-label="Write a note" onClick={() => setWriting({ title: "", content: "" })}><IconPlus /></button></div>
+          {(files.length > 0 || typed.length > 0) && <ul className="np-files">
+            {files.map((f, i) => <li key={"f" + i}><IconNote className="ico" />{f.name}<button type="button" className="icon-btn" aria-label={`Remove ${f.name}`}
+              onClick={() => setFiles(files.filter((_, k) => k !== i))}><IconTrash /></button></li>)}
+            {typed.map((n, i) => <li key={"t" + i}><IconNote className="ico" />{n.title || "Note"}<button type="button" className="icon-btn" aria-label="Remove the note"
+              onClick={() => setTyped(typed.filter((_, k) => k !== i))}><IconTrash /></button></li>)}</ul>}
+          {writing ? <div className="np-write">
+            <input type="text" value={writing.title} placeholder="Title, e.g. The world's rules" onChange={(e) => setWriting({ ...writing, title: e.target.value })} />
+            <textarea rows={4} value={writing.content} placeholder="Anything every chat and thread should know" onChange={(e) => setWriting({ ...writing, content: e.target.value })} />
+            <div className="row" style={{ gap: 6 }}><button type="button" className="btn small" disabled={!writing.content.trim()}
+              onClick={() => { setTyped([...typed, writing]); setWriting(null); }}>Add note</button>
+              <button type="button" className="btn small ghost" onClick={() => setWriting(null)}>Cancel</button></div></div>
+          : <label className="np-drop">Drop in text files, or <u>pick them</u>
+              <input type="file" multiple hidden accept={TEXT_FILES} onChange={(e) => { add(e.target.files); e.target.value = ""; }} /></label>}
+        </div>
+        {err && <ErrorNote>{err}</ErrorNote>}
+        <div className="np-foot">
+          <button className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy} onClick={make}>{busy ? "Creating…" : "Create project"}</button>
+        </div>
       </div>
     </Modal>
   );
@@ -263,7 +285,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
         <div className="proj-layout">
           <div className="proj-main">
             <div className="proj-head">
-              <div className="proj-icon big"><Glyph v={p.icon} fallback="folder" /></div>
+              <ProjectIcon p={p} size="lg" />
               <div className="grow">
                 <div className="page-title">{p.name}</div>
                 {p.description && <div className="muted">{p.description}</div>}
@@ -422,17 +444,18 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
   );
 }
 
-function EditHead({ p, onClose, onSave }: { p: Project; onClose: () => void; onSave: (x: { name: string; icon: string; description: string }) => void }) {
+function EditHead({ p, onClose, onSave }: { p: Project; onClose: () => void; onSave: (x: { name: string; icon: string; description: string; color: string }) => void }) {
   const [name, setName] = useState(p.name);
   const [icon, setIcon] = useState(p.icon);
+  const [color, setColor] = useState(p.color || "");
   const [description, setDescription] = useState(p.description);
   return (
     <Modal title="Edit project" onClose={onClose}>
       <label className="field"><span>Name</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="field"><span className="label">Icon</span>
-        <GlyphPicker value={icon} options={PROJECT_ICONS} onPick={setIcon} /></div>
+        <IconColorPicker icon={icon} color={color} onIcon={setIcon} onColor={setColor} /></div>
       <label className="field"><span>Description</span><textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      <div className="row"><button className="btn primary" onClick={() => onSave({ name, icon, description })}>Save</button>
+      <div className="row"><button className="btn primary" onClick={() => onSave({ name, icon, description, color })}>Save</button>
         <button className="btn ghost" onClick={onClose}>Cancel</button></div>
     </Modal>
   );

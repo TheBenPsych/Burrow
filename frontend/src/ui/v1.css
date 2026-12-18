@@ -134,7 +134,6 @@
 /* ---------------------------------------------------------------- project folders in the sidebar */
 .folders .folder-row { gap: 8px; }
 .folder-row.here { background: var(--hover, rgba(127, 127, 127, .1)); color: var(--text); }
-.folder-row .proj-glyph { color: var(--accent); }
 .folder-row .folder-flip { opacity: 0; }
 .folder-row:hover .folder-flip, .folder.open .folder-flip, .folder-flip:focus-visible { opacity: 1; }
 .folder-flip { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 0; background: none; color: var(--faint); border-radius: 6px; cursor: pointer; padding: 0; }
@@ -223,3 +222,106 @@ div.prj-sub { cursor: default; margin-top: 8px; }
 .prj-note { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 3px 0; }
 .prj-cast { display: flex; gap: 6px; flex-wrap: wrap; }
 .prj-ctx > .btn { align-self: flex-start; }
+
+/* ---------------------------------------------------------------- v1.0 project icons in their own colour */
+.p-icon { --pc: var(--faint); flex: none; display: inline-grid; place-items: center; border-radius: 8px; color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 14%, transparent); width: 32px; height: 32px; }
+.p-icon svg { width: 17px; height: 17px; }
+.p-icon.sm { width: 22px; height: 22px; border-radius: 6px; }
+.p-icon.sm svg { width: 14px; height: 14px; }
+.p-icon.lg { width: 48px; height: 48px; border-radius: 12px; }
+.p-icon.lg svg { width: 26px; height: 26px; }
+[data-c="teal"] { --pc: #3ec7b5; } [data-c="blue"] { --pc: #58a8ff; } [data-c="violet"] { --pc: #a594ff; } [data-c="pink"] { --pc: #ff7a9c; }
+[data-c="red"] { --pc: #ff6b6b; } [data-c="orange"] { --pc: #ffa45c; } [data-c="green"] { --pc: #7fd18b; }
+:root[data-mode="light"] [data-c="teal"] { --pc: #0b7a70; } :root[data-mode="light"] [data-c="blue"] { --pc: #1f62c4; }
+:root[data-mode="light"] [data-c="violet"] { --pc: #5b45d6; } :root[data-mode="light"] [data-c="pink"] { --pc: #b8325a; }
+:root[data-mode="light"] [data-c="red"] { --pc: #b42323; } :root[data-mode="light"] [data-c="orange"] { --pc: #a14e0b; }
+:root[data-mode="light"] [data-c="green"] { --pc: #2c7a3c; }
+.icp { display: flex; flex-direction: column; gap: 10px; }
+.icp-colors { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch.sm { width: 22px; height: 22px; }
+.icp-icons { display: grid; grid-template-columns: repeat(auto-fill, 34px); gap: 6px; }
+.icp-i { --pc: var(--muted); width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; border: 1px solid transparent; background: none;
+  color: var(--pc); cursor: pointer; }
+.icp-i svg { width: 18px; height: 18px; }
+.icp-i:hover { background: var(--hover, rgba(127, 127, 127, .1)); }
+.icp-i.on { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 14%, transparent); }
+.icp-wrap { position: relative; display: inline-flex; }
+.icp-btn { border: 0; background: none; padding: 0; cursor: pointer; display: inline-flex; }
+.icp-pop { position: absolute; top: calc(100% + 6px); left: -6px; z-index: 5; width: 300px; padding: 12px; border-radius: 12px;
+  background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-pop); }
+
+/* ---------------------------------------------------------------- v1.0 Projects page: two calm columns */
+.projects-v1 .calm-inner { max-width: 980px; }
+.proj-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.proj-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 3%, transparent); border: 1px solid transparent; min-height: 60px; }
+.proj-row:hover, .proj-row:focus-visible { border-color: var(--line-strong); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.proj-row.skel { opacity: .5; cursor: default; }
+.proj-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.proj-row-t b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proj-row-t small { color: var(--muted); font-size: 12.5px; }
+.proj-pin { opacity: 0; }
+.proj-pin.on, .proj-row:hover .proj-pin, .proj-pin:focus-visible { opacity: 1; }
+.proj-pin.on { color: var(--accent); }
+
+/* ---------------------------------------------------------------- v1.0 New project box */
+.np { display: flex; flex-direction: column; gap: 14px; }
+.np .field { margin: 0; }
+.np-name { display: flex; align-items: center; gap: 8px; padding: 0 0 0 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); }
+.np-name:focus-within { border-color: var(--accent); }
+.np-name input { flex: 1; border: 0 !important; background: none !important; box-shadow: none !important; outline: none; }
+.np-ctx { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.np-ctx.over { border-color: var(--accent); }
+.np-ctx-head { display: flex; align-items: center; gap: 6px; }
+.np-ctx-head .icon-btn { margin-left: auto; }
+.np-drop { display: block; text-align: center; padding: 10px; border: 1px dashed var(--line-strong); border-radius: 9px; color: var(--muted); cursor: pointer; font-size: 13.5px; }
+.np-drop:hover { color: var(--text); border-color: var(--faint); }
+.np-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.np-files li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.np-files li .icon-btn { margin-left: auto; }
+.np-write { display: flex; flex-direction: column; gap: 6px; }
+.np-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------------------------------------------------------------- v1.0 a new project's coordinator says hello */
+.coord-hello { max-width: 720px; margin: 40px auto 0; display: flex; flex-direction: column; gap: 12px; line-height: 1.6; }
+.coord-hello p { margin: 0; }
+.coord-ideas { margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px; display: flex; flex-direction: column; }
+.coord-ideas-h { font-size: 13px; color: var(--muted); padding: 2px 10px 6px; }
+.coord-ideas button { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; color: var(--text); font: inherit;
+  padding: 8px 10px; border-radius: 9px; cursor: pointer; }
+.coord-ideas button:hover { background: var(--hover, rgba(127, 127, 127, .1)); }
+.coord-ideas .ico { width: 16px; height: 16px; color: var(--muted); flex: none; }
+
+/* ---------------------------------------------------------------- v1.0 project Context tab, like Claude's */
+.prj-ctx { gap: 10px; }
+.prj-ctx-bar { display: flex; align-items: center; gap: 4px; padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
+.prj-instr { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, transparent); cursor: pointer; }
+.prj-instr:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.prj-instr textarea { width: 100%; margin: 4px 0; cursor: text; }
+.prj-instr-t { color: var(--muted); font-size: 13.5px; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.prj-sub2 { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.prj-pins { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 4px 8px; display: flex; flex-direction: column; }
+.prj-pins.empty { padding: 20px 12px; text-align: center; color: var(--muted); font-size: 13.5px; }
+.prj-pins.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.prj-cols { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); padding: 8px 4px 6px; border-bottom: 1px solid var(--line); }
+.prj-cols button { border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.prj-file { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+.prj-pins .prj-file:last-child { border-bottom: 0; }
+.prj-file-i { flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--accent); overflow: hidden; }
+.prj-file-i .ico { width: 16px; height: 16px; }
+.prj-file-i img { width: 100%; height: 100%; object-fit: cover; }
+.prj-file-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 0; background: none; padding: 0; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.prj-file-t b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prj-file-t small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prj-file-t:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.prj-ago { flex: none; font-size: 12.5px; color: var(--muted); min-width: 48px; text-align: right; }
+.prj-pin-btn { opacity: 0; }
+.prj-file:hover .prj-pin-btn, .prj-pin-btn:focus-visible { opacity: 1; }
+.prj-room { position: sticky; bottom: -18px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-top: 8px; border-radius: 10px;
+  background: var(--raised); border: 1px solid var(--line); font-size: 13px; }
+.prj-room span { color: var(--muted); }
+.prj-room a { text-align: right; color: var(--accent); }
+@media (max-width: 820px) { .proj-list { grid-template-columns: minmax(0, 1fr); } }
+.np-name input { min-width: 0; padding-left: 4px !important; }

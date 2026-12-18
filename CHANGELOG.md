@@ -21,7 +21,15 @@ the new Teal lagoon once (the old colour schemes were retired); pick another in 
 - **Projects open like Claude's**: click a project in the sidebar and its coordinator chat opens on the left with all
   its threads on the right, grouped into Working, Plans, Idle and Done, each with a one-line status and how long ago it
   changed. Things the threads made show in a row at the top, you can search threads, and the **Context** tab shows
-  the project's instructions, notes and cast (Edit the project opens the full project page).
+  the project's instructions, pinned notes (read by every chat and thread) and everything the project holds, with
+  its storage at the bottom. Click the instructions to change them, and drag a text file in to pin it.
+- **A simpler New project box**: a name (click the icon in the name box to pick an icon and a colour), what you want
+  to work on, and any files to start with. What you want to work on goes straight to the coordinator.
+- **Each project gets its own colour**: eight colours for project icons, shown in the sidebar and on the Projects page.
+- **A new project's coordinator says hello** with a few ways to start (plan it with me, ask me questions first, split
+  it into threads, write the instructions).
+- **The Projects page is a calm two-column list**: icon, name and when it was last used, with a pin to keep favourites
+  at the top. Opening a story file or starting from a folder is under the "..." button.
 
 ### Changes
 - **A cleaner, more modern look**: neutral charcoal greys instead of warm brown-orange, one font for titles and menus.

@@ -395,6 +395,8 @@ Windows file cache).
 | Build: redesign, both Solid and Glass with a switch (Ben) | Done in v1.0.0 |
 | Glass as the default look (Ben) | Done in v1.0.0 |
 | Projects like Claude: sidebar list of projects, click opens coordinator left + all threads with status right (Ben) | Done in v1.0.0 |
+| Project icon colours, simple New project box, coordinator welcome with suggestions, Projects page like Claude (Ben) | Done in v1.0.0 |
+| Project Context tab like Claude: instructions, pinned, all files, storage (Ben) | Done in v1.0.0 |
 | Ben checks v1.0.0 on his PC: both looks, colours, folders, Settings window | To do (Ben) |
 
 ## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")

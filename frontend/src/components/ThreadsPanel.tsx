@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useState } from "react";
 
-import { Character, Project, ProjectNote, api, fmtAgo, thumbUrl } from "../api";
-import { Glyph } from "./glyphs";
+import { Character, Project, ProjectNote, api, fmtAgo, fmtBytes, req, thumbUrl } from "../api";
+import { TEXT_FILES, readNoteFile } from "../notefiles";
+import { ProjectIcon } from "./ProjectIcon";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
-import { CardLine, Decision, LibItem, Thread, Waiting, isActive, threadsApi, tidyApi } from "../threads";
+import { CardLine, Decision, LibItem, Storage, Thread, Waiting, isActive, threadsApi, tidyApi } from "../threads";
 import { toast } from "./Toast";
-import { IconBook, IconCheck, IconChevronRight, IconDots, IconImage, IconLayers, IconPlus, IconSearch, IconWand, IconX } from "./icons";
+import { IconBook, IconCheck, IconChevronRight, IconDots, IconEdit, IconFolder, IconImage, IconLayers, IconNote, IconPin, IconPlus, IconSearch, IconUpload, IconUsers, IconWand, IconX } from "./icons";
 
 /** v0.61.0 the right side of a coordinator chat. v1.0 (Ben): laid out like Claude's project view: tabs for Threads and
  * Context, things the threads made in a row at the top, then the threads grouped by what they're doing, each with a
@@ -167,27 +168,100 @@ function ThreadRow({ t, onOpen, act, afterName, redo }: { t: Thread; onOpen: () 
   );
 }
 
-/** v1.0 the project's context next to its threads: what it is, its instructions, notes and cast. */
+/** v1.0 (Ben): the project's context laid out like Claude's: instructions on top, pinned notes (shared with every chat
+ * and thread), then everything else in the project with when it changed, and the project's storage at the bottom. */
 function ProjectContext({ pid, go }: { pid: string; go: (page: string, id?: string) => void }) {
   const [p, setP] = useState<Project | null>(null);
   const [cast, setCast] = useState<Character[]>([]);
-  useEffect(() => {
-    api.project(pid).then((x) => { setP(x); api.characters().then((c) => setCast(c.filter((y) => x.character_ids.includes(y.id)))).catch(() => {}); }).catch(() => {});
+  const [items, setItems] = useState<LibItem[]>([]);
+  const [folder, setFolder] = useState<{ linked: string; files: number } | null>(null);
+  const [room, setRoom] = useState<Storage | null>(null);
+  const [instr, setInstr] = useState<string | null>(null);
+  const [q, setQ] = useState<string | null>(null);
+  const [byName, setByName] = useState(false);
+  const [over, setOver] = useState(false);
+  const [note, setNote] = useState("");
+  const reload = useCallback(async () => {
+    const x = await api.project(pid); setP(x);
+    api.characters().then((c) => setCast(c.filter((y) => x.character_ids.includes(y.id)))).catch(() => {});
   }, [pid]);
+  useEffect(() => {
+    reload().catch(() => {});
+    threadsApi.library(pid).then((r) => setItems(r.items)).catch(() => {});
+    req<{ files: unknown[]; linked: string }>("GET", `/api/projects/${pid}/folder`).then((r) => setFolder({ linked: r.linked || "", files: r.files.length })).catch(() => {});
+    tidyApi.storage(pid).then(setRoom).catch(() => {});
+  }, [pid, reload]);
   if (!p) return <div className="empty"><span className="spinner" /></div>;
-  const toggle = async (n: ProjectNote) => { await api.patchNote(p.id, n.id, { enabled: !n.enabled }); setP(await api.project(pid)); };
+  const setPinned = async (n: ProjectNote, on: boolean) => { await api.patchNote(p.id, n.id, { enabled: on }); reload(); };
+  const upload = async (l: FileList | null, pin: boolean) => {
+    const msgs: string[] = [];
+    for (const f of Array.from(l || [])) {
+      if (!/\.(txt|md|markdown|text|html?)$/i.test(f.name)) { msgs.push(`${f.name}: only text files can be added here.`); continue; }
+      const text = await readNoteFile(f);
+      if (text) await api.addNote(p.id, { title: f.name.replace(/\.[^.]+$/, ""), content: text.slice(0, 200000), enabled: pin });
+    }
+    setNote(msgs.join(" ")); reload();
+  };
+  const saveInstr = async () => { if (instr === null) return; await api.patchProject(p.id, { instructions: instr }); setInstr(null); reload(); };
+  type Row = { key: string; icon: ReactNode; name: string; kind: string; at: number; open: () => void; pin?: () => void };
+  const rows: Row[] = [
+    ...(folder?.linked ? [{ key: "folder", icon: <IconFolder className="ico" />, name: folder.linked.split(/[\\/]/).filter(Boolean).pop() || folder.linked,
+      kind: `Linked folder · ${folder.files} files`, at: 0, open: () => go("project-info", p.id) }] : []),
+    ...p.notes.filter((n) => !n.enabled).map((n) => ({ key: n.id, icon: <IconNote className="ico" />, name: n.title || "Note", kind: "Note · not shared",
+      at: n.created_at, open: () => go("project-info", p.id), pin: () => setPinned(n, true) })),
+    ...items.map((i) => ({ key: i.image_id || i.message_id, icon: i.kind === "picture" && i.image_id ? <img src={thumbUrl(i.image_id)} alt="" /> : <IconBook className="ico" />,
+      name: i.title, kind: `${i.kind === "picture" ? "Picture" : `Writing${i.words ? `, ${i.words.toLocaleString()} words` : ""}`} · ${i.thread}`, at: i.at,
+      open: () => go("chat", i.conversation_id) })),
+    ...cast.map((c) => ({ key: c.id, icon: <IconUsers className="ico" />, name: c.name, kind: "Character", at: 0, open: () => go("characters") })),
+  ];
+  const t = (q || "").trim().toLowerCase();
+  const shown = rows.filter((r) => !t || `${r.name} ${r.kind}`.toLowerCase().includes(t))
+    .sort((a, b) => byName ? a.name.localeCompare(b.name) : b.at - a.at);
+  const pinned = p.notes.filter((n) => n.enabled);
+  const ago = (at: number) => at ? new Date(at * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
   return <div className="prj-ctx">
-    <div className="prj-ctx-head"><span className="proj-icon"><Glyph v={p.icon} fallback="folder" /></span>
-      <div className="grow"><b>{p.name}</b>{p.description && <p className="muted">{p.description}</p>}</div></div>
-    <div className="prj-sub">Instructions</div>
-    {p.instructions.trim() ? <p className="prj-instr">{p.instructions}</p> : <p className="hint">No instructions yet. Every chat and thread here follows them.</p>}
-    <div className="prj-sub">Knowledge · {p.notes.length}</div>
-    {p.notes.length === 0 && <p className="hint">No notes yet. Threads add notes here as they decide things.</p>}
-    {p.notes.map((n) => <label key={n.id} className="prj-note"><input type="checkbox" checked={n.enabled} onChange={() => toggle(n)}
-      aria-label={`Share ${n.title} with every chat`} /><span>{n.title}</span></label>)}
-    {cast.length > 0 && <><div className="prj-sub">Cast · {cast.length}</div>
-      <div className="prj-cast">{cast.map((c) => <span key={c.id} className="chip">{c.name}</span>)}</div></>}
-    <button className="btn small" style={{ marginTop: 10 }} onClick={() => go("project-info", p.id)}>Edit the project</button>
+    <div className="prj-ctx-bar"><b className="grow">All files</b>
+      <Dropdown align="right" title="Add to the project" trigger={<IconPlus />}>
+        {(close) => <>
+          <label className="mi"><IconUpload className="ico" /><span className="mi-txt">Upload text files<small>Pinned: every chat and thread reads them</small></span>
+            <input type="file" multiple hidden accept={TEXT_FILES} onChange={(e) => { close(); upload(e.target.files, true); e.target.value = ""; }} /></label>
+          <MenuItem icon={<IconEdit />} onClick={() => { close(); go("project-info", p.id); }} hint="Notes, cast and a linked folder">Write a note or link a folder</MenuItem>
+        </>}
+      </Dropdown>
+      <button className={"icon-btn" + (q !== null ? " on" : "")} title="Search" aria-label="Search the project's files" onClick={() => setQ(q === null ? "" : null)}><IconSearch /></button>
+    </div>
+    {q !== null && <input type="search" autoFocus value={q} placeholder="Search notes, writing, pictures…" onChange={(e) => setQ(e.target.value)} aria-label="Search" />}
+    <div className="prj-instr" role={instr === null ? "button" : undefined} tabIndex={instr === null ? 0 : undefined}
+      onClick={() => instr === null && setInstr(p.instructions)} onKeyDown={(e) => { if (e.key === "Enter" && instr === null) setInstr(p.instructions); }}>
+      <b>Instructions</b>
+      {instr === null
+        ? <span className="prj-instr-t">{p.instructions.trim() || "Tell Burrow how to work in this project."}</span>
+        : <><textarea rows={6} autoFocus value={instr} onChange={(e) => setInstr(e.target.value)}
+            placeholder="e.g. Write in British English. Keep chapters around 2,000 words. The town is called Vell." />
+          <div className="row" style={{ gap: 6 }}><button className="btn small primary" onClick={saveInstr}>Save</button>
+            <button className="btn small ghost" onClick={() => setInstr(null)}>Cancel</button></div></>}
+    </div>
+    <div className="prj-sub2">Pinned</div>
+    <div className={"prj-pins" + (over ? " over" : "") + (pinned.length ? "" : " empty")} onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files, true); }}>
+      {pinned.length === 0 ? <span>Drag a text file here to pin it. Pinned notes are read by every chat and thread.</span>
+        : pinned.map((n) => <div key={n.id} className="prj-file">
+          <span className="prj-file-i"><IconNote className="ico" /></span>
+          <button className="prj-file-t" onClick={() => go("project-info", p.id)}><b>{n.title || "Note"}</b><small>Note · shared with every chat</small></button>
+          <button className="icon-btn" title="Unpin (keeps the note, stops sharing it)" aria-label={`Unpin ${n.title}`} onClick={() => setPinned(n, false)}><IconPin /></button>
+        </div>)}
+    </div>
+    {note && <p className="hint">{note}</p>}
+    <div className="prj-cols"><span>Name</span><button onClick={() => setByName(!byName)}>{byName ? "Name ↑" : "Edited ↓"}</button></div>
+    {shown.length === 0 && <p className="hint">{t ? "Nothing matches that." : "Writing and pictures the threads make show up here."}</p>}
+    {shown.map((r) => <div key={r.key} className="prj-file">
+      <span className="prj-file-i">{r.icon}</span>
+      <button className="prj-file-t" onClick={r.open}><b>{r.name}</b><small>{r.kind}</small></button>
+      {r.pin && <button className="icon-btn prj-pin-btn" title="Pin: share with every chat and thread" aria-label={`Pin ${r.name}`} onClick={r.pin}><IconPin /></button>}
+      <span className="prj-ago">{ago(r.at)}</span>
+    </div>)}
+    {room && <div className="prj-room"><b>Project storage</b><span>{fmtBytes(room.total_bytes)}</span>
+      <a className="grow" href={tidyApi.zipUrl(p.id)} download>Download everything (ZIP)</a></div>}
   </div>;
 }
 

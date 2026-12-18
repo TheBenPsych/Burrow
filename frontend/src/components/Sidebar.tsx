@@ -4,6 +4,7 @@ import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { deleteChatsWithUndo, toast } from "./Toast";
 import { getUnseen } from "./Done";
 import { Glyph } from "./glyphs";
+import { ProjectIcon } from "./ProjectIcon";
 import { dayGroup } from "../theme";
 import {
   IconBook, IconBox, IconCube, IconPad, IconBulb, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
@@ -130,7 +131,7 @@ export function Sidebar(p: SidebarProps) {
             return <div key={x.id} className={"folder" + (open ? " open" : "")}>
               <div className={"conv folder-row" + (hereProject === x.id ? " here" : "")} onClick={() => go("project", x.id)}
                 title="Open the project: its coordinator and threads">
-                <span className="pi proj-glyph"><Glyph v={x.icon} fallback="folder" /></span>
+                <ProjectIcon p={x} size="sm" />
                 <span className="t">{x.name}</span>
                 {inside.length > 0 && <button className="folder-flip" onClick={(e) => { e.stopPropagation(); flip(x.id); }} aria-expanded={open}
                   aria-label={(open ? "Hide the chats in " : "Show the chats in ") + x.name} title={open ? "Hide its chats" : `Show its ${inside.length} chats`}>

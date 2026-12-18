@@ -115,12 +115,12 @@ export type SearchHit = { conversation_id: string; message_id?: string; title: s
 export type ProjectNote = { id: string; project_id: string; title: string; content: string; enabled: boolean; created_at: number;
   keys?: string };
 export type Project = { id: string; name: string; icon: string; description: string; instructions: string;
-  character_id: string | null; character_ids: string[]; notes: ProjectNote[]; chat_count: number; pinned?: boolean;
+  character_id: string | null; character_ids: string[]; notes: ProjectNote[]; chat_count: number; pinned?: boolean; color?: string;
   kind?: ProjectKind; created_at: number; updated_at: number; conversations?: Conversation[];
   defaults?: ProjectDefaults };
 /** v0.77.0 what a project's chats used last. think/web: "on" | "off" | "auto". */
 export type ProjectDefaults = { model_id?: string; style?: string; think?: string; web?: string };
-export type ProjectIn = Partial<Pick<Project, "name" | "icon" | "description" | "instructions" | "character_id" | "character_ids" | "pinned" | "kind" | "defaults">>;
+export type ProjectIn = Partial<Pick<Project, "name" | "icon" | "description" | "instructions" | "character_id" | "character_ids" | "pinned" | "kind" | "defaults" | "color">>;
 /** v0.45.1: what a project's chats are. "" = made before 0.45.1 (stories). */
 export type ProjectKind = "" | "auto" | "story" | "assistant";
 export type ContextInfo = { ctx: number; ctx_source: "loaded" | "resting" | "default"; reserve: number;
