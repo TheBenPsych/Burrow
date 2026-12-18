@@ -348,8 +348,8 @@ Windows file cache).
 | 18.1 Face match on clip frames too | To do |
 | 18.2 LoRA strength tuned per character | Done in v0.93.0 |
 | 18.3 A look that gets better with use | Done in v0.93.0 |
-| 18.4 Stops asking what you always answer the same | To do |
-| 18.14 Best model for each job from your own tests | To do |
+| 18.4 Stops asking what you always answer the same | Done in v0.94.0 |
+| 18.14 Best model for each job from your own tests | Done in v0.94.0 (coding and writing switch; quick questions shown only) |
 | 18.10 Spark Attention (newer picture engine) | To do |
 | 18.11 ACE Music V1 Flash | To do |
 | 18.12 BEN3 cut-outs | To do |

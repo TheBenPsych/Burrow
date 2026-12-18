@@ -26,6 +26,7 @@ import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard }
 import { ChangeList } from "../components/WhatsNew";
 import { IconChart, IconChat, IconChip, IconDrive, IconHeart, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconSpark, IconWand, IconX } from "../components/icons";
 import { UsageCard } from "../components/Usage";
+import { UsualsCard } from "../components/Usuals";
 import { getDoneSound, playChime, setDoneSound } from "../components/Done";
 import { TutorialModal } from "../tutorials";
 import { ThemeMaker } from "../components/ThemeMaker";
@@ -257,6 +258,9 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             </div>
             <p className="hint" style={{ margin: 0 }}>Each chat can override these in its own Settings panel.</p>
           </div>
+          </Item>
+          <Item k="chat">
+          <UsualsCard on={s.learn_usuals !== false} save={save} />
           </Item>
           <Item k="chat">
           <div className="card">

@@ -3,6 +3,21 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.94.0] – 2026-12-18 · Learns your usual answers and your best models
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Stops asking what you always answer the same**: when you pick the same option on the same kind of question card
+  three times in a row (a mod loader, a picture style, a time limit), Burrow uses it by itself next time and says so
+  in one line under the reply ("Using your usual: NeoForge") with a Change button. Settings → Chat lists your usual
+  answers, each one can be cleared, and a switch turns it off.
+- **Best model for each job, from your own tests**: the Test models tab now shows which installed model did best at
+  coding, at long writing and at quick questions on your PC. Building and coding jobs switch to your best coder, and a
+  chat that starts with a story, essay or letter switches to your best writer, always inside the usual memory checks.
+  The step line under the reply says why ("best coder in your tests, 84%"). A model you pick in Settings → Building
+  still wins, and a switch on the Test models tab turns the picks off.
+
 ## [0.93.0] – 2026-12-18 · Faces that stay the same person
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. The first pictures of your

@@ -104,6 +104,7 @@ export function ModelTest() {
         one at a time (each gets the whole graphics card, and a model that doesn't fit is skipped), measures speed and memory,
         and runs the code each model writes against hidden tests. Afterwards your chat model is put back.</p>
       {models.length < 1 && <div className="notice">Install a chat model first (Models → Get chat models).</div>}
+      <BestPicks key={st?.finished_at || 0} />
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Models to test</h2>
         <div className="mt-picks">
@@ -273,4 +274,28 @@ function caseLabel(c?: CaseResult): string {
   if (c.grade) return c.grade.graded ? `${c.grade.passed}/${c.grade.total}` : "?";
   if (c.score === null) return "?";
   return c.ok ? "✓" : `${Math.round(c.score * 100)}%`;
+}
+
+type Pick = { id: string; name: string; score: number; why: string; tested: number };
+const JOBS: [string, string, string][] = [["coding", "Coding and building", "switches to it for code, pages and apps"],
+  ["writing", "Long writing", "used when a chat starts with a story, essay or letter"],
+  ["quick", "Quick questions", "the fastest one with a good grade (shown here only)"]];
+
+/** v0.94.0 the best model for each job, from these tests. Burrow uses them by itself (Settings → Building). */
+function BestPicks() {
+  const [d, setD] = useState<{ on: boolean; picks: Record<string, Pick> } | null>(null);
+  useEffect(() => { req<{ on: boolean; picks: Record<string, Pick> }>("GET", "/api/best-models").then(setD).catch(() => {}); }, []);
+  if (!d || !Object.keys(d.picks).length) return null;
+  const set = (on: boolean) => api.saveSettings({ best_model_auto: on }).then(() => setD({ ...d, on })).catch(() => {});
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>Best for each job, from your tests</h2>
+      <ul className="plain-list">{JOBS.filter(([k]) => d.picks[k]).map(([k, label, how]) => (
+        <li key={k}><b>{label}:</b> {d.picks[k].name} <span className="hint">({d.picks[k].why}; {how})</span></li>))}</ul>
+      {Object.values(d.picks).some((p) => p.tested < 2) && <p className="hint">Test at least two models to let Burrow choose between them.</p>}
+      <label className="toggle">
+        <input type="checkbox" checked={d.on} onChange={(e) => set(e.target.checked)} />
+        Use these picks by myself (a model you pick in Settings → Building always wins)</label>
+    </div>
+  );
 }
