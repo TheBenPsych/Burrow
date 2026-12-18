@@ -532,4 +532,9 @@ talk to type, tutorials for every feature (Ben's own idea), and more. Shipped v0
 Ben asked for a big version 1 overhaul in batches: name first, then logo, then the redesign. Batch 19 on the idea
 picker: 1 keep Burrow, 2 Warren, 3 Inglenook, 4 Holt, 5 Hearthwood, 6 Lanternfox, 7 Talefire, 8 Emberwell, 9 Oriel.
 Dropped before showing because they're clearly taken: Sett, Kindred, Kiln, Loom, Forge, Nook, Lantern, Ember,
-Vellum, Tinderbox. Picks: waiting.
+Vellum, Tinderbox. Pick (2026-12-18): **Keep Burrow** (Ben: "Keep Burrow"). No other names chosen.
+
+## 2026-12-18 · Version 1 makeover, batch 21: a new logo
+Ten logo ideas for Burrow on the idea picker (batch 21; batch 20 is a different thread's fix-and-add list):
+1 Tunnel cleaned up, 2 Lit doorway, 3 Hill with a door, 4 Chat bubble home, 5 Ember in the arch, 6 Rooms underground,
+7 B monogram, 8 Rabbit peeking out, 9 Moon over the burrow, 10 Spiral down. Picks: waiting.

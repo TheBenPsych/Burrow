@@ -374,9 +374,8 @@ Windows file cache).
 
 | Item | Status |
 |---|---|
-| Batch 19: pick a name (or keep Burrow) | In progress (waiting on Ben's picks) |
-| Batch 20: logo ideas for the picked name | To do |
-| Batch 21: redesign directions and mockups | To do |
-| Build: rename (app, installer, docs) keeping all data | To do |
+| Batch 19: pick a name (or keep Burrow) | Done: Ben kept Burrow (2026-12-18) |
+| Batch 21: logo ideas for Burrow | In progress (waiting on Ben's picks) |
+| Next batch: redesign directions and mockups | To do |
 | Build: new logo and icons | To do |
 | Build: redesign | To do |
