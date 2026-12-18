@@ -158,10 +158,10 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Look for further things to improve after the checks (Ben, 2026-12-18) | Done in v0.91.3 (split scopes, handoff, coordinator search skip, plan ticks, quick-sum memory, page typo false alarm) |
 | Run project threads side by side on the engine's two lanes (party games waited 61 s for the food list) (Ben: "Yes do that idea", 2026-12-18) | Done in v0.91.4 |
 | Ben runs both checks again on v0.91.3 (project 77/81, chat 282/294; two-at-once not in this run) | Done (2026-12-18) |
-| Third project check: "facts, then a story" started only the facts thread | Done in v0.94.1 |
-| Third project check: one packing list "grouped by person" split into 5 threads | Done in v0.94.1 |
-| Thirteenth chat check: 6 needless searches, 5 long answers (bored chat built a 1,625-word page), vague follow-up only asked | Done in v0.94.1 |
-| Ben runs both checks again on v0.94.1 (watch "waited" times: two threads at once is new since v0.91.4) | To do |
+| Third project check: "facts, then a story" started only the facts thread | Done in v0.95.1 |
+| Third project check: one packing list "grouped by person" split into 5 threads | Done in v0.95.1 |
+| Thirteenth chat check: 6 needless searches, 5 long answers (bored chat built a 1,625-word page), vague follow-up only asked | Done in v0.95.1 |
+| Ben runs both checks again on v0.95.1 (watch "waited" times: two threads at once is new since v0.91.4) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
@@ -333,7 +333,7 @@ Windows file cache).
 | "Starting the image engine" message shows the measured time on this PC | Done in v0.90.3 |
 | Picture model load itself (20-40 s for Z-Image bf16 + text reader, ~20 GB from the drive) not changed yet | To do (idea: smaller fp8 text reader) |
 | Check the new load times on Ben's PC (the number next to "Ready", and the first picture) | Checked 2026-12-18: the direct read took 44 s (slower) |
-| Ben's model menu (2026-12-18 screenshot): "loads in 32 s" and "Tight fit" on Qwen4. Time each read way per model and keep the faster; menu shows the last 3 loads; running model shows "Fits" | Done in v0.94.1 |
+| Ben's model menu (2026-12-18 screenshot): "loads in 32 s" and "Tight fit" on Qwen4. Time each read way per model and keep the faster; menu shows the last 3 loads; running model shows "Fits" | Done in v0.91.5 |
 | Check the next two Qwen4 loads after v0.91.5 (the second one tries the direct read once, then the faster way sticks) | To do (Ben) |
 
 ## Ideas from ChatGPT and Gemini (batch 17, 2026-12-18)
@@ -354,9 +354,9 @@ Windows file cache).
 | 18.3 A look that gets better with use | Done in v0.93.0 |
 | 18.4 Stops asking what you always answer the same | Done in v0.94.0 |
 | 18.14 Best model for each job from your own tests | Done in v0.94.0 (coding and writing switch; quick questions shown only) |
-| 18.10 Spark Attention (newer picture engine) | To do |
-| 18.11 ACE Music V1 Flash | To do |
-| 18.12 BEN3 cut-outs | To do |
-| 18.13 Unlimited-SVG | To do |
+| 18.10 Spark Attention (newer picture engine 0.49.2, trial + roll-back; timed, kept only if 10% faster) | Done in v0.95.0 |
+| 18.11 ACE Music V1 Flash (songs to 10 minutes) | Done in v0.95.0 |
+| 18.12 BEN3 cut-outs: blocked. Only a PyTorch file (no ONNX copy like the cut-out tool uses), it needs a newer transformers in the picture engine and a community add-on. Revisit when an ONNX copy or a ComfyUI built-in node appears | Blocked |
+| 18.13 Unlimited-SVG: blocked. Its makers support only Linux (vLLM or remote code), so it can't run in the Windows app | Blocked |
 | Ben checks on his PC: the Carry on card after closing Burrow mid-picture, and a Qwen4 load still works | To do (Ben) |
 | Ben checks on his PC: face match line under a character picture, Train look shows tuned strengths | To do (Ben) |

@@ -254,7 +254,8 @@ ACTIONS: dict[str, dict[str, Any]] = {
                        "desc": "Put a long piece of writing on the Write page so the user can edit it.",
                        "params": {"title": "string", "text": "string"}, "required": ["title", "text"]},
     "make_song": {"fn": _make_song, "changes": True, "say": "Making a song",
-                  "desc": "Make a real song or piece of music (it plays on the Sounds page).",
+                  "desc": "Make a real song or piece of music (it plays on the Sounds page). seconds: up to 240, or up "
+                          "to 600 for a full song when the long-song model is installed.",
                   "params": {"idea": "string", "seconds": "number", "instrumental": "boolean"}, "required": ["idea"]},
     "search_web": {"fn": _search_web, "changes": False, "say": "Searching the web",
                    "desc": "Search the web for facts that may have changed.", "params": {"query": "string"}, "required": ["query"]},
@@ -513,7 +514,7 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             done.append(f"[{call['name']}]" + ("\n" if text.startswith("[1] ") else " ") + text)
             msgs.append({"role": "tool", "tool_call_id": call["id"], "content": text})
         if coord and used & {"start_thread", "split_into_threads", "try_two_ways", "message_thread"}:
-            break  # v0.94.1 the work is handed over: no more rounds of checking on threads that just started
+            break  # v0.95.1 the work is handed over: no more rounds of checking on threads that just started
     if coord and pid:
         from . import threads as _th
         kind = "" if used & _th.THREAD_TOOLS else _th.missed(question, pid)

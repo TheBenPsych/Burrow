@@ -322,7 +322,7 @@ def test_one_lane_engines_keep_one_thread_at_a_time(monkeypatch):
     assert goals.side_by_side() == 1
 
 
-# ---------------------------------------------------------------- v0.94.1 (third runs)
+# ---------------------------------------------------------------- v0.95.1 (third runs)
 
 def test_third_chat_check_routing():
     from burrow import helpful, modes, selfcheck
