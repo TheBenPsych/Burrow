@@ -335,4 +335,6 @@ Windows file cache).
 | Item | Status |
 |---|---|
 | Deep dig into GPT-6.3 Astra and Gemini 4 Neon, show Ben an idea batch | Done (batch 17 on the idea picker) |
-| Build Ben's Yes picks from batch 17 | To do (waiting for his picks) |
+| Build Ben's Yes picks from batch 17 (all 16 Yes) | To do (waiting for Ben's go to build) |
+| Show Ben a batch of deeper mechanics | Done (batch 18 on the idea picker) |
+| Build Ben's Yes picks from batch 18 | To do (waiting for his picks) |
