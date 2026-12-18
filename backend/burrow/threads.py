@@ -549,7 +549,7 @@ async def _a_split(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     if not parts:
         return "Give the threads as a list of {title, ask}."
     chain = bool(args.get("in_order"))
-    # v0.99.1 (Ben's fourth project check: "3 dinners" became 3 recipe threads plus "Booklet Assembly", chained one
+    # v0.100.1 (Ben's fourth project check: "3 dinners" became 3 recipe threads plus "Booklet Assembly", chained one
     # after another just so the last could copy them all again): no thread only to put the others together
     joins = [p for p in parts if _JOIN.search(str(p.get("title") or ""))]
     if joins and len(parts) > len(joins):

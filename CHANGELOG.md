@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.99.1] – 2026-12-18 · Two threads really work at once, and fixes from the fourth checks
+## [0.100.1] – 2026-12-18 · Two threads really work at once, and fixes from the fourth checks
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -23,6 +23,25 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - When you ask which piece is quickest or cheapest, the project chat lists each number before it picks.
 - Check chat answers: 22 questions that kept passing are retired and 22 new ones added. Check project chats: 2 steady
   scenarios retired, 3 new ones (two pieces written at the same time, a right answer about the work, a rename midway).
+## [0.100.0] – 2026-12-18 · More from the chat, one Library and new model alerts
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **More pages from the chat**: ask in any chat and it starts the work on its page, with an Open button under the
+  reply. New: a ringtone from your latest song (its liveliest 30 seconds, with soft ends), a GIF from your latest
+  clip, a fixed-up copy of your latest photo ("warmer", "black and white", "sharper"), a Minecraft resource pack in a
+  theme, a Windows app, Discord bot or Firefox add-on that the coding helper starts building, and a letter, trip plan
+  or meal ideas saved on the Helpers page.
+- **"Again but darker"**: after the chat makes something (a page job, a song or a clip), say "again but darker",
+  "another one" or "same but 10 seconds" and it does the last thing again with your change.
+- **One Library**: a new Library page in the sidebar shows everything Burrow made in one place: pictures, clips, songs
+  and sounds, Video and audio results and 3D models, newest first, with a search box and a filter for each kind.
+  Songs play right there, and every item opens the page it came from or downloads.
+- **New model alerts**: once a week, while Burrow is open, it checks the recommended-models list and leaves an Inbox
+  card for each new model that fits your graphics card and that you don't have (three at most). Nothing downloads by
+  itself. It's off when Settings → Privacy says Burrow may not look anything up online.
+
 ## [0.99.0] – 2026-12-18 · Long clips from one picture, and pictures into 3D models with colours
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

@@ -110,6 +110,13 @@ export type ReplyStyle = { id: string; name: string; blurb?: string; text: strin
 export type StylesInfo = { styles: ReplyStyle[]; default: string };
 export type StyleIn = { name: string; text: string; sample: string };
 /** v0.97.0 one search across all your things: files, notes, calendar, spending, drafts, pictures and more. */
+/** v0.100.0 one Library: everything Burrow made, newest first. */
+export type LibraryKind = "picture" | "clip" | "sound" | "studio" | "3d";
+export interface LibraryItem {
+  kind: LibraryKind; id: string; title: string; at: number; thumb: string; file: string; open: string;
+  sub?: string; seconds?: number; fav?: boolean;
+}
+export interface LibraryList { items: LibraryItem[]; counts: Record<LibraryKind, number>; more: boolean }
 export type AllHit = { where: string; title: string; text: string; when: string; open: { chat?: string; message?: string; href?: string } };
 export type SearchHit = { conversation_id: string; message_id?: string; title: string; snippet: string; project_id: string | null; updated_at: number };
 export type ProjectNote = { id: string; project_id: string; title: string; content: string; enabled: boolean; created_at: number;
@@ -487,6 +494,8 @@ export const api = {
   switchVersion: (cid: string, vid: string) => req<{ messages: Message[]; versions: Versions }>("POST", `/api/conversations/${cid}/versions/${vid}`),
   search: (q: string) => req<SearchHit[]>("GET", `/api/search?q=${encodeURIComponent(q)}`),
   searchAll: (q: string) => req<AllHit[]>("GET", `/api/ask-all?q=${encodeURIComponent(q)}`),
+  library: (kind = "", q = "", before = 0) => req<LibraryList>("GET",
+    `/api/library?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}${before ? `&before=${before}` : ""}`),
   facts: (cid: string) => req<FactsState>("GET", `/api/conversations/${cid}/facts`),
   suggestFacts: (cid: string) => req<FactsState & { facts: string[]; found: number }>("POST", `/api/conversations/${cid}/facts`),
   saveFacts: (cid: string, facts: string[], drop: string[] = []) => req<FactsState & { note: ProjectNote | null }>("POST", `/api/conversations/${cid}/facts/save`, { facts, drop }),

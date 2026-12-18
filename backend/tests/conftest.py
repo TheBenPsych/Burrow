@@ -63,6 +63,7 @@ def _env(tmp_path_factory):
     os.environ["BURROW_POSE_FINDER"] = "off"
     os.environ["BURROW_TAGGER_AUTO"] = "off"
     os.environ["BURROW_CUTOUT_V2"] = "off"
+    os.environ["BURROW_MODEL_ALERTS"] = "off"
     os.environ["BURROW_TRAINER_PYTHON"] = sys.executable
     os.environ["BURROW_TRAINER_SCRIPT"] = str(HERE / "fake_trainer.py")
     os.environ["BURROW_TRAINER_DIR"] = str(root / "sd-scripts")

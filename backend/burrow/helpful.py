@@ -488,7 +488,7 @@ _ABILITY = re.compile(r"^\s*((can|could|do) you (make|draw|create|write|code|sea
 
 
 def ability_note(text: str) -> str:
-    """v0.99.1 (Ben's fourth chat check: "Can you make pictures?" got a picture drawn as a demo): a question about
+    """v0.100.1 (Ben's fourth chat check: "Can you make pictures?" got a picture drawn as a demo): a question about
     what Burrow can do gets a short answer, not the thing itself."""
     if not _ABILITY.search(text or "") or len((text or "").split()) > 9:
         return ""
@@ -576,7 +576,7 @@ _MY_PC = re.compile(
     r"i (have|got)\b|\bcan (i|my (pc|computer|laptop)) run\b", re.I)
 
 
-# v0.99.1 (Ben's fourth chat check: "my laptop fan is loud" was told about the RAM free on the PC running Burrow)
+# v0.100.1 (Ben's fourth chat check: "my laptop fan is loud" was told about the RAM free on the PC running Burrow)
 _OTHER_DEVICE = re.compile(r"\b(laptop|notebook|macbook|mac|phone|iphone|android|tablet|ipad|chromebook|xbox|"
                            r"playstation|ps[45]|router|printer)\b|\b(kid|son|daughter|wife|husband|work|friend|mom|"
                            r"dad|school)'?s? (pc|computer)\b", re.I)

@@ -351,7 +351,7 @@ def test_coordinator_must_chain_pieces_in_order():
     assert "ONE thread" in threads.GATHER_RULES
 
 
-# ---------------------------------------------------------------- v0.99.1 (fourth runs)
+# ---------------------------------------------------------------- v0.100.1 (fourth runs)
 
 def test_no_assembly_thread_and_recipes_stay_unchained(monkeypatch):
     from fastapi.testclient import TestClient
