@@ -153,8 +153,12 @@ def test_zimage_look_trains_with_musubi(monkeypatch, tmp_path):
                       "learning_rate": 1e-4, "strength": 1.0}}
     monkeypatch.setattr(training.trainer, "save", lambda s: None)
     monkeypatch.setattr(training.trainer, "_finish", lambda s, c, m, out: s.update(done_file=str(out)))
-    with open(tmp_path / "log.txt", "w") as log:
-        asyncio.run(training.trainer._run_zimage(s, c, model, run, log))
+    from burrow import hold
+    try:
+        with open(tmp_path / "log.txt", "w") as log:
+            asyncio.run(training.trainer._run_zimage(s, c, model, run, log))
+    finally:
+        hold.release()  # the real run lets the graphics card go in _run; this test calls the step directly
     assert s["done_file"].endswith("zeta_look.safetensors") and Path(s["done_file"]).read_bytes() == b"raw"
     seen = (run / "seen.txt").read_text()
     assert "--network_module=networks.lora_zimage" in seen and "--fp8_base" in seen
