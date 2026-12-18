@@ -601,7 +601,7 @@ window over the chat. Settings: 11 fewer areas (11 to 8), then one redesign each
 Ben asked for in-depth research on whether Burrow uses the best methods and models
 (report: https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r).
 - Card "Fix the six speed problems now, and put the new ideas on the picker?": **Fix now, ideas to picker**
-  (not "Everything on the picker", not "Picture engine fix only"). Built in v1.0.4.
+  (not "Everything on the picker", not "Picture engine fix only"). Built in v1.0.5.
 - Ben: keep this level of research going as a regular check-in. Set up as a scheduled check-up on the 1st and 15th
   of each month.
 - Still open from 2026-12-04: "reference picture for untrained characters" (Yes, never built) is part of batch 27.

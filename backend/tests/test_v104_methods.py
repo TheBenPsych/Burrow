@@ -109,6 +109,11 @@ def test_helper_jobs_use_the_second_lane(monkeypatch):
 
     assert asyncio.run(go()) == [{"type": "token", "text": "ok"}]
     assert seen == {"lane": "side", "think": False}
+    from burrow import goals
+    monkeypatch.setattr(goals, "_active", {"g1": 0})  # a project thread is writing: small jobs keep off its lanes
+    assert not helper.on_lane()
+    monkeypatch.setattr(goals, "_active", {})
+    assert helper.on_lane()
     monkeypatch.setattr(llm.manager, "lanes", 1)
     assert not helper.on_lane()
 

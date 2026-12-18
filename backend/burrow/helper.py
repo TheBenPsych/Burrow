@@ -231,7 +231,10 @@ def on_lane() -> bool:
         return False
     from . import llm
     m = llm.manager
-    return m.state == "ready" and int(getattr(m, "lanes", 1) or 1) >= 2
+    if not (m.state == "ready" and int(getattr(m, "lanes", 1) or 1) >= 2):
+        return False
+    from . import goals
+    return not goals._active  # project threads own both lanes while they write; small jobs use the helper then
 
 
 def picked_id() -> str:
