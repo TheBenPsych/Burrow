@@ -34,6 +34,7 @@ burrow:
   audio_encoders: audio_encoders
   clip_vision: clip_vision
   vae_approx: vae_approx
+  background_removal: background_removal
 burrow_addons:
   custom_nodes: '{nodes}'
 """
@@ -293,6 +294,12 @@ class ComfyManager:
         if not g.get("available"):
             return torch_mb
         return max(torch_mb, g["used_mb"] - self.chat_mb() - self.idle_mb, 0)
+
+    async def object_info_all(self) -> dict[str, Any]:
+        """Every node the engine has, by class name (v0.99.0: to find nodes by their shown names)."""
+        async with httpx.AsyncClient(timeout=30) as c:
+            r = await c.get(f"{self.base_url}/object_info")
+        return r.json() if r.status_code == 200 else {}
 
     async def object_info(self, node: str) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=10) as c:

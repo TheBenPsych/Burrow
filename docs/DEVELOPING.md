@@ -3,7 +3,20 @@
 ## Layout
 ```
 backend/burrow/      FastAPI app (Python 3.12)
-  main.py            HTTP API + serves the built UI
+  main.py            HTTP API + serves the built UI. From v0.98.0 four route groups live in their own files and are
+                     added with app.include_router: web_settings.py (Settings), web_library.py (characters and
+                     projects), web_pictures.py (picture models, making pictures, gallery), web_models.py (installed
+                     models, Hugging Face, downloads, recommended setups). They import shared helpers from main;
+                     main re-exports the names other modules import from it (start_image_job, ImageJobIn, ...)
+  editor.py          picture editor; v0.98.0 two engines (ENGINES: "qwen" Qwen-Image-2.1, "ideogram" Ideogram 4.6 Dev
+                     for changing one picture: Magic Prompt -> reference latent -> 12 steps -> Snapback). Ideogram
+                     node classes are found in the engine's /object_info by shown name (ideo_nodes) and filled by
+                     input type (_fill), so renamed nodes still work. Its HF repo is gated (resolve_paths, terms URL)
+  cutout.py          cut-outs: BiRefNet v2 in the picture engine as a small engine_jobs kit (v0.98.0, 3.3 GB room
+                     check), BiRefNet lite ONNX on the processor as the fallback; never waits on the event loop
+  lighthelper.py     v0.98.0 lighter text reader (fp8) for picture families that have one: fetched after a normal
+                     picture, tested once with the same seed (two scratch pictures, grey difference <= 0.06), kept
+                     or dropped; recipes.json helpers carry "light_of"; setting light_text_reader
   llm.py             starts/stops llama-server as a child process (one model at a time); "faster replies"
                      (speculative decoding: draft-mtp or ngram-mod, retried without on failure)
   attachments.py     pictures and files sent with a message: saving (Pillow, pypdf, docx/odt/epub), FILES block with
@@ -285,6 +298,10 @@ artifacts, so `test_artifacts.py` and UI previews work without a GPU.
 - Every stage: tests pass, CHANGELOG + ROADMAP + README updated, "How to test" checklist for Ben.
 - Every user-facing push: bump `VERSION` in `backend/burrow/config.py` and add a CHANGELOG section using only these
   headings: `### Additions`, `### Changes`, `### Performance fixes`, `### Bug fixes`.
+- Chat page parts that don't need ChatPage's state (files panel, chat settings, thumbs down, retry, story facts,
+  attachments, next steps) live in `frontend/src/components/ChatExtras.tsx` (v0.98.0); pages/Chat.tsx keeps the page.
+- Every "Get it" / install address a button calls must be listed in `backend/tests/test_get_it_buttons.py`, which
+  runs the real route with only the network part of the download replaced. A new button fails that test until added.
 - No emoji in the UI. Interface icons live in `frontend/src/components/icons.tsx`; picture icons (characters, projects,
   setups, guides) in `components/glyphs.tsx` (24×24, 1.8 round strokes, `currentColor`). Characters and projects
   still store an emoji; `<Glyph v={…}>` maps it to a drawing (`EMOJI` table) or shows the first letter. When you add
