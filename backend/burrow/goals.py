@@ -321,6 +321,7 @@ async def run(gid: str) -> dict[str, Any]:
             msgs.insert(1, {"role": "system", "content": shared})
     seen: set[str] = set()
     cut = 0
+    restarts = 0
     ctx = {"cid": g["conversation_id"], "conv": conv, "goal": gid}
     try:
         for step in range(MAX_STEPS):
@@ -346,6 +347,14 @@ async def run(gid: str) -> dict[str, Any]:
                 reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {"think": False, "max_tokens": 3000,
                                                                           "temperature": 0.7, "many": True})
             except llm.LoadError as e:
+                if e.code in ("loading", "lost", "not_loaded", "engine_crashed") and restarts < 3:
+                    # v0.91.2 (Ben's project check: Chapter 1 stopped with "Lost the connection" while the engine
+                    # restarted): wait for the chat model and do the step again.
+                    restarts += 1
+                    _log(g, "The chat model was restarting; waiting for it")
+                    await asyncio.sleep(2)
+                    await _ensure_model()
+                    continue
                 # v0.91.1 a tool call too long for one reply comes back as "Failed to parse tool call arguments":
                 # ask for shorter calls (twice), then finish with what's written instead of stopping with an error.
                 if "parse tool call" not in str(e).lower():

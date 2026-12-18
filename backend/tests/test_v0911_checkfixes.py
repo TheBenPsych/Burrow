@@ -161,3 +161,71 @@ def test_chat_check_fixes():
         assert not helpful.length_note(q), q
     assert helpful.days_note("Plan a cheap 3 day weekend trip to Chicago for two people")
     assert not helpful.days_note("I want to start running. Give me a plan to run a 5K in 8 weeks")
+
+
+# ---------------------------------------------------------------- v0.91.2 (second runs)
+
+def test_thread_waits_out_an_engine_restart(monkeypatch):
+    from burrow import db, goals, llm
+    conv = db.create_conversation("restart test", None, "")
+    gid = goals.create("Write one part", conv["id"])["id"]
+    import json
+    calls = ["lost", "loading", [("write_part", {"text": "gamma " * 20})], [("finish", {"summary": "Done."})]]
+
+    async def complete(msgs, specs, params):
+        c = calls.pop(0)
+        if c == "lost":
+            raise llm.LoadError("Lost the connection to the chat engine (ReadError).", code="lost")
+        if c == "loading":
+            raise llm.LoadError("The chat engine is still starting up.", code="loading")
+        return {"content": "", "tool_calls": [{"id": "x", "name": n, "arguments": json.dumps(a)} for n, a in c]}
+
+    async def ready(*a, **k):
+        return None
+
+    async def nap(*a, **k):
+        return None
+    monkeypatch.setattr(llm.manager, "complete_tools", complete)
+    monkeypatch.setattr(goals, "_ensure_model", ready)
+    monkeypatch.setattr(goals.asyncio, "sleep", nap)
+    monkeypatch.setattr(goals, "_draw", lambda g: ready())
+    out = asyncio.run(goals.run(gid))
+    assert out["state"] == "done" and len(out["parts"]) == 1
+
+
+def test_no_engine_refresh_while_work_waits(monkeypatch):
+    from burrow import faster, projectcheck
+    monkeypatch.setitem(projectcheck.state, "running", True)
+    assert faster.work_waiting()
+
+
+def test_checks_read_tool_names_and_dont_wait_behind_a_stopped_thread():
+    from burrow import projectcheck, selfcheck
+    turn = {"steps": [], "searches": [], "reads": [], "tools": [], "photos": 0}
+    selfcheck._steps_to(turn, {"id": "tool1.message_thread-abc", "text": "Passing the change to the guide · Sent to \"Guide\".",
+                               "state": "done"})
+    assert turn["tools"][0]["name"] == "message_thread"
+    ts = [{"id": "a", "state": "error", "after_id": ""}, {"id": "b", "state": "after", "after_id": "a"},
+          {"id": "c", "state": "after", "after_id": "b"}]
+    assert projectcheck.stuck_behind(ts[2], ts) and not projectcheck.stuck_behind(dict(ts[1], after_id="zz"), ts)
+
+
+def test_second_chat_check_fixes():
+    from burrow import helpful, websearch
+    rec = [{"role": "user", "content": "Are there any good deals on 4K TVs right now?"}, {"role": "assistant", "content": "x [1]"}]
+    assert websearch.keep_topic(['Best 55" TV for a living room'], "Narrow it down for a specific size or room", rec)[0].startswith("4K TVs")
+    assert websearch.keep_topic(["rain tomorrow"], "Is it going to rain tomorrow?", rec) == ["rain tomorrow"]
+    assert "numbered list" in helpful.length_note("How do I get rid of fruit flies in my kitchen?")
+    for q in ("What tire pressure should a 2020 Honda Civic have?", "iPhone or Android for my grandma who just wants to text and video call",
+              "I make $4,000 a month after taxes. How much should I spend on rent?"):
+        assert helpful.length_note(q), q
+
+
+def test_banks_have_fresh_cases():
+    import json
+
+    from burrow import projectcheck, selfcheck
+    active = selfcheck.bank()
+    assert len(active) >= 40 and len({c["id"] for c in selfcheck.bank(True)}) == len(selfcheck.bank(True))
+    assert {"recipe-booklet", "facts-then-story", "status-check"} <= {s["id"] for s in projectcheck.bank()}
+    json.dumps(active)

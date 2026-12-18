@@ -809,6 +809,8 @@ class LlamaManager:
                                 if full.details.get("busy"):
                                     await self.free_side_lane()
                                 raise full
+                            if r.status_code == 503 and "loading" in text.lower():  # v0.91.2 restarting right now
+                                raise LoadError("The chat engine is still starting up.", code="loading")
                             raise LoadError(f"The chat engine returned an error: {text[:500]}", code="engine_error")
                         async for line in r.aiter_lines():
                             if not line.startswith("data:"):
@@ -850,7 +852,7 @@ class LlamaManager:
                 if await self._crashed():
                     raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed") from e
                 raise LoadError(f"Lost the connection to the chat engine ({e.__class__.__name__}). Try again.",
-                                code="engine_error") from e
+                                code="lost") from e
             if not finished and await self._crashed():
                 raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed")
         finally:
@@ -892,6 +894,8 @@ class LlamaManager:
                                 if full.details.get("busy"):
                                     await self.free_side_lane()
                                 raise full
+                            if r.status_code == 503 and "loading" in text.lower():  # v0.91.2 restarting right now
+                                raise LoadError("The chat engine is still starting up.", code="loading")
                             code = "no_tools" if "tool" in text.lower() else "engine_error"
                             raise LoadError(f"The chat engine returned an error: {text[:500]}", code=code)
                         async for line in r.aiter_lines():
@@ -939,7 +943,7 @@ class LlamaManager:
                 if await self._crashed():
                     raise LoadError(CRASHED + self._log_tail(6), code="engine_crashed") from e
                 raise LoadError(f"Lost the connection to the chat engine ({e.__class__.__name__}).",
-                                code="engine_error") from e
+                                code="lost") from e
         finally:
             self.active -= 1
         out_calls = []
@@ -959,6 +963,18 @@ class LlamaManager:
                 await c.post(self.base_url + "/slots/1", params={"action": "erase"})
         except Exception:  # noqa: BLE001 - an engine without the slots endpoint just tries again as it is
             pass
+
+    async def wait_ready(self, wait: float = 300.0) -> bool:
+        """v0.91.2 the engine was restarting (503 "Loading model", or the connection dropped as it stopped): wait for
+        it to be ready again. True when it is."""
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            if self.state == "ready" and self.proc is not None and self.proc.returncode is None:
+                return True
+            if self.state not in ("loading", "ready"):
+                return False
+            await asyncio.sleep(0.5)
+        return False
 
     async def _crashed(self) -> bool:
         """Did the engine die? (Waits a moment, so a crash that just happened shows up with its log.)"""

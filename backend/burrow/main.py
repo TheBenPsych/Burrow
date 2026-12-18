@@ -2551,6 +2551,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             catch_loops = heal and not code_mode and not cont_msg
             healed, looped, checked = False, 0, 0
             trimmed = 0
+            waited_engine = False
             stream_msgs, stream_gen = messages, gen
             draft = ahead.take(cid, cont_msg["id"]) if cont_msg and not body.nudge else None
             ahead.cancel_all()
@@ -2626,6 +2627,16 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                         reasoning.clear()
                         yield step("trim", "Left out the oldest parts of this chat so the reply fits in the model's "
                                    "memory", "done")
+                        continue
+                    if e.code in ("loading", "lost") and not waited_engine and await llm.manager.wait_ready():
+                        # v0.91.2 (Ben's project check: "Loading model" 503): the engine was restarting under this
+                        # reply. Wait for it and carry on instead of ending the reply with an error.
+                        waited_engine = True
+                        so_far = "".join(content)
+                        stream_msgs = [*messages, {"role": "assistant", "content": so_far},
+                                       {"role": "user", "content": CONTINUE_PROMPT}] if so_far.strip() else messages
+                        finish["reason"] = ""
+                        yield step("heal", "The chat engine was restarting; carried on once it was ready", "done")
                         continue
                     if e.code != "engine_crashed" or healed or not heal or not status.get("model_id"):
                         raise

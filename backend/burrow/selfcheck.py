@@ -293,7 +293,10 @@ def _steps_to(turn: dict[str, Any], ev: dict[str, Any]) -> None:
     if sid.startswith("tool") and ev.get("state") in ("done", "error"):
         from . import agent
         say = text.split(":", 1)[0]
-        name = next((n for n, a in agent.ACTIONS.items() if a.get("say") == say), say)
+        m = re.match(r"tool[^.]*\.(\w+)-", sid)  # v0.91.2 the step id names the tool (a progress note hides it)
+        name = m.group(1) if m else next((n for n, a in agent.ACTIONS.items() if a.get("say") == say), say)
+        if m and " · " in text:
+            say = text.split(" · ", 1)[0]
         turn["tools"].append({"name": name, "result": text[len(say) + 1:].strip()[:200]})
         if name == "search_web" and ev.get("state") == "done":  # v0.83.4 the chat's own search tool counts as a search
             turn["searches"].append("(search tool)")
