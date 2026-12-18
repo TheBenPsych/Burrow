@@ -1,4 +1,4 @@
-"""v1.1.4 (batch 27, idea 10) planner + writer blind test (story is paused, so this is a test only: nothing changes).
+"""v1.1.3 (batch 27, idea 10) planner + writer blind test (story is paused, so this is a test only: nothing changes).
 
 The question: does a story read better when your chat model plans each chapter and a second model writes the prose
 (for example Gemma 4 31B, which has the best published creative-writing score among local picks), than when your chat

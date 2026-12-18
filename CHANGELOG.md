@@ -3,24 +3,11 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.1.4] – 2026-12-18 · Story options to test (batch 27, part 4)
-
-This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Story work is paused, so
-both of these are options and tests only: nothing about how stories are written changes by itself.
-
-### Additions
-- **Instant pictures story setup.** The Story setup for 24 GB cards now has an "instant pictures" choice beside it: a
-  mid-size writer and an anime picture model that fit on the card together, so story pictures appear in seconds
-  instead of after a 1 to 2 minute swap. The writing is a little simpler than the main pick, which stays the default.
-- **Story writer blind test** (Settings → Updates and help → More): your chat model writes three short chapters on its
-  own and also plans them, then a second model you pick writes the same chapters from those plans. You see both
-  versions without knowing which is which, pick the better one, and only then see who wrote it. The result is saved in
-  your logs folder.
-
-## [1.1.3] – 2026-12-18 · New models to try (batch 27, part 3)
+## [1.1.3] – 2026-12-18 · New models to try and story options (batch 27, parts 3 and 4)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded
-by itself: each new model has its own Get it button and says its size first.
+by itself: each new model has its own Get it button and says its size first. Story work is paused, so the two story
+items are an option and a test only: nothing about how stories are written changes by itself.
 
 ### Additions
 - **Clips with sound.** Video → "Clip with sound and connected shots" makes a picture move with matching sound
@@ -36,6 +23,13 @@ by itself: each new model has its own Get it button and says its size first.
 - **Read-aloud moods.** Before an audiobook is recorded, the chat model reads the story and marks how each line should
   sound (happy, sad, angry, whispering and more), so the voices follow the scene. Both have switches in
   Settings → Pictures.
+- **Instant pictures story setup.** The Story setup for 24 GB cards now has an "instant pictures" choice beside it: a
+  mid-size writer and an anime picture model that fit on the card together, so story pictures appear in seconds
+  instead of after a 1 to 2 minute swap. The writing is a little simpler than the main pick, which stays the default.
+- **Story writer blind test** (Settings → Updates and help → More): your chat model writes three short chapters on its
+  own and also plans them, then a second model you pick writes the same chapters from those plans. You see both
+  versions without knowing which is which, pick the better one, and only then see who wrote it. The result is saved in
+  your logs folder.
 
 ## [1.1.2] – 2026-12-18 · Same faces (batch 27, part 2)
 

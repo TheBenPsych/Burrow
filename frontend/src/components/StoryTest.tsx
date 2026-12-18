@@ -7,7 +7,7 @@ type View = { running: boolean; step: string; error: string; done: number; total
   planner: string; writer: string; score: { split: number; alone: number; same: number } };
 const WHO = { alone: "One model alone", split: "Planner + writer" };
 
-/** v1.1.4 (batch 27, 10) Settings → Updates and help: does a second model write better from your model's plan? */
+/** v1.1.3 (batch 27, 10) Settings → Updates and help: does a second model write better from your model's plan? */
 export function StoryTestCard() {
   const [v, setV] = useState<View | null>(null);
   const [models, setModels] = useState<InstalledModel[]>([]);

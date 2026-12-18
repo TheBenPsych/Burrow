@@ -14,7 +14,7 @@ export type RecSetup = {
   mode: "swap" | "together" | "chat_only" | "image_only" | "video_only"; summary: string; tips: string[];
   chat: { ctx?: number; temperature?: number; top_p?: number; min_p?: number };
   image: { style?: string; tamer?: boolean }; picks: RecPick[]; alternatives?: RecPick[]; download_gb: number; ready: boolean; applied: boolean; own_card?: boolean;
-  instant?: RecSetup | null;  // v1.1.4 optional: writer and pictures share the card (no swap)
+  instant?: RecSetup | null;  // v1.1.3 optional: writer and pictures share the card (no swap)
 };
 export type RecProject = { id: string; label: string; icon: string; about: string; default?: boolean; soon?: boolean;
   setup: RecSetup | null };

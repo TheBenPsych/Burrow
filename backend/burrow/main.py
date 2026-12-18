@@ -234,7 +234,7 @@ from . import soundclip as _soundclip  # noqa: E402 - v1.1.3 clips with sound (L
 app.include_router(_soundclip.router)
 from . import animatrial as _animatrial  # noqa: E402 - v1.1.3 Anima Turbo side-by-side trial
 app.include_router(_animatrial.router)
-from . import storytest as _storytest  # noqa: E402 - v1.1.4 planner + writer blind test
+from . import storytest as _storytest  # noqa: E402 - v1.1.3 planner + writer blind test
 app.include_router(_storytest.router)
 from . import library as _library  # noqa: E402 - v0.100.0 one Library page for everything made
 app.include_router(_library.router)
