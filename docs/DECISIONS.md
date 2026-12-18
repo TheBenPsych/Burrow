@@ -503,3 +503,9 @@ talk to type, tutorials for every feature (Ben's own idea), and more. Shipped v0
 ## 2026-12-17 · Check chat answers: retire steady questions
 - Ben: stop asking what consistently works and create new unique scenarios. Yes (built v0.90.6: retired cases with
   daily spot-checks, 38 new scenarios).
+
+## 2026-12-18 · Check results follow-ups
+- Make new test questions each round as well. Yes (v0.91.2: 42 steady chat questions retired, 34 new, 3 new
+  project scenarios).
+- Look for further things to improve. Yes (v0.91.3).
+- Run two project threads side by side on the engine's two lanes. Yes ("Yes do that idea", built v0.91.4).
