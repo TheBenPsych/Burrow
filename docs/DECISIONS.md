@@ -561,3 +561,14 @@ Each shown on looks 1, 5 and 6: 1 Teal lagoon, 2 Violet dusk, 3 Ocean blue, 4 Ro
 colour, Solid dark as the default look, Windows glass as an option, and dropping Floating glass. Ben: "let's see full
 mockups". Mockups (Home, Chat with pictures, Settings, each Solid dark and Windows glass):
 https://claude.ai/artifact/NK5hLbc4R921jU7XZBtjpv . Waiting on Ben: changes or "build it".
+
+## 2026-12-18 · Version 1 makeover, batch 26: cleaner look, navigation, settings areas
+Ben asked if the Teal lagoon mockups were clean and modern enough, whether there was too much colour (not enough
+neutral, too much colour in the glass), and for a batch on navigation and each settings area. 22 cards:
+1 cleaner and calmer (neutral charcoal, teal only as accent, fewer borders, bigger sidebar text, quiet New chat),
+2 glass but quieter (grey frost). Navigation: 3 clean sidebar, 4 pin main tools, 5 slim rail that opens on hover,
+6 hide the sidebar (Ctrl+B), 7 projects as folders, 8 where-am-I bar, 9 All tools as a side drawer, 10 Settings as a
+window over the chat. Settings: 11 fewer areas (11 to 8), then one redesign each for 12 Look and feel,
+13 Capabilities, 14 Chat, 15 Memory about you, 16 Skills and connectors, 17 Pictures, 18 Graphics card and memory,
+19 Usage, 20 Storage and backups, 21 Privacy and online, 22 Updates and help. Picks: waiting.
+
