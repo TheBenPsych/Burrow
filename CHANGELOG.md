@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.0.1] – 2026-12-18 · Two threads really work at once, and fixes from the fourth checks
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- **Two threads at once actually happens now**: one failed engine start, long ago, switched off the engine's second
+  lane for that model for good, so threads still took turns (in your last check the waits added up exactly). Burrow
+  now tries the second lane again after a few days, and Check project chats says on top whether threads ran together,
+  and why not if they didn't.
+- **No more doubled headings** in a thread's work ("Handling" then "Handling" again in the hamster guide).
+- **No extra "assemble it" thread**: "3 dinners for a booklet" no longer adds a fourth thread that copies the other
+  three, and the recipes no longer wait for each other.
+- **"Can you make pictures?"** gets a short yes and how to ask, instead of a picture drawn as a demo.
+- **Laptop questions** ("my laptop fan is loud") no longer get told about the PC Burrow runs on.
+
+### Changes
+- Fewer needless web searches: "What can you help me with?", "Tell me something interesting", tip and bedtime sums.
+- When you ask which piece is quickest or cheapest, the project chat lists each number before it picks.
+- Check chat answers: 22 questions that kept passing are retired and 22 new ones added. Check project chats: 2 steady
+  scenarios retired, 3 new ones (two pieces written at the same time, a right answer about the work, a rename midway).
 ## [1.0.0] – 2026-12-18 · Burrow 1.0: a new look, a new logo and simpler navigation
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Your colour choice resets to

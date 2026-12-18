@@ -161,7 +161,12 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Third project check: "facts, then a story" started only the facts thread | Done in v0.96.1 |
 | Third project check: one packing list "grouped by person" split into 5 threads | Done in v0.96.1 |
 | Thirteenth chat check: 6 needless searches, 5 long answers (bored chat built a 1,625-word page), vague follow-up only asked | Done in v0.96.1 |
-| Ben runs both checks again on v0.96.1 (watch "waited" times: two threads at once is new since v0.91.4) | To do |
+| Ben runs both checks again on v0.96.1 (watch "waited" times: two threads at once is new since v0.91.4) | Done (run on v0.96.0) |
+| Fourth project check: threads still took turns (second lane switched off for good after one failed start) | Done in v1.0.1 |
+| Fourth project check: doubled headings (hamster), a 4th "Booklet Assembly" thread, wrong "quickest" answer | Done in v1.0.1 |
+| Fourteenth chat check: "Can you make pictures?" drew a picture; "What can you help with?" searched; laptop got PC numbers | Done in v1.0.1 |
+| Fifth runs on v0.96.2: project 81/81, chat 288/293 (left: burrow-02 search, 4 slightly long answers; covered in v1.0.1) | Done |
+| Ben runs both checks again on v1.0.1 (the summary's "Threads:" line says if two ran at once) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

@@ -463,7 +463,7 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
              if m["role"] in ("user", "assistant") and isinstance(m.get("content"), str)]
     if not msgs[-1:] or msgs[-1]["role"] != "user" or msgs[-1]["content"] != question:
         msgs.append({"role": "user", "content": question})
-    ctx = {"cid": conv["id"], "conv": conv}
+    ctx = {"cid": conv["id"], "conv": conv, "question": question}
     from . import helpful  # v0.83.0 several jobs in one message: a plan card, and every job started this turn
     plan = helpful.plan_card(conv["id"], question) if not coord else ""
     if plan:

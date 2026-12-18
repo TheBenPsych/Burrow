@@ -37,8 +37,10 @@ state: dict[str, Any] = {"running": False, "started_at": 0.0, "finished_at": 0.0
 _task: asyncio.Task | None = None
 
 
-def bank() -> list[dict[str, Any]]:
-    return json.loads(BANK_PATH.read_text(encoding="utf-8"))["scenarios"]
+def bank(everything: bool = False) -> list[dict[str, Any]]:
+    """The scenarios to run: retired ones (steady passes, Ben: new questions every round) are kept for the record."""
+    sc = json.loads(BANK_PATH.read_text(encoding="utf-8"))["scenarios"]
+    return sc if everything else [s for s in sc if not s.get("retired")]
 
 
 def is_test_project(p: dict[str, Any] | None) -> bool:
@@ -152,15 +154,29 @@ def thread_report(t: dict[str, Any]) -> dict[str, Any]:
         if k.startswith(("Wrote", "Plan")):
             k = k.split(" ", 1)[0]
         tools[k] = tools.get(k, 0) + 1
-    titles = [ln[3:].strip().lower() for ln in text.splitlines() if ln.startswith("## ")]
+    # v1.0.1: a repeat is the same part written twice, or a part with its heading twice on top; a "## Ingredients"
+    # under each of three recipes is not one (Ben's fourth check flagged the booklet for that)
+    titles, doubled = [], 0
+    for tx in texts:
+        heads = []
+        for ln in tx.splitlines():
+            if not ln.strip():
+                continue
+            if not ln.lstrip().startswith("#"):
+                break
+            heads.append(" ".join(re.findall(r"[a-z0-9]+", ln.lower())))
+        if heads:
+            titles.append(heads[0])
+            doubled += len(heads) > 1 and (heads[0] in heads[1] or heads[1] in heads[0])
     return {"title": t["title"], "ask": t["ask"], "state": t["state"], "after_id": t.get("after_id", ""),
             "id": t["id"], "summary": t["summary"], "error": t["error"],
             "plan": [s.get("text", "") for s in t["plan"]], "plan_done": t["done"], "plan_total": t["total"],
-            "parts": len(texts), "words": len(_plain(text).split()), "repeated_parts": len(titles) - len(set(titles)),
+            "parts": len(texts), "words": len(_plain(text).split()), "repeated_parts": len(titles) - len(set(titles)) + doubled,
             "steps": len(log), "tools": tools, "questions": sum(1 for e in log if e["text"].startswith("Asked you")),
             "max_steps": "most steps" in (t["summary"] or ""),
             "waited_s": round(start - (g or {}).get("created_at", start), 1) if g and start else 0.0,
             "work_s": round(end - start, 1) if start else 0.0,
+            "start_at": start, "end_at": end if start else 0.0,
             "handed_over": any(m["role"] == "assistant" and m["content"].startswith("**Handed over")
                                for m in db.list_messages(t["conversation_id"])) if t.get("conversation_id") else False,
             "text": text[:12000]}
@@ -203,7 +219,8 @@ def check_scenario(sc: dict[str, Any], first: dict[str, Any], reports: list[dict
                               "why": ", ".join(f"{r['title']}: {r['plan_done']}/{r['plan_total']}" for r in reports)}
         titles = [r["title"].lower() for r in reports]
         out["no_duplicates"] = {"ok": len(titles) == len(set(titles)) and not any(r["repeated_parts"] for r in reports),
-                                "why": "; ".join(r["title"] for r in reports)}
+                                "why": "; ".join(f"{r['title']} ({r['repeated_parts']} repeated)" for r in reports
+                                                 if r["repeated_parts"]) or "same title twice"}
         done_notes = [m for m in coord if m["role"] == "assistant" and " is done." in m["content"]]
         missing = [r["title"] for r in reports if r["state"] == "done" and not any(f"**{r['title']}**" in m["content"] for m in done_notes)]
         out["done_notes"] = {"ok": not missing, "why": "missing for " + ", ".join(missing) if missing else "every finished thread reported"}
@@ -216,6 +233,11 @@ def check_scenario(sc: dict[str, Any], first: dict[str, Any], reports: list[dict
             later = [r for r in reports if r["after_id"]]
             out["in_order"] = {"ok": bool(later) and all(r["handed_over"] for r in later),
                                "why": f"{len(later)} thread(s) waited for another; handed over: {sum(r['handed_over'] for r in later)}"}
+        if ex.get("together") and n >= 2:  # v1.0.1 two pieces that don't need each other write at the same time
+            pairs = [(a, b) for i, a in enumerate(reports) for b in reports[i + 1:]
+                     if a.get("start_at") and b.get("start_at") and a["start_at"] < b["end_at"] and b["start_at"] < a["end_at"]]
+            out["together"] = {"ok": bool(pairs), "why": (f"{pairs[0][0]['title']} and {pairs[0][1]['title']} wrote at once"
+                                                         if pairs else "every thread waited for the one before")}
         if ex.get("same_names") and n >= 2:
             names = set().union(*(_names(r["text"]) for r in reports if not r["after_id"]))
             last = "\n".join(r["text"] for r in reports if r["after_id"]) or reports[-1]["text"]
@@ -243,6 +265,8 @@ def check_then(nxt: dict[str, Any], turn: dict[str, Any], before: int, after: in
     if ex.get("short"):
         w = body_words(turn.get("reply") or "")
         out["short"] = {"ok": w <= ex["short"], "why": f"{w} words"}
+    for rx in ex.get("mention") or []:  # v1.0.1 the answer itself is right ("quickest" picked the slower dinner)
+        out[f"mention:{rx}"] = {"ok": bool(re.search(rx, turn.get("reply") or "", re.I)), "why": "in the reply"}
     if ex.get("answer_from_threads"):
         made = _content_words("\n".join(r["text"] for r in reports)) - _content_words(nxt["say"])
         shared = sorted(_content_words(turn.get("reply") or "") & made)
@@ -299,12 +323,21 @@ async def run_scenario(sc: dict[str, Any], keep: bool = False) -> dict[str, Any]
             "secs": round(time.time() - t0, 1), "first_thread_s": first_thread_s, "ending": ending}
 
 
+def _together_line(results: list[dict[str, Any]]) -> str:
+    """v1.0.1: say whether two threads could write at once, and if not, why (Ben's fourth check: waits added up)."""
+    why = next((r.get("one_at_a_time") for r in results if r.get("one_at_a_time")), "")
+    if any(r.get("side_by_side") == 2 for r in results):
+        return "Threads: two at once" + (f" (not always: {why})" if why else "")
+    return f"Threads: one at a time ({why or 'unknown reason'})"
+
+
 def summary(results: list[dict[str, Any]], model: str, started: float) -> str:
     passed = sum(r["passed"] for r in results)
     total = sum(r["total"] for r in results)
     mins = (time.time() - started) / 60
     lines = [f"# Burrow project check, v{config.VERSION}", "",
-             f"Model: {model or 'unknown'} · {len(results)} scenarios · {passed}/{total} checks passed · {mins:.0f} min", ""]
+             f"Model: {model or 'unknown'} · {len(results)} scenarios · {passed}/{total} checks passed · {mins:.0f} min",
+             _together_line(results), ""]
     for r in results:
         bad = [f"{k} ({v['why']})" for k, v in r["checks"].items() if not v["ok"]]
         lines.append(f"## {r['id']}: {r['passed']}/{r['total']} · {r['secs'] / 60:.1f} min" + (f" · {r['ending']}" if r["ending"] else ""))
@@ -322,8 +355,8 @@ def summary(results: list[dict[str, Any]], model: str, started: float) -> str:
 
 
 async def run(ids: list[str] | None = None, keep: bool = False) -> None:
-    from . import llm
-    scenarios = [s for s in bank() if not ids or s["id"] in ids]
+    from . import goals, llm
+    scenarios = [s for s in (bank(everything=True) if ids else bank()) if not ids or s["id"] in ids]
     started = time.time()
     stamp = time.strftime("%Y%m%d-%H%M", time.localtime(started))
     path = config.LOG_DIR / f"projectcheck-{stamp}.jsonl"
@@ -338,6 +371,7 @@ async def run(ids: list[str] | None = None, keep: bool = False) -> None:
             res = await run_scenario(sc, keep)
             model = model or llm.manager.status().get("model_name") or ""
             res.update(model=model, ctx=int(llm.manager.status().get("ctx") or 0), version=config.VERSION,
+                       side_by_side=goals.side_by_side(), one_at_a_time=goals.why_one_at_a_time(),
                        at=time.strftime("%Y-%m-%d %H:%M:%S"))
             results.append(res)
             with path.open("a", encoding="utf-8") as f:
