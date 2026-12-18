@@ -65,8 +65,22 @@ export type CharacterDraft = Pick<Character, "name" | "avatar" | "description" |
 export type Message = { id: string; role: "user" | "assistant" | "system"; content: string; conversation_id?: string;
   reasoning: string; model: string; created_at: number; truncated?: number; speaker?: string; attachments?: string;
   stats?: string };  // v0.52.0: JSON {secs, tokens, tps, steps}
-export type Attachment = { id: string; kind: "image" | "file"; name: string; bytes: number; width?: number; height?: number;
-  chars?: number; pages?: number; tokens?: number };
+export type Attachment = { id: string; kind: "image" | "file" | "video" | "audio"; name: string; bytes: number; width?: number; height?: number;
+  chars?: number; pages?: number; tokens?: number; seconds?: number; state?: string; status?: string };
+export const mediaUrl = (cid: string, aid: string) => `/api/conversations/${cid}/media/${aid}`;
+const MEDIA_RE = /\.(mp4|webm|mov|mkv|m4v|avi|mp3|wav|m4a|ogg|flac|aac|opus)$/i;
+/** v0.97.0 videos and recordings go up as they are (no 25 MB limit): Burrow watches and listens to them. */
+export const isMedia = (f: File) => f.type.startsWith("video/") || f.type.startsWith("audio/") || MEDIA_RE.test(f.name);
+export async function attachMedia(cid: string, f: File): Promise<Attachment> {
+  const r = await fetch(`/api/conversations/${cid}/media?name=${encodeURIComponent(f.name)}&mime=${encodeURIComponent(f.type)}`,
+    { method: "POST", body: f });
+  if (!r.ok) {
+    let d: any = {};
+    try { d = await r.json(); } catch { /* not json */ }
+    throw new ApiError(typeof d.detail === "string" ? d.detail : `Error ${r.status}`);
+  }
+  return r.json();
+}
 /** The pictures and files sent with a message (stored as JSON text). */
 export function attachmentsOf(m: Message): Attachment[] {
   if (!m.attachments) return [];
@@ -147,7 +161,7 @@ export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb:
 export type OnlineChecks = "updates" | "off" | "all";
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number; online_checks: OnlineChecks;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; auto_continue?: boolean; auto_load_on_start?: boolean; keep_warm: boolean;
-  artifacts: boolean; pictures: boolean; web_auto?: boolean; face_fix: boolean; look_check: boolean; face_match?: boolean; look_tune?: boolean; learn_usuals?: boolean; best_model_auto?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
+  artifacts: boolean; pictures: boolean; web_auto?: boolean; face_fix: boolean; look_check: boolean; clip_check?: boolean; face_match?: boolean; look_tune?: boolean; learn_usuals?: boolean; best_model_auto?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number };
   sampling_mode: "model" | "mine"; no_repeat: NoRepeat; fast_replies: boolean;
   sampling_now: { model: string; label: string; temperature: number; top_p: number | null; top_k: number | null;
@@ -341,7 +355,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
 // ---------- coding helper (Stage 8) ----------
 export type CodeSettings = { code_model: string; code_ctx: number; code_mem_mb: number; code_timeout_min: number;
   code_fail_limit: number; code_think: boolean; code_instructions: string; code_web_default: boolean;
-  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; code_long_jobs: boolean; models: { id: string; name: string }[]; auto_name: string; test_in_game?: boolean };
+  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; code_long_jobs: boolean; page_check?: boolean; models: { id: string; name: string }[]; auto_name: string; test_in_game?: boolean };
 export type CodeProject = { id: string; name: string; starter: string; created_at: number; updated_at: number; burrow_project?: string | null };
 export type CodeFile = { path: string; dir: boolean; depth: number; size?: number; heavy?: boolean };
 export type CodeTaskInfo = { id: string; title: string; state: string; created_at: number; updated_at: number };
@@ -386,7 +400,7 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; auto_continue?: boolean; auto_load_on_start?: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; web_auto: boolean; face_fix: boolean; look_check: boolean; face_match?: boolean; look_tune?: boolean; learn_usuals?: boolean; best_model_auto?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean;
+    artifacts: boolean; pictures: boolean; web_auto: boolean; face_fix: boolean; look_check: boolean; clip_check?: boolean; face_match?: boolean; look_tune?: boolean; learn_usuals?: boolean; best_model_auto?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean;
     sampling_mode: "model" | "mine"; no_repeat: NoRepeat; fast_replies: boolean }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),

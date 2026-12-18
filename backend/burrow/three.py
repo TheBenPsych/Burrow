@@ -616,6 +616,40 @@ async def api_print_fix(request: Request, name: str = "model.stl", height_mm: fl
                                                           "X-Print-Report": json.dumps({k: rep[k] for k in ("size_mm", "grams", "hours", "watertight")})})
 
 
+@router.post("/api/3d/print/drawing")
+async def api_print_drawing(request: Request, name: str = "model.stl", units_mm: float = 1.0) -> Response:
+    """v0.96.0 (batch 17, 7) a measured drawing: front, side and top with sizes in mm (SVG, prints on any printer)."""
+    data = await request.body()
+    if len(data) > 300 * 1024 * 1024:
+        raise HTTPException(413, "That file is too big (over 300 MB).")
+    try:
+        v, t, y_up = await asyncio.to_thread(_load_any, name, data)
+    except (ValueError, KeyError, IndexError, struct.error) as e:
+        raise HTTPException(400, f"Burrow couldn't read that file ({e}).") from None
+    svg = await asyncio.to_thread(meshkit.drawing_svg, _z_up(v, y_up) * units_mm, t, Path(name).stem)
+    return Response(svg, media_type="image/svg+xml")
+
+
+class FitIn(BaseModel):
+    a_name: str = Field("part-a.stl", max_length=200)
+    a: str = Field(..., max_length=140_000_000)
+    b_name: str = Field("part-b.stl", max_length=200)
+    b: str = Field(..., max_length=140_000_000)
+    units_mm: float = 1.0
+
+
+@router.post("/api/3d/print/fit")
+async def api_print_fit(body: FitIn) -> dict[str, Any]:
+    """v0.96.0 (batch 17, 7) do two parts fit together? Both exported in their assembled position."""
+    import base64
+    try:
+        va, ta, ya = await asyncio.to_thread(_load_any, body.a_name, base64.b64decode(body.a.split(",", 1)[-1]))
+        vb, tb, yb = await asyncio.to_thread(_load_any, body.b_name, base64.b64decode(body.b.split(",", 1)[-1]))
+    except (ValueError, KeyError, IndexError, struct.error) as e:
+        raise HTTPException(400, f"Burrow couldn't read a part ({e}).") from None
+    return await asyncio.to_thread(meshkit.fit_report, _z_up(va, ya) * body.units_mm, ta, _z_up(vb, yb) * body.units_mm, tb)
+
+
 # ---------------------------------------------------------------------------------------------- skyboxes
 
 def equirect_to_faces(im: Any, size: int = 1024) -> dict[str, Any]:

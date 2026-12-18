@@ -539,6 +539,10 @@ function ClipCard({ c, onChange, onStarted, go }: { c: Clip; onChange: () => voi
         <button className="btn small primary" onClick={keepGoing}>Go</button>
       </div>}
       {c.params.user_prompt && <div className="hint" style={{ marginTop: 4 }}>{c.params.user_prompt}</div>}
+      {c.params.check && <div className="hint" style={{ marginTop: 4 }}>
+        {c.params.check.ok ? "✓ Checked: moves, and has what you asked for" : `Check: ${(c.params.check.notes || []).join(" ")}`}
+        {(c.params.check.faces || []).map((f: { name: string; score: number }) => ` · ${f.name} ${f.score}% match`).join("")}
+        {c.params.check.redone ? " · made twice, the better one kept" : ""}</div>}
       {err && <ErrorNote>{err}</ErrorNote>}
     </div>
   );

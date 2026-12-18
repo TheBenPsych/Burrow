@@ -98,8 +98,10 @@ async def animate(pid: str, body: AnimateIn) -> dict[str, Any]:
     return start_clip(pic, body.prompt, image_id)
 
 
-def start_clip(pic: dict[str, Any], prompt: str = "", image_id: str = "") -> dict[str, Any]:
-    """Start a 5 second clip from a chat picture (v0.80.0: also used by the chat's make_clip tool)."""
+def start_clip(pic: dict[str, Any], prompt: str = "", image_id: str = "", then: list[str] | None = None) -> dict[str, Any]:
+    """Start a 5 second clip from a chat picture (v0.80.0: also used by the chat's make_clip tool). v0.97.0: `then` adds
+    more 5-second shots (a shot list), up to 15 seconds in all."""
+    then = [t.strip()[:600] for t in (then or []) if t and t.strip()][:2]
     image_id = image_id or pic["image_ids"][0]
     engine = pick_engine()
     if not engine:
@@ -107,7 +109,7 @@ def start_clip(pic: dict[str, Any], prompt: str = "", image_id: str = "") -> dic
                                  "→ Video and press Get it on Wan 2.2 Animate.")
     try:
         job = video.manager.start({"engine": engine, "quality": "fast", "prompt": prompt.strip(), "negative": "",
-                                   "image_id": image_id, "seconds": 5, "then": [], "seed": -1, "loras": [],
+                                   "image_id": image_id, "seconds": 5 * (1 + len(then)), "then": then, "seed": -1, "loras": [],
                                    "anime": None, "speedup": True, "lively": True, "extend_of": "", "hd_of": "",
                                    "start_image": "", "shape": ""})
     except video.VideoError as e:
@@ -135,7 +137,11 @@ def on_picture_done(job: dict[str, Any]) -> None:
     db.update_conversation(r[1], {"settings": s})
     pic = {"id": r[0], "conversation_id": r[1], "image_ids": [im["id"] for im in job["images"]]}
     try:
-        start_clip(pic, str((want or {}).get("motion") or ""))
+        then = list((want or {}).get("then") or [])
+        if then:  # v0.97.0 a shot list
+            start_clip(pic, str((want or {}).get("motion") or ""), then=then)
+        else:
+            start_clip(pic, str((want or {}).get("motion") or ""))
     except HTTPException:
         pass  # no video model any more: the picture just stays a picture
 

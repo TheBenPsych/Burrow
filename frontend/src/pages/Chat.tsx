@@ -13,7 +13,7 @@ import { StylesDialog, useStyles } from "../components/Styles";
 import { deleteChatsWithUndo, toast, watchReply } from "../components/Toast";
 import { work } from "../work";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, FactsState, Message, Project, SystemInfo, VersionInfo, api, attachmentUrl, attachmentsOf, exportUrl, fmtBytes, req, streamChat } from "../api";
+import { AboutYou, Attachment, Character, InstalledModel, ContextInfo, Conversation, FactsState, Message, Project, SystemInfo, VersionInfo, api, attachMedia, attachmentUrl, attachmentsOf, isMedia, mediaUrl, exportUrl, fmtBytes, req, streamChat } from "../api";
 import type { PicClip } from "../components/ChatPicture";
 import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
@@ -535,10 +535,15 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (!conv) return;
     setError("");
     for (const f of files.slice(0, 10)) {
-      if (f.size > 25 * 1024 * 1024) { setError(`${f.name} is ${fmtBytes(f.size)}. Files up to 25 MB can be attached.`); continue; }
+      if (f.size > 25 * 1024 * 1024 && !isMedia(f)) { setError(`${f.name} is ${fmtBytes(f.size)}. Files up to 25 MB can be attached.`); continue; }
       const tmp = "up-" + Math.random().toString(36).slice(2);
       setAtts((a) => [...a, { id: tmp, kind: f.type.startsWith("image/") ? "image" : "file", name: f.name, bytes: f.size, uploading: true }]);
       try {
+        if (isMedia(f)) {  // v0.97.0 Burrow watches and listens to it while you type
+          const att = await attachMedia(conv.id, f);
+          setAtts((a) => a.map((x) => (x.id === tmp ? att : x)));
+          continue;
+        }
         const data = await new Promise<string>((ok, bad) => {
           const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("Couldn't read that file")); r.readAsDataURL(f);
         });
@@ -636,6 +641,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       const ids: string[] = [];
       for (const f of files) {
         try {
+          if (isMedia(f)) { ids.push((await attachMedia(conv.id, f)).id); continue; }
           const data = await new Promise<string>((ok, bad) => {
             const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("Couldn't read that file")); r.readAsDataURL(f);
           });
@@ -1859,12 +1865,48 @@ function MessageAttachments({ m }: { m: Message }) {
   const cid = (m as Message & { conversation_id?: string }).conversation_id || "";
   return (
     <div className="msg-atts">
-      {list.map((a) => a.kind === "image" ? (
+      {list.map((a) => a.kind === "video" || a.kind === "audio" ? <MediaPlayer key={a.id} cid={cid} a={a} /> : a.kind === "image" ? (
         <img key={a.id} className="msg-att-img" src={attachmentUrl(cid, a.id)} alt={a.name} title={a.name}
           onClick={() => openSide({ title: a.name, kind: "image", url: attachmentUrl(cid, a.id) })} />
       ) : (
         <FileCard key={a.id} cid={cid} id={a.id} name={a.name} sub={a.pages ? `${a.pages} pages` : fmtBytes(a.bytes)} />
       ))}
+    </div>
+  );
+}
+
+
+/** v0.97.0 a video or recording in the chat: a player, and how far Burrow got watching it. [m:ss] buttons in
+ *  replies jump the newest player to that moment. */
+function MediaPlayer({ cid, a }: { cid: string; a: Attachment }) {
+  const [st, setSt] = useState<{ state?: string; status?: string; saw?: number; heard?: number }>({ state: a.state, status: a.status });
+  const ref = useRef<HTMLVideoElement & HTMLAudioElement>(null);
+  useEffect(() => {
+    if (st.state !== "watching") return;
+    const t = setInterval(() => fetch(`${mediaUrl(cid, a.id)}/state`).then((r) => r.json()).then(setSt).catch(() => {}), 3000);
+    return () => clearInterval(t);
+  }, [cid, a.id, st.state]);
+  useEffect(() => {
+    const seek = (e: Event) => {
+      const el = ref.current;
+      const all = document.querySelectorAll(".burrow-media");
+      if (!el || all[all.length - 1] !== el) return;  // only the newest player in the chat
+      el.currentTime = (e as CustomEvent<number>).detail;
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.play().catch(() => {});
+    };
+    window.addEventListener("burrow-seek", seek);
+    return () => window.removeEventListener("burrow-seek", seek);
+  }, []);
+  return (
+    <div className="msg-media">
+      {a.kind === "video"
+        ? <video ref={ref} className="burrow-media" src={mediaUrl(cid, a.id)} controls preload="metadata" style={{ maxWidth: "100%", maxHeight: 360, borderRadius: 8 }} />
+        : <audio ref={ref} className="burrow-media" src={mediaUrl(cid, a.id)} controls preload="metadata" style={{ width: "100%" }} />}
+      <div className="hint" style={{ marginTop: 4 }}>{a.name}
+        {st.state === "watching" ? <> · <span className="spinner" /> {st.status || "Watching…"}</>
+          : st.state === "error" ? ` · ${st.status}`
+          : st.state === "ready" ? ` · Burrow ${a.kind === "video" && st.saw ? "watched and " : ""}listened to it` : ""}</div>
     </div>
   );
 }

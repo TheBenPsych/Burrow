@@ -1,0 +1,117 @@
+"""v0.96.0 (batch 17, idea 5) web pages Burrow makes are checked at phone and PC size before you see them.
+
+The page is opened in the same locked browser Burrow's browser use has (on the processor, no internet: a page that
+needs something online simply shows without it), once as a phone (390 × 844) and once as a PC (1366 × 768). It
+looks for what usually goes wrong: the page wider than the screen (sideways scrolling on a phone), parts that stick
+out past the edge, text too small to read on a phone, buttons too small to tap, pictures that don't load and script
+errors. When something is found, a card under the reply lists it with a Fix them button.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+from typing import Any
+
+from . import db
+
+SIZES = {"phone": {"width": 390, "height": 844}, "PC": {"width": 1366, "height": 768}}
+TIMEOUT = 25
+
+CHECK_JS = r"""
+(W) => {
+  const out = {wide: 0, past: [], tiny: 0, small_taps: 0, broken: 0,
+    viewport: !!document.querySelector('meta[name=viewport]')};
+  out.wide = Math.max(0, document.documentElement.scrollWidth - W);
+  const seen = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'; };
+  const name = (el) => (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && typeof el.className === 'string'
+    ? '.' + el.className.trim().split(/\s+/)[0] : ''));
+  for (const el of document.body ? document.body.querySelectorAll('*') : []) {
+    if (!seen(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.right > W + 2 && r.left < W && out.past.length < 5 && !['html','body'].includes(el.tagName.toLowerCase())) {
+      const p = el.parentElement; if (!p || p.getBoundingClientRect().right <= W + 2) out.past.push(name(el));
+    }
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 2);
+    if (own && parseFloat(getComputedStyle(el).fontSize) < 12) out.tiny++;
+    if (el.matches('a,button,input,select,textarea,[role=button]') && (r.height < 30 || r.width < 30)) out.small_taps++;
+  }
+  for (const im of document.images) if (im.complete && im.naturalWidth === 0 && im.src && !im.src.startsWith('http')) out.broken++;
+  return out;
+}
+"""
+
+
+def on() -> bool:
+    return db.get_setting("page_check", True) is not False
+
+
+def problems_of(size: str, r: dict[str, Any], errors: list[str]) -> list[str]:
+    out = []
+    if size == "phone" and r.get("viewport") is False:
+        out.append('On a phone the whole page shows shrunk to fit (it has no viewport line). Add <meta name="viewport" '
+                   'content="width=device-width, initial-scale=1"> to its head.')
+    if r.get("wide", 0) > 4:
+        out.append(f"On a {size} the page is {r['wide']} px wider than the screen, so it scrolls sideways"
+                   + (f" ({', '.join(r['past'][:3])} sticks out)" if r.get("past") else "") + ".")
+    elif r.get("past"):
+        out.append(f"On a {size}, {', '.join(r['past'][:3])} goes past the edge of the screen.")
+    if size == "phone" and r.get("tiny", 0) >= 3:
+        out.append(f"On a phone, {r['tiny']} bits of text are smaller than 12 px (hard to read).")
+    if size == "phone" and r.get("small_taps", 0) >= 2:
+        out.append(f"On a phone, {r['small_taps']} buttons or links are smaller than 30 px (hard to tap).")
+    if r.get("broken"):
+        out.append(f"{r['broken']} picture(s) don't load.")
+    out += [f"Script error: {e}" for e in errors[:2]]
+    return out
+
+
+async def check(html: str) -> dict[str, Any]:
+    """{"problems": [...], "ran": bool}. Never raises."""
+    try:
+        return await asyncio.wait_for(_check(html), TIMEOUT)
+    except Exception as e:  # noqa: BLE001 - no browser here, or the page hung: say nothing rather than guess
+        return {"problems": [], "ran": False, "error": str(e)[:200]}
+
+
+async def _offline(route: Any) -> None:
+    """No internet for the page being checked (nothing it loads can reach out)."""
+    if route.request.url.startswith(("data:", "about:", "blob:")):
+        await route.continue_()
+    else:
+        await route.abort()
+
+
+async def _check(html: str) -> dict[str, Any]:
+    from playwright.async_api import async_playwright
+    async with async_playwright() as pw:
+        browser = None
+        tries: list[dict[str, Any]] = [{"channel": "msedge"}, {"channel": "chrome"}, {}] if sys.platform == "win32" else [{}]
+        for extra in tries:
+            try:
+                browser = await pw.chromium.launch(headless=True, args=["--disable-gpu", "--mute-audio"], **extra)
+                break
+            except Exception:  # noqa: BLE001 - the next browser
+                continue
+        if browser is None:
+            return {"problems": [], "ran": False}
+        problems: list[str] = []
+        try:
+            for size, vp in SIZES.items():
+                ctx = await browser.new_context(viewport=vp, is_mobile=size == "phone", has_touch=size == "phone",
+                                                service_workers="block", accept_downloads=False)
+                await ctx.route("**/*", _offline)
+                page = await ctx.new_page()
+                errors: list[str] = []
+                page.on("pageerror", lambda e: errors.append(str(e).split("\n")[0][:160]))
+                await page.set_content(html, wait_until="load", timeout=10000)
+                await page.wait_for_timeout(400)
+                r = await page.evaluate(CHECK_JS, vp["width"])
+                for p in problems_of(size, r, errors):
+                    if p not in problems:
+                        problems.append(p)
+                await ctx.close()
+        finally:
+            await browser.close()
+        return {"problems": problems, "ran": True}

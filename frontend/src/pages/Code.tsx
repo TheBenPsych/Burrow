@@ -225,6 +225,8 @@ function HelperSettings() {
           onChange={(e) => save({ coding_mode: e.target.checked })} /> Coding mode in chats: coding questions get calm settings and the coding model, never a story character</label>
         <label className="row" style={{ marginBottom: 14 }}><input type="checkbox" checked={s.code_self_check}
           onChange={(e) => save({ code_self_check: e.target.checked })} /> Check code in chat replies for mistakes before it's final (a little slower)</label>
+        <label className="row" style={{ marginBottom: 14, marginTop: -6 }}><input type="checkbox" checked={s.page_check !== false}
+          onChange={(e) => save({ page_check: e.target.checked })} /> Check web pages at phone and PC size before you see them (a few seconds)</label>
         <label className="row" style={{ marginBottom: 14, marginTop: -6 }}><input type="checkbox" checked={s.code_long_jobs}
           onChange={(e) => save({ code_long_jobs: e.target.checked })} /> Long jobs: keep going past {60} steps while the plan keeps moving forward (up to 240)</label>
         <label className="field"><span className="lbl">Standing instructions (it reads these every step)</span>

@@ -107,6 +107,7 @@ def test_thread_plan_ticks_and_cut_off_recovery(monkeypatch):
         "cut", "cut",
         [("write_part", {"title": "Two", "text": "beta " * 30})],
         [("finish", {"summary": "Both parts written."})],
+        [("finish", {"summary": "Both parts written; saving is automatic."})],  # v0.96.0 sent back once
     ]
     import json
 

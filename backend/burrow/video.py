@@ -34,7 +34,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from . import cards, civitai, comfy, config, db, downloads, fit, gpu, hold, images, warm
+from . import cards, civitai, clipcheck, comfy, config, db, downloads, fit, gpu, hold, images, warm
 from .speedup import clip_cache
 from .vram import RoomError, swapper
 
@@ -1184,6 +1184,37 @@ class VideoJobs:
         src = config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
         if not src.exists():
             raise VideoError("The clip file is missing after making it.", "no_output")
+        check: dict[str, Any] | None = None
+        if clipcheck.on() and not p.get("hd_of"):  # v0.97.0 the clip checks itself (processor only)
+            who = list((picture or {}).get("params", {}).get("character_ids") or []) if isinstance(
+                (picture or {}).get("params"), dict) else []
+            job["status"] = "Checking the clip…"
+            check = await asyncio.to_thread(clipcheck.check, src, p.get("prompt") or prompt, who)
+            if (not check.get("ok") and quality == "fast" and clips == 1 and not extend and not single
+                    and not self._cancelled(job)):
+                job["status"] = f"{' '.join(check.get('notes') or [])} Making it once more…"
+                settings["seed"] = int(settings["seed"]) + 7919
+                workflow = await build()
+                sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
+                per_clip = max(1, len(sampler_ids) // clips)
+                state["phase"] = 0
+                try:
+                    again = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel,
+                                                    timeout=comfy.JOB_TIMEOUT)
+                except comfy.ComfyError:
+                    again = []
+                if again and not self._cancelled(job):
+                    src2 = config.COMFY_WORK_DIR / "output" / (again[0].get("subfolder") or "") / again[0]["filename"]
+                    if src2.exists():
+                        check2 = await asyncio.to_thread(clipcheck.check, src2, p.get("prompt") or prompt, who)
+                        check2["redone"] = True
+                        if clipcheck.rank(check2) > clipcheck.rank(check):
+                            src.unlink(missing_ok=True)
+                            src, check, seed = src2, check2, int(settings["seed"])
+                        else:
+                            src2.unlink(missing_ok=True)
+                            check["redone"] = True
+            job["clip_check"] = check
         VIDEO_DIR.mkdir(parents=True, exist_ok=True)
         name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}{src.suffix or '.webm'}"
         await asyncio.to_thread(shutil.move, str(src), VIDEO_DIR / name)  # a full copy when on another drive
@@ -1198,6 +1229,8 @@ class VideoJobs:
                       loras=p.get("loras") or [], took_s=round(took), source="picture" if image_id_of(p) else "text",
                       start_upload=bool(p.get("start_image")), shape=p.get("shape") or "", hd_of=p.get("hd_of") or "",
                       clips=clips, then=then[:clips - 1], extend_of=p.get("extend_of") or "")
+        if check:
+            record["check"] = {k: check[k] for k in ("ok", "notes", "move", "score", "faces", "redone") if k in check}
         video = add_video(name, job.get("image_id") or image_id_of(p), prompt, record, width, height, all_frames, e["fps"])
         job.update(state="done", status="Done", video=video, seed=seed)
         if not p.get("hd_of"):

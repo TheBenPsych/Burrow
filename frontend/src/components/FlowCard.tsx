@@ -198,6 +198,17 @@ function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: strin
       {err && <p className="warn-text">{err}</p>}
     </div>;
   }
+  if (c.kind === "shots") {  // v0.97.0 a shot list to OK before a longer clip starts
+    const shots = (c.options[0]?.detail || "").split(" / ").filter(Boolean);
+    return <div className={"build-card choice-card" + (done ? " ok" : "")} role="group" aria-label={c.question}>
+      <div className="build-head"><b className="grow">{c.question}</b></div>
+      <ol className="plan-list">{shots.map((t, i) => <li key={i}><b>{i * 5}-{i * 5 + 5} s</b> · {t}</li>)}</ol>
+      {!done && <div className="row" style={{ gap: 8 }}>{c.options.map((o, i) =>
+        <button key={i} className={"btn small" + (i === 0 ? " primary" : " ghost")} disabled={busy} onClick={() => pick(i)}>{o.label}</button>)}</div>}
+      {c.result && <p className="hint">{c.result}</p>}
+      {err && <p className="warn-text">{err}</p>}
+    </div>;
+  }
   if (c.kind === "note") {  // v0.81.2 a plain line under the reply ("this picture starts moving once it's drawn")
     return <div className="build-card choice-card one" role="status"><span className="grow">{c.question}</span></div>;
   }

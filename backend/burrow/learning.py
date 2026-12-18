@@ -428,7 +428,7 @@ def transcribe_file(path: Path, job: dict[str, Any]) -> list[dict[str, Any]]:
         total = float(getattr(info, "duration", 0) or 0)
         job["language"] = getattr(info, "language", "")
         for s in it:
-            segs.append({"start": round(s.start, 1), "text": s.text.strip()})
+            segs.append({"start": round(s.start, 1), "end": round(s.end, 1), "text": s.text.strip()})
             if total:
                 job["status"] = f"Listening… {int(min(s.end / total, 1) * 100)}%"
             if job.get("cancel"):
