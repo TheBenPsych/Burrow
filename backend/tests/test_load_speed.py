@@ -155,3 +155,36 @@ def test_engine_help_is_kept_between_starts(monkeypatch, tmp_path):
     assert llm._engine_help() == "--load-mode" and len(calls) == 1
     llm._help_cache.clear()  # the app was closed and opened again
     assert llm._engine_help() == "--load-mode" and len(calls) == 1
+
+
+def test_load_during_engine_download_is_not_timed(monkeypatch):
+    """v0.96.2: Ben's Qwen4 took 75 s while the new picture engine downloaded and unpacked at the same time."""
+    from burrow import desktop, llm
+    monkeypatch.setitem(desktop._jobs, "pictures", {"state": "working"})
+    assert llm.disk_busy()
+    monkeypatch.setitem(desktop._jobs, "pictures", {"state": "done"})
+    assert not llm.disk_busy()
+
+
+def test_picture_engine_update_waits_for_chat_model(monkeypatch):
+    import asyncio
+
+    from burrow import desktop, startup
+    order = []
+
+    async def fake_inner(delay):
+        order.append("chat")
+
+    async def fake_update():
+        order.append("pictures")
+        return True
+
+    monkeypatch.setattr(startup, "_auto_load", fake_inner)
+    monkeypatch.setattr(desktop, "pictures_outdated", lambda: True)
+    monkeypatch.setattr(desktop, "update_picture_engine", fake_update)
+
+    async def run():
+        await startup.auto_load(0)
+        await asyncio.gather(*startup._background)
+    asyncio.run(run())
+    assert order == ["chat", "pictures"]

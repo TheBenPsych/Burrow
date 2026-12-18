@@ -3,6 +3,19 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.96.2] – 2026-12-18 · Chat model loads at full speed after an update
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Performance fixes
+- **The picture engine update waits its turn**: after an update, the newer picture engine (about 2 GB) used to
+  download and unpack while your chat model was loading from the same drive, so Qwen4 took 75 seconds. It now starts
+  once the chat model is ready.
+
+### Bug fixes
+- **Load times stay honest**: a load slowed by Burrow's own downloads no longer counts toward the "loads in" time in
+  the model menu, or toward picking the quicker way to read a model. Old timings are cleared once so they start fresh.
+
 ## [0.96.1] – 2026-12-18 · Fixes from the third project and chat checks
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

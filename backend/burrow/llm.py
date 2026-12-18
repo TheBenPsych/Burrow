@@ -79,7 +79,7 @@ def no_mmap_args(help_text: str | None = None, read: str = "none") -> list[str]:
 LAZY_MAPPED = "lazy_mapped_models"  # {model_id: True}: read-in didn't start for this word-table model: map it whole
 DIO_OFF = "direct_read_off_models"  # {model_id: True}: the engine didn't start reading this model straight from the drive
 FAST_READ = "fast_model_read"  # setting, default on: read models straight from the drive in big pieces
-READ_TIMES = "model_read_seconds"  # v0.91.5 {model_id: {"none": s, "dio": s}}: engine start to ready, timed on this PC
+READ_TIMES = "model_read_seconds_2"  # v0.96.2 new name: drops times taken during an engine update. v0.91.5 {model_id: {"none": s, "dio": s}}: engine start to ready, timed on this PC
 
 
 def engine_has_dio(help_text: str) -> bool:
@@ -117,6 +117,16 @@ def read_mode(help_text: str, model_id: str, paths: list[Path], warm_cached: Any
     if not times.get("dio"):
         return "dio"
     return "dio" if float(times["dio"]) < float(times["none"]) * 0.9 else "none"
+
+
+def disk_busy() -> bool:
+    """v0.96.2: Burrow itself is reading or writing big files (preloading a model, downloading or unpacking an
+    engine). A load timed then says nothing about which read is faster, so it isn't kept."""
+    try:
+        from . import desktop, warm
+        return warm.preloader.busy() or any(j.get("state") == "working" for j in desktop._jobs.values())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def note_read_time(model_id: str, read: str, seconds: float) -> None:
@@ -405,6 +415,7 @@ class LlamaManager:
         self.mapped = False  # the engine maps its model file (Qwen4): Windows needs its memory trimmed now and then
         self.read_in = False  # v0.78.3: a word-table model read in once instead of mapped (see file_args)
         self.direct = False  # v0.90.3: the model was read straight from the drive (read_mode "dio")
+        self.disk_shared = False  # v0.96.2: other big disk work ran when this load started
         self.read_kind = ""  # v0.91.5: "none"/"dio" when this load read the model from the drive (timed per way)
         self.load_seconds = 0.0  # how long the last load took, start to ready (shown next to "Ready")
         self._lock = asyncio.Lock()
@@ -666,6 +677,7 @@ class LlamaManager:
             finally:
                 log.close()
             self.started_at = time.time()
+            self.disk_shared = disk_busy()
             proc = self.proc
 
         trimmer = asyncio.create_task(self._trim_while_loading(proc)) if self.mapped else None
@@ -739,13 +751,14 @@ class LlamaManager:
             from . import desktop
             if desktop.on_trial():
                 await asyncio.to_thread(desktop.trial_passed)
-        if self.read_kind and self.started_at:
+        if self.read_kind and self.started_at and not self.disk_shared and not disk_busy():
             note_read_time(model_id, self.read_kind, time.time() - self.started_at)
         from . import faster
         faster.loaded()  # v0.57.0: the first reply may pick up a saved long chat
         self.load_seconds = round(time.time() - t0, 1)  # includes closing the old model
         from . import speedwatch
-        speedwatch.note_load(model_id, self.load_seconds)  # v0.58.0: real load time on this PC
+        if not self.disk_shared:  # v0.96.2: a load slowed by Burrow's own downloads doesn't count
+            speedwatch.note_load(model_id, self.load_seconds)  # v0.58.0: real load time on this PC
         # Remember what you asked for, not what was squeezed in, so a roomier GPU next time gets the full size.
         db.set_setting("last_model", {"model_id": model_id, "ctx": asked_ctx, "gpu_layers": gpu_layers})
         reuse.forget_engine()
