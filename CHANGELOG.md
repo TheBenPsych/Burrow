@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.91.3] – 2026-12-18 · Faster, tidier project threads
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Threads stick to their own piece**: when a job is split, each thread is told what the others are doing, so the
+  "characters" thread no longer writes the scene too.
+- **A thread that's handed earlier work** knows it already has all of it, and doesn't ask for it again.
+- **The project chat starts threads sooner**: it no longer searches the web first for work it hands to threads (the
+  threads search if they need to), and its short status replies leave out the "Checked:" line.
+
+### Performance fixes
+- **Fewer steps per thread**: each part a thread writes now ticks its checklist by itself, so the AI spends less time
+  re-sending its plan.
+
+### Bug fixes
+- **"Not enough free memory" errors on quick sums** (like counting letters): a quick sum now asks for 1 GB instead of the
+  coding sandbox's 7 GB, and if it still can't run, the answer is worked out without showing an error.
+- **False "looks like a misspelling" warnings** on pages with plain words like "Balloon" and "balloons".
+
 ## [0.91.2] – 2026-12-18 · Fixes from the second project and chat checks, and new test questions
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

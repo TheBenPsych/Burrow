@@ -606,7 +606,8 @@ def _job_close(job: Any) -> None:
 
 
 async def run(project_id: str, command: str, *, internet: bool, on_output: Callable[[str], Awaitable[None] | None],
-              handle: Any = None, timeout_min: int | None = None, check_ram: bool = True) -> dict[str, Any]:
+              handle: Any = None, timeout_min: int | None = None, check_ram: bool = True,
+              mem_mb: int | None = None) -> dict[str, Any]:
     """Run `command` in the project's folder, locked down; streams output to on_output.
     Returns {exit, seconds, timed_out, oom, stopped} like the Docker version."""
     from . import sandbox, warm
@@ -618,6 +619,8 @@ async def run(project_id: str, command: str, *, internet: bool, on_output: Calla
     if sh is None or (WINDOWS and not state().get("ready") and project_id != "_probe"):
         raise SandboxError("The sandbox isn't set up yet. Press Set up on the Code page first.", "not_ready")
     lim = sandbox.limits()
+    if mem_mb:  # v0.91.3 tiny jobs (a quick sum) get a small cap, so they still run when RAM is tight
+        lim["mem_mb"] = min(lim["mem_mb"], mem_mb)
     r = warm.ram()
     if check_ram and r["total_mb"] and r["available_mb"] - lim["mem_mb"] < config.RAM_FLOOR_MB:
         raise SandboxError(f"Not enough free memory to run this safely (the sandbox may use up to {lim['mem_mb'] // 1024} "

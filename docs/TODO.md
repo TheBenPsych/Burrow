@@ -155,7 +155,9 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Twelfth chat check: how-tos lost numbered steps under the word budget; 3 answers 181-193 words | Done in v0.91.2 |
 | Twelfth chat check: "narrow it down" search lost "4K"; "both weigh exactly one pound" counted as a miss | Done in v0.91.2 |
 | Make new test questions as well (Ben, 2026-12-18) | Done in v0.91.2 (42 retired, 34 new chat cases, 3 new project scenarios) |
-| Ben runs both checks again on v0.91.2 | To do |
+| Look for further things to improve after the checks (Ben, 2026-12-18) | Done in v0.91.3 (split scopes, handoff, coordinator search skip, plan ticks, quick-sum memory, page typo false alarm) |
+| Run project threads side by side on the engine's two lanes (party games waited 61 s for the food list) | Idea, not built |
+| Ben runs both checks again on v0.91.3 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

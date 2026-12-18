@@ -110,6 +110,9 @@ def prepare(cid: str, files: list[dict[str, Any]], code: str) -> None:
     (root / "answer.py").write_text(code, encoding="utf-8")
 
 
+CALC_MEM_MB = 1024  # v0.91.3 a quick sum or a short script; the coding sandbox's 7-8 GB cap refused when RAM was tight
+
+
 async def run_code(cid: str, files: list[dict[str, Any]], code: str) -> tuple[str, float, bool]:
     """(output, seconds, ok)."""
     await asyncio.to_thread(prepare, cid, files, code)
@@ -122,7 +125,7 @@ async def run_code(cid: str, files: list[dict[str, Any]], code: str) -> tuple[st
 
     try:
         res = await asyncio.wait_for(sandbox.run(FOLDER, "python3 answer.py", internet=False, on_output=grab,
-                                                 handle=handle), RUN_SECONDS)
+                                                 handle=handle, mem_mb=CALC_MEM_MB), RUN_SECONDS)
     except asyncio.TimeoutError:
         await handle.stop()
         return sandbox.clean("".join(out))[-MAX_OUTPUT:] + f"\n[stopped: took longer than {RUN_SECONDS} seconds]", RUN_SECONDS, False
@@ -174,7 +177,12 @@ async def work_out(cid: str, question: str, history: list[dict[str, Any]], files
         try:
             out, secs, ok = await run_code(cid, files, code)
         except sandbox.SandboxError as e:
-            yield ("step", sid, f"Couldn't run code ({e})", "error")
+            # v0.91.3 (Ben's chat check: "How many r's in strawberry" showed a red memory error, though the answer
+            # was right): a sum that can't run is worked out without code, not shown as a failure
+            if getattr(e, "code", "") == "low_ram":
+                yield ("step", sid, "Worked it out without running code (not enough free memory right now)", "done")
+            else:
+                yield ("step", sid, f"Couldn't run code ({e})", "error")
             break
         yield ("step", sid, f"Ran code ({secs:.1f} s)" if ok else "The code hit an error", "done" if ok else "error")
         msgs.append({"role": "tool", "tool_call_id": call["id"], "content": out})

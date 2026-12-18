@@ -53,7 +53,8 @@ RULES = """You are working on a goal for the user, on your own, step by step, un
 3. You may use the user's Burrow tools (characters, memory, projects, Write page, songs, web search).
 4. If you truly can't go on without the user, call ask_user with one short question, then carry on with anything that
    doesn't depend on the answer. Answers arrive as notes.
-5. After each step, call update_plan again with that step marked done.
+5. Each write_part ticks the next step by itself. Call update_plan again only for a step that wrote nothing, or to
+   change the plan. Several tool calls in one turn are fine (e.g. the last write_part and finish).
 6. When every step is done, call finish with a two-sentence summary. Don't stop early and don't add extra steps."""
 
 GOAL_TOOLS = {
