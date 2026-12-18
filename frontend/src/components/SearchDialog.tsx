@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Project, SearchHit, api, fmtAgo } from "../api";
+import { AllHit, Project, SearchHit, api, fmtAgo } from "../api";
 import { IconSearch } from "./icons";
 import { Glyph } from "./glyphs";
 
@@ -15,6 +15,17 @@ export function SearchDialog({ projects, onClose, onOpen }: {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [sel, setSel] = useState(0);
+  const [all, setAll] = useState<AllHit[]>([]);
+  useEffect(() => {  // v0.97.0 also everywhere else: files, notes, calendar, spending, drafts, pictures…
+    setAll([]);
+    if (q.trim().length < 3) return;
+    const t = setTimeout(() => { api.searchAll(q).then((h) => setAll(h.filter((x) => x.where !== "Chat"))).catch(() => setAll([])); }, 400);
+    return () => clearTimeout(t);
+  }, [q]);
+  const openAll = (h: AllHit) => {
+    if (h.open.chat) { onOpen(h.open.chat); return; }
+    if (h.open.href) { window.location.hash = h.open.href; onClose(); }
+  };
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => {
@@ -37,10 +48,10 @@ export function SearchDialog({ projects, onClose, onOpen }: {
     <div className="overlay top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="search-box" role="dialog" aria-label="Search chats">
         <div className="search-in"><IconSearch />
-          <input ref={input} type="search" value={q} placeholder="Search your chats…" onChange={(e) => setQ(e.target.value)} onKeyDown={key} /></div>
+          <input ref={input} type="search" value={q} placeholder="Search your chats and everything else…" onChange={(e) => setQ(e.target.value)} onKeyDown={key} /></div>
         <div className="search-res">
           {hits === null && <div className="hint" style={{ padding: 14 }}>Type a name, place or words from a message.</div>}
-          {hits?.length === 0 && <div className="hint" style={{ padding: 14 }}>Nothing found.</div>}
+          {hits?.length === 0 && all.length === 0 && <div className="hint" style={{ padding: 14 }}>Nothing found.</div>}
           {hits?.map((h, i) => {
             const p = projects.find((x) => x.id === h.project_id);
             return (
@@ -51,6 +62,12 @@ export function SearchDialog({ projects, onClose, onOpen }: {
               </button>
             );
           })}
+          {all.length > 0 && <div className="faint small" style={{ padding: "10px 14px 4px" }}>In your other things</div>}
+          {all.map((h, i) => <button key={"a" + i} className="hit" onClick={() => openAll(h)}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <strong className="hit-title">{h.where}: {h.title}</strong><span className="faint small">{h.when}</span></div>
+            <div className="snip">{mark(h.text.slice(0, 220))}</div>
+          </button>)}
         </div>
       </div>
     </div>

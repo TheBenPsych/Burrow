@@ -92,6 +92,7 @@ function JobView({ id, onBack, go }: { id: string; onBack: () => void; go: (page
   const [say, setSay] = useState("");
   const [err, setErr] = useState("");
   const [big, setBig] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const load = useCallback(() => req<Job>("GET", `/api/browse/tasks/${id}`).then(setJob).catch((e) => setErr((e as Error).message)), [id]);
   useEffect(() => { load(); }, [load]);
@@ -114,6 +115,16 @@ function JobView({ id, onBack, go }: { id: string; onBack: () => void; go: (page
     try { await req("POST", `/api/browse/tasks/${id}/say`, { text: say }); setSay(""); load(); } catch (x) { setErr((x as Error).message); }
   };
   const stop = async () => { await req("POST", `/api/browse/tasks/${id}/stop`).catch(() => {}); load(); };
+  const mine = job.state === "yours";  // v0.97.0 you took over the browser
+  const take = async () => { setErr(""); try { setJob(await req<Job>("POST", `/api/browse/tasks/${id}/take`)); } catch (x) { setErr((x as Error).message); } };
+  const act = async (b: Record<string, unknown>) => {
+    setErr("");
+    try { setJob(await req<Job>("POST", `/api/browse/tasks/${id}/take/act`, b)); } catch (x) { setErr((x as Error).message); }
+  };
+  const handBack = async () => {
+    setErr("");
+    try { await req("POST", `/api/browse/tasks/${id}/hand-back`, { text: say }); setSay(""); load(); } catch (x) { setErr((x as Error).message); }
+  };
   const remove = async () => { await req("DELETE", `/api/browse/tasks/${id}`).catch(() => {}); onBack(); };
   const done = [...job.events].reverse().find((e) => e.kind === "done");
   const shotUrl = (s: string) => `/api/browse/tasks/${id}/shot/${s}`;
@@ -123,11 +134,18 @@ function JobView({ id, onBack, go }: { id: string; onBack: () => void; go: (page
         <button className="btn" onClick={onBack}>← All jobs</button>
         <strong className="grow" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.title}</strong>
         {live && <button className="btn" onClick={stop}><IconStop /> Stop</button>}
+        {!mine && lastShot && <button className="btn" title="Pause the AI and click and type in its browser yourself" onClick={take}>Take over</button>}
+        {mine && <button className="btn primary" onClick={handBack}>Hand it back</button>}
         {!live && <button className="btn ghost" title="Delete this job" onClick={remove}><IconTrash /></button>}
       </div>
       {lastShot && (
         <figure className="browse-view">
-          <img src={shotUrl(lastShot.shot!)} alt={`The page: ${lastShot.title || lastShot.url}`} onClick={() => setBig(lastShot.shot!)} />
+          <img src={shotUrl(lastShot.shot!)} alt={`The page: ${lastShot.title || lastShot.url}`} style={mine ? { cursor: "crosshair" } : undefined}
+            onClick={(e) => {
+              if (!mine) { setBig(lastShot.shot!); return; }
+              const r = (e.target as HTMLImageElement).getBoundingClientRect();
+              act({ kind: "click", x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+            }} />
           <figcaption className="muted small">{live && <span className="spinner" />} {lastShot.title || "Page"} · {lastShot.url}</figcaption>
         </figure>
       )}
@@ -149,8 +167,23 @@ function JobView({ id, onBack, go }: { id: string; onBack: () => void; go: (page
           <SaveToProject id={id} saved={!!job.saved_to} />
         </div>
       )}
+      {mine && <div className="card stack" style={{ gap: 8, marginTop: 10 }}>
+        <strong>You have the browser</strong>
+        <p className="hint" style={{ margin: 0 }}>Click on the page picture to click there. Type below to type into whatever you clicked. It's the same locked
+          browser: public web pages only, no downloads. Press Hand it back when you're done and the AI carries on from here.</p>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <input type="text" className="grow" value={typed} placeholder="Text to type" onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && typed) { act({ kind: "type", text: typed }); setTyped(""); } }} />
+          <button className="btn small" disabled={!typed} onClick={() => { act({ kind: "type", text: typed }); setTyped(""); }}>Type</button>
+          <button className="btn small" onClick={() => act({ kind: "key", key: "Enter" })}>Enter</button>
+          <button className="btn small" onClick={() => act({ kind: "key", key: "Tab" })}>Tab</button>
+          <button className="btn small" onClick={() => act({ kind: "scroll", down: false })}>Scroll up</button>
+          <button className="btn small" onClick={() => act({ kind: "scroll", down: true })}>Scroll down</button>
+          <button className="btn small" onClick={() => act({ kind: "back" })}>Back</button>
+        </div>
+      </div>}
       {err && <ErrorNote>{err}</ErrorNote>}
-      {!live && (
+      {!live && !mine && (
         <div className="row" style={{ gap: 8, marginTop: 14 }}>
           <input type="text" className="grow" value={say} onChange={(e) => setSay(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && say.trim()) send(); }}

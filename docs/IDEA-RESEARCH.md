@@ -3,6 +3,18 @@
 What Claude looked at before each idea batch, what it found, and what it left out and why. Picks themselves are in
 DECISIONS.md. Newest first.
 
+## Batch 20 · Things to fix and add (2026-12-18)
+- Bug sweep: called all 694 server routes with fake and real ids on the fake-engine server: no 5xx. Fixed from the
+  open to-do list: health.forget_missing on an unplugged drive, avstudio job lists, subs plus-amount card statements.
+- New since batch 18 (kombitz roundup Dec 12, comfyui-wiki Dec 5-9): Ideogram 4.6 Dev sentence edits (int8 ~19 GB
+  fits 24 GB, gated Hugging Face repo, ComfyUI 0.48+), BiRefNet v2 in ComfyUI core (71-625 MB, ~3 GB VRAM at 1024 px,
+  DIS5K for hair and wires, no matting weights yet), FastPAN2 world model (5-20 s, 1248x704, 9.1 GB text encoder +
+  16.1 GB caption LLM, VRAM not published), Direct3D-V3 mesh refine (MIT).
+- Other apps: LM Studio 0.4.30 (Dec 5; Qwen4 lazy-embedding memory estimates, which Burrow already has in
+  gguf.LAZY_TENSORS), Open WebUI 0.13.4 (task boards: like the batch 8 board view No, left out; charts in chat:
+  Burrow's pages already do it).
+- Left out: SenseNova-Realita streaming avatar (needs 4+ RTX 5090s).
+
 ## Batch 18 · Deeper mechanics (2026-12-18)
 - Engines checked: llama.cpp 1.0 (Nov 2026: semver, FP8 KV cache, MoE expert cache `--moe-cache-mib`, safer server
   flags). Expert cache vs a tuned `--n-cpu-moe` on one 3090: only 1-5% faster (developersdigest.tech write-up), so

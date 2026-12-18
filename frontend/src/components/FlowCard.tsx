@@ -198,6 +198,20 @@ function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: strin
       {err && <p className="warn-text">{err}</p>}
     </div>;
   }
+  if (c.kind === "looks") {  // v0.96.0 three looks before a page: pick one, then it's made
+    return <div className={"build-card choice-card" + (done ? " ok" : "")} role="group" aria-label={c.question}>
+      <div className="build-head"><b className="grow">{c.question}</b></div>
+      <div className="looks-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+        {c.options.map((o, i) => <button key={i} className={"look-pick" + (c.picked === i ? " on" : "")} disabled={busy || done}
+          onClick={() => pick(i)} style={{ textAlign: "left", padding: 6, borderRadius: 10, border: "1px solid var(--line, #444)", background: "transparent", color: "inherit", opacity: done && c.picked !== i ? 0.5 : 1 }}>
+          {o.image && <img src={o.image} alt="" style={{ width: "100%", borderRadius: 6, display: "block" }} />}
+          <b style={{ display: "block", marginTop: 4 }}>{o.label}</b>
+          {o.detail && <span className="hint" style={{ margin: 0 }}>{o.detail}</span>}
+        </button>)}
+      </div>
+      {err && <p className="warn-text">{err}</p>}
+    </div>;
+  }
   if (c.kind === "shots") {  // v0.97.0 a shot list to OK before a longer clip starts
     const shots = (c.options[0]?.detail || "").split(" / ").filter(Boolean);
     return <div className={"build-card choice-card" + (done ? " ok" : "")} role="group" aria-label={c.question}>

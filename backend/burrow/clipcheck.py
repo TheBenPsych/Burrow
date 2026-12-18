@@ -1,4 +1,4 @@
-"""v0.97.0 (batch 17, idea 3) clips check themselves, like pictures do.
+"""v0.96.0 (batch 17, idea 3) clips check themselves, like pictures do.
 
 After a clip is made, a few of its frames are looked at on the processor (nothing extra on the graphics card):
 - does it really move? (frames that barely change mean a still clip),
