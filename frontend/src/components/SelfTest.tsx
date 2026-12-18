@@ -104,3 +104,52 @@ export function ChatCheckCard() {
     </div>
   );
 }
+
+type ProjectCheckState = {
+  running: boolean; done: number; total: number; current: string; passed: number; checks: number; file: string;
+  summary: string; error: string; scenarios: number; folder: string; finished_at: number;
+};
+
+/** v0.91.0 Settings → Updates and help: run a few made-up projects through the coordinator and its threads, unattended,
+ * and save what happened to the logs folder for Claude to check. */
+export function ProjectCheckCard() {
+  const [st, setSt] = useState<ProjectCheckState | null>(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => req<ProjectCheckState>("GET", "/api/projectcheck").then(setSt).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!st?.running) return;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [st?.running, load]);
+  const start = async () => {
+    setErr("");
+    try { setSt(await req<ProjectCheckState>("POST", "/api/projectcheck/start", {})); } catch (e) { setErr((e as Error).message); }
+  };
+  const stop = async () => { try { setSt(await req<ProjectCheckState>("POST", "/api/projectcheck/stop")); } catch { /* it ends anyway */ } };
+  const copy = () => navigator.clipboard?.writeText(st?.summary || "").then(() => toast("Copied. Paste it into your chat with Claude.")).catch(() => {});
+  const finished = !!st && !st.running && st.finished_at > 0;
+  return (
+    <div className="card">
+      <h2>Check project chats</h2>
+      <p className="hint" style={{ marginTop: 0 }}>Makes {st?.scenarios || "a few"} test projects and gives each project's coordinator a job,
+        the way you would: a story in chapters, a party plan in two pieces, a quick question, a change halfway through, and
+        characters handed over to a scene. The threads it starts run to the end, and their questions get answered for you.
+        Nothing outside the test projects changes, no pictures are drawn, and the test projects are deleted afterwards.
+        It takes about 30 to 60 minutes, so start it and leave Burrow open. The results are saved in your logs folder for Claude to check.</p>
+      {st?.running && (
+        <p><span className="spinner" /> {st.done} of {st.total} projects done{st.current ? ` · now: ${st.current}` : ""}
+          {st.checks > 0 && <span className="muted"> · {st.passed}/{st.checks} checks passed so far</span>}</p>
+      )}
+      {finished && !st.error && <p className="ok-note">Done: {st.done} projects, {st.passed}/{st.checks} checks passed. Tell Claude it's finished.</p>}
+      {finished && st.error && <p className="hint">{st.error} ({st.done} of {st.total} projects were saved.)</p>}
+      {st?.file && <p className="hint small">Saved in {st.folder}</p>}
+      {err && <ErrorNote>{err}</ErrorNote>}
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        {st?.running ? <button className="btn" onClick={stop}>Stop</button>
+          : <button className="btn primary" onClick={start}>Check project chats</button>}
+        {finished && st.summary && <button className="btn" onClick={copy}>Copy the summary for Claude</button>}
+      </div>
+    </div>
+  );
+}

@@ -238,6 +238,11 @@ class H(BaseHTTPRequestHandler):
                 ("remember", {"fact": "The user likes lighthouse stories"}),
                 ("finish", {"summary": "Wrote part one and asked about the ending."}),
             ])
+        if "start_thread" in names:  # v0.91.0 a project's coordinator starts a thread (Check project chats)
+            last = body["messages"][-1]["content"] if isinstance(body["messages"][-1]["content"], str) else ""
+            if "lighthouse project" in last.lower():
+                return self.script(done, [("start_thread", {"title": "Lighthouse tale", "ask": "Write a short lighthouse story"})])
+            return self.script(done, [])
         if names & {"make_character", "make_tool", "remember"}:  # v0.46.0: the AI uses Burrow's own tools in a chat
             last = body["messages"][-1]["content"] if isinstance(body["messages"][-1]["content"], str) else ""
             if "character" in last.lower():

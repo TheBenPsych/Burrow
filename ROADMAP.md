@@ -42,6 +42,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
 | Everyday answers like Claude | a bank of 123 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.84.1 |
+| Project chats that work like Claude's | "Check project chats" runs test projects through the coordinator and threads; Claude judges the saved runs and tunes them | Started (v0.91.0) |
 
 ## Image to 3D (planned, not built)
 

@@ -34,3 +34,24 @@ Ben asked (2026-12-17) to stop re-asking what keeps working and add new scenario
 check in four runs in a row gets `"retired": "<version>"`. A full run skips retired cases and spot-checks 10 of them
 (a different 10 each day), so a later break still shows up. CI still checks every case's routing. After each run,
 retire what stayed green and add new scenarios for areas the bank doesn't cover yet.
+
+## Check project chats (v0.91.0)
+
+The same idea for projects: `backend/burrow/projectcheck.py` runs the scenarios in
+`backend/burrow/assets/projectcheck_bank.json` (Settings → Updates and help → Check project chats).
+
+- Each scenario makes a test project (its description marks it as one). The coordinator gets `say` through the real
+  chat. The threads it starts run to the end; a question a thread asks gets the scenario's `answer`. `then` turns go to
+  the coordinator afterwards: `"when": "started"` while threads still run (to test changes mid-way), `"done"` after.
+- Test chats are `selfcheck` chats: tools that would change something pretend, `goals._draw` draws nothing, no
+  pop-ups, and threads skip the plan check. The project, its chats, goals and inbox questions are deleted afterwards
+  (or at the next run if Burrow closed mid-run).
+- Results: `logs/projectcheck-<time>.jsonl` (per scenario: coordinator turns and tools, every thread's plan, steps,
+  wait and work time, words, questions and full text, and the rule results) and `logs/projectcheck-latest.md`.
+- Rules (`expect`): `threads` [min, max], `min_words`, `mention` (regex in what the threads wrote), `short` (coordinator
+  reply words), `reply_mentions`, `in_order` (a thread waited and was handed the earlier work), `same_names`
+  (character names carried into the later thread). Always checked when threads ran: finished (no step-limit stop),
+  wrote, plan ticked, no duplicate threads or parts, a done note per thread. `then` rules: `no_new_threads`, `tool`,
+  `short`, `answer_from_threads`. `final.mention` checks a mid-way change reached the work.
+- How Claude judges: did the coordinator split the work sensibly and stay short, did threads hand over and keep names,
+  is the writing good and the right length, how long threads waited vs worked, and how many steps they wasted.
