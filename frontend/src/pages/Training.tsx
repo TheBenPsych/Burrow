@@ -189,6 +189,24 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
             <button className="btn small" onClick={() => go("characters")}>Make pictures to check</button>
           </div>
           <span className="hint">Looks stiff or always the same pose? Lower the strength to 0.6. Face still drifts? Raise it a little.</span>
+          {!!info.tuned?.length && !t.manual && (
+            <div className="hint" style={{ marginTop: 6 }}>Tuned by Burrow for each picture model (best face match):{" "}
+              {info.tuned.map((x) => `${x.model_name} ${x.strength.toFixed(2)}`).join(", ")}.</div>)}
+          {t.manual && (
+            <div className="hint" style={{ marginTop: 6 }}>You set this strength by hand, so it's used on every picture model.{" "}
+              <button className="linkish" onClick={() => api.setTrained(c.id, { auto: true }).then((r) => setT(r.trained)).catch((e) => setErr(e.message))}>
+                Let Burrow tune it per model</button></div>)}
+        </div>
+      )}
+
+      {!!info.bank && info.bank.count > 0 && (
+        <div className="notice" style={{ marginTop: 10 }}>
+          Look bank: {info.bank.count} of {info.bank.full} pictures of {c.name} whose face matched very well. When it's full,
+          Burrow offers to {t.installed ? "retrain" : "train"} the look from them.
+          {info.bank.count >= o.min && !s?.state?.match(/training|preparing|collecting/) && (
+            <button className="btn small" style={{ marginLeft: 8 }} onClick={() => api.retrainFromBank(c.id)
+              .then((r) => { setErr(r.message.startsWith("Training") ? "" : r.message); setS(r.session); setT(r.trained); })
+              .catch((e) => setErr(e.message))}>{t.installed ? "Retrain" : "Train"} from these now</button>)}
         </div>
       )}
 

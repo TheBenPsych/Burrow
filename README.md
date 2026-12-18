@@ -58,6 +58,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 👯 **Two-person pictures**: pick the characters, describe the scene, and Burrow handles the rest: it draws 4
   versions of the scene, keeps the one with everybody in it, works out who is who by their colours, and redraws each
   person with their own look and trained look.
+- 🪪 **Faces that stay the same person**: every picture of a saved character gets a face match score against their
+  portrait (on the processor). A face that misses is touched up or drawn again by itself, trained looks get the best
+  strength for each picture model, and pictures that match very well fill a look bank that can retrain the look.
 - 🎞️ **Video clips**: press **Animate** under any picture and it becomes a short moving clip (2 to 5 seconds) that
   starts from that exact picture, so your characters and anime style stay the same. Fast clips take about 1 to 3
   minutes; press **Make HD** on the ones you like. Pick **10 s** or **15 s** for longer clips (each part starts where

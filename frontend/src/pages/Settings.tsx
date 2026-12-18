@@ -406,6 +406,19 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               colors. The drawing that matches best comes first, and if none match, it draws once more by itself. It runs
               on the processor and adds a few seconds.</p>
             <label className="toggle">
+              <input type="checkbox" checked={s.face_match !== false} onChange={(e) => save({ face_match: e.target.checked })} />
+              Check faces really are the same person (recommended)</label>
+            <p className="hint">Every picture of a saved character gets a face match score against their portrait and locked
+              look (one checker for drawn faces, one for real ones, both on the processor). A face that doesn't match is
+              touched up again, or drawn again when it's a close-up. Pictures that match very well go into the character's
+              look bank, which can train a steadier look later. The checkers download once (about 190 MB).</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.look_tune !== false} onChange={(e) => save({ look_tune: e.target.checked })} />
+              Tune trained looks for each picture model (recommended)</label>
+            <p className="hint">The first time a character's trained look is used with a picture model, Burrow quietly draws four
+              small test pictures at different strengths afterwards and keeps the strength whose face matched best. A strength
+              you set by hand on Train look always wins.</p>
+            <label className="toggle">
               <input type="checkbox" checked={s.picture_check !== false} onChange={(e) => save({ picture_check: e.target.checked })} />
               Check every picture has what you asked for (recommended)</label>
             <p className="hint">On anime and tag-style models, Burrow reads each finished picture and ticks off what you asked for:

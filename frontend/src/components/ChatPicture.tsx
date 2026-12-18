@@ -115,6 +115,15 @@ export function PictureCard({ pic, prompt, writing, onRedo, onCancel, onGoImages
           <button className="linkish" onClick={() => setBefore(!before)}
             title="Burrow redrew the faces (and each person, in group pictures) in more detail after the picture was made. Click to compare.">
             {before ? "Show the touched-up picture" : "Touched up. See it before"}</button>)}
+        {pic?.state === "done" && pic.face_match && !before && (
+          <span className={"pic-match" + (pic.face_match.missed ? " miss" : "")}
+            title="How closely the face matches their portrait and locked look (checked on the processor)">
+            {pic.face_match.missed ? "✗" : "✓"} {pic.face_match.name} · {pic.face_match.score}% match</span>)}
+        {pic?.state === "done" && pic.face_match?.missed && !before && <>
+          {onRedo && <button className="linkish" onClick={() => onRedo(pic)}>Try again</button>}
+          <a className="linkish" href={`#/training/${pic.face_match.character_id}`}
+            title="Train their look again so the face holds better">{pic.face_match.trained ? "Retrain the look" : "Train a look"}</a>
+        </>}
         {showPrompt && <span className="pic-prompt">{pic?.who ? `${pic.who}: ` : ""}{text}</span>}
       </figcaption>
     </figure>

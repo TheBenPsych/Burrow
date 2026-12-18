@@ -34,7 +34,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import cards, comfy, config, db, downloads, gpu, hold, host, images, lineage, llm, warm
+from . import cards, comfy, config, db, downloads, gpu, hold, host, images, lineage, llm, lookbank, warm
 from .vram import swapper
 
 router = APIRouter()
@@ -243,7 +243,10 @@ def trained_lora(c: dict[str, Any], model_id: str | None = None) -> dict[str, An
             best, best_rank, level = look, RANK[lv], lv
     if not best:
         return None
-    return {"id": best["lora"]["id"], "strength": best["strength"], "trigger": best["trigger"], "fit": level}
+    from .looktune import tuned  # v0.93.0: the strength tuned for this look on this picture model, if there is one
+    strength = tuned((c or {}).get("trained") or {}, best["lora"]["id"], model_id)
+    return {"id": best["lora"]["id"], "strength": best["strength"] if strength is None else strength,
+            "trigger": best["trigger"], "fit": level, "tuned": strength is not None}
 
 
 def look_model(c: dict[str, Any]) -> dict[str, Any] | None:
@@ -1141,7 +1144,20 @@ def overview_for(c: dict[str, Any]) -> dict[str, Any]:
             "styles": [{"lora_id": x.get("lora_id"), "tree": x.get("tree", ""), "tree_label": lineage.label(x.get("tree", "")),
                         "name": (db.get_model(x.get("lora_id") or "") or {}).get("name", "")}
                        for x in t.get("styles") or [] if db.get_model(x.get("lora_id") or "")],
-            "tree_label": lineage.label(t.get("tree", "")) if t.get("tree") else ""}
+            "tree_label": lineage.label(t.get("tree", "")) if t.get("tree") else "",
+            "tuned": _tuned_view(t), "bank": lookbank.view(c["id"])}
+
+
+def _tuned_view(t: dict[str, Any]) -> list[dict[str, Any]]:
+    """v0.93.0 the strengths Burrow picked for this look, one per picture model."""
+    out = []
+    for k, v in (t.get("by_model") or {}).items():
+        lora_id, _, model_id = k.partition("|")
+        m = db.get_model(model_id)
+        if m and isinstance(v, (int, float)):
+            out.append({"model_id": model_id, "model_name": m["name"], "strength": float(v),
+                        "main": lora_id == t.get("lora_id")})
+    return out
 
 
 def train_models() -> list[dict[str, Any]]:
@@ -1276,9 +1292,16 @@ async def discard(cid: str) -> dict[str, bool]:
     return {"ok": True}
 
 
+@router.post("/api/characters/{cid}/look-bank/retrain")
+async def retrain_from_bank(cid: str) -> dict[str, Any]:
+    """v0.93.0 train (or retrain) the look from the look bank's best pictures."""
+    return {"message": lookbank.start_retrain(_char(cid)), **overview_for(_char(cid))}
+
+
 class TrainedIn(BaseModel):
     strength: float | None = Field(None, ge=0.1, le=1.5)
     off: bool | None = None
+    auto: bool | None = None  # v0.93.0: True lets Burrow tune the strength per picture model again
 
 
 @router.put("/api/characters/{cid}/trained")
@@ -1289,6 +1312,10 @@ async def set_trained(cid: str, body: TrainedIn) -> dict[str, Any]:
         raise HTTPException(400, f"{c['name']} has no trained look yet.")
     if body.strength is not None:
         t["strength"] = round(body.strength, 2)
+        t["manual"] = True  # your strength wins over the tuned ones (v0.93.0)
+    if body.auto:
+        t["manual"] = False
+        t["by_model"] = {}
     if body.off is not None:
         t["off"] = body.off
     db.update_character(cid, {"trained": t})

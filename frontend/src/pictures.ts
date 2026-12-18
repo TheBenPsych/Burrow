@@ -6,6 +6,7 @@ export type ChatPicture = {
   state: "queued" | "preparing" | "running" | "done" | "error" | "cancelled"; error: string;
   status?: string; step?: number; steps?: number; has_preview?: boolean; preview_n?: number; wait_s?: number | null;
   model_name?: string; width?: number; height?: number; before_id?: string;
+  face_match?: { character_id: string; name: string; score: number; missed: boolean; trained: boolean } | null;
   batch?: number; order?: string[]; working_on?: number;
 };
 export type ChatPictures = {
