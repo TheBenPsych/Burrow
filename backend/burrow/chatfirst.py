@@ -57,6 +57,7 @@ PAGES: dict[str, tuple[str, str]] = {
     "modeltest": ("Test models", "ready-made coding, reasoning and writing tests on several models with speed and memory stats"),
     "projects": ("Projects", "folders of chats with their own instructions"),
     "artifacts": ("Artifacts", "pages, diagrams and documents made in chats"),
+    "library": ("Library", "everything made in one place: pictures, clips, songs and sounds, 3D models"),
     "settings": ("Settings", "every setting"),
 }
 
@@ -438,7 +439,7 @@ async def _page_job(args: dict[str, Any], ctx: dict[str, Any]) -> str:
         return "Say what to make."
     page, label, fn = JOBS[job]
     try:
-        res = await fn({**args, "what": what})
+        res = await fn({**args, "what": what, "_cid": ctx.get("cid", "")})
     except HTTPException as e:
         return f"Couldn't start {label}: {e.detail}"
     except Exception as e:  # noqa: BLE001 - e.g. a missing model; the chat says so
@@ -736,3 +737,6 @@ agent.ACTIONS.update({
                        "params": {"setting": "string", "value": "string"}, "required": ["setting", "value"]},
 })
 agent.EXTRA_WANTS.append(WANTS)
+
+from . import moretools as _moretools  # noqa: E402 - v0.100.0 the rest of the pages, and "again but darker"
+_moretools.install()

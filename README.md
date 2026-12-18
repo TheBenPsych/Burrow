@@ -61,6 +61,14 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🪪 **Faces that stay the same person**: every picture of a saved character gets a face match score against their
   portrait (on the processor). A face that misses is touched up or drawn again by itself, trained looks get the best
   strength for each picture model, and pictures that match very well fill a look bank that can retrain the look.
+- 📚 **Library**: one page (in the sidebar) with everything Burrow made: pictures, clips, songs and sounds, Video and
+  audio results and 3D models, newest first, with a search box. Each one opens the page it came from.
+- 💬 **More from the chat**: "turn my last song into a ringtone", "make my last clip a GIF", "fix my last photo, a
+  bit warmer", "make a Minecraft resource pack in a desert theme", "make a Discord bot that rolls dice", "write a
+  letter to my landlord", "plan 3 days in Rome", "what can I cook with eggs and spinach". Then "again but darker" or
+  "same but 10 seconds" does the last thing again with the change.
+- 🔔 **New model alerts**: once a week Burrow checks the recommended list and leaves an Inbox card for a new model
+  that fits your graphics card. Nothing downloads until you press Get it. Off when Burrow may not go online.
 - 🎞️ **Long clips**: on the Video page, **Long clip from one picture** plays a scene forward for up to 20 seconds in
   one go (FastPAN2, about 38 GB once). The first time, a 2-second test clip checks that your PC has the memory for it.
 - 🎞️ **Video clips**: press **Animate** under any picture and it becomes a short moving clip (2 to 5 seconds) that

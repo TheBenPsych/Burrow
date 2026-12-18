@@ -263,9 +263,9 @@ Plan: docs/plans/manga-colorizer.md.
 
 | Item | Status |
 |---|---|
-| Chat tools for the rest of the pages (Studio, AV, Minecraft, Apps, Helpers) | To do |
-| One Library page | To do |
-| Follow-ups act on the last card | To do |
+| Chat tools for the rest of the pages (Studio, AV, Minecraft, Apps, Helpers) | Done in v0.100.0 |
+| One Library page | Done in v0.100.0 |
+| Follow-ups act on the last card | Done in v0.100.0 ("again but darker" redoes the last job) |
 
 ## More descriptive answers and thinking, like Claude (batch 16, 2026-12-16)
 
@@ -410,9 +410,9 @@ Windows file cache).
 | 20.2 Sharper cut-outs (BiRefNet v2) | Done in v0.98.0 |
 | 20.3 Clips up to 20 s from one picture (FastPAN2, test clip first) | Done in v0.99.0 |
 | 20.4 Picture to 3D tool with a detail pass (Direct3D-V3) | Done in v0.99.0 |
-| 20.5 New model alerts (weekly Inbox card) | To do |
+| 20.5 New model alerts (weekly Inbox card) | Done in v0.100.0 |
 | 20.6 Faster first picture (fp8 text reader, kept only if pictures match) | Done in v0.98.0 |
-| 20.7 Chat-first leftovers (chat tools for other pages, one Library, follow-ups act on last card) | To do |
+| 20.7 Chat-first leftovers (chat tools for other pages, one Library, follow-ups act on last card) | Done in v0.100.0 |
 | 20.9 Every Get it button really starts (GitHub check) | Done in v0.98.0 |
 | 20.10 Split Chat.tsx and main.py | Done in v0.98.0 |
 

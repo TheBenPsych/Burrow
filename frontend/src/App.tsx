@@ -17,6 +17,7 @@ import { Conversation, Project, SystemInfo, UpdateInfo, api } from "./api";
 import { ChatPeekHost, Sidebar } from "./components/Sidebar";
 import { CustomizePage } from "./pages/Customize";
 import { InboxPage } from "./pages/Inbox";
+import { LibraryPage } from "./pages/Library";
 import { work } from "./work";
 import { initLanguage } from "./i18n";
 import { ShortcutsDialog } from "./components/Shortcuts";
@@ -357,6 +358,7 @@ export function App() {
     case "settings": body = <SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
       onUpdate={() => setDialog("update")} updateFail={updateFail} section={route.id} />; break;
     case "artifacts": body = <ArtifactsPage go={go} />; break;
+    case "library": body = <LibraryPage />; break;
     case "customize": body = <CustomizePage tab={route.id} go={go} onChat={(id) => newChatWith(id)} />; break;
     case "inbox": body = <InboxPage go={go} onCount={setInboxOpen} />; break;
     case "chats": body = <ChatsPage convs={convs} projects={projects} go={go} refreshConvs={refreshConvs} />; break;

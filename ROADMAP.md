@@ -50,7 +50,7 @@ Ben (2026-12-18): "Find more things we need to fix or add". Yes to 9 of 10 (No t
 | F | Every Get it button checked for real on GitHub, the two biggest code files split up, faster first picture (lighter text reader, kept only if pictures match) | Done (v0.98.0) |
 | G | Change a picture with one sentence (Ideogram 4.6 Dev), sharper cut-outs (BiRefNet v2) | Done (v0.98.0, shipped with F) |
 | H | Clips up to 20 seconds from one picture (FastPAN2, test clip first), Picture to 3D with a detail pass (Direct3D-V3) | Done (v0.99.0) |
-| I | Chat-first leftovers, new model alerts | Next |
+| I | Chat-first leftovers (more pages from the chat, "again but darker", one Library), new model alerts | Done (v0.100.0) |
 
 ## Chat-first, like Claude (from v0.80.0)
 
@@ -66,7 +66,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Models by asking | "get me a faster story model": the best 3 that fit, Get it button | Done (v0.80.0) |
 | Clips by asking | "make it move" animates the latest (or next) chat picture | Done (v0.80.0) |
 | Open the right page | an Open button under the reply for work that needs a full page | Done (v0.80.0) |
-| Every page's tools in the chat | Studio, Video & audio, Design, 3D, Minecraft, Game maker, Apps, Learn, Helpers run from a sentence, results as cards | Started (v0.81.0: logo, 3D models, texture, icons, tiles, game sounds and music, lessons) |
+| Every page's tools in the chat | Studio, Video & audio, Design, 3D, Minecraft, Game maker, Apps, Learn, Helpers run from a sentence, results as cards | Done (v0.81.0: logo, 3D models, texture, icons, tiles, game sounds and music, lessons; v0.100.0: ringtone, GIF, photo fix, resource pack, apps and bots, letters, trips, meals) |
 | Settings by asking | "make the text bigger", "stop reading aloud", with Undo | Done (v0.81.0) |
 | Story facts list | one button per project chat: suggested facts waiting for you + facts saved in the project | Done (v0.85.1) |
 | Answers and thinking like Claude's (idea batch 16) | choice cards that explain themselves, a clear pick with reasons, "Checked:" line, readable thinking steps, thinking guide, progress lines that say why, why on plans and fixes, one offer at the end | Done (v0.89.0) |
@@ -77,7 +77,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Fast tool picker | the AI picks the area first, then only that area's tools, so small models stay quick | Done (v0.81.0, a quick word check) |
 | Smarter replies | knows what Burrow can do, answers first, asks about blanks, finishes every part, checks its pictures, searches again by itself, always lists sources | Done (v0.82.0) |
 | Smarter replies, part 2 | Claude-style base prompt sized to each model, real photos for "show me", several jobs from one message, documents for long writing, heads-up before big jobs, learns corrections, understands photos, checks numbers, one card for vague asks | Done (v0.83.0) |
-| One Library | Artifacts, pictures, drafts and characters in one searchable page | Next |
+| One Library | everything Burrow made (pictures, clips, songs, Video and audio results, 3D models) in one searchable page | Done (v0.100.0) |
 | First run with no setup pages | the chat says what fits your PC and downloads it after one OK | Done (v0.81.0, a Get it card on the home screen) |
 | Everyday answers like Claude | a bank of 123 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.84.1 |
 | Project chats that work like Claude's | "Check project chats" runs test projects through the coordinator and threads; Claude judges the saved runs and tunes them | Started (v0.91.0) |
