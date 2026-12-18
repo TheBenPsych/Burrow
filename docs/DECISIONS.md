@@ -6,6 +6,18 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
+## Idea batches, batch 20 (2026-12-18) — Waiting
+Ben: "Find more things we need to fix or add". Shown 10 cards on the idea picker (batch 19 is the rename, from
+another thread): 1 change a picture with one sentence (Ideogram 4.6 Dev edits, keeps face and framing), 2 sharper
+cut-outs (BiRefNet v2, built into the picture engine; replaces blocked BEN3), 3 clips up to 20 s from one picture
+(FastPAN2, test clip first), 4 start the picture to 3D tool with a detail pass (Direct3D-V3), 5 new model alerts
+(weekly Inbox card, never downloads by itself), 6 faster first picture (fp8 text reader, kept only if pictures match),
+7 finish the chat-first leftovers (chat tools for the other pages, one Library, follow-ups act on the last card),
+8 Try it buttons in What's new, 9 every Get it button really starts (GitHub check), 10 split the two biggest files.
+Checked first: no card repeats a No. Card 1 is picture editing, not the batch 4 "posters with real words" No.
+Card 5 is not "drop-in model import" (batch 2 No). Fixed without asking (bugs, in v0.97.0): unplugged models drive,
+Audio and video job list growth, card statements with plus amounts.
+
 ## Idea batches, batch 18 (2026-12-18) — Yes to 13, No to 1
 Ben: "Find deeper mechanics and improvements". Shown 14 cards on the idea picker: 1 face match score on every
 picture (face-recognition model on the processor, auto touch-up/redraw), 2 LoRA strength tuned per character and

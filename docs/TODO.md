@@ -372,3 +372,12 @@ Windows file cache).
 | 18.13 Unlimited-SVG: blocked. Its makers support only Linux (vLLM or remote code), so it can't run in the Windows app | Blocked |
 | Ben checks on his PC: the Carry on card after closing Burrow mid-picture, and a Qwen4 load still works | To do (Ben) |
 | Ben checks on his PC: face match line under a character picture, Train look shows tuned strengths | To do (Ben) |
+
+## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
+
+| Item | Status |
+|---|---|
+| Bug sweep: every server route called (no crashes found) | Done 2026-12-18 |
+| Unplugged models drive, Audio and video job list, card statements with plus amounts | Done in v0.97.0 |
+| Batch 20 (10 cards) on the idea picker | Waiting on Ben's picks |
+
