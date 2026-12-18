@@ -27,7 +27,7 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
   const [q, setQ] = useState("");
   const [made, setMade] = useState<LibItem[]>([]);
   const [shut, setShut] = useState<string[]>(["done"]);
-  const [openTid, setOpenTid] = useState<string | null>(null);  // v1.1.1 a thread opens right here, in this half
+  const [openTid, setOpenTid] = useState<string | null>(null);  // v1.1.2 a thread opens right here, in this half
   const load = useCallback(() => threadsApi.list(pid).then((r) => { setThreads(r.threads); setWaiting(r.waiting); setLine(r.line); setErr(""); })
     .catch((e) => setErr(e.message)), [pid]);
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
@@ -445,7 +445,7 @@ function ThreadChecklist({ t, err, act, go, compact }: { t: Thread; err: string;
   </>;
 }
 
-/** v1.1.1 (Ben: "when I click a thread, don't open a whole new window: show it in that same half of the screen, like
+/** v1.1.2 (Ben: "when I click a thread, don't open a whole new window: show it in that same half of the screen, like
  * Claude does"): a thread opens inside the threads side, wider, with its checklist, its own chat (its plan, the parts
  * it wrote, its questions) and a box to answer or change it. The coordinator chat stays on the left. */
 function ThreadView({ tid, go, onBack, onClose }: { tid: string; go: (page: string, id?: string) => void; onBack: () => void; onClose: () => void }) {

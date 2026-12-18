@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.1.1] – 2026-12-18 · Project threads talk in their own chat and open beside the coordinator
+## [1.1.2] – 2026-12-18 · Project threads talk in their own chat and open beside the coordinator
 
 ### Changes
 - **A thread opens in the right half of the screen**, next to the coordinator chat, the way Claude's projects do,
@@ -23,6 +23,12 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 - A change sent to a plan that waits for Start now rewrites the plan with the change.
 - Pressing Start while a plan was still being written could put it back to waiting.
 - Threads no longer show "This message didn't get a reply" under their first message.
+
+## [1.1.1] – 2026-12-18 · One logo thickness everywhere
+
+### Changes
+- **The logo has the same line thickness everywhere**: the taskbar, Start menu, desktop icon, browser tab and logo
+  files now match the logo inside Burrow (the taskbar one was drawn thicker).
 
 ## [1.1.0] – 2026-12-18 · Picture checks (batch 27, part 1)
 

@@ -409,6 +409,7 @@ Windows file cache).
 | Update now box opened behind the Settings window (Ben) | Done in v1.0.3 |
 | All tools Ask buttons did nothing; click-through check for them (Ben) | Done in v1.0.3 |
 | Download button text ran outside the hint box on Pictures (Ben) | Done in v1.0.3 |
+| Logo line thickness the same everywhere, matching the in-app logo (Ben) | Done in v1.1.1 |
 
 ## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
 
@@ -453,6 +454,6 @@ Windows file cache).
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
 | 27.10 Planner and writer blind test (story paused: test only) | To do |
 | 27.11 Try Anima Turbo (asks before download) | To do |
-| Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.1 |
-| Clicking a thread opens it in the same right half, not a new page | Done in v1.1.1 |
-| Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.1 |
+| Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.2 |
+| Clicking a thread opens it in the same right half, not a new page | Done in v1.1.2 |
+| Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.2 |

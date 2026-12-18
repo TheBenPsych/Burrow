@@ -163,7 +163,7 @@ def missed(question: str, pid: str) -> str:
         return "change"
     if (any(t["state"] in ("draft", "planning") for t in rows) and len(q.split()) <= 8 and "?" not in q
             and not _ASKING.search(q) and not _NO.search(q) and (_GO.search(q) or _picked_card(pid, q))):
-        return "start"  # v1.1.1 a short go-ahead ("Design document first", "yes, go") while a plan waits for Start
+        return "start"  # v1.1.2 a short go-ahead ("Design document first", "yes, go") while a plan waits for Start
     if _WORK.search(q) and not _ASKING.search(q) and len(q.split()) >= 5:
         return "work"
     return ""
@@ -444,7 +444,7 @@ def stop(tid: str) -> dict[str, Any]:
 
 
 def change(tid: str, text: str, start_now: bool = False) -> dict[str, Any]:
-    """A new instruction: read at the thread's next step; a thread that had ended picks up again. start_now (v1.1.1):
+    """A new instruction: read at the thread's next step; a thread that had ended picks up again. start_now (v1.1.2):
     a plan waiting for Start starts too (the user said go)."""
     t = _need(tid)
     text = text.strip()
@@ -453,7 +453,7 @@ def change(tid: str, text: str, start_now: bool = False) -> dict[str, Any]:
     db.add_message(t["conversation_id"], "user", text)
     g = goals.get(t["goal_id"]) if t["goal_id"] else None
     if g and g["state"] in ("draft", "planning"):
-        # v1.1.1 a plan still waiting for Start: the change goes into the ask and the plan is written again
+        # v1.1.2 a plan still waiting for Start: the change goes into the ask and the plan is written again
         if start_now:
             goals.tell(t["goal_id"], text)
             goals.start_draft(t["goal_id"])
@@ -469,14 +469,14 @@ def change(tid: str, text: str, start_now: bool = False) -> dict[str, Any]:
 
 
 def _close_questions(gid: str) -> None:
-    """v1.1.1 an answer typed in the thread's own chat also answers its open questions (they leave Waiting on you)."""
+    """v1.1.2 an answer typed in the thread's own chat also answers its open questions (they leave Waiting on you)."""
     for it in inbox.items("open"):
         if (it.get("ref") or {}).get("goal") == gid and it.get("kind") == "question":
             inbox.close(it["id"])
 
 
 def start_waiting(tid: str) -> dict[str, Any]:
-    """v1.1.1 (Ben's mod test: he picked "Design document first" and the coordinator said it told the thread, but the
+    """v1.1.2 (Ben's mod test: he picked "Design document first" and the coordinator said it told the thread, but the
     plan sat at 0 of 20): the user's go starts a plan that waits for Start."""
     t = _need(tid)
     g = goals.get(t["goal_id"]) if t["goal_id"] else None
@@ -592,7 +592,7 @@ async def _a_message(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     change(t["id"], str(args.get("message") or "") or "Go ahead.", start_now=go)
     if go:
         return f"Sent to \"{t['title']}\", and its plan started (the user said go)."
-    if waiting:  # v1.1.1 say so plainly, so the reply doesn't claim the thread is writing
+    if waiting:  # v1.1.2 say so plainly, so the reply doesn't claim the thread is writing
         return (f"Sent to \"{t['title']}\". Its plan was written again with this change and still waits for the user to "
                 "press Start (nothing is running yet). Send it again with start true only once the user says go.")
     return f"Sent to \"{t['title']}\"."
