@@ -444,6 +444,7 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
     done: list[str] = []
     used: set[str] = set()
     nudged = ""
+    waited = False
     for n in range(MAX_CALLS + (1 if coord else 0)):
         try:
             if only is None and not coord:  # v0.81.0 offer only the tools this message is about
@@ -456,6 +457,11 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             # tools had already worked said "This chat model can't use Burrow's tools". Only a first call that the
             # engine refuses for tools means that.
             low = str(e).lower()
+            if getattr(e, "code", "") in ("loading", "lost") and not waited:  # v0.91.2 engine restarting: wait, retry
+                from . import llm as _llm
+                waited = True
+                if await _llm.manager.wait_ready():
+                    continue
             if n == 0 and "tool" in low and "parse tool call" not in low:
                 yield ("step", "tools", "This chat model can't use Burrow's tools, so it answers without them.", "error")
             else:
@@ -481,7 +487,7 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
                                      "function": {"name": c["name"], "arguments": c.get("arguments") or "{}"}} for c in calls]})
         for call in calls:
             a = ACTIONS.get(call["name"]) or {}
-            sid = f"tool{n}-{call['id']}"
+            sid = f"tool{n}.{call['name']}-{call['id']}"  # v0.91.2 the name rides along (Check project chats)
             try:
                 args = json.loads(call.get("arguments") or "{}")
             except ValueError:
@@ -509,7 +515,8 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             except Exception as e:  # noqa: BLE001
                 text = f"Couldn't start it: {e}"
             if text:
-                yield ("step", "net", text, "done" if not text.startswith("Couldn't") else "error")
+                net_tool = "start_thread" if kind == "work" else "message_thread"
+                yield ("step", f"toolnet.{net_tool}-net", text, "done" if not text.startswith("Couldn't") else "error")
                 _log(conv, {"tool": "net:" + kind, "result": text[:300]})
                 done.append(f"[{'start_thread' if kind == 'work' else 'message_thread'}] {text}")
     if done:

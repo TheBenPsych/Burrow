@@ -449,7 +449,7 @@ _TOPIC_SKIP = {"look", "find", "search", "check", "tell", "what", "which", "when
 def topic_of(text: str) -> str:
     """The thing an earlier question was about: its run of capitalised words ("Ninja Creami"), else its last few
     plain words. "" when there's nothing to keep."""
-    runs = re.findall(r"(?:\b[A-Z][\w'+-]*(?:\s+|$)){1,4}", text or "")
+    runs = re.findall(r"(?:\b(?=[\w'+-]*[A-Z])[\w'+-]+(?:\s+|$)){1,4}", text or "")
     runs = [" ".join(w for w in r.split() if w.lower() not in _TOPIC_SKIP) for r in runs]
     runs = [r for r in runs if r]
     if runs:
@@ -458,10 +458,18 @@ def topic_of(text: str) -> str:
     return " ".join(words[-3:])
 
 
+# v0.91.2 (Ben's 12th check: "Narrow it down for a specific size or room" after 4K TV deals searched TV sizes with no
+# "4K" or "deals"): short follow-ups that point back at the last answer keep its topic too.
+_VAGUE_FOLLOW = re.compile(r"^\s*(narrow (it|that|them|this) down|which (one|of (them|those|these))|any (cheaper|better|other)|"
+                           r"(show|give) me (more|others|cheaper|the best)|more (like|on) (that|this|those)|"
+                           r"(the )?(cheapest|best) (one|of them))\b|\b(that one|this one|those ones|these ones)\b", re.I)
+
+
 def keep_topic(queries: list[str], question: str, recent: list[dict[str, Any]]) -> list[str]:
     """v0.91.1 (Ben's chat check: "what about the deluxe one" after Ninja Creami reviews searched "What is the price
     range for the Deluxe 11-in-1 model?", no brand at all): a follow-on's searches keep the earlier question's topic."""
-    if not queries or not FOLLOW_ON.search(question or ""):
+    if not queries or not (FOLLOW_ON.search(question or "") or _VAGUE_FOLLOW.search(question or "")) \
+            or len((question or "").split()) > 14:
         return queries
     earlier = [m["content"] for m in recent if m["role"] == "user" and m["content"].strip() != (question or "").strip()]
     topic = topic_of(earlier[-1][:300]) if earlier else ""

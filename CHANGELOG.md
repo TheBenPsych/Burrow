@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.91.2] – 2026-12-18 · Fixes from the second project and chat checks, and new test questions
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **New test questions**: Check chat answers sets aside 42 questions that passed every time (a few still come back
+  each day as spot checks) and adds 30 new ones. Check project chats has three new test projects: a recipe booklet,
+  facts handed over to a story, and asking how a thread is doing while it works.
+
+### Changes
+- **How-to answers keep their numbered steps** while staying short, and more kinds of quick questions get a word
+  budget.
+- **Follow-ups like "narrow it down"** keep what you were talking about in the new search.
+
+### Bug fixes
+- **A reply or thread stopped with "Loading model" or "Lost the connection"** when the chat engine restarted in the
+  middle of it. Burrow now waits for the engine and carries on. It also no longer refreshes a slowed-down engine while
+  threads, goals or a check are still working.
+- **Chapters waiting on a stopped chapter** made Check project chats wait 20 minutes for nothing.
+- **Check project chats missed a thread change** when the AI described the step in its own words.
+
 ## [0.91.1] – 2026-12-18 · Fixes from the first project check and the eleventh chat check
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

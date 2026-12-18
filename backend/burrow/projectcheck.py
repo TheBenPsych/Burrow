@@ -103,6 +103,16 @@ async def _answer_questions(pid: str, answer: str, asked: list[dict[str, Any]]) 
                 pass
 
 
+def stuck_behind(t: dict[str, Any], ts: list[dict[str, Any]]) -> bool:
+    """v0.91.2 a thread waiting for one that stopped with a problem will never start: don't wait 20 minutes for it."""
+    by = {x["id"]: x for x in ts}
+    seen = set()
+    while t and t["state"] == "after" and t.get("after_id") and t["id"] not in seen:
+        seen.add(t["id"])
+        t = by.get(t["after_id"])
+    return bool(t) and t["state"] in ("error", "stopped")
+
+
 async def settle(pid: str, answer: str, deadline: float, asked: list[dict[str, Any]], until: str = "done") -> str:
     """Wait for the threads: until="done" (all ended) or "started" (one is working). Returns "" or "timeout"."""
     from . import threads
@@ -112,7 +122,7 @@ async def settle(pid: str, answer: str, deadline: float, asked: list[dict[str, A
         if until == "started":
             if not ts or any(t["state"] in ("running", *ENDED) for t in ts):
                 return ""
-        elif all(t["state"] in ENDED for t in ts):
+        elif all(t["state"] in ENDED or stuck_behind(t, ts) for t in ts):
             return ""
         await asyncio.sleep(POLL)
     return "timeout"

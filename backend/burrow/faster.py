@@ -228,13 +228,22 @@ def note_speed(model_id: str | None, timings: dict[str, Any], started_at: float)
     return speed.restart_due
 
 
+def work_waiting() -> bool:
+    """v0.91.2 (Ben's project check: a restart between the coordinator's tools and its reply cut off a thread):
+    never restart while a check or test run is going, or a thread/goal is queued or working."""
+    from . import goals, modeltest, projectcheck, selfcheck
+    if any(m.state.get("running") for m in (selfcheck, projectcheck, modeltest)):
+        return True
+    return any(g.get("state") in ("queued", "running", "planning") for g in goals.all_goals(50))
+
+
 async def refresh_if_slow() -> bool:
     """Restart the chat engine (same model, same settings) when it slowed down and nothing is running."""
     from . import autolog, busy, llm
     if not speed.restart_due or not db.get_setting("fresh_engines", True):
         return False
     st = llm.manager.status()
-    if st["state"] != "ready" or llm.manager.active or turns.waiting or busy.gpu_jobs():
+    if st["state"] != "ready" or llm.manager.active or turns.waiting or busy.gpu_jobs() or work_waiting():
         return False
     from .vram import swapper
     if swapper.activity:  # a swap to pictures is on its way: that restarts the engine anyway

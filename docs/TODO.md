@@ -148,7 +148,14 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Eleventh chat check (v0.91.0, 328/339): 6 answers 182-260 words | Done in v0.91.1 (word budget note) |
 | Eleventh chat check: searched for a rewrite and a time zone sum; "what about the deluxe one" lost the brand | Done in v0.91.1 |
 | Eleventh chat check: 3 day trip plan not day by day; "I'm not finding" counted as a miss (checker) | Done in v0.91.1 |
-| Ben runs Check project chats and Check chat answers again on v0.91.1 | To do |
+| Ben runs Check project chats and Check chat answers again on v0.91.1 | Done (2026-12-18: project 41/48, chat 332/339) |
+| Second project check: story timed out after a "Loading model" 503 and "Lost the connection" (engine restarted mid-turn) | Done in v0.91.2 (wait and carry on; no engine refresh while work waits) |
+| Second project check: chapters waiting behind a stopped chapter held the run for 20 minutes | Done in v0.91.2 |
+| Second project check: message_thread not counted when the step showed the AI's own words | Done in v0.91.2 |
+| Twelfth chat check: how-tos lost numbered steps under the word budget; 3 answers 181-193 words | Done in v0.91.2 |
+| Twelfth chat check: "narrow it down" search lost "4K"; "both weigh exactly one pound" counted as a miss | Done in v0.91.2 |
+| Make new test questions as well (Ben, 2026-12-18) | Done in v0.91.2 (42 retired, 34 new chat cases, 3 new project scenarios) |
+| Ben runs both checks again on v0.91.2 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

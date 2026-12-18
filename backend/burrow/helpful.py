@@ -486,19 +486,28 @@ def late_notes(conv: dict[str, Any], text: str, story: bool) -> list[str]:
 _QUICK = re.compile(
     r"^\s*(is it (bad|ok|okay|safe|fine|normal|true)|is there|are there|can i|should i|do i|does|how often|how long|"
     r"how many|how much|what'?s the difference|what is the difference|difference between|why (is|do|does|are)|"
-    r"how do i|how can i|how to)\b|\bwhat (should|do) i do( right now| now)?\b|^\s*[\w' -]{1,40}\bor\b[\w' -]{1,50}(\?|$)", re.I)
+    r"how do i|how can i|how to|what (tire|size|kind|type|temperature|temp|setting))\b"
+    r"|\bwhat (should|do) i do( right now| now)?\b|\bhow much should i\b"
+    r"|^\s*[\w' -]{1,40}\bor\b[\w' ,-]{1,90}(\?|$)", re.I)
+_HOW = re.compile(r"^\s*(how do i|how can i|how to|how should i)\b|\bhow do i\b", re.I)
 _BIG_ASK = re.compile(r"\b(plan|write|guide|step.by.step|in detail|detailed|everything|full|complete|list|recipe|"
                       r"compare|essay|story|code|mod|explain (it )?(fully|in depth))\b", re.I)
 
 
 def length_note(text: str) -> str:
-    """A word budget for a quick everyday question ("is it bad to…", "X or Y?", "difference between…")."""
+    """A word budget for a quick everyday question ("is it bad to…", "X or Y?", "difference between…").
+    v0.91.2 (Ben's 12th check): how-tos lost their numbered steps under the budget, and answers still ran 181-193
+    words, so the budget is 130 and how-tos keep their steps."""
     t = (text or "").strip()
     if not t or len(t.split()) > 25 or not _QUICK.search(t) or _BIG_ASK.search(t):
         return ""
-    return ("LENGTH FOR THIS REPLY: a quick everyday question. Keep the answer under about 140 words (the Sources list "
-            "and Checked line don't count): the answer first, then only the three or four points that matter most. "
-            "Leave out rare cases and long tips lists.")
+    how = bool(_HOW.search(t))
+    return ("LENGTH FOR THIS REPLY: a quick everyday question. Keep the answer under about 130 words (the Sources list "
+            "and Checked line don't count). " + (
+                "Give the way to do it as a short numbered list of steps (1., 2., 3.), one line each, then at most "
+                "one tip." if how else
+                "The answer first, then only the three or four points that matter most. Leave out rare cases and "
+                "long tips lists."))
 
 
 _DAYS = re.compile(r"\b(\d+|two|three|four|five|six|seven|a)[ -]?(day|night)s?\b|\bweekend\b|\bitinerary\b|\bweek.long\b",
