@@ -276,3 +276,47 @@ def test_split_threads_know_each_others_pieces(monkeypatch):
         rows = {t["title"]: t for t in threads.list_threads(p["id"])}
         assert '"Scene"' in rows["Characters"]["ask"] and '"Characters"' in rows["Scene"]["ask"]
         c.delete(f"/api/projects/{p['id']}")
+
+
+# ---------------------------------------------------------------- v0.91.4 threads side by side
+
+def test_two_threads_write_side_by_side_in_their_own_lanes(monkeypatch):
+    import json
+
+    from burrow import db, goals, llm
+    a = goals.create("Side A", db.create_conversation("A", None, "")["id"])["id"]
+    b = goals.create("Side B", db.create_conversation("B", None, "")["id"])["id"]
+    mine = {a, b}
+    for g in goals.all_goals(500):  # only these two run here
+        if g["id"] not in mine and g["state"] in ("queued", "paused"):
+            goals._save(g["id"], state="stopped")
+    lanes: dict[str, set] = {a: set(), b: set()}
+    together = []
+    turn = {}
+
+    async def complete(msgs, specs, params):
+        gid = a if "Side A" in msgs[1]["content"] else b
+        lanes[gid].add((params.get("extra") or {}).get("id_slot"))
+        together.append(len(goals._active))
+        await asyncio.sleep(0.4)
+        turn[gid] = turn.get(gid, 0) + 1
+        call = ("write_part", {"text": "words " * 10}) if turn[gid] == 1 else ("finish", {"summary": "ok"})
+        return {"content": "", "tool_calls": [{"id": "x", "name": call[0], "arguments": json.dumps(call[1])}]}
+
+    async def ready(*a_, **k):
+        return None
+    monkeypatch.setattr(llm.manager, "complete_tools", complete)
+    monkeypatch.setattr(goals, "_ensure_model", ready)
+    monkeypatch.setattr(goals, "_draw", lambda g: ready())
+    monkeypatch.setattr(goals, "side_by_side", lambda: 2)
+    asyncio.run(asyncio.wait_for(goals._run_all(), 20))
+    assert goals.get(a)["state"] == "done" and goals.get(b)["state"] == "done"
+    assert max(together) == 2  # they really ran at the same time
+    la, lb = lanes[a] - {None}, lanes[b] - {None}  # alone, a thread isn't pinned
+    assert la | lb == {0, 1} and not (la & lb)  # side by side, each in its own lane
+
+
+def test_one_lane_engines_keep_one_thread_at_a_time(monkeypatch):
+    from burrow import goals, llm
+    monkeypatch.setattr(llm.manager, "lanes", 1)
+    assert goals.side_by_side() == 1

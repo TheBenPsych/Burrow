@@ -1006,6 +1006,9 @@ class LlamaManager:
         When a reply runs out of free memory, clear that lane (best effort) so trying again has the full room."""
         if self.lanes < 2 or self.state != "ready":
             return
+        from . import goals  # late import
+        if 1 in goals._active.values():  # v0.91.4 a thread is writing in that lane: never wipe its work mid-step
+            return
         try:
             async with httpx.AsyncClient(timeout=5) as c:
                 await c.post(self.base_url + "/slots/1", params={"action": "erase"})

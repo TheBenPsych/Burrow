@@ -26,6 +26,15 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Performance fixes
 - **Expert cache for mixture models** (like Qwen4-35B-A3B) when part of the model has to sit in normal RAM: the most
   used parts are kept on the graphics card, only in room the fit check already left spare.
+## [0.91.4] – 2026-12-18 · Two project threads at once
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Performance fixes
+- **Two threads work side by side**: when a project job is split into separate pieces (like a food list and party
+  games), both threads now write at the same time instead of one waiting for the other. The chat model already keeps
+  room for two at once, so this uses no extra graphics card memory. Threads that must wait for another (like a scene
+  that needs the characters) still wait. On smaller setups with only one lane, threads still go one at a time.
 
 ## [0.91.3] – 2026-12-18 · Faster, tidier project threads
 
