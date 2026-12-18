@@ -922,7 +922,7 @@ async def _design_reply(conv: dict[str, Any], said: str, want: dict[str, Any]) -
                     f"{d['size']}×{d['size']} {d['tex_kind']} textures in the Pixel Designer. {how} The sheet fills in "
                     "below as each version is finished. Open any version to change it in plain words, or download it.")
             step = {"text": f"Design sheet started ({d['count']} versions)", "state": "done"}
-        elif want["kind"] == "texture":  # v1.1.1 one whole block (side, top and bottom), shown as a cube
+        elif want["kind"] == "texture":  # v1.1.3 one whole block (side, top and bottom), shown as a cube
             d = designer.chat_job("texture", want["what"], want.get("tex_kind") or "block")
             start = f" It starts from a real Minecraft {d['starter']}, then gets your changes." if d.get("starter") else ""
             text = (f"I'm designing this Minecraft {d['tex_kind']} pixel by pixel in the Pixel Designer, with its "

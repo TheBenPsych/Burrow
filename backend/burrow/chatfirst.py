@@ -377,7 +377,7 @@ async def _job_texture(a: dict[str, Any]) -> Any:
     import asyncio
     kind = "block" if re.search(r"\b(block|ore|stone|planks?|bricks?|log|grass|dirt|sand|gravel|wool|tiles?|leaves)\b",
                                 a["what"], re.I) else "item"
-    # v1.1.1 Ben: a texture from the chat came back as a flat, blurry square. The Pixel Designer draws it pixel by
+    # v1.1.3 Ben: a texture from the chat came back as a flat, blurry square. The Pixel Designer draws it pixel by
     # pixel (a block with its side, top and bottom), checks its work and shows it in the chat. The old picture
     # texture maker is only used when no chat model can run for the designer.
     plan = await asyncio.to_thread(designer.check, "texture")
@@ -462,7 +462,7 @@ async def _page_job(args: dict[str, Any], ctx: dict[str, Any]) -> str:
         page = "designer"
         name = PAGES[page][0]
     if ctx.get("cid"):
-        if ref:  # v1.1.1 Ben: show what was made right here in the chat, like Claude does; the page is optional
+        if ref:  # v1.1.3 Ben: show what was made right here in the chat, like Claude does; the page is optional
             f = _card(ctx["cid"], f"Making {label}: {what[:80]}",
                       [{"label": f"Open in {name}", "detail": "", "do": {"type": "open", "value": page}}], kind="made")
             f["data"]["made"] = {**ref, "page": page, "label": label, "what": what[:120]}
@@ -479,7 +479,7 @@ async def _page_job(args: dict[str, Any], ctx: dict[str, Any]) -> str:
             + NO_EXTRA)
 
 
-# ---------------- v1.1.1 results shown in the chat ----------------
+# ---------------- v1.1.3 results shown in the chat ----------------
 
 def made_ref(job: str, res: Any) -> dict[str, str] | None:
     """What a page job made, as something the chat can show under the reply: {"type", "id"}. None when the chat has

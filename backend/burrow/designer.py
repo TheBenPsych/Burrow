@@ -369,7 +369,7 @@ def apply_texture_op(g: Grid, op: dict[str, Any], seed: int = 0) -> None:
             for x in range(n):
                 sx, sy = x - dx, y - dy
                 g[y][x] = old[sy % n][sx % n] if op.get("wrap") else (old[sy][sx] if _inside(old, sx, sy) else None)
-    elif kind == "material":  # v1.1.1: a real Minecraft-style base (dirt, stone, planks, grass_side...) to build on
+    elif kind == "material":  # v1.1.3: a real Minecraft-style base (dirt, stone, planks, grass_side...) to build on
         from . import materials
         name = str(op.get("name") or op.get("material") or "").lower()
         tint = c_of() if op.get("c", op.get("color")) else None
@@ -1391,7 +1391,7 @@ async def _run(did: str, request: str, first: bool) -> None:
             raise RuntimeError(plan["chat"].get("reason") or "No chat model can run on this PC.")
         drafts: list[str] = list(d.get("drafts") or [])  # a design sheet hands each design its draft already
         use_image = (first and not drafts and d.get("mode", "auto") != "chat" and plan["verdict"] == "both"
-                     and not d.get("starter"))  # v1.1.1 a known block starts painted; a blurry draft only hurts it
+                     and not d.get("starter"))  # v1.1.3 a known block starts painted; a blurry draft only hurts it
         if first and d.get("mode") == "both" and plan["verdict"] != "both":
             _log(d, "The picture model can't help this time: " + (plan["notes"][0] if plan["notes"] else "not enough memory"))
         _log(d, "Memory check: " + (plan["notes"][0] if plan["notes"] else "the chat model designs by itself"))
@@ -1590,7 +1590,7 @@ def new_design(body: NewIn) -> dict[str, Any]:
                          "created": time.time(), "say": "", "drafts": []}
     if body.kind == "texture":
         set_grid(d, blank(size))
-        if body.tex_kind == "block":  # v1.1.1: a block Burrow knows (grass, ore, logs…) starts as a real block
+        if body.tex_kind == "block":  # v1.1.3: a block Burrow knows (grass, ore, logs…) starts as a real block
             from . import materials
             got = materials.starter(body.what, size, seed=int(time.time()) % 9973)
             if got:
@@ -1978,7 +1978,7 @@ async def _run_sheet(did: str) -> None:
             children.append({"id": c["id"], "idea": f"{d['name']}, {idea['look']}"})
         d["children"] = [c["id"] for c in children]
         save(d)
-        # v1.1.1 a block Burrow knows starts painted as the real block; a blurry picture draft would only replace it
+        # v1.1.3 a block Burrow knows starts painted as the real block; a blurry picture draft would only replace it
         children_drafted = [c for c in children if not load(c["id"]).get("starter")]
         if plan["verdict"] == "both" and children_drafted:
             _log(d, f"Drawing {len(children_drafted)} first drafts with {plan['image']['name']}", "running")
@@ -2125,7 +2125,7 @@ def design_request(text: str) -> dict[str, Any] | None:
         return {"kind": "model", "what": t[:600], "tex_kind": "", "count": 1, "name": name}
     if (_BLOCKY.search(t) and not _LOOK.search(t) and not _BEHAVES.search(t) and len(t) < 300
             and not re.search(r"\b(online|search|look (it )?up|latest|set ?up|then|tutorial|guide|steps?)\b", t, re.I)):
-        # v1.1.1 Ben: "make a minecraft grass block" went to the old picture texture maker and came back as a flat
+        # v1.1.3 Ben: "make a minecraft grass block" went to the old picture texture maker and came back as a flat
         # green square. One block, all three faces, designed pixel by pixel, shown as a cube right in the chat.
         return {"kind": "texture", "what": t[:600], "tex_kind": "block", "count": 1, "name": name}
     if not _LOOK.search(t):

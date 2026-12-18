@@ -1,4 +1,4 @@
-"""v1.1.1 Minecraft-style starting materials for the Pixel Designer.
+"""v1.1.3 Minecraft-style starting materials for the Pixel Designer.
 
 Ben asked for "a Minecraft grass block" and got one flat green square: the picture model's draft, shrunk to 16x16,
 loses everything that makes a block read as Minecraft (the grass fringe over dirt, stone streaks, plank seams). These
