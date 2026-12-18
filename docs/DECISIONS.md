@@ -591,5 +591,6 @@ window over the chat. Settings: 11 fewer areas (11 to 8), then one redesign each
 - Ben liked both 1 and 2 and wants to see more before choosing. Full mockups of both, side by side, with the picked
   navigation and settings: https://claude.ai/artifact/NK5hLbc4R921jU7XZBtjpv .
 - Outcome (2026-12-18, decision card): **Build both, switch in Settings**. Solid is the default, Glass is an option.
+- Later the same day Ben said: "Let's make the default glass". Glass is the default from v1.0.0; Solid is the option.
   Built in v1.0.0.
 

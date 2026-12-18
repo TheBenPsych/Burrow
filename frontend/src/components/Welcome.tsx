@@ -52,8 +52,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
               <button key={m} className={"wc-look " + m + (mode === m ? " on" : "")} onClick={() => pickMode(m)}><span className="wl-sw" /><b>{n}</b></button>)}
           </div>
           <div className="wc-looks two">
-            <button className={"wc-look" + (look === "solid" ? " on" : "")} onClick={() => pickLook("solid")}><b>Solid</b><small>Clear and simple</small></button>
             <button className={"wc-look" + (look === "glass" ? " on" : "")} onClick={() => pickLook("glass")}><b>Glass</b><small>Soft frosted panels</small></button>
+            <button className={"wc-look" + (look === "solid" ? " on" : "")} onClick={() => pickLook("solid")}><b>Solid</b><small>Clear and simple</small></button>
           </div>
           <div className="swatches wc-sw" role="radiogroup" aria-label="Colour">
             {ACCENTS.map((a) => <button key={a.id} role="radio" aria-checked={accent === a.id} title={a.name} aria-label={a.name}

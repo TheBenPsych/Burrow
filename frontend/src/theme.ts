@@ -17,7 +17,7 @@ export const ACCENTS: { id: AccentId; name: string; dark: string; light: string 
 ];
 export type Look = "solid" | "glass";
 const LOOK_KEY = "burrow.look";
-export function getLook(): Look { return read(LOOK_KEY) === "glass" ? "glass" : "solid"; }
+export function getLook(): Look { return read(LOOK_KEY) === "solid" ? "solid" : "glass"; }  // Ben (2026-12-18): Glass is the default
 export function setLook(v: Look) { write(LOOK_KEY, v); applyAppearance(); }
 
 export type TextSize = "small" | "normal" | "large" | "larger";

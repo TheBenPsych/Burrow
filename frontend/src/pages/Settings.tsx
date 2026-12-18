@@ -653,9 +653,9 @@ function LookCard({ onTheme }: { onTheme: (t: ThemeId) => void }) {
         </div>
       </div>
       <div className="set-row">
-        <div className="set-row-t"><b>Style</b><small>Solid is the clearest. Glass gives the panels a soft frosted look.</small></div>
+        <div className="set-row-t"><b>Style</b><small>Glass gives the panels a soft frosted look. Solid is plainer and the clearest.</small></div>
         <div className="seg" role="radiogroup" aria-label="Style">
-          {([["solid", "Solid"], ["glass", "Glass"]] as [Look, string][]).map(([id, name]) =>
+          {([["glass", "Glass"], ["solid", "Solid"]] as [Look, string][]).map(([id, name]) =>
             <button key={id} role="radio" aria-checked={look === id} className={look === id ? "on" : ""} onClick={() => { setLook(id); setL(id); }}>{name}</button>)}
         </div>
       </div>

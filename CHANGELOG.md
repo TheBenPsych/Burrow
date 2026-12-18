@@ -10,8 +10,8 @@ the new Teal lagoon once (the old colour schemes were retired); pick another in 
 
 ### Additions
 - **New spiral logo** everywhere: the app icon, the browser tab, the Windows taskbar icon and the welcome screen.
-- **Two looks, switch any time** in Settings → Look and feel: **Solid** (the default, clear neutral greys) and
-  **Glass** (soft frosted panels over a quiet grey backdrop).
+- **Two looks, switch any time** in Settings → Look and feel: **Glass** (the default, soft frosted panels over a quiet grey backdrop)
+  and **Solid** (plain neutral greys, the clearest).
 - **Six accent colours**: Teal lagoon (default), Violet dusk, Ocean blue, Rose quartz, Moss and fern and Silver. The
   colour is only used for small things (the New chat button, Send, links), so the rest stays calm and neutral.
 - **Projects in the sidebar are folders**: click the arrow to open one and see its chats. Burrow remembers which are

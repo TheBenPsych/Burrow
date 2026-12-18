@@ -1,5 +1,5 @@
 /* v1.0 look: neutral charcoal greys with one accent colour (Teal lagoon by default), the spiral logo,
-   and two styles: Solid (default) and Quiet glass (data-look="glass"). Loaded after ui/claude.css and wins on
+   and two styles: Quiet glass (default) and Solid (data-look="glass"). Loaded after ui/claude.css and wins on
    specificity with [data-theme="v1"]. "My own theme" (data-theme="custom") keeps its own inline colours. */
 
 /* ---------------------------------------------------------------- neutral palettes */
