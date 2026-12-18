@@ -28,6 +28,7 @@ import { AllToolsPage } from "./pages/AllTools";
 import { SwapBanner } from "./components/SwapBanner";
 import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Lifecycle";
 import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
+import { CarryOn } from "./components/CarryOn";
 import { SearchDialog } from "./components/SearchDialog";
 import { IconSidebar } from "./components/icons";
 import { AskHost } from "./components/Ask";
@@ -392,6 +393,7 @@ export function App() {
       {!locked && <JobWindow go={go} />}
       {searching && <SearchDialog projects={projects} onClose={() => setSearching(false)} onOpen={(id) => { setSearching(false); openConv(id); }} />}
       {whatsNew.length > 0 && phase === "running" && !locked && !tour && <WhatsNew items={whatsNew} onClose={closeWhatsNew} />}
+      <CarryOn ready={phase === "running" && !locked && !tour && whatsNew.length === 0} />
       {dialog === "update" && update && <UpdateDialog info={update} onClose={() => setDialog(null)}
         onStarted={() => { setDialog(null); setUpdateFail(""); setPhase("updating"); }} />}
       {dialog === "shutdown" && <ShutdownDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); setPhase("off"); }} />}

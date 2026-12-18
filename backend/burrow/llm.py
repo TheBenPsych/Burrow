@@ -293,7 +293,23 @@ def moe_spill(info: dict[str, Any], weights: int, ctx: int, kv: int | None, budg
     gpu_need = int(need - n * per_layer_mb)
     if gpu_need > budget_mb:
         return None
-    return {"n_cpu_moe": n, "ctx": ctx, "kv_cache": "q8_0", "need_mb": gpu_need, "ram_mb": ram_mb}
+    # v0.92.0 (batch 18, 9): newer engines can keep the most-used of those experts on the card in a small cache.
+    # It only gets the room the fit check already left spare (inside the same 90%), never more.
+    cache = min(int(budget_mb * 0.9) - gpu_need - MOE_CACHE_SPARE_MB, ram_mb, MOE_CACHE_MAX_MB)
+    return {"n_cpu_moe": n, "ctx": ctx, "kv_cache": "q8_0", "need_mb": gpu_need, "ram_mb": ram_mb,
+            "cache_mb": cache if cache >= MOE_CACHE_MIN_MB else 0}
+
+
+MOE_CACHE_SPARE_MB = 256
+MOE_CACHE_MIN_MB = 512
+MOE_CACHE_MAX_MB = 8192
+
+
+def moe_cache_args(cache_mb: int, help_text: str) -> list[str]:
+    """--moe-cache-mib for engines that have it (llama.cpp, October 2026 on), only when there's room for it."""
+    if cache_mb < MOE_CACHE_MIN_MB or "--moe-cache-mib" not in help_text or not db.get_setting("moe_cache", True):
+        return []
+    return ["--moe-cache-mib", str(int(cache_mb))]
 
 
 # "Faster replies" (speculative decoding): the model guesses a few words ahead and checks them all in one go, so the
@@ -509,11 +525,13 @@ class LlamaManager:
         async with self._lock:
             plan = await asyncio.to_thread(self.plan, model, ctx)  # nvidia-smi can be slow: don't freeze the app
             asked_ctx, kv_cache, note, cpu_moe = ctx, "f16", "", 0
+            moe_cache = 0
             auto_same_ctx = bool(plan["auto"] and plan["auto"]["ctx"] == ctx)
             if (gpu_layers is None and plan["level"] == "too_big" and not force and shrink and plan.get("moe")
                     and not auto_same_ctx):
                 # v0.48.0: a mixture-of-experts model keeps some experts in RAM instead of losing chat memory
                 cpu_moe, kv_cache = plan["moe"]["n_cpu_moe"], plan["moe"]["kv_cache"]
+                moe_cache = int(plan["moe"].get("cache_mb") or 0)
                 plan = {**plan, "need_mb": plan["moe"]["need_mb"], "level": "tight"}
                 note = (f"Fitted to your graphics card: {plan['moe']['ram_mb'] / 1024:.1f} GB of the model's experts "
                         "sit in normal RAM (a little slower), and the chat memory is stored at 8-bit.")
@@ -617,6 +635,7 @@ class LlamaManager:
             self.read_kind = read if (self.read_in or not lazy) and host.WINDOWS and cold and "--load-mode" in args else ""
             if cpu_moe:
                 args += ["--n-cpu-moe", str(cpu_moe)]
+                args += moe_cache_args(moe_cache, help_text)
             if kv_cache != "f16":  # a quantized V cache needs flash attention
                 args += ["-ctk", kv_cache, "-ctv", kv_cache, "-fa", "on"]
             # Pictures and the speed-up don't mix in every engine build, so a model that reads pictures runs without it.
@@ -698,6 +717,15 @@ class LlamaManager:
             db.set_setting(LAZY_MAPPED, off)
             return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=fast, vision=vision,
                                    extras=extras)
+        if not ok and host.DESKTOP and self.proc is proc:
+            # v0.92.0 (batch 18, 9): a new chat engine on trial couldn't load the model: put the one that worked back
+            # and load again with it
+            from . import desktop
+            if desktop.on_trial():
+                await self.unload()
+                if await asyncio.to_thread(desktop.roll_back):
+                    return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=fast, vision=vision,
+                                           extras=extras)
         if not ok:
             tail = self._log_tail()
             await self.unload()
@@ -707,6 +735,10 @@ class LlamaManager:
             self.error = reason + "\n" + tail
             raise LoadError(reason, code=code, details={"log": tail})
         self.state = "ready"
+        if host.DESKTOP:  # v0.92.0 a model loaded with a new chat engine: it passed its trial
+            from . import desktop
+            if desktop.on_trial():
+                await asyncio.to_thread(desktop.trial_passed)
         if self.read_kind and self.started_at:
             note_read_time(model_id, self.read_kind, time.time() - self.started_at)
         from . import faster
@@ -890,7 +922,23 @@ class LlamaManager:
     async def complete_tools(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], params: dict[str, Any],
                              on_text: Any = None) -> dict[str, Any]:
         """One reply that may call tools (the coding helper). Streams, so Stop cancels it at once; returns
-        {"content", "reasoning", "tool_calls": [{"id", "name", "arguments"}], "finish"}."""
+        {"content", "reasoning", "tool_calls": [{"id", "name", "arguments", "problems", "fixed"}], "finish"}.
+        v0.92.0 (batch 18, 6): every call is repaired and checked against its tool (toolfix), and a reply the engine
+        refused because a call couldn't be read is tried once more, steadier (one call, low temperature)."""
+        from . import toolfix
+        try:
+            reply = await self._complete_tools_once(messages, tools, params, on_text)
+        except LoadError as e:
+            if not toolfix.is_parse_error(str(e)):
+                raise
+            steady = {**params, "many": False, "temperature": min(float(params.get("temperature") or 0.2), 0.1)}
+            reply = await self._complete_tools_once(messages, tools, steady, on_text)
+            reply["retried"] = True
+        reply["tool_calls"] = toolfix.fix_calls(reply.get("tool_calls") or [], tools)
+        return reply
+
+    async def _complete_tools_once(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
+                                   params: dict[str, Any], on_text: Any = None) -> dict[str, Any]:
         # v0.74.2: callers that can handle several steps in one reply ask for them with "many"
         params = {**params, "extra": {**(params.get("extra") or {}), "tools": tools,
                                       "parallel_tool_calls": bool(params.get("many"))}}

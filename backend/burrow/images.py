@@ -159,6 +159,7 @@ class ImageJobs:
         self._cancel: set[str] = set()
         self.last_model_id = ""  # the image model the engine used last (switching models adds loading time)
         self.listeners: list[Any] = []  # called with each job when it ends (pictures.py links chat pictures)
+        self._trackers: dict[str, Any] = {}  # v0.92.0 memory samplers of running jobs (memfit)
 
     def busy(self) -> bool:
         return any(j["state"] in ("queued", "preparing", "running") for j in self.jobs.values())
@@ -415,6 +416,9 @@ class ImageJobs:
                 job.update(state="error", status="Failed", error=f"Making the picture failed: {e}", code="failed",
                            details={"where": _where(e)})
             finally:
+                tracker = self._trackers.pop(jid, None)
+                if tracker:  # v0.92.0 only a picture that really finished teaches the fit check
+                    await tracker.stop(keep=job["state"] == "done")
                 swapper.done()
                 self._cancel.discard(jid)
                 try:  # v0.58.0: each step's time, the slowest marked, and what would help
@@ -460,7 +464,12 @@ class ImageJobs:
         if from_ram:
             swapper.mark_warm()
         job["marks"]["ready_to_room"] = time.time()
+        from . import memfit  # v0.92.0 (batch 18, 7): what this setup really used last time, when it's known
+        mkey = memfit.picture_key(plan)
+        plan["need_mb"], plan["min_mb"], job["need_from"] = memfit.adjust(mkey, plan["need_mb"], plan["min_mb"])
+        job["need_mb"] = plan["need_mb"]
         room = await swapper.make_room_for_image(plan["need_mb"], plan["min_mb"], label)
+        self._trackers[job["id"]] = memfit.Tracker(mkey).start()
         job["marks"]["room"] = time.time()
         job["vram_level"] = room["level"]
         if self._cancelled(job):

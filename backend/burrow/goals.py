@@ -433,6 +433,10 @@ async def run(gid: str) -> dict[str, Any]:
                     args = args if isinstance(args, dict) else {}
                 except json.JSONDecodeError:
                     args = {}
+                if c.get("problems"):  # v0.92.0 (batch 18, 6): hand a wrong call back instead of running it
+                    from . import toolfix
+                    msgs.append({"role": "tool", "tool_call_id": c["id"], "content": toolfix.retry_note(c)})
+                    continue
                 result = await _tool(g, c["name"], args, ctx)
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": result})
                 if c["name"] == "finish":

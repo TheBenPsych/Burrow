@@ -3,6 +3,30 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.92.0] – 2026-12-18 · Safer jobs and steadier tools
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Carry on where Burrow stopped**: if Burrow closes, crashes or the PC restarts while pictures, clips or a look's
+  training are waiting or running, the next time it opens one card asks "Carry on" or "Keep what's done and stop".
+  Finished pictures and clips were already saved; nothing restarts by itself.
+
+### Changes
+- **Tool calls that don't break**: when a chat model makes a small slip in a tool call (a missing bracket, a wrong
+  type, a tool name in the wrong case), Burrow fixes it before it runs. If something needed is missing, the model is
+  told exactly what and calls again, instead of the step failing or running with blanks.
+- **Measured memory for pictures and clips**: Burrow now measures how much graphics memory each picture and clip setup
+  really uses on your PC and uses that next time, instead of a guess. Higher than the guess counts at once; lower
+  counts after two runs. Fewer needless chat model unloads, and still a hard stop before the card could overload.
+- **New chat engines are tested before they're kept**: a newer chat engine must start before it's put in place, and
+  the old one is kept until your model really loads with the new one. If it can't, Burrow goes back to the old engine
+  by itself and doesn't try that build again.
+
+### Performance fixes
+- **Expert cache for mixture models** (like Qwen4-35B-A3B) when part of the model has to sit in normal RAM: the most
+  used parts are kept on the graphics card, only in room the fit check already left spare.
+
 ## [0.91.5] – 2026-12-18 · Qwen4 loads the quicker way again
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

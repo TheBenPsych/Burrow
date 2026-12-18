@@ -14,6 +14,19 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Idea batches 17 and 18 (from v0.92.0)
+
+Batch 17: ideas from ChatGPT (GPT-6.3 Astra) and Gemini (Gemini 4 Neon), all 16 Yes. Batch 18: deeper mechanics,
+13 Yes. Research notes: docs/IDEA-RESEARCH.md. Built in this order:
+
+| Release | What | Status |
+| --- | --- | --- |
+| A | Tool calls that never break, carry on after a crash or close, measured memory for pictures and clips, new chat engines tested before they're kept, expert cache | Done (v0.92.0) |
+| B | Face match score on every picture, LoRA strength tuned per character, a look that gets better with use | Next |
+| C | Stops asking what you always answer the same, best model for each job from your own tests | Planned |
+| D | Spark Attention for clips, songs up to 10 minutes (ACE Music V1 Flash), cleaner cut-outs (BEN3), real SVG (Unlimited-SVG) | Planned |
+| E+ | Batch 17: videos seen and heard, ask about a video, clip self-check, shot list, page checks, three looks, 3D fit and drawing, keep at it, tell a running job more, take over the browser, no re-reading, proof for done, research both sides, rules per action, subscriptions, one question across your things | Planned |
+
 ## Chat-first, like Claude (from v0.80.0)
 
 Ben (2026-12-06): too many pages and buttons. Burrow should be as close to Claude and as automatic as possible: you

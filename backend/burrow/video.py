@@ -695,6 +695,7 @@ def _speed_key(engine: str, quality: str) -> str:
 class VideoJobs:
     def __init__(self) -> None:
         self.listeners: list[Any] = []  # v0.83.0 called with each job when it ends (helpful.on_clip_job)
+        self._trackers: dict[str, Any] = {}  # v0.92.0 memory samplers of running clips (memfit)
         self.jobs: dict[str, dict[str, Any]] = {}
         self.previews: dict[str, bytes] = {}
         self._queue: asyncio.Queue[str] = asyncio.Queue()
@@ -814,6 +815,9 @@ class VideoJobs:
                 logging.exception("Video job %s failed", jid)
                 job.update(state="error", status="Failed", error=f"Making the clip failed: {e}", code="failed")
             finally:
+                tracker = self._trackers.pop(jid, None)
+                if tracker:  # v0.92.0 only a finished clip teaches the fit check
+                    await tracker.stop(keep=job["state"] == "done")
                 if hold.holder and hold.holder.get("what") == "video":
                     hold.release()
                 swapper.done()
@@ -920,6 +924,9 @@ class VideoJobs:
         loras_high, loras_low, lora_mb, words = _lora_files(p.get("loras") or [], engine)
         files = {k: _file_name(k) for k in e["files"]}
         est = need_mb(engine, quality, width, height, frames, lora_mb)
+        from . import memfit  # v0.92.0 (batch 18, 7): what this clip setup really used last time, when known
+        mkey = memfit.clip_key(engine, quality, width, height, frames, len(p.get("loras") or []))
+        est["need_mb"], est["min_mb"], job["need_from"] = memfit.adjust(mkey, est["need_mb"], est["min_mb"])
         all_frames = total_frames(frames, clips, extend["frames"] if extend else 0)
         job.update(frames=all_frames, width=width, height=height, need_mb=est["need_mb"], clips=clips)
 
@@ -946,6 +953,7 @@ class VideoJobs:
         swapper.last_image_files = [config.kind_dir(FILES[k]["kind"]) / files[k] for k in e["files"]]
         swapper.begin("video")
         room = await swapper.make_room_for_image(est["need_mb"], est["min_mb"], label)
+        self._trackers[job["id"]] = memfit.Tracker(mkey).start()
         job["vram_level"] = room["level"]
         if self._cancelled(job):
             return

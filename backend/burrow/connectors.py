@@ -247,6 +247,9 @@ async def gather(question: str, history: list[dict[str, Any]], conns: list[dict[
             sid = f"conn{n}-{call['id']}"
             if not target:
                 text = "No such tool."
+            elif call.get("problems"):  # v0.92.0 (batch 18, 6)
+                from . import toolfix
+                text = toolfix.retry_note(call)
             else:
                 conn, tool = target
                 yield ("step", sid, f"Using {conn['name']}: {tool}", "active")

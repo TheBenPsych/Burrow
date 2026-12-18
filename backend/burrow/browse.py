@@ -748,6 +748,9 @@ async def work(t: dict[str, Any]) -> None:
             args = _parse(c["arguments"])
             if args is None:
                 result, how = "Error: the tool's arguments weren't valid JSON. Try again.", "fail"
+            elif c.get("problems"):  # v0.92.0 (batch 18, 6)
+                from . import toolfix
+                result, how = toolfix.retry_note(c), "fail"
             else:
                 key = c["name"] + json.dumps(args, sort_keys=True)
                 repeats = (repeats + [key])[-3:]

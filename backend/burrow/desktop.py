@@ -103,8 +103,11 @@ def engine_tag(folder: Path | None = None) -> str:
 
 
 def engine_outdated() -> bool:
-    """The desktop app's chat engine is older than the one this version of Burrow needs (new model families)."""
-    return host.DESKTOP and installed("chat") and engine_tag() != wanted_tag()
+    """The desktop app's chat engine is older than the one this version of Burrow needs (new model families).
+    v0.92.0: a build that failed its trial on this PC isn't fetched again."""
+    from . import db
+    return (host.DESKTOP and installed("chat") and engine_tag() != wanted_tag()
+            and db.get_setting("engine_refused", "") != wanted_tag())
 
 
 _engine_update_tried = False
@@ -114,13 +117,41 @@ def _new_llama_dir() -> Path:
     return llama_dir().with_name(llama_dir().name + ".new")
 
 
+TRIAL_KEY = "engine_trial"  # v0.92.0: a new chat engine on trial: {"tag", "old_tag", "at"}
+CHECK_TIMEOUT_S = 30
+
+
+def engine_runs(folder: Path) -> bool:
+    """v0.92.0 (batch 18, 9): the engine program in `folder` starts and answers --version. Uses no graphics memory
+    worth speaking of, so it can run while nothing else is loaded. False = it crashed, hung or is missing pieces."""
+    exe = folder / host.exe("llama-server")
+    if not exe.exists():
+        return False
+    import subprocess
+    try:
+        r = subprocess.run([str(exe), "--version"], cwd=str(folder), capture_output=True, timeout=CHECK_TIMEOUT_S,
+                           **host.no_window())
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    text = (r.stdout + r.stderr).decode(errors="replace").lower()
+    return r.returncode == 0 and ("version" in text or "build" in text)
+
+
 def swap_in_new_engine() -> bool:
     """Put a downloaded newer chat engine in place. Only works while no engine program runs (Windows keeps a running
-    program's folder locked), so callers try it just before starting one. False = nothing swapped (old one stays)."""
+    program's folder locked), so callers try it just before starting one. False = nothing swapped (old one stays).
+    v0.92.0: the new engine must start (--version) before it's swapped in, and the old one is kept next to it until a
+    model has really loaded with the new one (trial_passed); if that load fails, roll_back() puts the old one back."""
     new, cur = _new_llama_dir(), llama_dir()
     if not (new / host.exe("llama-server")).exists() or engine_tag(new) != wanted_tag():
         return False
+    if not engine_runs(new):
+        remove_tree(new)  # broken download or a build this PC can't run: the old engine stays, try again next start
+        from . import autolog
+        autolog.record("engine", "A newer chat engine didn't start on this PC, so Burrow kept the one you had.")
+        return False
     old = cur.with_name(cur.name + ".old")
+    old_tag = engine_tag(cur) if cur.exists() else ""
     try:
         remove_tree(old)
         if cur.exists():
@@ -133,7 +164,51 @@ def swap_in_new_engine() -> bool:
             return False
     except OSError:
         return False
-    remove_tree(old)
+    from . import db
+    db.set_setting(TRIAL_KEY, {"tag": wanted_tag(), "old_tag": old_tag, "at": time.time()} if old.exists() else None)
+    if not old.exists():
+        remove_tree(old)
+    return True
+
+
+def on_trial() -> bool:
+    from . import db
+    return bool(db.get_setting(TRIAL_KEY, None)) and llama_dir().with_name(llama_dir().name + ".old").exists()
+
+
+def trial_passed() -> None:
+    """A model loaded with the new engine: it's kept, and the old copy is removed."""
+    from . import autolog, db
+    trial = db.get_setting(TRIAL_KEY, None)
+    if not trial:
+        return
+    db.set_setting(TRIAL_KEY, None)
+    remove_tree(llama_dir().with_name(llama_dir().name + ".old"))
+    autolog.record("engine", f"Updated the chat engine to {trial.get('tag')} and checked it loads your model.")
+
+
+def roll_back() -> bool:
+    """The new engine couldn't load a model that loaded before: put the old one back (nothing may be running).
+    The new build isn't tried again until Burrow names a newer one."""
+    from . import autolog, db
+    trial = db.get_setting(TRIAL_KEY, None) or {}
+    cur = llama_dir()
+    old = cur.with_name(cur.name + ".old")
+    if not old.exists():
+        return False
+    bad = cur.with_name(cur.name + ".bad")
+    try:
+        remove_tree(bad)
+        if cur.exists():
+            os.replace(cur, bad)
+        os.replace(old, cur)
+    except OSError:
+        return False
+    remove_tree(bad)
+    db.set_setting(TRIAL_KEY, None)
+    db.set_setting("engine_refused", trial.get("tag") or wanted_tag())
+    autolog.record("engine", f"The new chat engine ({trial.get('tag') or 'update'}) couldn't load your model, so Burrow "
+                             "went back to the one that worked.")
     return True
 
 
