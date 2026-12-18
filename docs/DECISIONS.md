@@ -570,5 +570,10 @@ neutral, too much colour in the glass), and for a batch on navigation and each s
 6 hide the sidebar (Ctrl+B), 7 projects as folders, 8 where-am-I bar, 9 All tools as a side drawer, 10 Settings as a
 window over the chat. Settings: 11 fewer areas (11 to 8), then one redesign each for 12 Look and feel,
 13 Capabilities, 14 Chat, 15 Memory about you, 16 Skills and connectors, 17 Pictures, 18 Graphics card and memory,
-19 Usage, 20 Storage and backups, 21 Privacy and online, 22 Updates and help. Picks: waiting.
+19 Usage, 20 Storage and backups, 21 Privacy and online, 22 Updates and help.
+- **Yes:** 1 cleaner neutral, 2 quieter glass, 3 clean sidebar, 6 hide the sidebar, 7 projects as folders, 9 All tools
+  drawer, 10 Settings as a window, 11 fewer settings areas (8), 12-22 every settings area layout
+- **No:** 4 pin main tools, 5 slim hover rail, 8 where-am-I bar
+- Ben liked both 1 and 2 and wants to see more before choosing. Full mockups of both, side by side, with the picked
+  navigation and settings: https://claude.ai/artifact/NK5hLbc4R921jU7XZBtjpv . Waiting on Ben: solid or glass.
 
