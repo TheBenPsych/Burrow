@@ -537,4 +537,9 @@ Vellum, Tinderbox. Pick (2026-12-18): **Keep Burrow** (Ben: "Keep Burrow"). No o
 ## 2026-12-18 · Version 1 makeover, batch 21: a new logo
 Ten logo ideas for Burrow on the idea picker (batch 21; batch 20 is a different thread's fix-and-add list):
 1 Tunnel cleaned up, 2 Lit doorway, 3 Hill with a door, 4 Chat bubble home, 5 Ember in the arch, 6 Rooms underground,
-7 B monogram, 8 Rabbit peeking out, 9 Moon over the burrow, 10 Spiral down. Picks: waiting.
+7 B monogram, 8 Rabbit peeking out, 9 Moon over the burrow, 10 Spiral down. Pick (2026-12-18): Ben likes **10 Spiral
+down** "a lot" and asked for different routes for it.
+
+## 2026-12-18 · Version 1 makeover, batch 22: spiral logo routes
+1 Original smoothed, 2 Thick to thin, 3 Dots spiralling in, 4 Square spiral, 5 Ground line curls in, 6 Arch that
+spirals, 7 Broken rings, 8 Down the hole, 9 Two arms, 10 Spiral badge. Picks: waiting.

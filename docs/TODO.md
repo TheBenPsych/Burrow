@@ -375,7 +375,8 @@ Windows file cache).
 | Item | Status |
 |---|---|
 | Batch 19: pick a name (or keep Burrow) | Done: Ben kept Burrow (2026-12-18) |
-| Batch 21: logo ideas for Burrow | In progress (waiting on Ben's picks) |
+| Batch 21: logo ideas for Burrow | Done: Ben liked the spiral (10) |
+| Batch 22: spiral logo routes | In progress (waiting on Ben's picks) |
 | Next batch: redesign directions and mockups | To do |
 | Build: new logo and icons | To do |
 | Build: redesign | To do |
