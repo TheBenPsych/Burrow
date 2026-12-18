@@ -349,6 +349,10 @@ class ComfyManager:
                                 for key in ("images", "videos", "video", "gifs", "audio", "3d"):  # SaveVideo answers under images
                                     images.extend(i for i in node_out.get(key, []) or []
                                                   if isinstance(i, dict) and i.get("type") == "output")
+                                for key, got in node_out.items():  # v0.99.0 newer save nodes (3D) use other names
+                                    if key not in ("images", "videos", "video", "gifs", "audio", "3d") and isinstance(got, list):
+                                        images.extend(i for i in got if isinstance(i, dict) and i.get("filename")
+                                                      and i.get("type", "output") == "output")
                             if host.DESKTOP and images:  # v0.95.0 a new picture engine made something: it's kept
                                 from . import desktop
                                 if desktop.pictures_on_trial():

@@ -61,6 +61,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🪪 **Faces that stay the same person**: every picture of a saved character gets a face match score against their
   portrait (on the processor). A face that misses is touched up or drawn again by itself, trained looks get the best
   strength for each picture model, and pictures that match very well fill a look bank that can retrain the look.
+- 🎞️ **Long clips**: on the Video page, **Long clip from one picture** plays a scene forward for up to 20 seconds in
+  one go (FastPAN2, about 38 GB once). The first time, a 2-second test clip checks that your PC has the memory for it.
 - 🎞️ **Video clips**: press **Animate** under any picture and it becomes a short moving clip (2 to 5 seconds) that
   starts from that exact picture, so your characters and anime style stay the same. Fast clips take about 1 to 3
   minutes; press **Make HD** on the ones you like. Pick **10 s** or **15 s** for longer clips (each part starts where
@@ -102,7 +104,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🗣️ **Talking characters**: press **Talk** under a picture and the character says their line from the story in their
   own voice, lips in time. Two people in one picture can talk to each other, and characters can sing your songs.
 - 🧊 **Minecraft skins and 3D figures**: turn a character into a Minecraft skin (with a walking 3D preview) or a 3D
-  figure you can spin around, open in Blender or send to a 3D printer (.stl).
+  figure you can spin around, open in Blender or send to a 3D printer (.stl or .3mf). You pick the 3D model to get:
+  TRELLIS.2 (with colours, free licence everywhere) or Hunyuan3D 2.1, plus an optional detail pass that sharpens the
+  shape for printing.
 - 🟩 **Game art**: **Game art** (All tools → Game art) makes 16×16 pixel-art Minecraft textures (items and blocks) that go straight
   into your mod's textures folder, and sprite sheets for games (one character in many poses, lined up in one PNG).
 - 🎨 **Pixel Designer**: **All tools → Pixel Designer** designs Minecraft textures, 3D block models and whole buildings

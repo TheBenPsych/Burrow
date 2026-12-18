@@ -21,7 +21,7 @@ FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "src"
 COVERED = {
     "/api/3d/scan/install", "/api/editor/install", "/api/figures/install", "/api/music/install/{}",
     "/api/talk/install/{}", "/api/colorizer/install", "/api/video/engines/{}/install", "/api/voice/install",
-    "/api/voice/feeling/install", "/api/speed/install",
+    "/api/voice/feeling/install", "/api/speed/install", "/api/video/long/install",
     # these go through recommend.get_model / recommend.install, checked in test_recommend*.py with a fake Hub
     "/api/designer/get/{}", "/api/recommendations/{}/install", "/api/recommendations/models/{}/get",
 }
@@ -73,7 +73,8 @@ def client(monkeypatch):
 def _kit_routes():
     from burrow import music, talk, video
     routes = [("/api/3d/scan/install", "SCAN"), ("/api/editor/install", "editor"),
-              ("/api/editor/install?engine=ideogram", "ideogram"), ("/api/figures/install", "figure"),
+              ("/api/editor/install?engine=ideogram", "ideogram"), ("/api/video/long/install", "fastpan2"),
+              ("/api/figures/install?model=trellis2", "trellis2"), ("/api/figures/install", "figure"),
               ("/api/colorizer/install", "colorizer")]
     routes += [(f"/api/music/install/{k}", k) for k in music.KITS]
     routes += [(f"/api/talk/install/{k}", k) for k in talk.KITS]

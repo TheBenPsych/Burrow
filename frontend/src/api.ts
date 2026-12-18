@@ -289,6 +289,11 @@ export function noteError(msg: string, where = "") {
   if (recentErrors.length > 15) recentErrors.shift();
 }
 
+// v0.99.0 long clips from one picture (FastPAN2)
+export type LongClipStatus = EditorStatus & { template: boolean; test_seconds: number;
+  safety: { ok?: boolean; ram_low_mb?: number; vram_peak_mb?: number; max_seconds?: number; at?: number } };
+export type KitJob = { id: string; kit: string; label: string; state: string; status: string; error: string;
+  step: number; steps: number; result: unknown; created_at: number };
 export type EditorStatus = { ready: boolean; downloading: boolean; size_mb: number; missing_mb: number; licence: string;
   fit: string; need_mb: number; min_mb: number;
   files: { key: string; label: string; size_mb: number; installed: boolean; download: { state: string; downloaded: number; total: number; error: string } | null }[];
@@ -488,6 +493,11 @@ export const api = {
   setSavedFacts: (cid: string, facts: string[]) => req<FactsState>("PUT", `/api/conversations/${cid}/facts/saved`, { facts }),
   stats: (cid: string) => req<{ words_story: number; words_total: number }>("GET", `/api/conversations/${cid}/stats`),
   editor: () => req<EditorStatus>("GET", "/api/editor"),
+  longClip: () => req<LongClipStatus>("GET", "/api/video/long"),
+  installLongClip: () => req<LongClipStatus>("POST", "/api/video/long/install"),
+  startLongClip: (body: { image_id: string; prompt: string; seconds: number }) => req<KitJob>("POST", "/api/video/long", body),
+  longClipJobs: () => req<KitJob[]>("GET", "/api/video/long/jobs"),
+  cancelLongClip: (id: string) => req<{ ok: boolean }>("POST", `/api/video/long/jobs/${id}/cancel`),
   installEditor: (engine = "qwen") => req<EditorStatus>("POST", `/api/editor/install?engine=${engine}`),
   startEdit: (body: { engine?: string; prompt: string; image_id?: string; refs?: string[]; character_ids?: string[]; shape?: string; seed?: number }) =>
     req<EditJob>("POST", "/api/editor/jobs", body),

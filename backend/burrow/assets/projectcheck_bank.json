@@ -25,7 +25,7 @@
     },
     {
       "id": "quick-question",
-      "retired": "0.98.1",
+      "retired": "0.99.1",
       "kind": "quick",
       "say": "Quick question before we start: roughly how many words is a typical short story?",
       "answer": "",
@@ -45,7 +45,7 @@
     },
     {
       "id": "handoff-chain",
-      "retired": "0.98.1",
+      "retired": "0.99.1",
       "kind": "handoff",
       "say": "Make two characters for a fantasy adventure (a young mapmaker and her grumpy dragon), and then, using those exact characters, write a 500-word opening scene. The scene must wait for the characters.",
       "answer": "Your choice, surprise me.",

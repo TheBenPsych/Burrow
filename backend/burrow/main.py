@@ -223,6 +223,8 @@ from . import subs as _subs  # noqa: E402 - v0.97.0 forgotten subscriptions
 app.include_router(_subs.router)
 from . import askall as _askall  # noqa: E402 - v0.97.0 one question across all your things
 app.include_router(_askall.router)
+from . import longclip as _longclip  # noqa: E402 - v0.99.0 long clips from one picture (FastPAN2)
+app.include_router(_longclip.router)
 app.include_router(learn.router)
 app.include_router(storypilot.router)
 app.include_router(feel.router)

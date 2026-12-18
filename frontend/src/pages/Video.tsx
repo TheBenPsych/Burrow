@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Character, CivitaiModel, Clip, GalleryImage, ImageModel, SystemInfo, VideoEngine, VideoEngines, VideoJob, VideoLora,
+  Character, CivitaiModel, Clip, KitJob, LongClipStatus, GalleryImage, ImageModel, SystemInfo, VideoEngine, VideoEngines, VideoJob, VideoLora,
   VideoLoraPick, VideoParams, api, clipUrl, fmtGB, imageUrl, thumbUrl,
 } from "../api";
 import { IconDownload, IconPlus, IconStar, IconTrash, IconUpload, IconX } from "../components/icons";
@@ -80,6 +80,7 @@ export function VideoPage({ id, sys, go }: { id: string | null; sys: SystemInfo 
         {eng && !anyReady && <EnginePicker eng={eng} onChanged={reload} />}
         {eng && anyReady && <MakeClip key={id || "new"} startId={id} eng={eng} loras={loras} sys={sys} go={go}
           onStarted={(j) => setJobs((x) => [j, ...x])} onLorasChanged={() => api.videoLoras().then(setLoras)} />}
+        {anyReady && <LongClip onDone={() => api.clips().then(setClips).catch(() => {})} />}
         {jobs.filter((j) => j.state !== "done").map((j) => <JobCard key={j.id} j={j} onClear={() => api.clearVideoJob(j.id).then(() => setJobs((x) => x.filter((y) => y.id !== j.id)))} />)}
         {clips.length > 0 && <>
           <div className="panel-sec" style={{ marginTop: 18 }}>Your clips</div>
@@ -544,6 +545,76 @@ function ClipCard({ c, onChange, onStarted, go }: { c: Clip; onChange: () => voi
         {(c.params.check.faces || []).map((f: { name: string; score: number }) => ` · ${f.name} ${f.score}% match`).join("")}
         {c.params.check.redone ? " · made twice, the better one kept" : ""}</div>}
       {err && <ErrorNote>{err}</ErrorNote>}
+    </div>
+  );
+}
+
+
+/** v0.99.0: one long clip (5 to 20 s) from one picture with FastPAN2. A 2-second test clip comes first, once. */
+function LongClip({ onDone }: { onDone: () => void }) {
+  const [st, setSt] = useState<LongClipStatus | null>(null);
+  const [open, setOpen] = useState(false);
+  const [pic, setPic] = useState<GalleryImage | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [text, setText] = useState("");
+  const [secs, setSecs] = useState(10);
+  const [job, setJob] = useState<KitJob | null>(null);
+  const [err, setErr] = useState("");
+  const load = () => api.longClip().then(setSt).catch((e) => setErr((e as Error).message));
+  useEffect(() => { if (open && !st) load(); }, [open]);
+  useEffect(() => {
+    if (!st?.downloading) return;
+    const t = window.setTimeout(load, 4000);
+    return () => window.clearTimeout(t);
+  }, [st]);
+  const live = !!job && ["queued", "preparing", "running"].includes(job.state);
+  useEffect(() => {
+    if (!live) return;
+    const t = window.setInterval(async () => {
+      const js = await api.longClipJobs().catch(() => [] as KitJob[]);
+      const j = js.find((x) => x.id === job!.id);
+      if (!j) return;
+      setJob(j);
+      if (j.state === "done") { onDone(); load(); }
+      if (j.state === "error") { setErr(j.error); load(); }
+    }, 1500);
+    return () => window.clearInterval(t);
+  }, [live]);
+  const max = st?.safety?.max_seconds || 20;
+  const gb = (mb: number) => `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} GB`;
+  if (!open) return <button className="btn ghost" style={{ marginTop: 14 }} onClick={() => setOpen(true)}>Long clip from one picture (up to 20 seconds)…</button>;
+  return (
+    <div className="card" style={{ marginTop: 14 }}>
+      <div className="row"><h2 style={{ margin: 0 }}>Long clip from one picture</h2><span className="grow" />
+        <button className="btn ghost small" onClick={() => setOpen(false)}><IconX /></button></div>
+      <p className="hint">FastPAN2 plays a scene forward from your picture for up to 20 seconds in one go, instead of
+        joining 5-second clips. Burrow writes the full scene description with your chat model.</p>
+      {!st ? <span className="spinner" /> : !st.ready ? <>
+        <p>It's a one-time download of about <b>{gb(st.missing_mb)}</b>. {st.licence}</p>
+        <p className="hint">Its makers haven't said how much graphics memory it needs, so the first time Burrow makes a
+          2-second test clip and watches your PC's memory. If it gets too tight, Burrow stops and keeps your 5-second clips.</p>
+        {st.downloading ? <div className="row muted"><span className="spinner" /> Downloading… You can leave this page; it keeps going.</div>
+          : <button className="btn primary" onClick={() => api.installLongClip().then(setSt).catch((e) => setErr((e as Error).message))}>Get it ({gb(st.missing_mb)})</button>}
+      </> : st.safety?.ok === false ? <p className="hint">The test clip showed long clips aren't safe on this PC (only
+        {" "}{gb(st.safety.ram_low_mb || 0)} of RAM was left free). Burrow keeps using the 5-second clips.</p> : <>
+        <div className="row" style={{ gap: 10 }}>
+          {pic ? <img src={thumbUrl(pic.id)} alt="" style={{ width: 96, borderRadius: 8 }} /> : null}
+          <button className="btn" onClick={() => setPicking(true)} disabled={live}>{pic ? "Another picture" : "Pick a picture"}</button>
+        </div>
+        <label className="field"><span>What happens?</span>
+          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} disabled={live} maxLength={2000}
+            placeholder="e.g. she walks to the window, then turns and smiles" /></label>
+        <label className="field"><span>Length: {Math.min(secs, max)} seconds</span>
+          <input type="range" min={3} max={max} value={Math.min(secs, max)} onChange={(e) => setSecs(Number(e.target.value))} disabled={live} /></label>
+        {!st.safety?.ok && <p className="hint">The first time, a 2-second test clip runs first to check your PC's memory.</p>}
+        {live ? <div><div className="hint">{job!.status}</div>
+          <div className="progress" style={{ marginTop: 6 }}><div style={{ width: `${job!.steps ? (job!.step / job!.steps) * 100 : 3}%` }} /></div>
+          <button className="btn small" style={{ marginTop: 6 }} onClick={() => api.cancelLongClip(job!.id)}>Stop</button></div>
+          : <button className="btn primary" disabled={!pic || !text.trim()} onClick={() => { setErr("");
+            api.startLongClip({ image_id: pic!.id, prompt: text.trim(), seconds: Math.min(secs, max) }).then(setJob).catch((e) => setErr((e as Error).message)); }}>Make it</button>}
+      </>}
+      {err && <ErrorNote>{err}</ErrorNote>}
+      {picking && <PickPicture onPick={(g) => { setPic(g); setPicking(false); }} onClose={() => setPicking(false)} />}
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { ErrorNote } from "./CopyForClaude";
 import { KitCard, KitStatus } from "./KitCard";
 
 type Fig = { id: string; kind: "3d" | "skin"; file: string; title: string; image_id: string; params: { triangles?: number; height_mm?: number } };
+type Model3D = KitStatus & { best: string };  // v0.99.0: TRELLIS.2 or Hunyuan3D 2.1
+type Detail = Partial<KitStatus> & { available: boolean; why?: string };
 type Job = { id: string; state: string; status: string; error: string; result?: Fig | null };
 const LIVE = ["queued", "preparing", "running"];
 const fileUrl = (f: Fig, extra = "") => `/api/figures/${f.id}/file${extra}`;
@@ -15,13 +17,22 @@ export function FigureDialog({ imageId, characterId, start, onClose }: {
 }) {
   const [tab, setTab] = useState<"3d" | "skin">(start || "skin");
   const [kit, setKit] = useState<KitStatus | null>(null);
+  const [models, setModels] = useState<Model3D[]>([]);
+  const [model, setModel] = useState("");
+  const [detailKit, setDetailKit] = useState<Detail | null>(null);
+  const [sharpen, setSharpen] = useState(true);
   const [job, setJob] = useState<Job | null>(null);
   const [fig, setFig] = useState<Fig | null>(null);
   const [height, setHeight] = useState(100);
   const [detail, setDetail] = useState<"normal" | "high">("normal");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const load = useCallback(() => req<{ kit: KitStatus }>("GET", "/api/figures/status").then((r) => setKit(r.kit)).catch((e) => setErr(e.message)), []);
+  const load = useCallback(() => req<{ kit: KitStatus; models: Model3D[]; detail: Detail }>("GET", "/api/figures/status").then((r) => {
+    const ready = r.models.filter((m) => m.ready);
+    // "kit" stands for "a 3D model is ready" (the first one ready, else the suggested one)
+    setKit(ready[0] || r.models[0] || r.kit); setModels(r.models); setDetailKit(r.detail);
+    setModel((m) => m && ready.some((x) => x.key === m) ? m : (ready[0]?.key || ""));
+  }).catch((e) => setErr(e.message)), []);
   useEffect(() => { load(); }, [load]);
   const live = !!job && LIVE.includes(job.state);
   useEffect(() => {
@@ -43,7 +54,8 @@ export function FigureDialog({ imageId, characterId, start, onClose }: {
   };
   const shape = async () => {
     setBusy(true); setErr(""); setFig(null);
-    try { setJob(await req<Job>("POST", "/api/figures/3d", { image_id: imageId, character_id: characterId || "", height_mm: height, detail })); }
+    try { setJob(await req<Job>("POST", "/api/figures/3d", { image_id: imageId, character_id: characterId || "", height_mm: height, detail,
+      model, detail_pass: sharpen && !!detailKit?.ready })); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const shown = fig && fig.kind === tab ? fig : null;
@@ -77,9 +89,25 @@ export function FigureDialog({ imageId, characterId, start, onClose }: {
             </>}
           </>}
           {tab === "3d" && <>
-            {kit && !kit.ready && <KitCard kit={kit} installUrl="/api/figures/install" onChanged={load} primary />}
+            {kit && !kit.ready && <>
+              <p className="muted" style={{ marginTop: 0 }}>Pick a 3D model to get. TRELLIS.2 is the one to start with.</p>
+              {models.map((m, i) => <div key={m.key} style={{ marginBottom: 8 }}>
+                <div className="hint" style={{ marginBottom: 4 }}><b>{m.label}</b>: {m.best}</div>
+                <KitCard kit={m} installUrl={`/api/figures/install?model=${m.key}`} onChanged={load} primary={i === 0} /></div>)}
+            </>}
             {kit?.ready && !live && !shown && <>
-              <p className="muted" style={{ marginTop: 0 }}>Makes the figure's shape (grey, no colours) from the picture. Takes about 1 to 3 minutes.</p>
+              {models.filter((m) => m.ready).length > 1 && <div className="row wrap" style={{ gap: 6, marginBottom: 8 }}>
+                <span className="hint">3D model:</span>
+                {models.filter((m) => m.ready).map((m) => <button key={m.key} className={"chip" + (model === m.key ? " on" : "")}
+                  onClick={() => setModel(m.key)}>{m.label}</button>)}</div>}
+              <p className="muted" style={{ marginTop: 0 }}>{model === "trellis2"
+                ? "Makes the 3D model, with its colours, from the picture. Takes a few minutes."
+                : "Makes the figure's shape (grey, no colours) from the picture. Takes about 1 to 3 minutes."}</p>
+              {detailKit?.available && detailKit.ready && <label className="row" style={{ gap: 6, marginBottom: 6 }}>
+                <input type="checkbox" checked={sharpen} onChange={(e) => setSharpen(e.target.checked)} /> Sharpen the shape (detail pass, a little slower)</label>}
+              {detailKit?.available && !detailKit.ready && <details className="hint" style={{ marginBottom: 8 }}>
+                <summary>Sharper shapes for printing (detail pass)</summary>
+                <KitCard kit={detailKit as KitStatus} installUrl="/api/figures/install?model=detail" onChanged={load} /></details>}
               <div className="row wrap" style={{ gap: 14, alignItems: "flex-end" }}>
                 <label className="field" style={{ width: 200 }}><span>Printed height: {height} mm</span>
                   <input type="range" min={30} max={300} step={10} value={height} onChange={(e) => setHeight(Number(e.target.value))} /></label>
@@ -96,6 +124,7 @@ export function FigureDialog({ imageId, characterId, start, onClose }: {
               <ModelView url={fileUrl(shown)} />
               <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
                 <a className="btn small primary" href={fileUrl(shown, "?fmt=stl&download=true")}>Download for 3D printing (.stl)</a>
+                <a className="btn small" href={fileUrl(shown, "?fmt=3mf&download=true")}>Download for slicers (.3mf)</a>
                 <a className="btn small" href={fileUrl(shown, "?download=true")}>Download 3D model (.glb)</a>
                 <button className="btn small ghost" onClick={() => { setFig(null); setJob(null); }}>Make another</button>
               </div>

@@ -375,7 +375,7 @@ BITES = 2048  # tokens read at a time when there is room (the engine's own defau
 BITES_MB = 768  # extra graphics memory bigger bites may take (working space), counted in the fit check
 EXTRAS_MARGIN_MB = 1024  # graphics memory that must stay free after an extra is switched on
 def extras_off(model_id: str) -> bool:
-    """v0.98.1 (Ben's fourth project check: threads still took turns): one engine start that failed with the extras
+    """v0.99.1 (Ben's fourth project check: threads still took turns): one engine start that failed with the extras
     used to switch off the second lane for that model for good, so two threads could never write at once. Now it is
     tried again after a few days (3, then 6, 9 ...: longer each time it fails), and after an engine update sooner
     or later anyway. The old mark (True) gets one more try."""

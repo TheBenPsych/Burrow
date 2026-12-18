@@ -14,6 +14,16 @@ backend/burrow/      FastAPI app (Python 3.12)
                      input type (_fill), so renamed nodes still work. Its HF repo is gated (resolve_paths, terms URL)
   cutout.py          cut-outs: BiRefNet v2 in the picture engine as a small engine_jobs kit (v0.98.0, 3.3 GB room
                      check), BiRefNet lite ONNX on the processor as the fallback; never waits on the event loop
+  templates.py       v0.99.0 runs the picture engine's own workflow templates: page format -> engine format
+                     (sub-graphs opened, notes/reroutes dropped, bypass passed through, widget values matched to
+                     /object_info input order with the seed's "control after generate" skipped, fixed switches
+                     settled, unused outputs pruned); set_input/find by class or title; page_text reads a note
+  longclip.py        v0.99.0 FastPAN2 long clips from video_fastpan2.json; the chat model writes the caption with
+                     the template's own rewriter policy (the 16 GB caption model is skipped); 2-second test clip
+                     first (fastpan2_test setting), RAM watched every second, max length from what the test left
+  shape3d.py         v0.99.0 TRELLIS.2 (template 3d_pixal3d_trellis2_image_to_model.json, switch set to TRELLIS)
+                     and the Direct3D-V3 detail pass (its template's loader files become a kit); figure.py picks the
+                     model and writes .stl and .3mf (meshkit.write_3mf)
   lighthelper.py     v0.98.0 lighter text reader (fp8) for picture families that have one: fetched after a normal
                      picture, tested once with the same seed (two scratch pictures, grey difference <= 0.06), kept
                      or dropped; recipes.json helpers carry "light_of"; setting light_text_reader
