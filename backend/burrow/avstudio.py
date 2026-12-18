@@ -163,6 +163,10 @@ def _job(label: str) -> dict[str, Any]:
     j = {"id": uuid.uuid4().hex[:12], "label": label, "state": "running", "status": "Starting…", "progress": 0.0,
          "at": time.time(), "result": None, "error": ""}
     _jobs[j["id"]] = j
+    # v0.97.1: keep the 40 newest finished jobs, so the list doesn't grow for as long as Burrow stays open
+    done = sorted((x for x in _jobs.values() if x["state"] != "running"), key=lambda x: x["at"])
+    for old in done[:max(0, len(done) - 40)]:
+        _jobs.pop(old["id"], None)
     return j
 
 
@@ -1184,6 +1188,8 @@ def queue_clip_sound(v: dict[str, Any], forced: bool = False) -> dict[str, Any] 
         return None
     st = {"video": v["id"], "music_job": mj["id"], "state": "running"}
     _sound_jobs[v["id"]] = st
+    while len(_sound_jobs) > 60:  # v0.97.1 the oldest first (dicts keep their order)
+        _sound_jobs.pop(next(iter(_sound_jobs)))
 
     async def watch() -> None:
         for _ in range(1800):

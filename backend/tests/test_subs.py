@@ -63,3 +63,9 @@ def test_statement_chat_card_and_buttons(client):
     assert next(s for s in client.get("/api/everyday/subscriptions").json()["subs"] if s["key"] == "gym")["kept"]
     from burrow import agent
     assert agent.wants("can you find my forgotten subscriptions?") and "find_subscriptions" in agent.ACTIONS
+
+
+def test_card_statement_with_plus_amounts():
+    from burrow import subs
+    rows = subs.read_statement("Date,Description,Amount\n2026-10-05,SPOTIFY,11.99\n2026-11-05,SPOTIFY,11.99\n")
+    assert [r["total"] for r in rows] == [11.99, 11.99]

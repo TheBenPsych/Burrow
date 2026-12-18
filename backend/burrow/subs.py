@@ -187,6 +187,8 @@ def read_statement(text: str) -> list[dict[str, Any]]:
         raise ValueError("Burrow couldn't find the amount column in that statement.")
     body = [r for r in rows[head_i + 1:] if len(r) > max(di, ni)]
     dmy = not any(re.match(r"\d{1,2}[-/.](1[3-9]|2\d|3[01])[-/.]", r[di].strip()) for r in body)
+    # card statements (Amex and others) list what you spent as plus amounts and payments to the card as minus
+    plus_is_spend = oi < 0 <= ai and not any((_money(r[ai]) or 0) < 0 for r in body if ai < len(r))
     out = []
     for r in body:
         d = _date_any(r[di], dmy)
@@ -194,8 +196,8 @@ def read_statement(text: str) -> list[dict[str, Any]]:
             continue
         if oi >= 0 and oi < len(r) and (v := _money(r[oi])):
             amount = abs(v)
-        elif ai >= 0 and ai < len(r) and (v := _money(r[ai])) is not None and v < 0:
-            amount = -v
+        elif ai >= 0 and ai < len(r) and (v := _money(r[ai])) is not None and (v > 0 if plus_is_spend else v < 0):
+            amount = abs(v)
         else:
             continue  # money coming in
         out.append({"day": d.isoformat(), "shop": r[ni].strip()[:120], "total": round(amount, 2)})

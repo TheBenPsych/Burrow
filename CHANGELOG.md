@@ -26,6 +26,10 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   drafts, pictures, characters and what it remembers about you, and says where it found each bit. The search box
   (Ctrl+K) shows these too, under "In your other things". Hidden and deleted chats are never searched.
 
+### Bug fixes
+- The health check no longer takes models off the list when the drive they're on is unplugged.
+- The Audio and video job list no longer grows for as long as Burrow stays open.
+
 ## [0.96.0] – 2026-12-18 · Videos Burrow watches, and big goals that keep at it
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. The first video you attach
