@@ -38,6 +38,10 @@ export function fitTag(m: InstalledModel, sys: SystemInfo | null): { t: string; 
   if (!total || !m.need_mb) return null;
   const room = total - (sys?.safety_mb || 0);
   if (m.need_mb <= room * 0.85) return { t: "Fits", cls: "ok" };
+  // v0.91.5: the loaded model already runs whole on the card, so it plainly fits (it was "Tight fit" at 20.3 of 24 GB)
+  const llm = sys?.llm;
+  if (llm?.model_id === m.id && llm.state === "ready" && (llm.gpu_layers ?? -1) < 0 && !llm.cpu_moe)
+    return { t: "Fits", cls: "ok" };
   if (m.need_mb <= room) return { t: "Tight fit", cls: "warn" };
   return { t: "Needs RAM too", cls: "bad" };
 }
