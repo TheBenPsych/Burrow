@@ -589,5 +589,7 @@ window over the chat. Settings: 11 fewer areas (11 to 8), then one redesign each
   drawer, 10 Settings as a window, 11 fewer settings areas (8), 12-22 every settings area layout
 - **No:** 4 pin main tools, 5 slim hover rail, 8 where-am-I bar
 - Ben liked both 1 and 2 and wants to see more before choosing. Full mockups of both, side by side, with the picked
-  navigation and settings: https://claude.ai/artifact/NK5hLbc4R921jU7XZBtjpv . Waiting on Ben: solid or glass.
+  navigation and settings: https://claude.ai/artifact/NK5hLbc4R921jU7XZBtjpv .
+- Outcome (2026-12-18, decision card): **Build both, switch in Settings**. Solid is the default, Glass is an option.
+  Built in v1.0.0.
 

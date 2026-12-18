@@ -3,6 +3,33 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.0.0] – 2026-12-18 · Burrow 1.0: a new look, a new logo and simpler navigation
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Your colour choice resets to
+the new Teal lagoon once (the old colour schemes were retired); pick another in Settings → Look and feel.
+
+### Additions
+- **New spiral logo** everywhere: the app icon, the browser tab, the Windows taskbar icon and the welcome screen.
+- **Two looks, switch any time** in Settings → Look and feel: **Solid** (the default, clear neutral greys) and
+  **Glass** (soft frosted panels over a quiet grey backdrop).
+- **Six accent colours**: Teal lagoon (default), Violet dusk, Ocean blue, Rose quartz, Moss and fern and Silver. The
+  colour is only used for small things (the New chat button, Send, links), so the rest stays calm and neutral.
+- **Projects in the sidebar are folders**: click the arrow to open one and see its chats. Burrow remembers which are
+  open.
+- **All tools in the sidebar**, opening as a drawer from the right, so the chat you're in stays put.
+- **Reply length** as a simple Short / Normal / Long choice in Settings → Chat.
+
+### Changes
+- **A cleaner, more modern look**: neutral charcoal greys instead of warm brown-orange, one font for titles and menus.
+- **Settings opens as a window over your chat**. Press Esc or the close button to go straight back to where you were.
+- **Settings has 8 areas instead of 11**: Look and feel, Chat, You and memory, Skills and connectors, Pictures and
+  video, Your PC, Privacy and online, Updates and help. Each area shows its main choices first; the rest are under
+  **More**. Searching settings still finds everything.
+- **Ctrl+B hides the sidebar completely** (and brings it back). The button at the top left does the same.
+- The graphics card and memory meter moved from the bottom of the sidebar into the model menu next to Send.
+- Recents only list chats that aren't in a project (those sit in their project's folder), grouped by day.
+- The welcome screen asks for Dark, Light or Match my computer, Solid or Glass, and a colour.
+
 ## [0.98.0] – 2026-12-18 · Change a picture with one sentence, sharper cut-outs and a faster first picture
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

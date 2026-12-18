@@ -388,11 +388,12 @@ Windows file cache).
 | Batch 22: spiral logo routes | Done: favourites 1, 2, 8 |
 | Batch 23: polished spirals | Done: Ben chose batch 22 #1, the basic spiral (final logo) |
 | Batch 24: redesign directions | Done: looks 1, 5, 6 |
-| No yellow-orange theme or logo colour (Ben) | In progress: building (neutral charcoal + teal) |
-| Build: new spiral logo and icons (with the redesign, so colours match) | To do |
+| No yellow-orange theme or logo colour (Ben) | Done in v1.0.0 (neutral charcoal, Teal lagoon + 5 other accents) |
+| Build: new spiral logo and icons (with the redesign, so colours match) | Done in v1.0.0 |
 | Batch 26: cleaner look, navigation, settings areas | Done: picks logged; Ben chose build both looks with a switch |
-| Navigation and every settings area redesign (Ben) | In progress: building |
-| Build: redesign | To do |
+| Navigation and every settings area redesign (Ben) | Done in v1.0.0 (sidebar, folders, All tools drawer, Ctrl+B, Settings window, 8 areas with More) |
+| Build: redesign, both Solid and Glass with a switch (Ben) | Done in v1.0.0 |
+| Ben checks v1.0.0 on his PC: both looks, colours, folders, Settings window | To do (Ben) |
 
 ## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
 
