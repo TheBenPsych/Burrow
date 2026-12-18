@@ -69,6 +69,9 @@ class SettingsIn(BaseModel):
     face_fix: bool | None = None
     look_check: bool | None = None
     clip_check: bool | None = None
+    scene_check: bool | None = None  # v1.1.0 the chat model looks at its pictures
+    scene_check_redraw: bool | None = None
+    selfcheck_judge: bool | None = None  # v1.1.0 AI judge in Check chat answers
     light_text_reader: bool | None = None  # v0.98.0 a lighter text reader for picture models, after a test
     both_sides: bool | None = None  # v0.97.0: research weighs both sides of a question with more than one answer
     face_match: bool | None = None  # v0.93.0
@@ -135,6 +138,9 @@ def _settings() -> dict[str, Any]:
         "face_fix": bool(db.get_setting("face_fix", True)),
         "look_check": bool(db.get_setting("look_check", True)),
         "clip_check": db.get_setting("clip_check", True) is not False,
+        "scene_check": db.get_setting("scene_check", True) is not False,
+        "scene_check_redraw": db.get_setting("scene_check_redraw", True) is not False,
+        "selfcheck_judge": db.get_setting("selfcheck_judge", True) is not False,
         "both_sides": db.get_setting("both_sides", True) is not False,
         "light_text_reader": db.get_setting("light_text_reader", True) is not False,
         "face_match": bool(db.get_setting("face_match", True)),
@@ -245,6 +251,9 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             faces.fetch_in_background()
     if s.clip_check is not None:
         db.set_setting("clip_check", s.clip_check)
+    for key in ("scene_check", "scene_check_redraw", "selfcheck_judge"):
+        if getattr(s, key) is not None:
+            db.set_setting(key, getattr(s, key))
     if s.both_sides is not None:
         db.set_setting("both_sides", s.both_sides)
     if s.light_text_reader is not None:
@@ -309,6 +318,7 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("fast_replies", s.fast_replies)
         if s.fast_replies:
             db.set_setting("spec_off_models", [])  # give every model another try
+            db.set_setting("spec_off", {})
     if s.online_checks is not None:
         db.set_setting("online_checks", s.online_checks)
     if s.auto_update is not None:

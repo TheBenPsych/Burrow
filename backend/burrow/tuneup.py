@@ -57,8 +57,14 @@ def choice(model_id: str) -> dict[str, Any]:
     return saved(model_id)
 
 
+DEFAULT_DRAFT_N = 2  # v1.0.4: a 3090 test of Qwen4 MTP found 2 best (+12% on long prompts, even on short ones)
+
+
 def draft_args(model_id: str, spec: str, help_text: str) -> list[str]:
-    n = choice(model_id).get("draft_n")
+    """How far MTP guesses ahead: the tune-up's measured choice, else 2 (the engine's own default guesses further,
+    which was slower in published tests). Nothing when the engine doesn't know the flag."""
+    c = choice(model_id)
+    n = c.get("draft_n") or (None if c.get("draft_default_off") else DEFAULT_DRAFT_N)
     if spec != "mtp" or not n or DRAFT_FLAG not in help_text:
         return []
     return [DRAFT_FLAG, str(int(n))]
@@ -73,8 +79,11 @@ def drop_draft(model_id: str) -> None:
     if trial and trial.get("model_id") == model_id:
         trial["draft_n"] = None
     allt = _all()
-    if (allt.get(model_id) or {}).get("draft_n"):
-        allt[model_id]["draft_n"] = None
+    entry = dict(allt.get(model_id) or {})
+    if entry.get("draft_n") or not entry.get("draft_default_off"):
+        entry["draft_n"] = None
+        entry["draft_default_off"] = True  # v1.0.4: the default of 2 isn't tried again either
+        allt[model_id] = entry
         db.set_setting(TUNE, allt)
 
 

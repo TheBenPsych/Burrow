@@ -32,7 +32,7 @@ TEAL, TILE, WHITE = "#3ec7b5", "#161718", "#f2f4f5"
 SPIRAL = spiral()
 # the spiral's own box (with its stroke) is about x 5-54, y 12-56: this square view centres it with no empty tile around it
 TIGHT = "4.75 9.25 50 50"
-# v1.0.4 (Ben): ONE line thickness everywhere, matching the logo inside Burrow (app, taskbar, tab, files), so the logo looks the same at every size
+# v1.1.1 (Ben): ONE line thickness everywhere, matching the logo inside Burrow (app, taskbar, tab, files), so the logo looks the same at every size
 STROKE = 5  # the thickness of the logo inside Burrow, which Ben picked
 
 

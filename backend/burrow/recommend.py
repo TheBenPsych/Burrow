@@ -183,19 +183,55 @@ def plus_no_card(data: dict[str, Any]) -> dict[str, Any]:
     return {**data, "tiers": [NO_CARD, *data["tiers"]], "setups": [*data["setups"], *extra]}
 
 
+LIGHT_RAM_MB = 34 * 1024  # v1.0.4: PCs with this much RAM or less get the INT8 copy of a picture model as main pick
+LIGHT_SUFFIX = "-int8"
+
+
+def light_picks(data: dict[str, Any], ram_total_mb: int) -> dict[str, Any]:
+    """v1.0.4 (methods check-up: swaps from chat to pictures took 87-112 s on a 32 GB PC, 67 s of it reading the
+    12 GB Z-Image file): where a picture model has an INT8 copy in the list ("<key>-int8", half the size), PCs with
+    32 GB of RAM or less get the copy as the main pick and the full one moves to the other picks."""
+    if not ram_total_mb or ram_total_mb > LIGHT_RAM_MB:
+        return data
+    models = data.get("models", {})
+    light = {k: k + LIGHT_SUFFIX for k, m in models.items()
+             if m.get("role") == "image" and (k + LIGHT_SUFFIX) in models}
+    if not light:
+        return data
+    setups = []
+    for st in data["setups"]:
+        picks = st.get("picks", [])
+        swapped = [p["model"] for p in picks if p.get("model") in light]
+        if not swapped:
+            setups.append(st)
+            continue
+        alts = [a for a in st.get("alternatives", []) if a not in {light[k] for k in swapped}]
+        setups.append({**st, "picks": [{**p, "model": light.get(p["model"], p["model"])} for p in picks],
+                       "alternatives": [*swapped, *[a for a in alts if a not in swapped]]})
+    return {**data, "setups": setups}
+
+
+def _ram_total_mb() -> int:
+    try:
+        from . import warm
+        return int(warm.ram().get("total_mb") or 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def current() -> dict[str, Any]:
     """The newest valid list we have: the downloaded copy if it's at least as new as the bundled one."""
     if _state["data"] is None:
         base = bundled()
         cached = _read(CACHE_FILE)
         if cached and cached["revision"] >= base["revision"]:
-            _state.update(data=plus_no_card(cached), source="downloaded")
+            _state.update(data=light_picks(plus_no_card(cached), _ram_total_mb()), source="downloaded")
             try:
                 _state["checked_at"] = CACHE_FILE.stat().st_mtime
             except OSError:
                 pass
         else:
-            _state.update(data=plus_no_card(base), source="built in")
+            _state.update(data=light_picks(plus_no_card(base), _ram_total_mb()), source="built in")
     return _state["data"]
 
 
@@ -224,7 +260,7 @@ async def refresh(force: bool = False) -> dict[str, Any]:
                 raise RecError("the newest list has a problem (" + errs[0] + ")")
             if new["revision"] >= _state["data"]["revision"]:
                 CACHE_FILE.write_text(json.dumps(new, indent=1), encoding="utf-8")
-                _state.update(data=plus_no_card(new), source="downloaded")
+                _state.update(data=light_picks(plus_no_card(new), _ram_total_mb()), source="downloaded")
             _state["error"] = ""
         except (httpx.HTTPError, ValueError, RecError, OSError) as e:
             _state["error"] = f"Couldn't get the newest recommendations ({e}). Using the saved list."

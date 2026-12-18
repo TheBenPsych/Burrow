@@ -595,5 +595,20 @@ window over the chat. Settings: 11 fewer areas (11 to 8), then one redesign each
   Built in v1.0.0.
 - Ben (2026-12-18, after v1.0.0): wants a no-background version of the logo, and the centre white dot can go
   ("unless you can think of how to improve it"). Dot removed everywhere in v1.0.2; Windows icon now has no background.
+
+## 2026-12-18 · Methods check-up
+
+Ben asked for in-depth research on whether Burrow uses the best methods and models
+(report: https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r).
+- Card "Fix the six speed problems now, and put the new ideas on the picker?": **Fix now, ideas to picker**
+  (not "Everything on the picker", not "Picture engine fix only"). Built in v1.0.5.
+- Ben: keep this level of research going as a regular check-in. Set up as a scheduled check-up on the 1st and 15th
+  of each month.
+- Still open from 2026-12-04: "reference picture for untrained characters" (Yes, never built) is part of batch 27.
+- Batch 27 (11, sent 2026-12-18, waiting on picks): 1 picture check test bank, 2 reference pictures for story
+  pictures, 3 scene check with the chat model's eyes, 4 train looks for Z-Image, 5 look bank offers training at 15,
+  6 instant-pictures story setup, 7 clips with sound (LTX-2.5), 8 character voices with moods, 9 AI judge in Check
+  chat answers, 10 planner and writer test (story, later), 11 try Anima Turbo.
+- Batch 27 picks (2026-12-18 22:29 UTC, "Picks made"): **YES all 11**, no notes.
 - Ben (2026-12-18, after v1.0.3): the logo inside Burrow has the right line thickness; the taskbar and every other
-  icon must match it. Done in v1.0.4 (make_logo.py STROKE = 5).
+  icon must match it. Done in v1.1.1 (make_logo.py STROKE = 5).
