@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.2.0] – 2026-12-18 · A new Models page: recommended setups, every kind of model, the whole window
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Recommended setups live on the Models page now**, as the first tab. Each setup is a card that shows what it is
+  for, every model in it, the download size and whether it fits your graphics card. Click a card for the full
+  details: what you get, how the models share the card, other strong picks you can get one by one, the recommended
+  settings and tips, and one Install button. Filter by Chat & stories, Pictures, Video or Coding.
+- **New "Video, voice & more" tab**: every other kind of model Burrow's tools use, in one place: video models, long
+  clips, read aloud, talk to Burrow, voices with feeling, songs and sound effects, picture editing, talking pictures,
+  the Manga Colorizer, 3D models and the small helpers. Each one shows its size, whether it fits, whether you have it,
+  a Get it button and a link to the tool that uses it.
+
+### Changes
+- **The Models page uses the whole window.** On wide screens the setups, tool models and search results spread into
+  more columns instead of one narrow strip.
+- New, cleaner tabs: Recommended, Chat models, Picture models, Video voice & more, and My models (chat and picture
+  models you have). "Get more models" in the model menu opens Recommended.
+- The old Recommended setups page opens the new tab.
+
 ## [1.1.0] – 2026-12-18 · Picture checks (batch 27, part 1)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

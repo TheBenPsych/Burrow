@@ -103,7 +103,7 @@ export function ModelTest() {
       <p className="muted" style={{ marginTop: 0 }}>Give several models the same ready-made tests and see who does best. Burrow loads them
         one at a time (each gets the whole graphics card, and a model that doesn't fit is skipped), measures speed and memory,
         and runs the code each model writes against hidden tests. Afterwards your chat model is put back.</p>
-      {models.length < 1 && <div className="notice">Install a chat model first (Models → Get chat models).</div>}
+      {models.length < 1 && <div className="notice">Install a chat model first (Models → Chat models).</div>}
       <BestPicks key={st?.finished_at || 0} />
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Models to test</h2>
