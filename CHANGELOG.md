@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.96.1] – 2026-12-18 · Fixes from the third project and chat checks
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **"First do X, then Y using it"** in a project now always starts both threads, in order. Before, only the first one
+  started.
+- **One list stays one thread**: a single checklist "grouped by person" no longer splits into a thread per person.
+  The project chat also stops checking on threads it has just started.
+- **Fewer needless web searches** for short general questions (what something is, amounts, a time sum). Named
+  products, places, prices and anything current still search.
+- **Right-sized answers**: "in plain English" and "keep it simple" answers stay short, yes/no questions get a word
+  budget, and "I'm bored" gets a friendly few lines instead of a whole game page.
+- **Vague follow-ups** like "dig into a specific size" give best picks first, then ask one question.
 ## [0.96.0] – 2026-12-18 · Videos Burrow watches, and big goals that keep at it
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. The first video you attach

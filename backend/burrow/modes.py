@@ -94,7 +94,7 @@ def web_why(text: str, asked: bool = False) -> str:
 
 _WEB_WORDS = re.compile(
     r"\b(latest|newest|current(ly)?|today|tonight|yesterday|this (week|month|year)|right now|recent(ly)?|"
-    r"news|price|prices|cost|release[sd]?|version|update[sd]?|weather|score|stock|"
+    r"news|price|prices|cost|release[sd]?|version|update[sd]?|weather|(game|final|match|the) score|stock|"
     r"search|look (it )?up|google|online|website|link|source|according to|who won|is .* still|"
     r"20[2-3][0-9])\b", re.I)
 _FACT_QUESTION = re.compile(r"^(who|what|when|where|which|how (much|many|old|long|far|do i|does|can i)|is there|are there|"
@@ -163,7 +163,8 @@ _ASKED_FOR_WEB_STORY = re.compile(
 # even when the small helper model says none is needed.
 _CURRENT = re.compile(
     r"\b(latest|newest|news|right now|current|currently|today|tonight|last night|yesterday|this (week|weekend|month|year)|"
-    r"coming out|come out|upcoming|soon|next (one|event|game|update|release|direct)|when is the next|who won|score|"
+    r"coming out|come out|upcoming|soon|next (one|event|game|update|release|direct)|when is the next|who won|"
+    r"(game|final|match|the) score|"
     r"weather|forecast|prices?|how much (is|are|does|do)|cost|worth (it|buying|getting)|still worth|cheapest|deals?|"
     r"on sale|sales? (this|right)|coupons?|promo( code)?|discounts?|under \$\d+|in stock|release date|new (version|model|"
     r"iphone|phone|gpu|graphics card|console)|stock price|reviews?|where can i (get|buy|find)|near me|somewhere)\b", re.I)
@@ -225,7 +226,36 @@ def well_known(text: str) -> bool:
         return False
     if _REWORK.search(t) and len(t.split()) <= 12:
         return True
-    return bool(_EVERGREEN.search(t)) and not _SPECIFIC.search(t) and len(t.split()) <= 30
+    if bool(_EVERGREEN.search(t)) and not _SPECIFIC.search(t) and len(t.split()) <= 30:
+        return True
+    # v0.96.1 (Ben's 13th check: caffeine, credit scores, git stash, wine stains and a time sum all searched): like
+    # Claude, a short general question with nothing current, local, named or for sale in it is answered from what
+    # the model knows. Product picks, named things and anything dated still search.
+    specific = _SPECIFIC.search(re.sub(r"\b\d+ hours?\b", "", t))  # "2 hours early" is a sum, not opening hours
+    return (len(t.split()) <= 25 and bool(_GENERAL_Q.search(t)) and not specific and not _SHOP.search(t)
+            and not named(t))
+
+
+# the kinds of short questions this covers: what something is or does, amounts, counts, "when should I leave"
+_GENERAL_Q = re.compile(r"^\s*(what('?s| is| are| does| do)|how (many|much)|if (my|i|it'?s)\b.*\b(when|what time)\b|"
+                        r"define|who (invented|discovered|wrote))\b", re.I)
+
+
+_SHOP = re.compile(r"\b(best|top|recommend\w*|buy|buying|brand|brands|deal|model|models|which (one|is better)|vs\.?|versus|"
+                   r"review|reviews|rated|cheap|cheapest|affordable|under \$?\d+)\b(?! (time|order|idea))",
+                   re.I)
+_COMMON_CAPS = {"I", "I'm", "I've", "I'd", "I'll", "OK", "Ok", "AM", "PM", "TV", "PC", "US", "USA", "UK", "English"}
+
+
+def named(text: str) -> bool:
+    """Does the message name a specific person, place, product or title (a capitalised word that isn't the first)?"""
+    words = re.findall(r"[A-Za-z][\w'.-]*", text or "")
+    first = True
+    for w in words:
+        if not first and w[0].isupper() and w not in _COMMON_CAPS:
+            return True
+        first = False
+    return bool(re.search(r"['\"“][A-Z][^'\"”]{2,60}['\"”]", text or ""))  # a quoted title: 'The Silent Orchard'
 
 
 def might_need_web(text: str, story: bool) -> bool:
