@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.1.3] – 2026-12-18 · New models to try and story options (batch 27, parts 3 and 4)
+## [1.1.4] – 2026-12-18 · New models to try and story options (batch 27, parts 3 and 4)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded
 by itself: each new model has its own Get it button and says its size first. Story work is paused, so the two story
@@ -31,6 +31,29 @@ items are an option and a test only: nothing about how stories are written chang
   versions without knowing which is which, pick the better one, and only then see who wrote it. The result is saved in
   your logs folder.
 
+## [1.1.3] – 2026-12-18 · What you make shows up in the chat, and real Minecraft blocks
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **What the chat makes appears right in the chat**, like Claude shows its work: textures, blocks, 3D block models,
+  buildings, logo ideas, icon packs, game tiles, sound effects, game music and 3D props now fill in under the reply
+  as they are made, with Download buttons and sound players. The page button is still there as an extra, not the
+  only place to see the result.
+- **Change a design from the chat**: a block, model or building made in the chat has a "Change it" box under it
+  ("more moss", "darker top"), so you don't have to open the Pixel Designer.
+- **"Make a Minecraft grass block" makes a whole block**: its side, top and bottom, shown as a 3D cube from a corner
+  next to the flat side, and downloaded as every face ready for a mod.
+
+### Performance fixes
+- Blocks Burrow knows (grass, dirt, stone, cobblestone, ores, logs, planks, bricks, sand, gravel, leaves, snow) skip
+  the slow, blurry picture-model draft and start straight from a real Minecraft-style block.
+
+### Bug fixes
+- **Blocks came out as one flat, blurry square.** Textures asked for in a normal chat used the old picture-shrinking
+  maker. They now go to the Pixel Designer, which starts from a proper material (grass hanging over dirt, stone
+  streaks, plank seams, ore clusters) and lets the chat model add the details and check its work.
+- The chat model can now paint those materials itself too, so new blocks start from real texture instead of flat colour.
 ## [1.1.2] – 2026-12-18 · Same faces (batch 27, part 2)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded

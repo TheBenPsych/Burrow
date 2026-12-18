@@ -369,6 +369,13 @@ def apply_texture_op(g: Grid, op: dict[str, Any], seed: int = 0) -> None:
             for x in range(n):
                 sx, sy = x - dx, y - dy
                 g[y][x] = old[sy % n][sx % n] if op.get("wrap") else (old[sy][sx] if _inside(old, sx, sy) else None)
+    elif kind == "material":  # v1.1.3: a real Minecraft-style base (dirt, stone, planks, grass_side...) to build on
+        from . import materials
+        name = str(op.get("name") or op.get("material") or "").lower()
+        tint = c_of() if op.get("c", op.get("color")) else None
+        made = materials.make(name, n, int(op.get("seed", seed + 1)), tint)
+        for y in range(n):
+            g[y][:] = made[y]
     else:
         raise ValueError(f"'{kind}' isn't a texture step")
 
@@ -1158,6 +1165,9 @@ Steps:
 - {{"op":"noise","amount":0.12,"chance":0.35}} speckles   {{"op":"recolor","from":"#hex","to":"#hex"}}
 - {{"op":"mirror","axis":"x"}} copy left half to the right   {{"op":"palette","n":12}} fewer colours
 - {{"op":"shift","dx":1,"dy":0,"wrap":true}}   {{"op":"clear"}} (all) or {{"op":"clear","x":..,"y":..,"w":..,"h":..}}
+- {{"op":"material","name":"stone","c":"#hex"}} paint the whole face as a real Minecraft material to build on
+  (dirt, grass_top, grass_side, stone, cobblestone, sand, gravel, snow, planks, log_side, log_top, bricks, leaves,
+  ore); "c" tints it (or is the ore's colour). Much better than flat colour: start blocks with it, then add detail.
 Minecraft style: 6 to 16 colours, 3 to 5 shades per material, light from the top-left, no blur or smooth gradients,
 no black outlines (use a dark shade of the colour). {style}"""
 
@@ -1166,7 +1176,9 @@ TEXTURE_STYLE = {
              "and the top on the bottom. Keep noise subtle and even. The canvas starts as the block's SIDE. If the "
              "top or bottom looks different (grass, logs, crafting tables, pumpkins), switch with "
              "{\"op\":\"face\",\"face\":\"top\"} (or \"bottom\", or back to \"side\"; add \"from\":\"side\" to start "
-             "from a copy) and draw that face too. Burrow shows the block as a 3D cube from a corner.",
+             "from a copy) and draw that face too. Burrow shows the block as a 3D cube from a corner. Never leave a face one "
+             "flat colour: real blocks have 3 to 5 shades in small clumps, streaks or seams. A grass-style side is "
+             "dirt with an uneven fringe of the top's colour hanging 3 to 6 pixels down from the top edge.",
     "item": "An item is one shape on a see-through background with a 1-pixel darker outline. Tools and swords go "
             "diagonally from the bottom-left (handle) to the top-right (head), using most of the square.",
 }
@@ -1378,7 +1390,8 @@ async def _run(did: str, request: str, first: bool) -> None:
         if plan["verdict"] == "none":
             raise RuntimeError(plan["chat"].get("reason") or "No chat model can run on this PC.")
         drafts: list[str] = list(d.get("drafts") or [])  # a design sheet hands each design its draft already
-        use_image = first and not drafts and d.get("mode", "auto") != "chat" and plan["verdict"] == "both"
+        use_image = (first and not drafts and d.get("mode", "auto") != "chat" and plan["verdict"] == "both"
+                     and not d.get("starter"))  # v1.1.3 a known block starts painted; a blurry draft only hurts it
         if first and d.get("mode") == "both" and plan["verdict"] != "both":
             _log(d, "The picture model can't help this time: " + (plan["notes"][0] if plan["notes"] else "not enough memory"))
         _log(d, "Memory check: " + (plan["notes"][0] if plan["notes"] else "the chat model designs by itself"))
@@ -1411,6 +1424,8 @@ async def _run(did: str, request: str, first: bool) -> None:
                 data = (folder / f).read_bytes()
                 images.append(_data_url(_png(render_texture(grid_from_png(data, int(d["size"])), 256))
                                         if d["kind"] == "texture" else data))
+        if sees and first and d.get("starter") and not images:
+            images.append(_data_url(_png(render_cube(faces_of(d), 384))))
         ask = f"Request: {request}\n\n"
         if drafts and d["kind"] == "texture":
             ask += (f"The picture model drew {len(drafts)} draft{'s' if len(drafts) > 1 else ''}"
@@ -1419,6 +1434,11 @@ async def _run(did: str, request: str, first: bool) -> None:
         elif drafts:
             ask += "A reference picture from the picture model is shown: build what it shows, in Minecraft style.\n" if sees \
                 else ""
+        if first and d.get("starter"):
+            ask += (f"Burrow painted a real Minecraft {d['starter']} to start from, with its side, top and bottom faces"
+                    + (" (shown)" if sees else "") + ". Keep what already looks right and change only what the request "
+                    "asks for (colours, moss, cracks, glow, a pattern...). Use the face step to change the top or "
+                    "bottom. If it already matches the request, add small details and reply done: true.\n")
         if d.get("history"):
             ask += "Earlier requests in this design: " + " | ".join(h[:120] for h in d["history"][-6:]) + "\n"
         if d["kind"] == "model" and d.get("skin"):
@@ -1570,6 +1590,14 @@ def new_design(body: NewIn) -> dict[str, Any]:
                          "created": time.time(), "say": "", "drafts": []}
     if body.kind == "texture":
         set_grid(d, blank(size))
+        if body.tex_kind == "block":  # v1.1.3: a block Burrow knows (grass, ore, logs…) starts as a real block
+            from . import materials
+            got = materials.starter(body.what, size, seed=int(time.time()) % 9973)
+            if got:
+                label, faces = got
+                set_grid(d, faces["side"])
+                d["faces"] = {f: [[list(c) if c else None for c in row] for row in faces[f]] for f in ("top", "bottom")}
+                d["starter"] = label
     elif body.kind == "model":
         d["elements"] = []
     else:
@@ -1950,10 +1978,12 @@ async def _run_sheet(did: str) -> None:
             children.append({"id": c["id"], "idea": f"{d['name']}, {idea['look']}"})
         d["children"] = [c["id"] for c in children]
         save(d)
-        if plan["verdict"] == "both":
-            _log(d, f"Drawing {len(children)} first drafts with {plan['image']['name']}", "running")
+        # v1.1.3 a block Burrow knows starts painted as the real block; a blurry picture draft would only replace it
+        children_drafted = [c for c in children if not load(c["id"]).get("starter")]
+        if plan["verdict"] == "both" and children_drafted:
+            _log(d, f"Drawing {len(children_drafted)} first drafts with {plan['image']['name']}", "running")
             try:
-                await _sheet_drafts(d, plan, children)
+                await _sheet_drafts(d, plan, children_drafted)
                 d = load(did)
                 _log(d, "First drafts ready")
             except Exception as e:  # noqa: BLE001 - the chat model carries on without drafts
@@ -2068,6 +2098,10 @@ _BUILDING = re.compile(r"\b(house|castle|tower|cabin|hut|temple|church|bridge|ba
 _MODEL3D = re.compile(r"\b(3d|three[- ]d|block model|furniture|chair|table|lamp|bench|statue model)\b", re.I)
 _BLOCKY = re.compile(r"\b(block|ore|stone|planks?|log|bricks?|tiles?|glass|wall|floor|leaves|sand|gravel|wool|"
                      r"portal frame block)\b", re.I)
+# a block that DOES something is a mod (code), not a look
+_BEHAVES = re.compile(r"\b(when|whenever|if you|that (can|will|does|makes?|gives?|spawns?|drops?|lets?)|explod\w*|"
+                      r"teleport\w*|spawns?|drops?|redstone signal|right[- ]click|step(s|ped)? on|works?|functional|"
+                      r"crafting recipe|gui|menu|inventory|machine)\b", re.I)
 # "make a mod that adds…" is a coding job (the textures come with it), not a look
 _MAKE_MOD = re.compile(r"\b(make|create|build|write|code|start)\s+(me\s+)?(a|an|my|the|this)\s+(\w+\s+){0,3}"
                        r"(mod|modpack|data ?pack|resource ?pack|add-?on)\b", re.I)
@@ -2089,6 +2123,11 @@ def design_request(text: str) -> dict[str, Any] | None:
         return {"kind": "build", "what": t[:600], "tex_kind": "", "count": 1, "name": name}
     if _MODEL3D.search(t):
         return {"kind": "model", "what": t[:600], "tex_kind": "", "count": 1, "name": name}
+    if (_BLOCKY.search(t) and not _LOOK.search(t) and not _BEHAVES.search(t) and len(t) < 300
+            and not re.search(r"\b(online|search|look (it )?up|latest|set ?up|then|tutorial|guide|steps?)\b", t, re.I)):
+        # v1.1.3 Ben: "make a minecraft grass block" went to the old picture texture maker and came back as a flat
+        # green square. One block, all three faces, designed pixel by pixel, shown as a cube right in the chat.
+        return {"kind": "texture", "what": t[:600], "tex_kind": "block", "count": 1, "name": name}
     if not _LOOK.search(t):
         return None
     count = SHEET_DEFAULT

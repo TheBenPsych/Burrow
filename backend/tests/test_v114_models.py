@@ -1,4 +1,4 @@
-"""v1.1.3 (batch 27, release 3): Anima Turbo trial, LTX-2.5 clips with sound, character voices with moods."""
+"""v1.1.4 (batch 27, release 3): Anima Turbo trial, LTX-2.5 clips with sound, character voices with moods."""
 import asyncio
 
 from tests.test_longclip import INFO

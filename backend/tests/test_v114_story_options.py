@@ -1,4 +1,4 @@
-"""v1.1.3 (batch 27, release 4): instant-pictures story setup (an option), planner + writer blind test (a test only)."""
+"""v1.1.4 (batch 27, release 4): instant-pictures story setup (an option), planner + writer blind test (a test only)."""
 import asyncio
 import random
 

@@ -620,7 +620,7 @@ function LongClip({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** v1.1.3 (batch 27, 7) clips with sound and connected shots (LTX-2.5). */
+/** v1.1.4 (batch 27, 7) clips with sound and connected shots (LTX-2.5). */
 function SoundClip({ onDone }: { onDone: () => void }) {
   const [st, setSt] = useState<LongClipStatus | null>(null);
   const [open, setOpen] = useState(false);

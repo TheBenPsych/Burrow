@@ -26,7 +26,7 @@ https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r), repeated on the 1st and 15th
   - ✅ v1.1.0: Check pictures test bank, the chat model checks its pictures, AI judge in Check chat answers.
   - ✅ v1.1.2: same faces: reference pictures for untrained characters, Z-Image trained looks, look bank offers
     training at 15.
-  - ✅ v1.1.3: new models (ask before download): Anima Turbo trial, clips with sound (LTX-2.5), character voices with
+  - ✅ v1.1.4: new models (ask before download): Anima Turbo trial, clips with sound (LTX-2.5), character voices with
     moods; story options (story is paused, so tests only): instant-pictures setup, planner and writer blind test.
 
 ## Idea batches 17 and 18 (from v0.92.0)
@@ -121,6 +121,8 @@ memory to run both, and answers "what could it look like" with design sheets ins
 | Buildings | real blocks, data pack placed with one command | Done (v0.87.0) |
 | Memory check | each model fits the card and RAM covers swapping; else chat model alone | Done (v0.87.0) |
 | Design sheets from a chat | several different 16×16 textures for "what could it look like" | Done (v0.87.0) |
+| Whole blocks in the chat | "make a minecraft grass block": real material start, side/top/bottom, 3D cube, Change it box | Done (v1.1.3) |
+| Results in the chat | every chat tool's result (logos, icons, sounds, 3D props, textures) fills in under the reply | Done (v1.1.3) |
 | Next | animated textures and texture sets from the designer; mobs and armor | Later |
 
 ## Burrow runs itself (automation list, from 2026-12-04)

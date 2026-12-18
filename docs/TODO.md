@@ -448,11 +448,22 @@ Windows file cache).
 | 27.3 Scene check with the chat model's eyes | Done in v1.1.0 |
 | 27.4 Train looks for Z-Image (built with Musubi Tuner, which runs like the SDXL trainer) | Done in v1.1.2 |
 | 27.5 Look bank offers training at 15 good pictures | Done in v1.1.2 |
-| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | Done in v1.1.3 |
-| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | Done in v1.1.3 |
-| 27.8 Character voices with moods (read aloud only) | Done in v1.1.3 |
+| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | Done in v1.1.4 |
+| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | Done in v1.1.4 |
+| 27.8 Character voices with moods (read aloud only) | Done in v1.1.4 |
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
-| 27.10 Planner and writer blind test (story paused: test only) | Done in v1.1.3 |
-| 27.11 Try Anima Turbo (asks before download) | Done in v1.1.3 |
+| 27.10 Planner and writer blind test (story paused: test only) | Done in v1.1.4 |
+| 27.11 Try Anima Turbo (asks before download) | Done in v1.1.4 |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
 | Test on Ben's PC: one LTX-2.5 clip with sound and the Anima Turbo side-by-side (untested on a GPU) | To do |
+
+
+## Results in the chat (Ben, 2026-12-18)
+
+| Item | Status |
+|---|---|
+| Show what tools make (textures, blocks, logos, icons, sounds, 3D) inside the chat, page only as an extra | Done in v1.1.3 |
+| "Make a minecraft grass block" made a flat, basic square: make proper blocks (all faces, real texture) | Done in v1.1.3 |
+| Ask for changes to a design from the chat | Done in v1.1.3 |
+| Ben to re-test "Make a minecraft grass block" on his PC | To do |
+

@@ -6,7 +6,7 @@ type Pair = { prompt: string; anima?: string; anima_s?: number; current?: string
 export type AnimaStatus = EditorStatus & { current: string;
   results: { pairs?: Pair[]; current_name?: string; decision?: "kept" | "removed"; at?: number } };
 
-/** v1.1.3 (batch 27, 11) Settings → Pictures: try Anima Turbo next to the anime model you use now. */
+/** v1.1.4 (batch 27, 11) Settings → Pictures: try Anima Turbo next to the anime model you use now. */
 export function AnimaTrialCard() {
   const [st, setSt] = useState<AnimaStatus | null>(null);
   const [job, setJob] = useState<KitJob | null>(null);
