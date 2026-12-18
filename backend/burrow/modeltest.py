@@ -603,6 +603,9 @@ async def start(body: StartIn) -> dict[str, Any]:
         raise HTTPException(409, "A model test is already running.")
     if selfcheck.state.get("running"):
         raise HTTPException(409, "Check chat answers is running. Wait for it to finish, or stop it first.")
+    from . import projectcheck
+    if projectcheck.state.get("running"):
+        raise HTTPException(409, "Check project chats is running. Wait for it to finish, or stop it first.")
     suites = [s for s in dict.fromkeys(body.suites) if s in SUITES]
     if not suites:
         raise HTTPException(400, "Pick at least one kind of test.")

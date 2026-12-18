@@ -1,0 +1,387 @@
+"""v0.91.0 Check project chats (Ben: "I want to see how well the coordinator and threads work together and optimize how
+they generate content"). Runs scenarios (assets/projectcheck_bank.json) in temporary test projects with the loaded
+model, unattended, and writes what happened to the logs folder for Claude to judge.
+
+Each scenario makes a test project. Its coordinator chat gets the scenario's message through the real chat (like a person
+typing), the threads the coordinator starts run to the end, and any question a thread asks is answered with the
+scenario's canned answer. Nothing outside the test project changes: the coordinator and its threads are "selfcheck"
+chats, so Burrow's tools that would make or save something only pretend (agent.do), no pictures are drawn
+(goals._draw), no pop-ups are sent, and threads start straight away instead of waiting for "Start" on their plan. The
+test project, its chats, goals and inbox questions are deleted when the scenario ends.
+
+Results: logs/projectcheck-<time>.jsonl (one line per scenario: coordinator turns, every thread's plan, steps, timing,
+words and full text, rule results) and logs/projectcheck-latest.md (a summary)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from . import config, db
+
+router = APIRouter()
+BANK_PATH = Path(__file__).parent / "assets" / "projectcheck_bank.json"
+MARK = "Burrow project check: a test project, deleted when the check ends."
+SCENARIO_MINUTES = 20  # one scenario may take this long (threads take turns on the graphics card) before it's cut off
+POLL = 3.0
+ENDED = ("done", "error", "stopped", "aside", "undone")
+
+state: dict[str, Any] = {"running": False, "started_at": 0.0, "finished_at": 0.0, "done": 0, "total": 0,
+                         "current": "", "passed": 0, "checks": 0, "file": "", "summary": "", "error": "", "note": ""}
+_task: asyncio.Task | None = None
+
+
+def bank() -> list[dict[str, Any]]:
+    return json.loads(BANK_PATH.read_text(encoding="utf-8"))["scenarios"]
+
+
+def is_test_project(p: dict[str, Any] | None) -> bool:
+    return bool(p and (p.get("description") or "") == MARK)
+
+
+# ---------------- the test project ----------------
+
+def new_project(sid: str) -> tuple[str, str]:
+    from . import threads
+    p = db.create_project({"name": f"Project check: {sid}", "icon": "🧪", "description": MARK})
+    conv = threads.coordinator(p["id"])
+    db.update_conversation(conv["id"], {"settings": {**(conv.get("settings") or {}), "selfcheck": True, "projectcheck": True}})
+    return p["id"], conv["id"]
+
+
+def _goal_ids(pid: str) -> list[str]:
+    from . import threads
+    return [t["goal_id"] for t in threads.list_threads(pid) if t["goal_id"]]
+
+
+async def remove_project(pid: str) -> None:
+    """Stop its threads, then delete the project, its chats, goals and inbox questions."""
+    from . import goals, inbox, threads
+    gids = _goal_ids(pid)
+    threads.forget_project(pid)
+    for _ in range(40):  # a running thread stops at its next step
+        if not any((goals.get(g) or {}).get("state") == "running" for g in gids):
+            break
+        await asyncio.sleep(1.5)
+    inbox._db()
+    with db.tx() as conn:
+        for g in gids:
+            conn.execute("DELETE FROM goals WHERE id = ?", (g,))
+        for r in conn.execute("SELECT id, ref FROM inbox_items").fetchall():
+            if (json.loads(r["ref"] or "{}") or {}).get("goal") in gids:
+                conn.execute("DELETE FROM inbox_items WHERE id = ?", (r["id"],))
+    db.delete_project(pid, delete_chats=True)
+
+
+async def clear_leftovers() -> int:
+    """Test projects left behind by a run that was cut off (Burrow closed mid-run)."""
+    n = 0
+    for p in db.list_projects():
+        if is_test_project(p):
+            await remove_project(p["id"])
+            n += 1
+    return n
+
+
+async def _answer_questions(pid: str, answer: str, asked: list[dict[str, Any]]) -> None:
+    from . import inbox
+    gids = set(_goal_ids(pid))
+    for it in inbox.items("open", 200):
+        if (it.get("ref") or {}).get("goal") in gids:
+            text = answer or (it["options"][0] if it.get("options") else "Your choice.")
+            try:
+                await inbox.answer(it["id"], text)
+                asked.append({"question": it["title"], "options": it.get("options") or [], "answer": text,
+                              "at": round(time.time() - state["started_at"], 1)})
+            except HTTPException:
+                pass
+
+
+async def settle(pid: str, answer: str, deadline: float, asked: list[dict[str, Any]], until: str = "done") -> str:
+    """Wait for the threads: until="done" (all ended) or "started" (one is working). Returns "" or "timeout"."""
+    from . import threads
+    while time.time() < deadline:
+        await _answer_questions(pid, answer, asked)
+        ts = threads.list_threads(pid)
+        if until == "started":
+            if not ts or any(t["state"] in ("running", *ENDED) for t in ts):
+                return ""
+        elif all(t["state"] in ENDED for t in ts):
+            return ""
+        await asyncio.sleep(POLL)
+    return "timeout"
+
+
+# ---------------- what happened ----------------
+
+def _plain(text: str) -> str:
+    return re.sub(r"[*_#>`]", "", text or "")
+
+
+def thread_report(t: dict[str, Any]) -> dict[str, Any]:
+    from . import goals
+    g = goals.get(t["goal_id"]) if t["goal_id"] else None
+    log = (g or {}).get("log") or []
+    texts = []
+    for mid in (g or {}).get("parts") or []:
+        m = db.get_message(mid)
+        if m:
+            texts.append(m.get("content") or "")
+    text = "\n\n".join(texts)
+    start = next((e["at"] for e in log if e["text"] == "Working on it"), 0.0)
+    end = (g or {}).get("updated_at", 0.0)
+    tools: dict[str, int] = {}
+    for e in log:
+        k = e["text"].split(":", 1)[0] if ":" in e["text"] else e["text"]
+        if k.startswith(("Wrote", "Plan")):
+            k = k.split(" ", 1)[0]
+        tools[k] = tools.get(k, 0) + 1
+    titles = [ln[3:].strip().lower() for ln in text.splitlines() if ln.startswith("## ")]
+    return {"title": t["title"], "ask": t["ask"], "state": t["state"], "after_id": t.get("after_id", ""),
+            "id": t["id"], "summary": t["summary"], "error": t["error"],
+            "plan": [s.get("text", "") for s in t["plan"]], "plan_done": t["done"], "plan_total": t["total"],
+            "parts": len(texts), "words": len(_plain(text).split()), "repeated_parts": len(titles) - len(set(titles)),
+            "steps": len(log), "tools": tools, "questions": sum(1 for e in log if e["text"].startswith("Asked you")),
+            "max_steps": "most steps" in (t["summary"] or ""),
+            "waited_s": round(start - (g or {}).get("created_at", start), 1) if g and start else 0.0,
+            "work_s": round(end - start, 1) if start else 0.0,
+            "handed_over": any(m["role"] == "assistant" and m["content"].startswith("**Handed over")
+                               for m in db.list_messages(t["conversation_id"])) if t.get("conversation_id") else False,
+            "text": text[:12000]}
+
+
+def _content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z][a-z'-]{3,}", _plain(text).lower())}
+
+
+def _names(text: str) -> set[str]:
+    """Capitalised words used at least twice that aren't everyday words: likely character names."""
+    found = re.findall(r"\b([A-Z][a-z]{2,})\b", _plain(text))
+    everyday = {w.capitalize() for w in _content_words(" ".join(w for w in re.findall(r"\b[a-z][a-z'-]{2,}\b", text)))}
+    common = {"The", "This", "That", "Then", "She", "Her", "His", "They", "Their", "There", "Chapter", "Scene", "When",
+              "With", "And", "But", "What", "Where", "Who", "Why", "How", "Name", "Age", "Look", "Role", "Personality",
+              "Background", "Appearance", "Part", "Character", "Characters", "One", "Two", "Once", "Not", "Yes", "Now"}
+    return {w for w in set(found) if found.count(w) >= 2 and w not in common and w not in everyday}
+
+
+def check_scenario(sc: dict[str, Any], first: dict[str, Any], reports: list[dict[str, Any]], coord: list[dict[str, Any]],
+                   ending: str) -> dict[str, dict[str, Any]]:
+    from .selfcheck import body_words
+    ex = sc.get("expect") or {}
+    out: dict[str, dict[str, Any]] = {}
+    n = len(reports)
+    if "threads" in ex:
+        lo, hi = ex["threads"]
+        out["threads"] = {"ok": lo <= n <= hi, "why": f"{n} thread(s), wanted {lo} to {hi}"}
+    if first.get("error"):
+        out["coordinator_replied"] = {"ok": False, "why": first["error"]}
+    if n:
+        out["finished"] = {"ok": not ending and all(r["state"] == "done" and not r["max_steps"] for r in reports),
+                           "why": ending or ", ".join(f"{r['title']}: {r['state']}" + (" (hit the step limit)" if r["max_steps"] else "")
+                                                      for r in reports)}
+        out["wrote"] = {"ok": all(r["parts"] for r in reports), "why": ", ".join(f"{r['title']}: {r['parts']} part(s)" for r in reports)}
+        total = sum(r["words"] for r in reports)
+        if ex.get("min_words"):
+            out["long_enough"] = {"ok": total >= ex["min_words"], "why": f"{total} words in all, wanted {ex['min_words']}+"}
+        out["plan_ticked"] = {"ok": all(r["plan_done"] == r["plan_total"] for r in reports if r["state"] == "done"),
+                              "why": ", ".join(f"{r['title']}: {r['plan_done']}/{r['plan_total']}" for r in reports)}
+        titles = [r["title"].lower() for r in reports]
+        out["no_duplicates"] = {"ok": len(titles) == len(set(titles)) and not any(r["repeated_parts"] for r in reports),
+                                "why": "; ".join(r["title"] for r in reports)}
+        done_notes = [m for m in coord if m["role"] == "assistant" and " is done." in m["content"]]
+        missing = [r["title"] for r in reports if r["state"] == "done" and not any(f"**{r['title']}**" in m["content"] for m in done_notes)]
+        out["done_notes"] = {"ok": not missing, "why": "missing for " + ", ".join(missing) if missing else "every finished thread reported"}
+        allt = "\n".join(r["text"] for r in reports)
+        for rx in ex.get("mention") or []:
+            out[f"mention:{rx}"] = {"ok": bool(re.search(rx, allt, re.I)), "why": "in what the threads wrote"}
+        for rx in (sc.get("final") or {}).get("mention") or []:
+            out[f"final:{rx}"] = {"ok": bool(re.search(rx, allt, re.I)), "why": "the change made it into the work"}
+        if ex.get("in_order"):
+            later = [r for r in reports if r["after_id"]]
+            out["in_order"] = {"ok": bool(later) and all(r["handed_over"] for r in later),
+                               "why": f"{len(later)} thread(s) waited for another; handed over: {sum(r['handed_over'] for r in later)}"}
+        if ex.get("same_names") and n >= 2:
+            names = set().union(*(_names(r["text"]) for r in reports if not r["after_id"]))
+            last = "\n".join(r["text"] for r in reports if r["after_id"]) or reports[-1]["text"]
+            used = sorted(w for w in names if w in last)
+            out["same_names"] = {"ok": bool(used), "why": f"names carried over: {', '.join(used) or 'none'} of {', '.join(sorted(names)) or 'none'}"}
+    if ex.get("short"):
+        w = body_words(first.get("reply") or "")
+        out["short"] = {"ok": w <= ex["short"], "why": f"{w} words"}
+    for rx in ex.get("reply_mentions") or []:
+        out[f"reply:{rx}"] = {"ok": bool(re.search(rx, first.get("reply") or "", re.I)), "why": "in the coordinator's reply"}
+    return out
+
+
+def check_then(nxt: dict[str, Any], turn: dict[str, Any], before: int, after: int, reports: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    from .selfcheck import body_words
+    ex = nxt.get("expect") or {}
+    out: dict[str, dict[str, Any]] = {}
+    if turn.get("error"):
+        out["replied"] = {"ok": False, "why": turn["error"]}
+    if ex.get("no_new_threads"):
+        out["no_new_threads"] = {"ok": after == before, "why": f"{before} → {after} threads"}
+    if ex.get("tool"):
+        used = [t["name"] for t in turn.get("tools") or []]
+        out[f"tool:{ex['tool']}"] = {"ok": ex["tool"] in used, "why": "used: " + (", ".join(used) or "no tools")}
+    if ex.get("short"):
+        w = body_words(turn.get("reply") or "")
+        out["short"] = {"ok": w <= ex["short"], "why": f"{w} words"}
+    if ex.get("answer_from_threads"):
+        made = _content_words("\n".join(r["text"] for r in reports)) - _content_words(nxt["say"])
+        shared = sorted(_content_words(turn.get("reply") or "") & made)
+        out["answer_from_threads"] = {"ok": len(shared) >= 3, "why": f"{len(shared)} words from the threads' work: {', '.join(shared[:8])}"}
+    return out
+
+
+async def run_scenario(sc: dict[str, Any], keep: bool = False) -> dict[str, Any]:
+    from . import selfcheck, threads
+    pid, cid = new_project(sc["id"])
+    deadline = time.time() + 60 * int(sc.get("minutes") or SCENARIO_MINUTES)
+    asked: list[dict[str, Any]] = []
+    turns: list[dict[str, Any]] = []
+    checks: dict[str, dict[str, Any]] = {}
+    reports: list[dict[str, Any]] = []
+    ending = ""
+    t0 = time.time()
+    first_thread_s = 0.0
+    notes: list[str] = []
+    try:
+        first = await selfcheck.run_turn(cid, sc["say"])
+        turns.append(first)
+        ts = threads.list_threads(pid)
+        first_thread_s = round(min((t["created_at"] for t in ts), default=t0) - t0, 1) if ts else 0.0
+        pending = list(sc.get("then") or [])
+        then_checks: list[tuple[dict[str, Any], dict[str, Any], int, int]] = []
+        for nxt in pending:
+            ending = await settle(pid, sc.get("answer", ""), deadline, asked, nxt.get("when", "done"))
+            if ending:
+                break
+            before = len(threads.list_threads(pid))
+            turn = await selfcheck.run_turn(cid, nxt["say"])
+            turn["when"] = nxt.get("when", "done")
+            turns.append(turn)
+            then_checks.append((nxt, turn, before, len(threads.list_threads(pid))))
+        if not ending:
+            ending = await settle(pid, sc.get("answer", ""), deadline, asked)
+        reports = [thread_report(t) for t in reversed(threads.list_threads(pid))]  # oldest first
+        coord = db.list_messages(cid)
+        checks.update(check_scenario(sc, first, reports, coord, ending))
+        for n, (nxt, turn, before, after) in enumerate(then_checks, 1):
+            for k, v in check_then(nxt, turn, before, after, reports).items():
+                checks[f"t{n}:{k}"] = v
+        notes = [m["content"][:600] for m in coord if m["role"] == "assistant"]
+    finally:
+        if not keep:
+            try:
+                await remove_project(pid)
+            except Exception:  # noqa: BLE001
+                pass
+    passed = sum(1 for v in checks.values() if v["ok"])
+    return {"id": sc["id"], "kind": sc.get("kind", ""), "say": sc["say"], "turns": turns, "threads": reports,
+            "questions": asked, "coordinator_messages": notes, "checks": checks, "passed": passed, "total": len(checks),
+            "secs": round(time.time() - t0, 1), "first_thread_s": first_thread_s, "ending": ending}
+
+
+def summary(results: list[dict[str, Any]], model: str, started: float) -> str:
+    passed = sum(r["passed"] for r in results)
+    total = sum(r["total"] for r in results)
+    mins = (time.time() - started) / 60
+    lines = [f"# Burrow project check, v{config.VERSION}", "",
+             f"Model: {model or 'unknown'} · {len(results)} scenarios · {passed}/{total} checks passed · {mins:.0f} min", ""]
+    for r in results:
+        bad = [f"{k} ({v['why']})" for k, v in r["checks"].items() if not v["ok"]]
+        lines.append(f"## {r['id']}: {r['passed']}/{r['total']} · {r['secs'] / 60:.1f} min" + (f" · {r['ending']}" if r["ending"] else ""))
+        for t in r["threads"]:
+            lines.append(f"- **{t['title']}**: {t['state']}, {t['parts']} part(s), {t['words']} words, {t['steps']} steps, "
+                         f"waited {t['waited_s']:.0f} s, worked {t['work_s']:.0f} s, plan {t['plan_done']}/{t['plan_total']}"
+                         + (f", asked {t['questions']}" if t["questions"] else ""))
+        if not r["threads"]:
+            lines.append("- No threads started.")
+        for k in bad:
+            lines.append(f"- ✗ {k}")
+        lines.append("")
+    lines.append("Give Claude the projectcheck-*.jsonl file from the logs folder for the full story.")
+    return "\n".join(lines)
+
+
+async def run(ids: list[str] | None = None, keep: bool = False) -> None:
+    from . import llm
+    scenarios = [s for s in bank() if not ids or s["id"] in ids]
+    started = time.time()
+    stamp = time.strftime("%Y%m%d-%H%M", time.localtime(started))
+    path = config.LOG_DIR / f"projectcheck-{stamp}.jsonl"
+    state.update(running=True, started_at=started, finished_at=0.0, done=0, total=len(scenarios), passed=0, checks=0,
+                 file=str(path), summary="", error="", current="", note="")
+    results: list[dict[str, Any]] = []
+    model = ""
+    try:
+        await clear_leftovers()
+        for sc in scenarios:
+            state["current"] = sc["id"]
+            res = await run_scenario(sc, keep)
+            model = model or llm.manager.status().get("model_name") or ""
+            res.update(model=model, ctx=int(llm.manager.status().get("ctx") or 0), version=config.VERSION,
+                       at=time.strftime("%Y-%m-%d %H:%M:%S"))
+            results.append(res)
+            with path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(res, ensure_ascii=False) + "\n")
+            state["done"] += 1
+            state["passed"] += res["passed"]
+            state["checks"] += res["total"]
+    except asyncio.CancelledError:
+        state["error"] = "Stopped."
+        raise
+    except Exception as e:  # noqa: BLE001
+        state["error"] = str(e)[:300]
+    finally:
+        text = summary(results, model, started)
+        try:
+            (config.LOG_DIR / "projectcheck-latest.md").write_text(text, encoding="utf-8")
+        except OSError:
+            pass
+        state.update(running=False, finished_at=time.time(), current="", summary=text)
+
+
+# ---------------- API ----------------
+
+class RunIn(BaseModel):
+    ids: list[str] = Field(default_factory=list, max_length=50)
+    keep: bool = False  # keep the test projects afterwards (to look at them; the next run deletes them)
+
+
+@router.get("/api/projectcheck")
+def get_state() -> dict[str, Any]:
+    return {**state, "scenarios": len(bank()), "folder": str(config.LOG_DIR)}
+
+
+@router.post("/api/projectcheck/start")
+async def start(body: RunIn) -> dict[str, Any]:
+    global _task
+    if state["running"]:
+        raise HTTPException(409, "The project check is already running.")
+    from . import modeltest, selfcheck
+    if selfcheck.state.get("running"):
+        raise HTTPException(409, "The chat answers check is running. Wait for it to finish, or stop it first.")
+    if modeltest.state.get("running"):
+        raise HTTPException(409, "A model test is running. Wait for it to finish, or stop it first.")
+    _task = asyncio.create_task(run(body.ids or None, body.keep))
+    await asyncio.sleep(0)
+    return get_state()
+
+
+@router.post("/api/projectcheck/stop")
+async def stop() -> dict[str, Any]:
+    if _task and not _task.done():
+        _task.cancel()
+        try:
+            await asyncio.wait_for(asyncio.shield(_task), 10)
+        except (asyncio.CancelledError, asyncio.TimeoutError, Exception):  # noqa: BLE001
+            pass
+    return get_state()

@@ -375,7 +375,7 @@ def clear_leftovers() -> int:
     """Test chats left behind by a run that was cut off (Burrow closed mid-run)."""
     n = 0
     for c in db.list_conversations(include_incognito=True):
-        if is_dry(c):
+        if is_dry(c) and not (c.get("settings") or {}).get("projectcheck") and not (c.get("settings") or {}).get("thread"):
             db.delete_conversation(c["id"])
             n += 1
     return n
@@ -582,6 +582,9 @@ async def start(body: RunIn) -> dict[str, Any]:
     from . import modeltest
     if modeltest.state.get("running"):
         raise HTTPException(409, "A model test is running. Wait for it to finish, or stop it first.")
+    from . import projectcheck
+    if projectcheck.state.get("running"):
+        raise HTTPException(409, "Check project chats is running. Wait for it to finish, or stop it first.")
     ids = body.ids or (quick_ids() if body.quick else None)
     _task = asyncio.create_task(run(ids, body.cats or None, body.keep))
     await asyncio.sleep(0)

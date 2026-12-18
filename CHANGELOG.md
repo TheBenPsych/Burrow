@@ -3,6 +3,18 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.91.0] – 2026-12-18 · Check project chats
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Check project chats** (Settings → Updates and help): Burrow makes a few test projects and gives each coordinator a
+  job, like a story in chapters, a party plan in two pieces, a quick question, a change halfway through, and characters
+  handed over to a scene. The threads run to the end by themselves and their questions are answered for you. It saves
+  how the coordinator and threads worked together (threads started, steps, time, words, what they wrote) in the logs
+  folder for Claude to check. Nothing outside the test projects changes, no pictures are drawn, and the test projects
+  are deleted afterwards.
+
 ## [0.90.8] – 2026-12-17 · Fixes from the tenth chat check
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

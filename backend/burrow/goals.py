@@ -417,8 +417,8 @@ async def _draw(g: dict[str, Any]) -> int:
     """Text first, then the pictures of every part in one go."""
     from . import pictures  # late import
     conv = db.get_conversation(g["conversation_id"])
-    if not conv or not pictures.setting_on(conv):
-        return 0
+    if not conv or not pictures.setting_on(conv) or (conv.get("settings") or {}).get("selfcheck"):
+        return 0  # v0.91.0 test threads (Check project chats) draw nothing
     n = 0
     for mid in get(g["id"])["parts"]:  # type: ignore[index]
         try:
@@ -444,6 +444,8 @@ async def _finish(g: dict[str, Any], summary: str) -> None:
 
 
 def _notify(g: dict[str, Any], summary: str) -> None:
+    if ((db.get_conversation(g["conversation_id"]) or {}).get("settings") or {}).get("selfcheck"):
+        return  # v0.91.0 no pop-ups for test threads
     try:
         from . import notify  # late import (Windows pop-ups, once that part is built)
         notify.send("Burrow finished a goal", (summary or g["goal"])[:200])

@@ -244,7 +244,11 @@ def start(pid: str, title: str, ask: str, from_ref: str = "", plan_first: bool |
     _db()
     conv = db.create_conversation(title, None, "", project_id=pid)
     tid, now = db.new_id(), time.time()
-    db.update_conversation(conv["id"], {"settings": {"thread": tid}})
+    coord = db.get_conversation(coordinator_id(pid)) or {}
+    dry = bool((coord.get("settings") or {}).get("selfcheck"))  # v0.91.0 Check project chats: its threads change nothing
+    db.update_conversation(conv["id"], {"settings": {"thread": tid, **({"selfcheck": True, "projectcheck": True} if dry else {})}})
+    if dry:
+        plan_first = False  # nobody is there to press Start on the plan
     with db.tx() as conn:
         conn.execute("INSERT INTO threads (id, project_id, conversation_id, title, ask, from_ref, after_id, pair, way, "
                      "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",

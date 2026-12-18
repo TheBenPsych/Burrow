@@ -138,6 +138,8 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Tenth check: "make me a weekly meal plan" started a big goal | Done in v0.90.8 |
 | Tenth check: "let me search again" with no search; kid explanation 416 words; picks 225-234 words | Done in v0.90.8 (prompt) |
 | Ben runs the check on v0.90.8 | To do |
+| Test project chats (coordinator and threads) the way Check chat answers tests chats (Ben, 2026-12-18) | Done in v0.91.0 (Check project chats) |
+| Ben runs Check project chats; Claude judges it and tunes how the coordinator and threads write | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
