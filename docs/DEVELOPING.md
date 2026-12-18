@@ -26,6 +26,12 @@ backend/burrow/      FastAPI app (Python 3.12)
   writing.py         Write page: manuscripts and AI help on a passage (/api/writing, router)
   you.py             About you: personas, memory across chats, quick replies, Write my line (/api/you, router)
   sampling.py        per-reply sampling: model file / family / standard settings, story floor, DRY "stop repeating"
+  toolfix.py         v0.92.0 every tool call is repaired (JSON slips, names, types) and checked against its tool before
+                     it runs (llm.complete_tools); a call with problems goes back to the model (retry_note), not run
+  resume.py          v0.92.0 unfinished pictures/clips/training noted every 3 s (setting unfinished_jobs); on start they
+                     become one "Carry on?" card (/api/resume, frontend CarryOn.tsx)
+  memfit.py          v0.92.0 measured peak picture-engine memory per picture/clip setup (Tracker), used by the fit check
+                     (adjust: higher counts at once, lower after 2 runs, plus margin)
   comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
   families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,
                      workflow builder (API-format graphs), styles and prompt composing
