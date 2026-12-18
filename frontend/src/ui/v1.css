@@ -336,3 +336,10 @@ div.prj-sub { cursor: default; margin-top: 8px; }
 :root[data-theme="v1"] .np-name:focus-within { border-color: var(--accent); box-shadow: none; }
 /* v1.0.2: the "Fits" tag on a model row is a soft fill, not a second outlined box inside the row */
 :root[data-theme="v1"] .fit-tag { border: 0; background: color-mix(in srgb, currentColor 14%, transparent); padding: 1px 8px; }
+
+/* v1.0.3 (Ben: "Text outside of box"): a long button inside a hint box wraps onto two lines instead of running past
+   its edge, and a long name in a drop-down ends in "..." instead of being cut mid-word. */
+.notice .btn { white-space: normal; max-width: 100%; text-align: left; line-height: 1.3; height: auto; }
+.notice .btn svg, .notice .btn .ico { flex-shrink: 0; }
+.notice .row { flex-wrap: wrap; min-width: 0; }
+select { text-overflow: ellipsis; max-width: 100%; min-width: 0; }

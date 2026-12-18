@@ -407,6 +407,8 @@ Windows file cache).
 | Taskbar icon still showed the old logo (Ben) | Done in v1.0.2 |
 | Logo with no background; drop the centre dot (Ben) | Done in v1.0.2 |
 | Update now box opened behind the Settings window (Ben) | Done in v1.0.3 |
+| All tools Ask buttons did nothing; click-through check for them (Ben) | Done in v1.0.3 |
+| Download button text ran outside the hint box on Pictures (Ben) | Done in v1.0.3 |
 
 ## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
 
