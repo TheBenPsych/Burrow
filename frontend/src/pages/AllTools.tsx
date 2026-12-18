@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { req } from "../api";
-import { saveDraft } from "../components/ChatKit";
+import { startChatWith } from "../components/ChatKit";
 import {
   IconBook, IconBox, IconBulb, IconCheck, IconCode, IconCube, IconFilm, IconGlobe, IconImage, IconMusic, IconPad, IconPixels,
   IconSearch, IconShapes, IconSpark, IconUsers, IconVideo, IconWand, IconChart, IconSliders, IconPalette,
@@ -61,7 +61,7 @@ export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups 
   const needle = q.trim().toLowerCase();
   const shown = groups.map((g) => ({ ...g, tools: g.tools.filter((t) => !needle || `${t.label} ${t.say}`.toLowerCase().includes(needle)) }))
     .filter((g) => g.tools.length);
-  const ask = (say: string) => { saveDraft("home", say); go("chat"); };
+  const ask = (say: string) => startChatWith(say, go);
   return (
     <div className="page calm-page">
       <div className="calm-inner wide">

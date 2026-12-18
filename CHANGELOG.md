@@ -27,6 +27,15 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - Check chat answers: the diamonds question accepts "Y −59" written with a real minus sign, and a question that was
   asked twice is replaced with a new one. New questions check that music asks use the music tool and that pages
   come out whole.
+## [1.0.3] – 2026-12-18 · Update box on top, Ask buttons and text that ran outside its box
+
+### Bug fixes
+- **The "Update now" box opened behind the Settings window.** Boxes that ask you something (update, shut down and
+  others) now always open on top of Settings and the All tools drawer.
+- **Ask in All tools did nothing** when the home screen was already open. It now opens a new chat with the example in
+  the box, from anywhere. The click-through check now tests this.
+- **A long download button ran past the edge of its hint box** (Pictures page). It now wraps inside the box, and long
+  names in drop-downs end in "..." instead of being cut off.
 
 ## [1.0.2] – 2026-12-18 · Logo and focus fixes
 

@@ -19,7 +19,7 @@ import { Artifact, Version, collectVersions, parse } from "../artifacts";
 import { ArtifactPanel } from "../components/ArtifactPanel";
 import { Composer, SlashItem } from "../components/Composer";
 import { openSide } from "../components/Viewers";
-import { CopyMenu, ErrorCard, FoldLong, loadDraft, saveDraft } from "../components/ChatKit";
+import { CopyMenu, ErrorCard, FoldLong, HOME_DRAFT_EVENT, loadDraft, saveDraft } from "../components/ChatKit";
 import { RememberDialog } from "../components/AboutYou";
 import { replyDone } from "../components/Done";
 import { ChatLooks } from "../components/ChatLooks";
@@ -138,6 +138,16 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
   const [group, setGroup] = useState<string[] | null>(null);  // null = one character; a list = group scene picks
   const [text, setText] = useState(() => loadDraft("home"));
   useEffect(() => { const t = setTimeout(() => saveDraft("home", text), 300); return () => clearTimeout(t); }, [text]);
+  // v1.0.3: All tools → Ask fills the box even when the home screen is already open (it used to do nothing then)
+  useEffect(() => {
+    const fill = (e: Event) => {
+      const say = (e as CustomEvent<string>).detail || "";
+      setText(say);
+      setTimeout(() => { const box = document.querySelector<HTMLTextAreaElement>(".composer-box textarea"); box?.focus(); box?.setSelectionRange(say.length, say.length); }, 60);
+    };
+    window.addEventListener(HOME_DRAFT_EVENT, fill);
+    return () => window.removeEventListener(HOME_DRAFT_EVENT, fill);
+  }, []);
   const [error, setError] = useState("");
   const [picInfo, setPicInfo] = useState<{ on: boolean; model: { id: string; name: string } | null } | null>(null);
   const [picsMode, setPicsMode] = useState<Tri>("auto");
