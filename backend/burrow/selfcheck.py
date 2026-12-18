@@ -429,6 +429,66 @@ async def run_case(case: dict[str, Any], keep: bool = False) -> dict[str, Any]:
             "passed": passed, "total": len(checks), "route": route_of(case["say"]), "route_problems": route_problems(case)}
 
 
+# ---------------- v1.1.0 (batch 27, idea 9) AI judge ----------------
+
+JUDGE = "selfcheck_judge"
+JUDGE_LOW = 2  # a judge score this low (out of 5) is listed in the summary
+JUDGE_ASK = (
+    "You grade one reply from a home AI assistant called Burrow. The user is a beginner who wants plain, friendly, "
+    "correct and useful answers that are not too long.\n\nThe user said: {say}\n\n{good}Burrow replied:\n{reply}\n\n"
+    "Score it from 1 (bad) to 5 (as good as a top assistant) for how helpful, correct, clear and kind it is. Reply "
+    'with JSON only, like {{"score": 4, "why": "one short sentence on the biggest problem, or what was good"}}.'
+)
+
+
+def judge_on() -> bool:
+    return db.get_setting(JUDGE, True) is not False
+
+
+def parse_judge(text: str) -> dict[str, Any] | None:
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        got = json.loads(m.group(0))
+        score = int(round(float(got.get("score"))))
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return {"score": max(1, min(5, score)), "why": str(got.get("why") or "").strip()[:200]}
+
+
+async def judge(case: dict[str, Any], res: dict[str, Any]) -> dict[str, Any] | None:
+    """The chat model grades the first reply of a case (after the fixed checks, so it never changes them)."""
+    from . import llm
+    turns = res.get("turns") or []
+    if not turns or turns[0].get("error") or not (turns[0].get("reply") or "").strip():
+        return None
+    good = f"A good answer: {case['good']}\n\n" if case.get("good") else ""
+    msgs = [{"role": "user", "content": JUDGE_ASK.format(say=case.get("say", "")[:800], good=good,
+                                                       reply=_plain(turns[0]["reply"])[:4000])}]
+    out: list[str] = []
+    try:
+        async for ev in llm.manager.chat_stream(msgs, {"think": False, "temperature": 0.1, "max_tokens": 160}):
+            if ev.get("type") == "token":
+                out.append(ev.get("text") or "")
+    except Exception:  # noqa: BLE001 - no judge this time
+        return None
+    return parse_judge("".join(out))
+
+
+def judge_lines(results: list[dict[str, Any]]) -> list[str]:
+    got = [r for r in results if r.get("judge")]
+    if not got:
+        return []
+    avg = sum(r["judge"]["score"] for r in got) / len(got)
+    low = [r for r in got if r["judge"]["score"] <= JUDGE_LOW]
+    lines = [f"## AI judge: {avg:.1f}/5 average over {len(got)} replies", ""]
+    if low:
+        lines += [f"- {r['id']} {r['judge']['score']}/5: {r['judge']['why']}" for r in low] + [""]
+    return lines
+
+
 def summary(results: list[dict[str, Any]], model: str, started: float) -> str:
     passed = sum(r["passed"] for r in results)
     total = sum(r["total"] for r in results)
@@ -456,11 +516,13 @@ def summary(results: list[dict[str, Any]], model: str, started: float) -> str:
                 fails[base] = fails.get(base, 0) + 1
     if fails:
         lines += ["## Most missed", ""] + [f"- {RULES.get(k, k)}: {n}" for k, n in sorted(fails.items(), key=lambda x: -x[1])] + [""]
+    lines += judge_lines(results)
     lines += ["## Cases", ""]
     for r in results:
         bad = [f"{k} ({v['why']})" for k, v in r["checks"].items() if not v["ok"]]
         secs = sum(t.get("secs", 0) for t in r["turns"])
         lines.append(f"- {'✓' if not bad else '✗'} {r['id']} {r['passed']}/{r['total']} · {secs:.0f} s"
+                     + (f" · judge {r['judge']['score']}/5" if r.get("judge") else "")
                      + (": " + "; ".join(bad)[:400] if bad else ""))
     return "\n".join(lines) + "\n"
 
@@ -542,6 +604,9 @@ async def run(ids: list[str] | None = None, cats: list[str] | None = None, keep:
             res["ctx"] = int(llm.manager.status().get("ctx") or 0)
             res["version"] = config.VERSION
             res["at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            if judge_on():
+                state["current"] = case["id"] + " (AI judge)"
+                res["judge"] = await judge(case, res)
             results.append(res)
             with path.open("a", encoding="utf-8") as f:  # one line per case right away: a stopped run keeps what it did
                 f.write(json.dumps(res, ensure_ascii=False) + "\n")
@@ -588,6 +653,9 @@ async def start(body: RunIn) -> dict[str, Any]:
     from . import projectcheck
     if projectcheck.state.get("running"):
         raise HTTPException(409, "Check project chats is running. Wait for it to finish, or stop it first.")
+    from . import picturecheck
+    if picturecheck.state.get("running"):
+        raise HTTPException(409, "Check pictures is running. Wait for it to finish, or stop it first.")
     ids = body.ids or (quick_ids() if body.quick else None)
     _task = asyncio.create_task(run(ids, body.cats or None, body.keep))
     await asyncio.sleep(0)
