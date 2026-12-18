@@ -398,6 +398,9 @@ Windows file cache).
 | Project icon colours, simple New project box, coordinator welcome with suggestions, Projects page like Claude (Ben) | Done in v1.0.0 |
 | Project Context tab like Claude: instructions, pinned, all files, storage (Ben) | Done in v1.0.0 |
 | Ben checks v1.0.0 on his PC: both looks, colours, folders, Settings window | To do (Ben) |
+| Double focus box on text boxes and model menu (Ben, v1.0.0 check) | Done in v1.0.1 |
+| Taskbar icon still showed the old logo (Ben) | Done in v1.0.1 |
+| Logo with no background; drop the centre dot (Ben) | Done in v1.0.1 |
 
 ## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
 

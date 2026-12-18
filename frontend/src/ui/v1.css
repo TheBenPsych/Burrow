@@ -325,3 +325,14 @@ div.prj-sub { cursor: default; margin-top: 8px; }
 .prj-room a { text-align: right; color: var(--accent); }
 @media (max-width: 820px) { .proj-list { grid-template-columns: minmax(0, 1fr); } }
 .np-name input { min-width: 0; padding-left: 4px !important; }
+
+/* v1.0.1 (Ben): one box when typing, not two. Text boxes show focus by their own border turning accent, not with a
+   second ring around them; a box inside a wrapper (like the New project name) leaves it to the wrapper. Buttons and
+   menu rows reached by keyboard keep the ring, drawn on their own edge so it doesn't stack on a border. */
+:root[data-theme="v1"] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select):focus-visible {
+  outline: none; border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong)); }
+:root[data-theme="v1"] :is(.np-name, .composer-box, .prj-search, .calm-search) :is(input, textarea):focus-visible { outline: none; box-shadow: none; }
+:root[data-theme="v1"] :is(.mi, .model-item, .proj-row, .prj-row, .chat-row):focus-visible { outline-offset: -2px; }
+:root[data-theme="v1"] .np-name:focus-within { border-color: var(--accent); box-shadow: none; }
+/* v1.0.1: the "Fits" tag on a model row is a soft fill, not a second outlined box inside the row */
+:root[data-theme="v1"] .fit-tag { border: 0; background: color-mix(in srgb, currentColor 14%, transparent); padding: 1px 8px; }

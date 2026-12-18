@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.0.1] – 2026-12-18 · Logo and focus fixes
+
+This update takes about 1 to 2 minutes for the desktop app.
+
+### Changes
+- **The logo has no centre dot** any more, and its curve is smoother at every size.
+- **The Windows icon has no background**: just the teal spiral, on the taskbar, Start menu and desktop.
+- New logo files with no background (teal and white) for you to use elsewhere, in the brand folder.
+
+### Bug fixes
+- **Text boxes showed two boxes** when you clicked into them (for example the New project name). Now there is one.
+- The "Fits" tag on a model in the model menu is a soft label, not a second box inside the row.
+- **The taskbar kept the old logo** after updating. The installer now tells Windows to refresh its saved icons.
+
 ## [1.0.0] – 2026-12-18 · Burrow 1.0: a new look, a new logo and simpler navigation
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Your colour choice resets to
