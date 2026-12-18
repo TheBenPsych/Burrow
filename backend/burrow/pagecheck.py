@@ -10,6 +10,7 @@ errors. When something is found, a card under the reply lists it with a Fix them
 from __future__ import annotations
 
 import asyncio
+import re
 import sys
 from typing import Any
 
@@ -37,6 +38,8 @@ CHECK_JS = r"""
     if (own && parseFloat(getComputedStyle(el).fontSize) < 12) out.tiny++;
     if (el.matches('a,button,input,select,textarea,[role=button]') && (r.height < 30 || r.width < 30)) out.small_taps++;
   }
+  out.words = document.body ? (document.body.innerText || '').trim().split(/\s+/).filter(Boolean).length : 0;
+  out.shown = document.body ? [...document.body.querySelectorAll('*')].filter(seen).length : 0;
   for (const im of document.images) if (im.complete && im.naturalWidth === 0 && im.src && !im.src.startsWith('http')) out.broken++;
   return out;
 }
@@ -61,18 +64,42 @@ def problems_of(size: str, r: dict[str, Any], errors: list[str]) -> list[str]:
         out.append(f"On a phone, {r['tiny']} bits of text are smaller than 12 px (hard to read).")
     if size == "phone" and r.get("small_taps", 0) >= 2:
         out.append(f"On a phone, {r['small_taps']} buttons or links are smaller than 30 px (hard to tap).")
+    if size == "PC" and "words" in r and not r["words"] and r.get("shown", 0) < 2:  # v1.0.4 Ben's piano page: only its background
+        out.append("The page shows nothing but its background: no text, buttons or other parts appear.")
     if r.get("broken"):
         out.append(f"{r['broken']} picture(s) don't load.")
     out += [f"Script error: {e}" for e in errors[:2]]
     return out
 
 
+def cut_off(html: str) -> str:
+    """v1.0.4 (Ben's "calm piano loop" page came out blank: its code stops partway through the styles): a page whose
+    code was cut off before the end. Returns the problem in plain words, or ""."""
+    h = html or ""
+    low = h.lower()
+    if "<html" in low and "</html>" not in low or "<body" in low and "</body>" not in low:
+        return "The page's code stops partway (it was cut off before the end), so parts of it are missing."
+    for tag in ("style", "script"):
+        if low.count(f"<{tag}") > low.count(f"</{tag}>"):
+            return f"The page's code stops partway through its {'styles' if tag == 'style' else 'script'} (it was cut off)."
+    for block in re.findall(r"<style[^>]*>([\s\S]*?)</style>", h, re.I):
+        if block.count("{") != block.count("}"):
+            return "The page's styles have an unfinished rule, so the browser skips the rest of them."
+    if "<body" not in low and len(re.sub(r"<style[\s\S]*?</style>|<script[\s\S]*?</script>|<[^>]+>", "", h).strip()) == 0:
+        return "The page has no visible content: only styles or scripts."
+    return ""
+
+
 async def check(html: str) -> dict[str, Any]:
     """{"problems": [...], "ran": bool}. Never raises."""
+    cut = cut_off(html)
     try:
-        return await asyncio.wait_for(_check(html), TIMEOUT)
+        r = await asyncio.wait_for(_check(html), TIMEOUT)
     except Exception as e:  # noqa: BLE001 - no browser here, or the page hung: say nothing rather than guess
-        return {"problems": [], "ran": False, "error": str(e)[:200]}
+        r = {"problems": [], "ran": False, "error": str(e)[:200]}
+    if cut:  # found from the code itself, so it holds even with no browser to open the page in
+        r = {**r, "problems": [cut, *r["problems"]], "ran": True}
+    return r
 
 
 async def _offline(route: Any) -> None:

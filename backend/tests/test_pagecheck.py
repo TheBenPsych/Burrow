@@ -43,3 +43,15 @@ def test_three_looks_card():
     db.set_setting("three_looks", False)
     assert "switched off" in asyncio.run(chatfirst._three_looks({"looks": []}, {"cid": conv["id"]}))
     db.set_setting("three_looks", True)
+
+
+def test_cut_off_and_blank_pages_are_found():
+    """v1.0.4 Ben's "calm piano loop" page came out as only its background."""
+    from burrow import pagecheck
+    cut = "<!DOCTYPE html><html><head><style>body{background:purple} .bar{width:4px;background:rgba(255,255,255"
+    assert "stops partway" in pagecheck.cut_off(cut)
+    assert "unfinished rule" in pagecheck.cut_off("<style>.a{color:red</style><p>hi</p>")
+    assert pagecheck.cut_off("<!doctype html><html><body><p>Hi</p></body></html>") == ""
+    r = asyncio.run(pagecheck.check(cut))
+    assert r["ran"] and "stops partway" in r["problems"][0]  # found from the code, browser or not
+    assert any("nothing but its background" in p for p in pagecheck.problems_of("PC", {"words": 0, "shown": 0}, []))

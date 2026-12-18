@@ -172,7 +172,7 @@ function GoalCard({ f, act, busy, err }: { f: Flow; act: (a: string, x?: Record<
 function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: string; pick: (i: number) => void }) {
   const c = f.choice!;
   const done = c.picked >= 0;
-  const verb = (a: string) => a === "get_model" || a === "get_video" ? "Get it" : a === "open" ? "Open"
+  const verb = (a: string) => a === "get_model" || a === "get_video" || a === "get_music" ? "Get it" : a === "open" ? "Open"
     : a === "run" ? "Go" : a === "skip" ? "Not now" : "Pick";
   if (c.kind === "photos") {  // v0.83.0 "show me" a real thing: real photos, each linked to where it came from
     return <div className="build-card choice-card" role="group" aria-label={c.question}>

@@ -35,6 +35,7 @@ MAX_TOOLS = 30
 WANTS = re.compile(
     r"\b(make|create|add|set ?up|start|save|remember|write|put|build|generate|compose|search|look up|find|roll|"
     r"run|use|plan|turn|new)\b.{0,60}\b(character|persona|project|draft|document|manuscript|song|music|track|tune|"
+    r"loop|melody|beat|jingle|soundtrack|lullaby|instrumental|"
     r"tool|dice|calculator|converter|generator|memory|remember|goal|plan|web|online|past chats?|earlier chats?|"
     r"that|this|it|look|lora)\b|\bremember (that|this|me|my)\b|\b(my|a) (tools?)\b|\btrain\b|"
     r"\b(remind me|calendar|diary|to-?do|shopping list|appointment|agenda|what'?s on|i spent|spent \d)", re.I)
@@ -162,6 +163,9 @@ async def _make_song(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     idea = _s(args, "idea", 600)
     if not idea:
         return "A song needs an idea."
+    if not any(k.status()["ready"] for k in (music.SONG, music.LONG)):  # v1.0.4 a Get it card, not an error
+        from . import chatfirst
+        return await chatfirst.music_offer(ctx)
     try:
         plan = await music.plan_song(idea, float(args.get("seconds") or 60), "", bool(args.get("instrumental")))
         job = music.start("music", {**plan, "seconds": float(args.get("seconds") or 60), "conversation_id": ctx.get("cid", "")})
@@ -281,7 +285,8 @@ ACTIONS: dict[str, dict[str, Any]] = {
                        "desc": "Put a long piece of writing on the Write page so the user can edit it.",
                        "params": {"title": "string", "text": "string"}, "required": ["title", "text"]},
     "make_song": {"fn": _make_song, "changes": True, "say": "Making a song",
-                  "desc": "Make a real song or piece of music (it plays on the Sounds page). seconds: up to 240, or up "
+                  "desc": "Make a real song, loop or piece of music (it plays on the Sounds page). Use it for every music ask: "
+                          "never write a web page or code that plays music. seconds: up to 240, or up "
                           "to 600 for a full song when the long-song model is installed.",
                   "params": {"idea": "string", "seconds": "number", "instrumental": "boolean"}, "required": ["idea"]},
     "search_web": {"fn": _search_web, "changes": False, "say": "Searching the web",
@@ -442,7 +447,7 @@ RULES = ("You can use the user's Burrow tools for this message. Use a tool only 
          "with their usual tags in your reply. After the tools, you'll write the reply itself. "
          "Do the work for the user instead of telling them where to click: when a real choice is theirs, use "
          "ask_choice (a card with buttons) rather than a long question; to change a setting, use change_setting; to "
-         "make a logo, 3D model, texture, icons, tiles, game sounds or music, or a lesson, use page_job; only when "
+         "make a logo, 3D model, texture, icons, tiles, sound effects for a game, or a lesson, use page_job (for a song, loop or any other music, use make_song); only when "
          "none of those fit, use open_tool. When the user asks for a plan, an explanation or advice, just answer: don't start projects, goals or pages for it. When one message asks for several things, call every tool needed in "
          "this same turn, in the order asked.")
 

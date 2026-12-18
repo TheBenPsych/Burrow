@@ -229,6 +229,53 @@ async def _find_models(args: dict[str, Any], ctx: dict[str, Any]) -> str:
                         for o in opts) + ". Say in a line or two why the first one is the pick." + NO_EXTRA)
 
 
+def tools_ready() -> dict[str, bool]:
+    """v1.0.4 (Ben: "make sure suggestions only show if we have the model"): which of the All tools pages have the
+    model they need, so their Ask examples only show when they would work. Pages that need no extra model are left
+    out (always shown)."""
+    from . import music, pictures, video
+    out: dict[str, bool] = {}
+    try:
+        img = bool(pictures.image_models())
+    except Exception:  # noqa: BLE001
+        img = False
+    for k in ("image", "studio", "design", "gameart"):
+        out[k] = img
+    try:
+        out["video"] = any(e["ready"] for e in video.engines_out())
+    except Exception:  # noqa: BLE001
+        out["video"] = False
+    out["sounds"] = any(k.status()["ready"] for k in music.KITS.values())
+    try:
+        from . import colorize
+        out["colorize"] = any(k.status()["ready"] for k in (colorize.KIT_BIG, colorize.KIT_SMALL))
+    except Exception:  # noqa: BLE001
+        out["colorize"] = False
+    return out
+
+
+_MUSIC_OFFERED: dict[str, float] = {}
+
+
+async def music_offer(ctx: dict[str, Any]) -> str:
+    """v1.0.4 (Ben's test: "Make a calm piano loop" with no music model wrote a blank web page instead): a Get it card
+    for the music models, best first."""
+    from . import music
+    if not ctx.get("cid"):
+        return "Music needs a music model first: sidebar → All tools → Music and sounds → Get it."
+    if time.time() - _MUSIC_OFFERED.get(ctx["cid"], 0) < 120:  # one card per ask, whoever asks for it
+        return "The Get it card for music models is already under this reply. Say so in one line." + NO_EXTRA
+    _MUSIC_OFFERED[ctx["cid"]] = time.time()
+    opts = []
+    for key in ("music", "music_long"):
+        st = music.KITS[key].status()
+        opts.append({"label": st["label"], "detail": f"{st['about'][:140]} {st['missing_mb'] / 1024:.0f} GB to download.",
+                     "badge": "Ready" if st["ready"] else "", "do": {"type": "get_music", "value": key}})
+    _card(ctx["cid"], "Music needs a music model first. Get one and ask again.", opts, 0, kind="models")
+    return ("No music model is installed yet. Showed a card with a Get it button for the music models. Say so in one "
+            "line. Don't write a web page, code or a player instead." + NO_EXTRA)
+
+
 async def _video_offer(ctx: dict[str, Any], question: str) -> str:
     from . import video
     if not ctx.get("cid"):
@@ -642,6 +689,12 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
             raise HTTPException(409, "That picture isn't in the chat any more.")
         story_clips.start_clip(pic, shots[0], then=shots[1:])
         result = {"note": f"Started the {5 * len(shots)} second clip. It plays in the picture's spot when it's done."}
+    elif kind == "get_music":
+        from . import music
+        if value not in music.KITS:
+            raise HTTPException(400, "Unknown music model.")
+        music.KITS[value].install()
+        result = {"note": "Downloading the music model. Ask again for the music once it's done."}
     elif kind == "get_video":
         from . import video
         video.install(value)

@@ -204,7 +204,7 @@ def action_steps(cid: str, last: dict[str, Any]) -> list[str]:
     from . import pictures
     out = []
     pics = [p for p in pictures.list_for(cid) if p.get("message_id") == last.get("id") and p.get("state") == "done"]
-    if pics:
+    if pics and all(has for rx, has in _needs_model() if rx.search("make it move")):  # v1.0.4 only with a video model
         out.append("Make it move")
     return out
 
@@ -221,8 +221,25 @@ def fit_steps(steps: list[str], chat: str) -> list[str]:
             continue
         if _STORYISH.search(t) and not _STORYISH.search(low):
             continue
+        if any(rx.search(t) and not has for rx, has in _needs_model()):  # v1.0.4 no "Make a song" with no music model
+            continue
         out.append(s)
     return out
+
+
+# v1.0.4 (Ben: "make sure suggestions only show if we have the model"): suggestions that need a model you don't have
+_NEEDS = (("sounds", re.compile(r"\b(song|music|loop|beat|tune|melody|soundtrack|jingle|lullaby)\b")),
+          ("video", re.compile(r"\b(make it move|animate|clip|video)\b")),
+          ("image", re.compile(r"^(draw|paint|sketch|illustrate)\b|\b(picture|illustration|drawing) of\b")))
+
+
+def _needs_model() -> list[tuple[re.Pattern[str], bool]]:
+    try:
+        from . import chatfirst
+        ready = chatfirst.tools_ready()
+    except Exception:  # noqa: BLE001 - can't tell: keep every suggestion
+        return []
+    return [(rx, ready.get(key, True)) for key, rx in _NEEDS]
 
 
 _STORYISH = re.compile(r"\b(story|stories|scene|chapter|plot|character)\b")

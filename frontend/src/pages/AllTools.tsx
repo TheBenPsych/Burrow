@@ -1,4 +1,5 @@
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
+import { req } from "../api";
 import { saveDraft } from "../components/ChatKit";
 import {
   IconBook, IconBox, IconBulb, IconCheck, IconCode, IconCube, IconFilm, IconGlobe, IconImage, IconMusic, IconPad, IconPixels,
@@ -15,6 +16,11 @@ export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups 
   go: (page: string, id?: string) => void; inboxOpen?: number; modelUpdates?: number; newerSetups?: number;
 }) {
   const [q, setQ] = useState("");
+  // v1.0.4 (Ben: "make sure suggestions only show if we have the model"): a tool whose model isn't installed shows
+  // "Get a model first" instead of an example to ask, so an Ask never ends in something that can't work.
+  const [ready, setReady] = useState<Record<string, boolean>>({});
+  useEffect(() => { req<Record<string, boolean>>("GET", "/api/tools/ready").then(setReady).catch(() => setReady({})); }, []);
+  const usable = (key: string) => ready[key] !== false;
   const groups: { name: string; tools: Tool[] }[] = useMemo(() => [
     { name: "Make", tools: [
       { key: "image", label: "Pictures", say: "Draw a fox in the snow", icon: <IconImage /> },
@@ -72,9 +78,9 @@ export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups 
               <button className="tool-open" onClick={() => go(t.key)} title={`Open ${t.label}`}>
                 <span className="tool-ico">{t.icon}</span>
                 <span className="tool-txt"><b>{t.label}{!!t.badge && <span className="dot-count">{t.badge}</span>}</b>
-                  <small>"{t.say}"</small></span>
+                  <small>{usable(t.key) ? `"${t.say}"` : "Needs a model first: open it to get one"}</small></span>
               </button>
-              {t.key !== "inbox" && <button className="btn small ghost" onClick={() => ask(t.say)} title="Start a chat with this in the box">Ask</button>}
+              {t.key !== "inbox" && usable(t.key) && <button className="btn small ghost" onClick={() => ask(t.say)} title="Start a chat with this in the box">Ask</button>}
             </div>)}
           </section>)}
         </div>

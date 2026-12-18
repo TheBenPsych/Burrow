@@ -295,6 +295,12 @@ async def gpu_watch() -> dict[str, Any]:
     return await asyncio.to_thread(gpu.watch)
 
 
+@app.get("/api/tools/ready")
+def tools_ready() -> dict[str, bool]:
+    """v1.0.4 which tool pages have their model (All tools shows Ask examples only for those)."""
+    return chatfirst.tools_ready()
+
+
 @app.get("/api/system")
 async def system() -> dict[str, Any]:
     du = shutil.disk_usage(config.MODELS_DIR)
@@ -2059,6 +2065,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
                 system = (system + "\n\n" if system else "") + music.chat_note()
+            elif ask_text and not cont_msg and music.asks_for_music(ask_text) and not _is_story(conv):  # v1.0.4
+                system = (system + "\n\n" if system else "") + music.music_note()
+                if not music.any_ready() and not selfcheck.is_dry(conv):
+                    await chatfirst.music_offer({"cid": cid})
             if _is_story(conv) and ask_text and not cont_msg and not code_mode and modes.real_task(ask_text):
                 # v0.39.1: "check online … build this mod" in a Storyteller chat gets a real answer, not a scene
                 system = (system + "\n\n" if system else "") + modes.REAL_TASK_NOTE
