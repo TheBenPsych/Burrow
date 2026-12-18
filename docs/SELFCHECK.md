@@ -55,3 +55,19 @@ The same idea for projects: `backend/burrow/projectcheck.py` runs the scenarios 
   `short`, `answer_from_threads`. `final.mention` checks a mid-way change reached the work.
 - How Claude judges: did the coordinator split the work sensibly and stay short, did threads hand over and keep names,
   is the writing good and the right length, how long threads waited vs worked, and how many steps they wasted.
+
+## AI judge (v1.1.0)
+
+After the fixed checks of each case, the chat model grades the first reply from 1 to 5 (helpful, correct, clear,
+kind), using the case's `good` line as a hint. It never changes the pass/fail checks. The summary gets an
+"AI judge" section with the average and every reply scored 2 or lower; each case line shows "judge N/5". Turn it off
+with the setting `selfcheck_judge`. A low judge score with all checks passing is a hint to add a new check.
+
+## Check pictures (v1.1.0)
+
+Settings → Updates and help → Check pictures draws every case in `backend/burrow/assets/picturecheck_bank.json` with
+the picture model a new chat would use, then scores it: `scene` and `people` (the chat model looks with its picture
+reader, scenecheck.py), `tags` (the picture tagger, tag models only), `face` (face match with the first saved character,
+70% to pass). Results: `picturecheck-<time>.jsonl`, `picturecheck-latest.md` and the pictures in
+`picturecheck-<time>/` in the logs folder. Compare `s per step` and the pass count between runs; retire cases that
+pass four runs in a row and add new ones, as with the chat check.

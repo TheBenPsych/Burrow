@@ -376,6 +376,8 @@ def why_one_at_a_time() -> str:
         return f"chat memory {int(st.ctx or 0) // 1024}K is under {reuse.LANE_MIN_CTX // 1024}K"
     if not reuse.lane_on():
         return "the side lane setting is off"
+    if getattr(st, "lane_why", ""):  # v1.0.4: what the engine start itself found
+        return st.lane_why
     if llm.extras_off(st.model_id or ""):
         return "this model's engine failed to start with the second lane before"
     if st.cpu_moe:

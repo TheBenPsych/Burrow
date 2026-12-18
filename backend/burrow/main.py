@@ -34,6 +34,7 @@ from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, 
 from . import modeltest, projectcheck, selfcheck, selfhelp
 from . import agent, goals, inbox, learn, storypilot
 from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
+from . import scenecheck, picturecheck  # noqa: F401  (v1.1.0 chat model checks its pictures; picture test bank)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
 from . import usage
 from . import health as healthcheck
@@ -216,6 +217,7 @@ app.include_router(autopilot.router)
 app.include_router(selftest.router)
 app.include_router(selfcheck.router)  # v0.83.1 Check chat answers
 app.include_router(projectcheck.router)  # v0.91.0 Check project chats
+app.include_router(picturecheck.router)  # v1.1.0 Check pictures
 app.include_router(modeltest.router)  # v0.84.0 Test models
 app.include_router(inbox.router)
 app.include_router(agent.router)

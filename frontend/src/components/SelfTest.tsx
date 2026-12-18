@@ -85,7 +85,8 @@ export function ChatCheckCard() {
       <p className="hint" style={{ marginTop: 0 }}>Asks your chat model {st?.cases || "100+"} everyday questions, one after another, the way
         you would: news, prices and coupons, car and home fixes, "show me…", how-tos, sums, writing, code and follow-ups.
         It uses test chats that change nothing and are deleted afterwards. The full check takes about an hour (the quick one
-        about 20 minutes), so start it and leave Burrow open. The answers are saved in your logs folder for Claude to check.</p>
+        about 20 minutes), so start it and leave Burrow open. After the fixed checks, the chat model also grades each answer
+        out of 5 (the AI judge). The answers are saved in your logs folder for Claude to check.</p>
       {st?.running && (
         <p><span className="spinner" /> {st.done} of {st.total} done{st.current ? ` · now: ${st.current}` : ""}
           {st.checks > 0 && <span className="muted"> · {st.passed}/{st.checks} checks passed so far</span>}</p>
@@ -148,6 +149,55 @@ export function ProjectCheckCard() {
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
         {st?.running ? <button className="btn" onClick={stop}>Stop</button>
           : <button className="btn primary" onClick={start}>Check project chats</button>}
+        {finished && st.summary && <button className="btn" onClick={copy}>Copy the summary for Claude</button>}
+      </div>
+    </div>
+  );
+}
+
+type PictureCheckState = {
+  running: boolean; done: number; total: number; current: string; passed: number; checks: number; file: string;
+  summary: string; error: string; cases: number; folder: string; finished_at: number;
+};
+
+/** v1.1.0 Settings → Updates and help: draw a fixed set of test pictures and score them (same face, right scene,
+ * right number of people, words), so updates can be compared. */
+export function PictureCheckCard() {
+  const [st, setSt] = useState<PictureCheckState | null>(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => req<PictureCheckState>("GET", "/api/picturecheck").then(setSt).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!st?.running) return;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [st?.running, load]);
+  const start = async () => {
+    setErr("");
+    try { setSt(await req<PictureCheckState>("POST", "/api/picturecheck/start", {})); } catch (e) { setErr((e as Error).message); }
+  };
+  const stop = async () => { try { setSt(await req<PictureCheckState>("POST", "/api/picturecheck/stop")); } catch { /* it ends anyway */ } };
+  const copy = () => navigator.clipboard?.writeText(st?.summary || "").then(() => toast("Copied. Paste it into your chat with Claude.")).catch(() => {});
+  const finished = !!st && !st.running && st.finished_at > 0;
+  return (
+    <div className="card">
+      <h2>Check pictures</h2>
+      <p className="hint" style={{ marginTop: 0 }}>Draws {st?.cases || "about 20"} test pictures with the picture model a new chat
+        would use: places, one, two and three people, hands, words on signs, and your first saved character. Then it scores
+        each one: does the face match, are the right number of people there, and does it show what was asked (your chat
+        model looks at them, if it can see pictures). It takes about 15 to 30 minutes. The test pictures don't go into your
+        gallery: they and the scores are saved in your logs folder for Claude to check.</p>
+      {st?.running && (
+        <p><span className="spinner" /> {st.done} of {st.total} drawn{st.current ? ` · now: ${st.current}` : ""}
+          {st.checks > 0 && <span className="muted"> · {st.passed}/{st.checks} checks passed so far</span>}</p>
+      )}
+      {finished && !st.error && <p className="ok-note">Done: {st.total} pictures, {st.passed}/{st.checks} checks passed. Tell Claude it's finished.</p>}
+      {finished && st.error && <p className="hint">{st.error} ({st.done} of {st.total} pictures were drawn.)</p>}
+      {st?.file && <p className="hint small">Saved in {st.folder}</p>}
+      {err && <ErrorNote>{err}</ErrorNote>}
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        {st?.running ? <button className="btn" onClick={stop}>Stop</button>
+          : <button className="btn primary" onClick={start}>Check pictures</button>}
         {finished && st.summary && <button className="btn" onClick={copy}>Copy the summary for Claude</button>}
       </div>
     </div>
