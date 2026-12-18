@@ -593,4 +593,5 @@ window over the chat. Settings: 11 fewer areas (11 to 8), then one redesign each
 - Outcome (2026-12-18, decision card): **Build both, switch in Settings**. Solid is the default, Glass is an option.
 - Later the same day Ben said: "Let's make the default glass". Glass is the default from v1.0.0; Solid is the option.
   Built in v1.0.0.
-
+- Ben (2026-12-18, after v1.0.0): wants a no-background version of the logo, and the centre white dot can go
+  ("unless you can think of how to improve it"). Dot removed everywhere in v1.0.2; Windows icon now has no background.
