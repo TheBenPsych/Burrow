@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { Logo } from "./icons";
-import { UiMode, UiStyle, getUiMode, getUiStyle, setUiMode, setUiStyle } from "../theme";
+import { ACCENTS, Look, ThemeId, UiMode, getLook, getTheme, getUiMode, setLook, setTheme, setUiMode } from "../theme";
 
 /** v0.77.0 a Claude-style welcome the first time Burrow opens: your name, what you'll use it for, and light or dark.
  * Three short steps; every one can be skipped. */
@@ -12,7 +12,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [uses, setUses] = useState<string[]>([]);
-  const [look, setLook] = useState<UiStyle>(getUiStyle);
+  const [look, setLk] = useState<Look>(getLook);
+  const [accent, setAccent] = useState<ThemeId>(getTheme);
   const [mode, setMode] = useState<UiMode>(getUiMode);
   const finish = async () => {
     try { localStorage.setItem(USES_KEY, JSON.stringify(uses)); } catch { /* private window */ }
@@ -24,7 +25,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     }
     onDone();
   };
-  const pickLook = (s: UiStyle, m?: UiMode) => { setUiStyle(s); setLook(s); if (m) { setUiMode(m); setMode(m); } };
+  const pickMode = (m: UiMode) => { setUiMode(m); setMode(m); };
+  const pickLook = (l: Look) => { setLook(l); setLk(l); };
   return (
     <div className="welcome-back" role="dialog" aria-modal="true" aria-label="Welcome to Burrow">
       <div className="welcome-card">
@@ -46,10 +48,17 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           <h1>Pick a look</h1>
           <p className="wc-sub">You can change it any time in Settings, Look and feel.</p>
           <div className="wc-looks">
-            <button className={"wc-look dark" + (look === "claude" && mode === "dark" ? " on" : "")} onClick={() => pickLook("claude", "dark")}><span className="wl-sw" /><b>Calm dark</b></button>
-            <button className={"wc-look light" + (look === "claude" && mode === "light" ? " on" : "")} onClick={() => pickLook("claude", "light")}><span className="wl-sw" /><b>Calm light</b></button>
-            <button className={"wc-look auto" + (look === "claude" && mode === "auto" ? " on" : "")} onClick={() => pickLook("claude", "auto")}><span className="wl-sw" /><b>Match my computer</b></button>
-            <button className={"wc-look hearth" + (look === "hearth" ? " on" : "")} onClick={() => pickLook("hearth")}><span className="wl-sw" /><b>Classic Burrow</b></button>
+            {([["dark", "Dark"], ["light", "Light"], ["auto", "Match my computer"]] as [UiMode, string][]).map(([m, n]) =>
+              <button key={m} className={"wc-look " + m + (mode === m ? " on" : "")} onClick={() => pickMode(m)}><span className="wl-sw" /><b>{n}</b></button>)}
+          </div>
+          <div className="wc-looks two">
+            <button className={"wc-look" + (look === "glass" ? " on" : "")} onClick={() => pickLook("glass")}><b>Glass</b><small>Soft frosted panels</small></button>
+            <button className={"wc-look" + (look === "solid" ? " on" : "")} onClick={() => pickLook("solid")}><b>Solid</b><small>Clear and simple</small></button>
+          </div>
+          <div className="swatches wc-sw" role="radiogroup" aria-label="Colour">
+            {ACCENTS.map((a) => <button key={a.id} role="radio" aria-checked={accent === a.id} title={a.name} aria-label={a.name}
+              className={"swatch" + (accent === a.id ? " on" : "")} style={{ background: a.dark }}
+              onClick={() => { setTheme(a.id); setAccent(a.id); }} />)}
           </div>
         </>}
         <div className="wc-foot">

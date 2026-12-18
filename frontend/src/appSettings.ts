@@ -1,6 +1,6 @@
 // v0.81.0 settings by asking: the app-window settings the chat can change ("make the text bigger").
 // Each one reads and writes the same place as its row in Settings, as a plain word the chat can say.
-import { getChatWidth, getBookText, getLessMotion, getTextSize, getTheme, getUiMode, getZoom, setBookText, setChatWidth,
+import { getChatWidth, getBookText, getLessMotion, getTextSize, getTheme, getUiMode, getZoom, getLook, setLook, type Look, setBookText, setChatWidth,
   setLessMotion, setTextSize, setTheme, setUiMode, setZoom, type ChatWidth, type TextSize, type ThemeId, type UiMode } from "./theme";
 import { getDoneSound, setDoneSound } from "./components/Done";
 
@@ -11,6 +11,7 @@ const SETTINGS: Record<string, { get: () => string; set: (v: string) => void }> 
   text_size: { get: getTextSize, set: (v) => setTextSize(v as TextSize) },
   light_dark: { get: getUiMode, set: (v) => setUiMode(v as UiMode) },
   colors: { get: () => String(getTheme()), set: (v) => setTheme(v as ThemeId) },
+  look: { get: getLook, set: (v) => setLook(v as Look) },
   chat_width: { get: getChatWidth, set: (v) => setChatWidth(v as ChatWidth) },
   less_motion: { get: () => onOff(getLessMotion()), set: (v) => setLessMotion(v === "on") },
   zoom: { get: () => pct(getZoom()), set: (v) => setZoom(parseInt(v, 10) / 100 || 1) },

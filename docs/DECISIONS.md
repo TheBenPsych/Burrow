@@ -541,3 +541,56 @@ talk to type, tutorials for every feature (Ben's own idea), and more. Shipped v0
   project scenarios).
 - Look for further things to improve. Yes (v0.91.3).
 - Run two project threads side by side on the engine's two lanes. Yes ("Yes do that idea", built v0.91.4).
+
+## 2026-12-18 · Version 1 makeover, batch 19: a new name
+Ben asked for a big version 1 overhaul in batches: name first, then logo, then the redesign. Batch 19 on the idea
+picker: 1 keep Burrow, 2 Warren, 3 Inglenook, 4 Holt, 5 Hearthwood, 6 Lanternfox, 7 Talefire, 8 Emberwell, 9 Oriel.
+Dropped before showing because they're clearly taken: Sett, Kindred, Kiln, Loom, Forge, Nook, Lantern, Ember,
+Vellum, Tinderbox. Pick (2026-12-18): **Keep Burrow** (Ben: "Keep Burrow"). No other names chosen.
+
+## 2026-12-18 · Version 1 makeover, batch 21: a new logo
+Ten logo ideas for Burrow on the idea picker (batch 21; batch 20 is a different thread's fix-and-add list):
+1 Tunnel cleaned up, 2 Lit doorway, 3 Hill with a door, 4 Chat bubble home, 5 Ember in the arch, 6 Rooms underground,
+7 B monogram, 8 Rabbit peeking out, 9 Moon over the burrow, 10 Spiral down. Pick (2026-12-18): Ben likes **10 Spiral
+down** "a lot" and asked for different routes for it.
+
+## 2026-12-18 · Version 1 makeover, batch 22: spiral logo routes
+1 Original smoothed, 2 Thick to thin, 3 Dots spiralling in, 4 Square spiral, 5 Ground line curls in, 6 Arch that
+spirals, 7 Broken rings, 8 Down the hole, 9 Two arms, 10 Spiral badge. Picks (2026-12-18): favourites **1, 2 and 8**;
+Ben asked to make them far better.
+
+## 2026-12-18 · Version 1 makeover, batch 23: polished spirals
+1 natural curve, 2 line that lights up, 3 shell, 4 shell with depth, 5 thinner as it sinks, 6 light at the bottom,
+7 vortex (2 and 8 mixed), 8 vortex badge. Outcome (2026-12-18): Ben decided **batch 22 idea 1, the basic even
+spiral**, is the logo ("still the best with a basic spiral"). Logo is final.
+
+## 2026-12-18 · Version 1 makeover, batch 24: redesign directions
+1 Ember evolved, 2 One box light, 3 Midnight studio, 4 Paper and ink, 5 Windows glass, 6 Floating glass, 7 Chat plus
+canvas (layout), 8 No sidebar, one dock (layout). Picks (2026-12-18): **1 Ember evolved, 5 Windows glass, 6 Floating glass**
+("tinker more"). Ben also wants the logo colour changed and **no yellow-orange colour theme**.
+
+## 2026-12-18 · Version 1 makeover, batch 25: colour themes
+Each shown on looks 1, 5 and 6: 1 Teal lagoon, 2 Violet dusk, 3 Ocean blue, 4 Rose quartz, 5 Moss and fern, 6 Aurora
+(teal to violet), 7 Ruby, 8 Silver. Ben was unsure of all and asked what it needs. Claude recommended Teal lagoon
+colour, Solid dark as the default look, Windows glass as an option, and dropping Floating glass. Ben: "let's see full
+mockups". Mockups (Home, Chat with pictures, Settings, each Solid dark and Windows glass):
+https://claude.ai/artifact/NK5hLbc4R921jU7XZBtjpv . Waiting on Ben: changes or "build it".
+
+## 2026-12-18 · Version 1 makeover, batch 26: cleaner look, navigation, settings areas
+Ben asked if the Teal lagoon mockups were clean and modern enough, whether there was too much colour (not enough
+neutral, too much colour in the glass), and for a batch on navigation and each settings area. 22 cards:
+1 cleaner and calmer (neutral charcoal, teal only as accent, fewer borders, bigger sidebar text, quiet New chat),
+2 glass but quieter (grey frost). Navigation: 3 clean sidebar, 4 pin main tools, 5 slim rail that opens on hover,
+6 hide the sidebar (Ctrl+B), 7 projects as folders, 8 where-am-I bar, 9 All tools as a side drawer, 10 Settings as a
+window over the chat. Settings: 11 fewer areas (11 to 8), then one redesign each for 12 Look and feel,
+13 Capabilities, 14 Chat, 15 Memory about you, 16 Skills and connectors, 17 Pictures, 18 Graphics card and memory,
+19 Usage, 20 Storage and backups, 21 Privacy and online, 22 Updates and help.
+- **Yes:** 1 cleaner neutral, 2 quieter glass, 3 clean sidebar, 6 hide the sidebar, 7 projects as folders, 9 All tools
+  drawer, 10 Settings as a window, 11 fewer settings areas (8), 12-22 every settings area layout
+- **No:** 4 pin main tools, 5 slim hover rail, 8 where-am-I bar
+- Ben liked both 1 and 2 and wants to see more before choosing. Full mockups of both, side by side, with the picked
+  navigation and settings: https://claude.ai/artifact/NK5hLbc4R921jU7XZBtjpv .
+- Outcome (2026-12-18, decision card): **Build both, switch in Settings**. Solid is the default, Glass is an option.
+- Later the same day Ben said: "Let's make the default glass". Glass is the default from v1.0.0; Solid is the option.
+  Built in v1.0.0.
+

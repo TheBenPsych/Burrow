@@ -137,7 +137,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🖌️ **Picture tools**: more like this, small changes, upscale 2×, and "Fix an area" to redraw just a face or hands.
   Write in plain words and Burrow turns it into a prompt your image model understands. Pictures in the queue show
   the time left.
-- 📊 **Memory line**: what is loaded and how full memory is, always at the bottom of the sidebar. Click it for VRAM and RAM details and a **Free memory now** button for when you want to game.
+- 📊 **Memory meter**: in the model menu next to Send, open **Graphics card and memory** for VRAM and RAM details and a **Free memory now** button for when you want to game.
   Downloads can be paused and resumed, and a speed test shows how fast each chat model writes on your PC.
 - 🧹 **Space used and clean up**: see how much room Burrow takes in total and on what, clear safe leftovers (old
   copies of Burrow, unfinished downloads) in one click, and pick your own things to delete one
@@ -162,8 +162,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   give a character a second look for another family (for example anime and Pony).
 - 🔄 **Automatic swapping**: big chat model and big image model? Burrow takes turns on the graphics card for you
   and shows each step at the top of the screen.
-- 🌗 **Six color schemes**, light and dark, in a calm, modern layout, with Burrow's own line-drawn icons (no emoji) that
-  take on each scheme's colour. Change it any time in **Settings → Look and feel** (there's also **Automatic**, which follows Windows' light or dark mode, plus chat text size, a wide chat and less motion). There's also a **Claude style** UI that looks like Claude's app (Settings → Look and feel → UI style).
+- 🌗 **Burrow 1.0 look**: calm neutral greys with one accent colour (six to pick from), the spiral logo, and two
+  styles: **Solid** or **Glass**. Change them any time in **Settings → Look and feel** (Dark, Light or Match computer,
+  chat text size, a wide chat and less motion are there too).
 - 💻 **Coding helper**: the **Code** page has a helper that writes and fixes code with a local model, like a
   small Claude Code on your own PC. It plans, edits files and runs builds in a locked sandbox (offline unless you
   allow internet), and you approve every change and command. Starters for Minecraft mods (Fabric, NeoForge) and web
@@ -321,7 +322,7 @@ Burrow's **Settings → Civitai API key**.
 | Start Burrow | Start menu → type **Burrow** → Enter |
 | Stop Burrow and free your GPU | Close the window, or click your name at the bottom left → **Shut down**. Your chats and models are kept. |
 | Free the GPU but keep Burrow open | Click **Unload** at the top of the chat, or **Unload image model** on the Images page |
-| Give a game your whole PC | Click the memory line at the bottom of the sidebar → **Free memory now** |
+| Give a game your whole PC | Click the model name next to Send → **Graphics card and memory** → **Free memory now** |
 | Pause a big download | Models → press **Pause** next to it (Resume carries on where it stopped) |
 | Find any setting | Settings → type in the **Search settings** box (top left) |
 | See what changed in each update | Settings → Updates and help → **See every change** |
@@ -357,7 +358,7 @@ Burrow's **Settings → Civitai API key**.
 | Have the AI look through past chats | Ask "remember what we talked about…". With **Search by meaning** on (Settings → Chat), the AI also checks past chats by itself when they clearly fit |
 | Get a chart from your numbers | Attach a spreadsheet or CSV (or type the numbers) and ask "make a chart of…". Above the chart: **Copy data** and **Save picture** |
 | Use Burrow in its own window, like a desktop app | **Settings → Look and feel → Burrow in its own window** |
-| Make Burrow look like Claude's app | **Settings → Look and feel → UI style → Claude style**, then pick **Dark**, **Light** or **Match computer** |
+| Change the colour or the style | **Settings → Look and feel → Look**: pick a colour dot, **Solid** or **Glass**, and **Dark**, **Light** or **Match computer** |
 | Make everything bigger or smaller | Press **Ctrl** and **+** or **Ctrl** and **−** (Ctrl and 0 goes back). Burrow remembers it |
 | Quick actions while chatting | Type **/** in the message box and pick one (new chat, saved prompts, styles, shorter, longer and more) |
 | Start fresh but keep the gist of a long chat | Chat title menu → **Continue in a new chat** |
@@ -368,7 +369,7 @@ Burrow's **Settings → Civitai API key**.
 | Bring what ChatGPT or another AI knows about you | **Settings → Memory about you → Bring your memory from another AI** |
 | See how full your graphics card, RAM and drive are, and what Burrow did today | **Settings → Usage** |
 | Skills, connectors, styles, prompts and characters in one place | Your name (bottom left) → **Customize** |
-| Move a chat into a project | Drag it from the sidebar onto a project in the **Drop into a project** box |
+| Move a chat into a project | Drag it from the sidebar onto a project in the **Drop into a project** box. Projects show in the sidebar as folders with their chats |
 | Find old chats | **Chats** page: filter by project, date or **Has pictures**. Double-click a name to rename it |
 | Make a small app that uses the AI and remembers things | Ask for one in a chat ("make me a flashcard app that keeps my score"). It opens in the side panel |
 | Bring your old ChatGPT or Claude chats | **Settings → Storage and backups → Bring your chats from ChatGPT or Claude** |
@@ -383,7 +384,7 @@ Burrow's **Settings → Civitai API key**.
 | Get the story out of Burrow | Click the download icon at the top of a chat (or project) → **Book page** → Print → Save as PDF |
 | Keep your world's notes up to date | In a story or project chat, click **Story facts** (top right; in any chat it's also in the menu under the chat's title). Suggested facts wait there until you **Add** or **Dismiss** them; saved ones are listed below |
 | See an older version of a reply | Use the small **‹ 1 / 2 ›** arrows under it |
-| Hide the sidebar | Click the panel icon at the top of the sidebar (click it again to bring it back) |
+| Hide the sidebar | Press **Ctrl+B**, or click the panel icon at the top of the sidebar (do it again to bring it back) |
 | Keep a character looking the same | Characters → **Edit** → fill in **Appearance for pictures** → **Make 4 pictures** → click the best → **Lock this look** |
 | Make a character's face the same every time (best) | Lock their look first, then sidebar → **LoRA training** → pick them → **Make 24 practice pictures** → click the bad ones to leave them out → **Start training** (about 45 minutes; chat and pictures wait meanwhile) |
 | Train with your own pictures | Sidebar → **LoRA training** → pick them → **Use your own pictures** → pick the files (you can mix them with practice pictures) → **Start training** |

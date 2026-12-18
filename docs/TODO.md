@@ -379,6 +379,26 @@ Windows file cache).
 | Ben checks on his PC: the Carry on card after closing Burrow mid-picture, and a Qwen4 load still works | To do (Ben) |
 | Ben checks on his PC: face match line under a character picture, Train look shows tuned strengths | To do (Ben) |
 
+## Version 1 makeover (Ben, 2026-12-18: "massive overhaul to the look and feel of Burrow and its logo and potentially even a better name")
+
+| Item | Status |
+|---|---|
+| Batch 19: pick a name (or keep Burrow) | Done: Ben kept Burrow (2026-12-18) |
+| Batch 21: logo ideas for Burrow | Done: Ben liked the spiral (10) |
+| Batch 22: spiral logo routes | Done: favourites 1, 2, 8 |
+| Batch 23: polished spirals | Done: Ben chose batch 22 #1, the basic spiral (final logo) |
+| Batch 24: redesign directions | Done: looks 1, 5, 6 |
+| No yellow-orange theme or logo colour (Ben) | Done in v1.0.0 (neutral charcoal, Teal lagoon + 5 other accents) |
+| Build: new spiral logo and icons (with the redesign, so colours match) | Done in v1.0.0 |
+| Batch 26: cleaner look, navigation, settings areas | Done: picks logged; Ben chose build both looks with a switch |
+| Navigation and every settings area redesign (Ben) | Done in v1.0.0 (sidebar, folders, All tools drawer, Ctrl+B, Settings window, 8 areas with More) |
+| Build: redesign, both Solid and Glass with a switch (Ben) | Done in v1.0.0 |
+| Glass as the default look (Ben) | Done in v1.0.0 |
+| Projects like Claude: sidebar list of projects, click opens coordinator left + all threads with status right (Ben) | Done in v1.0.0 |
+| Project icon colours, simple New project box, coordinator welcome with suggestions, Projects page like Claude (Ben) | Done in v1.0.0 |
+| Project Context tab like Claude: instructions, pinned, all files, storage (Ben) | Done in v1.0.0 |
+| Ben checks v1.0.0 on his PC: both looks, colours, folders, Settings window | To do (Ben) |
+
 ## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
 
 | Item | Status |

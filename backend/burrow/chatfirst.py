@@ -462,7 +462,8 @@ async def _page_job(args: dict[str, Any], ctx: dict[str, Any]) -> str:
 APP_SETTINGS: dict[str, tuple[str, list[str]]] = {
     "text_size": ("Text size", ["small", "normal", "large", "larger"]),
     "light_dark": ("Light or dark", ["light", "dark", "auto"]),
-    "colors": ("Colour scheme", ["ember", "paper", "moss", "dusk", "harbor", "sand"]),
+    "colors": ("Colour", ["teal", "violet", "ocean", "rose", "moss", "silver"]),
+    "look": ("Look", ["glass", "solid"]),
     "chat_width": ("Chat width", ["normal", "wide"]),
     "less_motion": ("Less motion", ["on", "off"]),
     "zoom": ("Zoom", ["80%", "90%", "100%", "110%", "125%", "150%"]),

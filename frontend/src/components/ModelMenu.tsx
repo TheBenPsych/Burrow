@@ -3,7 +3,8 @@ import { ApiError, InstalledModel, LoadPlan, SystemInfo, api, fmtGB, req } from 
 import { sortModels } from "../pages/Models";
 import { ProblemDetails } from "./ChatKit";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
-import { IconBox, IconCheck, IconChevronDown, IconChevronRight, IconPower } from "./icons";
+import { GpuMeter } from "./GpuMeter";
+import { IconBox, IconCheck, IconChevronDown, IconChevronRight, IconChip, IconPower } from "./icons";
 
 const CTX_CHOICES = [4096, 8192, 16384, 32768, 65536, 131072];
 
@@ -46,11 +47,19 @@ export function fitTag(m: InstalledModel, sys: SystemInfo | null): { t: string; 
   return { t: "Needs RAM too", cls: "bad" };
 }
 
-const TOP = 4;  // models shown before "More models" (like Claude's menu)
+const TOP = 4;
+function gpuLine(sys: SystemInfo | null): string {
+  if (!sys) return "Connecting…";
+  const g = sys.gpu;
+  if (g.available) return `${fmtGB(g.used_mb || 0)} of ${fmtGB(g.total_mb || 0)} in use`;
+  const r = sys.ram;
+  return r?.total_mb ? `RAM ${fmtGB(r.total_mb - r.available_mb)} of ${fmtGB(r.total_mb)}` : "No graphics card found";
+}  // models shown before "More models" (like Claude's menu)
 
 export function ModelMenu({ sys, refresh, onGoModels, think, onThink }: { sys: SystemInfo | null; refresh: () => void; onGoModels: () => void;
   /** v0.77.0 Think longer, inside the model menu like Claude's. Only in a chat. */ think?: "auto" | "on" | "off"; onThink?: (on: boolean) => void }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [gpuOpen, setGpuOpen] = useState(false);
   const [models, setModels] = useState<InstalledModel[] | null>(null);
   const [ctx, setCtx] = useState(8192);
   const [busy, setBusy] = useState("");
@@ -89,7 +98,7 @@ export function ModelMenu({ sys, refresh, onGoModels, think, onThink }: { sys: S
   return (
     <>
       <Dropdown up align="right" className="model-dd" btnClass={"model-btn" + (llm?.state === "ready" ? "" : " none")}
-        title="Choose the chat model" onOpenChange={(o) => { if (o) reload(); else setMoreOpen(false); }}
+        title="Choose the chat model" onOpenChange={(o) => { if (o) reload(); else { setMoreOpen(false); setGpuOpen(false); } }}
         trigger={<>{loading && <span className="spinner" />}<span className="mb-name">{label}</span><IconChevronDown className="ico" /></>}>
         {(close) => <div className="model-menu">
           {Object.values(roles).some(Boolean) && <><div className="mm-roles" role="group" aria-label="Roles">
@@ -142,6 +151,10 @@ export function ModelMenu({ sys, refresh, onGoModels, think, onThink }: { sys: S
           </div>
           {llm?.state === "ready" && <MenuItem icon={<IconPower />} onClick={() => { close(); unload(); }} hint="Free your graphics card">Unload</MenuItem>}
           <MenuItem icon={<IconBox />} onClick={() => { close(); onGoModels(); }}>Get more models</MenuItem>
+          {/* v1.0 the graphics card and memory meter moved here from the bottom of the sidebar */}
+          <button className={"mi mm-more" + (gpuOpen ? " open" : "")} aria-expanded={gpuOpen} onClick={() => setGpuOpen((o) => !o)}>
+            <IconChip className="ico" /><span className="mi-txt">Graphics card and memory<small>{gpuLine(sys)}</small></span><IconChevronRight className="ico chev" /></button>
+          {gpuOpen && <div className="mm-gpu"><GpuMeter sys={sys} refresh={refresh} /></div>}
         </div>}
       </Dropdown>
       {problem && (

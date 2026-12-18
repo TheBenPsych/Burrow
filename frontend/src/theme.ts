@@ -3,17 +3,22 @@ import { useEffect, useState } from "react";
 // reading options from Stage 7: book-style reply text, reading text size, chat width and less motion.
 // Saved in this browser (localStorage), applied as attributes on <html> so theme.css / styles.css pick them up.
 
-export type SchemeId = "ember" | "paper" | "moss" | "dusk" | "harbor" | "sand";
-export type ThemeId = SchemeId | "auto" | "custom";
-
-export const THEMES: { id: SchemeId; name: string; blurb: string; swatch: [string, string, string] }[] = [
-  { id: "ember", name: "Ember Night", blurb: "Warm brown-black with amber", swatch: ["#1e1c1a", "#ece6dc", "#e3a66b"] },
-  { id: "paper", name: "Paper Day", blurb: "Light: warm paper with brick red", swatch: ["#f8f4ec", "#2b2620", "#a9472a"] },
-  { id: "moss", name: "Moss", blurb: "Dark forest green with sage", swatch: ["#171b19", "#e4eae4", "#9ccb9f"] },
-  { id: "dusk", name: "Dusk", blurb: "Deep plum with rose", swatch: ["#1c1720", "#ede5ef", "#e89ab1"] },
-  { id: "harbor", name: "Harbor", blurb: "Night blue with sky blue", swatch: ["#151920", "#e3e9f0", "#7db8ea"] },
-  { id: "sand", name: "Sand Day", blurb: "Light: soft sand with deep teal", swatch: ["#e9e3d6", "#24302e", "#22706b"] },
+// v1.0 (the version 1 makeover): one look, neutral charcoal with one accent colour. Six accent colours, solid or quiet
+// glass, dark, light or matching the computer. The old Hearth schemes (Ember Night etc.) are gone; anyone on one moves to Teal.
+export type AccentId = "teal" | "violet" | "ocean" | "rose" | "moss" | "silver";
+export type ThemeId = AccentId | "custom";
+export const ACCENTS: { id: AccentId; name: string; dark: string; light: string }[] = [
+  { id: "teal", name: "Teal lagoon", dark: "#3ec7b5", light: "#0b7a70" },
+  { id: "violet", name: "Violet dusk", dark: "#a594ff", light: "#5b45d6" },
+  { id: "ocean", name: "Ocean blue", dark: "#58a8ff", light: "#1f62c4" },
+  { id: "rose", name: "Rose quartz", dark: "#ff7a9c", light: "#b8325a" },
+  { id: "moss", name: "Moss and fern", dark: "#7fd18b", light: "#2c7a3c" },
+  { id: "silver", name: "Silver", dark: "#d4dbe6", light: "#3d4652" },
 ];
+export type Look = "solid" | "glass";
+const LOOK_KEY = "burrow.look";
+export function getLook(): Look { return read(LOOK_KEY) === "solid" ? "solid" : "glass"; }  // Ben (2026-12-18): Glass is the default
+export function setLook(v: Look) { write(LOOK_KEY, v); applyAppearance(); }
 
 export type TextSize = "small" | "normal" | "large" | "larger";
 export const TEXT_SIZES: { id: TextSize; name: string }[] = [
@@ -36,15 +41,11 @@ function write(key: string, v: string) {
 
 export function getTheme(): ThemeId {
   const t = read(KEY);
-  return t === "auto" || (t === "custom" && getCustom()) || THEMES.some((x) => x.id === t) ? (t as ThemeId) : "ember";
+  if (t === "custom" && getCustom()) return "custom";
+  return ACCENTS.some((x) => x.id === t) ? (t as AccentId) : "teal";
 }
 function prefersDark(): boolean {
   try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch { return true; }
-}
-/** The scheme actually showing: "Automatic" is Ember Night when the computer is dark, Paper Day when it's light. */
-export function shownScheme(): SchemeId | "custom" {
-  const t = getTheme();
-  return t === "auto" ? (prefersDark() ? "ember" : "paper") : t;
 }
 
 // ---------------------------------------------------------------------------------------------- v0.60.0 theme maker
@@ -112,11 +113,13 @@ export type UiStyle = "hearth" | "claude" | "den";
 export type UiMode = "dark" | "light" | "auto";
 export type UiFont = "inter" | "lexend";
 const UI_KEY = "burrow.uiStyle", MODE_KEY = "burrow.claudeMode", FONT_KEY = "burrow.claudeFont", ZOOM_KEY = "burrow.zoom";
-export function getUiStyle(): UiStyle { const v = read(UI_KEY); return v === "claude" ? "claude" : "hearth"; }
+// v1.0: one look for everyone, built on the calm layout (data-ui="claude"); the style switch is gone.
+export function getUiStyle(): UiStyle { void UI_KEY; return "claude"; }
 export function setUiStyle(v: UiStyle) { write(UI_KEY, v); applyAppearance(); }
 export function getUiMode(): UiMode { const v = read(MODE_KEY); return v === "light" || v === "auto" ? v : "dark"; }
 export function setUiMode(v: UiMode) { write(MODE_KEY, v); applyAppearance(); }
-export function getUiFont(): UiFont { return read(FONT_KEY) === "lexend" ? "lexend" : "inter"; }
+// v1.0: Lexend, the easy-reading font, unless Inter was picked.
+export function getUiFont(): UiFont { return read(FONT_KEY) === "inter" ? "inter" : "lexend"; }
 export function setUiFont(v: UiFont) { write(FONT_KEY, v); applyAppearance(); }
 /** Page zoom (Ctrl + / Ctrl - / Ctrl 0), remembered. 0.7 to 1.6. */
 export function getZoom(): number { const z = parseFloat(read(ZOOM_KEY) || "1"); return z >= 0.7 && z <= 1.6 ? z : 1; }
@@ -127,17 +130,17 @@ export function setZoom(z: number) {
 
 export function applyAppearance() {
   const el = document.documentElement;
-  el.dataset.theme = shownScheme();
-  const ui = getUiStyle();
-  el.dataset.ui = ui;
-  if (ui === "claude") {
-    const m = getUiMode();
-    el.dataset.mode = m === "auto" ? (prefersDark() ? "dark" : "light") : m;
-    el.dataset.uifont = getUiFont();
-  } else { delete el.dataset.mode; delete el.dataset.uifont; }
+  const t = getTheme();
+  el.dataset.theme = t === "custom" ? "custom" : "v1";
+  el.dataset.accent = t === "custom" ? "teal" : t;
+  el.dataset.look = getLook();
+  el.dataset.ui = "claude";
+  const m = getUiMode();
+  el.dataset.mode = m === "auto" ? (prefersDark() ? "dark" : "light") : m;
+  el.dataset.uifont = getUiFont();
   const z = getZoom();
   (el.style as CSSStyleDeclaration & { zoom: string }).zoom = z === 1 ? "" : String(z);
-  const c = el.dataset.theme === "custom" && ui !== "claude" ? getCustom() : null;
+  const c = t === "custom" ? getCustom() : null;
   for (const k of VAR_NAMES) el.style.removeProperty(k);
   if (c) for (const [k, v] of Object.entries(customVars(c))) el.style.setProperty(k, v);
   el.dataset.prose = getBookText() ? "book" : "plain";
@@ -156,7 +159,7 @@ export function setLessMotion(on: boolean) { write(MOTION_KEY, on ? "1" : "0"); 
 export function watchSystemTheme() {
   try {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-      if (getTheme() === "auto" || (getUiStyle() === "claude" && getUiMode() === "auto")) applyAppearance();
+      if (getUiMode() === "auto") applyAppearance();
     });
   } catch { /* very old browser: picks it up on the next reload */ }
 }
