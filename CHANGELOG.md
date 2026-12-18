@@ -3,6 +3,25 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.95.0] – 2026-12-18 · Newer picture engine, long songs and faster big clips
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. After it, Burrow fetches a
+newer picture engine in the background (about the same size as the one you have) and switches to it the next time
+pictures start.
+
+### Additions
+- **Songs up to 10 minutes**: a new song kit on the Sounds page (ACE Music V1 Flash, about 7 GB) writes the music as
+  a score first, then plays it. Songs longer than 4 minutes use it by themselves, and so does any song when it's the
+  only song kit you have. It goes through the usual memory checks.
+- **Spark Attention for big clips**: the newer picture engine can make a clip's attention skip the parts that matter
+  least. Burrow times a few clips with it and without it on your PC and keeps it only when it's at least 10% faster.
+  The result shows in Settings → Speed, with a switch to turn it off.
+
+### Changes
+- **Newer picture engine (0.49.2)**: downloaded next to the old one and load-tested before it's used. The first
+  picture after the switch is a trial: if the engine won't start, Burrow goes straight back to the old one and won't
+  try that version again. The old copy is removed once a picture comes out fine.
+
 ## [0.94.0] – 2026-12-18 · Learns your usual answers and your best models
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

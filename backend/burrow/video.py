@@ -106,6 +106,81 @@ def light_install() -> dict[str, Any] | None:
                                             "kit": True}, kind_hint=f["kind"])
 
 
+# v0.95.0 Spark Attention (picture engine 0.48+): a node that makes the clip's attention look at the parts that
+# matter most, which its makers say speeds up big clips a lot. Burrow tries it on a few clips, times it against the
+# clips made without it, and keeps it only when it really was faster. If the engine refuses it, clips go back to the
+# plain way and Burrow remembers.
+SPARSE_NODES = ("BlockSparseAttention", "ModelBlockSparseAttention", "ModelSparseAttention", "SparseAttention")
+SPARSE_METHOD = "spark-attn"
+SPARSE_STATE = "sparse_attention_state"  # {"plain": [..], "sparse": [..], "off": bool, "kept": bool, "why": str}
+SPARSE_TRIES = 2  # clips timed each way before deciding
+SPARSE_GAIN = 0.9  # keep it only when a step takes at most 90% of the time it took without
+
+
+def sparse_state() -> dict[str, Any]:
+    st = db.get_setting(SPARSE_STATE, {}) or {}
+    return st if isinstance(st, dict) else {}
+
+
+async def sparse_node() -> str:
+    """The engine's Spark Attention node, or "" (setting off, turned off after timing, or an older engine)."""
+    from . import speedup
+    if not speedup.prefs().get("sparse_attention", True) or sparse_state().get("off"):
+        return ""
+    for name in SPARSE_NODES:
+        try:
+            info = await comfy.manager.object_info(name)
+        except Exception:  # noqa: BLE001
+            info = {}
+        if info and SPARSE_METHOD in json.dumps(info):
+            return name
+    return ""
+
+
+def _median(xs: list[float]) -> float:
+    xs = sorted(xs)
+    return xs[len(xs) // 2] if xs else 0.0
+
+
+def sparse_turn() -> bool:
+    """Whether this clip runs with Spark Attention: a plain clip is timed first, then a few with it, then the
+    faster way stays."""
+    st = sparse_state()
+    if st.get("off"):
+        return False
+    if st.get("kept"):
+        return True
+    plain, sparse = st.get("plain") or [], st.get("sparse") or []
+    if not plain:
+        return False
+    return len(sparse) < SPARSE_TRIES or len(plain) >= len(sparse)
+
+
+def sparse_note(used: bool, per_step: float, w: int, h: int, n: int) -> None:
+    """Remember how long a step took (per million pixels of video), and decide once both ways were timed enough."""
+    if per_step <= 0:
+        return
+    st = sparse_state()
+    if st.get("off") or st.get("kept"):
+        return
+    rate = per_step / max(w * h * n / 1e6, 0.001)
+    key = "sparse" if used else "plain"
+    st[key] = (st.get(key) or [])[-5:] + [round(rate, 4)]
+    if len(st.get("sparse") or []) >= SPARSE_TRIES and len(st.get("plain") or []) >= SPARSE_TRIES:
+        a, b = _median(st["sparse"]), _median(st["plain"])
+        if a <= b * SPARSE_GAIN:
+            st.update(kept=True, why=f"{round((1 - a / b) * 100)}% faster per step, so Burrow kept it")
+        else:
+            st.update(off=True, why="Not faster on this PC, so Burrow turned it off")
+    db.set_setting(SPARSE_STATE, st)
+
+
+def sparse_failed() -> None:
+    st = sparse_state()
+    st.update(off=True, why="The picture engine couldn't use it, so Burrow turned it off")
+    db.set_setting(SPARSE_STATE, st)
+
+
 def light_for(e: dict[str, Any], quality: str, clips: int, extend: Any) -> str:
     """The light decoder to use for this clip, or "". Fast, single clips on the Wan 2.1 decoder only: in longer
     clips each part starts from the last frame of the one before, and that frame should be the full-quality one."""
@@ -552,6 +627,8 @@ def build_workflow(s: dict[str, Any]) -> dict[str, Any]:
         for lo in loras:
             m = g.add("LoraLoaderModelOnly", model=m, lora_name=lo["file"], strength_model=float(lo["strength"]))
         m = g.add("ModelSamplingSD3", model=m, shift=float(s["shift"]))
+        if s.get("sparse"):  # v0.95.0 Spark Attention (inputs the node lists are filled from its own defaults)
+            m = g.add(s["sparse"], model=m, method=SPARSE_METHOD)
         if float(s.get("easycache") or 0) > 0:  # v0.56.0: step caching for the slower, many-step clips
             m = g.add("EasyCache", model=m, reuse_threshold=float(s["easycache"]), start_percent=0.15,
                       end_percent=0.95, verbose=False)
@@ -1003,7 +1080,19 @@ class VideoJobs:
         settings["easycache"] = clip_cache(steps)  # v0.56.0: skip near-identical steps on the slower HD clips
         settings["light_vae"] = light_for(e, quality, clips, extend)  # v0.75.1: light decoder for Fast clips
         job["light_decode"] = bool(settings["light_vae"])
-        workflow = build_workflow(settings)
+        settings["sparse"] = ""
+        if not single and sparse_turn():
+            settings["sparse"] = await sparse_node()
+        job["sparse"] = bool(settings["sparse"])
+
+        async def build() -> dict[str, Any]:
+            wf = build_workflow(settings)
+            if settings.get("sparse"):
+                from .music import fill_defaults
+                wf = await fill_defaults(wf, (settings["sparse"],))
+            return wf
+
+        workflow = await build()
         sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
         per_clip = max(1, len(sampler_ids) // clips)
         state = {"phase": 0}
@@ -1048,25 +1137,39 @@ class VideoJobs:
 
         guard = asyncio.create_task(ram_guard())
         try:
-            try:
-                outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel,
-                                                  timeout=comfy.JOB_TIMEOUT * clips)
-            except comfy.ComfyError:
-                if not settings.get("light_vae") or self._cancelled(job) or job.get("ram_stop"):
-                    raise
-                # v0.75.1: the picture engine couldn't use the light decoder: remember, and make this clip again
-                # with the full one
-                settings["light_vae"] = ""
-                job["light_decode"] = False
-                workflow = build_workflow(settings)
-                sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
-                per_clip = max(1, len(sampler_ids) // clips)
-                state["phase"] = 0
-                job["status"] = "The light decoder didn't work here. Making the clip with the full one…"
-                outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel,
-                                                  timeout=comfy.JOB_TIMEOUT * clips)
-                if outputs:  # the full decoder worked, so the light one was the problem
-                    db.set_setting(LIGHT_OFF, True)
+            light_retry = False
+            while True:
+                try:
+                    outputs = await comfy.manager.run(workflow, progress, lambda: job["id"] in self._cancel,
+                                                      timeout=comfy.JOB_TIMEOUT * clips)
+                    break
+                except comfy.ComfyError:
+                    if self._cancelled(job) or job.get("ram_stop"):
+                        raise
+                    if settings.get("sparse"):  # v0.95.0: the engine refused Spark Attention: plain clips from now on
+                        sparse_failed()
+                        settings["sparse"] = ""
+                        job["sparse"] = False
+                        job["status"] = "Spark Attention didn't work here. Making the clip the usual way…"
+                    elif settings.get("light_vae"):
+                        # v0.75.1: the picture engine couldn't use the light decoder: make this clip again with the
+                        # full one, and remember if that worked
+                        settings["light_vae"] = ""
+                        job["light_decode"] = False
+                        light_retry = True
+                        job["status"] = "The light decoder didn't work here. Making the clip with the full one…"
+                    else:
+                        raise
+                    workflow = await build()
+                    sampler_ids = [nid for nid, n in workflow.items() if n["class_type"].startswith("KSampler")]
+                    per_clip = max(1, len(sampler_ids) // clips)
+                    state["phase"] = 0
+                    job.pop("first_step_at", None)
+            if outputs and light_retry:  # the full decoder worked, so the light one was the problem
+                db.set_setting(LIGHT_OFF, True)
+            if outputs and not single and job.get("first_step_at") and job.get("step"):
+                sparse_note(bool(settings.get("sparse")),
+                            (time.time() - job["first_step_at"]) / max(int(job["step"]), 1), width, height, frames)
         finally:
             stop.set()
             guard.cancel()

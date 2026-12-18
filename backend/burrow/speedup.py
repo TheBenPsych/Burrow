@@ -39,7 +39,7 @@ PREFS = "speed"  # {"cache": bool, "sage": bool, "compile": bool}: the user's sw
 PROFILES = "speed_profiles"  # {model file: {"cache": bool, "compile": bool, "tested_at", "results": [...]}}
 ENGINE = "speed_engine"  # {"sage": bool | None (untested), "error": str}
 DEFAULT_PREFS = {"cache": True, "sage": True, "compile": True, "finish_upscale": False,
-                 "quick_draw": False, "light_decode": True}
+                 "quick_draw": False, "light_decode": True, "sparse_attention": True}
 CK_FLAG = "--use-ck-attention"
 SAGE_FLAG = "--use-sage-attention"
 # Quick draw (v0.75.1): the DMD2 speed-up for SDXL-type models, from its makers' own page.
@@ -458,6 +458,7 @@ class PrefsIn(BaseModel):
     compile: bool | None = None
     quick_draw: bool | None = None
     light_decode: bool | None = None
+    sparse_attention: bool | None = None
 
 
 class TuneIn(BaseModel):
@@ -470,6 +471,7 @@ def summary() -> dict[str, Any]:
         "installed": bool(st.get("installed")), "sage": st.get("sage"), "ck": st.get("ck"),
         "ck_supported": _ready.get("ck"), "quick_ready": bool(quick_file()), "error": st.get("error", ""),
         "extras_ready": _ready.get("sage"), "compile_ready": _ready.get("triton")},
+        "sparse": {k: v for k, v in (db.get_setting("sparse_attention_state", {}) or {}).items() if k in ("off", "kept", "why")},
         "install": install, "tune": tune_state}
 
 
@@ -486,6 +488,8 @@ async def set_prefs(body: PrefsIn) -> dict[str, Any]:
     cur = prefs()
     cur.update({k: v for k, v in body.model_dump().items() if v is not None})
     db.set_setting(PREFS, cur)
+    if body.sparse_attention is False:  # switched off by hand: time it afresh if it's switched on again
+        db.set_setting("sparse_attention_state", {})
     try:  # the small files these two switches need are fetched by themselves (when going online is allowed)
         from .main import online_checks
         if online_checks() != "off":

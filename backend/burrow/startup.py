@@ -82,6 +82,9 @@ def _set(st: str, name: str = "", note: str = "") -> None:
     state.update({"state": st, "model_name": name, "note": note, "at": time.time()})
 
 
+_background: list[asyncio.Task[bool]] = []  # kept so the task isn't collected mid-run
+
+
 async def auto_load(delay: float = 0.25) -> None:
     """Started by the app at launch. Never raises."""
     try:
@@ -90,6 +93,8 @@ async def auto_load(delay: float = 0.25) -> None:
         if desktop.engine_outdated():  # v0.48.0: a newer chat engine first (Qwen4 needs it); the old one stays on failure
             swapper.say("Updating the chat engine so newer models (like Qwen4) can run…")
             await desktop.update_chat_engine()
+        if desktop.pictures_outdated():  # v0.95.0: the newer picture engine downloads in the background (about 2 GB)
+            _background.append(asyncio.get_running_loop().create_task(desktop.update_picture_engine()))
         if not enabled():
             _set("off")
             return

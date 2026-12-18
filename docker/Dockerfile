@@ -43,7 +43,7 @@ RUN set -e; \
 # ---- 3. the image engine: ComfyUI, hidden (Burrow starts it only when you make pictures) ----
 # PyTorch built for CUDA 12.8 works with any recent NVIDIA driver (same family as the chat engine).
 # These layers rarely change, so updates of Burrow itself stay quick.
-ARG COMFY_VERSION=0.46.0
+ARG COMFY_VERSION=0.49.2
 ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
 RUN python3 -m venv /opt/comfy-venv \
     && /opt/comfy-venv/bin/pip install --no-cache-dir torch torchvision --index-url ${TORCH_INDEX} \

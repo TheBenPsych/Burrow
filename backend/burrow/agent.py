@@ -254,7 +254,8 @@ ACTIONS: dict[str, dict[str, Any]] = {
                        "desc": "Put a long piece of writing on the Write page so the user can edit it.",
                        "params": {"title": "string", "text": "string"}, "required": ["title", "text"]},
     "make_song": {"fn": _make_song, "changes": True, "say": "Making a song",
-                  "desc": "Make a real song or piece of music (it plays on the Sounds page).",
+                  "desc": "Make a real song or piece of music (it plays on the Sounds page). seconds: up to 240, or up "
+                          "to 600 for a full song when the long-song model is installed.",
                   "params": {"idea": "string", "seconds": "number", "instrumental": "boolean"}, "required": ["idea"]},
     "search_web": {"fn": _search_web, "changes": False, "say": "Searching the web",
                    "desc": "Search the web for facts that may have changed.", "params": {"query": "string"}, "required": ["query"]},

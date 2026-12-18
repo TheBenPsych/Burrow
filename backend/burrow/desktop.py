@@ -38,7 +38,7 @@ router = APIRouter()
 
 GITHUB_API = os.environ.get("BURROW_GITHUB_API", "https://api.github.com").rstrip("/")
 LLAMA_BUILD = "b12973"  # keep in step with docker/Dockerfile (LLAMA_IMAGE). b12973: first builds that run Qwen4
-COMFY_VERSION = "0.46.0"  # keep in step with docker/Dockerfile (COMFY_VERSION)
+COMFY_VERSION = "0.49.2"  # keep in step with docker/Dockerfile (COMFY_VERSION). 0.49: ACE Music V1 Flash, sparse attention
 
 ENGINES: dict[str, dict[str, Any]] = {
     "chat": {
@@ -228,6 +228,133 @@ async def update_chat_engine() -> bool:
         if job["state"] != "done":
             return False
     return swap_in_new_engine()
+
+
+# ---------- v0.95.0 the picture engine is updated too, tested first and kept on trial ----------
+
+PIC_TRIAL_KEY = "picture_engine_trial"  # {"tag", "old_tag", "at"}
+_pictures_update_tried = False
+
+
+def pictures_tag(root: Path | None = None) -> str:
+    """The ComfyUI version in a picture engine folder. Folders from before v0.95.0 have no note: they hold 0.46.0."""
+    try:
+        return ((root or comfy_root()) / ENGINE_MARK).read_text().strip() or "0.46.0"
+    except OSError:
+        return "0.46.0"
+
+
+def _new_comfy_root() -> Path:
+    return comfy_root().with_name(comfy_root().name + ".new")
+
+
+def pictures_ready(root: Path) -> bool:
+    return (root / "python_embeded" / host.exe("python")).exists() and (root / "ComfyUI" / "main.py").exists()
+
+
+def pictures_outdated() -> bool:
+    from . import db
+    return (host.DESKTOP and installed("pictures") and pictures_tag() != COMFY_VERSION
+            and db.get_setting("picture_engine_refused", "") != COMFY_VERSION
+            and Path(config.COMFY_MAIN).resolve().is_relative_to(comfy_root().resolve()))
+
+
+def pictures_check(root: Path) -> str:
+    """The new engine imports and loads Burrow's bundled add-ons on the processor (no graphics memory). "" = fine."""
+    from . import comfy
+    return comfy.addon_check(python=str(root / "python_embeded" / host.exe("python")),
+                             main=str(root / "ComfyUI" / "main.py"))
+
+
+async def update_picture_engine() -> bool:
+    """Download the newer picture engine next to the one in use and check it starts. It's put in place later, the
+    next time the engine starts (swap_in_new_pictures). Never raises; on any problem the old engine keeps working."""
+    global _pictures_update_tried
+    if not pictures_outdated() or _pictures_update_tried:
+        return False
+    _pictures_update_tried = True
+    job = _job("pictures")
+    if job["state"] == "working":
+        return False
+    new = _new_comfy_root()
+    if not (pictures_ready(new) and pictures_tag(new) == COMFY_VERSION):
+        await install_engine("pictures", dest=new)
+        if job["state"] != "done" or not pictures_ready(new):
+            return False
+    problem = await asyncio.to_thread(pictures_check, new)
+    if problem:
+        await asyncio.to_thread(remove_tree, new)
+        from . import autolog, db
+        db.set_setting("picture_engine_refused", COMFY_VERSION)
+        autolog.record("engine", "A newer picture engine didn't start on this PC, so Burrow kept the one you had.",
+                       {"why": problem[-500:]})
+        return False
+    return True
+
+
+def swap_in_new_pictures() -> bool:
+    """Put a downloaded, checked picture engine in place. Only while the engine isn't running. The old one is kept
+    until a picture is made with the new one (pictures_trial_passed); if the new one won't start, roll back."""
+    new, cur = _new_comfy_root(), comfy_root()
+    if not pictures_ready(new) or pictures_tag(new) != COMFY_VERSION:
+        return False
+    old = cur.with_name(cur.name + ".old")
+    old_tag = pictures_tag(cur) if cur.exists() else ""
+    try:
+        remove_tree(old)
+        if cur.exists():
+            os.replace(cur, old)
+        try:
+            os.replace(new, cur)
+        except OSError:
+            if old.exists() and not cur.exists():
+                os.replace(old, cur)
+            return False
+    except OSError:
+        return False
+    from . import db
+    db.set_setting(PIC_TRIAL_KEY, {"tag": COMFY_VERSION, "old_tag": old_tag, "at": time.time()} if old.exists() else None)
+    return True
+
+
+def pictures_on_trial() -> bool:
+    from . import db
+    return bool(db.get_setting(PIC_TRIAL_KEY, None)) and comfy_root().with_name(comfy_root().name + ".old").exists()
+
+
+def pictures_trial_passed() -> None:
+    from . import autolog, db
+    trial = db.get_setting(PIC_TRIAL_KEY, None)
+    if not trial:
+        return
+    db.set_setting(PIC_TRIAL_KEY, None)
+    remove_tree(comfy_root().with_name(comfy_root().name + ".old"))
+    autolog.record("engine", f"Updated the picture engine to {trial.get('tag')} and checked it makes your pictures.")
+
+
+def pictures_roll_back() -> bool:
+    """The new picture engine failed: put the old one back (the engine must not be running). Not tried again until
+    Burrow names a newer version."""
+    from . import autolog, db
+    trial = db.get_setting(PIC_TRIAL_KEY, None) or {}
+    cur = comfy_root()
+    old = cur.with_name(cur.name + ".old")
+    if not old.exists():
+        return False
+    bad = cur.with_name(cur.name + ".bad")
+    try:
+        remove_tree(bad)
+        if cur.exists():
+            os.replace(cur, bad)
+        os.replace(old, cur)
+    except OSError:
+        return False
+    remove_tree(bad)
+    db.set_setting(PIC_TRIAL_KEY, None)
+    db.set_setting("picture_engine_refused", trial.get("tag") or COMFY_VERSION)
+    autolog.record("engine", f"The new picture engine ({trial.get('tag') or 'update'}) didn't work on this PC, so "
+                             "Burrow went back to the one that worked.")
+    return True
 
 
 def installed(name: str) -> bool:
@@ -514,14 +641,24 @@ async def install_engine(name: str, dest: Path | None = None) -> None:
             if inner is None:
                 raise RuntimeError("The picture engine download didn't look as expected (no python_embeded folder).")
 
+            target = dest or comfy_root()  # v0.95.0: an update unpacks next to the engine in use
+
             def swap_in() -> None:  # big folders: done off the main loop so the setup screen stays responsive
-                remove_tree(comfy_root())
+                remove_tree(target)
                 try:  # a quick rename (same drive); antivirus may hold a new file for a moment
-                    _patiently(os.replace, str(inner), str(comfy_root()))
+                    _patiently(os.replace, str(inner), str(target))
                 except (RuntimeError, OSError):
-                    shutil.move(str(inner), str(comfy_root()), copy_function=shutil.copy2)
+                    shutil.move(str(inner), str(target), copy_function=shutil.copy2)
                 remove_tree(tmp)
+                (target / ENGINE_MARK).write_text(COMFY_VERSION)
             await asyncio.to_thread(swap_in)
+            if dest is not None and dest != comfy_root():
+                if not pictures_ready(dest):
+                    raise RuntimeError("The new picture engine was unpacked but its program wasn't found.")
+                for item in items:
+                    (cache / item["name"]).unlink(missing_ok=True)
+                job.update(state="done", step="Ready")
+                return
         if not installed(name):
             raise RuntimeError(f"The {ENGINES[name]['label'].lower()} was unpacked but its program wasn't found.")
         for item in items:

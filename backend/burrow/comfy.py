@@ -51,13 +51,14 @@ def gguf_ready() -> bool:
     return (config.COMFY_NODES_DIR / "ComfyUI-GGUF" / "nodes.py").is_file()
 
 
-def addon_check(timeout: float = 600) -> str:
+def addon_check(timeout: float = 600, python: str = "", main: str = "") -> str:
     """Load the picture engine on the processor just far enough to import its add-ons, then quit (ComfyUI's own
     --quick-test-for-ci). "" when the bundled GGUF loader loaded, otherwise what went wrong. Used by the desktop
     build's self-test, so a broken copy never ships."""
     import subprocess
     import tempfile
-    if not os.path.exists(config.COMFY_MAIN):
+    python, main = python or config.COMFY_PYTHON, main or config.COMFY_MAIN  # v0.95.0: or a new engine's copy
+    if not os.path.exists(main):
         return "the picture engine isn't installed"
     with tempfile.TemporaryDirectory(prefix="burrow-addons-") as tmp:
         paths = os.path.join(tmp, "extra_model_paths.yaml")
@@ -65,14 +66,14 @@ def addon_check(timeout: float = 600) -> str:
             f.write(paths_yaml())
         for sub in ("user", "temp", "out", "in"):  # the engine refuses folders that don't exist yet
             os.makedirs(os.path.join(tmp, sub), exist_ok=True)
-        args = [config.COMFY_PYTHON, config.COMFY_MAIN, "--cpu", "--quick-test-for-ci", "--offline",
+        args = [python, main, "--cpu", "--quick-test-for-ci", "--offline",
                 "--disable-all-custom-nodes", "--whitelist-custom-nodes", *config.COMFY_NODES,
                 "--extra-model-paths-config", paths, "--user-directory", os.path.join(tmp, "user"),
                 "--temp-directory", os.path.join(tmp, "temp"), "--output-directory", os.path.join(tmp, "out"),
                 "--input-directory", os.path.join(tmp, "in")]
         try:
             r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                               timeout=timeout, cwd=os.path.dirname(config.COMFY_MAIN) or None, **host.no_window())
+                               timeout=timeout, cwd=os.path.dirname(main) or None, **host.no_window())
         except (OSError, subprocess.TimeoutExpired) as e:
             return f"couldn't run the picture engine: {e}"
     log = (r.stdout or "") + (r.stderr or "")
@@ -141,6 +142,9 @@ class ComfyManager:
                 return
             t0 = time.monotonic()
             await self._stop()
+            if host.DESKTOP:  # v0.95.0 a newer, already checked picture engine is waiting: put it in place now
+                from . import desktop
+                await asyncio.to_thread(desktop.swap_in_new_pictures)
             if not os.path.exists(config.COMFY_MAIN):
                 self.state, self.error = "error", "The image engine isn't installed in this copy of Burrow."
                 raise ComfyError(self.error)
@@ -170,6 +174,12 @@ class ComfyManager:
             if not ok and fast and speedup.note_start_failed(args + fast, self.log_tail()):
                 await self._stop()  # the faster maths broke it: it's turned off now, start the normal way
                 ok = await self._spawn(args, timeout)
+            if not ok and host.DESKTOP:
+                from . import desktop
+                if desktop.pictures_on_trial():  # v0.95.0 the new engine won't start here: back to the old one
+                    await self._stop()
+                    if await asyncio.to_thread(desktop.pictures_roll_back):
+                        ok = await self._spawn(args, timeout)
             if not ok:
                 tail = self.log_tail()
                 await self._stop()
@@ -332,6 +342,10 @@ class ComfyManager:
                                 for key in ("images", "videos", "video", "gifs", "audio", "3d"):  # SaveVideo answers under images
                                     images.extend(i for i in node_out.get(key, []) or []
                                                   if isinstance(i, dict) and i.get("type") == "output")
+                            if host.DESKTOP and images:  # v0.95.0 a new picture engine made something: it's kept
+                                from . import desktop
+                                if desktop.pictures_on_trial():
+                                    await asyncio.to_thread(desktop.pictures_trial_passed)
                             return images
                         if interrupted:
                             return []

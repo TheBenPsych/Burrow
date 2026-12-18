@@ -12,6 +12,10 @@ DECISIONS.md. Newest first.
   under $500k), BEN3 background remover (465 MB, MIT; DINOv3 encoder has Meta's licence), Unlimited-SVG (MIT, slow),
   Ideogram 4.6 Dev (fp8 fits 24 GB, non-commercial; not pitched, text-in-pictures posters were a No),
   Ming-Image layer split (needs 80 GB, skipped), Direct3D-V3 (geometry refine, for the planned Image to 3D tool later).
+- Built in v0.95.0 (release D): ComfyUI 0.49.2 (Spark Attention came in 0.48.0, ACE Music V1 Flash nodes in 0.49.0).
+  The Spark Attention node's exact name isn't on its docs page, so Burrow looks for it in the engine's node list and
+  checks it offers spark-attn. BEN3: only ben3.pth (PyTorch + DINOv3); BEN2 has an official ONNX, BEN3 doesn't yet.
+  Unlimited-SVG: x86-64 Linux only. Both marked Blocked in TODO.
 - Left out: MiniMax H3 and pi-H3 fast clips (35 s per 5 s clip on a 3090 with INT8) because the H3 licence does
   not allow use in the US, EU, UK or South Korea.
 - Burrow gaps found in the code: no face identity score (faces.py has touch-up only), picture/clip fit is estimated
