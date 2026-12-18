@@ -330,6 +330,7 @@ def test_make_a_block_is_one_whole_block(text):
 def test_a_block_that_does_something_is_a_mod():
     from burrow import designer as dz
     assert dz.design_request("make a minecraft block that explodes when you step on it") is None
+    assert dz.design_request("Check online for the latest Fabric 1.21 setup, then build the block.") is None
 
 
 def test_known_blocks_start_as_real_blocks():

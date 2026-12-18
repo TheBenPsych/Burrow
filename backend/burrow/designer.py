@@ -2123,7 +2123,8 @@ def design_request(text: str) -> dict[str, Any] | None:
         return {"kind": "build", "what": t[:600], "tex_kind": "", "count": 1, "name": name}
     if _MODEL3D.search(t):
         return {"kind": "model", "what": t[:600], "tex_kind": "", "count": 1, "name": name}
-    if _BLOCKY.search(t) and not _LOOK.search(t) and not _BEHAVES.search(t) and len(t) < 300:
+    if (_BLOCKY.search(t) and not _LOOK.search(t) and not _BEHAVES.search(t) and len(t) < 300
+            and not re.search(r"\b(online|search|look (it )?up|latest|set ?up|then|tutorial|guide|steps?)\b", t, re.I)):
         # v1.0.3 Ben: "make a minecraft grass block" went to the old picture texture maker and came back as a flat
         # green square. One block, all three faces, designed pixel by pixel, shown as a cube right in the chat.
         return {"kind": "texture", "what": t[:600], "tex_kind": "block", "count": 1, "name": name}
