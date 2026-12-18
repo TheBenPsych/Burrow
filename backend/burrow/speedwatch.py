@@ -53,6 +53,9 @@ def note_load(model_id: str | None, seconds: float) -> None:
         rec = dict(r.get(model_id) or {})
         rec["load_s"] = _avg(rec.get("load_s"), seconds, int(rec.get("loads") or 0))
         rec["loads"] = int(rec.get("loads") or 0) + 1
+        # v0.91.5: the menu shows the last three loads, so a faster update shows up at once (the long average kept
+        # slow loads from weeks ago and read 32 s while Qwen4 loaded in about 24)
+        rec["load_recent"] = ([float(x) for x in rec.get("load_recent") or []] + [round(seconds, 1)])[-3:]
         r[model_id] = rec
         db.set_setting(REAL, r)
 
@@ -87,7 +90,10 @@ def real_speed() -> dict[str, Any]:
         if rec.get("tok_s"):
             row["tok_s"] = rec["tok_s"]
             row["words_s"] = round(rec["tok_s"] * WORDS_PER_TOKEN)
-        if rec.get("load_s"):
+        recent = rec.get("load_recent") or []
+        if recent:
+            row["load_s"] = round(sum(recent) / len(recent))
+        elif rec.get("load_s"):
             row["load_s"] = round(rec["load_s"])
         if rec.get("pic_s"):
             row["pic_s"] = round(rec["pic_s"], 1)
