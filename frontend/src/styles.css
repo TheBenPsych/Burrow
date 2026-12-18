@@ -155,7 +155,7 @@ details.think div { white-space: pre-wrap; border-left: 2px solid var(--line); p
 .char .desc { color: var(--muted); font-size: 14px; flex: 1; }
 
 /* ---------- modal ---------- */
-.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: grid; place-items: center; z-index: 10; padding: 16px; }
+.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: grid; place-items: center; z-index: 65; padding: 16px; }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; width: min(620px, 100%); max-height: 90vh; overflow-y: auto; }
 .modal h2 { font-size: 18px; margin-bottom: 16px; }
 

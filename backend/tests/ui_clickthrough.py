@@ -78,7 +78,7 @@ def wait_up(base: str, app: subprocess.Popen) -> None:
     raise SystemExit("Burrow didn't start within a minute.")
 
 
-def check(base: str, pages: list[str], project_id: str) -> list[str]:
+def check(base: str, pages: list[str], project_id: str, conv_id: str) -> list[str]:
     from playwright.sync_api import sync_playwright
     problems: list[str] = []
     clicks = 0
@@ -131,10 +131,48 @@ def check(base: str, pages: list[str], project_id: str) -> list[str]:
                 problems += [f"{where}: {s}" for s in dict.fromkeys(seen)]
                 page.close()
             ctx.close()
+        problems += check_ask_buttons(browser, base, conv_id)
         browser.close()
     print(f"Opened {len(pages) + 2} pages in {len(STYLES)} looks and clicked {clicks} tabs.")
     if clicks < 50:
         problems.append(f"only {clicks} tabs were clicked: the tab buttons weren't found (did the 'tabs' class change?)")
+    return problems
+
+
+def check_ask_buttons(browser, base: str, conv_id: str) -> list[str]:  # noqa: ANN001 - a Playwright browser
+    """v1.0.3 (Ben: "When I press ask nothing happens"): All tools → Ask must open a new chat with the example in the box,
+    from the home screen (where it used to do nothing), from an open chat and from another page."""
+    problems: list[str] = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_init_script("addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');"
+                        f"s.textContent='{HIDE_WELCOME}';document.head.appendChild(s)}})")
+    page = ctx.new_page()
+    for start in ["chat", f"chat/{conv_id}", "projects"]:
+        for nth in (0, 3):
+            where = f"All tools → Ask (button {nth + 1}) from #/{start}"
+            try:
+                page.goto(f"{base}/#/{start}")
+                page.wait_for_timeout(600)
+                page.evaluate("window.dispatchEvent(new Event('burrow-tools-drawer'))")
+                row = page.locator(".tools-drawer button:has-text('Ask')").nth(nth)
+                row.wait_for(timeout=3000)
+                say = row.evaluate("b => (b.closest('[class]').parentElement.innerText.match(/[\"\u201c](.+?)[\"\u201d]/) || [])[1] || ''")
+                row.click()
+                page.wait_for_timeout(500)
+                at = page.evaluate("location.hash")
+                box = page.locator(".composer-box textarea").first.input_value(timeout=3000)
+                if at not in ("#/chat", "#/chat/"):
+                    problems.append(f"{where}: didn't open a new chat (address {at!r})")
+                elif not box.strip():
+                    problems.append(f"{where}: the new chat's box is empty")
+                elif say and say.rstrip(".…") not in box and box not in say:
+                    problems.append(f"{where}: the box has {box[:60]!r}, not the example {say[:60]!r}")
+                elif page.locator(".tools-drawer").count():
+                    problems.append(f"{where}: the All tools drawer stayed open")
+            except Exception as e:  # noqa: BLE001
+                problems.append(f"{where}: {str(e).splitlines()[0][:160]}")
+    ctx.close()
+    print("Checked the All tools Ask buttons.")
     return problems
 
 
@@ -150,9 +188,9 @@ def main() -> int:
         app = start_app(tmp, port)
         try:
             wait_up(base, app)
-            api(base, "POST", "/api/conversations", {"title": "Hello"})
+            cid = api(base, "POST", "/api/conversations", {"title": "Hello"})["id"]
             pid = api(base, "POST", "/api/projects", {"name": "Test project"})["id"]
-            problems = check(base, pages, pid)
+            problems = check(base, pages, pid, cid)
         finally:
             app.terminate()
             try:
