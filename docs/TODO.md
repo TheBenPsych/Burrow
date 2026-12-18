@@ -406,6 +406,9 @@ Windows file cache).
 | Double focus box on text boxes and model menu (Ben, v1.0.0 check) | Done in v1.0.2 |
 | Taskbar icon still showed the old logo (Ben) | Done in v1.0.2 |
 | Logo with no background; drop the centre dot (Ben) | Done in v1.0.2 |
+| Update now box opened behind the Settings window (Ben) | Done in v1.0.3 |
+| All tools Ask buttons did nothing; click-through check for them (Ben) | Done in v1.0.3 |
+| Download button text ran outside the hint box on Pictures (Ben) | Done in v1.0.3 |
 
 ## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
 
@@ -428,8 +431,8 @@ Windows file cache).
 
 | Item | Status |
 |---|---|
-| Show what tools make (textures, blocks, logos, icons, sounds, 3D) inside the chat, page only as an extra | Done in v1.0.3 |
-| "Make a minecraft grass block" made a flat, basic square: make proper blocks (all faces, real texture) | Done in v1.0.3 |
-| Ask for changes to a design from the chat | Done in v1.0.3 |
+| Show what tools make (textures, blocks, logos, icons, sounds, 3D) inside the chat, page only as an extra | Done in v1.0.4 |
+| "Make a minecraft grass block" made a flat, basic square: make proper blocks (all faces, real texture) | Done in v1.0.4 |
+| Ask for changes to a design from the chat | Done in v1.0.4 |
 | Ben to re-test "Make a minecraft grass block" on his PC | To do |
 

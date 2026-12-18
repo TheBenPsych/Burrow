@@ -39,7 +39,7 @@ export function FlowCard({ fid, onOpen, onSend }: { fid: string; onOpen: (page: 
     const old = changeAppSetting(st.key, st.value);
     req<Flow>("POST", `/api/flows/${fid}/act`, { action: "applied", old }).then(setF).catch(() => undefined);
   }, [f, fid]);
-  // v1.0.3 a "made" card follows its job until everything is made (designs and textures follow themselves)
+  // v1.0.4 a "made" card follows its job until everything is made (designs and textures follow themselves)
   const live = !!f && ((f.state === "working" && f.kind !== "choice")
     || (f.choice?.kind === "made" && !!f.made && !f.made.finished && !["design", "art"].includes(f.made.type)));
   useEffect(() => {

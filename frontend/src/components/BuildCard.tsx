@@ -236,7 +236,7 @@ export function ArtCard({ aid, onOpen }: { aid: string; onOpen: () => void }) {
 }
 
 /** v0.87.0 a Pixel Designer design (a design sheet, a 3D block model or a building) started from a chat.
- * v1.0.3 (Ben: "present all materials within the chat, like Claude does"): a block shows as a 3D cube with its
+ * v1.0.4 (Ben: "present all materials within the chat, like Claude does"): a block shows as a 3D cube with its
  * faces, it downloads from here, and changes are asked for right in the card; the page is only a convenience. */
 export function DesignCard({ did, onOpen }: { did: string; onOpen: (id: string) => void }) {
   type D = { id: string; kind: string; tex_kind?: string; name: string; state: string; status: string; error: string;
@@ -298,7 +298,7 @@ export function DesignCard({ did, onOpen }: { did: string; onOpen: (id: string) 
 type Made = { type: string; id: string; page: string; label: string; what: string; finished: boolean; status: string;
   error: string; zip: string; items: { name: string; image?: string; audio?: string; state: string; error?: string }[] };
 
-/** v1.0.3 what a page job made (logo ideas, icons, tiles, sounds, music, 3D props), shown right under the reply. */
+/** v1.0.4 what a page job made (logo ideas, icons, tiles, sounds, music, 3D props), shown right under the reply. */
 export function MadeCard({ m, onOpen }: { m: Made; onOpen: () => void }) {
   if (m.type === "design") return <DesignCard did={m.id} onOpen={() => onOpen()} />;
   if (m.type === "art") return <ArtCard aid={m.id} onOpen={onOpen} />;

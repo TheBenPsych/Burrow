@@ -9,6 +9,14 @@ import { toast } from "./Toast";
 // friendly error cards.
 
 // ------------------------------------------------------------------------------------------------ drafts
+/** v1.0.3: put text in the home screen's box and open it (All tools → Ask). The event reaches a home screen that is
+ *  already open; the saved draft covers one that opens next. */
+export const HOME_DRAFT_EVENT = "burrow-home-draft";
+export function startChatWith(say: string, go: (page: string) => void) {
+  saveDraft("home", say);
+  go("chat");
+  setTimeout(() => window.dispatchEvent(new CustomEvent(HOME_DRAFT_EVENT, { detail: say })), 0);
+}
 export const draftKey = (id: string) => `burrow.draft.${id}`;
 export function loadDraft(id: string): string {
   try { return localStorage.getItem(draftKey(id)) || ""; } catch { return ""; }

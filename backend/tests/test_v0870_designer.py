@@ -317,7 +317,7 @@ def test_design_sheet_from_a_chat(client, monkeypatch):
     assert client.get(f"/api/designer/{d['children'][0]}").status_code == 404
 
 
-# ---------------------------------------------------------------- v1.0.3 Ben: "it made an incredibly basic block"
+# ---------------------------------------------------------------- v1.0.4 Ben: "it made an incredibly basic block"
 
 @pytest.mark.parametrize("text", ["Make a minecraft grass block", "make me a minecraft oak log block",
                                   "can you make a minecraft diamond ore block"])

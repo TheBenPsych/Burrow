@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.0.3] – 2026-12-18 · What you make shows up in the chat, and real Minecraft blocks
+## [1.0.4] – 2026-12-18 · What you make shows up in the chat, and real Minecraft blocks
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -26,6 +26,15 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   maker. They now go to the Pixel Designer, which starts from a proper material (grass hanging over dirt, stone
   streaks, plank seams, ore clusters) and lets the chat model add the details and check its work.
 - The chat model can now paint those materials itself too, so new blocks start from real texture instead of flat colour.
+## [1.0.3] – 2026-12-18 · Update box on top, Ask buttons and text that ran outside its box
+
+### Bug fixes
+- **The "Update now" box opened behind the Settings window.** Boxes that ask you something (update, shut down and
+  others) now always open on top of Settings and the All tools drawer.
+- **Ask in All tools did nothing** when the home screen was already open. It now opens a new chat with the example in
+  the box, from anywhere. The click-through check now tests this.
+- **A long download button ran past the edge of its hint box** (Pictures page). It now wraps inside the box, and long
+  names in drop-downs end in "..." instead of being cut off.
 
 ## [1.0.2] – 2026-12-18 · Logo and focus fixes
 
