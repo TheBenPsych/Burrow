@@ -230,7 +230,7 @@ async def _find_models(args: dict[str, Any], ctx: dict[str, Any]) -> str:
 
 
 def tools_ready() -> dict[str, bool]:
-    """v1.1.2 (Ben: "make sure suggestions only show if we have the model"): which of the All tools pages have the
+    """v1.1.3 (Ben: "make sure suggestions only show if we have the model"): which of the All tools pages have the
     model they need, so their Ask examples only show when they would work. Pages that need no extra model are left
     out (always shown)."""
     from . import music, pictures, video
@@ -255,7 +255,7 @@ def tools_ready() -> dict[str, bool]:
 
 
 async def music_offer(ctx: dict[str, Any]) -> str:
-    """v1.1.2 (Ben's test: "Make a calm piano loop" with no music model wrote a blank web page instead): a Get it card
+    """v1.1.3 (Ben's test: "Make a calm piano loop" with no music model wrote a blank web page instead): a Get it card
     for the music models, best first."""
     from . import music
     if not ctx.get("cid"):
@@ -279,7 +279,7 @@ async def _video_offer(ctx: dict[str, Any], question: str) -> str:
     if not ctx.get("cid"):
         return "Needs a chat."
     from . import needs
-    if time.time() - needs._OFFERED.get(f"{ctx['cid']}:clip", 0) < 120:  # v1.1.2 the card is already there
+    if time.time() - needs._OFFERED.get(f"{ctx['cid']}:clip", 0) < 120:  # v1.1.3 the card is already there
         return "Clips need a video model first; the card with a Get it button is already under this reply. Say so in one line."
     needs._OFFERED[f"{ctx['cid']}:clip"] = time.time()
     engines = [e for e in video.engines_out() if "image" in e["modes"] and e["key"] != "wan22_motion"]
@@ -697,6 +697,12 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
             raise HTTPException(400, "Unknown music model.")
         music.KITS[value].install()
         result = {"note": "Downloading the music model. Ask again for the music once it's done."}
+    elif kind == "lookbank_train":  # v1.1.2 (batch 27, 5) Train on a look bank card in chat
+        from . import lookbank
+        c = db.get_character(value)
+        if not c:
+            raise HTTPException(409, "That character was deleted.")
+        result = {"note": lookbank.start_retrain(c)}
     elif kind == "get_video":
         from . import video
         video.install(value)

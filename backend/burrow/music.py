@@ -330,7 +330,7 @@ _ASKS_MUSIC = re.compile(r"\b(make|create|generate|compose|write|play|give me)\b
 
 
 def asks_for_music(text: str) -> bool:
-    """v1.1.2 "Make a calm piano loop" (Ben's test: a blank web page came back instead of music)."""
+    """v1.1.3 "Make a calm piano loop" (Ben's test: a blank web page came back instead of music)."""
     return bool(_ASKS_MUSIC.search(text or "")) and not re.search(r"\b(playlist|recommend|suggest|lyrics? (to|of))\b",
                                                                   text or "", re.I)
 
