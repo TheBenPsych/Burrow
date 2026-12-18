@@ -294,7 +294,7 @@ def run_window(port: int, server: Server) -> str:
     window = webview.create_window(
         "Burrow", f"http://127.0.0.1:{port}/?v={config.VERSION}", js_api=api, width=int(w.get("width", 1280)),
         height=int(w.get("height", 820)), x=w.get("x"), y=w.get("y"), min_size=(420, 560),
-        maximized=bool(w.get("maximized")), background_color="#1E1C1A", text_select=True, zoomable=True)
+        maximized=bool(w.get("maximized")), background_color="#161718", text_select=True, zoomable=True)
     api._window = window  # noqa: SLF001
     state = dict(w)
     outcome = {"why": "closed"}

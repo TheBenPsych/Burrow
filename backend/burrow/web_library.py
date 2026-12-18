@@ -100,6 +100,7 @@ class ProjectIn(BaseModel):
     character_ids: list[str] | None = None  # the shared cast
     pinned: bool | None = None
     kind: str | None = Field(None, pattern="^(auto|story|assistant)$")  # v0.45.1: what its chats are
+    color: str | None = Field(None, pattern="^(|teal|blue|violet|pink|red|orange|green)$")  # v1.0.0 icon colour
     defaults: dict[str, str | bool | None] | None = None  # v0.77.0 model / style / modes its chats used last
 
 

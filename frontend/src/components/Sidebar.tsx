@@ -1,11 +1,11 @@
 import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
-import { Conversation, Project, SystemInfo, UpdateInfo, api, fmtGB } from "../api";
-import { GpuMeter } from "./GpuMeter";
+import { Conversation, Project, SystemInfo, UpdateInfo, api } from "../api";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { deleteChatsWithUndo, toast } from "./Toast";
 import { getUnseen } from "./Done";
 import { Glyph } from "./glyphs";
-import { dayGroup, useUiStyle } from "../theme";
+import { ProjectIcon } from "./ProjectIcon";
+import { dayGroup } from "../theme";
 import {
   IconBook, IconBox, IconCube, IconPad, IconBulb, IconChat, IconChevronDown, IconChevronRight, IconCode, IconCog, IconDots, IconEdit, IconFolder, IconHelp,
   IconCheck, IconImage, IconKeyboard, IconLayers, IconLock, IconPlus, IconPower, IconSearch, IconSidebar, IconSpark, IconStar, IconTrash, IconUpdate,
@@ -50,7 +50,9 @@ export function Sidebar(p: SidebarProps) {
     { key: "library", label: "Library", icon: <IconImage /> },  // v0.100.0 everything Burrow made, in one place
     ...(p.inboxOpen ? [{ key: "inbox", label: "Waiting for you", icon: <IconCheck />, badge: p.inboxOpen }] : []),
   ];
-  const isOn = (key: string) => route.page === key || (key === "projects" && route.page === "project");
+  // v1.0 All tools opens as a drawer from the right, over the page you're on
+  const openTools = () => window.dispatchEvent(new Event("burrow-tools-drawer"));
+  const isOn = (key: string) => route.page === key || (key === "projects" && (route.page === "project" || route.page === "project-info"));
   const toolBadges = (p.modelUpdates || 0) + (p.newerSetups || 0);
   const link = (n: Nav) => (
     <button key={n.key} className={isOn(n.key) ? "on" : ""} onClick={() => go(n.key)} title={n.label} aria-current={isOn(n.key) ? "page" : undefined}>
@@ -59,8 +61,16 @@ export function Sidebar(p: SidebarProps) {
     </button>
   );
   const starred = convs.filter((c) => c.pinned);
-  const recent = convs.filter((c) => !c.pinned);
-  const byDate = useUiStyle() === "claude";  // v0.74.0 recents grouped by date in Claude style
+  // v1.0 projects are folders with their chats inside; Recents shows only chats that aren't in a project
+  const recent = convs.filter((c) => !c.pinned && !c.project_id);
+  // v1.0 (Ben): every project is listed, like Claude's sidebar: starred first, then the busiest lately. Click one to open
+  // its coordinator with its threads beside it; the arrow shows its chats.
+  const lastIn = (pid: string) => Math.max(0, ...convs.filter((c) => c.project_id === pid).map((c) => c.updated_at));
+  const folders = [...projects].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)
+    || Math.max(b.updated_at, lastIn(b.id)) - Math.max(a.updated_at, lastIn(a.id))).slice(0, 14);
+  const hereProject = route.page === "chat" ? convs.find((c) => c.id === route.id)?.project_id || "" : route.page === "project-info" ? route.id || "" : "";
+  const [openF, setOpenF] = useState<string[]>(readOpenFolders);
+  const flip = (id: string) => setOpenF((o) => { const n = o.includes(id) ? o.filter((x) => x !== id) : [...o, id]; saveOpenFolders(n); return n; });
   const initial = (name || "You").trim().charAt(0).toUpperCase();
   // v0.77.0 drag chats into projects: while a chat is dragged, the projects show up as places to drop it
   const [dragId, setDragId] = useState("");
@@ -95,6 +105,8 @@ export function Sidebar(p: SidebarProps) {
       <nav className="nav">
         <button onClick={p.onSearch} title="Search chats (Ctrl+K)"><IconSearch /><span className="lbl">Search</span><kbd className="lbl-kbd">Ctrl K</kbd></button>
         {main.map(link)}
+        <button onClick={openTools} title="All tools: every page, if you'd rather click than ask"><IconLayers /><span className="lbl">All tools</span>
+          {toolBadges > 0 && <span className="dot-count" title="Updates for your models">{toolBadges}</span>}</button>
       </nav>
       <div className="side-scroll">
         {dragId && !collapsed && <div className="drop-tray" role="list" aria-label="Drop the chat into a project">
@@ -112,21 +124,39 @@ export function Sidebar(p: SidebarProps) {
           <div className="side-section"><span>Starred</span></div>
           <div className="convs">{starred.map((c) => <ConvRow key={c.id} c={c} {...p} {...rowProps} />)}</div>
         </>}
+        {folders.length > 0 && <>
+          <div className="side-section"><span>Projects</span></div>
+          <div className="convs folders">{folders.map((x) => {
+            const open = openF.includes(x.id);
+            const inside = convs.filter((c) => c.project_id === x.id && !c.pinned);
+            return <div key={x.id} className={"folder" + (open ? " open" : "")}>
+              <div className={"conv folder-row" + (hereProject === x.id ? " here" : "")} onClick={() => go("project", x.id)}
+                title="Open the project: its coordinator and threads">
+                <ProjectIcon p={x} size="sm" />
+                <span className="t">{x.name}</span>
+                {inside.length > 0 && <button className="folder-flip" onClick={(e) => { e.stopPropagation(); flip(x.id); }} aria-expanded={open}
+                  aria-label={(open ? "Hide the chats in " : "Show the chats in ") + x.name} title={open ? "Hide its chats" : `Show its ${inside.length} chats`}>
+                  <IconChevronRight className="ico" /></button>}
+              </div>
+              {open && inside.length > 0 && <div className="folder-chats">
+                {inside.slice(0, 8).map((c) => <ConvRow key={c.id} c={c} {...p} {...rowProps} />)}
+                {inside.length > 8 && <button className="conv all" onClick={() => go("project-info", x.id)}><span className="t">All {inside.length} chats</span><IconChevronRight className="ico" /></button>}
+              </div>}
+            </div>;
+          })}</div>
+        </>}
         <div className="side-section"><span>Recents</span></div>
         <div className="convs">
-          {convs.length === 0 && <div className="hint" style={{ padding: "4px 12px" }}>No chats yet.</div>}
+          {recent.length === 0 && <div className="hint" style={{ padding: "4px 12px" }}>{convs.length ? "Every chat is in a project." : "No chats yet."}</div>}
           {recent.slice(0, 30).map((c, i, a) => {
-            const g = byDate && !collapsed ? dayGroup(c.updated_at) : "";
+            const g = !collapsed ? dayGroup(c.updated_at) : "";
             return <Fragment key={c.id}>{g && (i === 0 || dayGroup(a[i - 1].updated_at) !== g) && <div className="conv-day">{g}</div>}
-              <ConvRow c={c} {...p} {...rowProps} project={projects.find((x) => x.id === c.project_id)} /></Fragment>;
+              <ConvRow c={c} {...p} {...rowProps} /></Fragment>;
           })}
           {recent.length > 30 && <button className="conv all" onClick={() => go("chats")}><span className="t">All chats</span><IconChevronRight className="ico" /></button>}
         </div>
       </div>
       <div className="side-bottom">
-        <Dropdown up className="gpu-dd" btnClass="gpu-mini" title="Graphics card and memory" trigger={<GpuMini sys={p.sys} />}>
-          {() => <GpuMeter sys={p.sys} refresh={p.refreshSys} />}
-        </Dropdown>
         <Dropdown up className="me-dd" btnClass="me" label="Your menu" trigger={<>
           <span className="me-av">{initial}</span>
           <span className="me-txt lbl"><b>{name || "You"}</b>
@@ -134,7 +164,7 @@ export function Sidebar(p: SidebarProps) {
           <IconChevronDown className="ico lbl" />
         </>}>
           {(close) => <>
-            <MenuItem icon={<IconLayers />} onClick={() => { close(); go("tools"); }} hint="Every page, if you'd rather click than ask"
+            <MenuItem icon={<IconLayers />} onClick={() => { close(); openTools(); }} hint="Every page, if you'd rather click than ask"
               right={toolBadges > 0 ? <span className="dot-count">{toolBadges}</span> : undefined}>All tools</MenuItem>
             <MenuItem icon={<IconCog />} onClick={() => { close(); go("settings"); }}>Settings</MenuItem>
             <MenuItem icon={<IconWand />} onClick={() => { close(); go("customize"); }} hint="Skills, connectors, styles, prompts, characters">Customize</MenuItem>
@@ -153,20 +183,9 @@ export function Sidebar(p: SidebarProps) {
   );
 }
 
-function GpuMini({ sys }: { sys: SystemInfo | null }) {
-  if (!sys) return <span className="gm-txt lbl">Connecting…</span>;
-  const g = sys.gpu;
-  const loaded = sys.llm.state === "ready" ? sys.llm.model_name : sys.image?.state === "ready" ? "Image engine" : "";
-  const [used, total, what] = g.available ? [g.used_mb || 0, g.total_mb || 1, "GPU"] : [(sys.ram?.total_mb || 0) - (sys.ram?.available_mb || 0), sys.ram?.total_mb || 1, "RAM"];
-  const pct = Math.min(100, (used / total) * 100);
-  return <>
-    <span className="gm-ring" style={{ ["--p" as string]: `${pct}%` }} aria-hidden />
-    <span className="gm-txt lbl">{loaded ? <><i className="dot on" />{loaded}</>
-      : sys.llm.state === "loading" ? <span className="faint-ok">Loading {sys.llm.model_name}…</span>
-      : <span className="faint-ok">Nothing loaded</span>}</span>
-    <span className="gm-num lbl">{what} {fmtGB(used).replace(" GB", "")}/{fmtGB(total)}</span>
-  </>;
-}
+const FOLD_KEY = "burrow.openFolders";
+function readOpenFolders(): string[] { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || "[]"); } catch { return []; } }
+function saveOpenFolders(v: string[]) { try { localStorage.setItem(FOLD_KEY, JSON.stringify(v.slice(-40))); } catch { /* private window */ } }
 
 function ConvRow({ c, route, go, refreshConvs, project, dragging, unseen }: SidebarProps & { c: Conversation; project?: Project;
   dragging: (id: string) => void; unseen: string[] }) {

@@ -38,7 +38,7 @@ import { speak, speakLive, stopSpeaking, voiceApi, voiceStatus } from "../voice"
 import { GroupPicker, NextSpeaker, groupIds } from "../components/GroupScene";
 import { FirstTime } from "../tutorials";
 import { ReadyNote } from "../components/ReadyNote";
-import { IconBook, IconBulb, IconCheck, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChat, IconGhost, IconSearch, IconMusic, IconSpeaker, IconPlus } from "../components/icons";
+import { IconBook, IconBulb, IconCheck, IconHeart, IconWand, IconCode, IconCopy, IconDownload, IconEdit, IconFile, IconFolder, IconImage, IconNote, IconPlay, IconRefresh, IconSliders, IconTrash, IconUsers, IconX, Logo, IconStar, IconChevronDown, IconChevronRight, IconClapper, IconGlobe, IconChat, IconGhost, IconSearch, IconSpark, IconMusic, IconSpeaker, IconPlus } from "../components/icons";
 import { StoryMusicDialog } from "../components/StoryMusic";
 import { TalkDialog } from "../components/Talk";
 import { Dropdown, MenuItem, MenuLine } from "../components/Menu";
@@ -974,7 +974,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       <div className={"topbar chat-top" + (incog ? " incog" : "")}>
         {incog && <span className="incog-tag" title="This chat isn't saved: it's not in your chat list or search, uses no memories, and is deleted when you leave it."><IconGhost className="ico" />Incognito</span>}
         <h1 title={conv.title}>
-          {project && <><button className="crumb" onClick={() => go("project", project.id)}><IconFolder className="ico" />{project.name}</button>
+          {project && <><button className="crumb" title={conv.settings?.coordinator === true ? "Edit the project: instructions, notes and cast" : "Open the project"}
+            onClick={() => go(conv.settings?.coordinator === true ? "project-info" : "project", project.id)}><IconFolder className="ico" />{project.name}</button>
             <button className="icon-btn crumb-new" title={`New chat in ${project.name}`} aria-label={`New chat in ${project.name}`} onClick={newInProject}><IconPlus /></button>
             <span className="crumb-sep">/</span></>}
           {renaming
@@ -1076,7 +1077,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; setAtBottom(stick.current); if (sel) setSel(null);
             if (restored.current) keepScroll(conv.id, stick.current ? null : Math.round(el.scrollTop)); }}>
           <div className="msgs-inner">
-            {msgs.length === 0 && !live && (
+            {msgs.length === 0 && !live && conv.settings?.coordinator === true && project && (
+              <CoordinatorHello project={project} name={(you?.personas.find((x) => x.id === you.persona_default) || you?.personas[0])?.name || ""}
+                onPick={sendText} />
+            )}
+            {msgs.length === 0 && !live && conv.settings?.coordinator !== true && (
               <div className="empty"><div className="big">{character ? <Glyph v={character.avatar} label={character.name} /> : <GlyphSvg name="chat" />}</div>Say hello to start.</div>
             )}
             {msgs.map((m, i) => {
@@ -1480,3 +1485,27 @@ function MsgTime({ at }: { at: number }) {
 }
 
 /** v0.76.0 files in this chat: every file you added, picture drawn and page made, in one panel. */
+
+/** v1.0 (Ben): a brand-new project's coordinator says hello and offers a few ways to start, like Claude's projects. */
+function CoordinatorHello({ project, name, onPick }: { project: Project; name: string; onPick: (t: string) => void }) {
+  const work = project.description.trim();
+  const ideas: [string, string][] = [
+    ...(work ? [["spark", `Plan this with me: ${work.length > 90 ? work.slice(0, 90) + "…" : work}`] as [string, string]] : []),
+    ["search", "Ask me a few questions first, so you get it right"],
+    ["play", work ? "Split it into threads and start them" : "Suggest what this project could do, then start"],
+    ["edit", "Write the instructions every chat and thread here should follow"],
+  ];
+  const say: Record<string, string> = {
+    spark: `Make a plan for this project: ${work}. Show me the steps and which threads you'd start.`,
+  };
+  return <div className="coord-hello">
+    <p>Hi{name ? ` ${name}` : ""}, welcome to <b>{project.name}</b>. I coordinate the work here. Ask me a question or hand me a task, and
+      I'll either answer directly or start threads that work on it at the same time.</p>
+    <p>Threads run on their own, and you can follow them on the right. I'll tell you when something finishes or needs you.</p>
+    <p>You can also tell me how you'd like to work together: change my instructions, add notes and files under Context, or
+      ask for something else entirely.</p>
+    <div className="coord-ideas"><div className="coord-ideas-h">Suggestions</div>
+      {ideas.map(([k, t]) => <button key={t} onClick={() => onPick(say[k] || t)}>{k === "spark" ? <IconSpark className="ico" /> : k === "search" ? <IconSearch className="ico" /> : k === "play" ? <IconUsers className="ico" /> : <IconEdit className="ico" />}{t}</button>)}
+    </div>
+  </div>;
+}

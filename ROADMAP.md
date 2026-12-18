@@ -28,6 +28,19 @@ Batch 17: ideas from ChatGPT (GPT-6.3 Astra) and Gemini (Gemini 4 Neon), all 16 
 | E1 | Keep at it with a time limit, tell a running job more, no re-reading, proof for "done", rules for each kind of action, videos seen and heard, ask about a video, clip self-check, shot list, page checks, 3D fit and drawing | Done (v0.96.0) |
 | E2 | Batch 17: three looks before a page, take over the browser, research both sides, forgotten subscriptions, one question across your things | Done (v0.97.0) |
 
+## Version 1.0: new look, logo and navigation
+
+Ben (2026-12-18): "a massive overhaul to the look and feel of Burrow and its logo" in batches. Kept the name
+Burrow, picked the basic spiral logo, Teal lagoon on neutral greys, and both Solid and Glass with a switch.
+
+| Step | What | Status |
+| --- | --- | --- |
+| Name | Keep Burrow (batch 19) | Done |
+| Logo | Basic even spiral (batches 21 to 23) | Done (v1.0.0) |
+| Look | Neutral charcoal, six accent colours, Solid or Glass (batches 24 to 26) | Done (v1.0.0) |
+| Navigation | Clean sidebar, project folders, All tools drawer, Ctrl+B hides the sidebar, Settings window (batch 26) | Done (v1.0.0) |
+| Settings | 8 areas, main choices first, the rest under More (batch 26) | Done (v1.0.0) |
+
 ## Idea batch 20 (from v0.98.0)
 
 Ben (2026-12-18): "Find more things we need to fix or add". Yes to 9 of 10 (No to Try it buttons). Built in order:

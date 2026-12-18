@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.100.1] – 2026-12-18 · Two threads really work at once, and fixes from the fourth checks
+## [1.0.1] – 2026-12-18 · Two threads really work at once, and fixes from the fourth checks
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -23,6 +23,49 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - When you ask which piece is quickest or cheapest, the project chat lists each number before it picks.
 - Check chat answers: 22 questions that kept passing are retired and 22 new ones added. Check project chats: 2 steady
   scenarios retired, 3 new ones (two pieces written at the same time, a right answer about the work, a rename midway).
+## [1.0.0] – 2026-12-18 · Burrow 1.0: a new look, a new logo and simpler navigation
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Your colour choice resets to
+the new Teal lagoon once (the old colour schemes were retired); pick another in Settings → Look and feel.
+
+### Additions
+- **New spiral logo** everywhere: the app icon, the browser tab, the Windows taskbar icon and the welcome screen.
+- **Two looks, switch any time** in Settings → Look and feel: **Glass** (the default, soft frosted panels over a quiet grey backdrop)
+  and **Solid** (plain neutral greys, the clearest).
+- **Six accent colours**: Teal lagoon (default), Violet dusk, Ocean blue, Rose quartz, Moss and fern and Silver. The
+  colour is only used for small things (the New chat button, Send, links), so the rest stays calm and neutral.
+- **Projects in the sidebar are folders**: click the arrow to open one and see its chats. Burrow remembers which are
+  open.
+- **All tools in the sidebar**, opening as a drawer from the right, so the chat you're in stays put.
+- **Reply length** as a simple Short / Normal / Long choice in Settings → Chat.
+- **Projects open like Claude's**: click a project in the sidebar and its coordinator chat opens on the left with all
+  its threads on the right, grouped into Working, Plans, Idle and Done, each with a one-line status and how long ago it
+  changed. Things the threads made show in a row at the top, you can search threads, and the **Context** tab shows
+  the project's instructions, pinned notes (read by every chat and thread) and everything the project holds, with
+  its storage at the bottom. Click the instructions to change them, and drag a text file in to pin it.
+- **A simpler New project box**: a name (click the icon in the name box to pick an icon and a colour), what you want
+  to work on, and any files to start with. What you want to work on goes straight to the coordinator.
+- **Each project gets its own colour**: eight colours for project icons, shown in the sidebar and on the Projects page.
+- **A new project's coordinator says hello** with a few ways to start (plan it with me, ask me questions first, split
+  it into threads, write the instructions).
+- **The Projects page is a calm two-column list**: icon, name and when it was last used, with a pin to keep favourites
+  at the top. Opening a story file or starting from a folder is under the "..." button.
+
+### Changes
+- **A cleaner, more modern look**: neutral charcoal greys instead of warm brown-orange, one font for titles and menus.
+- **Settings opens as a window over your chat**. Press Esc or the close button to go straight back to where you were.
+- **Settings has 8 areas instead of 11**: Look and feel, Chat, You and memory, Skills and connectors, Pictures and
+  video, Your PC, Privacy and online, Updates and help. Each area shows its main choices first; the rest are under
+  **More**. Searching settings still finds everything.
+- **Ctrl+B hides the sidebar completely** (and brings it back). The button at the top left does the same.
+- The graphics card and memory meter moved from the bottom of the sidebar into the model menu next to Send.
+- The sidebar lists your projects (starred first). The small arrow on a project shows its chats; Recents only lists
+  chats that aren't in a project, grouped by day.
+- The welcome screen asks for Dark, Light or Match my computer, Glass or Solid, and a colour.
+
+### Bug fixes
+- A new project only sends "What do you want to work on" to the coordinator when a chat model is ready; otherwise the
+  coordinator's first suggestion offers it once you pick a model.
 ## [0.100.0] – 2026-12-18 · More from the chat, one Library and new model alerts
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

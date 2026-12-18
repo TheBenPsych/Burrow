@@ -44,12 +44,11 @@ export const IconLifebuoy = P("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16a4 4 0
 
 // Burrow's "Tunnel" mark: three arches going deeper. Single color, follows the color scheme's accent.
 // The 28px sidebar slot uses the full mark; `small` is the simpler version for 20px and under.
-export const Logo = ({ small = false }: { small?: boolean }) => small ? (
-  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" aria-hidden="true">
-    <path d="M8 54V32a24 24 0 0 1 48 0v22" /><path d="M24 54V38a8 8 0 0 1 16 0v16" /></svg>
-) : (
-  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" aria-hidden="true">
-    <path d="M6 52V32a26 26 0 0 1 52 0v20" /><path d="M17 52V34a15 15 0 0 1 30 0v18" /><path d="M27 52V37a5 5 0 0 1 10 0v15" /></svg>
+// v1.0 spiral logo (Ben, batch 22 #1): an even spiral winding in to a small light at the centre.
+const SPIRAL = "M34.0 32.0L34.3 32.6L34.4 33.3L34.2 34.1L33.8 34.9L33.1 35.6L32.2 36.2L31.0 36.4L29.8 36.3L28.5 35.9L27.3 35.1L26.4 34.0L25.7 32.5L25.4 30.8L25.6 29.1L26.3 27.3L27.4 25.7L29.0 24.4L31.0 23.6L33.2 23.3L35.5 23.5L37.8 24.4L39.8 25.9L41.4 27.9L42.5 30.3L42.9 33.1L42.6 35.9L41.6 38.7L39.8 41.2L37.4 43.2L34.5 44.5L31.2 45.1L27.8 44.8L24.5 43.7L21.6 41.7L19.1 38.9L17.5 35.5L16.7 31.7L16.9 27.8L18.2 23.9L20.4 20.4L23.5 17.6L27.4 15.5L31.7 14.6L36.2 14.7L40.6 16.0L44.6 18.4L47.9 21.8L50.3 26.1L51.6 30.8L51.6 35.9L50.3 40.9L47.7 45.4L44.0 49.3L39.4 52.1L34.1 53.7L28.5 53.9L23.0 52.6L17.9 49.9L13.5 46.0L10.2 41.0L8.3 35.3L7.9 29.1L9.1 23.0L11.8 17.3";
+export const Logo = ({ small = false }: { small?: boolean }) => (
+  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth={small ? 6.5 : 5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="logo-spiral">
+    <path d={SPIRAL} />{!small && <circle cx="32" cy="32" r="3.2" fill="currentColor" stroke="none" className="logo-dot" />}</svg>
 );
 export const IconClapper = P("M3 10h18v10H3zM3 10l2-5h14l2 5M8 5l-2 5M13 5l-2 5M18 5l-2 5");
 export const IconHelp = P("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01");
@@ -64,6 +63,7 @@ export const IconSpeaker = P("M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a
 export const IconChevronDown = P("M6 9l6 6 6-6");
 export const IconChevronRight = P("M9 6l6 6-6 6");
 export const IconDots = P("M5 12h.01M12 12h.01M19 12h.01");
+export const IconSort = P("M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4");
 export const IconLayers = P("M12 3 2 8l10 5 10-5-10-5ZM2 13l10 5 10-5M2 17.5l10 5 10-5");
 export const IconUpdate = P("M12 3v12M7 10l5 5 5-5M4 21h16");
 export const IconChevronLeft = P("M15 6l-6 6 6 6");

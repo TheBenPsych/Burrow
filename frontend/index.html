@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#1E1C1A" />
+    <meta name="theme-color" content="#161718" />
     <title>Burrow</title>
     <style>
       /* v0.31.0: shown for the moment before the app has started, in your color scheme, so opening never flashes white */
-      html { background: #1e1c1a; } body { margin: 0; }
+      html { background: #161718; } body { margin: 0; }
       .boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
       .boot img { width: 56px; height: 56px; opacity: .85; animation: boot 1.6s ease-in-out infinite; }
       @keyframes boot { 50% { opacity: .4; } }
@@ -17,11 +17,11 @@
     </style>
     <script>
       (function () {
-        var bg = { ember: "#1e1c1a", paper: "#f8f4ec", moss: "#171b19", dusk: "#1c1720", harbor: "#151920", sand: "#e9e3d6" };
-        var t = "ember";
-        try { t = localStorage.getItem("burrow.theme") || "ember"; } catch (e) {}
-        if (t === "auto") t = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "paper" : "ember";
-        document.documentElement.style.background = bg[t] || bg.ember;
+        // v1.0: neutral charcoal or light grey, by the saved light/dark choice
+        var m = "dark";
+        try { m = localStorage.getItem("burrow.claudeMode") || "dark"; } catch (e) {}
+        if (m === "auto") m = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        document.documentElement.style.background = m === "light" ? "#f6f7f7" : "#161718";
       })();
     </script>
   </head>

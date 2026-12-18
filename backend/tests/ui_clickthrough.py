@@ -4,7 +4,7 @@ Why: in v0.90.2 two bugs had been live for weeks because no test ever clicked an
 pages sent you to the home page, and nobody noticed until a person did it by hand.
 
 What it does: starts Burrow with the fake engines (no graphics card, no downloads), reads the page list straight from
-frontend/src/App.tsx (so a new page is covered without touching this file), then for each page, in each UI style:
+frontend/src/App.tsx (so a new page is covered without touching this file), then for each page, in each look (glass and solid):
   - opens it and fails on a JavaScript error, the "This page hit a problem" box, a blank page or a server crash (500);
   - clicks every tab and fails if that leaves the page (the address must still start with the same page).
 
@@ -27,7 +27,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-STYLES = ["hearth", "claude"]
+STYLES = ["glass", "solid"]  # v1.0.0: one UI style, two looks (theme.ts, key burrow.look)
 # answers that only mean "this test machine can't reach that website", not a bug
 OFFLINE_OK = (502, 503, 504)
 HIDE_WELCOME = ".welcome-back{display:none!important}"  # the first-run welcome covers the page; it has its own tests
@@ -87,11 +87,11 @@ def check(base: str, pages: list[str], project_id: str) -> list[str]:
         browser = pw.chromium.launch(headless=True, executable_path=exe, args=["--no-sandbox"])
         for style in STYLES:
             ctx = browser.new_context(viewport={"width": 1400, "height": 900})
-            # the UI style lives in the browser (theme.ts, key burrow.uiStyle)
-            ctx.add_init_script(f"try{{localStorage.setItem('burrow.uiStyle','{style}')}}catch(e){{}}")
+            # the look lives in the browser (theme.ts, key burrow.look)
+            ctx.add_init_script(f"try{{localStorage.setItem('burrow.look','{style}')}}catch(e){{}}")
             ctx.add_init_script("addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');"
                                 f"s.textContent='{HIDE_WELCOME}';document.head.appendChild(s)}})")
-            for name in pages + ["project/" + project_id]:
+            for name in pages + ["project/" + project_id, "project-info/" + project_id]:
                 where = f"[{style}] {name}"
                 page = ctx.new_page()
                 seen: list[str] = []
@@ -106,13 +106,15 @@ def check(base: str, pages: list[str], project_id: str) -> list[str]:
                     if len(text.strip()) < 30:
                         seen.append(f"{what}: blank page")
                     at = page.evaluate("location.hash")
-                    if not re.match(rf"^#/{re.escape(name.split('/')[0])}(/|$)", at):
+                    # v1.0.0: opening a project opens its coordinator chat (threads on the right)
+                    home = "chat" if name.split("/")[0] == "project" else name.split("/")[0]
+                    if not re.match(rf"^#/{re.escape(home)}(/|$)", at):
                         seen.append(f"{what}: left the page (address became {at!r})")
 
                 page.goto(f"{base}/#/{name}")
                 page.wait_for_timeout(700)
-                if page.evaluate("document.documentElement.dataset.ui") != style:
-                    seen.append(f"the {style} style didn't switch on")
+                if page.evaluate("document.documentElement.dataset.look") != style:
+                    seen.append(f"the {style} look didn't switch on")
                 look("opening it")
                 tabs = page.locator(".tabs button")
                 for i in range(tabs.count()):
@@ -130,7 +132,7 @@ def check(base: str, pages: list[str], project_id: str) -> list[str]:
                 page.close()
             ctx.close()
         browser.close()
-    print(f"Opened {len(pages) + 1} pages in {len(STYLES)} styles and clicked {clicks} tabs.")
+    print(f"Opened {len(pages) + 2} pages in {len(STYLES)} looks and clicked {clicks} tabs.")
     if clicks < 50:
         problems.append(f"only {clicks} tabs were clicked: the tab buttons weren't found (did the 'tabs' class change?)")
     return problems
