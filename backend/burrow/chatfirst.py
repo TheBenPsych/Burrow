@@ -242,6 +242,23 @@ async def _video_offer(ctx: dict[str, Any], question: str) -> str:
     return "Clips need a video model first. Showed the video models on a card with a Download button. Say so in one line."
 
 
+def shot_list(args: dict[str, Any], motion: str) -> list[str]:
+    """The shots of a clip (one per 5 seconds, at most 3): the model's list, or the motion repeated for a longer
+    clip asked for without one."""
+    raw = args.get("shots")
+    if isinstance(raw, str):
+        raw = [x for x in re.split(r"\n|;", raw)]
+    shots = [re.sub(r"^\s*(\d+[.)]|[-*•])\s*", "", str(x)).strip()[:300] for x in (raw or []) if str(x).strip()][:3]
+    try:
+        secs = int(float(args.get("seconds") or 0))
+    except (TypeError, ValueError):
+        secs = 0
+    want = 3 if secs >= 13 else 2 if secs >= 8 else 0
+    if want and len(shots) < want:
+        shots += [shots[-1] if shots else (motion or "gentle natural movement")] * (want - len(shots))
+    return shots
+
+
 async def _make_clip(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     from . import pictures, story_clips
     cid = ctx.get("cid") or ""
@@ -251,6 +268,23 @@ async def _make_clip(args: dict[str, Any], ctx: dict[str, Any]) -> str:
         return await _video_offer(ctx, "Clips need a video model. Download one?")
     motion = _s(args, "motion", 600)
     done = [p for p in pictures.list_for(cid) if p["state"] == "done" and p["image_ids"]]
+    shots = shot_list(args, motion)
+    if len(shots) > 1:  # v0.97.0 (batch 17, 4) a longer clip: a shot list to OK or change before anything starts
+        secs = 5 * len(shots)
+        if done and not args.get("new_picture"):
+            _card(cid, f"Make this {secs} second clip ({len(shots)} shots) from the latest picture?", [
+                {"label": "Start", "detail": " / ".join(shots),
+                 "do": {"type": "shots", "value": json.dumps({"pic": done[-1]["id"], "shots": shots})}},
+                {"label": "Change the shots", "do": {"type": "send", "value": "I'd like to change the shot list: "}}],
+                kind="shots")
+            return ("Wrote a shot list; a card under your reply has Start and Change. In your reply, show the shots as a "
+                    "numbered list with their seconds (0-5 s, 5-10 s, ...), one line each, and nothing else.")
+        conv = db.get_conversation(cid) or {}
+        s = dict(conv.get("settings") or {})
+        s["animate_next"] = {"motion": shots[0], "then": shots[1:]}
+        db.update_conversation(cid, {"settings": s})
+        return ("Shot list saved: the picture for this moment starts moving through these shots as soon as it's drawn. "
+                "Write its picture tag now, and show the shots as a numbered list with their seconds.")
     if done and not args.get("new_picture"):
         try:
             story_clips.start_clip(done[-1], motion)
@@ -549,6 +583,19 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
         f["state"] = "done"
         flows.save(f)
         return flows.view(f)
+    elif kind == "shots":  # v0.97.0 Start on a shot-list card
+        from . import pictures, story_clips
+        try:
+            got = json.loads(value)
+        except ValueError:
+            got = {}
+        shots = [str(x) for x in got.get("shots") or [] if str(x).strip()]
+        pic = next((p for p in pictures.list_for(f.get("conversation_id") or d.get("cid") or "")
+                    if p["id"] == got.get("pic") and p["image_ids"]), None)
+        if not pic or not shots:
+            raise HTTPException(409, "That picture isn't in the chat any more.")
+        story_clips.start_clip(pic, shots[0], then=shots[1:])
+        result = {"note": f"Started the {5 * len(shots)} second clip. It plays in the picture's spot when it's done."}
     elif kind == "get_video":
         from . import video
         video.install(value)
@@ -611,8 +658,12 @@ agent.ACTIONS.update({
                                "want": "string (what they want from it, in their words)"}, "required": ["kind"]},
     "make_clip": {"fn": _make_clip, "changes": True, "say": "Making a clip",
                   "desc": "Make a short video clip: animates the latest picture in this chat (or the next one you "
-                          "draw). Use for 'make it move', 'animate this', 'turn it into a clip/video'.",
+                          "draw). Use for 'make it move', 'animate this', 'turn it into a clip/video'. For a clip "
+                          "longer than 5 seconds give shots: one line per 5 seconds (what happens, and the camera), "
+                          "2 or 3 lines; the user OKs the shot list before it starts.",
                   "params": {"motion": "string (how it should move; empty = gentle natural movement)",
+                             "seconds": "number (5, 10 or 15)",
+                             "shots": "array of strings (one per 5 seconds, for 10 or 15 second clips)",
                              "new_picture": "boolean (true when the user wants a new picture first)"}, "required": []},
 })
 agent.ACTIONS.update({

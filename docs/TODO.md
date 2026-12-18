@@ -158,10 +158,10 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Look for further things to improve after the checks (Ben, 2026-12-18) | Done in v0.91.3 (split scopes, handoff, coordinator search skip, plan ticks, quick-sum memory, page typo false alarm) |
 | Run project threads side by side on the engine's two lanes (party games waited 61 s for the food list) (Ben: "Yes do that idea", 2026-12-18) | Done in v0.91.4 |
 | Ben runs both checks again on v0.91.3 (project 77/81, chat 282/294; two-at-once not in this run) | Done (2026-12-18) |
-| Third project check: "facts, then a story" started only the facts thread | Done in v0.95.1 |
-| Third project check: one packing list "grouped by person" split into 5 threads | Done in v0.95.1 |
-| Thirteenth chat check: 6 needless searches, 5 long answers (bored chat built a 1,625-word page), vague follow-up only asked | Done in v0.95.1 |
-| Ben runs both checks again on v0.95.1 (watch "waited" times: two threads at once is new since v0.91.4) | To do |
+| Third project check: "facts, then a story" started only the facts thread | Done in v0.96.1 |
+| Third project check: one packing list "grouped by person" split into 5 threads | Done in v0.96.1 |
+| Thirteenth chat check: 6 needless searches, 5 long answers (bored chat built a 1,625-word page), vague follow-up only asked | Done in v0.96.1 |
+| Ben runs both checks again on v0.96.1 (watch "waited" times: two threads at once is new since v0.91.4) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
@@ -341,7 +341,20 @@ Windows file cache).
 | Item | Status |
 |---|---|
 | Deep dig into GPT-6.3 Astra and Gemini 4 Neon, show Ben an idea batch | Done (batch 17 on the idea picker) |
-| Build Ben's Yes picks from batch 17 (all 16 Yes; Ben said build 2026-12-18) | To do (after batch 18) |
+| Build Ben's Yes picks from batch 17 (all 16 Yes; Ben said build 2026-12-18) | In progress (E1 v0.96.0) |
+| 17.8 Keep at it with a time limit | Done in v0.96.0 |
+| 17.9 Tell a running job more | Done in v0.96.0 |
+| 17.11 Long jobs don't re-read | Done in v0.96.0 |
+| 17.12 Proof for "done" | Done in v0.96.0 |
+| 17.14 Rules for each kind of action | Done in v0.96.0 |
+| 17.1 Sees and hears videos (watch.py timeline) | Done in v0.96.0 |
+| 17.2 Ask about any video in chat (time buttons, look closer) | Done in v0.96.0 |
+| 17.3 Clips check themselves (clipcheck.py) | Done in v0.96.0 |
+| 17.4 Shot list before a longer clip | Done in v0.96.0 |
+| 17.5 Pages checked at phone and PC size (pagecheck.py) | Done in v0.96.0 |
+| 17.7 3D parts that fit + measured drawing (meshkit.fit_report, drawing_svg) | Done in v0.96.0 |
+| 17.6, 17.10 Three looks before a page, take over the browser | To do (E2) |
+| 17.13, 17.15, 17.16 Research both sides, forgotten subscriptions, one question across your things | To do (E2) |
 | Show Ben a batch of deeper mechanics | Done (batch 18 on the idea picker) |
 | Batch 18 picks: 13 Yes, No to "learns your picture taste" | Done (logged) |
 | 18.6 Tool calls that never break | Done in v0.92.0 |
@@ -349,7 +362,7 @@ Windows file cache).
 | 18.7 Exact memory use for pictures and clips | Done in v0.92.0 |
 | 18.9 Chat engine 1.0 (Burrow's engine b12973 is already newer than 1.0): test run before keeping a new engine, roll back, expert cache | Done in v0.92.0 |
 | 18.1 Face match score on every picture | Done in v0.93.0 (pictures; clip frames still to do) |
-| 18.1 Face match on clip frames too | To do |
+| 18.1 Face match on clip frames too | Done in v0.96.0 (clip self-check) |
 | 18.2 LoRA strength tuned per character | Done in v0.93.0 |
 | 18.3 A look that gets better with use | Done in v0.93.0 |
 | 18.4 Stops asking what you always answer the same | Done in v0.94.0 |

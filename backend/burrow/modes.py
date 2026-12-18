@@ -228,7 +228,7 @@ def well_known(text: str) -> bool:
         return True
     if bool(_EVERGREEN.search(t)) and not _SPECIFIC.search(t) and len(t.split()) <= 30:
         return True
-    # v0.95.1 (Ben's 13th check: caffeine, credit scores, git stash, wine stains and a time sum all searched): like
+    # v0.96.1 (Ben's 13th check: caffeine, credit scores, git stash, wine stains and a time sum all searched): like
     # Claude, a short general question with nothing current, local, named or for sale in it is answered from what
     # the model knows. Product picks, named things and anything dated still search.
     specific = _SPECIFIC.search(re.sub(r"\b\d+ hours?\b", "", t))  # "2 hours early" is a sum, not opening hours

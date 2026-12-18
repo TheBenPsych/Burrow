@@ -10,6 +10,7 @@ export function InboxPage({ go, onCount }: { go: (page: string, id?: string) => 
   const [goals, setGoals] = useState<Goal[]>([]);
   const [goal, setGoal] = useState("");
   const [away, setAway] = useState(false);
+  const [tell, setTell] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
   const load = () => {
     work.inbox().then((b) => { setItems(b.items); onCount(b.open); }).catch((e) => setErr((e as Error).message));
@@ -67,6 +68,13 @@ export function InboxPage({ go, onCount }: { go: (page: string, id?: string) => 
             {g.summary && <p>{g.summary}</p>}
             {g.error && <div className="notice bad">{g.error}</div>}
             {g.log.length > 0 && <p className="hint">Last: {g.log[g.log.length - 1].text} · {ago(g.log[g.log.length - 1].at)}</p>}
+            {!!g.extra?.minutes && <p className="hint">Time limit {g.extra.minutes} min · used {Math.round((g.extra.used || 0) / 60)} min (only while Burrow is open)</p>}
+            {["running", "queued"].includes(g.state) && <div className="row" style={{ marginBottom: 8 }}>
+              <input type="text" value={tell[g.id] || ""} placeholder="Tell it more (read at its next step)"
+                onChange={(e) => setTell({ ...tell, [g.id]: e.target.value })} />
+              <button className="btn small" disabled={!(tell[g.id] || "").trim()}
+                onClick={() => act(async () => { const r = await work.tellGoal(g.id, tell[g.id]); setTell({ ...tell, [g.id]: "" }); return r; }, "Added")}>Add</button>
+            </div>}
             <div className="row">
               <button className="btn small" onClick={() => go("chat", g.conversation_id)}>Open its chat</button>
               {["running", "queued", "paused"].includes(g.state) && <button className="btn small ghost" onClick={() => act(() => work.stopGoal(g.id), "Stopping")}>Stop</button>}

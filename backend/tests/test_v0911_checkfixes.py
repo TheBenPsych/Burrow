@@ -107,6 +107,7 @@ def test_thread_plan_ticks_and_cut_off_recovery(monkeypatch):
         "cut", "cut",
         [("write_part", {"title": "Two", "text": "beta " * 30})],
         [("finish", {"summary": "Both parts written."})],
+        [("finish", {"summary": "Both parts written; saving is automatic."})],  # v0.96.0 sent back once
     ]
     import json
 
@@ -322,7 +323,7 @@ def test_one_lane_engines_keep_one_thread_at_a_time(monkeypatch):
     assert goals.side_by_side() == 1
 
 
-# ---------------------------------------------------------------- v0.95.1 (third runs)
+# ---------------------------------------------------------------- v0.96.1 (third runs)
 
 def test_third_chat_check_routing():
     from burrow import helpful, modes, selfcheck

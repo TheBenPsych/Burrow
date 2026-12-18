@@ -501,7 +501,7 @@ _BIG_ASK = re.compile(r"\b(plan|write|guide|step.by.step|in detail|detailed|ever
 
 
 def casual_note(text: str) -> str:
-    """v0.95.1 (Ben's 13th check: "I'm bored, entertain me" built a 1,600-word game page)."""
+    """v0.96.1 (Ben's 13th check: "I'm bored, entertain me" built a 1,600-word game page)."""
     t = (text or "").strip()
     if not _CASUAL.search(t) or len(t.split()) > 12:
         return ""
@@ -529,7 +529,7 @@ def length_note(text: str) -> str:
 
 
 def pick_after_vague(conv: dict[str, Any], text: str) -> str:
-    """v0.95.1 (Ben's 13th check: "Dig into a specific size or budget" searched three times, then only asked "What size
+    """v0.96.1 (Ben's 13th check: "Dig into a specific size or budget" searched three times, then only asked "What size
     or budget are you thinking?")."""
     from . import websearch  # late import
     t = (text or "").strip()

@@ -22,7 +22,7 @@ export function AssistantCard() {
     auto.setting({}).then((x) => setS({ auto_memory: x.auto_memory !== false, cpu_quick_answers: x.cpu_quick_answers !== false })).catch(() => {});
   }, []);
   if (!a) return null;
-  const set = async (b: { ask_level?: string; on?: boolean }) => { setA(await work.setAssistant(b)); toast("Saved"); };
+  const set = async (b: { ask_level?: string; on?: boolean; rules?: Record<string, string> }) => { setA(await work.setAssistant(b)); toast("Saved"); };
   const flip = async (k: "auto_memory" | "cpu_quick_answers", v: boolean) => {
     const x = await auto.setting({ [k]: v });
     setS({ auto_memory: x.auto_memory !== false, cpu_quick_answers: x.cpu_quick_answers !== false });
@@ -43,6 +43,18 @@ export function AssistantCard() {
       {LEVELS.map((l) => <label key={l.key} className="radio-row" style={{ display: "block", marginBottom: 6 }}>
         <input type="radio" name="ask_level" checked={a.ask_level === l.key} disabled={!a.on} onChange={() => set({ ask_level: l.key })} />
         {" "}<b>{l.label}</b><br /><span className="hint">{l.hint}</span></label>)}
+      {a.kinds && a.rules && <>
+        <h3 style={{ marginTop: 12 }}>Rules for each kind of action</h3>
+        <p className="hint" style={{ marginTop: 0 }}>These win over the choice above. "Always ask" waits for your OK in the Inbox, "Just do it" never asks.</p>
+        {a.kinds.map((k) => <div key={k.key} className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+          <span>{k.label}</span>
+          <select value={a.rules?.[k.key] || ""} disabled={!a.on} onChange={(e) => set({ rules: { [k.key]: e.target.value } })}>
+            <option value="">Follow the choice above</option>
+            <option value="ask">Always ask</option>
+            <option value="do">Just do it</option>
+          </select>
+        </div>)}
+      </>}
       {s && <>
         <label className="toggle" style={{ marginTop: 12 }}><input type="checkbox" checked={s.auto_memory}
           onChange={(e) => flip("auto_memory", e.target.checked)} />Memory fills itself</label>

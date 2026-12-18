@@ -213,6 +213,7 @@ function PrintHelp() {
   const [price, setPrice] = useState(20);
   const [height, setHeight] = useState(0);
   const [base, setBase] = useState(0);
+  const [drawing, setDrawing] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const check = async (f: File) => {
@@ -251,6 +252,50 @@ function PrintHelp() {
         } catch (e) { setError(err(e)); }
       }}>Download the fixed STL</button></div>
     </div>}
+    {file && <div className="card stack" style={{ gap: 8 }}>
+      <strong>Measured drawing</strong>
+      <p className="hint" style={{ margin: 0 }}>Front, side and top views with their sizes in mm, to check against a ruler or print.</p>
+      <div className="row" style={{ gap: 8 }}><button className="btn" onClick={async () => {
+        setError("");
+        try {
+          const r = await fetch(`/api/3d/print/drawing?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Failed");
+          setDrawing(await r.text());
+        } catch (e) { setError(err(e)); }
+      }}>Make the drawing</button>
+        {drawing && <button className="btn ghost" onClick={() => saveBlob(new Blob([drawing], { type: "image/svg+xml" }), file.name.replace(/\.[^.]+$/, "") + "-drawing.svg")}>Download it</button>}</div>
+      {drawing && <img alt="Measured drawing" style={{ maxWidth: "100%", background: "#fff", borderRadius: 8 }}
+        src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(drawing)} />}
+    </div>}
+    <PartsFit />
+    {error && <ErrorNote>{error}</ErrorNote>}
+  </div>;
+}
+
+/** v0.96.0 two printed parts, exported where they go together: do they fit? */
+function PartsFit() {
+  const [parts, setParts] = useState<File[]>([]);
+  const [res, setRes] = useState<{ verdict: string; advice: string; gap_mm?: number; overlap_mm?: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const read = (f: File) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("Couldn't read that file")); r.readAsDataURL(f); });
+  const check = async (fs: File[]) => {
+    setBusy(true); setError(""); setRes(null);
+    try { setRes(await req("POST", "/api/3d/print/fit", { a_name: fs[0].name, a: await read(fs[0]), b_name: fs[1].name, b: await read(fs[1]) })); }
+    catch (e) { setError(err(e)); }
+    setBusy(false);
+  };
+  return <div className="card stack" style={{ gap: 8 }}>
+    <strong>Do two parts fit together?</strong>
+    <p className="hint" style={{ margin: 0 }}>Export both parts from your 3D program in the position they go together (as one assembly), then add them here.
+      Burrow measures the gap where they meet and says what to change.</p>
+    <label className="btn">{busy ? "Measuring…" : "Add the two parts (STL, OBJ or GLB)"}
+      <input type="file" hidden multiple accept=".stl,.obj,.glb" onChange={(e) => {
+        const fs = [...(e.target.files || [])].slice(0, 2); e.target.value = "";
+        if (fs.length < 2) { setError("Pick both parts at once (hold Ctrl and click the second one)."); return; }
+        setParts(fs); check(fs);
+      }} /></label>
+    {res && <div className="small">{res.verdict === "good" ? "✓ " : "⚠ "}{parts.map((p) => p.name).join(" + ")}: {res.advice}</div>}
     {error && <ErrorNote>{error}</ErrorNote>}
   </div>;
 }

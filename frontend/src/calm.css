@@ -688,3 +688,9 @@ details.browse-step { display: block; }
 .first-run-dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; margin: 8px 0; }
 .first-run-dl .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .first-run-dl .bar i { display: block; height: 100%; background: var(--accent); transition: width .5s; }
+/* v0.97.0 [m:ss] in replies about a video: jump the player there */
+.md .time-link { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; margin: 0 1px; border-radius: 6px;
+  border: 1px solid var(--line, rgba(255,255,255,.15)); background: var(--soft, rgba(255,255,255,.06)); color: inherit;
+  font: 600 12px/1.4 var(--font); cursor: pointer; vertical-align: baseline; }
+.md .time-link:hover { background: var(--accent-soft, rgba(255,160,80,.18)); }
+.msg-media { margin: 6px 0; max-width: 560px; }

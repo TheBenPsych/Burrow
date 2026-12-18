@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [0.95.1] – 2026-12-18 · Fixes from the third project and chat checks
+## [0.96.1] – 2026-12-18 · Fixes from the third project and chat checks
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -17,6 +17,46 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - **Right-sized answers**: "in plain English" and "keep it simple" answers stay short, yes/no questions get a word
   budget, and "I'm bored" gets a friendly few lines instead of a whole game page.
 - **Vague follow-ups** like "dig into a specific size" give best picks first, then ask one question.
+## [0.96.0] – 2026-12-18 · Videos Burrow watches, and big goals that keep at it
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. The first video you attach
+may download the speech reader once (about 500 MB, runs on the processor) if you haven't used talk to type.
+
+### Additions
+- **Burrow watches and listens to videos**: attach a video or a recording to a chat (any size, MP4, WebM, MOV, MP3,
+  WAV and more). While you type, Burrow writes down what's said with times, notes the sounds (music or noise without
+  talking, sudden loud sounds, quiet parts), and, when your chat model can see pictures, what's on screen every few
+  seconds. A short overview says how many people seem to talk and how they sound. Then ask anything about it.
+- **Jump to the moment**: answers about a video give times like ▶ 1:23 as buttons that jump the player under your
+  message to that moment. When a question needs more detail, the AI looks closer at those few seconds.
+- **Clips check themselves**: after a clip is made, Burrow looks at a few frames on the processor: does it really
+  move, does it have what you asked for, and do characters still look like themselves. A Fast clip that fails is made
+  once more and the better one is kept; others say what's off under them. A switch in Settings → Pictures.
+- **Pages checked at phone and PC size**: a web page Burrow makes in a chat is opened at phone and PC size before you
+  see it (offline, on the processor). Sideways scrolling, parts sticking out, text too small to read, buttons too small
+  to tap, missing pictures and script errors show on a card with a Fix them button. A switch on the Code page.
+- **3D parts that fit, and a measured drawing**: 3D → 3D printing has a front, side and top drawing with sizes in mm
+  (download it as a picture), and a fit check for two parts exported where they go together: it measures the gap
+  where they meet and says whether they'll overlap, be too tight, fit well or be loose, and by how much to change them.
+- **Shot list before a longer clip**: ask a chat for a 10 or 15 second clip and you get a shot list first, one line
+  per 5 seconds, with Start and Change buttons. Nothing is made until you press Start.
+- **Keep at it with a time limit**: say "keep at it for 2 hours" (or 45 minutes, half an hour) when you start a big
+  goal and it works until the job is really done or the time is up, then wraps up with what's done and what's left.
+  The clock only runs while Burrow is open. The Inbox shows the time used.
+- **Tell a running goal more**: write in the chat where a big goal is working, or in the new box on its Inbox card,
+  and it reads your words at its next step without starting over.
+- **Proof for "done"**: when a goal finishes, its last message lists every step with what shows it was done (the part
+  it wrote and how long, or what a tool gave back). A goal that says it's done with steps still open is sent back
+  once to do them or say why they aren't needed.
+- **Rules for each kind of action**: Settings → The AI does the work has a rule for each kind of action (making
+  things, saving to memory, long jobs on the graphics card, its own tools, settings, web searches): always ask, just
+  do it, or follow the usual choice.
+
+### Performance fixes
+- **Long goals don't re-read**: a look-up a goal already did (a web search, past chats, the calendar) is answered from
+  what it found the first time, and when old steps are trimmed a short "work so far" note takes their place, so long
+  goals stop redoing work.
+
 ## [0.95.0] – 2026-12-18 · Newer picture engine, long songs and faster big clips
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. After it, Burrow fetches a

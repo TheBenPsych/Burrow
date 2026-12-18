@@ -136,7 +136,7 @@ _THEN = re.compile(r"\b(and )?then\b|\bafter that\b|\busing (those|these|them|th
 
 
 def coordinator_tools(question: str = "") -> list[str]:
-    """v0.95.1 (Ben's project check: "first 5 facts, then a story using them" started only the facts thread): an ask
+    """v0.96.1 (Ben's project check: "first 5 facts, then a story using them" started only the facts thread): an ask
     with pieces in order gets split_into_threads only, so both pieces start, chained."""
     from . import agent  # late import (agent imports this module)
     skip = HANDS_OFF | ({"start_thread"} if _THEN.search(question or "") and _WORK.search(question or "") else set())
