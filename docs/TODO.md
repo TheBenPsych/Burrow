@@ -328,3 +328,9 @@ Windows file cache).
 | Picture model load itself (20-40 s for Z-Image bf16 + text reader, ~20 GB from the drive) not changed yet | To do (idea: smaller fp8 text reader) |
 | Check the new load times on Ben's PC (the number next to "Ready", and the first picture) | To do (Ben) |
 
+## Ideas from ChatGPT and Gemini (batch 17, 2026-12-18)
+
+| Item | Status |
+|---|---|
+| Deep dig into GPT-6.3 Astra and Gemini 4 Neon, show Ben an idea batch | Done (batch 17 on the idea picker) |
+| Build Ben's Yes picks from batch 17 | To do (waiting for his picks) |
