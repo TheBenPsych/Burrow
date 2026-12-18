@@ -243,6 +243,33 @@ def stl(verts: np.ndarray, tris: np.ndarray, title: bytes = b"Burrow") -> bytes:
     return title[:80].ljust(80, b" ") + struct.pack("<I", len(tris)) + rec.tobytes()
 
 
+def write_3mf(verts: np.ndarray, tris: np.ndarray, title: str = "Burrow") -> bytes:
+    """A 3MF file (v0.99.0): the ZIP that slicers (Bambu Studio, PrusaSlicer, Cura) open with the size kept, in mm.
+    verts are already in millimetres, Z up."""
+    import io
+    import zipfile
+    from xml.sax.saxutils import escape
+    vx = "".join(f'<vertex x="{x:.4f}" y="{y:.4f}" z="{z:.4f}"/>' for x, y, z in verts.tolist())
+    tx = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in tris.astype(int).tolist())
+    model = ('<?xml version="1.0" encoding="UTF-8"?>'
+             '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+             f'<metadata name="Title">{escape(title)}</metadata><metadata name="Application">Burrow</metadata>'
+             f'<resources><object id="1" type="model"><mesh><vertices>{vx}</vertices><triangles>{tx}</triangles>'
+             '</mesh></object></resources><build><item objectid="1"/></build></model>')
+    types = ('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+             '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
+    rels = ('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Target="/3D/3dmodel.model" Id="rel0" '
+            'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", types)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("3D/3dmodel.model", model)
+    return buf.getvalue()
+
+
 def read_stl(data: bytes) -> tuple[np.ndarray, np.ndarray]:
     if data[:5].lower() == b"solid" and b"facet" in data[:400]:
         nums = [list(map(float, ln.split()[1:4])) for ln in data.decode("ascii", "replace").splitlines() if ln.strip().startswith("vertex")]

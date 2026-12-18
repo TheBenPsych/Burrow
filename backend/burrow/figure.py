@@ -87,7 +87,7 @@ def add(kind: str, file: str, image_id: str, character_id: str, title: str, para
 
 
 def _unlink(file: str) -> None:
-    for p in (FIG_DIR / file, (FIG_DIR / file).with_suffix(".stl")):
+    for p in (FIG_DIR / file, (FIG_DIR / file).with_suffix(".stl"), (FIG_DIR / file).with_suffix(".3mf")):
         p.unlink(missing_ok=True)
 
 
@@ -219,13 +219,19 @@ def glb_mesh(data: bytes) -> tuple[Any, Any]:
     return np.concatenate(verts), np.concatenate(tris)
 
 
-def stl_bytes(verts: Any, tris: Any, height_mm: float) -> bytes:
-    """Binary STL, stood up (glTF's Y-up becomes the printer's Z-up), resting on the bed, `height_mm` tall."""
+def printable(verts: Any, height_mm: float) -> Any:
+    """Stood up (glTF's Y-up becomes the printer's Z-up), resting on the bed, centred, `height_mm` tall, in mm."""
     import numpy as np
     v = np.stack([verts[:, 0], -verts[:, 2], verts[:, 1]], axis=1).astype("float64")
     lo, hi = v.min(axis=0), v.max(axis=0)
     scale = height_mm / max(hi[2] - lo[2], 1e-6)
-    v = (v - [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]]) * scale
+    return (v - [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]]) * scale
+
+
+def stl_bytes(verts: Any, tris: Any, height_mm: float) -> bytes:
+    """Binary STL, stood up, resting on the bed, `height_mm` tall."""
+    import numpy as np
+    v = printable(verts, height_mm)
     a, b, c = v[tris[:, 0]], v[tris[:, 1]], v[tris[:, 2]]
     n = np.cross(b - a, c - a)
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
@@ -241,7 +247,11 @@ def _runner(s: dict[str, Any]):  # type: ignore[no-untyped-def]
         s["prefix"] = f"burrow-3d/{job['id']}"
         inp = config.COMFY_WORK_DIR / "input" / s["image"]
         try:
-            outs = await ctx.run(figure_workflow(s), "Shaping the figure")
+            if s.get("model") == "trellis2":  # v0.99.0 the engine's own TRELLIS.2 workflow, with colours
+                from . import shape3d
+                outs = await ctx.run(await shape3d.trellis_workflow(s), "Shaping it")
+            else:
+                outs = await ctx.run(figure_workflow(s), "Shaping the figure")
         finally:
             inp.unlink(missing_ok=True)
         if ctx.cancelled():
@@ -252,10 +262,21 @@ def _runner(s: dict[str, Any]):  # type: ignore[no-untyped-def]
         FIG_DIR.mkdir(parents=True, exist_ok=True)
         name = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.glb"
         shutil.move(str(output_path(glbs[0])), FIG_DIR / name)
-        ctx.say("Colouring it and making the 3D-printing file…")
+        if s.get("detail_pass"):  # v0.99.0 Direct3D-V3 sharpens the rough shape
+            from . import shape3d
+            ctx.say("Sharpening the shape…")
+            try:
+                await shape3d.detail_pass(ctx, FIG_DIR / name, s)
+            except Exception as e:  # noqa: BLE001 - the rough shape is still good
+                job["note"] = f"Detail pass skipped: {e}"
+        ctx.say("Colouring it and making the 3D-printing files…")
         try:  # v0.70.0: the engine makes the shape only; colour it from the picture
+            if s.get("model") == "trellis2":
+                raise _Textured()
             from .three import paint_glb
             paint_glb(FIG_DIR / name, cut_out(_picture(s["image_id"])[1]))
+        except _Textured:
+            pass
         except Exception as e:  # noqa: BLE001 - the plain shape still works
             job["note"] = f"No colours: {e}"
         tris = 0
@@ -263,6 +284,8 @@ def _runner(s: dict[str, Any]):  # type: ignore[no-untyped-def]
             v, t = glb_mesh((FIG_DIR / name).read_bytes())
             (FIG_DIR / name).with_suffix(".stl").write_bytes(stl_bytes(v, t, s["height_mm"]))
             tris = int(len(t))
+            from .meshkit import write_3mf  # v0.99.0 slicers keep the size from a 3MF
+            (FIG_DIR / name).with_suffix(".3mf").write_bytes(write_3mf(printable(v, s["height_mm"]), t, s["title"]))
         except (ValueError, KeyError, IndexError, struct.error) as e:  # the GLB still works
             job["note"] = f"No STL: {e}"
         rec = add("3d", name, s["image_id"], s["character_id"], s["title"],
@@ -271,28 +294,40 @@ def _runner(s: dict[str, Any]):  # type: ignore[no-untyped-def]
     return run
 
 
+class _Textured(Exception):
+    """TRELLIS.2 paints its own textures: nothing to colour."""
+
+
 class FigureIn(BaseModel):
     image_id: str = Field(..., min_length=1, max_length=64)
     character_id: str = Field("", max_length=64)
     height_mm: float = Field(100, ge=20, le=400)
     detail: str = Field("normal", pattern="^(normal|high)$")
     seed: int = -1
+    model: str = Field("", pattern="^(|hunyuan21|trellis2)$")  # v0.99.0: "" = the best one installed
+    detail_pass: bool = False  # v0.99.0 Direct3D-V3 sharpens the shape (when installed)
 
 
 def start_figure(body: FigureIn) -> dict[str, Any]:
     import random
+    from . import shape3d
     im, path = _picture(body.image_id)
-    rgba = cut_out(path)
+    model = shape3d.pick_model(body.model)
     inp = config.COMFY_WORK_DIR / "input"
     inp.mkdir(parents=True, exist_ok=True)
     name = f"fig-{uuid.uuid4().hex[:10]}.png"
-    on_white(rgba).save(inp / name)
+    if model == "trellis2":  # its workflow cuts the picture out itself
+        shutil.copy(path, inp / name)
+    else:
+        on_white(cut_out(path)).save(inp / name)
     ch = db.get_character(body.character_id) if body.character_id else None
     s = {"image": name, "image_id": body.image_id, "character_id": body.character_id,
          "title": (ch or {}).get("name") or (im.get("prompt") or "Figure")[:40], "height_mm": body.height_mm,
          "detail": body.detail, "octree": 384 if body.detail == "high" else 256, "steps": 30,
-         "seed": body.seed if body.seed >= 0 else random.randint(0, 2**31)}
-    return manager.start(FIGURE, s, _runner(s), f"3D figure: {s['title']}")
+         "seed": body.seed if body.seed >= 0 else random.randint(0, 2**31), "model": model,
+         "detail_pass": bool(body.detail_pass and shape3d.detail_ready())}
+    kit = shape3d.TRELLIS if model == "trellis2" else FIGURE
+    return manager.start(kit, s, _runner(s), f"3D figure: {s['title']}")
 
 
 # ---------------- Minecraft skin ----------------
@@ -430,11 +465,18 @@ def _err(e: JobError) -> HTTPException:
 @router.get("/api/figures/status")
 def status() -> dict[str, Any]:
     from . import cutout
-    return {"kit": FIGURE.status(), "cutout": cutout.status()}
+    from . import shape3d
+    return {"kit": FIGURE.status(), "cutout": cutout.status(), "models": shape3d.models_status(),
+            "detail": shape3d.detail_status()}
 
 
 @router.post("/api/figures/install")
-def install() -> dict[str, Any]:
+async def install(model: str = "hunyuan21") -> dict[str, Any]:
+    from . import shape3d
+    if model == "trellis2":
+        return {"started": shape3d.TRELLIS.install()}
+    if model == "detail":
+        return {"started": await shape3d.install_detail()}
     return {"started": FIGURE.install()}
 
 
@@ -461,7 +503,7 @@ def api_skin(body: SkinIn) -> dict[str, Any]:
 
 @router.get("/api/figures/jobs")
 def jobs() -> list[dict[str, Any]]:
-    return [j for j in manager.list() if j["kit"] == "figure"]
+    return [j for j in manager.list() if j["kit"] in ("figure", "trellis2")]
 
 
 @router.post("/api/figures/jobs/{jid}/cancel")
@@ -481,12 +523,13 @@ def api_file(fid: str, fmt: str = "", download: bool = False) -> Response:
     if not f:
         raise HTTPException(404, "Not found")
     path = FIG_DIR / f["file"]
-    if fmt == "stl":
-        path = path.with_suffix(".stl")
+    if fmt in ("stl", "3mf"):
+        path = path.with_suffix("." + fmt)
     if not path.exists():
         raise HTTPException(404, "The file is gone.")
     safe = re.sub(r"[^A-Za-z0-9 _-]+", "", f["title"]).strip().replace(" ", "_") or "figure"
-    media = {".glb": "model/gltf-binary", ".stl": "model/stl", ".png": "image/png"}[path.suffix]
+    media = {".glb": "model/gltf-binary", ".stl": "model/stl", ".png": "image/png",
+             ".3mf": "model/3mf"}[path.suffix]
     return FileResponse(path, media_type=media, filename=f"{safe[:50]}{path.suffix}" if download else None)
 
 
