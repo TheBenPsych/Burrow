@@ -605,3 +605,7 @@ Ben asked for in-depth research on whether Burrow uses the best methods and mode
 - Ben: keep this level of research going as a regular check-in. Set up as a scheduled check-up on the 1st and 15th
   of each month.
 - Still open from 2026-12-04: "reference picture for untrained characters" (Yes, never built) is part of batch 27.
+- Batch 27 (11, sent 2026-12-18, waiting on picks): 1 picture check test bank, 2 reference pictures for story
+  pictures, 3 scene check with the chat model's eyes, 4 train looks for Z-Image, 5 look bank offers training at 15,
+  6 instant-pictures story setup, 7 clips with sound (LTX-2.5), 8 character voices with moods, 9 AI judge in Check
+  chat answers, 10 planner and writer test (story, later), 11 try Anima Turbo.
