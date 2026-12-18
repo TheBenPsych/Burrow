@@ -69,8 +69,35 @@ NOT_A_TOOL_JOB = re.compile(
     r"function|formula|macro|regex|command)\b(?!.*\b(tool|save it|remember)\b)", re.I)
 
 
+# v0.96.0 (batch 17, 14) rules for each kind of action, on top of the one "how much to ask" setting: "ask" always waits
+# for an OK (even a web search), "do" never does, "" follows the setting.
+KINDS = {
+    "make": ("Making things (characters, projects, drafts, calendar, lists, spending)",
+             ("make_character", "new_project", "write_document", "add_to_calendar", "add_to_list", "add_spending")),
+    "remember": ("Saving to memory", ("remember",)),
+    "gpu": ("Long jobs on the graphics card (songs, clips, training, page jobs)",
+            ("make_song", "make_clip", "train_look", "page_job", "start_goal")),
+    "code": ("Making and running its own tools", ("make_tool", "run_my_tool")),
+    "settings": ("Changing settings", ("change_setting",)),
+    "web": ("Searching the web", ("search_web",)),
+}
+RULE_VALUES = ("", "ask", "do")
+
+
+def kind_of(action: str) -> str:
+    return next((k for k, (_, names) in KINDS.items() if action in names), "")
+
+
+def ask_rules() -> dict[str, str]:
+    got = db.get_setting("ask_rules", {}) or {}
+    return {k: (got.get(k) if got.get(k) in RULE_VALUES else "") for k in KINDS}
+
+
 def needs_ok(action: str) -> bool:
     a = ACTIONS.get(action) or {}
+    rule = ask_rules().get(kind_of(action), "")
+    if rule:
+        return rule == "ask"
     if not a.get("changes"):
         return False
     lv = ask_level()
@@ -263,7 +290,7 @@ ACTIONS: dict[str, dict[str, Any]] = {
                         "desc": "Look through the user's past chats.", "params": {"query": "string"}, "required": ["query"]},
     "start_goal": {"fn": _start_goal, "changes": True, "say": "Starting a big goal",
                    "desc": "Start a big multi-step goal that runs on its own (a whole story with pictures, a set of "
-                           "characters, a long document). Use for work that takes many steps.",
+                           "characters, a long document). Use for work that takes many steps. Keep the user's time limit (\"for 2 hours\") in the goal text.",
                    "params": {"goal": "string", "when_away": "boolean (only while the user is away)"}, "required": ["goal"]},
     "train_look": {"fn": _train_look, "changes": True, "say": "Making and training a look",
                    "desc": "Make a character's look and train it (a LoRA) so every picture of them looks the same, step "
@@ -344,7 +371,8 @@ async def do(name: str, args: dict[str, Any], ctx: dict[str, Any], approved: boo
                          _describe(name, args), ref={"handler": "agent_action", "action": name, "args": args,
                                                      "cid": ctx.get("cid", ""), "goal": ctx.get("goal", "")})
         return f"Waiting for the user's OK in the Inbox (item {item['id'][:6]}). Tell the user it's waiting there."
-    if not approved:  # v0.83.0 a job that holds the graphics card for minutes asks first, with the time it takes
+    if not approved and ask_rules().get(kind_of(name)) != "do":
+        # v0.83.0 a job that holds the graphics card for minutes asks first, with the time it takes
         from . import helpful
         wait = helpful.heads_up(name, args, ctx)
         if wait:
@@ -548,7 +576,8 @@ class ToolIn(BaseModel):
 
 @router.get("/api/assistant")
 def get_assistant() -> dict[str, Any]:
-    return {"ask_level": ask_level(), "on": on(), "tools": my_tools(),
+    return {"ask_level": ask_level(), "on": on(), "tools": my_tools(), "rules": ask_rules(),
+            "kinds": [{"key": k, "label": lab} for k, (lab, _) in KINDS.items()],
             "actions": [{"name": n, "say": a["say"], "changes": a["changes"], "big": a.get("big", False)}
                         for n, a in ACTIONS.items()]}
 
@@ -561,6 +590,12 @@ def put_assistant(body: dict[str, Any]) -> dict[str, Any]:
         db.set_setting("ask_level", body["ask_level"])
     if "on" in body:
         db.set_setting("assistant_tools", bool(body["on"]))
+    if isinstance(body.get("rules"), dict):
+        cur = ask_rules()
+        for k, v in body["rules"].items():
+            if k in KINDS and v in RULE_VALUES:
+                cur[k] = v
+        db.set_setting("ask_rules", cur)
     return get_assistant()
 
 
@@ -578,6 +613,13 @@ async def run_tool(name: str, body: dict[str, str]) -> dict[str, str]:
 try:  # v0.65.0 calendar, lists and spending from any chat
     from . import everyday as _everyday
     ACTIONS.update(_everyday.ACTIONS)
+except Exception:  # noqa: BLE001
+    pass
+
+try:  # v0.97.0 look closer at a video in the chat
+    from . import watch as _watch
+    ACTIONS.update(_watch.ACTIONS)
+    EXTRA_WANTS.append(re.compile(r"\b(video|recording|footage|on screen|\d{1,2}:\d{2})\b", re.I))
 except Exception:  # noqa: BLE001
     pass
 

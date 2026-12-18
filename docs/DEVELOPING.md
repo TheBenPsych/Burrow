@@ -44,6 +44,15 @@ backend/burrow/      FastAPI app (Python 3.12)
                      swapped in on next start, first picture is a trial (comfy.ensure_started rolls back on failure).
                      video.sparse_*: Spark Attention found via object_info, timed vs plain, kept if 10% faster.
                      music LONG kit (music_long): ACE Music V1 Flash, flash_workflow + fill_defaults.
+  (v0.96.0)          goals.py: time limit (minutes_in, extra.minutes/used), work_notes + LOOKUPS memo, proof per step
+                     (_evidence/_mark_proof/proof_lines), finish sent back once; /api/goals/{id}/tell, main._told_goal.
+                     agent.KINDS + ask_rules (setting ask_rules) override ask_level per kind of action.
+  watch.py           v0.96.0 videos/recordings in chat: /api/conversations/{cid}/media upload + player, study() timeline
+                     (<aid>.txt: speech, sound_notes, frame lines via the vision chat model), look_closer tool
+  clipcheck.py       v0.96.0 clip self-check (motion, askcheck tags, facematch on frames); video.py redoes Fast clips
+                     once. chatfirst.shot_list + card kind "shots" for 10/15 s clips
+  pagecheck.py       v0.96.0 html artifacts opened offline in Playwright at 390 and 1366 px (main._page_check card)
+  meshkit.py         v0.96.0 also fit_report (two parts' gap/overlap) and drawing_svg; /api/3d/print/fit, /drawing
   comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
   families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,
                      workflow builder (API-format graphs), styles and prompt composing

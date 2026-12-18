@@ -215,6 +215,8 @@ app.include_router(modeltest.router)  # v0.84.0 Test models
 app.include_router(inbox.router)
 app.include_router(agent.router)
 app.include_router(goals.router)
+from . import watch as _watch  # noqa: E402 - v0.97.0 videos and recordings in chats
+app.include_router(_watch.router)
 app.include_router(learn.router)
 app.include_router(storypilot.router)
 app.include_router(feel.router)
@@ -354,6 +356,7 @@ class SettingsIn(BaseModel):
     pictures: bool | None = None
     face_fix: bool | None = None
     look_check: bool | None = None
+    clip_check: bool | None = None
     face_match: bool | None = None  # v0.93.0
     learn_usuals: bool | None = None  # v0.94.0
     best_model_auto: bool | None = None  # v0.94.0
@@ -417,6 +420,7 @@ def _settings() -> dict[str, Any]:
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
         "look_check": bool(db.get_setting("look_check", True)),
+        "clip_check": db.get_setting("clip_check", True) is not False,
         "face_match": bool(db.get_setting("face_match", True)),
         "learn_usuals": bool(db.get_setting("learn_usuals", True)),
         "best_model_auto": bool(db.get_setting("best_model_auto", True)),
@@ -523,6 +527,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("face_fix", s.face_fix)
         if s.face_fix:
             faces.fetch_in_background()
+    if s.clip_check is not None:
+        db.set_setting("clip_check", s.clip_check)
     if s.look_check is not None:
         db.set_setting("look_check", s.look_check)
         if s.look_check:
@@ -1259,6 +1265,23 @@ async def _texture_reply(conv: dict[str, Any], said: str, art: dict[str, str]) -
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
+def _told_goal(conv: dict[str, Any], said: str, g: dict[str, Any]) -> StreamingResponse:
+    user_msg = db.add_message(conv["id"], "user", said)
+    goals.tell(g["id"], said)
+    text = ("Got it. I've passed this to the big goal that's working in this chat: it reads it at its next step and "
+            "carries on without starting over. Stop it from the Inbox if you'd rather it stopped.")
+    msg = db.add_message(conv["id"], "assistant", text)
+    step = {"text": "Added to the running goal", "state": "done"}
+    msg = db.set_stats(msg["id"], {"secs": 0, "tokens": 0, "tps": 0, "steps": [step]}) or msg
+
+    async def events() -> AsyncIterator[str]:
+        yield _sse({"type": "user", "message": user_msg})
+        yield _sse({"type": "step", "id": "goal", **step})
+        yield _sse({"type": "content", "text": text})
+        yield _sse({"type": "done", "message": msg, "truncated": False})
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
 async def _design_reply(conv: dict[str, Any], said: str, want: dict[str, Any]) -> StreamingResponse:
     """v0.87.0: a Minecraft look asked for in a chat: the Pixel Designer makes a design sheet (or a 3D model / building)
     and the chat shows it under the reply as it fills in. With no chat model that can run, a texture ask falls back
@@ -1932,6 +1955,29 @@ async def _role_switch(conv: dict[str, Any], status: dict[str, Any], code: bool 
     status.update(llm.manager.status())
 
 
+async def _page_check(cid: str, text: str) -> AsyncIterator[str]:
+    from . import chatfirst, pagecheck
+    page = next((a for a in artifacts.parse(text)["artifacts"] if a.get("type") == "html"), None)
+    if not page or not (page.get("content") or "").strip():
+        return
+    yield _sse({"type": "step", "id": "pagecheck", "text": "Checking the page at phone and PC size", "state": "active"})
+    r = await pagecheck.check(page["content"])
+    if not r.get("ran"):
+        yield _sse({"type": "step", "id": "pagecheck", "text": "Couldn't open a browser to check the page", "state": "done"})
+        return
+    probs = r["problems"]
+    if not probs:
+        yield _sse({"type": "step", "id": "pagecheck", "text": "Checked at phone and PC size: looks right", "state": "done"})
+        return
+    yield _sse({"type": "step", "id": "pagecheck", "state": "done",
+                "text": f"Checked at phone and PC size: {len(probs)} thing{'s' if len(probs) > 1 else ''} to fix"})
+    chatfirst._card(cid, "The page check found: " + " ".join(probs)[:180], [
+        {"label": "Fix them", "detail": " ".join(probs)[:200],
+         "do": {"type": "send", "value": "Fix these problems the page check found, and change nothing else: "
+                + " ".join(probs)[:900]}},
+        {"label": "Leave it", "do": {"type": "skip", "value": ""}}], kind="go")
+
+
 async def _self_check(content: list[str], notes: str, about: str, gen: dict[str, Any]) -> AsyncIterator[str]:
     """v0.41.0: before a coding reply is final, a quick checker and then the model re-read the code and fix mismatched
     names, wrong folders, old APIs and things never registered. The fixed answer replaces the draft on screen."""
@@ -2017,6 +2063,12 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
     running = _chat_tasks.get(cid)
     if running and not running.done():
         raise HTTPException(409, "Burrow is still writing the last reply in this chat. Wait for it, or press Stop.")
+    # v0.96.0 (batch 17, 9): a message in a chat where a big goal is working goes to the goal (read at its next step)
+    # instead of starting a second job beside it
+    working = (goals.running_in(cid) if body.content.strip() and not (body.cont or body.regenerate or body.nudge
+               or body.attachments or body.research or body.browser) else None)
+    if working:
+        return _told_goal(conv, body.content, working)
     # v0.87.0: "what could my Minecraft item look like?" / "build me a castle in Minecraft" goes to the Pixel Designer
     # (a design sheet of real 16x16 textures, a 3D block model or a building), whichever chat model is loaded
     want = (designer.design_request(body.content) if body.content.strip() and not (body.cont or body.regenerate or
@@ -2066,6 +2118,10 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             atts = attachments.pending(cid, body.attachments)
         except attachments.AttachmentError as e:
             raise HTTPException(400, str(e)) from e
+        if any(a.get("kind") in ("video", "audio") for a in atts):  # v0.97.0 the reply needs what Burrow saw and heard
+            from . import watch
+            await watch.wait_ready(cid, [a["id"] for a in atts])
+            atts = attachments.pending(cid, body.attachments)
         if not body.content.strip() and not atts:
             raise HTTPException(400, "Message is empty")
         last = history[-1] if history else None
@@ -2815,6 +2871,11 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if (code_mode or page) and coding.self_check_on() and coding.has_code("".join(content)):
                 async for ev in _self_check(content, code_notes, about if code_mode else said, gen):
                     yield ev
+            if page:  # v0.96.0 (batch 17, 5) the page is opened at phone and PC size before you see it
+                from . import pagecheck
+                if pagecheck.on() and not selfcheck.is_dry(conv):
+                    async for ev in _page_check(cid, "".join(content)):
+                        yield ev
             if not "".join(content).strip() and not cont_msg:
                 save()
                 yield _sse({"type": "error", "detail": "The chat model answered with nothing. Press \"Get a reply\" "

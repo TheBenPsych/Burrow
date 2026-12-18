@@ -190,6 +190,8 @@ function flash(b: HTMLElement, text: string) {
 
 function copyClick(e: MouseEvent<HTMLDivElement>) {
   const el = e.target as HTMLElement;
+  const tl = el.closest<HTMLButtonElement>(".time-link");
+  if (tl) { window.dispatchEvent(new CustomEvent("burrow-seek", { detail: Number(tl.dataset.t || 0) })); return; }
   const wrap = el.closest<HTMLButtonElement>(".cb-wrap");
   if (wrap) { const on = wrap.closest(".code-block")!.classList.toggle("wrapped"); wrap.classList.toggle("on", on); return; }
   const op = el.closest<HTMLButtonElement>(".cb-open");
@@ -228,12 +230,21 @@ function copyClick(e: MouseEvent<HTMLDivElement>) {
   }).catch(() => {});
 }
 
+/** v0.97.0 [1:23] in a reply about a video: a button that jumps the player to that moment. */
+function timeLinks(html: string): string {
+  if (!/\[\d{1,2}:\d{2}/.test(html)) return html;
+  return html.split(/(<[^>]+>)/).map((part) => part.startsWith("<") ? part : part.replace(/\[((?:\d{1,2}:)?\d{1,2}:\d{2})\]/g, (_m, t: string) => {
+    const secs = t.split(":").reduce((n, x) => n * 60 + Number(x), 0);
+    return `<button type="button" class="time-link" data-t="${secs}" title="Jump the video to ${t}">▶ ${t}</button>`;
+  })).join("");
+}
+
 export function Markdown({ text, streaming }: { text: string; streaming?: boolean }) {
   const html = useMemo(() => {
     const clean = DOMPurify.sanitize(marked.parse(text, { async: false }) as string, { ADD_ATTR: ["target", "data-csv"] })
       .replace(/<table>/g, '<div class="table-wrap"><div class="tb-head"><button type="button" class="tb-copy" title="Copy the table (pastes into Excel or Sheets)">Copy</button>'
         + '<button type="button" class="tb-csv" title="Save as a spreadsheet file (opens in Excel)">Save as spreadsheet</button></div><table>').replace(/<\/table>/g, "</table></div>");
-    return linkCards(addCitations(clean, sourcesIn(text)));
+    return timeLinks(linkCards(addCitations(clean, sourcesIn(text))));
   }, [text]);
   return <div className={"md" + (streaming ? " cursor" : "")} onClick={copyClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }

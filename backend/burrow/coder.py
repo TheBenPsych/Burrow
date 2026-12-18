@@ -1713,7 +1713,7 @@ async def code_delete_task(tid: str) -> dict[str, bool]:
 SETTINGS = {"code_model": "auto", "code_ctx": 32768, "code_mem_mb": 0, "code_timeout_min": 20,
             "code_fail_limit": FAIL_LIMIT, "code_think": True, "code_instructions": "",
             "code_web_default": False, "coding_mode": True, "code_self_check": True, "code_auto_build": True,
-            "code_long_jobs": True}
+            "code_long_jobs": True, "page_check": True}
 
 
 class CodeSettings(BaseModel):
@@ -1728,6 +1728,7 @@ class CodeSettings(BaseModel):
     code_self_check: bool | None = None   # v0.41.0: re-read code before it's shown
     code_auto_build: bool | None = None   # v0.41.0: plain build commands run without asking
     code_long_jobs: bool | None = None    # v0.45.0: keep going past the step limit while the plan moves forward
+    page_check: bool | None = None        # v0.96.0: web pages checked at phone and PC size
     code_instructions: str | None = Field(None, max_length=4000)
 
 

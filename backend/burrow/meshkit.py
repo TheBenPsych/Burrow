@@ -306,3 +306,93 @@ def render(verts: np.ndarray, tris: np.ndarray, colors: np.ndarray | None = None
     for i in order:
         d.polygon([(xs[i, 0], ys[i, 0]), (xs[i, 1], ys[i, 1]), (xs[i, 2], ys[i, 2])], fill=(*col[i], 255))
     return im
+
+
+# ---------------------------------------------------------------------------------------------- v0.96.0 parts that fit
+
+def surface_samples(verts: np.ndarray, tris: np.ndarray, n: int = 6000) -> tuple[np.ndarray, np.ndarray]:
+    """Points on the surface (triangle centres, the biggest first when there are many) and their outward normals."""
+    a, b, c = verts[tris[:, 0]], verts[tris[:, 1]], verts[tris[:, 2]]
+    cr = np.cross(b - a, c - a)
+    area = np.linalg.norm(cr, axis=1)
+    keep = np.argsort(-area)[:n] if len(tris) > n else np.arange(len(tris))
+    pts = ((a + b + c) / 3)[keep]
+    nrm = cr[keep] / np.maximum(area[keep, None], 1e-12)
+    return pts.astype(np.float32), nrm.astype(np.float32)
+
+
+def fit_report(a_verts: np.ndarray, a_tris: np.ndarray, b_verts: np.ndarray, b_tris: np.ndarray,
+               touch_mm: float = 1.0) -> dict[str, Any]:
+    """How two printed parts, placed where they go together, fit: overlap, the gap where they meet, and what to change.
+    Both in mm, in the same position as in the assembly."""
+    pa, _ = surface_samples(a_verts, a_tris)
+    pb, nb = surface_samples(b_verts, b_tris)
+    near = np.empty(len(pa), np.float32)
+    inside = np.zeros(len(pa), bool)
+    for k in range(0, len(pa), 512):
+        d = pa[k:k + 512, None, :] - pb[None, :, :]
+        dist = np.einsum("ijk,ijk->ij", d, d)
+        j = dist.argmin(axis=1)
+        near[k:k + 512] = np.sqrt(dist[np.arange(len(j)), j])
+        inside[k:k + 512] = np.einsum("ij,ij->i", d[np.arange(len(j)), j], nb[j]) < 0
+    signed = np.where(inside, -near, near)
+    closest = float(signed.min())
+    meet = signed[signed < touch_mm]
+    out: dict[str, Any] = {"closest_mm": round(closest, 2), "touching_share": round(float(len(meet) / max(len(pa), 1)), 3)}
+    if not len(meet):
+        out.update(verdict="apart", advice=f"The parts don't meet (closest {closest:.1f} mm apart). Put them in the "
+                   "position they go together, then check again.")
+        return out
+    overlap = float(-meet.min()) if meet.min() < 0 else 0.0
+    gap = float(np.median(np.clip(meet, 0, None)))
+    out.update(overlap_mm=round(overlap, 2), gap_mm=round(gap, 2))
+    if overlap > 0.05:
+        out.update(verdict="overlap", advice=f"They overlap by about {overlap:.2f} mm, so they won't go together. Make "
+                   f"the inner part {overlap + 0.25:.2f} mm smaller (or the hole that much bigger) for an easy fit.")
+    elif gap < 0.15:
+        out.update(verdict="tight", advice=f"Only about {gap:.2f} mm between them: too tight for most printers. Aim for "
+                   "0.2 to 0.3 mm for parts that slide, 0.1 mm for a press fit.")
+    elif gap <= 0.45:
+        out.update(verdict="good", advice=f"About {gap:.2f} mm between them: a good fit for most printers.")
+    else:
+        out.update(verdict="loose", advice=f"About {gap:.2f} mm between them: they'll be loose. Make the gap 0.2 to "
+                   "0.3 mm if they should hold together.")
+    return out
+
+
+# ---------------------------------------------------------------------------------------------- measured drawing
+
+def drawing_svg(verts: np.ndarray, tris: np.ndarray, title: str = "") -> str:
+    """A measured drawing: front, side and top views with their sizes in mm (Z up)."""
+    import html
+    if len(tris) > 4000:
+        verts, tris, _ = simplify(verts, tris, 4000)
+    lo, hi = verts.min(axis=0), verts.max(axis=0)
+    size = hi - lo
+    views = [("Front", 0, 2), ("Side", 1, 2), ("Top", 0, 1)]
+    box = 240
+    scale = box / max(float(size.max()), 1e-6)
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" '
+             'font-family="Segoe UI, Arial, sans-serif" font-size="13">', '<rect width="900" height="380" fill="#fff"/>']
+    if title:
+        parts.append(f'<text x="20" y="24" font-size="15" font-weight="600">{html.escape(title[:80])}</text>')
+    for i, (name, ax, ay) in enumerate(views):
+        ox, oy = 40 + i * 290, 60
+        w, h = float(size[ax]) * scale, float(size[ay]) * scale
+        poly = []
+        for t in tris:
+            pts = [(ox + (float(verts[k, ax]) - float(lo[ax])) * scale,
+                    oy + box - (float(verts[k, ay]) - float(lo[ay])) * scale) for k in t]
+            poly.append("M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + "Z")
+        parts.append(f'<path d="{"".join(poly)}" fill="#9aa4b2" stroke="#9aa4b2" stroke-width="0.3"/>')
+        by = oy + box + 18
+        parts.append(f'<line x1="{ox}" y1="{by}" x2="{ox + w:.1f}" y2="{by}" stroke="#333"/>'
+                     f'<line x1="{ox}" y1="{by - 5}" x2="{ox}" y2="{by + 5}" stroke="#333"/>'
+                     f'<line x1="{ox + w:.1f}" y1="{by - 5}" x2="{ox + w:.1f}" y2="{by + 5}" stroke="#333"/>'
+                     f'<text x="{ox + w / 2:.1f}" y="{by + 16}" text-anchor="middle">{float(size[ax]):.1f} mm</text>')
+        rx = ox + w + 14
+        parts.append(f'<line x1="{rx:.1f}" y1="{oy + box - h:.1f}" x2="{rx:.1f}" y2="{oy + box}" stroke="#333"/>'
+                     f'<text x="{rx + 6:.1f}" y="{oy + box - h / 2:.1f}">{float(size[ay]):.1f} mm</text>')
+        parts.append(f'<text x="{ox}" y="{oy - 10}" font-weight="600">{name}</text>')
+    parts.append("</svg>")
+    return "".join(parts)

@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import json
+import re
 import time
 from typing import Any
 
@@ -80,13 +81,44 @@ def _db() -> None:
     if not _ready:
         with db.tx() as conn:
             conn.executescript(SCHEMA)
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(goals)").fetchall()}
+            if "extra" not in cols:  # v0.96.0 time limit, proof, work notes
+                conn.execute("ALTER TABLE goals ADD COLUMN extra TEXT NOT NULL DEFAULT '{}'")
         _ready = True
+
+
+# v0.96.0 (batch 17, 8) keep at it with a time limit: "keep at it for 2 hours" works on the goal until the time is up
+# (only while Burrow is open: nothing runs while it's closed), then wraps up with what's done.
+LIMIT_RE = re.compile(r"\b(?:for|up to|within|in|max(?:imum)?|limit(?: of)?|spend)\s+(?:about\s+|the next\s+)?"
+                      r"(\d{1,3}(?:\.\d)?|an?|one|two|three|four|half an?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b", re.I)
+WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4}
+MAX_MINUTES = 8 * 60
+LONG_STEPS = 400  # a goal with a time limit may take many more steps; the clock stops it instead
+WRAP_STEPS = 3  # steps it gets after the time is up to write what's left and call finish
+
+
+def minutes_in(text: str) -> int:
+    """The time limit asked for in the goal's words, in minutes (0 = none)."""
+    m = LIMIT_RE.search(text or "")
+    if not m:
+        return 0
+    n_raw, unit = m.group(1).lower(), m.group(2).lower()
+    if n_raw.startswith("half"):
+        n = 0.5
+    else:
+        n = float(WORDS.get(n_raw, 0) or n_raw)
+    mins = n * 60 if unit.startswith("h") else n
+    return max(0, min(int(mins), MAX_MINUTES))
 
 
 def _row(r: Any) -> dict[str, Any]:
     d = dict(r)
     for k in ("plan", "log", "parts"):
         d[k] = json.loads(d[k] or "[]")
+    try:
+        d["extra"] = json.loads(d.get("extra") or "{}")
+    except (TypeError, ValueError):
+        d["extra"] = {}
     d["when_away"] = bool(d["when_away"])
     return d
 
@@ -107,7 +139,7 @@ def all_goals(limit: int = 50) -> list[dict[str, Any]]:
 
 def _save(gid: str, **kw: Any) -> None:
     kw["updated_at"] = time.time()
-    for k in ("plan", "log", "parts"):
+    for k in ("plan", "log", "parts", "extra"):
         if k in kw:
             kw[k] = json.dumps(kw[k])
     if "when_away" in kw:
@@ -122,7 +154,7 @@ def _log(g: dict[str, Any], text: str) -> None:
     _save(g["id"], log=g["log"])
 
 
-def create(goal: str, cid: str = "", when_away: bool = False, draft: bool = False) -> dict[str, Any]:
+def create(goal: str, cid: str = "", when_away: bool = False, draft: bool = False, minutes: int = 0) -> dict[str, Any]:
     """draft=True (v0.59.0 edit the plan before it starts): the plan is written first and shown in the chat; nothing
     runs until you press Start."""
     goal = goal.strip()
@@ -137,6 +169,9 @@ def create(goal: str, cid: str = "", when_away: bool = False, draft: bool = Fals
         conn.execute("INSERT INTO goals (id, conversation_id, goal, when_away, state, created_at, updated_at) "
                      "VALUES (?,?,?,?,?,?,?)",
                      (gid, cid, goal[:4000], int(when_away), "planning" if draft else "queued", now, now))
+    mins = max(0, min(int(minutes or 0), MAX_MINUTES)) or minutes_in(goal)
+    if mins:
+        _save(gid, extra={"minutes": mins})
     if draft:
         try:
             asyncio.get_running_loop().create_task(_write_plan(gid))
@@ -300,6 +335,8 @@ def _told(gid: str) -> list[str]:
 
 def _answers(g: dict[str, Any], seen: set[str]) -> list[str]:
     out = _told(g["id"])
+    for t in out:
+        _log(g, "Read what you added: " + t.removeprefix("New instruction from the user: ")[:120])
     for it in inbox.answered("goal", g["id"]):
         if it["id"] not in seen:
             seen.add(it["id"])
@@ -359,16 +396,37 @@ async def run(gid: str) -> dict[str, Any]:
     cut = 0
     restarts = 0
     crowded = 0
+    idle = 0  # replies in a row with no tool call
     ctx = {"cid": g["conversation_id"], "conv": conv, "goal": gid}
+    extra = g.setdefault("extra", {})
+    limit_s = int(extra.get("minutes") or 0) * 60
+    used0, t0, wrap = float(extra.get("used") or 0), time.time(), -1
+    if limit_s:
+        msgs.append({"role": "user", "content": f"You have {_left(limit_s - used0)} for this. Keep working until the "
+                     "goal is really done or the time is up; don't stop early."})
     try:
-        for step in range(MAX_STEPS):
+        for step in range(LONG_STEPS if limit_s else MAX_STEPS):
+            if limit_s:
+                extra["used"] = used0 + time.time() - t0
+                if extra["used"] >= limit_s:
+                    wrap += 1
+                    if wrap == 0:
+                        extra["time_up"] = True
+                        _log(g, "Time is up: wrapping up")
+                        msgs.append({"role": "user", "content": "The time limit is up. Write anything that's half "
+                                     "done as a short last part, then call finish with what was done and what's left."})
+                    elif wrap > WRAP_STEPS:
+                        _save(gid, extra=extra)
+                        await _finish(g, f"Stopped at the {_left(limit_s)} time limit with {len(g['parts'])} part(s) "
+                                      "written.", all_done=False)
+                        return get(gid) or {}
             if gid in _stop:
                 _stop.discard(gid)
-                _save(gid, state="stopped")
+                _save(gid, state="stopped", extra=extra)
                 _log(g, "Stopped")
                 return get(gid) or {}
             if g["when_away"] and not _may_run(g):
-                _save(gid, state="paused")
+                _save(gid, state="paused", extra=extra)
                 _log(g, "Paused: you're back. It carries on next time you're away.")
                 return get(gid) or {}
             await _ensure_model()
@@ -377,9 +435,9 @@ async def run(gid: str) -> dict[str, Any]:
                 msgs.append({"role": "user", "content": "\n".join(notes)})
             if len(msgs) > 24:  # keep the start (rules, shared memory, goal) and the most recent steps
                 head = 3 if msgs[1]["role"] == "system" else 2
-                msgs = msgs[:head] + msgs[-20:]
-                while msgs[head]["role"] == "tool":
-                    msgs.pop(head)
+                msgs = msgs[:head] + [work_notes(g)] + msgs[-20:]
+                while msgs[head + 1]["role"] == "tool":
+                    msgs.pop(head + 1)
             try:
                 lane = _lane.get()
                 reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {
@@ -418,11 +476,19 @@ async def run(gid: str) -> dict[str, Any]:
                 continue
             calls = reply.get("tool_calls") or []
             if not calls:
-                msgs.append({"role": "assistant", "content": reply.get("content") or ""})
+                idle += 1
+                said = (reply.get("content") or "").strip()
+                if idle >= 3 and said:
+                    # v0.96.0: a model that keeps answering in words (often "All done.") after being sent back would
+                    # loop until the step limit, and old steps trimmed from view made it redo them. Wrap up instead.
+                    await _finish(g, said[:600], all_done=False)
+                    return get(gid) or {}
+                msgs.append({"role": "assistant", "content": said})
                 msgs.append({"role": "user", "content": "Carry on with the next step using the tools, or call finish."})
-                if step and not reply.get("content"):
+                if step and not said:
                     break
                 continue
+            idle = 0
             msgs.append({"role": "assistant", "content": reply.get("content") or "",
                          "tool_calls": [{"id": c["id"], "type": "function",
                                          "function": {"name": c["name"], "arguments": c.get("arguments") or "{}"}}
@@ -439,17 +505,74 @@ async def run(gid: str) -> dict[str, Any]:
                     continue
                 result = await _tool(g, c["name"], args, ctx)
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": result})
-                if c["name"] == "finish":
+                if c["name"] == "finish" and result == "Finished.":
                     await _finish(g, str(args.get("summary") or ""))
                     return get(gid) or {}
-        _save(gid, state="done", summary="Stopped after the most steps a goal may take.")
+        _save(gid, state="done", summary="Stopped after the most steps a goal may take.", extra=extra)
         await _draw(g)
         _log(g, "Stopped after the most steps a goal may take")
     except Exception as e:  # noqa: BLE001
-        _save(gid, state="error", error=str(e)[:500])
+        _save(gid, state="error", error=str(e)[:500], extra=extra)
         _log(g, f"Stopped: {str(e)[:200]}")
         autolog.record("agent", f"A big goal stopped: {str(e)[:160]}")
     return get(gid) or {}
+
+
+def _left(secs: float) -> str:
+    m = max(1, round(secs / 60))
+    return f"{m // 60} h {m % 60} min".replace(" 0 min", "") if m >= 60 else f"{m} min"
+
+
+# v0.96.0 (batch 17, 11) long jobs don't re-read: a look-up done once is remembered, and when old steps are trimmed
+# from what the model sees, a short "work so far" note takes their place.
+LOOKUPS = {"search_web", "search_my_chats", "my_agenda", "ask_project", "list_threads", "find_models"}
+
+
+def work_notes(g: dict[str, Any]) -> dict[str, Any]:
+    done = [f"- {e['text']}" for e in (g.get("log") or [])[-15:]]
+    seen = list(((g.get("extra") or {}).get("seen") or {}).values())[-8:]
+    text = "Work so far (older steps were trimmed; don't redo them):\n" + "\n".join(done)
+    if seen:
+        text += "\nLook-ups already done (use these, don't search again):\n" + "\n".join(f"- {x}" for x in seen)
+    return {"role": "user", "content": text[:4000]}
+
+
+def _lookup_key(name: str, args: dict[str, Any]) -> str:
+    return name + ":" + json.dumps(args, sort_keys=True).lower()[:300]
+
+
+# v0.96.0 (batch 17, 12) proof for "done": each step keeps what showed it was done (a part written, a tool's result),
+# and finish is turned back once when steps are still open.
+def _evidence(g: dict[str, Any], text: str) -> None:
+    g["_ev"] = [*(g.get("_ev") or []), text[:160]][-6:]
+
+
+def _mark_proof(g: dict[str, Any], before: set[str]) -> None:
+    extra = g.setdefault("extra", {})
+    proof = extra.setdefault("proof", {})
+    newly = [st["text"] for st in g.get("plan") or [] if st.get("done") and st["text"] not in before]
+    if newly and g.get("_ev"):
+        for t in newly:
+            proof[t] = "; ".join(g["_ev"])
+        g["_ev"] = []
+    _save(g["id"], extra=extra)
+
+
+def proof_lines(g: dict[str, Any]) -> list[str]:
+    proof = (g.get("extra") or {}).get("proof") or {}
+    out = []
+    for st in g.get("plan") or []:
+        if not st.get("done"):
+            out.append(f"- ✗ {st['text']}: not done")
+        elif proof.get(st["text"]):
+            out.append(f"- ✓ {st['text']}: {proof[st['text']]}")
+        else:
+            out.append(f"- ✓ {st['text']}: marked done, nothing of its own to show")
+    return out
+
+
+def _done_set(g: dict[str, Any]) -> set[str]:
+    return {st["text"] for st in g.get("plan") or [] if st.get("done")}
 
 
 def tick_for_part(g: dict[str, Any]) -> None:
@@ -472,10 +595,12 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
             # v0.91.1 (Ben's project check: both threads ended at 1/6 and 1/7 though every part was written): a step
             # once done stays done when the model sends the plan again without the tick.
             was = {s["text"].strip().lower() for s in g["plan"] if s.get("done")}
+            before = _done_set(g)
             for st in steps:
                 st["done"] = st["done"] or st["text"].strip().lower() in was
             g["plan"] = steps
             _save(g["id"], plan=steps)
+            _mark_proof(g, before)
             done = sum(s["done"] for s in steps)
             _log(g, f"Plan: {done} of {len(steps)} steps done")
         return "Plan saved."
@@ -487,7 +612,10 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         msg = db.add_message(g["conversation_id"], "assistant", (f"## {title}\n\n" if title else "") + text)
         g["parts"] = [*g["parts"], msg["id"]]
         _save(g["id"], parts=g["parts"])
+        _evidence(g, f"wrote {title or 'part ' + str(len(g['parts']))} ({len(text.split())} words)")
+        before = _done_set(g)
         tick_for_part(g)
+        _mark_proof(g, before)
         _log(g, f"Wrote {title or 'a part'} ({len(text.split())} words)")
         return f"Written (part {len(g['parts'])})."
     if name == "ask_user":
@@ -497,6 +625,14 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         _log(g, f"Asked you: {q}")
         return "Asked. Carry on with what doesn't depend on the answer."
     if name == "finish":
+        extra = g.setdefault("extra", {})
+        open_steps = [st["text"] for st in g.get("plan") or [] if not st.get("done")]
+        if open_steps and not extra.get("pushed_back") and not extra.get("time_up"):
+            extra["pushed_back"] = True
+            _save(g["id"], extra=extra)
+            _log(g, f"Asked to finish with {len(open_steps)} step(s) still open: sent back once")
+            return ("Not finished yet: these steps have nothing done for them: " + "; ".join(open_steps[:8])
+                    + ". Do them now, or call finish again and say in the summary why each one isn't needed.")
         return "Finished."
     if name in ("save_to_project", "ask_thread", "ask_project"):
         from . import threads  # late import
@@ -505,8 +641,20 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         return out
     if name in agent.ACTIONS:
         a = agent.ACTIONS[name]
+        extra = g.setdefault("extra", {})
+        key = _lookup_key(name, args)
+        if name in LOOKUPS and key in (extra.get("seen") or {}):
+            _log(g, f"Skipped a repeat look-up ({name.replace('_', ' ')})")
+            return "You already did this exact look-up. What it gave: " + extra["seen"][key]
         out = await agent.do(name, args, ctx)
         _log(g, f"{a['say']}: {out[:150]}")
+        _evidence(g, f"{a['say'].lower()}: {out[:100]}")
+        if name in LOOKUPS:
+            seen = extra.setdefault("seen", {})
+            seen[key] = f"{a['say']} ({json.dumps(args)[:120]}): {out[:600]}"
+            while len(seen) > 30:
+                seen.pop(next(iter(seen)))
+            _save(g["id"], extra=extra)
         return out
     return "No such tool."
 
@@ -531,10 +679,12 @@ async def _finish(g: dict[str, Any], summary: str, all_done: bool = True) -> Non
         g["plan"] = [{**st, "done": True} for st in g["plan"]]
         _save(g["id"], plan=g["plan"])
     pics = await _draw(g)
-    _save(g["id"], state="done", summary=summary[:1000])
+    _save(g["id"], state="done", summary=summary[:1000], extra=g.get("extra") or {})
     _log(g, "Done" + (f"; drawing {pics} pictures" if pics else ""))
     if summary:
-        db.add_message(g["conversation_id"], "assistant", f"**Goal done.** {summary}")
+        proof = proof_lines(g)
+        db.add_message(g["conversation_id"], "assistant", f"**Goal done.** {summary}"
+                       + ("\n\n**What shows each step is done**\n" + "\n".join(proof) if proof else ""))
     autolog.record("agent", f"Finished a big goal: {g['goal'][:140]}")
     _notify(g, summary)
     try:
@@ -594,6 +744,30 @@ def list_goals() -> dict[str, Any]:
 @router.post("/api/goals")
 async def new_goal(body: GoalIn) -> dict[str, Any]:
     return create(body.goal, body.conversation_id, body.when_away)
+
+
+class TellIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=4000)
+
+
+@router.post("/api/goals/{gid}/tell")
+def tell_route(gid: str, body: TellIn) -> dict[str, Any]:
+    """v0.96.0 (batch 17, 9) tell a running job more: read at its next step, without stopping it."""
+    if not get(gid):
+        raise HTTPException(404, "Goal not found")
+    tell(gid, body.text)
+    return get(gid) or {}
+
+
+def running_in(cid: str) -> dict[str, Any] | None:
+    """The goal working in this chat right now, if any."""
+    if not cid:
+        return None
+    _db()
+    with db.tx() as conn:
+        r = conn.execute("SELECT * FROM goals WHERE conversation_id = ? AND state IN ('running', 'queued') "
+                         "ORDER BY created_at DESC LIMIT 1", (cid,)).fetchone()
+    return _row(r) if r else None
 
 
 @router.get("/api/goals/{gid}")

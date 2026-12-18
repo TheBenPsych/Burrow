@@ -406,6 +406,12 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <label className="toggle">
               <input type="checkbox" checked={s.look_check} onChange={(e) => save({ look_check: e.target.checked })} />
               Check that people look right (recommended)</label>
+            <label className="toggle">
+              <input type="checkbox" checked={s.clip_check !== false} onChange={(e) => save({ clip_check: e.target.checked })} />
+              Clips check themselves</label>
+            <p className="hint">After a clip is made, Burrow looks at a few frames on the processor: does it move, does it
+              have what you asked for, do characters still look like themselves. A Fast clip that fails is made once more
+              and the better one kept; others say what's off under them.</p>
             <p className="hint">After a picture of one person with a saved look is drawn, Burrow checks their hair and eye
               colors. The drawing that matches best comes first, and if none match, it draws once more by itself. It runs
               on the processor and adds a few seconds.</p>

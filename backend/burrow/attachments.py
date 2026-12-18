@@ -457,7 +457,7 @@ def best_parts(text: str, question: str, budget_tokens: int) -> tuple[str, bool]
 def files_block(cid: str, history: list[dict[str, Any]], question: str, budget_tokens: int) -> str:
     """The FILES block for the AI's instructions: every file attached in this chat (newest first gets room first),
     whole when it fits, otherwise the parts that match the question."""
-    files = [a for m in history for a in of(m) if a.get("kind") == "file"]
+    files = [a for m in history for a in of(m) if a.get("kind") in ("file", "video", "audio")]
     if not files or budget_tokens < 200:
         return ""
     files.reverse()  # the newest file is most likely the one being asked about
@@ -475,6 +475,9 @@ def files_block(cid: str, history: list[dict[str, Any]], question: str, budget_t
         part, whole = best_parts(text, question, room)
         left -= approx_tokens(part)
         head = f"=== {f['name']}" + (f" ({f['pages']} pages)" if f.get("pages") else "") + " ==="
+        if f.get("kind") in ("video", "audio"):  # v0.97.0 the timeline Burrow wrote while watching it
+            head += (" (what Burrow saw and heard in it, with times. Give times as [m:ss] so the user can jump there; "
+                     "use the look_closer tool when the question needs more than this)")
         if not whole:
             head += " (long file: only the parts that best match the latest question are shown; [...] marks gaps)"
         out.append(f"{head}\n{part}\n=== end of {f['name']} ===")
