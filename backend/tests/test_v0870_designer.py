@@ -315,3 +315,45 @@ def test_design_sheet_from_a_chat(client, monkeypatch):
     assert did in listed and d["children"][0] not in listed  # versions show inside their sheet
     assert client.delete(f"/api/designer/{did}").status_code == 200
     assert client.get(f"/api/designer/{d['children'][0]}").status_code == 404
+
+
+# ---------------------------------------------------------------- v1.0.3 Ben: "it made an incredibly basic block"
+
+@pytest.mark.parametrize("text", ["Make a minecraft grass block", "make me a minecraft oak log block",
+                                  "can you make a minecraft diamond ore block"])
+def test_make_a_block_is_one_whole_block(text):
+    from burrow import designer as dz
+    got = dz.design_request(text)
+    assert got and got["kind"] == "texture" and got["tex_kind"] == "block"
+
+
+def test_a_block_that_does_something_is_a_mod():
+    from burrow import designer as dz
+    assert dz.design_request("make a minecraft block that explodes when you step on it") is None
+
+
+def test_known_blocks_start_as_real_blocks():
+    from burrow import designer as dz, materials
+    label, faces = materials.starter("a minecraft grass block", 16, seed=3)
+    assert label == "grass block"
+    side, top, bottom = faces["side"], faces["top"], faces["bottom"]
+    green = lambda c: c[1] > c[0] + 20 and c[1] > c[2] + 20  # noqa: E731
+    assert all(green(side[0][x]) for x in range(16))  # grass along the top edge of the side
+    assert not any(green(side[15][x]) for x in range(16))  # dirt at the bottom
+    assert len({side[y][x] for y in range(16) for x in range(16)}) >= 6  # many shades, not one flat colour
+    assert all(green(c) for row in top for c in row) and not any(green(c) for row in bottom for c in row)
+    for what in ("diamond ore", "oak log", "oak planks", "bricks", "cobblestone", "sand"):
+        lab, f = materials.starter(what, 16, seed=1)
+        assert all(c is not None for row in f["side"] for c in row), what
+        assert dz.texture_checks(f["side"], "block") == [] or "colours" in " ".join(dz.texture_checks(f["side"], "block"))
+    assert materials.starter("a glowing purple crystal block", 16) is None  # something new starts from scratch
+    # a known block made as a design starts painted, with its own top and bottom, and skips the blurry draft
+    d = dz.new_design(dz.NewIn(kind="texture", what="Make a minecraft grass block", tex_kind="block"))
+    assert d["starter"] == "grass block" and set(d["faces"]) == {"top", "bottom"}
+    # the material step works for the chat model too
+    g = dz.blank(16)
+    dz.apply_texture_op(g, {"op": "material", "name": "planks"}, 0)
+    assert all(c is not None for row in g for c in row)
+    with pytest.raises(ValueError):
+        dz.apply_texture_op(g, {"op": "material", "name": "cheese"}, 0)
+    dz.api_delete(d["id"])

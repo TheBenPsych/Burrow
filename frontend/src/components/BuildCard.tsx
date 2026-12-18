@@ -7,8 +7,8 @@
  * (its plan, the files it writes, the builds it runs), so it costs no extra AI writing.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CodeEvent, CodeTask, api, req } from "../api";
-import { IconCheck, IconCode, IconPlay, IconStop, IconX } from "./icons";
+import { CodeEvent, CodeTask, api, imageUrl, req, thumbUrl } from "../api";
+import { IconCheck, IconCode, IconDownload, IconPlay, IconStop, IconX } from "./icons";
 
 export type BuildRef = { task: string; project: string; test?: boolean };
 
@@ -235,11 +235,16 @@ export function ArtCard({ aid, onOpen }: { aid: string; onOpen: () => void }) {
   );
 }
 
-/** v0.87.0 a Pixel Designer design (a design sheet, a 3D block model or a building) started from a chat. */
+/** v0.87.0 a Pixel Designer design (a design sheet, a 3D block model or a building) started from a chat.
+ * v1.0.3 (Ben: "present all materials within the chat, like Claude does"): a block shows as a 3D cube with its
+ * faces, it downloads from here, and changes are asked for right in the card; the page is only a convenience. */
 export function DesignCard({ did, onOpen }: { did: string; onOpen: (id: string) => void }) {
-  type D = { id: string; kind: string; name: string; state: string; status: string; error: string; working: boolean; updated?: number; children?: string[] };
+  type D = { id: string; kind: string; tex_kind?: string; name: string; state: string; status: string; error: string;
+    working: boolean; updated?: number; children?: string[]; say?: string };
   const [d, setD] = useState<D | null>(null);
   const [gone, setGone] = useState(false);
+  const [ask, setAsk] = useState("");
+  const [err, setErr] = useState("");
   const load = useCallback(() => req<D>("GET", `/api/designer/${did}`).then(setD).catch(() => setGone(true)), [did]);
   useEffect(() => { load(); }, [load]);
   const busy = !d || d.working || d.state === "queued" || d.state === "working";
@@ -249,18 +254,75 @@ export function DesignCard({ did, onOpen }: { did: string; onOpen: (id: string) 
     return () => window.clearInterval(h);
   }, [busy, gone, load]);
   if (gone) return null;
-  const label = d?.kind === "sheet" ? "design sheet" : d?.kind === "build" ? "building" : d?.kind === "model" ? "3D model" : "design";
+  const block = d?.kind === "texture" && d?.tex_kind === "block";
+  const label = d?.kind === "sheet" ? "design sheet" : d?.kind === "build" ? "building" : d?.kind === "model" ? "3D model"
+    : block ? "block" : d?.kind === "texture" ? "texture" : "design";
+  const v = d?.updated || 0;
+  const change = async () => {
+    const text = ask.trim();
+    if (!text) return;
+    setErr("");
+    try { await req("POST", `/api/designer/${did}/say`, { text }); setAsk(""); load(); }
+    catch (e) { setErr((e as Error).message); }
+  };
+  const fileName = d?.kind === "texture" && !block ? `${d?.name || "texture"}.png` : undefined;
   return (
     <div className={"build-card" + (d?.state === "done" ? " ok" : "")} role="status" aria-live="polite">
       <div className="build-head">
         {busy ? <span className="spinner" /> : d?.state === "done" ? <IconCheck className="ico good" /> : <IconX className="ico" />}
         <b className="grow">{busy ? `Designing the ${label}…` : d?.state === "done" ? `Your ${label} is ready` : "It stopped"}</b>
-        <button className="btn small ghost" onClick={() => onOpen(did)}>Open in Pixel Designer</button>
+        {d && d.kind !== "sheet" && !busy && <a className="btn small" href={`/api/designer/${did}/export`} download={fileName}
+          title={block ? "Every face as a PNG, ready for a mod or resource pack" : "Download it"}><IconDownload className="ico" /> Download</a>}
+        <button className="btn small ghost" onClick={() => onOpen(did)} title="Edit pixels by hand, turn it around, put it in a mod">Open in Pixel Designer</button>
       </div>
       {busy && d?.status && <div className="build-now hint">{d.status}</div>}
       {d?.error && <div className="build-done hint">{d.error}</div>}
-      {d && <img className="design-card-img" src={`/api/designer/${did}/preview.png?size=512&v=${d.updated || 0}`} alt={`${d.name} ${label}`}
+      {d && block ? <div className="design-block">
+          <img className="design-cube" src={`/api/designer/${did}/cube.png?size=320&v=${v}`} alt={`${d.name} as a block`} onClick={() => onOpen(did)} />
+          <img className="design-face" src={`/api/designer/${did}/tiled.png?v=${v}`} alt={`${d.name}, nine side by side`} title="Nine of them side by side, so you can see it tiles" onClick={() => onOpen(did)} />
+        </div>
+        : d && <img className="design-card-img" src={`/api/designer/${did}/preview.png?size=512&v=${v}`} alt={`${d.name} ${label}`}
         onClick={() => onOpen(did)} />}
+      {!busy && d?.say && <p className="hint" style={{ marginTop: 6 }}>{d.say}</p>}
+      {d && d.kind !== "sheet" && !busy && <form className="row design-ask" style={{ gap: 6, marginTop: 8 }}
+        onSubmit={(e) => { e.preventDefault(); change(); }}>
+        <input className="grow" value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={600}
+          placeholder={`Change it: "more moss", "darker top", "add a glow"…`} aria-label={`Ask for a change to this ${label}`} />
+        <button className="btn small primary" type="submit" disabled={!ask.trim()}>Change it</button>
+      </form>}
+      {err && <p className="warn-text">{err}</p>}
+    </div>
+  );
+}
+
+type Made = { type: string; id: string; page: string; label: string; what: string; finished: boolean; status: string;
+  error: string; zip: string; items: { name: string; image?: string; audio?: string; state: string; error?: string }[] };
+
+/** v1.0.3 what a page job made (logo ideas, icons, tiles, sounds, music, 3D props), shown right under the reply. */
+export function MadeCard({ m, onOpen }: { m: Made; onOpen: () => void }) {
+  if (m.type === "design") return <DesignCard did={m.id} onOpen={() => onOpen()} />;
+  if (m.type === "art") return <ArtCard aid={m.id} onOpen={onOpen} />;
+  const pics = m.items.filter((i) => i.image);
+  const sounds = m.items.filter((i) => i.audio);
+  const waiting = m.items.filter((i) => !i.image && !i.audio && !["error", "failed", "cancelled", "gone", "stopped"].includes(i.state));
+  return (
+    <div className={"build-card" + (m.finished && !m.error ? " ok" : "")} role="status" aria-live="polite">
+      <div className="build-head">
+        {!m.finished ? <span className="spinner" /> : m.error ? <IconX className="ico" /> : <IconCheck className="ico good" />}
+        <b className="grow">{!m.finished ? `Making ${m.label}…` : m.error ? "It didn't work" : `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}: done`}</b>
+        {m.zip && m.finished && (pics.length + sounds.length) > 1 && <a className="btn small" href={m.zip}><IconDownload className="ico" /> Download all</a>}
+        <button className="btn small ghost" onClick={onOpen}>Open its page</button>
+      </div>
+      {m.status && <div className="build-now hint">{m.status}</div>}
+      {m.error && <div className="build-done hint">{m.error}</div>}
+      {pics.length > 0 && <div className="made-grid">{pics.map((i, k) =>
+        <a key={k} href={imageUrl(i.image!)} target="_blank" rel="noreferrer" title={i.name || "Open full size"}>
+          <img src={thumbUrl(i.image!)} alt={i.name} loading="lazy" />{i.name && <span>{i.name}</span>}</a>)}</div>}
+      {sounds.length > 0 && <div className="made-sounds">{sounds.map((i, k) =>
+        <div key={k} className="row" style={{ gap: 8, alignItems: "center" }}><span className="grow">{i.name}</span>
+          <audio controls preload="none" src={`/api/music/tracks/${i.audio}/file`} />
+          <a className="icon-btn" href={`/api/music/tracks/${i.audio}/file?download=true`} title="Download"><IconDownload /></a></div>)}</div>}
+      {!m.finished && waiting.length > 0 && <p className="hint">Still to come: {waiting.map((i) => i.name || "one more").join(", ")}</p>}
     </div>
   );
 }

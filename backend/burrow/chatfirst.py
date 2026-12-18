@@ -373,8 +373,16 @@ async def _job_props(a: dict[str, Any]) -> Any:
 
 
 async def _job_texture(a: dict[str, Any]) -> Any:
-    from . import gameart
-    kind = "block" if re.search(r"\b(block|ore|stone|planks?|bricks?|log)\b", a["what"], re.I) else "item"
+    from . import designer, gameart
+    import asyncio
+    kind = "block" if re.search(r"\b(block|ore|stone|planks?|bricks?|log|grass|dirt|sand|gravel|wool|tiles?|leaves)\b",
+                                a["what"], re.I) else "item"
+    # v1.0.3 Ben: a texture from the chat came back as a flat, blurry square. The Pixel Designer draws it pixel by
+    # pixel (a block with its side, top and bottom), checks its work and shows it in the chat. The old picture
+    # texture maker is only used when no chat model can run for the designer.
+    plan = await asyncio.to_thread(designer.check, "texture")
+    if plan["verdict"] != "none":
+        return designer.chat_job("texture", a["what"][:600], kind)
     return await gameart.start_texture(gameart.TextureIn(what=a["what"][:300], kind=kind))
 
 
@@ -449,12 +457,99 @@ async def _page_job(args: dict[str, Any], ctx: dict[str, Any]) -> str:
               [{"label": "Start the lesson", "detail": "", "do": {"type": "chat", "value": res["id"]}}], kind="open")
         return "Made a lesson chat; a Start the lesson button is under this reply."
     name = PAGES[page][0]
+    ref = made_ref(job, res)
+    if ref and ref["type"] == "design":
+        page = "designer"
+        name = PAGES[page][0]
     if ctx.get("cid"):
-        _card(ctx["cid"], f"Making {label}: {what[:80]}. It shows up on the {name} page as it's made.",
-              [{"label": f"Open {name}", "detail": "", "do": {"type": "open", "value": page}}], kind="open")
+        if ref:  # v1.0.3 Ben: show what was made right here in the chat, like Claude does; the page is optional
+            f = _card(ctx["cid"], f"Making {label}: {what[:80]}",
+                      [{"label": f"Open in {name}", "detail": "", "do": {"type": "open", "value": page}}], kind="made")
+            f["data"]["made"] = {**ref, "page": page, "label": label, "what": what[:120]}
+            flows.save(f)
+        else:
+            _card(ctx["cid"], f"Making {label}: {what[:80]}. It shows up on the {name} page as it's made.",
+                  [{"label": f"Open {name}", "detail": "", "do": {"type": "open", "value": page}}], kind="open")
+    if ref:
+        return (f"Started {label}. It appears right under this reply as it's made (one job on the graphics card at a "
+                "time), with an optional button to open it on its page. Tell the user in one line; don't describe the "
+                "result, you can't see it yet." + NO_EXTRA)
     return (f"Started {label} on the {name} page (it runs there, one job on the graphics card at a time). An Open "
             f"{name} button is under this reply. Tell the user in one line; don't describe the result, you can't see it."
             + NO_EXTRA)
+
+
+# ---------------- v1.0.3 results shown in the chat ----------------
+
+def made_ref(job: str, res: Any) -> dict[str, str] | None:
+    """What a page job made, as something the chat can show under the reply: {"type", "id"}. None when the chat has
+    no way to show it yet (it keeps the Open button)."""
+    if not isinstance(res, dict) or not res.get("id"):
+        return None
+    rid = str(res["id"])
+    if job in ("mc_build", "mc_model") or (job == "texture" and res.get("kind") in ("texture", "sheet")):
+        return {"type": "design", "id": rid}
+    if job == "texture":
+        return {"type": "art", "id": rid}
+    if job in ("icons", "tileset", "game_sounds", "game_music"):
+        return {"type": "batch", "id": rid}
+    if job == "3d_props":
+        return {"type": "kit", "id": rid}
+    from . import images
+    if rid in images.manager.jobs:  # logo ideas, photo fixes: a picture job
+        return {"type": "pictures", "id": rid}
+    return None
+
+
+def made_view(f: dict[str, Any]) -> dict[str, Any] | None:
+    """The live state of what a "made" card shows: pictures, sounds or 3D models, each with a link to the file."""
+    m = (f.get("data") or {}).get("made")
+    if not m:
+        return None
+    out: dict[str, Any] = {"type": m["type"], "id": m["id"], "page": m.get("page", ""), "label": m.get("label", ""),
+                           "what": m.get("what", ""), "items": [], "finished": True, "status": "", "error": "", "zip": ""}
+    if m["type"] in ("design", "art"):
+        return out  # the app shows these with their own cards (they poll by themselves)
+    if m.get("saved"):  # finished earlier: kept on the card, so it still shows after a restart
+        return {**out, **m["saved"]}
+    try:
+        if m["type"] == "pictures":
+            from . import images
+            j = images.manager.jobs.get(m["id"]) or {}
+            out["items"] = [{"name": "", "image": im["id"], "state": "done"} for im in j.get("images") or []]
+            out["finished"] = not j or j.get("state") in ("done", "error", "cancelled")
+            out["status"] = j.get("status", "") if not out["finished"] else ""
+            out["error"] = j.get("error", "") if j.get("state") == "error" else ("" if j else "This job is gone.")
+        elif m["type"] == "batch":
+            from . import gamemaker
+            b = gamemaker.get_batch(m["id"])
+            for p in b["parts"]:
+                if p.get("name") == "__board__" and not p.get("result"):
+                    continue
+                it: dict[str, Any] = {"name": p.get("name", ""), "state": p.get("state", "")}
+                if p.get("result"):
+                    it["image" if p["type"] == "image" else "audio"] = p["result"]
+                out["items"].append(it)
+            out["finished"] = bool(b.get("finished"))
+            out["status"] = f"{b.get('done', 0)} of {len(b['parts'])} made" if not out["finished"] else ""
+            out["zip"] = f"/api/games/batches/{m['id']}/zip"
+        elif m["type"] == "kit":
+            from . import three
+            k = three._kits.get(m["id"])
+            if not k:
+                return {**out, "error": "This set is gone (Burrow was restarted). Its pictures are in the Library."}
+            out["items"] = [{"name": i.get("name", ""), "image": i.get("image_id", ""), "state": i.get("state", ""),
+                             "error": i.get("error", "")} for i in k["items"]]
+            out["finished"] = k.get("state") == "done"
+            out["status"] = next((f"{i['name']}: {i['state']}" for i in k["items"]
+                                  if i.get("state") in ("drawing", "shaping")), "")
+            out["zip"] = f"/api/3d/props/{m['id']}/zip"
+    except HTTPException as e:
+        return {**out, "error": str(e.detail)}
+    if out["finished"]:
+        m["saved"] = {k: out[k] for k in ("items", "finished", "error", "zip")}
+        flows.save(f)
+    return out
 
 
 # ---------------- v0.81.0 settings by asking ----------------
@@ -667,7 +762,8 @@ def view(f: dict[str, Any]) -> dict[str, Any]:
                        "result": d.get("result", ""),
                        "options": [{"label": o.get("label", ""), "detail": o.get("detail", ""), "badge": o.get("badge", ""),
                                     "image": o.get("image", ""), "gain": o.get("gain", ""), "cost": o.get("cost", ""),
-                                    "action": (o.get("do") or {}).get("type", "")} for o in d.get("options") or []]}}
+                                    "action": (o.get("do") or {}).get("type", "")} for o in d.get("options") or []]},
+            "made": made_view(f) if d.get("card") == "made" else None}
 
 
 # ---------------- register with the chat's tools ----------------

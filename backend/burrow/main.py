@@ -899,7 +899,7 @@ async def _design_reply(conv: dict[str, Any], said: str, want: dict[str, Any]) -
     to the Game art texture maker (it needs only the picture model)."""
     t0 = time.time()
     plan = await asyncio.to_thread(designer.check, "texture" if want["kind"] == "sheet" else want["kind"])
-    if plan["verdict"] == "none" and want["kind"] == "sheet":
+    if plan["verdict"] == "none" and want["kind"] in ("sheet", "texture"):
         what = want.get("name") or (coding.texture_request(said) or {}).get("what") or said[:120]
         return await _texture_reply(conv, said, {"what": what, "kind": want.get("tex_kind") or "item"})
     user_msg = db.add_message(conv["id"], "user", said)
@@ -920,6 +920,13 @@ async def _design_reply(conv: dict[str, Any], said: str, want: dict[str, Any]) -
                     f"{d['size']}×{d['size']} {d['tex_kind']} textures in the Pixel Designer. {how} The sheet fills in "
                     "below as each version is finished. Open any version to change it in plain words, or download it.")
             step = {"text": f"Design sheet started ({d['count']} versions)", "state": "done"}
+        elif want["kind"] == "texture":  # v1.0.3 one whole block (side, top and bottom), shown as a cube
+            d = designer.chat_job("texture", want["what"], want.get("tex_kind") or "block")
+            start = f" It starts from a real Minecraft {d['starter']}, then gets your changes." if d.get("starter") else ""
+            text = (f"I'm designing this Minecraft {d['tex_kind']} pixel by pixel in the Pixel Designer, with its "
+                    f"side, top and bottom faces.{start} {how} It shows below as a 3D block when it's ready; ask "
+                    "me for changes right here, or download it for a mod.")
+            step = {"text": "Pixel Designer started (a whole block)", "state": "done"}
         else:
             d = designer.chat_job(want["kind"], want["what"])
             label = "building" if want["kind"] == "build" else "3D block model"

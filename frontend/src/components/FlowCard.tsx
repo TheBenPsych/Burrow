@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { req, thumbUrl } from "../api";
 import { IconCheck } from "./icons";
 import { changeAppSetting } from "../appSettings";
+import { MadeCard } from "./BuildCard";
+
+type Made = Parameters<typeof MadeCard>[0]["m"];
 
 type Pics = { images: { id: string }[]; busy: boolean; status: string; error: string };
 type Flow = {
@@ -16,6 +19,7 @@ type Flow = {
   portraits?: Pics; test?: Pics;
   session?: { state: string; image_ids?: string[]; picked?: string[]; pictures_left?: number; picture_status?: string;
     error?: string; progress?: { phase?: string; step?: number; steps?: number; eta_s?: number }; elapsed_s?: number };
+  made?: Made | null;
   goal?: { id: string; goal: string; plan: { text: string; done: boolean }[]; state: string; summary: string; error: string } | null;
 };
 
@@ -35,7 +39,9 @@ export function FlowCard({ fid, onOpen, onSend }: { fid: string; onOpen: (page: 
     const old = changeAppSetting(st.key, st.value);
     req<Flow>("POST", `/api/flows/${fid}/act`, { action: "applied", old }).then(setF).catch(() => undefined);
   }, [f, fid]);
-  const live = !!f && f.state === "working" && f.kind !== "choice";
+  // v1.0.3 a "made" card follows its job until everything is made (designs and textures follow themselves)
+  const live = !!f && ((f.state === "working" && f.kind !== "choice")
+    || (f.choice?.kind === "made" && !!f.made && !f.made.finished && !["design", "art"].includes(f.made.type)));
   useEffect(() => {
     if (!live) return;
     const t = window.setInterval(load, 2000);
@@ -48,6 +54,10 @@ export function FlowCard({ fid, onOpen, onSend }: { fid: string; onOpen: (page: 
     setBusy(false);
   };
   if (!f) return err ? <div className="build-card"><span className="warn-text">{err}</span></div> : null;
+  if (f.kind === "choice" && f.choice?.kind === "made" && f.made) {
+    const m = f.made;
+    return <MadeCard m={m} onOpen={() => m.type === "design" ? onOpen("designer", m.id) : onOpen(m.page)} />;
+  }
   if (f.kind === "goal") return <GoalCard f={f} act={act} busy={busy} err={err} />;
   if (f.kind === "choice" && f.choice?.kind === "form") return <FormCard f={f} busy={busy} err={err} start={async (text, i) => {
     setBusy(true); setErr("");

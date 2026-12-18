@@ -176,7 +176,9 @@ def test_page_job_starts_the_page_tool(client, monkeypatch):
     assert "Started" in out
     assert seen["body"].theme == "fantasy potions" and seen["body"].names == ["red potion", "blue potion"]
     f = _card(cid)
-    assert f["choice"]["kind"] == "open" and f["choice"]["options"][0]["label"] == "Open " + chatfirst.PAGES["games"][0]
+    # v1.0.3 what it makes shows right under the reply, with the page as an optional extra
+    assert f["choice"]["kind"] == "made" and f["made"]["type"] == "batch" and f["made"]["id"] == "b1"
+    assert f["choice"]["options"][0]["label"] == "Open in " + chatfirst.PAGES["games"][0]
     # a failure is said plainly, and unknown jobs list the real ones
     async def broken(body):
         raise RuntimeError("no picture model")
@@ -193,3 +195,41 @@ def test_tool_picker_offers_only_the_area():
     t = chatfirst.pick_tools("put dentist on my calendar for friday")
     assert "add_to_calendar" in t and "change_setting" not in t
     assert "find_models" in chatfirst.pick_tools("get me a faster model")
+
+
+def test_made_card_follows_the_job_in_the_chat(client, monkeypatch):
+    from burrow import agent, gamemaker
+    state = {"parts": [{"name": "red potion", "type": "image", "job": "j1"},
+                       {"name": "drink", "type": "sfx", "job": "j2"}], "done": 0, "failed": 0, "finished": False}
+
+    async def fake_icons(body):
+        return {"id": "b9"}
+    monkeypatch.setattr(gamemaker, "api_icons", fake_icons)
+    monkeypatch.setattr(gamemaker, "get_batch", lambda bid: state)
+    cid = _new_conv(client)
+    out = _run(agent.do("page_job", {"job": "icons", "what": "fantasy potions"}, {"cid": cid}))
+    assert "right under this reply" in out
+    m = _card(cid)["made"]
+    assert not m["finished"] and m["status"] == "0 of 2 made" and m["zip"].endswith("/b9/zip")
+    state["parts"][0].update(result="img1", state="done")
+    state["parts"][1].update(result="trk1", state="done")
+    state.update(done=2, finished=True)
+    m = _card(cid)["made"]
+    assert m["finished"] and m["items"][0]["image"] == "img1" and m["items"][1]["audio"] == "trk1"
+    # once finished it's kept on the card, so it still shows after the set is gone
+    monkeypatch.setattr(gamemaker, "get_batch", lambda bid: (_ for _ in ()).throw(KeyError(bid)))
+    assert _card(cid)["made"]["items"][0]["image"] == "img1"
+
+
+def test_texture_job_uses_the_pixel_designer(client, monkeypatch):
+    from burrow import agent, designer
+    started = {}
+    monkeypatch.setattr(designer, "check", lambda kind="texture": {"verdict": "chat"})
+    monkeypatch.setattr(designer, "_start", lambda did, req, first: started.update(did=did))
+    cid = _new_conv(client)
+    _run(agent.do("page_job", {"job": "texture", "what": "a minecraft grass block"}, {"cid": cid}))
+    m = _card(cid)["made"]
+    assert m["type"] == "design" and m["page"] == "designer" and started["did"] == m["id"]
+    d = designer.load(m["id"])
+    assert d["tex_kind"] == "block" and d["starter"] == "grass block"
+    designer.api_delete(m["id"])

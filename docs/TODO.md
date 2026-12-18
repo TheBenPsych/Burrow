@@ -424,3 +424,12 @@ Windows file cache).
 | 20.9 Every Get it button really starts (GitHub check) | Done in v0.98.0 |
 | 20.10 Split Chat.tsx and main.py | Done in v0.98.0 |
 
+## Results in the chat (Ben, 2026-12-18)
+
+| Item | Status |
+|---|---|
+| Show what tools make (textures, blocks, logos, icons, sounds, 3D) inside the chat, page only as an extra | Done in v1.0.3 |
+| "Make a minecraft grass block" made a flat, basic square: make proper blocks (all faces, real texture) | Done in v1.0.3 |
+| Ask for changes to a design from the chat | Done in v1.0.3 |
+| Ben to re-test "Make a minecraft grass block" on his PC | To do |
+
