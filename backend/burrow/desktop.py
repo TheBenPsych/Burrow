@@ -47,7 +47,7 @@ ENGINES: dict[str, dict[str, Any]] = {
         "assets": [(r"^llama-.*-bin-win-cuda-12[\d.]*-x64\.zip$", True), (r"^cudart-llama-bin-win-cuda-12[\d.]*-x64\.zip$", False)],
     },
     "pictures": {
-        "label": "Picture engine", "repo": "comfyanonymous/ComfyUI", "tag": "v" + COMFY_VERSION, "about_gb": 2.0,
+        "label": "Picture engine", "repo": "Comfy-Org/ComfyUI", "tag": "v" + COMFY_VERSION, "about_gb": 2.0,
         "assets": [(r"^ComfyUI_windows_portable_nvidia(_cu12\d*)?\.7z$", True)],
     },
 }
@@ -252,10 +252,29 @@ def pictures_ready(root: Path) -> bool:
     return (root / "python_embeded" / host.exe("python")).exists() and (root / "ComfyUI" / "main.py").exists()
 
 
+PIC_FOUND_KEY = "picture_engine_found"  # {"tag", "at"}: the newest download GitHub really had (see resolve)
+PIC_FOUND_DAYS = 7
+
+
+def _ver(tag: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", tag or "")[:3]) or (0,)
+
+
+def pictures_wanted() -> str:
+    """The picture engine version to have: COMFY_VERSION, or the newest one GitHub really offers a download for when
+    COMFY_VERSION has none (looked at again after a week)."""
+    from . import db
+    found = db.get_setting(PIC_FOUND_KEY, None) or {}
+    if found.get("tag") and time.time() - float(found.get("at") or 0) < PIC_FOUND_DAYS * 86400:
+        return str(found["tag"])
+    return COMFY_VERSION
+
+
 def pictures_outdated() -> bool:
     from . import db
-    return (host.DESKTOP and installed("pictures") and pictures_tag() != COMFY_VERSION
-            and db.get_setting("picture_engine_refused", "") != COMFY_VERSION
+    want = pictures_wanted()
+    return (host.DESKTOP and installed("pictures") and _ver(pictures_tag()) < _ver(want)
+            and db.get_setting("picture_engine_refused", "") != want
             and Path(config.COMFY_MAIN).resolve().is_relative_to(comfy_root().resolve()))
 
 
@@ -277,15 +296,19 @@ async def update_picture_engine() -> bool:
     if job["state"] == "working":
         return False
     new = _new_comfy_root()
-    if not (pictures_ready(new) and pictures_tag(new) == COMFY_VERSION):
+    if not (pictures_ready(new) and pictures_tag(new) == pictures_wanted()):
         await install_engine("pictures", dest=new)
         if job["state"] != "done" or not pictures_ready(new):
             return False
+        if _ver(pictures_tag(new)) <= _ver(pictures_tag()):  # GitHub had nothing newer than what's in use
+            await asyncio.to_thread(remove_tree, new)
+            return False
     problem = await asyncio.to_thread(pictures_check, new)
     if problem:
+        tag = pictures_tag(new)
         await asyncio.to_thread(remove_tree, new)
         from . import autolog, db
-        db.set_setting("picture_engine_refused", COMFY_VERSION)
+        db.set_setting("picture_engine_refused", tag)
         autolog.record("engine", "A newer picture engine didn't start on this PC, so Burrow kept the one you had.",
                        {"why": problem[-500:]})
         return False
@@ -296,7 +319,7 @@ def swap_in_new_pictures() -> bool:
     """Put a downloaded, checked picture engine in place. Only while the engine isn't running. The old one is kept
     until a picture is made with the new one (pictures_trial_passed); if the new one won't start, roll back."""
     new, cur = _new_comfy_root(), comfy_root()
-    if not pictures_ready(new) or pictures_tag(new) != COMFY_VERSION:
+    if not pictures_ready(new) or _ver(pictures_tag(new)) <= _ver(pictures_tag(cur)):
         return False
     old = cur.with_name(cur.name + ".old")
     old_tag = pictures_tag(cur) if cur.exists() else ""
@@ -313,7 +336,7 @@ def swap_in_new_pictures() -> bool:
     except OSError:
         return False
     from . import db
-    db.set_setting(PIC_TRIAL_KEY, {"tag": COMFY_VERSION, "old_tag": old_tag, "at": time.time()} if old.exists() else None)
+    db.set_setting(PIC_TRIAL_KEY, {"tag": pictures_tag(cur), "old_tag": old_tag, "at": time.time()} if old.exists() else None)
     return True
 
 
@@ -351,7 +374,7 @@ def pictures_roll_back() -> bool:
         return False
     remove_tree(bad)
     db.set_setting(PIC_TRIAL_KEY, None)
-    db.set_setting("picture_engine_refused", trial.get("tag") or COMFY_VERSION)
+    db.set_setting("picture_engine_refused", trial.get("tag") or pictures_wanted())
     autolog.record("engine", f"The new picture engine ({trial.get('tag') or 'update'}) didn't work on this PC, so "
                              "Burrow went back to the one that worked.")
     return True
@@ -418,13 +441,53 @@ def pick_assets(engine: dict[str, Any], assets: list[dict[str, Any]]) -> list[di
     return out
 
 
+_pictures_got = ""  # the picture engine version resolve() found a download for
+
+
+async def _picture_release(client: httpx.AsyncClient, e: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """v0.95.0: ComfyUI publishes some versions without a Windows download on GitHub. Take COMFY_VERSION when it has
+    one, otherwise the newest release up to it that does (never older than the one Burrow shipped with before)."""
+    global _pictures_got
+    from . import db
+    want = pictures_wanted()
+    try:
+        assets = await release_assets(client, e["repo"], "v" + want)
+        if pick_assets({**e, "tag": "v" + want}, assets):
+            _pictures_got = want
+            return {**e, "tag": "v" + want}, assets
+    except RuntimeError:
+        pass
+    headers = {"Accept": "application/vnd.github+json"}
+    if os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
+    r = await client.get(f"{GITHUB_API}/repos/{e['repo']}/releases?per_page=30", headers=headers)
+    r.raise_for_status()
+    for rel in sorted(r.json() or [], key=lambda x: _ver(str(x.get("tag_name") or "")), reverse=True):
+        tag = str(rel.get("tag_name") or "")
+        if rel.get("draft") or rel.get("prerelease") or not (_ver("0.46.0") <= _ver(tag) <= _ver(COMFY_VERSION)):
+            continue
+        assets = list(rel.get("assets") or [])
+        try:
+            if not pick_assets({**e, "tag": tag}, assets):
+                continue
+        except RuntimeError:
+            continue
+        _pictures_got = tag.lstrip("v")
+        db.set_setting(PIC_FOUND_KEY, {"tag": _pictures_got, "at": time.time()})
+        return {**e, "tag": tag}, assets
+    raise RuntimeError(f"GitHub has no Windows download of the picture engine ({e['repo']}).")
+
+
 async def resolve(name: str) -> list[dict[str, Any]]:
     """The files to download for an engine: [{name, url, size, sha256}]."""
     e = ENGINES.get(name) or TOOLS[name]
     if name == "chat" and card_kind() in CHAT_ASSETS:
         e = {**e, "assets": CHAT_ASSETS[card_kind()]}
     async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
-        assets = await release_assets(client, e["repo"], e["tag"])
+        if name == "pictures":
+            e, assets = await _picture_release(client, e)
+        else:
+            assets = await release_assets(client, e["repo"], e["tag"])
     picked = pick_assets(e, assets)
     return [{"name": a["name"], "url": a["browser_download_url"], "size": int(a.get("size") or 0),
              "sha256": str(a.get("digest") or "").removeprefix("sha256:")} for a in picked]
@@ -650,7 +713,7 @@ async def install_engine(name: str, dest: Path | None = None) -> None:
                 except (RuntimeError, OSError):
                     shutil.move(str(inner), str(target), copy_function=shutil.copy2)
                 remove_tree(tmp)
-                (target / ENGINE_MARK).write_text(COMFY_VERSION)
+                (target / ENGINE_MARK).write_text(_pictures_got or COMFY_VERSION)
             await asyncio.to_thread(swap_in)
             if dest is not None and dest != comfy_root():
                 if not pictures_ready(dest):

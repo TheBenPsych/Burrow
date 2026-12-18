@@ -139,3 +139,33 @@ def test_spark_attention_node_sits_after_the_model(monkeypatch):
     ids = {nid for nid, n in wf.items() if n["class_type"] == "BlockSparseAttention"}
     assert all(str(k["inputs"]["model"][0]) in ids for k in samplers)
     assert eng
+
+
+def test_picture_engine_falls_back_to_the_newest_real_download(monkeypatch):
+    import asyncio
+
+    import httpx
+    from burrow import db, desktop
+    db.set_setting(desktop.PIC_FOUND_KEY, None)
+    asset = {"name": "ComfyUI_windows_portable_nvidia.7z", "browser_download_url": "https://x/a.7z", "size": 5}
+
+    def handler(req):
+        path = req.url.path
+        if path.endswith(f"/tags/v{desktop.COMFY_VERSION}"):
+            return httpx.Response(404, json={})
+        if path.endswith("/releases"):
+            return httpx.Response(200, json=[
+                {"tag_name": "v0.50.0", "assets": [asset]},  # newer than Burrow knows: skipped
+                {"tag_name": "v0.49.0", "assets": [asset]},
+                {"tag_name": "v0.48.2", "assets": [asset]},
+                {"tag_name": "v0.49.1", "assets": []},  # no Windows download
+            ])
+        return httpx.Response(404, json={})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+            return await desktop._picture_release(c, desktop.ENGINES["pictures"])
+    e, assets = asyncio.run(go())
+    assert e["tag"] == "v0.49.0" and desktop._pictures_got == "0.49.0" and desktop.pictures_wanted() == "0.49.0"
+    db.set_setting(desktop.PIC_FOUND_KEY, None)
+    assert desktop.pictures_wanted() == desktop.COMFY_VERSION
