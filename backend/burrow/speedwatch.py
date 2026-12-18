@@ -55,7 +55,9 @@ def note_load(model_id: str | None, seconds: float) -> None:
         rec["loads"] = int(rec.get("loads") or 0) + 1
         # v0.91.5: the menu shows the last three loads, so a faster update shows up at once (the long average kept
         # slow loads from weeks ago and read 32 s while Qwen4 loaded in about 24)
-        rec["load_recent"] = ([float(x) for x in rec.get("load_recent") or []] + [round(seconds, 1)])[-3:]
+        # v0.96.2: start the list again once (it held a load slowed by an engine download)
+        old = [float(x) for x in rec.get("load_recent") or []] if rec.get("recent_v") == 2 else []
+        rec["load_recent"], rec["recent_v"] = (old + [round(seconds, 1)])[-3:], 2
         r[model_id] = rec
         db.set_setting(REAL, r)
 

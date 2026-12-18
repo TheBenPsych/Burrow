@@ -157,7 +157,11 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Make new test questions as well (Ben, 2026-12-18) | Done in v0.91.2 (42 retired, 34 new chat cases, 3 new project scenarios) |
 | Look for further things to improve after the checks (Ben, 2026-12-18) | Done in v0.91.3 (split scopes, handoff, coordinator search skip, plan ticks, quick-sum memory, page typo false alarm) |
 | Run project threads side by side on the engine's two lanes (party games waited 61 s for the food list) (Ben: "Yes do that idea", 2026-12-18) | Done in v0.91.4 |
-| Ben runs both checks again on v0.91.4 (watch "waited" times in Check project chats) | To do |
+| Ben runs both checks again on v0.91.3 (project 77/81, chat 282/294; two-at-once not in this run) | Done (2026-12-18) |
+| Third project check: "facts, then a story" started only the facts thread | Done in v0.96.1 |
+| Third project check: one packing list "grouped by person" split into 5 threads | Done in v0.96.1 |
+| Thirteenth chat check: 6 needless searches, 5 long answers (bored chat built a 1,625-word page), vague follow-up only asked | Done in v0.96.1 |
+| Ben runs both checks again on v0.96.1 (watch "waited" times: two threads at once is new since v0.91.4) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
@@ -330,7 +334,9 @@ Windows file cache).
 | Picture model load itself (20-40 s for Z-Image bf16 + text reader, ~20 GB from the drive) not changed yet | To do (idea: smaller fp8 text reader) |
 | Check the new load times on Ben's PC (the number next to "Ready", and the first picture) | Checked 2026-12-18: the direct read took 44 s (slower) |
 | Ben's model menu (2026-12-18 screenshot): "loads in 32 s" and "Tight fit" on Qwen4. Time each read way per model and keep the faster; menu shows the last 3 loads; running model shows "Fits" | Done in v0.91.5 |
-| Check the next two Qwen4 loads after v0.91.5 (the second one tries the direct read once, then the faster way sticks) | To do (Ben) |
+| Check the next two Qwen4 loads after v0.91.5 (the second one tries the direct read once, then the faster way sticks) | Superseded by v0.96.2 check below |
+| Ben's menu 2026-12-18 showed "loads in 78 s": log had 75 s because the v0.95 picture engine update downloaded and unpacked during the Qwen4 load. Update now waits for the chat model; loads during Burrow's own disk work aren't timed; read timings reset | Done in v0.96.2 |
+| Check the next three Qwen4 loads after v0.96.2 (the second tries the direct read once) | To do (Ben) |
 
 ## Ideas from ChatGPT and Gemini (batch 17, 2026-12-18)
 

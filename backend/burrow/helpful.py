@@ -475,7 +475,8 @@ def late_notes(conv: dict[str, Any], text: str, story: bool) -> list[str]:
     pc = "" if story else pc_note(text)
     if pc:
         out.append(pc)
-    for extra in ("" if story else days_note(text), "" if story else length_note(text)):
+    for extra in ("" if story else days_note(text), "" if story else length_note(text),
+                  "" if story else casual_note(text), "" if story else pick_after_vague(conv, text)):
         if extra:
             out.append(extra)
     return out
@@ -486,12 +487,26 @@ def late_notes(conv: dict[str, Any], text: str, story: bool) -> list[str]:
 _QUICK = re.compile(
     r"^\s*(is it (bad|ok|okay|safe|fine|normal|true)|is there|are there|can i|should i|do i|does|how often|how long|"
     r"how many|how much|what'?s the difference|what is the difference|difference between|why (is|do|does|are)|"
-    r"how do i|how can i|how to|what (tire|size|kind|type|temperature|temp|setting))\b"
+    r"how do i|how can i|how to|what (tire|size|kind|type|temperature|temp|setting)|what'?s the best way to|"
+    r"what('?s| is) a good \w+( \w+)?\s*\??$)\b|^\s*(is|are|can|does|do|should|will|would) [\w' -]{1,60}\?\s*$"
     r"|\bwhat (should|do) i do( right now| now)?\b|\bhow much should i\b"
     r"|^\s*[\w' -]{1,40}\bor\b[\w' ,-]{1,90}(\?|$)", re.I)
-_HOW = re.compile(r"^\s*(how do i|how can i|how to|how should i)\b|\bhow do i\b", re.I)
+_HOW = re.compile(r"^\s*(how do i|how can i|how to|how should i|what'?s the best way to)\b|\bhow do i\b", re.I)
+_SIMPLE = re.compile(r"\b(in plain english|plain words|keep it simple|simple terms|simply|like i'?m (5|five|a kid)|eli5|"
+                     r"to a (kid|child|\d+.year.old))\b", re.I)
+_CASUAL = re.compile(r"^\s*(i'?m (so )?bored|entertain me|tell me a joke|make me laugh|cheer me up|say something (fun|funny)|"
+                     r"surprise me|how are you|what'?s up|sup|hey|hi|hello)\b", re.I)
 _BIG_ASK = re.compile(r"\b(plan|write|guide|step.by.step|in detail|detailed|everything|full|complete|list|recipe|"
                       r"compare|essay|story|code|mod|explain (it )?(fully|in depth))\b", re.I)
+
+
+def casual_note(text: str) -> str:
+    """v0.96.1 (Ben's 13th check: "I'm bored, entertain me" built a 1,600-word game page)."""
+    t = (text or "").strip()
+    if not _CASUAL.search(t) or len(t.split()) > 12:
+        return ""
+    return ("SHAPE FOR THIS REPLY: casual chat. Answer like a friend in a few sentences (a joke, a riddle, a fun fact, "
+            "or a quick game played right here in the chat), under about 80 words. Don't build a page, app or artifact.")
 
 
 def length_note(text: str) -> str:
@@ -499,7 +514,10 @@ def length_note(text: str) -> str:
     v0.91.2 (Ben's 12th check): how-tos lost their numbered steps under the budget, and answers still ran 181-193
     words, so the budget is 130 and how-tos keep their steps."""
     t = (text or "").strip()
-    if not t or len(t.split()) > 25 or not _QUICK.search(t) or _BIG_ASK.search(t):
+    if t and _SIMPLE.search(t) and len(t.split()) <= 25 and not _BIG_ASK.search(t):
+        return ("LENGTH FOR THIS REPLY: the user asked for it simple. Under about 110 words, everyday words, one short "
+                "example at most. No headings.")
+    if not t or len(t.split()) > 25 or not _QUICK.search(t) or _BIG_ASK.search(t) or _CASUAL.search(t):
         return ""
     how = bool(_HOW.search(t))
     return ("LENGTH FOR THIS REPLY: a quick everyday question. Keep the answer under about 130 words (the Sources list "
@@ -508,6 +526,18 @@ def length_note(text: str) -> str:
                 "one tip." if how else
                 "The answer first, then only the three or four points that matter most. Leave out rare cases and "
                 "long tips lists."))
+
+
+def pick_after_vague(conv: dict[str, Any], text: str) -> str:
+    """v0.96.1 (Ben's 13th check: "Dig into a specific size or budget" searched three times, then only asked "What size
+    or budget are you thinking?")."""
+    from . import websearch  # late import
+    t = (text or "").strip()
+    if not t or len(t.split()) > 14 or not (websearch._VAGUE_FOLLOW.search(t) or websearch.FOLLOW_ON.search(t)):
+        return ""
+    return ("SHAPE FOR THIS REPLY: a vague follow-up. Don't answer with only a question: give your best picks for the "
+            "two or three most common choices (for example the usual sizes or budget levels) from what you know and "
+            "any results, then ask one short question to narrow it further.")
 
 
 _DAYS = re.compile(r"\b(\d+|two|three|four|five|six|seven|a)[ -]?(day|night)s?\b|\bweekend\b|\bitinerary\b|\bweek.long\b",
