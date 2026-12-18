@@ -33,7 +33,7 @@
 .pill.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
 .design-card-img { display: block; width: 100%; max-width: 660px; height: auto; margin-top: 8px; border-radius: 10px; image-rendering: pixelated; cursor: pointer; }
 
-/* v1.0.4 results shown right in the chat */
+/* v1.0.6 results shown right in the chat */
 .design-block { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .design-cube { width: 220px; height: 220px; image-rendering: pixelated; cursor: pointer; }
 .design-face { width: 150px; height: 150px; image-rendering: pixelated; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; }

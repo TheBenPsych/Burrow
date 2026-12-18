@@ -176,7 +176,7 @@ def test_page_job_starts_the_page_tool(client, monkeypatch):
     assert "Started" in out
     assert seen["body"].theme == "fantasy potions" and seen["body"].names == ["red potion", "blue potion"]
     f = _card(cid)
-    # v1.0.4 what it makes shows right under the reply, with the page as an optional extra
+    # v1.0.6 what it makes shows right under the reply, with the page as an optional extra
     assert f["choice"]["kind"] == "made" and f["made"]["type"] == "batch" and f["made"]["id"] == "b1"
     assert f["choice"]["options"][0]["label"] == "Open in " + chatfirst.PAGES["games"][0]
     # a failure is said plainly, and unknown jobs list the real ones

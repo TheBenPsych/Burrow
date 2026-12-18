@@ -431,8 +431,8 @@ Windows file cache).
 
 | Item | Status |
 |---|---|
-| Show what tools make (textures, blocks, logos, icons, sounds, 3D) inside the chat, page only as an extra | Done in v1.0.4 |
-| "Make a minecraft grass block" made a flat, basic square: make proper blocks (all faces, real texture) | Done in v1.0.4 |
-| Ask for changes to a design from the chat | Done in v1.0.4 |
+| Show what tools make (textures, blocks, logos, icons, sounds, 3D) inside the chat, page only as an extra | Done in v1.0.6 |
+| "Make a minecraft grass block" made a flat, basic square: make proper blocks (all faces, real texture) | Done in v1.0.6 |
+| Ask for changes to a design from the chat | Done in v1.0.6 |
 | Ben to re-test "Make a minecraft grass block" on his PC | To do |
 

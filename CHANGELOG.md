@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.0.4] – 2026-12-18 · What you make shows up in the chat, and real Minecraft blocks
+## [1.0.6] – 2026-12-18 · What you make shows up in the chat, and real Minecraft blocks
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
