@@ -76,7 +76,9 @@ function Props() {
   const [kitStatus, setKitStatus] = useState<KitStatus | null>(null);
   const [error, setError] = useState("");
   const [shown, setShown] = useState("");
-  const loadKit = () => req<{ kit: KitStatus }>("GET", "/api/figures/status").then((r) => setKitStatus(r.kit)).catch(() => {});
+  // v0.99.0 any ready 3D model will do; otherwise offer TRELLIS.2 (the one Burrow suggests)
+  const loadKit = () => req<{ kit: KitStatus; models: KitStatus[] }>("GET", "/api/figures/status").then((r) =>
+    setKitStatus(r.models?.find((m) => m.ready) || r.models?.[0] || r.kit)).catch(() => {});
   useEffect(() => {
     req<{ kits: Record<string, string[]>; scan_ready: boolean }>("GET", "/api/3d/options").then((o) => { setOpts(o); setItems(o.kits.dungeon.join(", ")); }).catch(() => {});
     loadKit();
@@ -87,7 +89,7 @@ function Props() {
     return () => clearInterval(t);
   }, [kit]);
   return <div className="stack">
-    {kitStatus && !kitStatus.ready && <KitCard kit={kitStatus} installUrl="/api/figures/install" onChanged={loadKit} primary />}
+    {kitStatus && !kitStatus.ready && <KitCard kit={kitStatus} installUrl={`/api/figures/install?model=${kitStatus.key === "figure" ? "hunyuan21" : kitStatus.key}`} onChanged={loadKit} primary />}
     <div className="card stack" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{Object.keys(opts?.kits || {}).map((k) =>
         <button key={k} className={"chip small" + (theme === k ? " on" : "")} onClick={() => { setTheme(k); setItems(opts!.kits[k].join(", ")); }}>{k}</button>)}</div>

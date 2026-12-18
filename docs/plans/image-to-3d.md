@@ -1,4 +1,4 @@
-# Plan: Image to 3D tool (planned, not built)
+# Plan: Image to 3D tool (built in v0.99.0: TRELLIS.2 or Hunyuan3D 2.1, detail pass, 3MF; see shape3d.py)
 
 Ben asked on 2026-12-15: drop in a picture (for example an anime character), an installable picture-to-3D model
 turns it into a 3D model, preview it, and export STL or 3MF for a 3D printer. 3D models should be one more kind of

@@ -49,8 +49,8 @@ Ben (2026-12-18): "Find more things we need to fix or add". Yes to 9 of 10 (No t
 | --- | --- | --- |
 | F | Every Get it button checked for real on GitHub, the two biggest code files split up, faster first picture (lighter text reader, kept only if pictures match) | Done (v0.98.0) |
 | G | Change a picture with one sentence (Ideogram 4.6 Dev), sharper cut-outs (BiRefNet v2) | Done (v0.98.0, shipped with F) |
-| H | Clips up to 20 seconds from one picture (FastPAN2, test clip first), Picture to 3D with a detail pass (Direct3D-V3) | Next |
-| I | Chat-first leftovers, new model alerts | Planned |
+| H | Clips up to 20 seconds from one picture (FastPAN2, test clip first), Picture to 3D with a detail pass (Direct3D-V3) | Done (v0.99.0) |
+| I | Chat-first leftovers, new model alerts | Next |
 
 ## Chat-first, like Claude (from v0.80.0)
 
@@ -82,7 +82,7 @@ https://claude.ai/artifact/N6PE2ciUk9mAPmPo6fjpqQ
 | Everyday answers like Claude | a bank of 123 everyday questions run by "Check chat answers"; Claude judges the saved answers; routing checked in every test run; fixes from three full checks | Started (v0.83.1), fixes v0.83.2-v0.84.1 |
 | Project chats that work like Claude's | "Check project chats" runs test projects through the coordinator and threads; Claude judges the saved runs and tunes them | Started (v0.91.0) |
 
-## Image to 3D (planned, not built)
+## Image to 3D (from v0.99.0)
 
 Ben (2026-12-15): picture in, 3D model out, preview, export STL or 3MF for a 3D printer, with 3D models as an
 installable model kind. Plan: [docs/plans/image-to-3d.md](docs/plans/image-to-3d.md).
@@ -90,8 +90,9 @@ installable model kind. Plan: [docs/plans/image-to-3d.md](docs/plans/image-to-3d
 | Part | What | Status |
 |---|---|---|
 | Room in the design | older Burrows skip model kinds they don't know in the recommended list | Done (v0.88.2) |
-| Choice of 3D models | TRELLIS.2 (default, MIT), Pixal3D, Hunyuan3D; "3D" filter on the Models page | Planned |
-| 3MF export | next to the STL and GLB the Figure tool makes now | Planned |
+| Choice of 3D models | TRELLIS.2 (suggested, MIT) or Hunyuan3D 2.1, picked on the 3D figure screen; Pixal3D and a "3D" filter on the Models page later | Done (v0.99.0, Pixal3D and filter still planned) |
+| Detail pass | Direct3D-V3 1.1 sharpens the rough shape (when the picture engine has its workflow) | Done (v0.99.0) |
+| 3MF export | next to the STL and GLB the Figure tool makes now | Done (v0.99.0) |
 
 ## Pixel Designer (v0.87.0)
 
