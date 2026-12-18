@@ -320,3 +320,31 @@ def test_one_lane_engines_keep_one_thread_at_a_time(monkeypatch):
     from burrow import goals, llm
     monkeypatch.setattr(llm.manager, "lanes", 1)
     assert goals.side_by_side() == 1
+
+
+# ---------------------------------------------------------------- v0.94.1 (third runs)
+
+def test_third_chat_check_routing():
+    from burrow import helpful, modes, selfcheck
+    for q in ("how much caffeine is too much in a day",
+              "What does 'git stash' do and when would I use it?", "How many months have 28 days?",
+              "If my flight leaves at 2:45pm and I need to be there 2 hours early with a 40 minute drive, when should I leave?",
+              "What's a good credit score?"):
+        assert not modes.might_need_web(q, False), q
+    for q in ("what was the score of the eagles game", "Look up reviews for the Dyson V15", "best air fryer under $100",
+              "toilet keeps running after flushing"):
+        assert modes.might_need_web(q, False), q
+    for c in selfcheck.bank(True):  # every case that must search still does
+        if "searched" in c.get("expect", []):
+            assert modes.might_need_web(c["say"], False), c["id"]
+    assert helpful.casual_note("I'm bored, entertain me") and not helpful.length_note("I'm bored, entertain me")
+    assert "110" in helpful.length_note("What's a 401k in plain English?")
+    assert helpful.length_note("Is 16GB of RAM enough for gaming in 2026?")
+    assert helpful.pick_after_vague({}, "Dig into a specific size or budget")
+
+
+def test_coordinator_must_chain_pieces_in_order():
+    from burrow import threads
+    assert "start_thread" not in threads.coordinator_tools("First make 5 octopus facts, then write a story using them")
+    assert "start_thread" in threads.coordinator_tools("Write a packing checklist grouped by person")
+    assert "ONE thread" in threads.GATHER_RULES

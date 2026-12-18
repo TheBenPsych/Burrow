@@ -429,7 +429,7 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
         from . import threads as _th
         msgs[0]["content"] = _th.GATHER_RULES
         if only is None:
-            only = _th.coordinator_tools()
+            only = _th.coordinator_tools(question)
     msgs += [{"role": m["role"], "content": m["content"]} for m in history[-6:]
              if m["role"] in ("user", "assistant") and isinstance(m.get("content"), str)]
     if not msgs[-1:] or msgs[-1]["role"] != "user" or msgs[-1]["content"] != question:
@@ -512,6 +512,8 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             _log(conv, {"tool": call["name"], "args": (call.get("arguments") or "")[:400], "result": text[:300]})
             done.append(f"[{call['name']}]" + ("\n" if text.startswith("[1] ") else " ") + text)
             msgs.append({"role": "tool", "tool_call_id": call["id"], "content": text})
+        if coord and used & {"start_thread", "split_into_threads", "try_two_ways", "message_thread"}:
+            break  # v0.94.1 the work is handed over: no more rounds of checking on threads that just started
     if coord and pid:
         from . import threads as _th
         kind = "" if used & _th.THREAD_TOOLS else _th.missed(question, pid)

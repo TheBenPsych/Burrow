@@ -123,14 +123,24 @@ GATHER_RULES = (
     "to write, make, plan or create something longer than a short answer (a story, chapters, a guide, characters, a "
     "list with amounts, games with rules), call split_into_threads: one thread per separate piece, or a single "
     "thread for one piece. When a later piece needs an earlier one (characters, then a scene using them; an outline, "
-    "then chapters), set in_order true. When the user changes or adds to work a thread is doing or did, call "
+    "then chapters; first X, then Y), set in_order true and list BOTH pieces in the same call: never start only the "
+    "first. Split only into separate pieces the user asked for: one list or document with sections (grouped by "
+    "person, by day, by room) is ONE thread, and use at most 3 threads unless the user names more pieces. When the "
+    "user changes or adds to work a thread is doing or did, call "
     "message_thread with that thread's title and the change. For a quick question or a question about what the "
     "threads made, use no tool or ask_project. Never put the work itself in a tool call.")
 
 
-def coordinator_tools() -> list[str]:
+_THEN = re.compile(r"\b(and )?then\b|\bafter that\b|\busing (those|these|them|that|it)\b|\bmust wait\b|\bshould wait\b",
+                   re.I)
+
+
+def coordinator_tools(question: str = "") -> list[str]:
+    """v0.94.1 (Ben's project check: "first 5 facts, then a story using them" started only the facts thread): an ask
+    with pieces in order gets split_into_threads only, so both pieces start, chained."""
     from . import agent  # late import (agent imports this module)
-    return [n for n in agent.ACTIONS if n not in HANDS_OFF]
+    skip = HANDS_OFF | ({"start_thread"} if _THEN.search(question or "") and _WORK.search(question or "") else set())
+    return [n for n in agent.ACTIONS if n not in skip]
 
 
 _WORK = re.compile(r"\b(write|make|create|draft|design|plan|build|draw|compose|outline|come up with|put together|"
