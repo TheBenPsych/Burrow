@@ -2,8 +2,6 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from test_music import install_kit
-
 
 @pytest.fixture(scope="module")
 def client():
@@ -27,9 +25,10 @@ def test_lists_every_kind(client):
         assert isinstance(i["size_mb"], int) and i["fit"]
 
 
-def test_installed_kit_shows_ready(client):
+def test_installed_kit_shows_ready(client, monkeypatch):
     from burrow import music
-    install_kit(music.SFX)
+    # pretend its files are there (real files would make later tests think sound effects are installed)
+    monkeypatch.setattr(music.SFX, "find", lambda fk: {"id": "x", "files": ["x"], "kind": "checkpoint"})
     sfx = next(i for i in client.get("/api/models/extras").json()["items"] if i["id"] == "kit:sfx")
     assert sfx["ready"] and sfx["missing_mb"] == 0
 
