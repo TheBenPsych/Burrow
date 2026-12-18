@@ -81,6 +81,7 @@ def test_direct_read_when_engine_has_it(monkeypatch, tmp_path):
     from burrow import db, llm
     path = tmp_path / "m.gguf"
     assert llm.engine_has_dio(HELP_DIO) and not llm.engine_has_dio(HELP_NEW)
+    db.set_setting(llm.READ_TIMES, {"m": {"none": 30.0}})
     assert llm.read_mode(HELP_DIO, "m", [path], lambda p: 0.0) == "dio"
     assert llm.read_mode(HELP_DIO, "m", [path], lambda p: 0.8) == "none"  # mostly in RAM already
     assert llm.read_mode(HELP_NEW, "m", [path], lambda p: 0.0) == "none"  # older engine
@@ -94,6 +95,32 @@ def test_direct_read_when_engine_has_it(monkeypatch, tmp_path):
     assert args[-2:] == ["--load-mode", "dio"] and mapped is False and read_in is True
     assert llm.file_args(0, HELP_DIO, windows=True, read="dio") == (["--load-mode", "dio"], False, False)
     assert llm.file_args(0, HELP_DIO, windows=False, read="dio") == ([], False, False)
+
+
+def test_read_mode_keeps_the_faster_read():
+    """v0.91.5: start with the usual read, try the direct read once, keep whichever was faster on this PC."""
+    from pathlib import Path
+
+    from burrow import db, llm
+    path = Path("m.gguf")
+    db.set_setting(llm.READ_TIMES, {})
+    assert llm.read_mode(HELP_DIO, "q", [path], lambda p: 0.0) == "none"  # nothing timed yet
+    llm.note_read_time("q", "none", 21.0)
+    assert llm.read_mode(HELP_DIO, "q", [path], lambda p: 0.0) == "dio"  # try the direct read once
+    llm.note_read_time("q", "dio", 44.0)  # Ben's PC, 2026-12-18
+    assert llm.read_mode(HELP_DIO, "q", [path], lambda p: 0.0) == "none"
+    db.set_setting(llm.READ_TIMES, {"q": {"none": 30.0, "dio": 10.0}})
+    assert llm.read_mode(HELP_DIO, "q", [path], lambda p: 0.0) == "dio"
+    llm.note_read_time("q", "cached", 3.0)  # ignored
+    assert set(db.get_setting(llm.READ_TIMES)["q"]) == {"none", "dio"}
+
+
+def test_menu_load_time_uses_recent_loads():
+    from burrow import db, speedwatch
+    db.set_setting(speedwatch.REAL, {"q": {"load_s": 60.0, "loads": 9}})
+    for s in (24.0, 22.0, 26.0):
+        speedwatch.note_load("q", s)
+    assert speedwatch.real_speed()["q"]["load_s"] == 24
 
 
 def test_preloader_reports_cached_share(tmp_path, monkeypatch):

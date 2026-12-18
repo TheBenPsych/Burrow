@@ -26,6 +26,22 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 ### Performance fixes
 - **Expert cache for mixture models** (like Qwen4-35B-A3B) when part of the model has to sit in normal RAM: the most
   used parts are kept on the graphics card, only in room the fit check already left spare.
+
+## [0.91.5] – 2026-12-18 · Qwen4 loads the quicker way again
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Performance fixes
+- **Chat models load the quicker way on your PC**: the "read straight from the drive" switch from 0.90.3 turned out
+  slower on your PC (Qwen4 took 44 seconds instead of about 21). Burrow now starts with the usual read, tries the other
+  way once, times both, and keeps whichever is faster for each model.
+
+### Bug fixes
+- **The "loads in" time in the model menu is current**: it now shows the last three loads instead of a long average
+  that still counted slow loads from weeks ago.
+- **The model that's running shows "Fits"**: a model already running fully on the graphics card no longer says
+  "Tight fit".
+
 ## [0.91.4] – 2026-12-18 · Two project threads at once
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

@@ -328,7 +328,9 @@ Windows file cache).
 | Preload as much of the last picture model as fits in spare RAM (was all or nothing) | Done in v0.90.3 |
 | "Starting the image engine" message shows the measured time on this PC | Done in v0.90.3 |
 | Picture model load itself (20-40 s for Z-Image bf16 + text reader, ~20 GB from the drive) not changed yet | To do (idea: smaller fp8 text reader) |
-| Check the new load times on Ben's PC (the number next to "Ready", and the first picture) | To do (Ben) |
+| Check the new load times on Ben's PC (the number next to "Ready", and the first picture) | Checked 2026-12-18: the direct read took 44 s (slower) |
+| Ben's model menu (2026-12-18 screenshot): "loads in 32 s" and "Tight fit" on Qwen4. Time each read way per model and keep the faster; menu shows the last 3 loads; running model shows "Fits" | Done in v0.91.5 |
+| Check the next two Qwen4 loads after v0.91.5 (the second one tries the direct read once, then the faster way sticks) | To do (Ben) |
 
 ## Ideas from ChatGPT and Gemini (batch 17, 2026-12-18)
 
