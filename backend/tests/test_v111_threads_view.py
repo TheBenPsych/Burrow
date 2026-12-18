@@ -1,5 +1,4 @@
-"""v1.0.4 (Ben's Minecraft mod test): plans that are documents, threads that speak in their own chat, go-aheads."""
-from burrow import goals
+"""v1.1.1 (Ben's Minecraft mod test): plans that are documents, threads that speak in their own chat, go-aheads."""
 
 DOC_REPLY = """Researching Minecraft Java Edition 26.1.2 world generation
 Now let me research the current state of mods
@@ -26,10 +25,12 @@ Here is the comprehensive design document:
 
 
 def test_a_document_is_not_a_plan():
+    from burrow import goals
     assert goals.clean_plan(DOC_REPLY) == []
 
 
 def test_a_real_plan_is_kept_and_capped():
+    from burrow import goals
     plan = "Set up the mod project\n- Add the deep layer\n2. Make the crystal caves\nWrite the Dweller mob\nTest it"
     assert goals.clean_plan(plan) == ["Set up the mod project", "Add the deep layer", "Make the crystal caves",
                                       "Write the Dweller mob", "Test it"]
@@ -37,6 +38,7 @@ def test_a_real_plan_is_kept_and_capped():
 
 
 def test_plan_from_the_ask_itself():
+    from burrow import goals
     ask = ("Create a design document.\n\n1. **Mod Identity**: name, mod ID\n2. **World Generation**: the layer\n"
            "3. **Structures** - ruins\n")
     steps = goals.plan_from_goal(ask)
@@ -60,13 +62,13 @@ def client():
 
 @pytest.fixture()
 def project(client):
-    p = client.post("/api/projects", json={"name": "v1.0.4 thread test"}).json()
+    p = client.post("/api/projects", json={"name": "v1.1.1 thread test"}).json()
     yield p
     client.delete(f"/api/projects/{p['id']}")
 
 
 def test_waiting_plan_speaks_in_its_chat_and_a_card_pick_starts_it(client, project, monkeypatch):
-    from burrow import chatfirst, db, threads
+    from burrow import chatfirst, db, goals, threads
     monkeypatch.setattr(goals, "kick", lambda: None)
     pid = project["id"]
     cid = client.post(f"/api/projects/{pid}/coordinator").json()["id"]
@@ -91,7 +93,7 @@ def test_waiting_plan_speaks_in_its_chat_and_a_card_pick_starts_it(client, proje
 
 
 def test_message_thread_on_a_waiting_plan_is_honest(client, project, monkeypatch):
-    from burrow import threads
+    from burrow import goals, threads
     monkeypatch.setattr(goals, "kick", lambda: None)
     pid = project["id"]
     cid = client.post(f"/api/projects/{pid}/coordinator").json()["id"]
@@ -107,7 +109,7 @@ def test_message_thread_on_a_waiting_plan_is_honest(client, project, monkeypatch
 
 
 def test_a_question_shows_in_the_thread_and_an_answer_there_closes_it(client, project, monkeypatch):
-    from burrow import db, threads
+    from burrow import db, goals, threads
     monkeypatch.setattr(goals, "kick", lambda: None)
     pid = project["id"]
     client.post(f"/api/projects/{pid}/coordinator")

@@ -453,3 +453,6 @@ Windows file cache).
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
 | 27.10 Planner and writer blind test (story paused: test only) | To do |
 | 27.11 Try Anima Turbo (asks before download) | To do |
+| Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.1 |
+| Clicking a thread opens it in the same right half, not a new page | Done in v1.1.1 |
+| Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.1 |

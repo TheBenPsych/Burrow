@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.1.1] – 2026-12-18 · Project threads talk in their own chat and open beside the coordinator
+
+### Changes
+- **A thread opens in the right half of the screen**, next to the coordinator chat, the way Claude's projects do,
+  instead of on a page of its own. You see its checklist, everything it wrote, its questions with answer buttons and a
+  box to reply to it. A back arrow returns to the thread list; the expand button still opens it as a full page.
+- **Every thread starts with its own reply**: its plan, step by step, and either "press Start" (when the plan waits for
+  you) or "on it". Questions a thread asks now show in its chat too, and your answer appears under them.
+- **Typing in a thread's own chat goes to the thread** (as an answer or a change) instead of getting a separate reply.
+
+### Bug fixes
+- **A thread's plan could turn into 20 lines of a document.** The plan writer sometimes did the work instead of
+  planning it, and every line became a step. It now asks again, and if it still gets no real plan it builds the steps
+  from the items in your ask. Plans are at most 10 steps.
+- **Picking an option in the coordinator didn't start the thread** waiting for Start, though the reply said it had.
+  A go-ahead (an option you tapped, "yes", "go ahead") now starts the waiting plan, and the coordinator is told plainly
+  when a plan is still waiting so it can't claim otherwise.
+- A change sent to a plan that waits for Start now rewrites the plan with the change.
+- Pressing Start while a plan was still being written could put it back to waiting.
+- Threads no longer show "This message didn't get a reply" under their first message.
+
 ## [1.1.0] – 2026-12-18 · Picture checks (batch 27, part 1)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
