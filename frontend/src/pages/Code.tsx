@@ -227,6 +227,8 @@ function HelperSettings() {
           onChange={(e) => save({ code_self_check: e.target.checked })} /> Check code in chat replies for mistakes before it's final (a little slower)</label>
         <label className="row" style={{ marginBottom: 14, marginTop: -6 }}><input type="checkbox" checked={s.page_check !== false}
           onChange={(e) => save({ page_check: e.target.checked })} /> Check web pages at phone and PC size before you see them (a few seconds)</label>
+        <label className="row" style={{ marginBottom: 14, marginTop: -6 }}><input type="checkbox" checked={s.three_looks !== false}
+          onChange={(e) => save({ three_looks: e.target.checked })} /> Show three looks to pick from before making a new web page</label>
         <label className="row" style={{ marginBottom: 14, marginTop: -6 }}><input type="checkbox" checked={s.code_long_jobs}
           onChange={(e) => save({ code_long_jobs: e.target.checked })} /> Long jobs: keep going past {60} steps while the plan keeps moving forward (up to 240)</label>
         <label className="field"><span className="lbl">Standing instructions (it reads these every step)</span>

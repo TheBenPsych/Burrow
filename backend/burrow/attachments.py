@@ -475,7 +475,7 @@ def files_block(cid: str, history: list[dict[str, Any]], question: str, budget_t
         part, whole = best_parts(text, question, room)
         left -= approx_tokens(part)
         head = f"=== {f['name']}" + (f" ({f['pages']} pages)" if f.get("pages") else "") + " ==="
-        if f.get("kind") in ("video", "audio"):  # v0.97.0 the timeline Burrow wrote while watching it
+        if f.get("kind") in ("video", "audio"):  # v0.96.0 the timeline Burrow wrote while watching it
             head += (" (what Burrow saw and heard in it, with times. Give times as [m:ss] so the user can jump there; "
                      "use the look_closer tool when the question needs more than this)")
         if not whole:

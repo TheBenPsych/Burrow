@@ -616,10 +616,24 @@ try:  # v0.65.0 calendar, lists and spending from any chat
 except Exception:  # noqa: BLE001
     pass
 
-try:  # v0.97.0 look closer at a video in the chat
+try:  # v0.96.0 look closer at a video in the chat
     from . import watch as _watch
     ACTIONS.update(_watch.ACTIONS)
     EXTRA_WANTS.append(re.compile(r"\b(video|recording|footage|on screen|\d{1,2}:\d{2})\b", re.I))
+except Exception:  # noqa: BLE001
+    pass
+
+try:  # v0.97.0 one question across all your things
+    from . import askall as _askall
+    ACTIONS.update(_askall.ACTIONS)
+    EXTRA_WANTS.append(re.compile(rf"\b({_askall.WANTS})\b", re.I))
+except Exception:  # noqa: BLE001
+    pass
+
+try:  # v0.97.0 forgotten subscriptions
+    from . import subs as _subs
+    ACTIONS.update(_subs.ACTIONS)
+    EXTRA_WANTS.append(re.compile(rf"\b({_subs.WANTS})\b", re.I))
 except Exception:  # noqa: BLE001
     pass
 

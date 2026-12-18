@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { copy, readFileAs } from "../bridges";
 import { ErrorNote } from "../components/CopyForClaude";
 import { Markdown } from "../components/Markdown";
-import { DayEvent, everydayApi, HelperDoc, Receipt, SpendMonth, Todo } from "../everyday";
+import { DayEvent, everydayApi, HelperDoc, Receipt, SpendMonth, Sub, Todo } from "../everyday";
 
 type Tab = "today" | "spending" | "meals" | "letter" | "trip" | "shopping" | "job" | "email";
 const TABS: [Tab, string][] = [["today", "Calendar & to-dos"], ["spending", "Spending"], ["meals", "Fridge to meals"],
@@ -175,6 +175,43 @@ function Spending() {
       {data.rows.length === 0 && <p className="hint">Nothing yet this month.</p>}
       <a className="btn small" href="/api/everyday/spending.csv" download style={{ marginTop: 8 }}>Save for a spreadsheet (.csv)</a>
     </div>}
+    <Subscriptions onAdded={load} />
+  </div>;
+}
+
+/** v0.97.0 (batch 17, 15) repeating charges found in the spending, so forgotten subscriptions stand out. */
+function Subscriptions({ onAdded }: { onAdded: () => void }) {
+  const [data, setData] = useState<{ subs: Sub[]; per_year: number } | null>(null);
+  const [note, setNote] = useState("");
+  const load = () => everydayApi.subs().then(setData).catch((e) => setNote(err(e)));
+  useEffect(() => { load(); }, []);
+  const statement = async (f?: File) => {
+    if (!f) return;
+    setNote("Reading the statement…");
+    try { const r = await everydayApi.statement(await f.text()); setNote(`Read ${r.read} payments out, ${r.added} new.`); load(); onAdded(); }
+    catch (e) { setNote(err(e)); }
+  };
+  const live = (data?.subs || []).filter((s) => !s.stopped);
+  return <div className="card">
+    <h2>Repeating charges</h2>
+    <p className="hint">Subscriptions and other charges that come back every week, month or year, found in your spending.
+      Add a bank statement (.csv from your bank's website) to find the ones you've forgotten. It stays on this PC.</p>
+    <label className="btn small">Add a bank statement (.csv)
+      <input type="file" hidden accept=".csv,.tsv,text/csv" onChange={(e) => { statement(e.target.files?.[0]); e.target.value = ""; }} /></label>
+    {note && <p className="faint small">{note}</p>}
+    {data && live.length > 0 && <p style={{ marginTop: 10 }}><b>About {data.per_year.toFixed(2)} a year</b> across {live.length} repeating charge{live.length === 1 ? "" : "s"}.</p>}
+    {data && live.length === 0 && <p className="hint">None found yet. Burrow needs two or more charges from the same place.</p>}
+    <table className="spend-table"><tbody>
+      {(data?.subs || []).map((s) => <tr key={s.key} style={{ opacity: s.stopped ? 0.55 : 1 }}>
+        <td>{s.name}{s.price_up > 0 && <span className="faint small"> · price up {s.price_up.toFixed(2)}</span>}
+          {s.stopped && <span className="faint small"> · looks stopped</span>}</td>
+        <td>{s.amount.toFixed(2)} every {s.every}</td>
+        <td className="faint small">{s.per_year.toFixed(2)} a year · next {s.next}</td>
+        <td style={{ whiteSpace: "nowrap" }}>{!s.stopped && <>
+          <button className="btn ghost small" onClick={() => everydayApi.remindSub(s.key).then((r) => setNote(r.note)).catch((e) => setNote(err(e)))}>Remind me to cancel</button>
+          <button className="btn ghost small" onClick={() => everydayApi.keepSub(s.key, !s.kept).then(load)}>{s.kept ? "Kept ✓" : "Keep"}</button></>}</td>
+      </tr>)}
+    </tbody></table>
   </div>;
 }
 

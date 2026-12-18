@@ -1,4 +1,4 @@
-"""v0.97.0 (batch 17, ideas 1 and 2) Burrow watches and listens to videos and recordings you put in a chat.
+"""v0.96.0 (batch 17, ideas 1 and 2) Burrow watches and listens to videos and recordings you put in a chat.
 
 Attach a video or a recording to a chat message (or drop it on the message box). While you type, Burrow:
 - writes down what is said, with times (the speech reader, on the processor),

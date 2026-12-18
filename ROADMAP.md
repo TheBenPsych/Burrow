@@ -26,7 +26,7 @@ Batch 17: ideas from ChatGPT (GPT-6.3 Astra) and Gemini (Gemini 4 Neon), all 16 
 | C | Stops asking what you always answer the same, best model for each job from your own tests | Done (v0.94.0) |
 | D | Newer picture engine with roll-back, Spark Attention for clips, songs up to 10 minutes (ACE Music V1 Flash). BEN3 and Unlimited-SVG blocked (see TODO) | Done (v0.95.0) |
 | E1 | Keep at it with a time limit, tell a running job more, no re-reading, proof for "done", rules for each kind of action, videos seen and heard, ask about a video, clip self-check, shot list, page checks, 3D fit and drawing | Done (v0.96.0) |
-| E2 | Batch 17: three looks before a page, take over the browser, research both sides, forgotten subscriptions, one question across your things | Next |
+| E2 | Batch 17: three looks before a page, take over the browser, research both sides, forgotten subscriptions, one question across your things | Done (v0.97.0) |
 
 ## Chat-first, like Claude (from v0.80.0)
 

@@ -109,6 +109,8 @@ export type ArtifactItem = { id: string; title: string; type: "html" | "svg" | "
 export type ReplyStyle = { id: string; name: string; blurb?: string; text: string; sample?: string; custom?: boolean };
 export type StylesInfo = { styles: ReplyStyle[]; default: string };
 export type StyleIn = { name: string; text: string; sample: string };
+/** v0.97.0 one search across all your things: files, notes, calendar, spending, drafts, pictures and more. */
+export type AllHit = { where: string; title: string; text: string; when: string; open: { chat?: string; message?: string; href?: string } };
 export type SearchHit = { conversation_id: string; message_id?: string; title: string; snippet: string; project_id: string | null; updated_at: number };
 export type ProjectNote = { id: string; project_id: string; title: string; content: string; enabled: boolean; created_at: number;
   keys?: string };
@@ -161,7 +163,7 @@ export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb:
 export type OnlineChecks = "updates" | "off" | "all";
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number; online_checks: OnlineChecks;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; auto_continue?: boolean; auto_load_on_start?: boolean; keep_warm: boolean;
-  artifacts: boolean; pictures: boolean; web_auto?: boolean; face_fix: boolean; look_check: boolean; clip_check?: boolean; face_match?: boolean; look_tune?: boolean; learn_usuals?: boolean; best_model_auto?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
+  artifacts: boolean; pictures: boolean; web_auto?: boolean; face_fix: boolean; look_check: boolean; clip_check?: boolean; both_sides?: boolean; face_match?: boolean; look_tune?: boolean; learn_usuals?: boolean; best_model_auto?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number };
   sampling_mode: "model" | "mine"; no_repeat: NoRepeat; fast_replies: boolean;
   sampling_now: { model: string; label: string; temperature: number; top_p: number | null; top_k: number | null;
@@ -355,7 +357,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
 // ---------- coding helper (Stage 8) ----------
 export type CodeSettings = { code_model: string; code_ctx: number; code_mem_mb: number; code_timeout_min: number;
   code_fail_limit: number; code_think: boolean; code_instructions: string; code_web_default: boolean;
-  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; code_long_jobs: boolean; page_check?: boolean; models: { id: string; name: string }[]; auto_name: string; test_in_game?: boolean };
+  coding_mode: boolean; code_self_check: boolean; code_auto_build: boolean; code_long_jobs: boolean; page_check?: boolean; three_looks?: boolean; models: { id: string; name: string }[]; auto_name: string; test_in_game?: boolean };
 export type CodeProject = { id: string; name: string; starter: string; created_at: number; updated_at: number; burrow_project?: string | null };
 export type CodeFile = { path: string; dir: boolean; depth: number; size?: number; heavy?: boolean };
 export type CodeTaskInfo = { id: string; title: string; state: string; created_at: number; updated_at: number };
@@ -400,7 +402,7 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; auto_continue?: boolean; auto_load_on_start?: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; web_auto: boolean; face_fix: boolean; look_check: boolean; clip_check?: boolean; face_match?: boolean; look_tune?: boolean; learn_usuals?: boolean; best_model_auto?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean;
+    artifacts: boolean; pictures: boolean; web_auto: boolean; face_fix: boolean; look_check: boolean; clip_check?: boolean; both_sides?: boolean; face_match?: boolean; look_tune?: boolean; learn_usuals?: boolean; best_model_auto?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean;
     sampling_mode: "model" | "mine"; no_repeat: NoRepeat; fast_replies: boolean }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
@@ -477,6 +479,7 @@ export const api = {
   branchFrom: (cid: string, mid: string) => req<{ messages: Message[]; versions: Versions }>("POST", `/api/conversations/${cid}/messages/${mid}/branch`),
   switchVersion: (cid: string, vid: string) => req<{ messages: Message[]; versions: Versions }>("POST", `/api/conversations/${cid}/versions/${vid}`),
   search: (q: string) => req<SearchHit[]>("GET", `/api/search?q=${encodeURIComponent(q)}`),
+  searchAll: (q: string) => req<AllHit[]>("GET", `/api/ask-all?q=${encodeURIComponent(q)}`),
   facts: (cid: string) => req<FactsState>("GET", `/api/conversations/${cid}/facts`),
   suggestFacts: (cid: string) => req<FactsState & { facts: string[]; found: number }>("POST", `/api/conversations/${cid}/facts`),
   saveFacts: (cid: string, facts: string[], drop: string[] = []) => req<FactsState & { note: ProjectNote | null }>("POST", `/api/conversations/${cid}/facts/save`, { facts, drop }),

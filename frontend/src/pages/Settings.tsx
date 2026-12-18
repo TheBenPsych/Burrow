@@ -695,6 +695,7 @@ function CapabilitiesCard({ s, save, go }: { s: Settings; save: (p: Parameters<t
     { name: "Pages and apps", about: "The AI can build web pages, small apps, diagrams and documents that open beside the chat.", on: s.artifacts, set: (v) => save({ artifacts: v }), more: "chat" },
     { name: "Pictures in chats", about: "The AI can draw pictures in new chats when a picture helps.", on: s.pictures, set: (v) => save({ pictures: v }), more: "pictures" },
     { name: "Web search by itself", about: "When a chat's web search is on Auto, the AI looks things up when it needs to. Every search is shown.", on: s.web_auto !== false, set: (v) => save({ web_auto: v }), more: "privacy" },
+    { name: "Research weighs both sides", about: "When a Research question has more than one fair answer (should I, A or B, does it really work), Burrow searches each side and says which the better sources back.", on: s.both_sides !== false, set: (v) => save({ both_sides: v }), more: "privacy" },
     { name: "Memory about you", about: "The AI uses what you asked Burrow to remember about you, in every chat.", on: !!mem,
       set: async (v) => { setMem(v); try { setMem((await api.saveYou({ memory_on: v })).memory_on); } catch { setMem(!v); } }, more: "you" },
     { name: "Done sound", about: "A soft sound when a reply is done, so you can look away while it writes.", on: sound,

@@ -349,8 +349,11 @@ Windows file cache).
 | 17.4 Shot list before a longer clip | Done in v0.96.0 |
 | 17.5 Pages checked at phone and PC size (pagecheck.py) | Done in v0.96.0 |
 | 17.7 3D parts that fit + measured drawing (meshkit.fit_report, drawing_svg) | Done in v0.96.0 |
-| 17.6, 17.10 Three looks before a page, take over the browser | To do (E2) |
-| 17.13, 17.15, 17.16 Research both sides, forgotten subscriptions, one question across your things | To do (E2) |
+| 17.6 Three looks before a page (chatfirst._three_looks, "looks" card) | Done in v0.97.0 |
+| 17.10 Take over the browser (browse take / take/act / hand-back) | Done in v0.97.0 |
+| 17.13 Research weighs both sides (websearch.both_sides) | Done in v0.97.0 |
+| 17.15 Forgotten subscriptions (subs.py, bank statement .csv) | Done in v0.97.0 |
+| 17.16 One question across your things (askall.py, search box) | Done in v0.97.0 |
 | Show Ben a batch of deeper mechanics | Done (batch 18 on the idea picker) |
 | Batch 18 picks: 13 Yes, No to "learns your picture taste" | Done (logged) |
 | 18.6 Tool calls that never break | Done in v0.92.0 |

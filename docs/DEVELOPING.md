@@ -52,6 +52,9 @@ backend/burrow/      FastAPI app (Python 3.12)
   clipcheck.py       v0.96.0 clip self-check (motion, askcheck tags, facematch on frames); video.py redoes Fast clips
                      once. chatfirst.shot_list + card kind "shots" for 10/15 s clips
   pagecheck.py       v0.96.0 html artifacts opened offline in Playwright at 390 and 1366 px (main._page_check card)
+  subs.py            v0.97.0 repeating charges from spending + bank statement CSVs (read_statement, find, card buttons)
+  askall.py          v0.97.0 one question across chats, files, notes, calendar, to-dos, spending, drafts, pictures
+                     (search_my_things tool, /api/ask-all for the Ctrl+K box); websearch.both_sides for Research
   meshkit.py         v0.96.0 also fit_report (two parts' gap/overlap) and drawing_svg; /api/3d/print/fit, /drawing
   comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
   families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,

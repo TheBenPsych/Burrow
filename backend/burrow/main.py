@@ -215,8 +215,12 @@ app.include_router(modeltest.router)  # v0.84.0 Test models
 app.include_router(inbox.router)
 app.include_router(agent.router)
 app.include_router(goals.router)
-from . import watch as _watch  # noqa: E402 - v0.97.0 videos and recordings in chats
+from . import watch as _watch  # noqa: E402 - v0.96.0 videos and recordings in chats
 app.include_router(_watch.router)
+from . import subs as _subs  # noqa: E402 - v0.97.0 forgotten subscriptions
+app.include_router(_subs.router)
+from . import askall as _askall  # noqa: E402 - v0.97.0 one question across all your things
+app.include_router(_askall.router)
 app.include_router(learn.router)
 app.include_router(storypilot.router)
 app.include_router(feel.router)
@@ -357,6 +361,7 @@ class SettingsIn(BaseModel):
     face_fix: bool | None = None
     look_check: bool | None = None
     clip_check: bool | None = None
+    both_sides: bool | None = None  # v0.97.0: research weighs both sides of a question with more than one answer
     face_match: bool | None = None  # v0.93.0
     learn_usuals: bool | None = None  # v0.94.0
     best_model_auto: bool | None = None  # v0.94.0
@@ -421,6 +426,7 @@ def _settings() -> dict[str, Any]:
         "face_fix": bool(db.get_setting("face_fix", True)),
         "look_check": bool(db.get_setting("look_check", True)),
         "clip_check": db.get_setting("clip_check", True) is not False,
+        "both_sides": db.get_setting("both_sides", True) is not False,
         "face_match": bool(db.get_setting("face_match", True)),
         "learn_usuals": bool(db.get_setting("learn_usuals", True)),
         "best_model_auto": bool(db.get_setting("best_model_auto", True)),
@@ -529,6 +535,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             faces.fetch_in_background()
     if s.clip_check is not None:
         db.set_setting("clip_check", s.clip_check)
+    if s.both_sides is not None:
+        db.set_setting("both_sides", s.both_sides)
     if s.look_check is not None:
         db.set_setting("look_check", s.look_check)
         if s.look_check:
@@ -2118,7 +2126,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             atts = attachments.pending(cid, body.attachments)
         except attachments.AttachmentError as e:
             raise HTTPException(400, str(e)) from e
-        if any(a.get("kind") in ("video", "audio") for a in atts):  # v0.97.0 the reply needs what Burrow saw and heard
+        if any(a.get("kind") in ("video", "audio") for a in atts):  # v0.96.0 the reply needs what Burrow saw and heard
             from . import watch
             await watch.wait_ready(cid, [a["id"] for a in atts])
             atts = attachments.pending(cid, body.attachments)

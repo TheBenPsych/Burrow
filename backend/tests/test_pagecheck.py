@@ -25,3 +25,21 @@ def test_real_browser_finds_a_too_wide_page():
     assert good["problems"] == []
     shrunk = asyncio.run(pagecheck.check("<p>no viewport line</p>"))
     assert "viewport line" in shrunk["problems"][0]
+
+
+def test_three_looks_card():
+    from burrow import chatfirst, db, flows
+    conv = db.create_conversation("looks", None, "")
+    out = asyncio.run(chatfirst._three_looks({"what": "a bakery site", "looks": [
+        {"name": "Warm crust", "colors": ["#7a3e1d", "#f4e1c1", "#d98b3a"], "font": "Georgia", "feel": "cosy"},
+        {"name": "Clean white", "colors": ["#ffffff", "#222222", "#e63946", "bad"], "font": "Inter", "feel": "modern"},
+        {"name": "Night", "colors": ["#0b132b", "#5bc0be"], "font": "Lexend", "feel": "bold"}]}, {"cid": conv["id"]}))
+    assert "Don't write the page yet" in out
+    f = flows.get(db.get_conversation(conv["id"])["settings"]["flows_pending"][-1])
+    v = flows.view(f)["choice"]
+    assert v["kind"] == "looks" and len(v["options"]) == 3 and v["options"][0]["image"].startswith("data:image/svg+xml")
+    r = asyncio.run(chatfirst.act_choice(f, 1))
+    assert 'Use the look "Clean white"' in r["send"] and "#e63946" in r["send"] and "bad" not in r["send"]
+    db.set_setting("three_looks", False)
+    assert "switched off" in asyncio.run(chatfirst._three_looks({"looks": []}, {"cid": conv["id"]}))
+    db.set_setting("three_looks", True)

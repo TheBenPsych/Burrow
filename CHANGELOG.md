@@ -3,6 +3,29 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.97.0] – 2026-12-18 · Three looks, take over the browser, and one search for everything
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Three looks before a new page**: ask a chat for a new web page, website or app and it first shows three looks on a
+  card, each with its colors and font as a little swatch. Pick one (or say what to change) and the page is made in that
+  look. A switch on the Code page.
+- **Take over the browser**: while Burrow is doing something in its browser, press Take over. It stops and the page is
+  yours: click on the picture of the page, type, press keys, scroll or go back. Press Hand it back and it carries on
+  from where you left it, knowing what you did.
+- **Research that weighs both sides**: a Research question with more than one fair answer (should I, A or B, is it
+  worth it, does it really work) gets searches for each side, then a report with the case for, the case against, where
+  they agree and what tips it, and how strong each side's sources are. A switch in Settings → What the AI can do.
+- **Forgotten subscriptions**: Helpers → Spending has a new Repeating charges list. Add a bank statement (.csv from your
+  bank's website) and Burrow finds everything that comes back every week, month or year: what each costs a year, when
+  it's next due, and which went up in price. "Remind me to cancel" puts it on your to-do list 3 days before the next
+  charge. You can also drop the statement in a chat and ask "any subscriptions I forgot?". It stays on this PC.
+- **One question across all your things**: ask "when is the dentist?" or "what did I pay the garage?" and Burrow looks
+  in your past chats, files you put in chats, project notes, calendar, to-dos, spending, Helpers documents, Write
+  drafts, pictures, characters and what it remembers about you, and says where it found each bit. The search box
+  (Ctrl+K) shows these too, under "In your other things". Hidden and deleted chats are never searched.
+
 ## [0.96.0] – 2026-12-18 · Videos Burrow watches, and big goals that keep at it
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. The first video you attach

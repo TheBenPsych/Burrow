@@ -971,6 +971,107 @@ async def browse_delete(tid: str) -> dict[str, bool]:
     return {"ok": True}
 
 
+# ---------- v0.97.0 (batch 17, 10) take over: you click and type in the AI's browser, then hand it back ----------
+
+class TakeIn(BaseModel):
+    kind: str = Field(..., pattern="^(click|type|key|scroll|open|back)$")
+    x: float = 0.0  # 0-1 across the page picture
+    y: float = 0.0
+    text: str = Field("", max_length=2000)
+    key: str = Field("", max_length=20)
+    down: bool = True
+
+
+KEYS = {"Enter", "Tab", "Escape", "Backspace", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "PageDown", "PageUp"}
+
+
+@router.post("/api/browse/tasks/{tid}/take")
+async def browse_take(tid: str) -> dict[str, Any]:
+    """Pause the AI and give you the browser as it is."""
+    t = load(tid)
+    if _jobs.get(tid) and not _jobs[tid].done():
+        _jobs[tid].cancel()
+        try:
+            await asyncio.wait_for(asyncio.shield(_jobs[tid]), 5)
+        except BaseException:  # noqa: BLE001 - cancelled is what we asked for
+            pass
+    t = load(tid)
+    if not modes.online_allowed():
+        raise HTTPException(409, "Going online is turned off in Settings → Privacy.")
+    d = await _get_driver(t)
+    t["state"] = "yours"
+    t["took"] = []
+    await _look(t, d, "You took over the browser")
+    save(t)
+    return {k: v for k, v in t.items() if k not in ("messages", "snap")}
+
+
+@router.post("/api/browse/tasks/{tid}/take/act")
+async def browse_take_act(tid: str, body: TakeIn) -> dict[str, Any]:
+    """One click, typing, key, scroll or address while you have the browser. Same locked browser: public internet
+    only, no downloads."""
+    t = load(tid)
+    if t.get("state") != "yours" or _driver.get("tid") != tid or not _driver.get("d"):
+        raise HTTPException(409, "Press Take over first.")
+    d = _driver["d"]
+    _driver["used"] = _now()
+    try:
+        if body.kind == "click":
+            vw = (await d.page.evaluate("[innerWidth, innerHeight]")) or [1280, 800]
+            x, y = max(0.0, min(body.x, 1.0)) * vw[0], max(0.0, min(body.y, 1.0)) * vw[1]
+            await d.click_at(int(x), int(y))
+            what = "You clicked on the page"
+        elif body.kind == "type":
+            await d.page.keyboard.type(body.text, delay=10)
+            what = "You typed some text"  # never the text itself: it may be private
+        elif body.kind == "key":
+            if body.key not in KEYS:
+                raise HTTPException(400, "That key can't be sent.")
+            await d.page.keyboard.press(body.key)
+            await d._settle()
+            what = f"You pressed {body.key}"
+        elif body.kind == "scroll":
+            await d.scroll(body.down)
+            what = "You scrolled " + ("down" if body.down else "up")
+        elif body.kind == "back":
+            await d.back()
+            what = "You went back"
+        else:
+            url = body.text.strip()
+            if not re.match(r"^https?://", url):
+                url = "https://" + url
+            await d.open(url)
+            what = f"You opened {url[:120]}"
+    except BrowseError as e:
+        raise HTTPException(409, str(e)) from e
+    t.setdefault("took", []).append(what)
+    await _look(t, d, what)
+    save(t)
+    return {k: v for k, v in t.items() if k not in ("messages", "snap")}
+
+
+class HandIn(BaseModel):
+    text: str = Field("", max_length=4000)
+
+
+@router.post("/api/browse/tasks/{tid}/hand-back")
+async def browse_hand_back(tid: str, body: HandIn) -> dict[str, Any]:
+    """Give the browser back to the AI: it carries on from the page you left it on."""
+    t = load(tid)
+    if t.get("state") != "yours":
+        raise HTTPException(409, "You don't have the browser right now.")
+    did = "; ".join(t.get("took") or []) or "nothing"
+    url = (t.get("snap") or {}).get("url") or ""
+    note = (f"The user took over the browser for a moment and did: {did}. The page is now {url or 'the same'}. "
+            "Look at the page again before doing anything, then carry on with the job."
+            + (f" They added: {body.text.strip()}" if body.text.strip() else ""))
+    t["state"] = "idle"
+    t.pop("took", None)
+    save(t)
+    _start(t, note)
+    return {"ok": True}
+
+
 @router.get("/api/browse/tasks/{tid}/shot/{name}")
 def browse_shot(tid: str, name: str) -> FileResponse:
     _task_file(tid)
