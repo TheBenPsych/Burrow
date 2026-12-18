@@ -100,6 +100,7 @@ class ComfyManager:
         self.state = "off"  # off | starting | ready | error
         self.error = ""
         self.busy = False
+        self._step_times: list[float] = []  # v1.0.4 when each drawing step finished (for the engine speed check)
         self.started_fast_disk = False  # started with disk-backed model loading (see fast_disk())
         self.parked = False  # model moved out of VRAM, engine still running (fast to bring back)
         self.emptied = False  # parked with nothing kept in RAM either: only the engine start is saved next time
@@ -145,6 +146,8 @@ class ComfyManager:
             await self._stop()
             if host.DESKTOP:  # v0.95.0 a newer, already checked picture engine is waiting: put it in place now
                 from . import desktop
+                if desktop.pictures_slower_on_trial():  # v1.0.4 the new engine drew slower here: back to the old
+                    await asyncio.to_thread(desktop.pictures_roll_back)
                 await asyncio.to_thread(desktop.swap_in_new_pictures)
             if not os.path.exists(config.COMFY_MAIN):
                 self.state, self.error = "error", "The image engine isn't installed in this copy of Burrow."
@@ -310,6 +313,7 @@ class ComfyManager:
                   cancelled: Callable[[], bool], timeout: int = JOB_TIMEOUT) -> list[dict[str, Any]]:
         """Queue a workflow and wait for it. Returns the saved images [{filename, subfolder, type}]."""
         prompt_id = str(uuid.uuid4())
+        self._step_times = []
         ws_task = asyncio.create_task(self._watch(prompt_id, on_progress))
         self.busy = True
         self.parked = self.emptied = False
@@ -355,8 +359,11 @@ class ComfyManager:
                                                       and i.get("type", "output") == "output")
                             if host.DESKTOP and images:  # v0.95.0 a new picture engine made something: it's kept
                                 from . import desktop
+                                model, per_step = workflow_model(workflow), step_seconds(self._step_times)
                                 if desktop.pictures_on_trial():
-                                    await asyncio.to_thread(desktop.pictures_trial_passed)
+                                    await asyncio.to_thread(desktop.pictures_trial_passed, model, per_step)
+                                elif model and per_step:  # v1.0.4 remembered, to compare a new engine against
+                                    await asyncio.to_thread(desktop.note_step_speed, model, per_step)
                             return images
                         if interrupted:
                             return []
@@ -397,6 +404,7 @@ class ComfyManager:
                     if d.get("prompt_id") not in (None, prompt_id):
                         continue
                     if data.get("type") == "progress":
+                        self._step_times.append(time.monotonic())
                         on_progress({"step": d.get("value", 0), "steps": d.get("max", 0)})
                     elif data.get("type") == "executing" and d.get("node"):
                         on_progress({"node": d["node"]})
@@ -405,6 +413,29 @@ class ComfyManager:
 
     async def shutdown(self) -> None:
         await self._stop()
+
+
+def step_seconds(times: list[float]) -> float:
+    """Typical seconds per drawing step from the times progress messages arrived. The first steps are left out (they
+    include loading the model), and the middle value is used so one slow step doesn't count. 0 = too few steps."""
+    gaps = [b - a for a, b in zip(times, times[1:])][2:]
+    if len(gaps) < 3:
+        return 0.0
+    gaps.sort()
+    return round(gaps[len(gaps) // 2], 3)
+
+
+MODEL_INPUTS = ("unet_name", "ckpt_name", "model_name")
+
+
+def workflow_model(workflow: dict[str, Any]) -> str:
+    """The main picture model file a workflow loads (the first loader by node id), "" if none."""
+    for _, node in sorted(workflow.items(), key=lambda kv: str(kv[0])):
+        inputs = (node or {}).get("inputs") or {} if isinstance(node, dict) else {}
+        for key in MODEL_INPUTS:
+            if isinstance(inputs.get(key), str):
+                return inputs[key]
+    return ""
 
 
 FAST_DISK_BELOW_MB = 48 * 1024  # PCs (or WSL setups) with less RAM than this load models disk-backed

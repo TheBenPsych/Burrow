@@ -73,8 +73,35 @@ def feeling_for(text: str) -> str:
     return ""
 
 
+ENGINE_NOTE = "engine.txt"  # v1.0.4: which picture engine Python the parts in LIB_DIR were installed for
+
+
+def engine_python() -> str:
+    """The picture engine's Python and PyTorch line, e.g. "python313+cu13". Parts built for another Python don't load,
+    so when the picture engine changes (v1.0.4 CUDA 13 build) the voice parts are installed again."""
+    folder = Path(config.COMFY_PYTHON).parent
+    names = sorted(p.stem.lower() for p in folder.glob("python3*.dll")) or sorted(
+        p.name.lower() for p in folder.glob("python3*") if p.is_file())
+    from . import desktop
+    try:
+        cuda = desktop.pictures_cuda(folder.parent)
+    except Exception:  # noqa: BLE001
+        cuda = ""
+    return "+".join(x for x in ((names[-1] if names else ""), (f"cu{cuda}" if cuda else "")) if x)
+
+
+def libs_ok() -> bool:
+    if not (LIB_DIR / "qwen_tts").exists():
+        return False
+    try:
+        note = (LIB_DIR / ENGINE_NOTE).read_text().strip()
+    except OSError:
+        return True  # installed before v1.0.4: assume it matches
+    return not note or note == engine_python()
+
+
 def installed() -> bool:
-    return (LIB_DIR / "qwen_tts").exists() and all((ROOT / k / "config.json").exists() for k in REPOS)
+    return libs_ok() and all((ROOT / k / "config.json").exists() for k in REPOS)
 
 
 def status() -> dict[str, Any]:
@@ -109,6 +136,7 @@ def _install_libs() -> None:
     r = _pip(["install", "--quiet", "--no-deps", "--upgrade", "--target", str(LIB_DIR), *wanted])
     if r.returncode != 0:
         raise RuntimeError("Installing the voice model's parts failed: " + (r.stderr or r.stdout)[-400:])
+    (LIB_DIR / ENGINE_NOTE).write_text(engine_python())
 
 
 async def _do_install() -> None:
@@ -116,7 +144,10 @@ async def _do_install() -> None:
     try:
         if not Path(config.COMFY_PYTHON).exists():
             raise RuntimeError("Set up the picture engine first (it brings what the voice model runs on).")
-        if not (LIB_DIR / "qwen_tts").exists():
+        if not libs_ok():
+            if LIB_DIR.exists():  # parts for an older picture engine: start clean
+                from .desktop import remove_tree
+                await asyncio.to_thread(remove_tree, LIB_DIR)
             await asyncio.to_thread(_install_libs)
         files = []
         for key, repo in REPOS.items():

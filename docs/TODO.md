@@ -427,3 +427,18 @@ Windows file cache).
 | 20.9 Every Get it button really starts (GitHub check) | Done in v0.98.0 |
 | 20.10 Split Chat.tsx and main.py | Done in v0.98.0 |
 
+
+## Methods check-up (Ben, 2026-12-18: "check how we are using Burrow ... if there are better methods")
+
+| Item | Status |
+|---|---|
+| In-depth research report (https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r) | Done 2026-12-18 |
+| Repeat the check-up regularly (Ben: "keep this level of research in mind ... as a check in") | Done: scheduled task, 1st and 15th of each month |
+| Picture engine: CUDA 13 package on RTX cards, timed, rolls back if slower | Done in v1.0.4 |
+| Faster replies (MTP) retried after a few days, draft length 2 | Done in v1.0.4 |
+| Show why threads take turns (second lane off) | Done in v1.0.4 |
+| Small jobs on the chat model's second lane | Done in v1.0.4 |
+| 8-bit chat memory for expert models (Qwen4) | Done in v1.0.4 |
+| INT8 picture picks on PCs with 32 GB RAM or less | Done in v1.0.4 |
+| Read Ben's logs after v1.0.4: picture s/it, MTP flags, lanes, swap times | To do |
+| 11 new method ideas on the idea picker (batch 27) | Waiting for Ben's picks |
