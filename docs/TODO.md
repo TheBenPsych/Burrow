@@ -369,3 +369,14 @@ Windows file cache).
 | 18.13 Unlimited-SVG: blocked. Its makers support only Linux (vLLM or remote code), so it can't run in the Windows app | Blocked |
 | Ben checks on his PC: the Carry on card after closing Burrow mid-picture, and a Qwen4 load still works | To do (Ben) |
 | Ben checks on his PC: face match line under a character picture, Train look shows tuned strengths | To do (Ben) |
+
+## Version 1 makeover (Ben, 2026-12-18: "massive overhaul to the look and feel of Burrow and its logo and potentially even a better name")
+
+| Item | Status |
+|---|---|
+| Batch 19: pick a name (or keep Burrow) | In progress (waiting on Ben's picks) |
+| Batch 20: logo ideas for the picked name | To do |
+| Batch 21: redesign directions and mockups | To do |
+| Build: rename (app, installer, docs) keeping all data | To do |
+| Build: new logo and icons | To do |
+| Build: redesign | To do |

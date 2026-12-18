@@ -527,3 +527,9 @@ talk to type, tutorials for every feature (Ben's own idea), and more. Shipped v0
   project scenarios).
 - Look for further things to improve. Yes (v0.91.3).
 - Run two project threads side by side on the engine's two lanes. Yes ("Yes do that idea", built v0.91.4).
+
+## 2026-12-18 · Version 1 makeover, batch 19: a new name
+Ben asked for a big version 1 overhaul in batches: name first, then logo, then the redesign. Batch 19 on the idea
+picker: 1 keep Burrow, 2 Warren, 3 Inglenook, 4 Holt, 5 Hearthwood, 6 Lanternfox, 7 Talefire, 8 Emberwell, 9 Oriel.
+Dropped before showing because they're clearly taken: Sett, Kindred, Kiln, Loom, Forge, Nook, Lantern, Ember,
+Vellum, Tinderbox. Picks: waiting.
