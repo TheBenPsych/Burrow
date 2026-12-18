@@ -18,7 +18,8 @@ pictures start.
   The result shows in Settings → Speed, with a switch to turn it off.
 
 ### Changes
-- **Newer picture engine (0.49.2)**: downloaded next to the old one and load-tested before it's used. The first
+- **Newer picture engine (up to 0.49.2, the newest one with a Windows download)**: downloaded next to the old one
+  and load-tested before it's used. The first
   picture after the switch is a trial: if the engine won't start, Burrow goes straight back to the old one and won't
   try that version again. The old copy is removed once a picture comes out fine.
 
