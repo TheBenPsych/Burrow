@@ -31,10 +31,6 @@ the new Teal lagoon once (the old colour schemes were retired); pick another in 
 - **The Projects page is a calm two-column list**: icon, name and when it was last used, with a pin to keep favourites
   at the top. Opening a story file or starting from a folder is under the "..." button.
 
-### Bug fixes
-- A new project only sends "What do you want to work on" to the coordinator when a chat model is ready; otherwise the
-  coordinator's first suggestion offers it once you pick a model.
-
 ### Changes
 - **A cleaner, more modern look**: neutral charcoal greys instead of warm brown-orange, one font for titles and menus.
 - **Settings opens as a window over your chat**. Press Esc or the close button to go straight back to where you were.
@@ -46,6 +42,10 @@ the new Teal lagoon once (the old colour schemes were retired); pick another in 
 - The sidebar lists your projects (starred first). The small arrow on a project shows its chats; Recents only lists
   chats that aren't in a project, grouped by day.
 - The welcome screen asks for Dark, Light or Match my computer, Glass or Solid, and a colour.
+
+### Bug fixes
+- A new project only sends "What do you want to work on" to the coordinator when a chat model is ready; otherwise the
+  coordinator's first suggestion offers it once you pick a model.
 
 ## [0.99.0] – 2026-12-18 · Long clips from one picture, and pictures into 3D models with colours
 
