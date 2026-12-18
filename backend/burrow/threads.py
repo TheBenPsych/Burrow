@@ -110,7 +110,8 @@ COORD_RULES = (
     "ask into a few threads. Send a running thread a change with message_thread. Answer quick questions yourself. "
     "Keep replies short: say which threads you started or changed, and what is waiting on the user. Never write the "
     "work itself in your reply (no chapters, guides or scenes): the threads write it. Only say a thread started or "
-    "changed when Burrow's tool results show it.")
+    "changed when Burrow's tool results show it. When asked which piece is quickest, cheapest, longest or the like, "
+    "list each one's number first, then pick by those numbers.")
 
 # v0.91.1 (Ben's first project check): the coordinator wrote a story itself, made characters itself, and twice said
 # "Starting a thread" without starting one. It now gets only light tools and its own short rules, and Burrow starts
@@ -125,7 +126,8 @@ GATHER_RULES = (
     "thread for one piece. When a later piece needs an earlier one (characters, then a scene using them; an outline, "
     "then chapters; first X, then Y), set in_order true and list BOTH pieces in the same call: never start only the "
     "first. Split only into separate pieces the user asked for: one list or document with sections (grouped by "
-    "person, by day, by room) is ONE thread, and use at most 3 threads unless the user names more pieces. When the "
+    "person, by day, by room) is ONE thread, and use at most 3 threads unless the user names more pieces. Never add a "
+    "thread only to assemble, combine or format the others' pieces: their parts already show in the project. When the "
     "user changes or adds to work a thread is doing or did, call "
     "message_thread with that thread's title and the change. For a quick question or a question about what the "
     "threads made, use no tool or ask_project. Never put the work itself in a tool call.")
@@ -534,6 +536,10 @@ async def _a_list(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     return coordinator_note(pid).split("\n\n", 1)[-1] if pid else "Not in a project."
 
 
+_JOIN = re.compile(r"\b(assembl\w*|compil\w*|combin\w*|merg\w*|put (it |them |everything )?together|final "
+                   r"(booklet|document|version|copy)|format(ting)? the)\b", re.I)
+
+
 async def _a_split(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     """Split a big ask into threads; each one can wait for the one before and start with what it made."""
     pid = (ctx.get("conv") or {}).get("project_id") or ""
@@ -543,6 +549,12 @@ async def _a_split(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     if not parts:
         return "Give the threads as a list of {title, ask}."
     chain = bool(args.get("in_order"))
+    # v0.97.1 (Ben's fourth project check: "3 dinners" became 3 recipe threads plus "Booklet Assembly", chained one
+    # after another just so the last could copy them all again): no thread only to put the others together
+    joins = [p for p in parts if _JOIN.search(str(p.get("title") or ""))]
+    if joins and len(parts) > len(joins):
+        parts = [p for p in parts if p not in joins]
+        chain = chain and bool(_THEN.search(str(ctx.get("question") or "")))
     made, prev = [], ""
     for i, p in enumerate(parts):
         ask = str(p.get("ask") or p.get("title"))

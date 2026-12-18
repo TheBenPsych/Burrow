@@ -120,7 +120,8 @@ _OWN_TASK = re.compile(
     r"(text|message|email|e-mail|note|letter|reply|card|review|toast|speech|caption)\b"
     r"|^(please |can you |could you )?make (this|it) (sound (more|less|better|nicer|smarter|kinder|professional|formal|polite|friendly|casual)|more|less|shorter|longer|clearer|nicer|politer|friendlier)\b"
     r"|^(please |can you |could you )?give me (\d+|a few|some|three|five|ten) (\w+ ){0,2}(name|names|ideas|title|titles)\b"
-    r"|^what (can|else can) you do\b"
+    r"|^tell me (something|a fun fact|a random fact)( (interesting|fun|cool|random|new))?\W*$"
+    r"|^what (can|else can) you (do|help( me)? with|make)\b|^(can|could) you (make|draw|write|code|search|read|see|hear|do) \w+\W*$|^how can you help\b"
     # v0.91.1 (Ben's chat check): rewording text you pasted, and "if it's 3pm in New York, what time is it in LA?"
     r"|^(please |can you |could you )?(rewrite|reword|rephrase|proofread|shorten|tidy up|clean up|fix the (grammar|spelling)( (in|of))?) (this|that|it|my|the following)\b"
     r"|^if it'?s \d{1,2}(:\d{2})?\s*([ap]\.?m\.?)?\s*(in|on) [\w .]+?,?\s*what time is it\b"
@@ -231,27 +232,32 @@ def well_known(text: str) -> bool:
     # v0.96.1 (Ben's 13th check: caffeine, credit scores, git stash, wine stains and a time sum all searched): like
     # Claude, a short general question with nothing current, local, named or for sale in it is answered from what
     # the model knows. Product picks, named things and anything dated still search.
-    specific = _SPECIFIC.search(re.sub(r"\b\d+ hours?\b", "", t))  # "2 hours early" is a sum, not opening hours
+    # "2 hours early" is a sum, not opening hours; "tip on a $64 restaurant bill" is a sum, not a place to find
+    specific = _SPECIFIC.search(re.sub(r"\b\d+ hours?\b|\btip(ping)? on (a|my|the|our) [^?.]*\b(bill|check|tab)\b", "", t))
     return (len(t.split()) <= 25 and bool(_GENERAL_Q.search(t)) and not specific and not _SHOP.search(t)
             and not named(t))
 
 
 # the kinds of short questions this covers: what something is or does, amounts, counts, "when should I leave"
 _GENERAL_Q = re.compile(r"^\s*(what('?s| is| are| does| do)|how (many|much)|if (my|i|it'?s)\b.*\b(when|what time)\b|"
+                        r"i (need|want|have) to \w+ (up )?(at|by) \d.*\bwhat time (should|do) i\b|"
                         r"define|who (invented|discovered|wrote))\b", re.I)
 
 
 _SHOP = re.compile(r"\b(best|top|recommend\w*|buy|buying|brand|brands|deal|model|models|which (one|is better)|vs\.?|versus|"
                    r"review|reviews|rated|cheap|cheapest|affordable|under \$?\d+)\b(?! (time|order|idea))",
                    re.I)
-_COMMON_CAPS = {"I", "I'm", "I've", "I'd", "I'll", "OK", "Ok", "AM", "PM", "TV", "PC", "US", "USA", "UK", "English"}
+_COMMON_CAPS = {"I", "I'm", "I've", "I'd", "I'll", "OK", "Ok", "AM", "PM", "TV", "PC", "US", "USA", "UK", "English", "Fahrenheit", "Celsius"}
 
 
 def named(text: str) -> bool:
     """Does the message name a specific person, place, product or title (a capitalised word that isn't the first)?"""
-    words = re.findall(r"[A-Za-z][\w'.-]*", text or "")
     first = True
-    for w in words:
+    for m in re.finditer(r"[A-Za-z][\w']*|[.?!]", text or ""):  # v0.97.1 a word after "." or "?" starts a sentence
+        w = m.group(0)
+        if w in ".?!":
+            first = True
+            continue
         if not first and w[0].isupper() and w not in _COMMON_CAPS:
             return True
         first = False

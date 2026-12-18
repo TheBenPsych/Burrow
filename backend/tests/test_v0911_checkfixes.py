@@ -349,3 +349,73 @@ def test_coordinator_must_chain_pieces_in_order():
     assert "start_thread" not in threads.coordinator_tools("First make 5 octopus facts, then write a story using them")
     assert "start_thread" in threads.coordinator_tools("Write a packing checklist grouped by person")
     assert "ONE thread" in threads.GATHER_RULES
+
+
+# ---------------------------------------------------------------- v0.97.1 (fourth runs)
+
+def test_no_assembly_thread_and_recipes_stay_unchained(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from burrow import db, goals, threads
+    from burrow.main import app
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    monkeypatch.setattr(threads, "_begin", lambda *a, **k: None)
+    with TestClient(app) as c:
+        p = c.post("/api/projects", json={"name": "Join test"}).json()
+        cid = c.post(f"/api/projects/{p['id']}/coordinator").json()["id"]
+        q = "Put together a small recipe booklet: 3 easy weeknight dinners for a family of four."
+        out = asyncio.run(threads._a_split({"threads": [{"title": "Recipe 1", "ask": "a"}, {"title": "Recipe 2", "ask": "b"},
+                                                        {"title": "Booklet Assembly", "ask": "combine"}], "in_order": True},
+                                           {"conv": db.get_conversation(cid), "question": q}))
+        assert "Started 2 threads" in out and "each starts" not in out
+        assert all(not t.get("after_id") for t in threads.list_threads(p["id"]))
+        c.delete(f"/api/projects/{p['id']}")
+
+
+def test_part_heading_not_doubled():
+    from burrow import goals
+    assert not goals._needs_heading("Handling", "## Handling\n\nPick it up gently.")
+    assert not goals._needs_heading("Home", "## Home Setup\n\nA big cage.")
+    assert not goals._needs_heading("Recipe 1: Sheet Pan Chicken", "# Recipe 1: Sheet Pan Chicken & Veggies\n\n...")
+    assert goals._needs_heading("Title Page", "# Easy Weeknight Dinners\n\n...")
+    assert goals._needs_heading("Food", "Hamsters eat seeds.")
+
+
+def test_second_lane_tried_again_after_a_failed_start(monkeypatch):
+    import time
+
+    from burrow import db, llm
+    db.set_setting(llm.EXTRAS_OFF, {"m-old": True, "m-new": {"at": time.time(), "n": 1},
+                                    "m-week": {"at": time.time() - 4 * 86400, "n": 1}})
+    assert not llm.extras_off("m-old")  # the old forever-mark gets another try
+    assert llm.extras_off("m-new") and not llm.extras_off("m-week")
+    db.set_setting(llm.EXTRAS_OFF, {})
+
+
+def test_check_says_why_threads_take_turns(monkeypatch):
+    from burrow import goals, llm, projectcheck
+    monkeypatch.setattr(llm.manager, "lanes", 1)
+    monkeypatch.setattr(llm.manager, "state", "ready")
+    monkeypatch.setattr(llm.manager, "ctx", 16384)
+    assert goals.why_one_at_a_time()
+    line = projectcheck._together_line([{"side_by_side": 1, "one_at_a_time": "no room"}])
+    assert "one at a time (no room)" in line
+    r = [{"title": "A", "start_at": 1.0, "end_at": 5.0}, {"title": "B", "start_at": 2.0, "end_at": 6.0}]
+    assert projectcheck.check_scenario({"expect": {"together": True}}, {}, [dict(x, state="done", max_steps=False, parts=1,
+                                       words=10, plan_done=1, plan_total=1, repeated_parts=0, text="", after_id="",
+                                       handed_over=False) for x in r], [], "")["together"]["ok"]
+    ids = {s["id"] for s in projectcheck.bank()}
+    assert {"two-at-once", "right-answer", "rename-midway"} <= ids and "quick-question" not in ids
+    assert "quick-question" in {s["id"] for s in projectcheck.bank(everything=True)}
+
+
+def test_fourth_chat_check_fixes():
+    from burrow import helpful, modes
+    for q in ("What can you help me with?", "Can you make pictures?", "Tell me something interesting",
+              "How much should I tip on a $64 restaurant bill?",
+              "I need to wake up at 6:30am and want 8 hours of sleep. What time should I go to bed?",
+              "What's the boiling point of water at sea level in Fahrenheit?"):
+        assert not modes.might_need_web(q, False), q
+    assert modes.might_need_web("What's the best restaurant near me for steak?", False)
+    assert helpful.ability_note("Can you make pictures?") and not helpful.ability_note("Can you draw a cat?")
+    assert not helpful.pc_note("My laptop fan is really loud all of a sudden. What should I check?") or helpful._on_battery_pc()

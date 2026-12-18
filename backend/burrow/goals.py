@@ -269,6 +269,27 @@ def side_by_side() -> int:
     return 2 if st.state == "ready" and st.lanes == 2 and int(st.ctx or 0) >= reuse.LANE_MIN_CTX else 1
 
 
+def why_one_at_a_time() -> str:
+    """Why threads take turns right now, in plain words ("" when two can write at once)."""
+    if side_by_side() == 2:
+        return ""
+    if not db.get_setting("threads_side_by_side", True):
+        return "the setting is off"
+    st = llm.manager
+    from . import reuse
+    if st.state != "ready":
+        return "the chat engine wasn't ready"
+    if int(st.ctx or 0) < reuse.LANE_MIN_CTX:
+        return f"chat memory {int(st.ctx or 0) // 1024}K is under {reuse.LANE_MIN_CTX // 1024}K"
+    if not reuse.lane_on():
+        return "the side lane setting is off"
+    if llm.extras_off(st.model_id or ""):
+        return "this model's engine failed to start with the second lane before"
+    if st.cpu_moe:
+        return "part of the model sits in normal memory"
+    return "no room on the graphics card for the second lane"
+
+
 async def _run_in_lane(gid: str, lane: int) -> None:
     _active[gid] = lane
     _lane.set(lane)
@@ -587,6 +608,23 @@ def tick_for_part(g: dict[str, Any]) -> None:
         _save(g["id"], plan=plan)
 
 
+def _words(t: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9]+", t.lower()) if w not in ("and", "the", "a", "of", "to", "your")]
+
+
+def _needs_heading(title: str, text: str) -> bool:
+    """v0.97.1 (Ben's fourth project check: the hamster guide read "## Handling" then "## Handling" again): a part
+    whose text already opens with a heading for the same thing doesn't get the title put on top as well."""
+    if not title:
+        return False
+    first = next((ln for ln in text.splitlines() if ln.strip()), "")
+    m = re.match(r"\s*#{1,4}\s+(.+)", first)
+    if not m:
+        return True
+    a, b = _words(title), _words(m.group(1))
+    return not (a and b and (a[0] == b[0] or set(a) <= set(b) or set(b) <= set(a)))
+
+
 async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[str, Any]) -> str:
     if name == "update_plan":
         steps = [{"text": str(s.get("text") or "")[:200], "done": bool(s.get("done"))}
@@ -609,7 +647,7 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         if not text:
             return "Nothing to write."
         title = str(args.get("title") or "").strip()
-        msg = db.add_message(g["conversation_id"], "assistant", (f"## {title}\n\n" if title else "") + text)
+        msg = db.add_message(g["conversation_id"], "assistant", (f"## {title}\n\n" if _needs_heading(title, text) else "") + text)
         g["parts"] = [*g["parts"], msg["id"]]
         _save(g["id"], parts=g["parts"])
         _evidence(g, f"wrote {title or 'part ' + str(len(g['parts']))} ({len(text.split())} words)")
