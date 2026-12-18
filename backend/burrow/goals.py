@@ -396,6 +396,7 @@ async def run(gid: str) -> dict[str, Any]:
     cut = 0
     restarts = 0
     crowded = 0
+    idle = 0  # replies in a row with no tool call
     ctx = {"cid": g["conversation_id"], "conv": conv, "goal": gid}
     extra = g.setdefault("extra", {})
     limit_s = int(extra.get("minutes") or 0) * 60
@@ -475,11 +476,19 @@ async def run(gid: str) -> dict[str, Any]:
                 continue
             calls = reply.get("tool_calls") or []
             if not calls:
-                msgs.append({"role": "assistant", "content": reply.get("content") or ""})
+                idle += 1
+                said = (reply.get("content") or "").strip()
+                if idle >= 3 and said:
+                    # v0.96.0: a model that keeps answering in words (often "All done.") after being sent back would
+                    # loop until the step limit, and old steps trimmed from view made it redo them. Wrap up instead.
+                    await _finish(g, said[:600], all_done=False)
+                    return get(gid) or {}
+                msgs.append({"role": "assistant", "content": said})
                 msgs.append({"role": "user", "content": "Carry on with the next step using the tools, or call finish."})
-                if step and not reply.get("content"):
+                if step and not said:
                     break
                 continue
+            idle = 0
             msgs.append({"role": "assistant", "content": reply.get("content") or "",
                          "tool_calls": [{"id": c["id"], "type": "function",
                                          "function": {"name": c["name"], "arguments": c.get("arguments") or "{}"}}

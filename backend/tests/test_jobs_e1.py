@@ -113,3 +113,29 @@ def test_rules_for_each_kind_of_action(client):
     assert {k["key"] for k in r["kinds"]} >= {"web", "code", "make", "gpu"}
     assert agent.needs_ok("search_web") and not agent.needs_ok("make_tool")
     client.put("/api/assistant", json={"rules": {"web": "", "code": ""}})
+
+
+def test_goal_that_keeps_answering_in_words_wraps_up(monkeypatch):
+    """Windows CI: after being sent back, a model that only says "All done." looped, and trimmed steps made it redo
+    old ones (a memory saved four times). Three word-only replies in a row now wrap the goal up."""
+    from burrow import db, goals, llm
+    conv = db.create_conversation("words", None, "")
+    gid = goals.create("One part", conv["id"])["id"]
+    script = [[("update_plan", {"steps": [{"text": "Part one"}, {"text": "Part two"}]})],
+              [("write_part", {"title": "One", "text": "alpha " * 10})],
+              [("finish", {"summary": "Done."})]]
+    n = {"calls": 0}
+
+    async def complete(msgs, specs, params):
+        n["calls"] += 1
+        c = script.pop(0) if script else []
+        return {"content": "" if c else "All done.",
+                "tool_calls": [{"id": f"x{n['calls']}", "name": a, "arguments": json.dumps(b)} for a, b in c]}
+
+    async def ready(*a, **k):
+        return None
+    monkeypatch.setattr(llm.manager, "complete_tools", complete)
+    monkeypatch.setattr(goals, "_ensure_model", ready)
+    monkeypatch.setattr(goals, "_draw", lambda g: asyncio.sleep(0, 0))
+    out = asyncio.run(goals.run(gid))
+    assert out["state"] == "done" and out["summary"] == "All done." and n["calls"] == 6
