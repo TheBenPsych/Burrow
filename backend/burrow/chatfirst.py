@@ -152,7 +152,17 @@ async def _ask_choice(args: dict[str, Any], ctx: dict[str, Any]) -> str:
         flows.save(f)
         return ("Showed the questions as one card with a Start button; the user's answers come back as their next "
                 "message. Say one short line and don't list the questions.")
-    _card(ctx["cid"], _s(args, "question", 200) or "Which one?", opts, int(args.get("recommended") or 0),
+    from . import usuals  # v0.94.0: the answer you always give to this kind of card is used without asking
+    labels = [o["label"] for o in opts]
+    question = _s(args, "question", 200) or "Which one?"
+    usual = usuals.usual_for(labels)
+    if usual:
+        _card(ctx["cid"], f"Using your usual: {usual}", [
+            {"label": "Change", "detail": "Ask me this one again and forget the usual answer.",
+             "do": {"type": "change_usual", "value": usuals.kind_key(labels), "question": question}}], kind="usual")
+        return (f"Not shown: the user picked \"{usual}\" every time for this question, so go ahead with \"{usual}\" "
+                "now, without asking. A line under your reply already says so (with a Change button); don't repeat it.")
+    _card(ctx["cid"], question, opts, int(args.get("recommended") or 0),
           context=_s(args, "context", 200), why=_s(args, "why", 200))
     return ("Showed the choices as a card under this reply; the user's tap comes back as their next message. Ask the "
             "question in one line and don't list the options again.")
@@ -492,6 +502,14 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
     result: dict[str, Any] = {}
     if kind == "send":
         result = {"send": value}
+        if d.get("card", "ask") == "ask":  # v0.94.0 learn the usual answer to this kind of card
+            from . import usuals
+            usuals.note(d.get("question", ""), [o.get("label", "") for o in opts], opts[index].get("label", ""))
+    elif kind == "change_usual":
+        from . import usuals
+        usuals.forget(value)
+        q = str(do.get("question") or "").strip()
+        result = {"send": f"Ask me again{': ' + q if q else ''} (I'd like to pick this time)", "note": "Asking again."}
     elif kind == "open":  # an Open button can be pressed again later, so the card stays as it is
         return {**flows.view(f), "open": value if value in PAGES else "tools"}
     elif kind == "get_model":

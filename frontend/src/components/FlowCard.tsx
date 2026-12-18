@@ -201,6 +201,12 @@ function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: strin
   if (c.kind === "note") {  // v0.81.2 a plain line under the reply ("this picture starts moving once it's drawn")
     return <div className="build-card choice-card one" role="status"><span className="grow">{c.question}</span></div>;
   }
+  if (c.kind === "usual") {  // v0.94.0 "Using your usual: NeoForge" with a Change button
+    return <div className={"build-card choice-card one" + (done ? " ok" : "")} role="group" aria-label={c.question}>
+      <span className="grow">{done ? <><s>{c.question}</s> · Asking again</> : <><IconCheck className="ico" /> {c.question}</>}</span>
+      {!done && <button className="btn small ghost" disabled={busy} onClick={() => pick(0)}>Change</button>}
+    </div>;
+  }
   if (c.kind === "setting") {
     return <div className={"build-card choice-card one" + (done ? " ok" : "")} role="group" aria-label={c.question}>
       <span className="grow">{done ? <><s>{c.question}</s> · Undone</> : <><IconCheck className="ico" /> {c.question}</>}</span>

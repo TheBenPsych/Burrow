@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import archs, desktop, host, lineage, startup
-from . import looktune, resume, toolfix  # noqa: F401 - v0.92.0, v0.93.0
+from . import bestmodel, looktune, resume, toolfix, usuals  # noqa: F401 - v0.92.0 to v0.94.0
 from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, designer, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, colorize, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
@@ -123,6 +123,8 @@ app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(cards.router)
 app.include_router(resume.router)
+app.include_router(usuals.router)  # v0.94.0
+app.include_router(bestmodel.router)  # v0.94.0
 app.include_router(styles.router)
 app.include_router(skills.router)
 app.include_router(connectors.router)
@@ -353,6 +355,8 @@ class SettingsIn(BaseModel):
     face_fix: bool | None = None
     look_check: bool | None = None
     face_match: bool | None = None  # v0.93.0
+    learn_usuals: bool | None = None  # v0.94.0
+    best_model_auto: bool | None = None  # v0.94.0
     look_tune: bool | None = None  # v0.93.0
     picture_check: bool | None = None
     auto_picture_model: bool | None = None
@@ -414,6 +418,8 @@ def _settings() -> dict[str, Any]:
         "face_fix": bool(db.get_setting("face_fix", True)),
         "look_check": bool(db.get_setting("look_check", True)),
         "face_match": bool(db.get_setting("face_match", True)),
+        "learn_usuals": bool(db.get_setting("learn_usuals", True)),
+        "best_model_auto": bool(db.get_setting("best_model_auto", True)),
         "look_tune": bool(db.get_setting("look_tune", True)),
         "picture_check": bool(db.get_setting("picture_check", True)),
         "auto_picture_model": bool(db.get_setting("auto_picture_model", True)),
@@ -521,7 +527,7 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("look_check", s.look_check)
         if s.look_check:
             tagger.fetch_in_background()
-    for key in ("face_match", "look_tune"):
+    for key in ("face_match", "look_tune", "learn_usuals", "best_model_auto"):
         if getattr(s, key) is not None:
             db.set_setting(key, getattr(s, key))
     if s.picture_check is not None:
@@ -1852,12 +1858,15 @@ async def _job_switch(conv: dict[str, Any], text: str, history: list[dict[str, A
     ctx = int(status.get("ctx") or back.get("ctx") or db.get_setting("default_ctx", 8192))
     if plan["do"] == "to":
         b = plan["model"]
-        yield step(f"Switching to {b['name']} for this job (Settings → Building)")
-        swapper.say(f"Switching to {b['name']}, the better model for building things…")
+        why = f" ({plan['why']})" if plan.get("why") else ""  # v0.94.0: "best coder in your tests, 84%"
+        yield step(f"Switching to {b['name']} for this job{why} (Settings → Building)")
+        swapper.say(f"Switching to {b['name']}, the better model for "
+                    f"{'writing' if plan.get('job') == 'writing' else 'building things'}…")
         try:
             await _load_for_job(b["id"], ctx, None)
-            jobswitch.switch.remember({k: back.get(k) for k in ("model_id", "ctx", "gpu_layers")}, b["id"], conv["id"])
-            yield step(f"Using {b['name']} for this job", "done")
+            jobswitch.switch.remember({k: back.get(k) for k in ("model_id", "ctx", "gpu_layers")}, b["id"], conv["id"],
+                                      plan.get("job") or "building")
+            yield step(f"Using {b['name']} for this job{why}", "done")
         except llm.LoadError as e:
             yield step(f"Couldn't switch to {b['name']}: {e} Using your current model instead.", "error")
             if llm.manager.status()["state"] != "ready" and back.get("model_id"):

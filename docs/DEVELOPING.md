@@ -36,6 +36,10 @@ backend/burrow/      FastAPI app (Python 3.12)
                      zoo) for real ones; references = portrait, locked look, look bank. images._face_check/_face_match
   lookbank.py        v0.93.0 well-matched kept pictures per character (setting look_bank); inbox retrain offer at 30
   looktune.py        v0.93.0 trained-look strength per picture model (trained.by_model), from 4 scratch test pictures
+  usuals.py          v0.94.0 usual answers: 3 same picks on a choice card (key = its options) -> used without a card
+                     (chatfirst._ask_choice, card kind "usual" with Change); /api/usuals, Settings → Chat
+  bestmodel.py       v0.94.0 best installed model per job (coding, writing, quick) from Test models runs; used by
+                     jobswitch.builder and jobswitch.writer; /api/best-models
   comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
   families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,
                      workflow builder (API-format graphs), styles and prompt composing
