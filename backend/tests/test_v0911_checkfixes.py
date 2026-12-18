@@ -421,7 +421,7 @@ def test_fourth_chat_check_fixes():
     assert not helpful.pc_note("My laptop fan is really loud all of a sudden. What should I check?") or helpful._on_battery_pc()
 
 
-# ---------------------------------------------------------------- v1.0.4 (fifteenth chat check)
+# ---------------------------------------------------------------- v1.0.6 (fifteenth chat check)
 
 def test_quote_asks_stay_short_and_bank_fixes():
     import json
@@ -439,7 +439,7 @@ def test_quote_asks_stay_short_and_bank_fixes():
     assert len(says) == len(set(says))  # no question asked twice
 
 
-# ---------------------------------------------------------------- v1.0.4 (piano loop test)
+# ---------------------------------------------------------------- v1.0.6 (piano loop test)
 
 def test_music_asks_go_to_the_music_tool(monkeypatch):
     from fastapi.testclient import TestClient
@@ -485,7 +485,7 @@ def test_tools_ready_endpoint():
 
 
 def test_missing_model_offer_try_or_cant(monkeypatch):
-    """v1.0.4 (Ben): offer the model; else try its own way where it can, or say plainly it can't."""
+    """v1.0.6 (Ben): offer the model; else try its own way where it can, or say plainly it can't."""
     from fastapi.testclient import TestClient
 
     from burrow import db, flows, needs, selfcheck

@@ -533,7 +533,7 @@ def length_note(text: str) -> str:
     words, so the budget is 130 and how-tos keep their steps."""
     t = (text or "").strip()
     if t and _QUOTE_ASK.search(t) and len(t.split()) <= 25 and not _WHOLE.search(t):
-        # v1.0.4 (Ben's 15th check: a made-up "1990 Lincoln speech" got the whole Gettysburg Address, 341 words)
+        # v1.0.6 (Ben's 15th check: a made-up "1990 Lincoln speech" got the whole Gettysburg Address, 341 words)
         return ("LENGTH FOR THIS REPLY: under about 130 words. Quote at most two lines of any speech, poem, song or "
                 "book, and offer the full text instead of pasting it.")
     if t and _SIMPLE.search(t) and len(t.split()) <= 25 and not _BIG_ASK.search(t):

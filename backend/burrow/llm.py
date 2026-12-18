@@ -335,11 +335,34 @@ SPEC_ARGS = {
 }
 
 
+SPEC_OFF = "spec_off"  # v1.0.4: {model_id: {"at", "n"}}: this model's engine didn't start with the speed-up
+
+
+def spec_off(model_id: str) -> bool:
+    """v1.0.4 (methods check-up: Qwen4 ran without its MTP speed-up for weeks): one failed start used to switch the
+    speed-up off for good ("spec_off_models"). Now it is tried again after a few days, 3 then 6, 9..., like the second
+    lane. The old for-good list gets one more try."""
+    v = (db.get_setting(SPEC_OFF, {}) or {}).get(model_id)
+    if not isinstance(v, dict):
+        return False
+    return time.time() - float(v.get("at") or 0) < 3 * 86400 * max(1, int(v.get("n") or 1))
+
+
+KV_8BIT = "kv_8bit_experts"  # setting, default on (v1.0.4)
+
+
+def eight_bit_memory(info: dict[str, Any]) -> bool:
+    """v1.0.4: expert models (Qwen4 and the like) store their chat memory at 8-bit from the start. About half the
+    graphics memory for the same chat length, practically the same answers; the room it frees goes to a longer chat
+    memory, the second lane for threads, or bigger reading bites. Other models keep full size unless they don't fit."""
+    return bool(info.get("experts")) and bool(db.get_setting(KV_8BIT, True))
+
+
 def speed_mode(model: dict[str, Any]) -> str:
     """Which speed-up to use for this model ("" = none)."""
     if not db.get_setting("fast_replies", True):
         return ""
-    if model["id"] in (db.get_setting("spec_off_models", []) or []):
+    if spec_off(model["id"]):
         return ""
     return "mtp" if (model_info(model).get("mtp_layers") or 0) > 0 else "ngram"
 
@@ -419,6 +442,7 @@ class LlamaManager:
         self.error = ""
         self.started_at = 0.0
         self.lanes = 1  # 2 = quick side jobs have their own lane in the engine (reuse.py)
+        self.lane_why = ""  # v1.0.4: why the last load has one lane ("" = two lanes, or not loaded yet)
         self.bites = 0  # how many tokens the engine reads at a time when Burrow raised it (0 = the engine's own 512)
         self.draft_n: int | None = None  # how far "faster replies" guesses ahead when the tune-up picked it
         self.last_load: dict[str, Any] = {}  # how the running model was asked for (the tune-up starts it again)
@@ -455,6 +479,7 @@ class LlamaManager:
             "can_see": self.can_see(),
             "load_seconds": self.load_seconds if self.state == "ready" else 0,
             "lanes": self.lanes if self.state in ("loading", "ready") else 1,
+            "lane_why": self.lane_why if self.state in ("loading", "ready") and self.lanes < 2 else "",
             "bites": self.bites if self.state in ("loading", "ready") else 0,
             "cache_ram_mb": self.cache_ram_mb,
             "direct_read": self.direct if self.state in ("loading", "ready") else False,
@@ -485,7 +510,8 @@ class LlamaManager:
         info = model_info(model)
         kv = info.get("kv_bytes_per_token") or None
         weights = fit_bytes(model, bool(model.get("_vision")))
-        need = fit.estimate_mb(weights, ctx, kv)
+        kv_type = "q8_0" if eight_bit_memory(info) else "f16"
+        need = fit.estimate_mb(weights, ctx, kv, kv_type)
         g = gpu.status()
         ours = self.est_mb if self.state in ("loading", "ready") else 0
         budget = fit.live_budget_mb(g, ours)
@@ -494,7 +520,7 @@ class LlamaManager:
             "need_mb": need, "budget_mb": budget, "level": level, "message": fit.describe(level),
             "max_context": info.get("context_length") or 0, "suggested_ctx": None, "partial_layers": None,
             "auto": fit.auto_fit(weights, ctx, kv, budget) if level == "too_big" else None,
-            "moe": None,
+            "moe": None, "kv_cache": kv_type,
         }
         if level == "too_big" and info.get("experts") and "--n-cpu-moe" in _engine_help():
             plan["moe"] = moe_spill(info, weights, ctx, kv, budget, warm.ram().get("available_mb", 0))
@@ -546,7 +572,7 @@ class LlamaManager:
 
         async with self._lock:
             plan = await asyncio.to_thread(self.plan, model, ctx)  # nvidia-smi can be slow: don't freeze the app
-            asked_ctx, kv_cache, note, cpu_moe = ctx, "f16", "", 0
+            asked_ctx, kv_cache, note, cpu_moe = ctx, plan.get("kv_cache") or "f16", "", 0
             moe_cache = 0
             auto_same_ctx = bool(plan["auto"] and plan["auto"]["ctx"] == ctx)
             if (gpu_layers is None and plan["level"] == "too_big" and not force and shrink and plan.get("moe")
@@ -617,6 +643,13 @@ class LlamaManager:
             self.lanes, self.bites = 1, 0
             extras_ok = (extras and gpu_layers is None and not cpu_moe and not force and plan["budget_mb"] > 0
                          and not extras_off(model_id))
+            # v1.0.4: why there is no second lane, in plain words, for the project check and the speed card
+            self.lane_why = ("this model's engine failed to start with the second lane lately (tried again later)"
+                             if extras_off(model_id) else
+                             "it was switched off for this load" if not extras else
+                             "the model is loaded partly by hand" if gpu_layers is not None or force else
+                             "part of the model sits in normal memory" if cpu_moe else
+                             "couldn't read the graphics card's free memory" if plan["budget_mb"] <= 0 else "")
             if extras_ok:
                 info = model_info(model)
                 room = plan["budget_mb"] - plan["need_mb"]
@@ -628,6 +661,14 @@ class LlamaManager:
                     self.lanes, room = 2, room - lane_mb
                     self.est_mb += lane_mb
                 else:
+                    if not lane:
+                        self.lane_why = ("the side lane setting is off, the chat memory is too small, or the engine "
+                                         "can't run two lanes")
+                    elif not kvb:
+                        self.lane_why = "the model's file doesn't say how much memory a second lane needs"
+                    else:
+                        self.lane_why = (f"no room on the graphics card: the second lane needs about {lane_mb} MB "
+                                         f"plus {EXTRAS_MARGIN_MB} MB spare, {max(room, 0)} MB was left")
                     lane = []
                 if (db.get_setting("big_bites", True) and tuneup.bites_wanted(model_id)
                         and room - BITES_MB >= EXTRAS_MARGIN_MB):
@@ -724,7 +765,11 @@ class LlamaManager:
             # remember, so the next load doesn't try again.
             off = set(db.get_setting("spec_off_models", []) or [])
             off.add(model_id)
-            db.set_setting("spec_off_models", sorted(off))
+            db.set_setting("spec_off_models", sorted(off))  # kept for older versions and the Settings reset
+            timed = dict(db.get_setting(SPEC_OFF, {}) or {})
+            was = timed.get(model_id)
+            timed[model_id] = {"at": time.time(), "n": (int(was.get("n") or 0) if isinstance(was, dict) else 0) + 1}
+            db.set_setting(SPEC_OFF, timed)
             return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=False, vision=vision,
                                    extras=extras)
         if not ok and self.direct and self.proc is proc:
@@ -863,7 +908,8 @@ class LlamaManager:
 
     async def chat_stream(self, messages: list[dict[str, str]], params: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         from . import faster
-        await faster.wait_your_turn()  # v0.57.0: you go first: background writing waits for your reply
+        if not (params.get("lane") == "side" and self.lanes == 2):  # v1.0.4: the side lane runs beside your reply
+            await faster.wait_your_turn()  # v0.57.0: you go first: background writing waits for your reply
         self.active += 1  # a reply is being written: the swapper waits for 0 before it unloads the model
         try:
             if self.state != "ready":
@@ -881,7 +927,8 @@ class LlamaManager:
             for k, v in (params.get("extra") or {}).items():
                 body[k] = v
             from . import reuse
-            slot = 0 if params.get("lane") == "main" and self.lanes == 2 else reuse.slot_for(self.lanes, body)
+            slot = (0 if params.get("lane") == "main" and self.lanes == 2 else
+                    1 if params.get("lane") == "side" and self.lanes == 2 else reuse.slot_for(self.lanes, body))
             if slot is not None and "id_slot" not in body:
                 body["id_slot"] = slot
             finished = wrote = False

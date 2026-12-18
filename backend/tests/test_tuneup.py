@@ -8,6 +8,8 @@ def test_draft_args_only_for_mtp_and_known_flag():
     assert tuneup.draft_args("m1", "mtp", help_text) == ["--spec-draft-n-max", "3"]
     assert tuneup.draft_args("m1", "ngram", help_text) == []
     assert tuneup.draft_args("m1", "mtp", "no such flag") == []
+    assert tuneup.draft_args("other", "mtp", help_text) == ["--spec-draft-n-max", "2"]  # v1.0.4 default
+    tuneup.drop_draft("other")
     assert tuneup.draft_args("other", "mtp", help_text) == []
 
 

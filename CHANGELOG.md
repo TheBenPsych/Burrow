@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.0.4] – 2026-12-18 · Music asks make music, no blank pages, and suggestions you can use
+## [1.0.6] – 2026-12-18 · Music asks make music, no blank pages, and suggestions you can use
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -27,6 +27,31 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - Check chat answers: the diamonds question accepts "Y −59" written with a real minus sign, and a question that was
   asked twice is replaced with a new one. New questions check that music asks use the music tool and that pages
   come out whole.
+## [1.0.5] – 2026-12-18 · Faster pictures and replies (from the methods check-up)
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. The faster picture engine
+is a separate download of about 2 GB, fetched in the background after you have made a picture.
+
+### Performance fixes
+- **Faster picture engine on RTX cards.** Burrow had been installing the picture engine package meant for old
+  10-series cards, which switches its fast maths off. RTX 20-series and newer cards with an up-to-date graphics
+  driver now get the normal, faster package. Burrow times a picture on the old engine and on the new one; if the new
+  one is slower or doesn't start, it goes back to the old one by itself.
+- **Faster replies come back on.** One failed engine start used to switch the "guess ahead" speed-up off for good.
+  It is now tried again after a few days, and it guesses 2 words ahead, which tested best.
+- **More chat memory for expert models** (such as Qwen4): their chat memory is stored at 8-bit, about half the
+  graphics memory for the same length. The room it frees goes to a second lane and faster reading.
+- **Small jobs use the big model's second lane** (titles, search words, summaries) when it has one, instead of the
+  small helper on the processor. They run beside your reply, so they don't wait for it. While project threads are
+  writing on both lanes, small jobs go back to the helper so they never slow the threads.
+- **Lighter picture picks on PCs with 32 GB of RAM or less**: the INT8 copy of a picture model (half the size)
+  becomes the main recommended pick, so switching from chat to pictures reads half as much.
+
+### Changes
+- Check project chats now says exactly why threads took turns (for example how much graphics memory the second lane
+  needed and how much was left).
+- Voices with feeling set themselves up again automatically after the picture engine changes.
+
 ## [1.0.3] – 2026-12-18 · Update box on top, Ask buttons and text that ran outside its box
 
 ### Bug fixes

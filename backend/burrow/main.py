@@ -297,7 +297,7 @@ async def gpu_watch() -> dict[str, Any]:
 
 @app.get("/api/tools/ready")
 def tools_ready() -> dict[str, bool]:
-    """v1.0.4 which tool pages have their model (All tools shows Ask examples only for those)."""
+    """v1.0.6 which tool pages have their model (All tools shows Ask examples only for those)."""
     return chatfirst.tools_ready()
 
 
@@ -2065,7 +2065,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
                 system = (system + "\n\n" if system else "") + music.chat_note()
-            # v1.0.4 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
+            # v1.0.6 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
             # this PC, nothing downloads without a press) and a reply that says so: "I can try my own way" where
             # Burrow can, "this needs that model" where it can't
             from . import needs

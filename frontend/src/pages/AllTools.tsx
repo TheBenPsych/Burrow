@@ -10,16 +10,20 @@ import {
 // lives here, grouped, each with what you can say in a chat instead. Nothing was removed: the chat opens these
 // pages for you, and this page is for when you'd rather click.
 
+let lastReady: Record<string, boolean> = {};  // kept between openings, so the drawer doesn't change under your mouse
+
 type Tool = { key: string; label: string; say: string; icon: ReactNode; badge?: number };
 
 export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups = 0 }: {
   go: (page: string, id?: string) => void; inboxOpen?: number; modelUpdates?: number; newerSetups?: number;
 }) {
   const [q, setQ] = useState("");
-  // v1.0.4 (Ben: "make sure suggestions only show if we have the model"): a tool whose model isn't installed shows
+  // v1.0.6 (Ben: "make sure suggestions only show if we have the model"): a tool whose model isn't installed shows
   // "Get a model first" instead of an example to ask, so an Ask never ends in something that can't work.
-  const [ready, setReady] = useState<Record<string, boolean>>({});
-  useEffect(() => { req<Record<string, boolean>>("GET", "/api/tools/ready").then(setReady).catch(() => setReady({})); }, []);
+  const [ready, setReady] = useState<Record<string, boolean>>(lastReady);
+  useEffect(() => {
+    req<Record<string, boolean>>("GET", "/api/tools/ready").then((r) => { lastReady = r; setReady(r); }).catch(() => undefined);
+  }, []);
   const usable = (key: string) => ready[key] !== false;
   const groups: { name: string; tools: Tool[] }[] = useMemo(() => [
     { name: "Make", tools: [
