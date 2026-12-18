@@ -3,6 +3,12 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.0.3] – 2026-12-18 · Update box shows on top
+
+### Bug fixes
+- **The "Update now" box opened behind the Settings window.** Boxes that ask you something (update, shut down and
+  others) now always open on top of Settings and the All tools drawer.
+
 ## [1.0.2] – 2026-12-18 · Logo and focus fixes
 
 This update takes about 1 to 2 minutes for the desktop app.
