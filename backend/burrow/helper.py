@@ -222,6 +222,21 @@ class Helper:
 helper = Helper()
 
 
+HELPER_ON_LANE = "helper_on_lane"  # setting, default on (v1.0.4)
+
+
+def on_lane() -> bool:
+    """Small jobs go to the loaded chat model's second lane instead of the helper."""
+    if not db.get_setting(HELPER_ON_LANE, True):
+        return False
+    from . import llm
+    m = llm.manager
+    if not (m.state == "ready" and int(getattr(m, "lanes", 1) or 1) >= 2):
+        return False
+    from . import goals
+    return not goals._active  # project threads own both lanes while they write; small jobs use the helper then
+
+
 def picked_id() -> str:
     return str(db.get_setting("helper_model", "") or "")
 
@@ -229,6 +244,14 @@ def picked_id() -> str:
 def quick(main_stream: Callable[..., AsyncIterator[dict[str, Any]]]) -> Callable[..., AsyncIterator[dict[str, Any]]]:
     """A stream function for small jobs: the helper when there is one, else the big model."""
     async def run(messages: list[dict[str, Any]], params: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+        if on_lane():
+            # v1.0.4: the big model has a free second lane: it does small jobs far better and, on the graphics card,
+            # faster than a small helper on the processor (Ben's check-up: a 1.7B helper wrote junk search words).
+            p = {**params, "lane": "side"}
+            p.setdefault("think", False)
+            async for ev in main_stream(messages, p):
+                yield ev
+            return
         if await helper.ensure():
             sent = False
             try:

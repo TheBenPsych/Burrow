@@ -309,6 +309,7 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("fast_replies", s.fast_replies)
         if s.fast_replies:
             db.set_setting("spec_off_models", [])  # give every model another try
+            db.set_setting("spec_off", {})
     if s.online_checks is not None:
         db.set_setting("online_checks", s.online_checks)
     if s.auto_update is not None:

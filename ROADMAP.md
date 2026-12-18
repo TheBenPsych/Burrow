@@ -14,6 +14,17 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Methods check-up (from v1.0.5)
+
+A regular check of how Burrow runs against the best current methods and models (report:
+https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r), repeated on the 1st and 15th of each month.
+
+- ✅ v1.0.4: faster picture engine package on RTX cards (timed, rolls back if slower), faster replies retried,
+  8-bit chat memory for expert models, small jobs on the second lane, lighter picture picks on 32 GB PCs, the reason
+  threads take turns shown in Check project chats.
+- ⏳ Batch 27 on the idea picker: reference pictures for story pictures, scene check, Z-Image trained looks, picture
+  check test bank and more (waiting for picks).
+
 ## Idea batches 17 and 18 (from v0.92.0)
 
 Batch 17: ideas from ChatGPT (GPT-6.3 Astra) and Gemini (Gemini 4 Neon), all 16 Yes. Batch 18: deeper mechanics,
