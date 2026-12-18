@@ -506,7 +506,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   // connection dropped): show that, and pick the reply up when it's done.
   const orphan = !!conv?.busy && live === null;
   const threadChat = typeof conv?.settings?.thread === "string";
-  useEffect(() => {  // v1.1.3 a thread writes into its chat on its own: show its new parts as they come
+  useEffect(() => {  // v1.1.4 a thread writes into its chat on its own: show its new parts as they come
     if (!threadChat) return;
     const t = setInterval(() => {
       api.conversation(convId).then((c) => setConv((x) => x && x.id === c.id && (x.messages?.length || 0) !== (c.messages?.length || 0) ? c : x)).catch(() => {});
@@ -701,7 +701,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if ((!t && !ready_atts.length) || streaming || !conv || conv.busy) return;
     if (atts.some((a) => a.uploading)) { setError("Wait a moment: a file is still being added."); return; }
     const tid = typeof conv.settings?.thread === "string" ? conv.settings.thread as string : "";
-    if (tid && t && !ready_atts.length) {  // v1.1.3 in a thread's chat, what you type goes to the thread itself
+    if (tid && t && !ready_atts.length) {  // v1.1.4 in a thread's chat, what you type goes to the thread itself
       setText(""); saveDraft(convId, "");
       threadsApi.act(tid, "change", t).then(() => api.conversation(convId).then(setConv)).catch((e) => setError((e as Error).message));
       return;

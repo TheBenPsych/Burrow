@@ -455,6 +455,17 @@ Windows file cache).
 | 27.10 Planner and writer blind test (story paused: test only) | To do |
 | 27.11 Try Anima Turbo (asks before download) | To do |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
-| Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.3 |
-| Clicking a thread opens it in the same right half, not a new page | Done in v1.1.3 |
-| Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.3 |
+
+
+## Results in the chat (Ben, 2026-12-18)
+
+| Item | Status |
+|---|---|
+| Show what tools make (textures, blocks, logos, icons, sounds, 3D) inside the chat, page only as an extra | Done in v1.1.3 |
+| "Make a minecraft grass block" made a flat, basic square: make proper blocks (all faces, real texture) | Done in v1.1.3 |
+| Ask for changes to a design from the chat | Done in v1.1.3 |
+| Ben to re-test "Make a minecraft grass block" on his PC | To do |
+
+| Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
+| Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
+| Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.4 |
