@@ -542,4 +542,9 @@ down** "a lot" and asked for different routes for it.
 
 ## 2026-12-18 · Version 1 makeover, batch 22: spiral logo routes
 1 Original smoothed, 2 Thick to thin, 3 Dots spiralling in, 4 Square spiral, 5 Ground line curls in, 6 Arch that
-spirals, 7 Broken rings, 8 Down the hole, 9 Two arms, 10 Spiral badge. Picks: waiting.
+spirals, 7 Broken rings, 8 Down the hole, 9 Two arms, 10 Spiral badge. Picks (2026-12-18): favourites **1, 2 and 8**;
+Ben asked to make them far better.
+
+## 2026-12-18 · Version 1 makeover, batch 23: polished spirals
+1 natural curve, 2 line that lights up, 3 shell, 4 shell with depth, 5 thinner as it sinks, 6 light at the bottom,
+7 vortex (2 and 8 mixed), 8 vortex badge. Picks: waiting.
