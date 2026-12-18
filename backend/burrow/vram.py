@@ -370,8 +370,10 @@ class Swapper:
                 await self.free_image_engine(tell, want.get("gpu_layers"), model)
                 tell(f"Loading chat model {model['name']}…")
                 try:
+                    from . import scenecheck  # v1.1.0: pictures wait to be checked: come back able to see them
                     await llm.manager.load(model["id"], want.get("ctx") or 8192, want.get("gpu_layers"),
-                                           shrink=not comfy.manager.running())
+                                           shrink=not comfy.manager.running(),
+                                           vision=scenecheck.wants_reader(model))
                 except llm.LoadError as e:
                     # The parked image engine still holds a little VRAM; if that's what stops chat, close it fully.
                     if e.code != "too_big" or not comfy.manager.running():
