@@ -159,6 +159,10 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   Settings → Privacy, or per chat behind the **cog** in the message box.
 - ✨ **Automatic modes**: like Claude, the AI decides per message whether to think first, search the web or draw a
   picture. The **cog** in the message box can set each one to Always or Off. The **+** next to it adds files and pictures.
+- 🔎 **One search for everything**: ask a chat "when is the dentist?" or press Ctrl+K, and Burrow looks through your
+  chats, files, notes, calendar, to-dos, spending, drafts, pictures and characters at once, and says where it found it.
+- 💳 **Forgotten subscriptions**: add your bank statement (.csv) on Helpers → Spending and see every repeating charge,
+  what it costs a year, and get a reminder to cancel the ones you don't use. It never leaves your PC.
 - 🗑️ **Trash**: deleted chats wait 24 hours in **Chats → Trash**, so you can bring one back or delete it for good.
 - 💡 **Answers that explain themselves**: choices come as cards with each option's upside and downside and why one is
   recommended, "which should I get?" gets one clear pick with reasons, answers from the web end with what was checked,

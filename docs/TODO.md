@@ -304,8 +304,8 @@ empty and wrong inputs, the whole test suite, the UI build, and a read of the ne
 | Deleting a project together with its chats: chats go to the Trash for 24 hours (Ben: yes, 2026-12-17) | Done in v0.90.2 |
 | A click-through browser check of every page and tab on every GitHub change (Ben: "Go for it", 2026-12-17) | Done 2026-12-17 (backend/tests/ui_clickthrough.py, a step in the GitHub checks; catches the tab bug, not the "Get it" one, which the v0.90.2 tests cover) |
 | Tests replace the download step, so "does the button really start a download" was never checked; add real-start tests for the other buttons | To do |
-| Health check "Take it off the list" also drops models when a whole models drive is unplugged | To do |
-| The job list for Audio and video grows for as long as Burrow stays open (small memory creep) | To do |
+| Health check "Take it off the list" also drops models when a whole models drive is unplugged | Done in v0.97.0 |
+| The job list for Audio and video grows for as long as Burrow stays open (small memory creep) | Done in v0.97.0 |
 | Chat.tsx (1,900 lines) and main.py (4,000 lines) are hard to change safely; split them over time | To do |
 | Nothing has run on a real graphics card in these checks (cloud has none): Manga Colorizer, Pixel Designer, GGUF picture models, Test models still wait on Ben's PC | To do (Ben) |
 
@@ -355,8 +355,11 @@ Windows file cache).
 | 17.4 Shot list before a longer clip | Done in v0.96.0 |
 | 17.5 Pages checked at phone and PC size (pagecheck.py) | Done in v0.96.0 |
 | 17.7 3D parts that fit + measured drawing (meshkit.fit_report, drawing_svg) | Done in v0.96.0 |
-| 17.6, 17.10 Three looks before a page, take over the browser | To do (E2) |
-| 17.13, 17.15, 17.16 Research both sides, forgotten subscriptions, one question across your things | To do (E2) |
+| 17.6 Three looks before a page (chatfirst._three_looks, "looks" card) | Done in v0.97.0 |
+| 17.10 Take over the browser (browse take / take/act / hand-back) | Done in v0.97.0 |
+| 17.13 Research weighs both sides (websearch.both_sides) | Done in v0.97.0 |
+| 17.15 Forgotten subscriptions (subs.py, bank statement .csv) | Done in v0.97.0 |
+| 17.16 One question across your things (askall.py, search box) | Done in v0.97.0 |
 | Show Ben a batch of deeper mechanics | Done (batch 18 on the idea picker) |
 | Batch 18 picks: 13 Yes, No to "learns your picture taste" | Done (logged) |
 | 18.6 Tool calls that never break | Done in v0.92.0 |
@@ -385,7 +388,26 @@ Windows file cache).
 | Batch 22: spiral logo routes | Done: favourites 1, 2, 8 |
 | Batch 23: polished spirals | Done: Ben chose batch 22 #1, the basic spiral (final logo) |
 | Batch 24: redesign directions | Done: looks 1, 5, 6 |
-| No yellow-orange theme or logo colour (Ben) | In progress: batch 26 cleaner neutral look |
+| No yellow-orange theme or logo colour (Ben) | In progress: building (neutral charcoal + teal) |
 | Build: new spiral logo and icons (with the redesign, so colours match) | To do |
-| Navigation and every settings area redesign (Ben) | In progress: batch 26 |
+| Batch 26: cleaner look, navigation, settings areas | Done: picks logged; Ben chose build both looks with a switch |
+| Navigation and every settings area redesign (Ben) | In progress: building |
 | Build: redesign | To do |
+
+## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
+
+| Item | Status |
+|---|---|
+| Bug sweep: every server route called (no crashes found) | Done 2026-12-18 |
+| Unplugged models drive, Audio and video job list, card statements with plus amounts | Done in v0.97.0 |
+| Batch 20 picks: Yes to 9, No to 8 (Try it buttons) | Done (logged) |
+| 20.1 Change a picture with one sentence (Ideogram 4.6 Dev) | To do |
+| 20.2 Sharper cut-outs (BiRefNet v2) | To do |
+| 20.3 Clips up to 20 s from one picture (FastPAN2, test clip first) | To do |
+| 20.4 Picture to 3D tool with a detail pass (Direct3D-V3) | To do |
+| 20.5 New model alerts (weekly Inbox card) | To do |
+| 20.6 Faster first picture (fp8 text reader, kept only if pictures match) | To do |
+| 20.7 Chat-first leftovers (chat tools for other pages, one Library, follow-ups act on last card) | To do |
+| 20.9 Every Get it button really starts (GitHub check) | To do |
+| 20.10 Split Chat.tsx and main.py | To do |
+

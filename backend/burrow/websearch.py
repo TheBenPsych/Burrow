@@ -721,6 +721,34 @@ REPORT_RULES = ("RESEARCH RESULTS. Today's date is {today}. You researched the u
                 "(never renumber them), like: [3] Title - link\n\n")
 
 
+# v0.97.0: research that weighs both sides. A question with more than one fair answer (should I, is it worth it,
+# A vs B, does it really work, pros and cons) gets searches for each side and a report that weighs them.
+TWO_SIDED = re.compile(
+    r"\b(should (i|we|you)|is it (worth|safe|good|bad|true|a good idea)|worth it|good idea|bad idea|pros and cons|"
+    r"for and against|vs\.?|versus|better than|or (should|is|are)|does .{1,40} (really |actually )?work|"
+    r"is .{1,40} (really |actually )?(true|safe|healthy|harmful|bad|good|effective|a scam)|debate|controversial|"
+    r"argument|myth|overrated|underrated|both sides|which is better|recommend .{1,30} or)\b", re.I)
+
+SIDES_PLAN = """Today's date is {today}. The user's question has more than one fair answer. Plan web research that
+looks at every side fairly. Write 4 short web search queries, one per line, nothing else:
+1. a query finding evidence or reasons FOR (or for the first option)
+2. a query finding evidence or reasons AGAINST (or for the other option)
+3. a query finding expert reviews, studies or official guidance
+4. a query finding real people's experiences or known problems
+Don't put a year in a query unless the user named it."""
+
+SIDES_RULES = ("- This question has more than one fair answer. After the summary, use these ## sections: "
+               "\"The case for\" (or the first option), \"The case against\" (or the other option), \"Where they "
+               "agree\", and \"What tips it\" (which side the better sources back and why, or what about the "
+               "user's own situation decides it). Give each side its strongest points, not a straw man. Say how "
+               "strong each side's sources are (study, expert, official, company selling it, one person's story).\n")
+
+
+def both_sides(question: str) -> bool:
+    from . import db
+    return db.get_setting("both_sides", True) is not False and bool(TWO_SIDED.search(question[:600]))
+
+
 async def _ask(stream: Any, system: str, user: str, max_tokens: int = 120) -> str:
     got: list[str] = []
     async for ev in stream([{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -742,14 +770,16 @@ def _lines(text: str, most: int) -> list[str]:
 async def deep_research(question: str, stream: Any, room_chars: int = 24000):
     """Yields ("step", id, text, state) and finally ("found", "", block, "") like research(). room_chars: how much
     page text fits in the model's memory next to the chat and the report."""
-    yield ("step", "plan", "Planning the research", "active")
+    sides = both_sides(question)
+    yield ("step", "plan", "Planning the research (looking at both sides)" if sides else "Planning the research", "active")
     try:
-        queries = _lines(await _ask(stream, PLAN_PROMPT.format(today=today()), f"Question: {question[:3000]}"), 4)
+        queries = _lines(await _ask(stream, (SIDES_PLAN if sides else PLAN_PROMPT).format(today=today()),
+                                    f"Question: {question[:3000]}"), 4)
     except Exception as e:  # noqa: BLE001
         yield ("step", "plan", f"Couldn't plan the research ({e}). Answering without the web.", "error")
         return
     queries = [q for q in dict.fromkeys(_drop_old_years(q, question) for q in queries) if q] or [question[:200]]
-    yield ("step", "plan", f"Planned {len(queries)} searches", "done")
+    yield ("step", "plan", f"Planned {len(queries)} searches" + (", for and against" if sides else ""), "done")
 
     hits: list[dict[str, str]] = []
     done_q: list[str] = []
@@ -818,4 +848,7 @@ async def deep_research(question: str, stream: Any, room_chars: int = 24000):
         if h["url"] in pages:
             lines.append(f"Page text:\n{pages[h['url']]}")
     yield ("step", "write", f"Writing the report from {len(pages)} pages", "done")
-    yield ("found", "", REPORT_RULES.format(today=today(), n_q=len(done_q), n_p=len(pages)) + "\n\n".join(lines), "")
+    rules = REPORT_RULES.format(today=today(), n_q=len(done_q), n_p=len(pages))
+    if sides:
+        rules = rules.replace("- Cite sources", SIDES_RULES + "- Cite sources", 1)
+    yield ("found", "", rules + "\n\n".join(lines), "")

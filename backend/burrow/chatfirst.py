@@ -68,6 +68,7 @@ WANTS = re.compile(
     r"(model|writer)|open|take me|where (is|are|do)|which (one|should)|options?|choose|pick|logo|mod|minecraft|3d|"
     r"subtitles?|manga|colou?ri[sz]e|colou?r (in|my|these|this)|photo|sticker|discord|game|tileset|flashcards?|tutor|spending|budget|email|letter|trip|"
     r"icons?|texture|sound effects?|settings?|bigger|smaller|dark mode|light mode|read (it )?aloud|teach me|"
+    r"web ?page|website|landing page|web ?app|portfolio|homepage|"
     r"(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -](chapters?|parts?|episodes?|characters))\b", re.I)
 
 
@@ -242,6 +243,46 @@ async def _video_offer(ctx: dict[str, Any], question: str) -> str:
     return "Clips need a video model first. Showed the video models on a card with a Download button. Say so in one line."
 
 
+HEX = re.compile(r"^#?[0-9a-fA-F]{6}$")
+
+
+def swatch(colors: list[str], font: str = "") -> str:
+    """A small picture of a look: its colours as stripes and a line of text in its font (an SVG data URL)."""
+    import base64
+    import html
+    cols = [("#" + c.lstrip("#")) for c in colors if HEX.match(c or "")][:5] or ["#888888"]
+    w = 240 // len(cols)
+    rects = "".join(f'<rect x="{i * w}" y="0" width="{w + 1}" height="90" fill="{c}"/>' for i, c in enumerate(cols))
+    fam = html.escape((font or "sans-serif").replace('"', "")[:40])
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120">{rects}'
+           f'<rect y="90" width="240" height="30" fill="#ffffff"/><text x="10" y="111" font-size="15" '
+           f'font-family="{fam}, sans-serif" fill="#222">Aa Bb Cc 123</text></svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+async def _three_looks(args: dict[str, Any], ctx: dict[str, Any]) -> str:
+    """v0.96.0 (batch 17, 6) three looks before a page: the user picks one before anything is built."""
+    cid = ctx.get("cid") or ""
+    if not cid:
+        return "Looks need a chat."
+    if db.get_setting("three_looks", True) is False:
+        return "Looks first is switched off: make the page straight away."
+    opts = []
+    for lk in (args.get("looks") or [])[:3] if isinstance(args.get("looks"), list) else []:
+        if not isinstance(lk, dict) or not str(lk.get("name") or "").strip():
+            continue
+        colors = [str(c) for c in (lk.get("colors") or []) if HEX.match(str(c))][:5]
+        name, font, feel = (str(lk.get(k) or "").strip()[:60] for k in ("name", "font", "feel"))
+        opts.append({"label": name, "detail": " · ".join(x for x in (font, feel) if x), "image": swatch(colors, font),
+                     "do": {"type": "send", "value": f'Use the look "{name}" for the page: colours {", ".join(colors)}'
+                            + (f", font {font}" if font else "") + (f", {feel}" if feel else "") + ". Make it now."}})
+    if len(opts) < 2:
+        return "Give two or three looks, each with a name, 3 to 5 colours as #hex, a font and a feel."
+    _card(cid, f"Pick a look for {_s(args, 'what', 80) or 'the page'}", opts, kind="looks")
+    return ("Showed the looks on a card under your reply. In one sentence, ask the user to pick one. Don't write the "
+            "page yet: it's made when they pick.")
+
+
 def shot_list(args: dict[str, Any], motion: str) -> list[str]:
     """The shots of a clip (one per 5 seconds, at most 3): the model's list, or the motion repeated for a longer
     clip asked for without one."""
@@ -269,7 +310,7 @@ async def _make_clip(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     motion = _s(args, "motion", 600)
     done = [p for p in pictures.list_for(cid) if p["state"] == "done" and p["image_ids"]]
     shots = shot_list(args, motion)
-    if len(shots) > 1:  # v0.97.0 (batch 17, 4) a longer clip: a shot list to OK or change before anything starts
+    if len(shots) > 1:  # v0.96.0 (batch 17, 4) a longer clip: a shot list to OK or change before anything starts
         secs = 5 * len(shots)
         if done and not args.get("new_picture"):
             _card(cid, f"Make this {secs} second clip ({len(shots)} shots) from the latest picture?", [
@@ -583,7 +624,10 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
         f["state"] = "done"
         flows.save(f)
         return flows.view(f)
-    elif kind == "shots":  # v0.97.0 Start on a shot-list card
+    elif kind in ("subs_cancel", "subs_keep"):  # v0.97.0 forgotten subscriptions
+        from . import subs
+        result = {"note": subs.act(kind, value)}
+    elif kind == "shots":  # v0.96.0 Start on a shot-list card
         from . import pictures, story_clips
         try:
             got = json.loads(value)
@@ -656,6 +700,13 @@ agent.ACTIONS.update({
                             "with a download button.",
                     "params": {"kind": "string (chat, story, coding, image, lora or video)",
                                "want": "string (what they want from it, in their words)"}, "required": ["kind"]},
+    "three_looks": {"fn": _three_looks, "changes": False, "say": "Showing three looks",
+                    "desc": "Before making a NEW web page, website or app in this chat, when the user hasn't said how "
+                            "it should look and hasn't picked a look yet: show 3 quite different looks to pick from. "
+                            "Not for changes to a page that already exists.",
+                    "params": {"what": "string (the page, in a few words)",
+                               "looks": "array of 3 objects {name, colors (3-5 #hex), font, feel (a few words)}"},
+                    "required": ["looks"]},
     "make_clip": {"fn": _make_clip, "changes": True, "say": "Making a clip",
                   "desc": "Make a short video clip: animates the latest picture in this chat (or the next one you "
                           "draw). Use for 'make it move', 'animate this', 'turn it into a clip/video'. For a clip "

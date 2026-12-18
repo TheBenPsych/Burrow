@@ -221,3 +221,50 @@ def test_real_locked_browser(monkeypatch):
             await d.close()
             srv.shutdown()
     asyncio.run(go())
+
+
+def test_take_over_then_hand_back(client, fake, monkeypatch):
+    """v0.97.0 (batch 17, 10): you click and type in the AI's browser, then it carries on."""
+    d, use = fake
+
+    class Keys:
+        def __init__(self):
+            self.typed, self.pressed = [], []
+
+        async def type(self, text, delay=0):
+            self.typed.append(text)
+
+        async def press(self, key):
+            self.pressed.append(key)
+
+    class Page:
+        keyboard = Keys()
+
+        async def evaluate(self, js, *a):
+            return [1000, 800]
+
+    d.page = Page()
+
+    async def click_at(x, y):
+        d.did.append(("click_at", x, y))
+
+    async def settle():
+        return None
+    d.click_at, d._settle = click_at, settle
+    s = use([("open", {"url": "shop.example"}), "Waiting for you.", ("finish", {"answer": "Signed up for the newsletter."})])
+    tid = client.post("/api/browse/start", json={"text": "Find the newsletter"}).json()["id"]
+    wait(client, tid, ("idle", "done"))
+    t = client.post(f"/api/browse/tasks/{tid}/take").json()
+    assert t["state"] == "yours"
+    client.post(f"/api/browse/tasks/{tid}/take/act", json={"kind": "click", "x": 0.5, "y": 0.25})
+    client.post(f"/api/browse/tasks/{tid}/take/act", json={"kind": "type", "text": "me@example.com"})
+    t = client.post(f"/api/browse/tasks/{tid}/take/act", json={"kind": "key", "key": "Enter"}).json()
+    assert ("click_at", 500, 200) in d.did and d.page.keyboard.typed == ["me@example.com"]
+    assert d.page.keyboard.pressed == ["Enter"]
+    assert not any("me@example.com" in (e.get("text") or "") for e in t["events"])  # what you type isn't logged
+    assert client.post(f"/api/browse/tasks/{tid}/take/act", json={"kind": "key", "key": "F12"}).status_code == 400
+    assert client.post(f"/api/browse/tasks/{tid}/hand-back", json={"text": ""}).json()["ok"]
+    t = wait(client, tid, ("done",))
+    note = [m["content"] for m in s.seen[-1] if m["role"] == "user"][-1]
+    assert "took over the browser" in note and "You clicked on the page; You typed some text; You pressed Enter" in note
+    client.delete(f"/api/browse/tasks/{tid}")

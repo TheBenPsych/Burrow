@@ -184,7 +184,11 @@ def forget_missing() -> list[str]:
     """Take models whose files are all gone off the list (nothing is deleted: the files are already gone)."""
     gone = []
     for m in db.list_models():
-        files = [config.kind_dir(m["kind"]) / f for f in m["files"]]
+        folder = config.kind_dir(m["kind"])
+        # v0.97.1: a models drive that's unplugged (or a folder that's gone) isn't "files deleted": keep the list
+        if not folder.exists() or not Path(folder.anchor or "/").exists() or not any(folder.iterdir()):
+            continue
+        files = [folder / f for f in m["files"]]
         if files and not any(f.exists() for f in files):
             db.delete_model(m["id"])
             gone.append(m["name"])

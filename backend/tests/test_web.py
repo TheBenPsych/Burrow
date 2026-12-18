@@ -265,3 +265,37 @@ def test_research_flag_on_chat(client, fake_web, monkeypatch):
     assert "going online is off" in r.text and not fake_web["search"]
     client.put("/api/settings", json={"online_checks": "updates"})
     client.post("/api/models/unload")
+
+
+def test_research_weighs_both_sides(monkeypatch):
+    """v0.97.0: a question with more than one fair answer is searched for and against, and the report weighs them."""
+    from burrow import db, websearch
+    assert websearch.both_sides("Should I buy a heat pump or a gas boiler?")
+    assert websearch.both_sides("Does intermittent fasting really work?")
+    assert not websearch.both_sides("How do solar panels work?")
+    systems = []
+
+    async def search(q, n=6):
+        return [{"title": q, "url": f"https://x.org/{abs(hash(q))}", "snippet": "s"}]
+
+    async def read(url, limit=12000):
+        return {"url": url, "title": "", "text": "page"}
+
+    async def stream(msgs, params):
+        systems.append(msgs[0]["content"])
+        yield {"type": "content", "text": "for\nagainst\nexperts\npeople" if len(systems) == 1 else "NONE"}
+
+    monkeypatch.setattr(websearch, "search", search)
+    monkeypatch.setattr(websearch, "read", read)
+
+    async def go(q):
+        return [x async for x in websearch.deep_research(q, stream, room_chars=30000)]
+    out = asyncio.run(go("Is a standing desk worth it?"))
+    assert "AGAINST" in systems[0]
+    assert any("for and against" in x[2] for x in out if x[0] == "step")
+    assert "The case against" in out[-1][2]
+    db.set_setting("both_sides", False)
+    systems.clear()
+    out = asyncio.run(go("Is a standing desk worth it?"))
+    assert "AGAINST" not in systems[0] and "The case against" not in out[-1][2]
+    db.set_setting("both_sides", True)

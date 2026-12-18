@@ -99,7 +99,7 @@ async def animate(pid: str, body: AnimateIn) -> dict[str, Any]:
 
 
 def start_clip(pic: dict[str, Any], prompt: str = "", image_id: str = "", then: list[str] | None = None) -> dict[str, Any]:
-    """Start a 5 second clip from a chat picture (v0.80.0: also used by the chat's make_clip tool). v0.97.0: `then` adds
+    """Start a 5 second clip from a chat picture (v0.80.0: also used by the chat's make_clip tool). v0.96.0: `then` adds
     more 5-second shots (a shot list), up to 15 seconds in all."""
     then = [t.strip()[:600] for t in (then or []) if t and t.strip()][:2]
     image_id = image_id or pic["image_ids"][0]
@@ -138,7 +138,7 @@ def on_picture_done(job: dict[str, Any]) -> None:
     pic = {"id": r[0], "conversation_id": r[1], "image_ids": [im["id"] for im in job["images"]]}
     try:
         then = list((want or {}).get("then") or [])
-        if then:  # v0.97.0 a shot list
+        if then:  # v0.96.0 a shot list
             start_clip(pic, str((want or {}).get("motion") or ""), then=then)
         else:
             start_clip(pic, str((want or {}).get("motion") or ""))

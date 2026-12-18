@@ -1185,7 +1185,7 @@ class VideoJobs:
         if not src.exists():
             raise VideoError("The clip file is missing after making it.", "no_output")
         check: dict[str, Any] | None = None
-        if clipcheck.on() and not p.get("hd_of"):  # v0.97.0 the clip checks itself (processor only)
+        if clipcheck.on() and not p.get("hd_of"):  # v0.96.0 the clip checks itself (processor only)
             who = list((picture or {}).get("params", {}).get("character_ids") or []) if isinstance(
                 (picture or {}).get("params"), dict) else []
             job["status"] = "Checking the clip…"
