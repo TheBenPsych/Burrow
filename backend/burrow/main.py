@@ -66,6 +66,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     reminders = asyncio.create_task(everyday.reminder_watch())  # v0.65.0: calendar pop-ups (only while Burrow is open)
     goaled = asyncio.create_task(goals.resume_waiting())  # v0.46.0: big goals carry on after a restart
     trashed = asyncio.create_task(_trash_watch())  # v0.90.1: chats in the Trash for a day are deleted for good
+    from . import modelalerts
+    alerts = asyncio.create_task(modelalerts.watch())  # v0.100.0: a weekly Inbox card for new models that fit (online only)
     resume.on_start()  # v0.92.0: jobs left unfinished last time become one "Carry on?" card
     looktune.listen()  # v0.93.0: a trained look gets its strength tuned per picture model
     from . import lighthelper
@@ -98,6 +100,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     piloted.cancel()
     goaled.cancel()
     trashed.cancel()
+    alerts.cancel()
     reminders.cancel()
     secure.cancel()
     await tls.front.stop()
@@ -225,6 +228,8 @@ from . import askall as _askall  # noqa: E402 - v0.97.0 one question across all 
 app.include_router(_askall.router)
 from . import longclip as _longclip  # noqa: E402 - v0.99.0 long clips from one picture (FastPAN2)
 app.include_router(_longclip.router)
+from . import library as _library  # noqa: E402 - v0.100.0 one Library page for everything made
+app.include_router(_library.router)
 app.include_router(learn.router)
 app.include_router(storypilot.router)
 app.include_router(feel.router)
