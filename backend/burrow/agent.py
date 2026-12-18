@@ -163,7 +163,7 @@ async def _make_song(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     idea = _s(args, "idea", 600)
     if not idea:
         return "A song needs an idea."
-    if not any(k.status()["ready"] for k in (music.SONG, music.LONG)):  # v1.0.6 a Get it card, not an error
+    if not any(k.status()["ready"] for k in (music.SONG, music.LONG)):  # v1.1.2 a Get it card, not an error
         from . import chatfirst
         return await chatfirst.music_offer(ctx)
     try:

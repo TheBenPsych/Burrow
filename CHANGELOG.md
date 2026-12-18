@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.0.6] – 2026-12-18 · Music asks make music, no blank pages, and suggestions you can use
+## [1.1.2] – 2026-12-18 · Music asks make music, no blank pages, and suggestions you can use
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -27,6 +27,28 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - Check chat answers: the diamonds question accepts "Y −59" written with a real minus sign, and a question that was
   asked twice is replaced with a new one. New questions check that music asks use the music tool and that pages
   come out whole.
+## [1.1.1] – 2026-12-18 · One logo thickness everywhere
+
+### Changes
+- **The logo has the same line thickness everywhere**: the taskbar, Start menu, desktop icon, browser tab and logo
+  files now match the logo inside Burrow (the taskbar one was drawn thicker).
+## [1.1.0] – 2026-12-18 · Picture checks (batch 27, part 1)
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Check pictures** (Settings → Updates and help): draws a fixed set of test pictures (places, one, two and three
+  people, hands, words on signs and your first saved character) and scores each one: does the face match, are the right
+  number of people there and does it show what was asked. It also notes the picture engine's speed per step, so every
+  update can be compared. The test pictures don't go into your gallery; they and the scores are saved in your logs
+  folder.
+- **The chat model checks its pictures.** When your chat model can see pictures, it looks at each chat picture once it
+  is back and checks it shows what was asked: the right number of people, the main things, the place and the action.
+  This covers models such as Z-Image that the picture tagger can't check. When something is clearly missing, the
+  picture is drawn once more with that part spelled out (a switch in Settings → Pictures turns the redraw off).
+- **AI judge in Check chat answers**: after the fixed checks, the chat model grades each answer out of 5 for how
+  helpful, correct, clear and kind it is. The summary shows the average and lists the lowest-scored answers.
+
 ## [1.0.5] – 2026-12-18 · Faster pictures and replies (from the methods check-up)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. The faster picture engine

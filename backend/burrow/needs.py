@@ -1,4 +1,4 @@
-"""v1.0.6 (Ben: "Give them the option, otherwise the model will tell them it will try doing its own of whatever they
+"""v1.1.2 (Ben: "Give them the option, otherwise the model will tell them it will try doing its own of whatever they
 want; if it's not capable at all it tells them it cannot do it without that model").
 
 When a message asks for something a model the user doesn't have would do (a picture, a clip, music, a sound effect),

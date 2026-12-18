@@ -1,5 +1,5 @@
 import { AddonsCard, SafetyCard } from "../components/Bridges";
-import { ChatCheckCard, ProjectCheckCard, SelfTestCard } from "../components/SelfTest";
+import { ChatCheckCard, PictureCheckCard, ProjectCheckCard, SelfTestCard } from "../components/SelfTest";
 import { ImportHistoryCard } from "../components/ImportHistory";
 import { DesktopCard } from "../components/DesktopCard";
 import { AutoTimeline, SafeUpdatesCard, SelfCareCard } from "../components/AutoCards";
@@ -399,6 +399,15 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               <input type="checkbox" checked={s.clip_check !== false} onChange={(e) => save({ clip_check: e.target.checked })} />
               Clips check themselves</label>
             <label className="toggle">
+              <input type="checkbox" checked={s.scene_check !== false} onChange={(e) => save({ scene_check: e.target.checked })} />
+              The chat model checks its pictures</label>
+            <p className="hint">When your chat model can see pictures, it looks at each chat picture once it's back and
+              checks it shows what was asked: the right number of people, the main things, the place and what they're doing.</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.scene_check_redraw !== false} disabled={s.scene_check === false}
+                onChange={(e) => save({ scene_check_redraw: e.target.checked })} />
+              Draw it once more when something is missing</label>
+            <label className="toggle">
               <input type="checkbox" checked={s.light_text_reader !== false} onChange={(e) => save({ light_text_reader: e.target.checked })} />
               Faster first picture (lighter text reader)</label>
             <p className="hint">After you draw with Z-Image, Burrow gets a lighter copy of its text reader (5.6 GB instead of
@@ -592,6 +601,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item more k="updates"><SelfTestCard /></Item>
           <Item more k="updates"><ChatCheckCard /></Item>
           <Item more k="updates"><ProjectCheckCard /></Item>
+          <Item more k="updates"><PictureCheckCard /></Item>
           <Item more k="updates"><SelfCareCard /></Item>
           <Item k="updates"><SafeUpdatesCard /></Item>
           <Item more k="updates"><AutoTimeline /></Item>

@@ -19,11 +19,14 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 A regular check of how Burrow runs against the best current methods and models (report:
 https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r), repeated on the 1st and 15th of each month.
 
-- ✅ v1.0.4: faster picture engine package on RTX cards (timed, rolls back if slower), faster replies retried,
+- ✅ v1.0.5: faster picture engine package on RTX cards (timed, rolls back if slower), faster replies retried,
   8-bit chat memory for expert models, small jobs on the second lane, lighter picture picks on 32 GB PCs, the reason
   threads take turns shown in Check project chats.
-- ⏳ Batch 27 on the idea picker: reference pictures for story pictures, scene check, Z-Image trained looks, picture
-  check test bank and more (waiting for picks).
+- Batch 27 (all 11 picked Yes), built in four parts:
+  - ✅ v1.1.0: Check pictures test bank, the chat model checks its pictures, AI judge in Check chat answers.
+  - ⏳ Same faces: reference pictures for story pictures, Z-Image trained looks, look bank offers training at 15.
+  - ⏳ New models (ask before download): Anima Turbo trial, clips with sound (LTX-2.5), character voices with moods.
+  - ⏳ Story options (story is paused, so tests only): instant-pictures setup, planner and writer blind test.
 
 ## Idea batches 17 and 18 (from v0.92.0)
 

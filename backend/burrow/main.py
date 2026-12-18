@@ -34,6 +34,7 @@ from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, 
 from . import modeltest, projectcheck, selfcheck, selfhelp
 from . import agent, goals, inbox, learn, storypilot
 from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
+from . import scenecheck, picturecheck  # noqa: F401  (v1.1.0 chat model checks its pictures; picture test bank)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
 from . import usage
 from . import health as healthcheck
@@ -216,6 +217,7 @@ app.include_router(autopilot.router)
 app.include_router(selftest.router)
 app.include_router(selfcheck.router)  # v0.83.1 Check chat answers
 app.include_router(projectcheck.router)  # v0.91.0 Check project chats
+app.include_router(picturecheck.router)  # v1.1.0 Check pictures
 app.include_router(modeltest.router)  # v0.84.0 Test models
 app.include_router(inbox.router)
 app.include_router(agent.router)
@@ -297,7 +299,7 @@ async def gpu_watch() -> dict[str, Any]:
 
 @app.get("/api/tools/ready")
 def tools_ready() -> dict[str, bool]:
-    """v1.0.6 which tool pages have their model (All tools shows Ask examples only for those)."""
+    """v1.1.2 which tool pages have their model (All tools shows Ask examples only for those)."""
     return chatfirst.tools_ready()
 
 
@@ -2065,7 +2067,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
                 system = (system + "\n\n" if system else "") + music.chat_note()
-            # v1.0.6 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
+            # v1.1.2 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
             # this PC, nothing downloads without a press) and a reply that says so: "I can try my own way" where
             # Burrow can, "this needs that model" where it can't
             from . import needs
