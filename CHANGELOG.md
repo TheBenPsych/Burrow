@@ -3,6 +3,28 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.91.1] – 2026-12-18 · Fixes from the first project check and the eleventh chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **The project coordinator hands work to threads**: asks like a story in chapters, a guide or characters plus a
+  scene now start threads instead of being written straight into the coordinator chat. If the AI forgets, Burrow
+  reminds it once, then starts the thread itself. Changes like "add a fifth section" go to the thread doing that work.
+- **Shorter everyday answers**: quick questions ("is it bad to…", "X or Y?", "what's the difference…") get a word
+  budget right beside your message, so they stop running long.
+- **Trip plans come day by day** (Day 1, Day 2…).
+- **Fewer needless web searches** when you ask to reword your own text or to convert a time between cities.
+
+### Bug fixes
+- **A thread stopped with an engine error** when it tried to save a very long list in one go. Threads now write in
+  parts, and a step that's too long is retried shorter.
+- **Thread checklists stuck at 1 of 6** even when every part was written. Written parts and a finished thread now tick
+  their steps.
+- **"This chat model can't use Burrow's tools"** showed after tools had already worked. It now only shows when the
+  model really can't use them.
+- **"What about the deluxe one?"** after a product search now keeps the product's name in the new search.
+
 ## [0.91.0] – 2026-12-18 · Check project chats
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

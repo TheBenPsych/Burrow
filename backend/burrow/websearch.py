@@ -441,6 +441,36 @@ def follow_on(question: str, recent: list[dict[str, Any]]) -> str:
     return f"{earlier[-1][:300]} {question}" if earlier else ""
 
 
+_TOPIC_SKIP = {"look", "find", "search", "check", "tell", "what", "which", "when", "where", "how", "who", "why", "the",
+               "a", "an", "is", "are", "for", "me", "please", "can", "could", "you", "up", "about", "reviews", "review",
+               "i", "my", "best", "good", "should", "do", "does", "get", "buy"}
+
+
+def topic_of(text: str) -> str:
+    """The thing an earlier question was about: its run of capitalised words ("Ninja Creami"), else its last few
+    plain words. "" when there's nothing to keep."""
+    runs = re.findall(r"(?:\b[A-Z][\w'+-]*(?:\s+|$)){1,4}", text or "")
+    runs = [" ".join(w for w in r.split() if w.lower() not in _TOPIC_SKIP) for r in runs]
+    runs = [r for r in runs if r]
+    if runs:
+        return max(runs, key=len)
+    words = [w for w in re.findall(r"[\w'+-]+", (text or "").lower()) if w not in _TOPIC_SKIP]
+    return " ".join(words[-3:])
+
+
+def keep_topic(queries: list[str], question: str, recent: list[dict[str, Any]]) -> list[str]:
+    """v0.91.1 (Ben's chat check: "what about the deluxe one" after Ninja Creami reviews searched "What is the price
+    range for the Deluxe 11-in-1 model?", no brand at all): a follow-on's searches keep the earlier question's topic."""
+    if not queries or not FOLLOW_ON.search(question or ""):
+        return queries
+    earlier = [m["content"] for m in recent if m["role"] == "user" and m["content"].strip() != (question or "").strip()]
+    topic = topic_of(earlier[-1][:300]) if earlier else ""
+    if not topic:
+        return queries
+    keys = [w.lower() for w in topic.split() if len(w) > 2]
+    return [q if any(k in q.lower() for k in keys) else f"{topic} {q}" for q in queries]
+
+
 def _fallback_query(question: str) -> str:
     """When you asked for a search outright but the AI suggested none: search your own words, minus the asking."""
     question = question.split("\n(The user asked", 1)[0]
@@ -497,6 +527,7 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
         queries = [_fallback_query(question)]
     if not queries and follow_on(question, recent):
         queries = [_fallback_query(follow_on(question, recent))]
+    queries = keep_topic(queries, question, recent)
     if not queries:
         if not auto:
             yield ("step", "web", "No web search needed for this one", "done")

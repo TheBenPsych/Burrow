@@ -475,7 +475,44 @@ def late_notes(conv: dict[str, Any], text: str, story: bool) -> list[str]:
     pc = "" if story else pc_note(text)
     if pc:
         out.append(pc)
+    for extra in ("" if story else days_note(text), "" if story else length_note(text)):
+        if extra:
+            out.append(extra)
     return out
+
+
+# v0.91.1 (Ben's chat check, 2026-12-18): six everyday answers ran 182-260 words though the base rules ask for about
+# 150. Rules far up in the instructions fade; a one-line budget beside the newest message holds.
+_QUICK = re.compile(
+    r"^\s*(is it (bad|ok|okay|safe|fine|normal|true)|is there|are there|can i|should i|do i|does|how often|how long|"
+    r"how many|how much|what'?s the difference|what is the difference|difference between|why (is|do|does|are)|"
+    r"how do i|how can i|how to)\b|\bwhat (should|do) i do( right now| now)?\b|^\s*[\w' -]{1,40}\bor\b[\w' -]{1,50}(\?|$)", re.I)
+_BIG_ASK = re.compile(r"\b(plan|write|guide|step.by.step|in detail|detailed|everything|full|complete|list|recipe|"
+                      r"compare|essay|story|code|mod|explain (it )?(fully|in depth))\b", re.I)
+
+
+def length_note(text: str) -> str:
+    """A word budget for a quick everyday question ("is it bad to…", "X or Y?", "difference between…")."""
+    t = (text or "").strip()
+    if not t or len(t.split()) > 25 or not _QUICK.search(t) or _BIG_ASK.search(t):
+        return ""
+    return ("LENGTH FOR THIS REPLY: a quick everyday question. Keep the answer under about 140 words (the Sources list "
+            "and Checked line don't count): the answer first, then only the three or four points that matter most. "
+            "Leave out rare cases and long tips lists.")
+
+
+_DAYS = re.compile(r"\b(\d+|two|three|four|five|six|seven|a)[ -]?(day|night)s?\b|\bweekend\b|\bitinerary\b|\bweek.long\b",
+                   re.I)
+_TRIP = re.compile(r"\b(trip|visit|vacation|holiday|getaway|itinerary|weekend in|days? in)\b", re.I)
+
+
+def days_note(text: str) -> str:
+    """v0.91.1 "Plan a cheap 3 day weekend trip to Chicago" came back by topic (lodging, transport) with no days."""
+    t = text or ""
+    if not (_DAYS.search(t) and _TRIP.search(t) and re.search(r"\b(plan|itinerary|schedule|what (to|should we) do)\b", t, re.I)):
+        return ""
+    return ("SHAPE FOR THIS REPLY: a trip plan. Lay it out day by day under headings like \"Day 1 (Friday)\", \"Day 2\", "
+            "each with morning, afternoon and evening, then a short cost total.")
 
 
 # v0.83.6 (Ben's third check): "What graphics card do I have?" tried to run a command and got no answer. Burrow

@@ -137,9 +137,18 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Tenth check: caved to "No, it's Sydney" | Done in v0.90.8 (check-first note on pushback) |
 | Tenth check: "make me a weekly meal plan" started a big goal | Done in v0.90.8 |
 | Tenth check: "let me search again" with no search; kid explanation 416 words; picks 225-234 words | Done in v0.90.8 (prompt) |
-| Ben runs the check on v0.90.8 | To do |
+| Ben runs the check on v0.90.8 | Done (v0.91.0, 328/339) |
 | Test project chats (coordinator and threads) the way Check chat answers tests chats (Ben, 2026-12-18) | Done in v0.91.0 (Check project chats) |
-| Ben runs Check project chats; Claude judges it and tunes how the coordinator and threads write | To do |
+| Ben runs Check project chats; Claude judges it and tunes how the coordinator and threads write | Done (first run 2026-12-18, 16/24) |
+| First project check: coordinator wrote the story, guide and scene itself and said "Starting a thread" without one (3 of 4 work asks) | Done in v0.91.1 (thread rules, light tools, nudge, Burrow starts it) |
+| First project check: a change to the work didn't reach a thread (message_thread) | Done in v0.91.1 |
+| First project check: a thread stopped with "Failed to parse tool call arguments" (2,000-word write_document) | Done in v0.91.1 |
+| First project check: thread plans ended at 1/6 and 1/7 though all parts were written | Done in v0.91.1 |
+| First project check: "can't use Burrow's tools" shown after tools worked | Done in v0.91.1 |
+| Eleventh chat check (v0.91.0, 328/339): 6 answers 182-260 words | Done in v0.91.1 (word budget note) |
+| Eleventh chat check: searched for a rewrite and a time zone sum; "what about the deluxe one" lost the brand | Done in v0.91.1 |
+| Eleventh chat check: 3 day trip plan not day by day; "I'm not finding" counted as a miss (checker) | Done in v0.91.1 |
+| Ben runs Check project chats and Check chat answers again on v0.91.1 | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

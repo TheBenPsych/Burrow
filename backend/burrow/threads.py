@@ -17,6 +17,7 @@ Threads run one at a time on the chat model (the goal runner's line), so the gra
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -107,7 +108,88 @@ COORD_RULES = (
     "piece of work that runs on its own, with a checklist). Start a thread with start_thread for any piece of work "
     "that takes more than one reply (a chapter, a set of characters, a document, pictures for a scene). Split a big "
     "ask into a few threads. Send a running thread a change with message_thread. Answer quick questions yourself. "
-    "Keep replies short: say which threads you started or changed, and what is waiting on the user.")
+    "Keep replies short: say which threads you started or changed, and what is waiting on the user. Never write the "
+    "work itself in your reply (no chapters, guides or scenes): the threads write it. Only say a thread started or "
+    "changed when Burrow's tool results show it.")
+
+# v0.91.1 (Ben's first project check): the coordinator wrote a story itself, made characters itself, and twice said
+# "Starting a thread" without starting one. It now gets only light tools and its own short rules, and Burrow starts
+# the thread itself when the model still doesn't.
+HANDS_OFF = {"write_document", "make_character", "make_song", "start_goal", "new_project", "train_look", "make_tool",
+             "run_my_tool", "page_job"}
+THREAD_TOOLS = {"start_thread", "split_into_threads", "try_two_ways", "message_thread"}
+GATHER_RULES = (
+    "You are this project's coordinator, choosing tools before you reply. Threads do the work; you don't. For any ask "
+    "to write, make, plan or create something longer than a short answer (a story, chapters, a guide, characters, a "
+    "list with amounts, games with rules), call split_into_threads: one thread per separate piece, or a single "
+    "thread for one piece. When a later piece needs an earlier one (characters, then a scene using them; an outline, "
+    "then chapters), set in_order true. When the user changes or adds to work a thread is doing or did, call "
+    "message_thread with that thread's title and the change. For a quick question or a question about what the "
+    "threads made, use no tool or ask_project. Never put the work itself in a tool call.")
+
+
+def coordinator_tools() -> list[str]:
+    from . import agent  # late import (agent imports this module)
+    return [n for n in agent.ACTIONS if n not in HANDS_OFF]
+
+
+_WORK = re.compile(r"\b(write|make|create|draft|design|plan|build|draw|compose|outline|come up with|put together|"
+                   r"generate|prepare|invent)\b", re.I)
+_ASKING = re.compile(r"^\s*(quick question\b.*|what|which|who|when|where|why|how (many|much|long|often)|is|are|was|were|"
+                     r"does|did|do you)\b", re.I)
+_CHANGE = re.compile(r"^\s*(change|also|add|update|edit|fix|instead|actually|make (it|the|them)|for the|in the|"
+                     r"please (change|add|update))\b|\bchange (for|to) the\b", re.I)
+
+
+def missed(question: str, pid: str) -> str:
+    """What the coordinator should have done with a thread tool: "work", "change" or ""."""
+    q = (question or "").strip()
+    if not q or not pid:
+        return ""
+    if _CHANGE.search(q) and list_threads(pid):
+        return "change"
+    if _WORK.search(q) and not _ASKING.search(q) and len(q.split()) >= 5:
+        return "work"
+    return ""
+
+
+NUDGE = {"work": "(Burrow: this message asks for a piece of work, and no thread was started. Start it now with "
+                 "split_into_threads: one thread per separate piece, in_order true when a later piece needs an earlier "
+                 "one.)",
+         "change": "(Burrow: this message changes a thread's work, and no thread was told. Send it now with "
+                   "message_thread, naming the thread.)"}
+NUDGE_TOOLS = {"work": ["split_into_threads", "start_thread"], "change": ["message_thread"]}
+
+_LEAD = re.compile(r"^\s*(please |can you |could you |i need you to |help me |i want you to |i'd like you to )*"
+                   r"(write|make|create|draft|design|plan|build|draw|compose|outline|come up with|put together|"
+                   r"generate|prepare|invent)( me| us)?\s+(a |an |the |some |my )?", re.I)
+_TAIL = {"a", "an", "the", "for", "to", "of", "and", "with", "in", "on", "about", "my", "your", "at", "by"}
+
+
+def title_from(question: str) -> str:
+    """A short thread title from the ask: "Write a beginner's guide to caring for a pet hamster, in four…" ->
+    "Beginner's guide to caring"."""
+    first = re.split(r"[,.;:!?\n]", question.strip(), 1)[0]
+    words = _LEAD.sub("", first).split()[:6]
+    while words and words[-1].lower() in _TAIL:
+        words.pop()
+    t = " ".join(words) or "New piece of work"
+    return t[0].upper() + t[1:]
+
+
+def fallback(kind: str, pid: str, question: str) -> str:
+    """The model still used no thread tool: Burrow does what it should have."""
+    if kind == "work":
+        t = start(pid, title_from(question), question, from_ref="coordinator-net")
+        return f"Started the thread \"{t['title']}\"."
+    rows = list_threads(pid)
+    if not rows:
+        return ""
+    words = {w for w in re.findall(r"\w{4,}", question.lower())}
+    best = max(rows, key=lambda t: (len(words & set(re.findall(r"\w{4,}", (t["title"] + " " + (t.get("ask") or "")).lower()))),
+                                    t.get("updated_at") or 0))
+    change(best["id"], question)
+    return f"Sent to \"{best['title']}\"."
 
 
 def coordinator_note(pid: str) -> str:

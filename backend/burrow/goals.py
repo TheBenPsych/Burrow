@@ -236,7 +236,10 @@ def _specs(in_thread: bool = False) -> list[dict[str, Any]]:
         tools.update(threads.GOAL_TOOLS)
     out = [{"type": "function", "function": {"name": n, "description": t["desc"], "parameters": t["schema"]}}
            for n, t in tools.items()]
-    return out + agent.specs([n for n in agent.ACTIONS if n not in ("start_goal",)])
+    # v0.91.1 (Ben's project check): a thread copied its whole 2,000-word list into one write_document call, the
+    # engine cut it off and the thread stopped. A thread's parts are its result, so it doesn't get write_document.
+    skip = {"start_goal", *(("write_document",) if in_thread else ())}
+    return out + agent.specs([n for n in agent.ACTIONS if n not in skip])
 
 
 def tell(gid: str, text: str) -> None:
@@ -317,6 +320,7 @@ async def run(gid: str) -> dict[str, Any]:
         if shared:
             msgs.insert(1, {"role": "system", "content": shared})
     seen: set[str] = set()
+    cut = 0
     ctx = {"cid": g["conversation_id"], "conv": conv, "goal": gid}
     try:
         for step in range(MAX_STEPS):
@@ -338,8 +342,25 @@ async def run(gid: str) -> dict[str, Any]:
                 msgs = msgs[:head] + msgs[-20:]
                 while msgs[head]["role"] == "tool":
                     msgs.pop(head)
-            reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {"think": False, "max_tokens": 3000,
-                                                                      "temperature": 0.7, "many": True})
+            try:
+                reply = await llm.manager.complete_tools(msgs, _specs(in_thread), {"think": False, "max_tokens": 3000,
+                                                                          "temperature": 0.7, "many": True})
+            except llm.LoadError as e:
+                # v0.91.1 a tool call too long for one reply comes back as "Failed to parse tool call arguments":
+                # ask for shorter calls (twice), then finish with what's written instead of stopping with an error.
+                if "parse tool call" not in str(e).lower():
+                    raise
+                cut += 1
+                _log(g, "A step was too long and got cut off; trying it shorter")
+                if cut > 2:
+                    if g["parts"]:
+                        await _finish(g, f"Wrote {len(g['parts'])} part(s); the last step was too long to finish.", all_done=False)
+                        return get(gid) or {}
+                    raise
+                msgs.append({"role": "user", "content": "Your last tool call was too long and got cut off. Keep every "
+                             "tool call under about 1,200 words: write long text as several write_part calls, and "
+                             "never repeat text you already wrote. If everything is written, call finish."})
+                continue
             calls = reply.get("tool_calls") or []
             if not calls:
                 msgs.append({"role": "assistant", "content": reply.get("content") or ""})
@@ -372,11 +393,28 @@ async def run(gid: str) -> dict[str, Any]:
     return get(gid) or {}
 
 
+def tick_for_part(g: dict[str, Any]) -> None:
+    """Each written part ticks the next open step when the model hasn't ticked any for it (a plan of "write part 1,
+    part 2…" stayed at 1/6 because the model wrote and never sent update_plan again)."""
+    plan = g.get("plan") or []
+    if not plan or sum(1 for s in plan if s.get("done")) >= min(len(g.get("parts") or []), len(plan)):
+        return
+    nxt = next((s for s in plan if not s.get("done")), None)
+    if nxt:
+        nxt["done"] = True
+        _save(g["id"], plan=plan)
+
+
 async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[str, Any]) -> str:
     if name == "update_plan":
         steps = [{"text": str(s.get("text") or "")[:200], "done": bool(s.get("done"))}
                  for s in (args.get("steps") or []) if isinstance(s, dict) and s.get("text")][:20]
         if steps:
+            # v0.91.1 (Ben's project check: both threads ended at 1/6 and 1/7 though every part was written): a step
+            # once done stays done when the model sends the plan again without the tick.
+            was = {s["text"].strip().lower() for s in g["plan"] if s.get("done")}
+            for st in steps:
+                st["done"] = st["done"] or st["text"].strip().lower() in was
             g["plan"] = steps
             _save(g["id"], plan=steps)
             done = sum(s["done"] for s in steps)
@@ -390,6 +428,7 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         msg = db.add_message(g["conversation_id"], "assistant", (f"## {title}\n\n" if title else "") + text)
         g["parts"] = [*g["parts"], msg["id"]]
         _save(g["id"], parts=g["parts"])
+        tick_for_part(g)
         _log(g, f"Wrote {title or 'a part'} ({len(text.split())} words)")
         return f"Written (part {len(g['parts'])})."
     if name == "ask_user":
@@ -428,7 +467,10 @@ async def _draw(g: dict[str, Any]) -> int:
     return n
 
 
-async def _finish(g: dict[str, Any], summary: str) -> None:
+async def _finish(g: dict[str, Any], summary: str, all_done: bool = True) -> None:
+    if all_done and g.get("plan") and not all(st.get("done") for st in g["plan"]):  # v0.91.1 finish = every step done
+        g["plan"] = [{**st, "done": True} for st in g["plan"]]
+        _save(g["id"], plan=g["plan"])
     pics = await _draw(g)
     _save(g["id"], state="done", summary=summary[:1000])
     _log(g, "Done" + (f"; drawing {pics} pictures" if pics else ""))
