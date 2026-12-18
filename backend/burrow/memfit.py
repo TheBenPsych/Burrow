@@ -14,6 +14,7 @@ A margin is always added on top. It works on whatever card the PC has, since it 
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from typing import Any
 
@@ -55,7 +56,7 @@ def adjust(key: str, need_mb: int, min_mb: int) -> tuple[int, int, str]:
 
 
 def remember(key: str, peak_mb: int) -> None:
-    if peak_mb <= 0:
+    if peak_mb <= 0 or os.environ.get("BURROW_MEASURE_MEDIA", "on") == "off":  # "off": tests with fake engines
         return
     got = dict(db.get_setting(KEY, {}) or {})
     old = got.get(key) or {}

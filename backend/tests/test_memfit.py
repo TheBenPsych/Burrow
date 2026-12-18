@@ -2,7 +2,8 @@
 import asyncio
 
 
-def test_adjust_rules():
+def test_adjust_rules(monkeypatch):
+    monkeypatch.setenv("BURROW_MEASURE_MEDIA", "on")
     from burrow import db, memfit
     db.set_setting(memfit.KEY, {})
     k = memfit.clip_key("wan", "fast", 832, 480, 81)
@@ -19,6 +20,7 @@ def test_adjust_rules():
 
 
 def test_tracker_keeps_the_peak(monkeypatch):
+    monkeypatch.setenv("BURROW_MEASURE_MEDIA", "on")
     from burrow import comfy, memfit
     seen = iter([3000, 9000, 7000] + [5000] * 50)
 
