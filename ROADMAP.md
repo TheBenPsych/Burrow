@@ -28,7 +28,7 @@ https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r), repeated on the 1st and 15th
     training at 15.
   - ✅ v1.1.3: new models (ask before download): Anima Turbo trial, clips with sound (LTX-2.5), character voices with
     moods.
-  - ⏳ Story options (story is paused, so tests only): instant-pictures setup, planner and writer blind test.
+  - ✅ v1.1.4: story options (story is paused, so tests only): instant-pictures setup, planner and writer blind test.
 
 ## Idea batches 17 and 18 (from v0.92.0)
 

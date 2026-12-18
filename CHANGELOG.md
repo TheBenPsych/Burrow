@@ -3,6 +3,20 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.1.4] – 2026-12-18 · Story options to test (batch 27, part 4)
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Story work is paused, so
+both of these are options and tests only: nothing about how stories are written changes by itself.
+
+### Additions
+- **Instant pictures story setup.** The Story setup for 24 GB cards now has an "instant pictures" choice beside it: a
+  mid-size writer and an anime picture model that fit on the card together, so story pictures appear in seconds
+  instead of after a 1 to 2 minute swap. The writing is a little simpler than the main pick, which stays the default.
+- **Story writer blind test** (Settings → Updates and help → More): your chat model writes three short chapters on its
+  own and also plans them, then a second model you pick writes the same chapters from those plans. You see both
+  versions without knowing which is which, pick the better one, and only then see who wrote it. The result is saved in
+  your logs folder.
+
 ## [1.1.3] – 2026-12-18 · New models to try (batch 27, part 3)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded

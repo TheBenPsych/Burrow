@@ -124,6 +124,13 @@ def validate(data: Any) -> list[str]:
                 errs.append(f"setup {sid}: bad pick {p}")
             elif models[p["model"]]["role"] not in ROLES[p["slot"]]:
                 errs.append(f"setup {sid}: {p['model']} can't fill the {p['slot']} slot")
+        inst = s.get("instant")  # v1.1.4 optional "instant pictures" choice
+        if inst is not None and not (isinstance(inst, dict) and inst.get("picks")):
+            errs.append(f"setup {sid}: instant needs picks")
+        for p in (inst.get("picks") or []) if isinstance(inst, dict) else []:
+            if p.get("slot") not in SLOTS or p.get("model") not in models \
+                    or models[p["model"]]["role"] not in ROLES[p["slot"]]:
+                errs.append(f"setup {sid}: bad instant pick {p}")
         for a in s.get("alternatives", []):
             if a not in models:
                 errs.append(f"setup {sid}: unknown alternative {a}")
@@ -394,7 +401,17 @@ def _trained_notes(picks: list[dict[str, Any]], trees: dict[str, list[str]]) -> 
 
 
 def setup_id(s: dict[str, Any]) -> str:
-    return f"{s['project']}.{s['tier']}.{s['variant']}"
+    return f"{s['project']}.{s['tier']}.{s['variant']}" + (".instant" if s.get("is_instant") else "")
+
+
+def instant_of(s: dict[str, Any]) -> dict[str, Any] | None:
+    """v1.1.4 (batch 27, 6) a setup's optional "instant pictures" choice: a smaller writer and a picture model that
+    share the card (no swap). The main setup stays the default; this is offered beside it."""
+    inst = s.get("instant")
+    if not isinstance(inst, dict) or s.get("is_instant"):
+        return None
+    return {**{k: v for k, v in s.items() if k not in ("instant", "alternatives", "chat_alternatives")},
+            **inst, "is_instant": True, "alternatives": [], "chat_alternatives": []}
 
 
 def _pick_keys(s: dict[str, Any]) -> list[str]:
@@ -426,6 +443,7 @@ def describe_setup(s: dict[str, Any], data: dict[str, Any], budget_mb: int) -> d
         "download_gb": round(sum(p["size_gb"] for p in real if not p["installed"]), 1),
         "ready": bool(real) and all(p["installed"] for p in real),
         "applied": bool(applied and applied.get("id") == setup_id(s)),
+        "instant": describe_setup(instant_of(s), data, budget_mb) if instant_of(s) else None,
     }
 
 
@@ -507,6 +525,9 @@ def ram_picks(data: dict[str, Any], tier: str, want: str, budget_mb: int) -> lis
 
 
 def find_setup(sid: str) -> dict[str, Any] | None:
+    if sid.endswith(".instant"):
+        base = find_setup(sid[:-len(".instant")])
+        return instant_of(base) if base else None
     return next((s for s in current()["setups"] if setup_id(s) == sid), None)
 
 

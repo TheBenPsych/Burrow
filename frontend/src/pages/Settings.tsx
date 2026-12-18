@@ -1,5 +1,6 @@
 import { AddonsCard, SafetyCard } from "../components/Bridges";
 import { AnimaTrialCard } from "../components/AnimaTrial";
+import { StoryTestCard } from "../components/StoryTest";
 import { ChatCheckCard, PictureCheckCard, ProjectCheckCard, SelfTestCard } from "../components/SelfTest";
 import { ImportHistoryCard } from "../components/ImportHistory";
 import { DesktopCard } from "../components/DesktopCard";
@@ -618,6 +619,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item more k="updates"><ChatCheckCard /></Item>
           <Item more k="updates"><ProjectCheckCard /></Item>
           <Item more k="updates"><PictureCheckCard /></Item>
+          <Item more k="updates"><StoryTestCard /></Item>
           <Item more k="updates"><SelfCareCard /></Item>
           <Item k="updates"><SafeUpdatesCard /></Item>
           <Item more k="updates"><AutoTimeline /></Item>

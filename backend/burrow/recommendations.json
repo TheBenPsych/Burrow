@@ -1,8 +1,8 @@
 {
  "_about": "Burrow's recommended setups. Burrow downloads this file from GitHub once a day, so it can be improved without an app update. Raise 'revision' with every change. See docs/RECOMMENDATIONS.md.",
  "schema": 1,
- "revision": 12,
- "updated": "2026-12-09",
+ "revision": 13,
+ "updated": "2026-12-18",
  "models": {
   "qwen38-27b-abl": {
    "role": "chat",
@@ -966,7 +966,35 @@
     "style": "anime",
     "tamer": true
    },
-   "alternatives": []
+   "alternatives": [],
+   "instant": {
+    "mode": "together",
+    "picks": [
+     {
+      "slot": "chat",
+      "model": "gemma4-12b-q6"
+     },
+     {
+      "slot": "image",
+      "model": "wai-illustrious"
+     }
+    ],
+    "summary": "Instant pictures: a mid-size writer and an anime picture model share your graphics card, so story pictures appear in seconds instead of after a 1 to 2 minute swap. The writer is smaller than the main pick, so the writing is a little simpler.",
+    "tips": [
+     "Pick this when you want many pictures while you write. The main setup above writes better.",
+     "You can switch back any time by installing the main setup again."
+    ],
+    "chat": {
+     "temperature": 0.9,
+     "top_p": 0.95,
+     "min_p": 0.05,
+     "ctx": 16384
+    },
+    "image": {
+     "style": "anime",
+     "tamer": true
+    }
+   }
   },
   {
    "project": "story",
@@ -1003,7 +1031,34 @@
    "chat_alternatives": [
     "qwen4-35b-heretic",
     "qwen38-27b-abl"
-   ]
+   ],
+   "instant": {
+    "mode": "together",
+    "picks": [
+     {
+      "slot": "chat",
+      "model": "gemma4-12b-abl-q6"
+     },
+     {
+      "slot": "image",
+      "model": "janku"
+     }
+    ],
+    "summary": "Instant pictures: a mid-size writer and an anime picture model share your graphics card, so story pictures appear in seconds instead of after a 1 to 2 minute swap. The writer is smaller than the main pick, so the writing is a little simpler.",
+    "tips": [
+     "Pick this when you want many pictures while you write. The main setup above writes better.",
+     "You can switch back any time by installing the main setup again."
+    ],
+    "chat": {
+     "temperature": 0.9,
+     "top_p": 0.95,
+     "min_p": 0.05,
+     "ctx": 16384
+    },
+    "image": {
+     "style": "anime"
+    }
+   }
   },
   {
    "project": "story",
