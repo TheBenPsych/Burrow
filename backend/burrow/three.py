@@ -166,8 +166,9 @@ async def _run_kit(kit: dict[str, Any], body: PropsIn) -> None:
 @router.post("/api/3d/props")
 async def api_props(body: PropsIn) -> dict[str, Any]:
     from . import figure
-    if not figure.FIGURE.ready():
-        raise HTTPException(409, "Get the 3D model first (Characters → 3D figure → Get it, about 7 GB).")
+    from . import shape3d
+    if not (figure.FIGURE.ready() or shape3d.TRELLIS.ready()):  # v0.99.0 either 3D model will do
+        raise HTTPException(409, "Get a 3D model first (3D page → Get it).")
     kid = uuid.uuid4().hex[:10]
     kit = {"id": kid, "theme": body.theme, "state": "running", "at": time.time(),
            "items": [{"name": n.strip()[:80], "state": "waiting"} for n in body.items if n.strip()]}

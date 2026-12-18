@@ -3,6 +3,28 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.99.0] – 2026-12-18 · Long clips from one picture, and pictures into 3D models with colours
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Long clips from one picture (FastPAN2)**: on the Video page, press **Long clip from one picture**, pick a picture
+  and say what happens ("she walks to the window, then turns and smiles"). It plays the scene forward for up to 20
+  seconds in one go instead of joining 5-second clips. It's a one-time download of about 38 GB, free for anything.
+  Burrow writes the long scene description with your own chat model, which saves a 16 GB extra download. Nobody has
+  said yet how much memory it needs, so the first time Burrow makes a 2-second test clip and watches your PC's memory.
+  If it gets too tight, Burrow stops and keeps your 5-second clips. The longest clip it allows depends on what the
+  test found, and every clip is stopped if the RAM runs low, so the PC never freezes.
+- **Pictures into 3D models with colours (TRELLIS.2)**: the 3D figure screen now lets you pick which 3D model to get.
+  TRELLIS.2 (free licence everywhere) makes the model with its own colours; Hunyuan3D 2.1 (what Burrow had) still
+  works. 3D printing files now come as **.3mf** too, which slicers open at the right size.
+- **Sharper shapes for printing (detail pass)**: an optional Direct3D-V3 pass sharpens the rough 3D shape. It shows up
+  on the 3D figure screen when Burrow's picture engine has it.
+
+### Changes
+- New picture-engine tools run the engine's own ready-made workflows, so they always match the engine you have. When
+  an engine is too old for one, Burrow says to update it instead of failing.
+
 ## [0.98.0] – 2026-12-18 · Change a picture with one sentence, sharper cut-outs and a faster first picture
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
