@@ -31,6 +31,10 @@ the new Teal lagoon once (the old colour schemes were retired); pick another in 
 - **The Projects page is a calm two-column list**: icon, name and when it was last used, with a pin to keep favourites
   at the top. Opening a story file or starting from a folder is under the "..." button.
 
+### Bug fixes
+- A new project only sends "What do you want to work on" to the coordinator when a chat model is ready; otherwise the
+  coordinator's first suggestion offers it once you pick a model.
+
 ### Changes
 - **A cleaner, more modern look**: neutral charcoal greys instead of warm brown-orange, one font for titles and menus.
 - **Settings opens as a window over your chat**. Press Esc or the close button to go straight back to where you were.

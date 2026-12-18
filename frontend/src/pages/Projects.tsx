@@ -128,7 +128,11 @@ export function NewProjectDialog({ onClose, onMade }: { onClose: () => void; onM
         if (text) await api.addNote(p.id, { title: f.name.replace(/\.[^.]+$/, ""), content: text.slice(0, 200000) });
       }
       for (const n of typed) if (n.content.trim()) await api.addNote(p.id, { title: n.title.trim() || "Note", content: n.content });
-      if (work.trim()) { const c = await threadsApi.coordinator(p.id); pendingFirst.set(c.id, work.trim()); }
+      // the coordinator starts on it right away, but only when a chat model is there to answer (otherwise its hello
+      // offers "Plan this with me" once a model is picked)
+      const sys = await api.system().catch(() => null);
+      const ready = !!sys && (["ready", "loading"].includes(sys.llm.state) || !!sys.chat_swapped_out || !!sys.chat_autoload);
+      if (work.trim() && ready) { const c = await threadsApi.coordinator(p.id); pendingFirst.set(c.id, work.trim()); }
       onMade(p);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };

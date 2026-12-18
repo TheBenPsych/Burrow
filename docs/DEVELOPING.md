@@ -317,3 +317,12 @@ artifacts, so `test_artifacts.py` and UI previews work without a GPU.
   still store an emoji; `<Glyph v={…}>` maps it to a drawing (`EMOJI` table) or shows the first letter. When you add
   a picker icon, add it to `CHARACTER_ICONS`/`PROJECT_ICONS` and the `EMOJI` table, and keep `cards.AVATARS` equal to
   `CHARACTER_ICONS` (`test_icons.py` checks this).
+
+## v1.0 click-through check
+
+`frontend/e2e/v1-mechanics.js` clicks every new v1.0 control (look, colours, Settings window and its 8 areas, Ctrl+B,
+All tools drawer, model menu meter, Projects page, New project box, coordinator hello, threads panel, Context tab)
+and prints one PASS/FAIL line each, checking what was saved through the API. Start the backend on port 7701 with
+`BURROW_STATIC_DIR=frontend/dist` and `LLAMA_SERVER_BIN` pointing at `backend/tests/fake_llama_server.py` (wrap it in a
+small shell script), install a fake model with `conftest.write_gguf`, load it, then run the script with Playwright.
+
