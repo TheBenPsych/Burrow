@@ -377,6 +377,17 @@ class EditJobs:
     def busy(self) -> bool:
         return any(j["state"] in ("queued", "preparing", "running") for j in self.jobs.values())
 
+    def tell(self, job: dict[str, Any]) -> None:
+        """v1.1.2 a job ended: picture listeners (chat pictures, scene check) hear it like a picture job."""
+        if not job["params"].get("from_chat"):
+            return
+        same = {**job, "images": [job["image"]] if job.get("image") else []}
+        for fn in list(images.manager.listeners):
+            try:
+                fn(same)
+            except Exception:  # noqa: BLE001 - a listener must never stop the queue
+                pass
+
     def in_engine(self) -> bool:
         """A change is past its wait and using the picture engine (picture jobs wait for it; it waits for them)."""
         return any(j["state"] in ("preparing", "running") for j in self.jobs.values())
@@ -447,6 +458,7 @@ class EditJobs:
             finally:
                 swapper.done()
                 self._cancel.discard(jid)
+                self.tell(job)
         swapper.preload_chat()
 
     async def _run(self, job: dict[str, Any]) -> None:

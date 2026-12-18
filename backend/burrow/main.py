@@ -34,7 +34,7 @@ from . import autolog, autopilot, catalog, doctor, fixit, safeupdate, selfheal, 
 from . import modeltest, projectcheck, selfcheck, selfhelp
 from . import agent, goals, inbox, learn, storypilot
 from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
-from . import scenecheck, picturecheck  # noqa: F401  (v1.1.0 chat model checks its pictures; picture test bank)
+from . import scenecheck, picturecheck, refpics  # noqa: F401  (v1.1.0 picture checks; v1.1.2 reference pictures)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
 from . import usage, extras
 from . import health as healthcheck

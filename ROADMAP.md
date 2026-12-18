@@ -24,7 +24,8 @@ https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r), repeated on the 1st and 15th
   threads take turns shown in Check project chats.
 - Batch 27 (all 11 picked Yes), built in four parts:
   - ✅ v1.1.0: Check pictures test bank, the chat model checks its pictures, AI judge in Check chat answers.
-  - ⏳ Same faces: reference pictures for story pictures, Z-Image trained looks, look bank offers training at 15.
+  - ✅ v1.1.2: same faces: reference pictures for untrained characters, Z-Image trained looks, look bank offers
+    training at 15.
   - ⏳ New models (ask before download): Anima Turbo trial, clips with sound (LTX-2.5), character voices with moods.
   - ⏳ Story options (story is paused, so tests only): instant-pictures setup, planner and writer blind test.
 

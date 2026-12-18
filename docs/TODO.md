@@ -409,6 +409,7 @@ Windows file cache).
 | Update now box opened behind the Settings window (Ben) | Done in v1.0.3 |
 | All tools Ask buttons did nothing; click-through check for them (Ben) | Done in v1.0.3 |
 | Download button text ran outside the hint box on Pictures (Ben) | Done in v1.0.3 |
+| Logo line thickness the same everywhere, matching the in-app logo (Ben) | Done in v1.1.1 |
 
 ## More things to fix or add (Ben, 2026-12-18: "Find more things we need to fix or add")
 
@@ -443,10 +444,10 @@ Windows file cache).
 | Read Ben's logs after v1.0.5: picture s/it, MTP flags, lanes, swap times | To do |
 | 11 new method ideas on the idea picker (batch 27) | Done: Ben picked Yes to all 11 |
 | 27.1 Picture check test bank | Done in v1.1.0 |
-| 27.2 Reference pictures for story pictures (Yes since 2026-12-04) | To do |
+| 27.2 Reference pictures for story pictures (Yes since 2026-12-04) | Done in v1.1.2 |
 | 27.3 Scene check with the chat model's eyes | Done in v1.1.0 |
-| 27.4 Train looks for Z-Image (AI-Toolkit) | To do |
-| 27.5 Look bank offers training at 15 good pictures | To do |
+| 27.4 Train looks for Z-Image (built with Musubi Tuner, which runs like the SDXL trainer) | Done in v1.1.2 |
+| 27.5 Look bank offers training at 15 good pictures | Done in v1.1.2 |
 | 27.6 Instant-pictures story setup (story paused: build as an option, test later) | To do |
 | 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | To do |
 | 27.8 Character voices with moods (read aloud only) | To do |
@@ -457,3 +458,4 @@ Windows file cache).
 | Models page shows every kind of model Burrow can use (video, voices, music, picture tools, 3D, helpers) | Done in v1.2.0 |
 | Models page uses the whole window on big screens | Done in v1.2.0 |
 | Ben to check the new Models page on his PC | To do (Ben) |
+| Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
