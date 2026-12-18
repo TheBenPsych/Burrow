@@ -6,6 +6,22 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
+## Idea batches, batch 17 (2026-12-18) — Waiting
+Ben asked for a deep dig into what ChatGPT and Gemini do now. Checked: OpenAI's GPT-6.3 Astra (released Dec 11, 2026,
+the "ChatGPT Astra 6.3" Ben named) and December ChatGPT app changes (dots, merged Chat and Work), and Google's Gemini 4
+Neon (Nov 18, 2026) plus Gemini's Task mode. Shown 16 cards on the Burrow idea picker
+(https://claude.ai/artifact/G966wCQ3QvnHXDzjHVUj6M): 1 sees and hears videos (tone, speakers, sounds, looks closer),
+2 ask about any video in chat (time links, player), 3 clips check themselves, 4 shot list before a clip, 5 pages
+checked at phone and PC size, 6 three looks before a page, 7 3D parts that fit plus a measured drawing, 8 keep at it
+with a time limit, 9 tell a running job more, 10 take over the AI's browser, 11 long jobs don't re-read, 12 proof for
+"done", 13 research that weighs both sides, 14 rules for each kind of action, 15 finds forgotten subscriptions, 16 one
+question across all your things.
+Checked first: no card repeats a No. Card 8 is not "leave it running" (batch 2 No: it is one job, with a time limit,
+only while Burrow is open). Card 14 is not "ask levels per project" (batch 8 No: per kind of action, app-wide).
+Left out as already built or declined: thinking levels (auto think exists, effort level was No), GIF maker, voice
+mode, scheduled automations (No), screen guides (No), next-message suggestions (one-click replies exist).
+- Picks: waiting for Ben.
+
 ## Bug hunt follow-up (2026-12-17) — Yes
 Asked: should chats deleted together with their project go to the Trash for 24 hours like other chats? Ben: **Yes**.
 Built in v0.90.2 (restored chats come back as plain chats; incognito chats still go at once).
