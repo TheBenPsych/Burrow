@@ -103,7 +103,7 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
   const [trainOn, setTrainOn] = useState(info.session?.draw_model_id || lockedId || models[0]?.id || "");
   const trainModel = models.find((m) => m.id === trainOn);
   const zWorking = o.zimage_trainer?.state === "working";
-  useEffect(() => {  // v1.1.1 follow the Z-Image trainer's setup
+  useEffect(() => {  // v1.1.2 follow the Z-Image trainer's setup
     if (!zWorking) return;
     const t = setInterval(onChanged, 3000);
     return () => clearInterval(t);

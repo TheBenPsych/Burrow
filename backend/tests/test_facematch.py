@@ -117,7 +117,7 @@ def test_tuning_starts_once_for_a_new_model(monkeypatch):
 def test_look_bank_keeps_good_varied_pictures_and_offers_once(monkeypatch):
     from burrow import db, inbox, lookbank
     monkeypatch.setattr(lookbank, "FULL", 4)
-    monkeypatch.setattr(lookbank, "FIRST", 4)  # v1.1.1 a first look is offered at FIRST (15)
+    monkeypatch.setattr(lookbank, "FIRST", 4)  # v1.1.2 a first look is offered at FIRST (15)
     c = db.create_character({"name": "Bank Bea", "description": ""})
 
     def pic(prompt: str, **extra):

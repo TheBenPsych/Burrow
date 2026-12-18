@@ -48,7 +48,7 @@ TRAIN_DIR = config.DATA_DIR / "training"
 LOG_FILE = config.LOG_DIR / "training.log"
 
 # Image model families the trainer understands (sdxl covers Illustrious, NoobAI, Pony and JANKU).
-TRAINABLE = ("sdxl", "zimage")  # v1.1.1 (batch 27, 4): Z-Image through Musubi Tuner (zimagetrain.py)
+TRAINABLE = ("sdxl", "zimage")  # v1.1.2 (batch 27, 4): Z-Image through Musubi Tuner (zimagetrain.py)
 SAVES = 3  # the run is saved at 1/3 and 2/3 of the way, and at the end
 SAVES_DIR = "burrow-saves"
 MIN_PICKED, BEST_LOW, BEST_HIGH, MAX_PICKED = 10, 15, 30, 60
@@ -795,7 +795,7 @@ class Trainer:
             s["state"] = "training"
             LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
             log = open(LOG_FILE, "w", buffering=1)
-            if (model.get("meta") or {}).get("family") == "zimage":  # v1.1.1 Z-Image: its own trainer, start to end
+            if (model.get("meta") or {}).get("family") == "zimage":  # v1.1.2 Z-Image: its own trainer, start to end
                 await self._run_zimage(s, c, model, run, log)
                 return
             while True:
@@ -869,7 +869,7 @@ class Trainer:
 
     async def _run_zimage(self, s: dict[str, Any], c: dict[str, Any], model: dict[str, Any], run: Path,
                           log: Any) -> None:
-        """v1.1.1 (batch 27, 4) Z-Image: cache the pictures and captions, train, convert for the picture engine."""
+        """v1.1.2 (batch 27, 4) Z-Image: cache the pictures and captions, train, convert for the picture engine."""
         from . import zimagetrain
         g = gpu.status(0)
         free = (g["total_mb"] - g["used_mb"] - config.VRAM_SAFETY_MB) if g.get("available") else 0
@@ -1238,7 +1238,7 @@ def train_models() -> list[dict[str, Any]]:
 
 @router.post("/api/training/zimage/install")
 async def zimage_trainer_install() -> dict[str, Any]:
-    """v1.1.1 the Z-Image trainer (Musubi Tuner + the Turbo training adapter), on the user's Get it press."""
+    """v1.1.2 the Z-Image trainer (Musubi Tuner + the Turbo training adapter), on the user's Get it press."""
     from . import zimagetrain
     return zimagetrain.install(adapter=True)
 

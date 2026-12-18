@@ -648,7 +648,7 @@ def _group_params(conv: dict[str, Any], model: dict[str, Any], scene: str, extra
 
 def _start(pic: dict[str, Any], conv: dict[str, Any], shape: str = "",
            opts: dict[str, Any] | None = None) -> dict[str, Any]:
-    if not opts:  # v1.1.1 (batch 27, 2): untrained characters are drawn from their reference picture
+    if not opts:  # v1.1.2 (batch 27, 2): untrained characters are drawn from their reference picture
         from . import refpics
         ej = refpics.start(pic, conv, shape)
         if ej:
@@ -667,7 +667,7 @@ def _start(pic: dict[str, Any], conv: dict[str, Any], shape: str = "",
 
 
 def _job(jid: str) -> dict[str, Any] | None:
-    """A chat picture's job: a picture job, or (v1.1.1) a reference picture made by the editor."""
+    """A chat picture's job: a picture job, or (v1.1.2) a reference picture made by the editor."""
     job = images.manager.jobs.get(jid)
     if job:
         return job

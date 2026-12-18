@@ -72,7 +72,7 @@ class SettingsIn(BaseModel):
     scene_check: bool | None = None  # v1.1.0 the chat model looks at its pictures
     scene_check_redraw: bool | None = None
     selfcheck_judge: bool | None = None  # v1.1.0 AI judge in Check chat answers
-    story_refs: bool | None = None  # v1.1.1 untrained characters drawn from their reference picture
+    story_refs: bool | None = None  # v1.1.2 untrained characters drawn from their reference picture
     light_text_reader: bool | None = None  # v0.98.0 a lighter text reader for picture models, after a test
     both_sides: bool | None = None  # v0.97.0: research weighs both sides of a question with more than one answer
     face_match: bool | None = None  # v0.93.0

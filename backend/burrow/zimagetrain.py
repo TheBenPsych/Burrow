@@ -1,4 +1,4 @@
-"""v1.1.1 (batch 27, idea 4) train a character's look for Z-Image.
+"""v1.1.2 (batch 27, idea 4) train a character's look for Z-Image.
 
 Trained looks used to work only with SDXL-type models (kohya-ss sd-scripts). Z-Image is trained with kohya-ss Musubi
 Tuner, the same author's trainer for newer models, run the same way (a hidden child process whose progress lines look

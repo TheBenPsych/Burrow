@@ -1,4 +1,4 @@
-"""v1.1.1 (batch 27, release 2): reference pictures for untrained characters, look bank offers training at 15."""
+"""v1.1.2 (batch 27, release 2): reference pictures for untrained characters, look bank offers training at 15."""
 from pathlib import Path
 
 

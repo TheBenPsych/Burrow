@@ -378,7 +378,7 @@ class EditJobs:
         return any(j["state"] in ("queued", "preparing", "running") for j in self.jobs.values())
 
     def tell(self, job: dict[str, Any]) -> None:
-        """v1.1.1 a job ended: picture listeners (chat pictures, scene check) hear it like a picture job."""
+        """v1.1.2 a job ended: picture listeners (chat pictures, scene check) hear it like a picture job."""
         if not job["params"].get("from_chat"):
             return
         same = {**job, "images": [job["image"]] if job.get("image") else []}

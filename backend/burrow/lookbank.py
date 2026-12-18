@@ -16,7 +16,7 @@ from . import db
 
 KEY = "look_bank"
 FULL = 30  # pictures in the bank before the offer to retrain a trained look
-FIRST = 15  # v1.1.1 (batch 27, 5): a character with no trained look yet is offered training sooner
+FIRST = 15  # v1.1.2 (batch 27, 5): a character with no trained look yet is offered training sooner
 PER_PROMPT = 3
 KEEP = 60  # the most kept per character (the best scores stay)
 OFFER_EVERY_S = 30 * 86400

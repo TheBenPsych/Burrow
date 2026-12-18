@@ -1,4 +1,4 @@
-"""v1.1.1 (batch 27, idea 2) reference pictures keep untrained characters looking the same.
+"""v1.1.2 (batch 27, idea 2) reference pictures keep untrained characters looking the same.
 
 Ben said Yes to this on 2026-12-04 ("reference picture for untrained characters"). A character with no trained look
 for the chat's picture model is drawn from a reference picture instead of from words alone:
