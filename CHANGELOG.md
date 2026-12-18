@@ -3,6 +3,11 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.1.1] – 2026-12-18 · One logo thickness everywhere
+
+### Changes
+- **The logo has the same line thickness everywhere**: the taskbar, Start menu, desktop icon, browser tab and logo
+  files now match the logo inside Burrow (the taskbar one was drawn thicker).
 ## [1.1.0] – 2026-12-18 · Picture checks (batch 27, part 1)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
