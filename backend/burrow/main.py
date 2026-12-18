@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from . import artifacts, civitai, comfy, config, db, downloads, faces, families, fit, gpu, hf, images, jobswitch, llm
 from . import pngmeta, pose, recommend, safetensors_info, storage, tagger, updater, warm
 from . import archs, desktop, host, lineage, startup
-from . import resume, toolfix  # noqa: F401 - v0.92.0
+from . import looktune, resume, toolfix  # noqa: F401 - v0.92.0, v0.93.0
 from . import attachments, autoupdate, calc, chatfirst, helpful, coder, coding, compare, connectors, docmake, helper, importer, meaning, miniapp, modes, prompts, quickopen, skills, styles, openai_api, sampling, tls, video, websearch, writing, you
 from . import browse, crashlog, designer, folder, gameart, gameart_more, mctest, sharepack, storypack
 from . import backup, backupfolder, colorize, comic, editor, engine_jobs, keeper, music, novel, talk, figure, story_clips, storymap, voice_plus, guard, busy, cards, lettering, cleanup, diag, image_tools, known, lock, phone, pictures, story, training, upkeep, voice
@@ -67,6 +67,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     goaled = asyncio.create_task(goals.resume_waiting())  # v0.46.0: big goals carry on after a restart
     trashed = asyncio.create_task(_trash_watch())  # v0.90.1: chats in the Trash for a day are deleted for good
     resume.on_start()  # v0.92.0: jobs left unfinished last time become one "Carry on?" card
+    looktune.listen()  # v0.93.0: a trained look gets its strength tuned per picture model
+    if db.get_setting("face_match", True) and pictures.image_models() and db.list_characters():
+        from . import facematch  # v0.93.0 face match checkers (processor only, once, about 190 MB)
+        facematch.fetch_in_background("real")
+        facematch.fetch_in_background("anime")
     if db.get_setting("face_fix", True) and pictures.image_models():
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if db.get_setting("look_check", True) and pictures.image_models():
@@ -347,6 +352,8 @@ class SettingsIn(BaseModel):
     pictures: bool | None = None
     face_fix: bool | None = None
     look_check: bool | None = None
+    face_match: bool | None = None  # v0.93.0
+    look_tune: bool | None = None  # v0.93.0
     picture_check: bool | None = None
     auto_picture_model: bool | None = None
     story_keeper: bool | None = None
@@ -406,6 +413,8 @@ def _settings() -> dict[str, Any]:
         "pictures": bool(db.get_setting("pictures", True)),
         "face_fix": bool(db.get_setting("face_fix", True)),
         "look_check": bool(db.get_setting("look_check", True)),
+        "face_match": bool(db.get_setting("face_match", True)),
+        "look_tune": bool(db.get_setting("look_tune", True)),
         "picture_check": bool(db.get_setting("picture_check", True)),
         "auto_picture_model": bool(db.get_setting("auto_picture_model", True)),
         "story_keeper": bool(db.get_setting("story_keeper", True)),
@@ -512,6 +521,9 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("look_check", s.look_check)
         if s.look_check:
             tagger.fetch_in_background()
+    for key in ("face_match", "look_tune"):
+        if getattr(s, key) is not None:
+            db.set_setting(key, getattr(s, key))
     if s.picture_check is not None:
         db.set_setting("picture_check", s.picture_check)
         if s.picture_check:

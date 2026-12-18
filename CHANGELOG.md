@@ -3,6 +3,27 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.93.0] – 2026-12-18 · Faces that stay the same person
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. The first pictures of your
+characters after it download two small face checkers once (about 190 MB, they run on the processor).
+
+### Additions
+- **Face match score**: every picture of a saved character is compared with their portrait and locked look (one
+  checker for drawn and anime faces, one for real-looking ones). The score shows under the picture in chat, like
+  "Mira · 94% match". A close-up face that doesn't match is drawn again (at most twice), and any face that still
+  misses gets one more touch-up. If it still misses, the picture says so with Try again and Retrain the look.
+- **Look bank**: pictures whose face matched very well go into the character's look bank (only ones you keep). When
+  it holds 30 good, varied pictures, one card in your inbox offers to retrain the look from them. Train look also
+  has a "Retrain from these now" button.
+- Two new switches in Settings → Pictures to turn the face check and the strength tuning off.
+
+### Changes
+- **Trained look strength tuned per picture model**: the first time a character's trained look is used with a picture
+  model, Burrow quietly draws four small test pictures afterwards (not kept) and remembers the strength whose face
+  matched best while still following the request. Train look lists the tuned strengths. A strength you set by hand
+  still wins, with a link to let Burrow tune it again.
+
 ## [0.92.0] – 2026-12-18 · Safer jobs and steadier tools
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

@@ -344,9 +344,10 @@ Windows file cache).
 | 18.8 Jobs survive a crash or a close | Done in v0.92.0 |
 | 18.7 Exact memory use for pictures and clips | Done in v0.92.0 |
 | 18.9 Chat engine 1.0 (Burrow's engine b12973 is already newer than 1.0): test run before keeping a new engine, roll back, expert cache | Done in v0.92.0 |
-| 18.1 Face match score on every picture | To do |
-| 18.2 LoRA strength tuned per character | To do |
-| 18.3 A look that gets better with use | To do |
+| 18.1 Face match score on every picture | Done in v0.93.0 (pictures; clip frames still to do) |
+| 18.1 Face match on clip frames too | To do |
+| 18.2 LoRA strength tuned per character | Done in v0.93.0 |
+| 18.3 A look that gets better with use | Done in v0.93.0 |
 | 18.4 Stops asking what you always answer the same | To do |
 | 18.14 Best model for each job from your own tests | To do |
 | 18.10 Spark Attention (newer picture engine) | To do |
@@ -354,3 +355,4 @@ Windows file cache).
 | 18.12 BEN3 cut-outs | To do |
 | 18.13 Unlimited-SVG | To do |
 | Ben checks on his PC: the Carry on card after closing Burrow mid-picture, and a Qwen4 load still works | To do (Ben) |
+| Ben checks on his PC: face match line under a character picture, Train look shows tuned strengths | To do (Ben) |

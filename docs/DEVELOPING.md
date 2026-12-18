@@ -32,6 +32,10 @@ backend/burrow/      FastAPI app (Python 3.12)
                      become one "Carry on?" card (/api/resume, frontend CarryOn.tsx)
   memfit.py          v0.92.0 measured peak picture-engine memory per picture/clip setup (Tracker), used by the fit check
                      (adjust: higher counts at once, lower after 2 runs, plus margin)
+  facematch.py       v0.93.0 face match score 0-100 on the CPU: CCIP (deepghs) for drawn faces, YuNet+SFace (OpenCV
+                     zoo) for real ones; references = portrait, locked look, look bank. images._face_check/_face_match
+  lookbank.py        v0.93.0 well-matched kept pictures per character (setting look_bank); inbox retrain offer at 30
+  looktune.py        v0.93.0 trained-look strength per picture model (trained.by_model), from 4 scratch test pictures
   comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
   families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,
                      workflow builder (API-format graphs), styles and prompt composing

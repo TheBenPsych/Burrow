@@ -35,7 +35,7 @@ export type Character = { id: string; name: string; avatar: string; description:
   system_prompt: string; greeting: string; look?: string; look_recipe?: LookRecipe; portrait?: string; wardrobe?: Wardrobe;
   voice?: { id?: string; speed?: number }; trained?: Trained };
 export type Trained = { lora_id?: string; trigger?: string; strength?: number; at?: number; off?: boolean; images?: number;
-  steps?: number; lora_name?: string; installed?: boolean };
+  steps?: number; lora_name?: string; installed?: boolean; manual?: boolean };
 export type TrainSettings = { preset: string; steps: number; rank: number; alpha: number; learning_rate: number; batch: number;
   resolution: number; strength: number; optimizer: string };
 export type TrainProgress = { phase?: string; step?: number; steps?: number; eta_s?: number; sec_per_step?: number; loss?: number };
@@ -49,7 +49,9 @@ export type TrainSession = { outfits?: TrainOutfits; id: string; character_id: s
 export type TrainModel = { id: string; name: string; tree: string; tree_label: string; is_base: boolean };
 export type TrainChar = { character_id: string; name: string; session: TrainSession | null; ready: boolean;
   not_ready: "" | "no_lock" | "model_missing" | "wrong_family"; model_name: string; trained: Trained; default_trigger: string;
-  styles?: { lora_id: string; tree: string; tree_label: string; name: string }[]; tree_label?: string };
+  styles?: { lora_id: string; tree: string; tree_label: string; name: string }[]; tree_label?: string;
+  tuned?: { model_id: string; model_name: string; strength: number; main: boolean }[];  // v0.93.0
+  bank?: { count: number; full: number; ids: string[] } };
 export type TrainOverview = { installed: boolean; running: TrainRunning | null;
   presets: Record<string, { label: string; passes: number; hint: string }>; defaults: TrainSettings; optimizers: string[];
   best: [number, number]; min: number; max: number; sec_per_step: number; prep_s: number; characters: TrainChar[];
@@ -145,7 +147,7 @@ export type FreeResult = { freed: string[]; ram_before_mb: number; ram_after_mb:
 export type OnlineChecks = "updates" | "off" | "all";
 export type Settings = { hf_token_set: boolean; hf_token_hint: string; default_ctx: number; online_checks: OnlineChecks;
   civitai_token_set: boolean; civitai_token_hint: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; auto_continue?: boolean; auto_load_on_start?: boolean; keep_warm: boolean;
-  artifacts: boolean; pictures: boolean; web_auto?: boolean; face_fix: boolean; look_check: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
+  artifacts: boolean; pictures: boolean; web_auto?: boolean; face_fix: boolean; look_check: boolean; face_match?: boolean; look_tune?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; pose_reader: { ready: boolean; downloading: boolean; error: string }; auto_negative_about: string; face_finder: { ready: boolean; error: string }; job_switch: boolean; builder_model: string; builder_auto: { id: string; name: string } | null;
   generation: { temperature: number; top_p: number; min_p: number; max_tokens: number };
   sampling_mode: "model" | "mine"; no_repeat: NoRepeat; fast_replies: boolean;
   sampling_now: { model: string; label: string; temperature: number; top_p: number | null; top_k: number | null;
@@ -384,7 +386,7 @@ export const api = {
   settings: () => req<Settings>("GET", "/api/settings"),
   saveSettings: (s: Partial<{ hf_token: string; default_ctx: number; generation: Settings["generation"];
     civitai_token: string; civitai_nsfw: boolean; auto_swap: boolean; auto_compact: boolean; auto_continue?: boolean; auto_load_on_start?: boolean; keep_warm: boolean;
-    artifacts: boolean; pictures: boolean; web_auto: boolean; face_fix: boolean; look_check: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean;
+    artifacts: boolean; pictures: boolean; web_auto: boolean; face_fix: boolean; look_check: boolean; face_match?: boolean; look_tune?: boolean; picture_check?: boolean; story_keeper: boolean; auto_picture_model: boolean; split_people: boolean; people_two_pass: boolean; chat_pick4: boolean; quick_test: boolean; fix_people: boolean; chat_pose: boolean; auto_negative: boolean; add_words: boolean; blank_bubbles: boolean; retry_people: boolean; job_switch: boolean; builder_model: string; online_checks: OnlineChecks; auto_update: boolean;
     sampling_mode: "model" | "mine"; no_repeat: NoRepeat; fast_replies: boolean }>) =>
     req<Settings>("PUT", "/api/settings", s),
   jobSwitchBack: () => req<{ switched: boolean }>("POST", "/api/jobswitch/back"),
@@ -427,7 +429,8 @@ export const api = {
     req<TrainSession>("POST", `/api/characters/${id}/training/start`, body),
   trainCancel: (id: string) => req<TrainSession>("POST", `/api/characters/${id}/training/cancel`),
   trainDiscard: (id: string) => req<{ ok: boolean }>("DELETE", `/api/characters/${id}/training`),
-  setTrained: (id: string, body: { strength?: number; off?: boolean }) => req<TrainChar>("PUT", `/api/characters/${id}/trained`, body),
+  setTrained: (id: string, body: { strength?: number; off?: boolean; auto?: boolean }) => req<TrainChar>("PUT", `/api/characters/${id}/trained`, body),
+  retrainFromBank: (id: string) => req<TrainChar & { message: string }>("POST", `/api/characters/${id}/look-bank/retrain`),
   forgetTrained: (id: string) => req<TrainChar>("DELETE", `/api/characters/${id}/trained`),
   lockLook: (id: string, image_id: string) => req<Character>("POST", `/api/characters/${id}/lock-look`, { image_id }),
   unlockLook: (id: string) => req<Character>("DELETE", `/api/characters/${id}/lock-look`),

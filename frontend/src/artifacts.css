@@ -124,3 +124,6 @@
 .picks.next-steps .pick { border-color: var(--line-strong, var(--line)); background: none; color: var(--muted); font-size: 13px;
   padding: 4px 11px; border-radius: 999px; line-height: 1.4; width: auto; height: auto; }
 .picks.next-steps .pick:hover { background: var(--accent-soft, var(--surface)); color: var(--text); border-color: var(--accent); }
+/* v0.93.0 face match line under a picture of a saved character */
+.pic-match { font-size: 12px; color: var(--good, #7fbf7f); }
+.pic-match.miss { color: var(--warn, #e0a050); }

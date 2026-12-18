@@ -620,6 +620,7 @@ class ImageJobs:
             outputs = await self._look_check(job, p, model, settings, outputs, progress)
             if not (job.get("look_check") or {}).get("redrawn"):
                 outputs = await self._ask_check(job, p, model, settings, outputs, progress)
+            outputs = await self._face_check(job, p, model, settings, outputs, progress)
             try:  # v0.47.0: drawings with broken hands or faces go last; a single one is drawn once more
                 from . import storypilot
                 outputs = await storypilot.best_first(self, job, p, settings, outputs, progress)
@@ -701,6 +702,9 @@ class ImageJobs:
                     src.unlink(missing_ok=True)  # the in-between step isn't kept, only the first and last drawing
                 src = better[0]
                 extra["faces_fixed"] = better[1]
+            if not quick and not init_image and not self._cancelled(job):
+                src = await self._face_match(job, p, model, face_settings, src, first_src, i, face_masks, extra,
+                                             fix_faces and not people)
             if src != first_src:  # keep the first drawing too (hidden from the gallery), to compare or undo
                 first = self._keep(first_src, plan, settings["prompt"], {**record, "batch_index": i, "superseded": True})
                 extra["before_touchup"] = first["id"]
@@ -713,6 +717,7 @@ class ImageJobs:
                 extra["look_match"] = job["look_scores"][i]
             saved.append(self._keep(src, plan, settings["prompt"],
                                     {**record, "batch_index": job.get("scene_picked", i), **extra}))
+            self._to_look_bank(saved[-1], extra)
         job.update(state="done", status="Done", images=saved, seed=seed)
         self.previews.pop(job["id"], None)
         if saved and not quick and speedup.finish_upscale(p):
@@ -1248,8 +1253,124 @@ class ImageJobs:
         w, h = png_size(dest)
         return db.add_image(name, w or plan["width"], h or plan["height"], prompt, record)
 
+    def _face_who(self, p: dict[str, Any]) -> dict[str, Any] | None:
+        """The one saved character a picture is of (face match needs a single known person), or None."""
+        ids = p.get("character_ids") or []
+        if len(ids) != 1 or len(p.get("regions") or []) > 1 or not db.get_setting("face_match", True):
+            return None
+        return db.get_character(ids[0])
+
+    async def _face_check(self, job: dict[str, Any], p: dict[str, Any], model: dict[str, Any], settings: dict[str, Any],
+                          outputs: list[dict[str, Any]], progress: Callable[[dict[str, Any]], None]) -> list[dict[str, Any]]:
+        """v0.93.0 face match before the touch-up: when the face is big enough to judge and doesn't look like the
+        character, draw again (at most twice) and keep the best. Small faces are judged after their touch-up."""
+        c = self._face_who(p)
+        if not c or quick_test(p) or not outputs:
+            return outputs
+        from . import facematch
+        kind = await asyncio.to_thread(facematch.kind_for, c, model, p.get("style"))
+        if not facematch.have(kind):
+            facematch.fetch_in_background(kind)
+            return outputs
+
+        def src_of(o: dict[str, Any]) -> Path:
+            return config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
+
+        def judge(o: dict[str, Any]) -> int | None:
+            f = src_of(o)
+            found = faces.detect(f)
+            if not found:
+                return None
+            try:
+                w, h = png_size(f)
+            except Exception:  # noqa: BLE001
+                return None
+            if max(x[3] for x in found) < faces.SMALL * max(w or 1, h or 1):
+                return None  # a small face: the touch-up redraws it first, then it's judged
+            return facematch.score(f, c, kind, model)
+        try:
+            got = [await asyncio.to_thread(judge, o) for o in outputs]
+            if all(g is None for g in got):
+                return outputs
+            pool = [(o, -1 if g is None else g) for o, g in zip(outputs, got)]
+            tries = 1 if (job.get("look_check") or {}).get("redrawn") else facematch.REDRAWS
+            redrawn = 0
+            while max(g for _, g in pool) < facematch.PASS and redrawn < tries and not self._cancelled(job):
+                best = max(g for _, g in pool)
+                job["status"] = f"The face didn't look like {c['name']} ({best}% match): drawing again…"
+                try:
+                    more = await comfy.manager.run(families.build_workflow(
+                        {**settings, "seed": int(settings["seed"]) + 104729 * (redrawn + 1)}), progress,
+                        lambda: job["id"] in self._cancel)
+                except comfy.ComfyError:
+                    break
+                redrawn += 1
+                pool += [(o, -1 if (g := await asyncio.to_thread(judge, o)) is None else g) for o in more]
+            pool.sort(key=lambda x: -x[1])
+            keep = pool[:len(outputs)]
+            for o, _ in pool[len(outputs):]:
+                src_of(o).unlink(missing_ok=True)
+            job["face_check"] = {"name": c["name"], "redrawn": redrawn, "best": keep[0][1]}
+            return [o for o, _ in keep]
+        except Exception as e:  # noqa: BLE001 - a check never loses the picture
+            job["face_check_error"] = str(e)[:300]
+            return outputs
+
+    async def _face_match(self, job: dict[str, Any], p: dict[str, Any], model: dict[str, Any], settings: dict[str, Any],
+                          src: Path, first_src: Path, n: int, masks: list[Any] | None, extra: dict[str, Any],
+                          may_touch: bool) -> Path:
+        """v0.93.0 the face match score of a finished picture (stored on it). One character: below the pass mark the
+        face gets one more, forced touch-up and the better of the two is kept. Several: each one's score."""
+        from . import facematch
+        try:
+            c = self._face_who(p)
+            if not c:
+                ids = p.get("character_ids") or []
+                if len(ids) >= 2 and db.get_setting("face_match", True):
+                    got = await asyncio.to_thread(facematch.score_people, src, ids, model)
+                    if got:
+                        extra["face_matches"] = got
+                return src
+            kind = await asyncio.to_thread(facematch.kind_for, c, model, p.get("style"))
+            score = await asyncio.to_thread(facematch.score, src, c, kind, model)
+            if score is None:
+                return src
+            touched = False
+            if score < facematch.PASS and may_touch and not self._cancelled(job):
+                job["status"] = f"Touching up {c['name']}'s face ({score}% match)…"
+                better = await self._touch_up(job, settings, src, n, masks, force=True)
+                if better:
+                    again = await asyncio.to_thread(facematch.score, better[0], c, kind, model)
+                    if again is not None and again > score:
+                        if src != first_src:
+                            src.unlink(missing_ok=True)
+                        src, score, touched = better[0], again, True
+                        extra["faces_fixed"] = max(int(extra.get("faces_fixed") or 0), better[1])
+                    else:
+                        better[0].unlink(missing_ok=True)
+            extra["face_match"] = {"character_id": c["id"], "score": score, "kind": kind, "touched": touched,
+                                   "redrawn": (job.get("face_check") or {}).get("redrawn", 0),
+                                   "missed": score < facematch.PASS}
+            job.setdefault("face_scores", []).append(score)
+        except Exception as e:  # noqa: BLE001 - scoring never costs the picture
+            job["face_match_error"] = str(e)[:300]
+        return src
+
+    @staticmethod
+    def _to_look_bank(image: dict[str, Any], extra: dict[str, Any]) -> None:
+        """v0.93.0 a picture whose face matched very well goes into the character's look bank."""
+        try:
+            from . import lookbank
+            fm = extra.get("face_match") or {}
+            if fm.get("character_id") and fm.get("score") is not None:
+                lookbank.add(fm["character_id"], image, int(fm["score"]))
+            for cid, sc in (extra.get("face_matches") or {}).items():
+                lookbank.add(cid, image, int(sc))
+        except Exception:  # noqa: BLE001
+            logging.exception("Couldn't add to the look bank")
+
     async def _touch_up(self, job: dict[str, Any], settings: dict[str, Any], src: Path, n: int,
-                        masks: list[Any] | None = None) -> tuple[Path, int] | None:
+                        masks: list[Any] | None = None, force: bool = False) -> tuple[Path, int] | None:
         """Face touch-up: find faces that came out small and redraw each one at full size with the same model, then
         blend it back. Returns (new file, faces redrawn), or None to keep the picture as it is. Never raises: if
         anything goes wrong the first drawing simply stays."""
@@ -1257,8 +1378,9 @@ class ImageJobs:
             regions = settings.get("regions") or []
             if regions:  # two or three people: every face that isn't a close-up, each redrawn as its own person
                 boxes = await asyncio.to_thread(faces.touch_up_boxes, src, None, faces.GROUP_SMALL, len(regions) + 1)
-            else:
-                boxes = await asyncio.to_thread(faces.touch_up_boxes, src)
+            else:  # force (v0.93.0): the face didn't match the character, so even a big face is redrawn once
+                boxes = await asyncio.to_thread(faces.touch_up_boxes, src, None, 1.01, 1) if force else \
+                    await asyncio.to_thread(faces.touch_up_boxes, src)
             if not boxes:
                 return None
             if regions and masks and len(masks) == len(regions) and settings.get("layout_masks"):
@@ -1278,7 +1400,7 @@ class ImageJobs:
                 "detail_size": 512 if settings["family"] == "sd15" else 1024,
                 "prompt": f"{tags}, {settings['prompt']}" if settings["prompt"] else tags,
                 "regions": [{**r, "prompt": f"{tags}, {r['prompt']}"} for r in regions], "detail_regions": owners,
-                "prefix": f"burrow/{job['id']}-face{n}"})
+                "prefix": f"burrow/{job['id']}-face{n}{'f' if force else ''}"})
 
             def progress(ev: dict[str, Any]) -> None:
                 if ev.get("steps"):

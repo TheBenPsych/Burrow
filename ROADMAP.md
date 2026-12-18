@@ -22,8 +22,8 @@ Batch 17: ideas from ChatGPT (GPT-6.3 Astra) and Gemini (Gemini 4 Neon), all 16 
 | Release | What | Status |
 | --- | --- | --- |
 | A | Tool calls that never break, carry on after a crash or close, measured memory for pictures and clips, new chat engines tested before they're kept, expert cache | Done (v0.92.0) |
-| B | Face match score on every picture, LoRA strength tuned per character, a look that gets better with use | Next |
-| C | Stops asking what you always answer the same, best model for each job from your own tests | Planned |
+| B | Face match score on every picture, LoRA strength tuned per character, a look that gets better with use | Done (v0.93.0) |
+| C | Stops asking what you always answer the same, best model for each job from your own tests | Next |
 | D | Spark Attention for clips, songs up to 10 minutes (ACE Music V1 Flash), cleaner cut-outs (BEN3), real SVG (Unlimited-SVG) | Planned |
 | E+ | Batch 17: videos seen and heard, ask about a video, clip self-check, shot list, page checks, three looks, 3D fit and drawing, keep at it, tell a running job more, take over the browser, no re-reading, proof for done, research both sides, rules per action, subscriptions, one question across your things | Planned |
 

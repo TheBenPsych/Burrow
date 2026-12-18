@@ -717,6 +717,18 @@ def tidy(cid: str) -> None:
                 conn.execute("DELETE FROM message_pictures WHERE id = ?", (p["id"],))
 
 
+def face_match_view(im: dict[str, Any]) -> dict[str, Any] | None:
+    """v0.93.0 the face match line under a picture of one character: their name, the score, and whether it missed."""
+    fm = (im.get("params") or {}).get("face_match")
+    if not isinstance(fm, dict) or fm.get("score") is None:
+        return None
+    c = db.get_character(fm.get("character_id") or "")
+    if not c:
+        return None
+    return {"character_id": c["id"], "name": c["name"], "score": int(fm["score"]), "missed": bool(fm.get("missed")),
+            "trained": bool((c.get("trained") or {}).get("lora_id"))}
+
+
 def live(pic: dict[str, Any]) -> dict[str, Any]:
     """Add the job's live progress (status text, steps, preview) to a picture that's still being made."""
     if pic["state"] == "done":
@@ -729,7 +741,8 @@ def live(pic: dict[str, Any]) -> dict[str, Any]:
         order = [im["id"] for _, im in sorted(enumerate(kept), key=lambda x: (x[1].get("created_at") or 0, x[0]))]
         return {**pic, "image_ids": [im["id"] for im in kept], "order": order,
                 "width": kept[0]["width"], "height": kept[0]["height"],
-                "before_id": before if before and db.get_image(before) else ""}
+                "before_id": before if before and db.get_image(before) else "",
+                "face_match": face_match_view(kept[0])}
     if pic["state"] not in PENDING:
         return pic
     job = images.manager.jobs.get(pic["job_id"])
