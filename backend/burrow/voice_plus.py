@@ -56,7 +56,24 @@ FEELINGS = [
     (re.compile(r"\b(laugh|giggl|chuckl)", re.I), "Laughing, warm and amused."),
     (re.compile(r"\b(furious|snarl|growl|angr)", re.I), "Angry and tense."),
     (re.compile(r"\b(terrified|trembl|scared|afraid)", re.I), "Frightened, the voice shaking."),
+    # v1.1.3 (batch 27, 8) more moods
+    (re.compile(r"\b(murmur|mutter|softly|gently|tender)", re.I), "Soft and tender, close and warm."),
+    (re.compile(r"\b(snapp|hiss|spat|sneer)", re.I), "Sharp and cold, clipped words."),
+    (re.compile(r"\b(stammer|stutter|nervous|hesitat)", re.I), "Nervous and unsure, small pauses."),
+    (re.compile(r"\b(grinn|beam|cheer|delight|joy)", re.I), "Happy and bright."),
+    (re.compile(r"\b(yawn|sleepy|drows)", re.I), "Sleepy and slow."),
 ]
+MOODS = {  # v1.1.3 a mood word from the chat model -> how the voice reads it
+    "calm": "Calm and steady.", "angry": "Angry and tense.", "furious": "Furious, loud and sharp.",
+    "whisper": "Whispering softly, close and quiet.", "sad": "Sad, the voice breaking a little.",
+    "happy": "Happy and bright.", "excited": "Excited and full of energy.", "scared": "Frightened, the voice shaking.",
+    "tender": "Soft and tender, close and warm.", "nervous": "Nervous and unsure, small pauses.",
+    "cold": "Cold and flat.", "teasing": "Playful and teasing.", "shout": "Shouting, loud and intense.",
+    "tired": "Tired and slow.", "proud": "Proud and confident.", "worried": "Worried, a little tight.",
+}
+AUTO_VOICES = "auto_character_voices"
+WOMEN = ["Vivian", "Serena", "Sohee", "Ono_Anna"]
+MEN = ["Ryan", "Aiden", "Dylan", "Eric", "Uncle_Fu"]
 
 WORKER = '"""Voices with feeling: a small worker that runs Qwen3-TTS on the graphics card (v0.36.0).\n\nStarted by voice_plus.py with the picture engine\'s Python (it already has PyTorch with CUDA); the extra libraries live\nin their own folder (argv[1]) so the picture engine itself is never changed. One JSON request per line on stdin, one\nJSON answer per line on stdout:\n\n  {"op": "say", "model": "custom" | "base", "text": ..., "speaker": ..., "instruct": ..., "ref_audio": path,\n   "ref_text": ..., "out": path.wav}  ->  {"ok": true, "seconds": 3.2}  or  {"ok": false, "error": "..."}\n  {"op": "quit"}\n\nModels are loaded the first time they are asked for, from local folders (argv[2] = custom, argv[3] = base).\n"""\n\nfrom __future__ import annotations\n\nimport json\nimport os\nimport sys\n\n\ndef main() -> None:\n    lib, custom_dir, base_dir = sys.argv[1], sys.argv[2], sys.argv[3]\n    sys.path.insert(0, lib)\n    import soundfile as sf  # noqa: E402\n    import torch  # noqa: E402\n    from qwen_tts import Qwen3TTSModel  # noqa: E402\n\n    models: dict[str, object] = {}\n    clones: dict[str, object] = {}\n\n    def model(kind: str):  # noqa: ANN202\n        if kind not in models:\n            for other in list(models):  # one model on the card at a time keeps it small\n                del models[other]\n                clones.clear()\n                torch.cuda.empty_cache()\n            models[kind] = Qwen3TTSModel.from_pretrained(custom_dir if kind == "custom" else base_dir,\n                                                         device_map="cuda:0", dtype=torch.bfloat16)\n        return models[kind]\n\n    print(json.dumps({"ready": True}), flush=True)\n    for line in sys.stdin:\n        try:\n            req = json.loads(line)\n        except ValueError:\n            continue\n        if req.get("op") == "quit":\n            break\n        try:\n            if req.get("model") == "base":\n                m = model("base")\n                key = req["ref_audio"]\n                if key not in clones:\n                    clones[key] = m.create_voice_clone_prompt(ref_audio=req["ref_audio"], ref_text=req.get("ref_text") or None,\n                                                              x_vector_only_mode=not req.get("ref_text"))\n                wavs, sr = m.generate_voice_clone(text=req["text"], language=req.get("language") or "Auto",\n                                                  voice_clone_prompt=clones[key])\n            else:\n                m = model("custom")\n                kw = {"instruct": req["instruct"]} if req.get("instruct") else {}\n                wavs, sr = m.generate_custom_voice(text=req["text"], language=req.get("language") or "Auto",\n                                                   speaker=req.get("speaker") or "Ryan", **kw)\n            sf.write(req["out"], wavs[0], sr)\n            print(json.dumps({"ok": True, "seconds": round(len(wavs[0]) / sr, 2), "rate": sr}), flush=True)\n        except Exception as e:  # noqa: BLE001 - reported back, the worker keeps going\n            print(json.dumps({"ok": False, "error": f"{e.__class__.__name__}: {e}"[:500]}), flush=True)\n\n\nif __name__ == "__main__":\n    main()\n'
 
@@ -282,10 +299,38 @@ class Engine:
 engine = Engine()
 
 
+def auto_voice(c: dict[str, Any]) -> dict[str, Any]:
+    """v1.1.3 (batch 27, 8) a character with no voice gets one of their own, saved, so they always sound the same:
+    a woman's or man's voice from their description (older, Japanese and Korean voices when it says so), one no other
+    character has yet where possible, read in a style that fits their description."""
+    text = f"{c.get('description') or ''} {c.get('look') or ''} {c.get('system_prompt') or ''}".lower()
+    woman = bool(re.search(r"\b(she|her|woman|girl|female|lady|queen|princess|mother|wife|1girl)\b", text))
+    man = bool(re.search(r"\b(he|him|his|man|boy|male|guy|king|prince|father|husband|1boy)\b", text))
+    pool = WOMEN if woman and not man or (woman and text.count(" she ") >= text.count(" he ")) else MEN
+    if "japan" in text and "Ono_Anna" in pool:
+        pool = ["Ono_Anna"] + [x for x in pool if x != "Ono_Anna"]
+    elif "korea" in text and "Sohee" in pool:
+        pool = ["Sohee"] + [x for x in pool if x != "Sohee"]
+    elif re.search(r"\b(old|elderly|grandfather|aged)\b", text) and pool is MEN:
+        pool = ["Uncle_Fu"] + [x for x in pool if x != "Uncle_Fu"]
+    taken = {((x.get("voice") or {}).get("feeling") or {}).get("speaker") for x in db.list_characters() if x["id"] != c["id"]}
+    pick = next((x for x in pool if x not in taken), pool[0])
+    words = re.findall(r"\b(calm|gentle|shy|bold|loud|cheerful|grumpy|cold|warm|sarcastic|playful|serious|kind|stern|"
+                       r"confident|nervous|quiet|energetic|wise|cocky|soft-spoken|tough)\b", text)
+    style = ("A " + ", ".join(dict.fromkeys(words[:3])) + " way of speaking.") if words else ""
+    f = {"speaker": pick, "style": style, "auto": True}
+    v = dict(c.get("voice") or {})
+    v["feeling"] = f
+    db.update_character(c["id"], {"voice": v})
+    return f
+
+
 def voice_of(character_id: str | None, feeling: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """A character's voice with feeling (or the one given, for "Try it"), or None (then the normal voice reads)."""
     c = db.get_character(character_id) if character_id and feeling is None else None
     f = feeling if feeling is not None else ((c or {}).get("voice") or {}).get("feeling") or {}
+    if c and not f and db.get_setting(AUTO_VOICES, True) is not False:
+        f = auto_voice(c)
     if f.get("sample") and not re.fullmatch(r"[0-9a-f]{16}\.wav", str(f["sample"])):
         return None
     if f.get("sample") and (SAMPLES_DIR / f["sample"]).exists():
@@ -295,11 +340,46 @@ def voice_of(character_id: str | None, feeling: dict[str, Any] | None = None) ->
     return None
 
 
-def request_for(v: dict[str, Any], text: str, out: Path) -> dict[str, Any]:
+def request_for(v: dict[str, Any], text: str, out: Path, mood: str = "") -> dict[str, Any]:
     req = {"op": "say", "text": text, "out": str(out), **{k: v[k] for k in ("model", "speaker", "ref_audio", "ref_text") if k in v}}
     if v["model"] == "custom":
-        req["instruct"] = " ".join(x for x in (v.get("style") or "", feeling_for(text)) if x).strip()
+        req["instruct"] = " ".join(x for x in (v.get("style") or "", mood or feeling_for(text)) if x).strip()
     return req
+
+
+MOOD_ASK = ("Here are numbered lines from a story. For each line, give the mood it should be read in, as ONE word from "
+            "this list: " + ", ".join(MOODS) + ". Reply with one line per number, like '3: angry'. Nothing else.")
+
+
+def parse_moods(text: str, n: int) -> list[str]:
+    out = [""] * n
+    for m in re.finditer(r"(?m)^\s*(\d+)\s*[:.)-]\s*([A-Za-z]+)", re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)):
+        i, word = int(m.group(1)) - 1, m.group(2).lower()
+        if 0 <= i < n and word in MOODS:
+            out[i] = MOODS[word]
+    return out
+
+
+async def moods_for(lines: list[str], batch: int = 25) -> list[str]:
+    """v1.1.3 (batch 27, 8) how each line should be read, from the story itself (the chat model, or the helper, reads
+    them in groups before recording starts). A line it can't place keeps the mood from its own words."""
+    from . import helper, llm
+    out: list[str] = []
+    for k in range(0, len(lines), batch):
+        part = lines[k:k + batch]
+        msgs = [{"role": "user", "content": MOOD_ASK + "\n\n" + "\n".join(
+            f"{i}: {ln.strip()[:300]}" for i, ln in enumerate(part, 1))}]
+        got: list[str] = []
+        try:
+            async for ev in helper.quick(llm.manager.chat_stream)(msgs, {"think": False, "temperature": 0.2,
+                                                                         "max_tokens": 12 * len(part)}):
+                if ev.get("type") == "token":
+                    got.append(ev.get("text") or "")
+        except Exception:  # noqa: BLE001 - moods from each line's own words instead
+            got = []
+        moods = parse_moods("".join(got), len(part))
+        out += [m or feeling_for(ln) for m, ln in zip(moods, part)]
+    return out
 
 
 async def speak(character_id: str | None, text: str, feeling: dict[str, Any] | None = None) -> bytes | None:
@@ -526,6 +606,11 @@ async def _make_book(bid: str, kind: str, oid: str, feeling: bool, voices: bool 
         out_file: Any = None
         samples, rate, finished = 0, 24000, False
         last_chapter = -1
+        moods: dict[str, str] = {}
+        if feeling and db.get_setting("voice_moods", True) is not False:  # v1.1.3 moods read from the story first
+            b["status"] = "Reading the story for moods…"
+            segs_all = [seg for _, piece in plan for _, seg in (speakers_in(piece, list(people)) if people else [(None, piece)])]
+            moods = dict(zip(segs_all, await moods_for(segs_all)))
 
         async def read(text: str, speaker: str | None, tmp: str, i: int) -> tuple[Any, int]:
             sv = people.get(speaker) if speaker else None
@@ -533,9 +618,9 @@ async def _make_book(bid: str, kind: str, oid: str, feeling: bool, voices: bool 
                 use = sv if isinstance(sv, dict) else v
                 out = Path(tmp) / f"{i}.wav"
                 try:
-                    await engine.say(request_for(use, text, out), swap=True)
+                    await engine.say(request_for(use, text, out, moods.get(text, "")), swap=True)
                 except RuntimeError:  # the engine was stopped for a picture: start it again once
-                    await engine.say(request_for(use, text, out), swap=True)
+                    await engine.say(request_for(use, text, out, moods.get(text, "")), swap=True)
                 data, got = await asyncio.to_thread(sf.read, str(out), dtype="float32")
                 out.unlink(missing_ok=True)
                 return data, got

@@ -22,6 +22,7 @@ COVERED = {
     "/api/3d/scan/install", "/api/editor/install", "/api/figures/install", "/api/music/install/{}",
     "/api/talk/install/{}", "/api/colorizer/install", "/api/video/engines/{}/install", "/api/voice/install",
     "/api/voice/feeling/install", "/api/speed/install", "/api/video/long/install", "/api/training/zimage/install",
+    "/api/video/sound/install", "/api/anima/install",
     # these go through recommend.get_model / recommend.install, checked in test_recommend*.py with a fake Hub
     "/api/designer/get/{}", "/api/recommendations/{}/install", "/api/recommendations/models/{}/get",
 }
@@ -75,7 +76,8 @@ def _kit_routes():
     routes = [("/api/3d/scan/install", "SCAN"), ("/api/editor/install", "editor"),
               ("/api/editor/install?engine=ideogram", "ideogram"), ("/api/video/long/install", "fastpan2"),
               ("/api/figures/install?model=trellis2", "trellis2"), ("/api/figures/install", "figure"),
-              ("/api/colorizer/install", "colorizer")]
+              ("/api/colorizer/install", "colorizer"),
+              ("/api/video/sound/install", "ltx25"), ("/api/anima/install", "anima")]
     routes += [(f"/api/music/install/{k}", k) for k in music.KITS]
     routes += [(f"/api/talk/install/{k}", k) for k in talk.KITS]
     routes += [(f"/api/video/engines/{k}/install", k) for k in video.ENGINES]

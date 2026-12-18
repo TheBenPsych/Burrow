@@ -73,6 +73,8 @@ class SettingsIn(BaseModel):
     scene_check_redraw: bool | None = None
     selfcheck_judge: bool | None = None  # v1.1.0 AI judge in Check chat answers
     story_refs: bool | None = None  # v1.1.2 untrained characters drawn from their reference picture
+    auto_character_voices: bool | None = None  # v1.1.3 characters get their own voice when read aloud
+    voice_moods: bool | None = None  # v1.1.3 read-aloud lines take the mood of the scene
     light_text_reader: bool | None = None  # v0.98.0 a lighter text reader for picture models, after a test
     both_sides: bool | None = None  # v0.97.0: research weighs both sides of a question with more than one answer
     face_match: bool | None = None  # v0.93.0
@@ -143,6 +145,8 @@ def _settings() -> dict[str, Any]:
         "scene_check_redraw": db.get_setting("scene_check_redraw", True) is not False,
         "selfcheck_judge": db.get_setting("selfcheck_judge", True) is not False,
         "story_refs": db.get_setting("story_refs", True) is not False,
+        "auto_character_voices": db.get_setting("auto_character_voices", True) is not False,
+        "voice_moods": db.get_setting("voice_moods", True) is not False,
         "both_sides": db.get_setting("both_sides", True) is not False,
         "light_text_reader": db.get_setting("light_text_reader", True) is not False,
         "face_match": bool(db.get_setting("face_match", True)),
@@ -253,7 +257,7 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
             faces.fetch_in_background()
     if s.clip_check is not None:
         db.set_setting("clip_check", s.clip_check)
-    for key in ("scene_check", "scene_check_redraw", "selfcheck_judge", "story_refs"):
+    for key in ("scene_check", "scene_check_redraw", "selfcheck_judge", "story_refs", "auto_character_voices", "voice_moods"):
         if getattr(s, key) is not None:
             db.set_setting(key, getattr(s, key))
     if s.both_sides is not None:

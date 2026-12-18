@@ -1,4 +1,5 @@
 import { AddonsCard, SafetyCard } from "../components/Bridges";
+import { AnimaTrialCard } from "../components/AnimaTrial";
 import { ChatCheckCard, PictureCheckCard, ProjectCheckCard, SelfTestCard } from "../components/SelfTest";
 import { ImportHistoryCard } from "../components/ImportHistory";
 import { DesktopCard } from "../components/DesktopCard";
@@ -367,6 +368,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           {tut && <TutorialModal id="artifacts" onClose={() => setTut(false)} />}
           <Item more k="chat"><VoiceCard /></Item>
           <Item k="pictures"><SpeedCard /></Item>
+          <Item more k="pictures"><AnimaTrialCard /></Item>
           <Item k="pictures">
           <div className="card">
             <h2>Pictures in chat</h2>
@@ -413,6 +415,14 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <p className="hint">With the picture editor installed (Qwen-Image 2.1), a character with no trained look is drawn
               from their reference picture, so their face stays the same. The first picture of them becomes the reference;
               you can pick another on their character page.</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.auto_character_voices !== false} onChange={(e) => save({ auto_character_voices: e.target.checked })} />
+              Characters get their own voice when read aloud</label>
+            <label className="toggle">
+              <input type="checkbox" checked={s.voice_moods !== false} onChange={(e) => save({ voice_moods: e.target.checked })} />
+              Read-aloud lines take the mood of the scene</label>
+            <p className="hint">With Character voices installed (Qwen3-TTS), each character gets a voice that fits their
+              description, and each line is read happy, sad, angry or quiet to match the story.</p>
             <label className="toggle">
               <input type="checkbox" checked={s.light_text_reader !== false} onChange={(e) => save({ light_text_reader: e.target.checked })} />
               Faster first picture (lighter text reader)</label>

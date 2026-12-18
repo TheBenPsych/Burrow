@@ -26,7 +26,8 @@ https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r), repeated on the 1st and 15th
   - ✅ v1.1.0: Check pictures test bank, the chat model checks its pictures, AI judge in Check chat answers.
   - ✅ v1.1.2: same faces: reference pictures for untrained characters, Z-Image trained looks, look bank offers
     training at 15.
-  - ⏳ New models (ask before download): Anima Turbo trial, clips with sound (LTX-2.5), character voices with moods.
+  - ✅ v1.1.3: new models (ask before download): Anima Turbo trial, clips with sound (LTX-2.5), character voices with
+    moods.
   - ⏳ Story options (story is paused, so tests only): instant-pictures setup, planner and writer blind test.
 
 ## Idea batches 17 and 18 (from v0.92.0)

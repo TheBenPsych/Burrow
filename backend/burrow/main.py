@@ -230,6 +230,10 @@ from . import askall as _askall  # noqa: E402 - v0.97.0 one question across all 
 app.include_router(_askall.router)
 from . import longclip as _longclip  # noqa: E402 - v0.99.0 long clips from one picture (FastPAN2)
 app.include_router(_longclip.router)
+from . import soundclip as _soundclip  # noqa: E402 - v1.1.3 clips with sound (LTX-2.5)
+app.include_router(_soundclip.router)
+from . import animatrial as _animatrial  # noqa: E402 - v1.1.3 Anima Turbo side-by-side trial
+app.include_router(_animatrial.router)
 from . import library as _library  # noqa: E402 - v0.100.0 one Library page for everything made
 app.include_router(_library.router)
 app.include_router(learn.router)

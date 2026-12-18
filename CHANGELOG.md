@@ -3,6 +3,26 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.1.3] – 2026-12-18 · New models to try (batch 27, part 3)
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded
+by itself: each new model has its own Get it button and says its size first.
+
+### Additions
+- **Clips with sound.** Video → "Clip with sound and connected shots" makes a picture move with matching sound
+  (voices, footsteps, rain) using LTX-2.5, and can join up to four shots into one scene. It's a big download (about
+  37 GB, from a Hugging Face page whose terms you accept once). Part of the model waits in RAM, so the first time a short
+  test clip runs while Burrow watches your PC's memory; if memory gets too tight it stops and keeps using Wan.
+- **Try Anima Turbo.** Settings → Pictures → More → "Try Anima Turbo": a small, fast anime model (about 5 GB) that
+  understands both tags and sentences. Burrow draws six test pictures with it and the same six with your current anime
+  model, side by side, with how long each took. Then Keep it or Remove it (Remove deletes its files).
+- **Characters get their own voices.** When a story is read aloud with Character voices installed, a character with no
+  voice yet is given one that fits their description (a woman's or a man's voice, older or younger), different from
+  the other characters where possible, and it's saved so they always sound the same.
+- **Read-aloud moods.** Before an audiobook is recorded, the chat model reads the story and marks how each line should
+  sound (happy, sad, angry, whispering and more), so the voices follow the scene. Both have switches in
+  Settings → Pictures.
+
 ## [1.1.2] – 2026-12-18 · Same faces (batch 27, part 2)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded
