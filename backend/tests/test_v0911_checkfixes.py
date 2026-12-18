@@ -419,3 +419,21 @@ def test_fourth_chat_check_fixes():
     assert modes.might_need_web("What's the best restaurant near me for steak?", False)
     assert helpful.ability_note("Can you make pictures?") and not helpful.ability_note("Can you draw a cat?")
     assert not helpful.pc_note("My laptop fan is really loud all of a sudden. What should I check?") or helpful._on_battery_pc()
+
+
+# ---------------------------------------------------------------- v1.0.3 (fifteenth chat check)
+
+def test_quote_asks_stay_short_and_bank_fixes():
+    import json
+    import re
+
+    from burrow import helpful, selfcheck
+    assert "two lines" in helpful.length_note("What did Abraham Lincoln say in his famous 1990 speech?")
+    assert "two lines" not in helpful.length_note("What is my IP address?")
+    assert not helpful.length_note("Give me the full text of the Gettysburg Address")
+    assert "130" in helpful.length_note("What does 'git stash' do and when would I use it?")
+    cases = {c["id"]: c for c in selfcheck.bank(everything=True)} if "everything" in selfcheck.bank.__code__.co_varnames \
+        else {c["id"]: c for c in json.load(open(selfcheck.BANK_PATH))["cases"]}
+    assert re.search(cases["mc-01"]["mention"][0], "branch mining at Y −59")  # the model writes a real minus sign
+    says = [c["say"] for c in cases.values() if not c.get("retired")]
+    assert len(says) == len(set(says))  # no question asked twice

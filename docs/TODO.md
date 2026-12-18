@@ -166,7 +166,9 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Fourth project check: doubled headings (hamster), a 4th "Booklet Assembly" thread, wrong "quickest" answer | Done in v1.0.1 |
 | Fourteenth chat check: "Can you make pictures?" drew a picture; "What can you help with?" searched; laptop got PC numbers | Done in v1.0.1 |
 | Fifth runs on v0.96.2: project 81/81, chat 288/293 (left: burrow-02 search, 4 slightly long answers; covered in v1.0.1) | Done |
-| Ben runs both checks again on v1.0.1 (the summary's "Threads:" line says if two ran at once) | To do |
+| Sixth runs on v1.0.0: project 80/81, chat 282/291 (recipe false repeat and burrow-02 already fixed in v1.0.1) | Done |
+| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in v1.0.3 |
+| Ben runs both checks again on v1.0.3 (the summary's "Threads:" line says if two ran at once) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |

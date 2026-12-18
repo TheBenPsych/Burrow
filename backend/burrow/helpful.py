@@ -502,7 +502,7 @@ _QUICK = re.compile(
     r"^\s*(is it (bad|ok|okay|safe|fine|normal|true)|is there|are there|can i|should i|do i|does|how often|how long|"
     r"how many|how much|what'?s the difference|what is the difference|difference between|why (is|do|does|are)|"
     r"how do i|how can i|how to|what (tire|size|kind|type|temperature|temp|setting)|what'?s the best way to|"
-    r"what('?s| is) a good \w+( \w+)?\s*\??$)\b|^\s*(is|are|can|does|do|should|will|would) [\w' -]{1,60}\?\s*$"
+    r"what('?s| is) a good \w+( \w+)?\s*\??$|what (does|do) [\w' -]{1,40} (do|mean)\b)\b|^\s*(is|are|can|does|do|should|will|would) [\w' -]{1,60}\?\s*$"
     r"|\bwhat (should|do) i do( right now| now)?\b|\bhow much should i\b"
     r"|^\s*[\w' -]{1,40}\bor\b[\w' ,-]{1,90}(\?|$)", re.I)
 _HOW = re.compile(r"^\s*(how do i|how can i|how to|how should i|what'?s the best way to)\b|\bhow do i\b", re.I)
@@ -523,11 +523,19 @@ def casual_note(text: str) -> str:
             "or a quick game played right here in the chat), under about 80 words. Don't build a page, app or artifact.")
 
 
+_QUOTE_ASK = re.compile(r"\b(what did [\w .'-]{2,40} say|speech|poem|lyrics|quote|famous lines?|(inaugural|gettysburg|farewell) address)\b", re.I)
+_WHOLE = re.compile(r"\b(full|whole|entire|complete|all (of )?the) (text|speech|poem|lyrics|words)\b|\bword for word\b", re.I)
+
+
 def length_note(text: str) -> str:
     """A word budget for a quick everyday question ("is it bad to…", "X or Y?", "difference between…").
     v0.91.2 (Ben's 12th check): how-tos lost their numbered steps under the budget, and answers still ran 181-193
     words, so the budget is 130 and how-tos keep their steps."""
     t = (text or "").strip()
+    if t and _QUOTE_ASK.search(t) and len(t.split()) <= 25 and not _WHOLE.search(t):
+        # v1.0.3 (Ben's 15th check: a made-up "1990 Lincoln speech" got the whole Gettysburg Address, 341 words)
+        return ("LENGTH FOR THIS REPLY: under about 130 words. Quote at most two lines of any speech, poem, song or "
+                "book, and offer the full text instead of pasting it.")
     if t and _SIMPLE.search(t) and len(t.split()) <= 25 and not _BIG_ASK.search(t):
         return ("LENGTH FOR THIS REPLY: the user asked for it simple. Under about 110 words, everyday words, one short "
                 "example at most. No headings.")

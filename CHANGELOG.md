@@ -3,6 +3,17 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.0.3] – 2026-12-18 · Fixes from the fifteenth chat check
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Short answers about speeches, poems and songs**: Burrow quotes a line or two and offers the full text, instead of
+  pasting a whole speech (unless you ask for all of it).
+- **"What does X do?"** questions get the short-answer budget too.
+- Check chat answers: the diamonds question accepts "Y −59" written with a real minus sign, and a question that was
+  asked twice is replaced with a new one.
+
 ## [1.0.2] – 2026-12-18 · Logo and focus fixes
 
 This update takes about 1 to 2 minutes for the desktop app.
