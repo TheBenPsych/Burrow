@@ -6,7 +6,21 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
-## Idea batches, batch 17 (2026-12-18) — Waiting
+## Idea batches, batch 18 (2026-12-18) — Waiting
+Ben: "Find deeper mechanics and improvements". Shown 14 cards on the idea picker: 1 face match score on every
+picture (face-recognition model on the processor, auto touch-up/redraw), 2 LoRA strength tuned per character and
+model, 3 a look that gets better with use (look bank, offer to retrain), 4 stops asking what you always answer the
+same, 5 learns your picture taste per model, 6 tool calls that never break (engine-enforced valid tool calls),
+7 exact measured memory for pictures and clips, 8 jobs survive a crash or close (resume card), 9 chat engine 1.0
+(llama.cpp 1.0, expert cache, honest 1-5% on a 3090), 10 Spark Attention in the newer picture engine, 11 ACE Music
+V1 Flash for songs up to 10 minutes, 12 BEN3 cut-outs for pictures and video, 13 Unlimited-SVG "Extra clean" SVG,
+14 best model for each job from his own tests.
+Checked first: none repeats a No (4 is not "reuse before redo"; 14 is not "effort level per thread"). Left out:
+MiniMax H3 video (licence excludes the US), GPU heat guard (already built), measured chat memory (already built).
+Research notes: docs/IDEA-RESEARCH.md.
+- Picks: waiting for Ben.
+
+## Idea batches, batch 17 (2026-12-18) — Yes to all 16
 Ben asked for a deep dig into what ChatGPT and Gemini do now. Checked: OpenAI's GPT-6.3 Astra (released Dec 11, 2026,
 the "ChatGPT Astra 6.3" Ben named) and December ChatGPT app changes (dots, merged Chat and Work), and Google's Gemini 4
 Neon (Nov 18, 2026) plus Gemini's Task mode. Shown 16 cards on the Burrow idea picker
@@ -20,7 +34,8 @@ Checked first: no card repeats a No. Card 8 is not "leave it running" (batch 2 N
 only while Burrow is open). Card 14 is not "ask levels per project" (batch 8 No: per kind of action, app-wide).
 Left out as already built or declined: thinking levels (auto think exists, effort level was No), GIF maker, voice
 mode, scheduled automations (No), screen guides (No), next-message suggestions (one-click replies exist).
-- Picks: waiting for Ben.
+- **Yes (all 16)**, picked on the idea picker cards on 2026-12-18 with no notes. Ben then asked for a log and for
+  deeper mechanics (batch 18).
 
 ## Bug hunt follow-up (2026-12-17) — Yes
 Asked: should chats deleted together with their project go to the Trash for 24 hours like other chats? Ben: **Yes**.
