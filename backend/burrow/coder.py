@@ -695,6 +695,9 @@ async def _look(t: dict[str, Any], root: Path, c: dict[str, Any]) -> str:
     args = _parse_args(c["arguments"])
     if args is None:
         return f"Error: the arguments for {c['name']} were not valid JSON. Send them again as a JSON object."
+    if c.get("problems"):  # v0.92.0
+        from . import toolfix
+        return toolfix.retry_note(c)
     try:
         return (await _tool(t, root, c["name"], args))[0]
     except (PathError, OSError) as err:
@@ -1093,6 +1096,9 @@ async def work(t: dict[str, Any]) -> None:
             elif args is None:
                 result, outcome = (f"Error: the arguments for {c['name']} were not valid JSON. Send them again as "
                                    "a JSON object."), "fail"
+            elif c.get("problems"):  # v0.92.0 (batch 18, 6): tell it what was wrong instead of running with gaps
+                from . import toolfix
+                result, outcome = toolfix.retry_note(c), "fail"
             else:
                 try:
                     result, outcome = await _tool(t, root, c["name"], args)

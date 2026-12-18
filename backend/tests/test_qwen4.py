@@ -98,9 +98,54 @@ def test_new_engine_swaps_in(tmp_path, monkeypatch):
     new.mkdir()
     (new / host.exe("llama-server")).write_text("new")
     (new / desktop.ENGINE_MARK).write_text(desktop.LLAMA_BUILD)
+    monkeypatch.setattr(desktop, "engine_runs", lambda folder: True)  # v0.92.0: it must start before the swap
     assert desktop.swap_in_new_engine() is True
     assert (cur / host.exe("llama-server")).read_text() == "new" and desktop.engine_tag() == desktop.LLAMA_BUILD
-    assert not new.exists() and not (tmp_path / "llama.old").exists()
+    # v0.92.0: the old engine is kept until a model really loads with the new one
+    assert not new.exists() and (tmp_path / "llama.old").exists() and desktop.on_trial()
+    desktop.trial_passed()
+    assert not (tmp_path / "llama.old").exists() and not desktop.on_trial()
+
+
+def test_new_engine_that_fails_goes_back(tmp_path, monkeypatch):
+    from burrow import config, db, desktop, host
+    cur = tmp_path / "llama"
+    cur.mkdir()
+    (cur / host.exe("llama-server")).write_text("old")
+    monkeypatch.setattr(config, "LLAMA_SERVER_BIN", str(cur / host.exe("llama-server")))
+    new = tmp_path / "llama.new"
+    new.mkdir()
+    (new / host.exe("llama-server")).write_text("new")
+    (new / desktop.ENGINE_MARK).write_text(desktop.LLAMA_BUILD)
+    monkeypatch.setattr(desktop, "engine_runs", lambda folder: False)  # doesn't even start: never swapped in
+    assert desktop.swap_in_new_engine() is False and not new.exists()
+    assert (cur / host.exe("llama-server")).read_text() == "old"
+    new.mkdir()
+    (new / host.exe("llama-server")).write_text("new")
+    (new / desktop.ENGINE_MARK).write_text(desktop.LLAMA_BUILD)
+    monkeypatch.setattr(desktop, "engine_runs", lambda folder: True)
+    assert desktop.swap_in_new_engine() is True
+    assert desktop.roll_back() is True  # it started but couldn't load the model
+    assert (cur / host.exe("llama-server")).read_text() == "old" and not desktop.on_trial()
+    assert db.get_setting("engine_refused") == desktop.wanted_tag()
+    monkeypatch.setattr(host, "DESKTOP", True)
+    monkeypatch.setattr(desktop, "installed", lambda name: True)
+    assert desktop.engine_outdated() is False  # the refused build isn't fetched again
+    db.set_setting("engine_refused", "")
+
+
+def test_expert_cache_only_in_spare_room():
+    from burrow import db, llm
+    info = {"experts": 128, "layers": 40}
+    plan = llm.moe_spill(info, 21 * 1024 ** 3, 32768, 40000, 22000, 30000)
+    assert plan and plan["n_cpu_moe"] > 0
+    assert plan["need_mb"] + plan["cache_mb"] <= int(22000 * 0.9)
+    assert llm.moe_cache_args(plan["cache_mb"], "--moe-cache-mib N") == (
+        ["--moe-cache-mib", str(plan["cache_mb"])] if plan["cache_mb"] else [])
+    assert llm.moe_cache_args(4096, "no such switch") == []
+    db.set_setting("moe_cache", False)
+    assert llm.moe_cache_args(4096, "--moe-cache-mib") == []
+    db.set_setting("moe_cache", True)
 
 
 @pytest.mark.parametrize("key", ["qwen4-35b", "qwen4-35b-ggml"])

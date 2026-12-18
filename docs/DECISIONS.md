@@ -6,7 +6,7 @@ answers a list, so it is the one place to check before suggesting something agai
 How to read it: **Yes** means build it, **No** means don't pitch it again in the same form, **Waiting** means Ben
 hasn't answered yet.
 
-## Idea batches, batch 18 (2026-12-18) — Waiting
+## Idea batches, batch 18 (2026-12-18) — Yes to 13, No to 1
 Ben: "Find deeper mechanics and improvements". Shown 14 cards on the idea picker: 1 face match score on every
 picture (face-recognition model on the processor, auto touch-up/redraw), 2 LoRA strength tuned per character and
 model, 3 a look that gets better with use (look bank, offer to retrain), 4 stops asking what you always answer the
@@ -18,7 +18,10 @@ V1 Flash for songs up to 10 minutes, 12 BEN3 cut-outs for pictures and video, 13
 Checked first: none repeats a No (4 is not "reuse before redo"; 14 is not "effort level per thread"). Left out:
 MiniMax H3 video (licence excludes the US), GPU heat guard (already built), measured chat memory (already built).
 Research notes: docs/IDEA-RESEARCH.md.
-- Picks: waiting for Ben.
+- **Yes:** 1-4, 6-14. **No:** 5 learns your picture taste. Picked 2026-12-18 with no notes.
+- Ben then said "Picks made and you can build" (read as batches 17 and 18), and asked whether Burrow checks new
+  chat engines on update. Answer: it swapped in a new build safely but didn't test it; v0.92.0 adds the test run and
+  roll back. Burrow's engine (b12973) is already newer than llama.cpp 1.0 (tagged at about b12359 on Nov 13).
 
 ## Idea batches, batch 17 (2026-12-18) — Yes to all 16
 Ben asked for a deep dig into what ChatGPT and Gemini do now. Checked: OpenAI's GPT-6.3 Astra (released Dec 11, 2026,

@@ -495,6 +495,12 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             args = args if isinstance(args, dict) else {}
             line = progress_line(a.get("say", "Using a tool"), args)
             args.pop(NOTE_KEY, None)
+            if call.get("problems"):  # v0.92.0 (batch 18, 6): a call it got wrong goes back to it, not run with gaps
+                from . import toolfix
+                text = toolfix.retry_note(call)
+                _log(conv, {"tool": call["name"], "args": (call.get("arguments") or "")[:400], "fix_needed": text[:300]})
+                msgs.append({"role": "tool", "tool_call_id": call["id"], "content": text})
+                continue
             yield ("step", sid, line, "active")
             try:
                 text = await do(call["name"], args, ctx)

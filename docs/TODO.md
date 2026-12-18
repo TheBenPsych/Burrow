@@ -335,6 +335,20 @@ Windows file cache).
 | Item | Status |
 |---|---|
 | Deep dig into GPT-6.3 Astra and Gemini 4 Neon, show Ben an idea batch | Done (batch 17 on the idea picker) |
-| Build Ben's Yes picks from batch 17 (all 16 Yes) | To do (waiting for Ben's go to build) |
+| Build Ben's Yes picks from batch 17 (all 16 Yes; Ben said build 2026-12-18) | To do (after batch 18) |
 | Show Ben a batch of deeper mechanics | Done (batch 18 on the idea picker) |
-| Build Ben's Yes picks from batch 18 | To do (waiting for his picks) |
+| Batch 18 picks: 13 Yes, No to "learns your picture taste" | Done (logged) |
+| 18.6 Tool calls that never break | Done in v0.92.0 |
+| 18.8 Jobs survive a crash or a close | Done in v0.92.0 |
+| 18.7 Exact memory use for pictures and clips | Done in v0.92.0 |
+| 18.9 Chat engine 1.0 (Burrow's engine b12973 is already newer than 1.0): test run before keeping a new engine, roll back, expert cache | Done in v0.92.0 |
+| 18.1 Face match score on every picture | To do |
+| 18.2 LoRA strength tuned per character | To do |
+| 18.3 A look that gets better with use | To do |
+| 18.4 Stops asking what you always answer the same | To do |
+| 18.14 Best model for each job from your own tests | To do |
+| 18.10 Spark Attention (newer picture engine) | To do |
+| 18.11 ACE Music V1 Flash | To do |
+| 18.12 BEN3 cut-outs | To do |
+| 18.13 Unlimited-SVG | To do |
+| Ben checks on his PC: the Carry on card after closing Burrow mid-picture, and a Qwen4 load still works | To do (Ben) |

@@ -196,6 +196,8 @@ def _fake_gpu(monkeypatch, used_fn):
 
 
 def test_auto_swap_chat_and_images(client, monkeypatch, tmp_path):
+    from burrow import memfit  # v0.92.0: this test checks the estimate-based swaps; measured memory is tested in test_memfit
+    monkeypatch.setattr(memfit, "remember", lambda *a, **k: None)
     from burrow import llm
     from burrow.vram import swapper
     # the GPU shows whatever our chat model is estimated to use, plus 800 MB for Windows
