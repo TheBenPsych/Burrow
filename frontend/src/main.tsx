@@ -19,6 +19,7 @@ import "./design.css";
 import "./minecraft.css";
 import "./chatkit.css";
 import "./ui/claude.css";
+import "./ui/v1.css";
 import { applyAppearance, watchSystemTheme } from "./theme";
 
 applyAppearance();

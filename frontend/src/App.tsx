@@ -30,7 +30,7 @@ import { Goodbye, ShutdownDialog, UpdateDialog, Updating } from "./components/Li
 import { WhatsNew, useWhatsNew } from "./components/WhatsNew";
 import { CarryOn } from "./components/CarryOn";
 import { SearchDialog } from "./components/SearchDialog";
-import { IconSidebar } from "./components/icons";
+import { IconSidebar, IconX } from "./components/icons";
 import { AskHost } from "./components/Ask";
 import { TipHost } from "./components/Tips";
 import { CodePanelHost } from "./components/CodePanel";
@@ -127,6 +127,8 @@ export function App() {
       // Ctrl+Shift+O: new chat (same as Claude's shortcut)
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "o") { e.preventDefault(); window.location.hash = "/chat"; }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); toggleSideRef.current(); }
+      // v1.0 Ctrl+B hides or shows the sidebar, like Claude
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSideRef.current(); }
       if ((e.ctrlKey || e.metaKey) && e.key === "/") { e.preventDefault(); setKeys((k) => !k); }
       // v0.74.0 zoom: Ctrl + / Ctrl - / Ctrl 0 make everything bigger or smaller, remembered on this computer
       if ((e.ctrlKey || e.metaKey) && !e.altKey && ["=", "+", "-", "_", "0"].includes(e.key)) {
@@ -323,6 +325,21 @@ export function App() {
   };
 
 
+  // v1.0 Settings opens as a window over the page you were on; closing it goes back there
+  const behind = useRef<{ page: string; id: string | null }>({ page: "chat", id: null });
+  if (route.page !== "settings") behind.current = route;
+  const closeSettings = () => {
+    const b = behind.current;
+    window.location.hash = `/${b.page}${b.id ? "/" + b.id : ""}`;
+  };
+  // v1.0 All tools opens as a drawer from the right (the All tools page still works from a link)
+  const [toolsOpen, setToolsOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setToolsOpen(true);
+    window.addEventListener("burrow-tools-drawer", on);
+    return () => window.removeEventListener("burrow-tools-drawer", on);
+  }, []);
+  useEffect(() => setToolsOpen(false), [route.page, route.id]);
   const pageFor = (route: { page: string; id: string | null }): ReactNode => {
   let body: ReactNode;
   switch (route.page) {
@@ -370,11 +387,12 @@ export function App() {
   return <PageGuard key={route.page} at={route.page + "/" + (route.id || "")}>{body}</PageGuard>;
   };
   // v0.57.0 snappy pages: the big list pages you opened lately stay ready (hidden), so going back is instant.
-  const keptPages = Array.from(new Set([...kept, ...(KEEP_PAGES.includes(route.page) ? [route.page] : [])])).sort();
-  const body: ReactNode = KEEP_PAGES.includes(route.page)
-    ? keptPages.map((p) => <div key={p} style={{ display: p === route.page ? "contents" : "none" }}>
-        {pageFor(p === route.page ? route : { page: p, id: null })}</div>)
-    : pageFor(route);
+  const shown = route.page === "settings" ? behind.current : route;
+  const keptPages = Array.from(new Set([...kept, ...(KEEP_PAGES.includes(shown.page) ? [shown.page] : [])])).sort();
+  const body: ReactNode = KEEP_PAGES.includes(shown.page)
+    ? keptPages.map((p) => <div key={p} style={{ display: p === shown.page ? "contents" : "none" }}>
+        {pageFor(p === shown.page ? shown : { page: p, id: null })}</div>)
+    : pageFor(shown);
 
   if (locked) return <LockScreen onUnlocked={() => window.location.reload()} />;
   if (desk?.desktop && !desk.setup_done) return <DesktopSetup status={desk} onDone={() => setDesk({ ...desk, setup_done: true })} />;
@@ -386,10 +404,15 @@ export function App() {
         onShutdown={() => setDialog("shutdown")} pinSet={pinSet} onLock={() => api.lockNow().finally(() => setLocked(true))}
         onSearch={() => setSearching(true)} modelUpdates={modelUpdates} newerSetups={newerSetups} inboxOpen={inboxOpen} />
       <main className="main">
-        {collapsed && <button className="icon-btn side-open" onClick={toggleSide} aria-label="Open sidebar" title="Open sidebar"><IconSidebar /></button>}
+        {collapsed && <button className="icon-btn side-open" onClick={toggleSide} aria-label="Show sidebar" title="Show sidebar (Ctrl+B)"><IconSidebar /></button>}
         <SwapBanner sys={sys} />
         {body}
       </main>
+      {route.page === "settings" && <SettingsWindow onClose={closeSettings}>
+        <PageGuard at={"settings/" + (route.id || "")}><SettingsPage sys={sys} update={update} checkUpdate={checkUpdate}
+          onUpdate={() => setDialog("update")} updateFail={updateFail} section={route.id} /></PageGuard></SettingsWindow>}
+      {toolsOpen && <ToolsDrawer onClose={() => setToolsOpen(false)}>
+        <AllToolsPage go={(pg, id) => { setToolsOpen(false); go(pg, id); }} inboxOpen={inboxOpen} modelUpdates={modelUpdates} newerSetups={newerSetups} /></ToolsDrawer>}
       {!locked && <JobWindow go={go} />}
       {searching && <SearchDialog projects={projects} onClose={() => setSearching(false)} onOpen={(id) => { setSearching(false); openConv(id); }} />}
       {whatsNew.length > 0 && phase === "running" && !locked && !tour && <WhatsNew items={whatsNew} onClose={closeWhatsNew} />}
@@ -414,4 +437,41 @@ export function App() {
       {tour && !hello && desk && phase === "running" && <TutorialModal id="welcome" onClose={() => setTour(false)} />}
     </div>
   );
+}
+
+/** v1.0 Settings as a window over the chat. Esc or the close button takes you back to where you were. */
+function SettingsWindow({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // let a menu or a dialog inside Settings close first
+      if (document.querySelector(".settings-window .dd.open, .settings-window .overlay, .overlay .modal")) return;
+      const t = e.target as HTMLElement | null;
+      if (t && t.matches("input[type=search]") && (t as HTMLInputElement).value) return;
+      onClose();
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return <div className="settings-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="settings-window" role="dialog" aria-modal="true" aria-label="Settings">
+      <button className="icon-btn settings-close" onClick={onClose} aria-label="Close settings" title="Close (Esc)"><IconX className="ico" /></button>
+      {children}
+    </div>
+  </div>;
+}
+
+/** v1.0 All tools as a drawer from the right, so the chat stays where it is. */
+function ToolsDrawer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return <div className="tools-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <aside className="tools-drawer" role="dialog" aria-modal="true" aria-label="All tools">
+      <button className="icon-btn settings-close" onClick={onClose} aria-label="Close All tools" title="Close (Esc)"><IconX className="ico" /></button>
+      {children}
+    </aside>
+  </div>;
 }

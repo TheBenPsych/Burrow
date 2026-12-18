@@ -24,48 +24,56 @@ import { DupesCard, TidyFolderCard } from "../components/TidyCards";
 import { VoiceCard } from "../components/VoiceCard";
 import { AppsCard, BackupCard, OnlineCard, PhoneCard, PrivacyCard, ProblemCard } from "../components/PrivacyCards";
 import { ChangeList } from "../components/WhatsNew";
-import { IconChart, IconChat, IconChip, IconDrive, IconHeart, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconSpark, IconWand, IconX } from "../components/icons";
+import { IconChat, IconChevronRight, IconChip, IconHeart, IconImage, IconLifebuoy, IconPalette, IconSearch, IconShield, IconWand, IconX } from "../components/icons";
 import { UsageCard } from "../components/Usage";
 import { UsualsCard } from "../components/Usuals";
 import { getDoneSound, playChime, setDoneSound } from "../components/Done";
 import { TutorialModal } from "../tutorials";
 import { ThemeMaker } from "../components/ThemeMaker";
-import { ChatWidth, TEXT_SIZES, THEMES, ThemeId, getCustom, getBookText, getChatWidth, getLessMotion, getTextSize, getTheme,
-  setBookText, setChatWidth, setLessMotion, setTextSize, setTheme, getUiStyle, setUiStyle, getUiMode, setUiMode, getUiFont, setUiFont,
-  UiStyle, UiMode, UiFont } from "../theme";
+import { ACCENTS, ChatWidth, Look, TEXT_SIZES, ThemeId, getCustom, getBookText, getChatWidth, getLessMotion, getLook, getTextSize, getTheme, setLook,
+  setBookText, setChatWidth, setLessMotion, setTextSize, setTheme, getUiMode, setUiMode, getUiFont, setUiFont,
+  UiMode, UiFont } from "../theme";
 
 // Stage 7: Settings is split into sections (a list on the left, pills on a phone), with a search box that looks
 // through every section at once. The last section you opened is remembered in this browser.
+// v1.0: eight areas (was eleven). Capabilities joined Chat; graphics card, usage and storage are one "Your PC" area.
+// Each area shows its main choices first; the rest sit under "More" (search always shows everything).
 const SECTIONS = [
-  { id: "look", name: "Look and feel", icon: IconPalette, blurb: "Colors, text size and how the chat looks. Saved in this browser." },
-  { id: "capabilities", name: "Capabilities", icon: IconSpark, blurb: "What the AI can do in your chats. Each switch works right away." },
-  { id: "chat", name: "Chat", icon: IconChat, blurb: "How the AI writes, remembers long chats, builds pages and reads aloud." },
-  { id: "you", name: "Memory about you", icon: IconHeart, blurb: "Who you are, what Burrow remembers about you, and bringing memory over from another AI." },
+  { id: "look", name: "Look and feel", icon: IconPalette, blurb: "Colour, solid or glass, text size and how replies look. Saved on this computer." },
+  { id: "chat", name: "Chat", icon: IconChat, blurb: "What the AI can do in chats, how long and creative its replies are, and how it handles long chats." },
+  { id: "you", name: "You and memory", icon: IconHeart, blurb: "Who you are, what Burrow remembers about you, and bringing memory over from another AI." },
   { id: "skills", name: "Skills and connectors", icon: IconWand, blurb: "Instructions and tools the AI picks up by itself when a message needs them." },
-  { id: "pictures", name: "Pictures", icon: IconImage, blurb: "How pictures in chats and stories are drawn." },
-  { id: "memory", name: "Graphics card and memory", icon: IconChip, blurb: "How Burrow shares your graphics card and RAM so the PC never freezes." },
-  { id: "usage", name: "Usage", icon: IconChart, blurb: "How full your graphics card, RAM and drive are, and what Burrow did today and this week." },
-  { id: "storage", name: "Storage and backups", icon: IconDrive, blurb: "Where things are kept, what takes space, and backups." },
+  { id: "pictures", name: "Pictures and video", icon: IconImage, blurb: "How pictures and clips in chats and stories are made." },
+  { id: "pc", name: "Your PC", icon: IconChip, blurb: "Graphics card, RAM and drive, how Burrow shares them so the PC never freezes, storage and backups." },
   { id: "privacy", name: "Privacy and online", icon: IconShield, blurb: "PIN lock, what goes online, phone access and website keys." },
-  { id: "updates", name: "Updates and help", icon: IconLifebuoy, blurb: "New versions, what changed, and help when something breaks." },
+  { id: "updates", name: "Updates and help", icon: IconLifebuoy, blurb: "New versions, what changed, health checks and help when something breaks." },
 ] as const;
 type SectionId = typeof SECTIONS[number]["id"];
+/** Old area names (links from chats, the Get it buttons and older versions) open the area they now live in. */
+const OLD_AREA: Record<string, SectionId> = { capabilities: "chat", memory: "pc", usage: "pc", storage: "pc" };
+type AnyArea = SectionId | "capabilities" | "memory" | "usage" | "storage";
+const areaOf = (v: string | null | undefined): SectionId | null =>
+  v ? (OLD_AREA[v] || (SECTIONS.some((s) => s.id === v) ? v as SectionId : null)) : null;
 const SEC_KEY = "burrow.settingsSection";
 
 function savedSection(): SectionId {
   try {
-    const v = localStorage.getItem(SEC_KEY);
-    if (SECTIONS.some((s) => s.id === v)) return v as SectionId;
+    const v = areaOf(localStorage.getItem(SEC_KEY));
+    if (v) return v;
   } catch { /* private window */ }
   return "look";
 }
 
 // Which cards show: the open section's, or all of them while searching. A context (not a component made inside the
 // page) so typing in a card never remounts it.
-const Showing = createContext<{ sec: SectionId; searching: boolean }>({ sec: "look", searching: false });
-function Item({ k, children }: { k: SectionId; children: ReactNode }) {
-  const { sec, searching } = useContext(Showing);
-  return searching || k === sec ? <div data-item data-sec={k} className="set-item"><ExplainSetting />{children}</div> : null;
+const Showing = createContext<{ sec: SectionId; searching: boolean; more: boolean }>({ sec: "look", searching: false, more: false });
+function Item({ k, more = false, first = false, children }: { k: AnyArea; more?: boolean; first?: boolean; children: ReactNode }) {
+  const { sec, searching, more: open } = useContext(Showing);
+  const area = areaOf(k)!;
+  if (!searching && area !== sec) return null;
+  return <div data-item data-sec={area} data-more={more ? "1" : undefined}
+    className={"set-item" + (more ? " set-more" : "") + (first ? " set-first" : "") + (more && !open && !searching ? " more-shut" : "")}>
+    <ExplainSetting />{children}</div>;
 }
 
 /** v0.60.0 explain any setting: the ? on each card says what it does in plain words, with what it's set to now. */
@@ -112,12 +120,15 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
   const [models, setModels] = useState<InstalledModel[]>([]);
   const [tut, setTut] = useState(false);
   const [changes, setChanges] = useState(false);
-  const [sec, setSec] = useState<SectionId>(() => SECTIONS.some((x) => x.id === section) ? section as SectionId : savedSection());
+  const [sec, setSec] = useState<SectionId>(() => areaOf(section) || savedSection());
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreCount, setMoreCount] = useState(0);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Record<string, number>>({});
   const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => { api.settings().then(setS); api.models().then(setModels).catch(() => {}); }, []);
-  useEffect(() => { if (section && SECTIONS.some((x) => x.id === section)) setSec(section as SectionId); }, [section]);
+  useEffect(() => { const a = areaOf(section); if (a) setSec(a); }, [section]);
+  useEffect(() => setMoreOpen(false), [sec]);
   const open = (id: SectionId) => {
     setSec(id); setQ("");
     try { localStorage.setItem(SEC_KEY, id); } catch { /* private window */ }
@@ -135,6 +146,8 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
       el.classList.toggle("hidden-by-search", !ok);
       if (ok) count[el.dataset.sec || ""] = (count[el.dataset.sec || ""] || 0) + 1;
     });
+    const n = root.querySelectorAll("[data-more]").length;
+    if (n !== moreCount) setMoreCount(n);
     const next = words.length ? count : {};
     setHits((prev) => JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
   });
@@ -169,41 +182,16 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               ? <><h2 className="sec-head">Search</h2><p className="sec-blurb">{total ? `${total} matching ${total === 1 ? "card" : "cards"} for "${q.trim()}".`
                   : `Nothing matches "${q.trim()}". Try a shorter word, like "PIN", "backup" or "RAM".`}</p></>
               : <><h2 className="sec-head">{cur.name}</h2><p className="sec-blurb">{cur.blurb}</p></>}
-            <Showing.Provider value={{ sec, searching }}>
-            <div className="stack" style={{ gap: 16 }}>
+            <Showing.Provider value={{ sec, searching, more: moreOpen }}>
+            <div className="stack set-stack" style={{ gap: 16 }}>
+          {!searching && moreCount > 0 && <button className="set-more-btn" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+            <span><b>{moreOpen ? "Fewer settings" : "More"}</b><small>{moreOpen ? "Hide the extra settings again" : `${moreCount} more ${moreCount === 1 ? "setting" : "settings"} in ${cur.name}`}</small></span>
+            <IconChevronRight className={"ico" + (moreOpen ? " turned" : "")} /></button>}
 
-          <Item k="look"><UiStyleCard /></Item>
-          <Item k="look">
-          <div className="card">
-            <h2>Color scheme</h2>
-            <p className="hint" style={{ marginTop: 0 }}>It changes right away and is remembered on this computer.</p>
-            <div className="themes" role="radiogroup" aria-label="Color scheme">
-              <button role="radio" aria-checked={theme === "auto"} className={"theme-opt" + (theme === "auto" ? " on" : "")}
-                onClick={() => { setTheme("auto"); setThemeState("auto"); }}>
-                <span className="sw split"><i style={{ background: "#1e1c1a" }} /><i style={{ background: "#e3a66b" }} /><i style={{ background: "#f8f4ec" }} /><i style={{ background: "#a9472a" }} /></span>
-                <span className="nm">Automatic</span><span className="bl">Ember Night when Windows is dark, Paper Day when it's light</span>
-              </button>
-              {THEMES.map((t) => (
-                <button key={t.id} role="radio" aria-checked={theme === t.id} className={"theme-opt" + (theme === t.id ? " on" : "")}
-                  onClick={() => { setTheme(t.id as ThemeId); setThemeState(t.id); }}>
-                  <span className="sw">{t.swatch.map((c) => <i key={c} style={{ background: c }} />)}</span>
-                  <span className="nm">{t.name}</span><span className="bl">{t.blurb}</span>
-                </button>
-              ))}
-              {getCustom() && <button role="radio" aria-checked={theme === "custom"} className={"theme-opt" + (theme === "custom" ? " on" : "")}
-                onClick={() => { setTheme("custom"); setThemeState("custom"); }}>
-                <span className="sw">{[getCustom()!.bg, getCustom()!.text, getCustom()!.accent].map((c, i) => <i key={i} style={{ background: c }} />)}</span>
-                <span className="nm">My theme</span><span className="bl">The one you made below</span>
-              </button>}
-            </div>
-            <details className="tm-details" style={{ marginTop: 12 }}>
-              <summary>Make your own theme</summary>
-              <ThemeMaker onSaved={() => setThemeState("custom")} />
-            </details>
-          </div>
-          </Item>
-          <Item k="look"><AppWindowCard /></Item>
-          <Item k="look">
+          <Item first k="look"><LookCard onTheme={setThemeState} /></Item>
+          <Item more k="look"><CustomThemeCard theme={theme} setTheme={(t) => { setTheme(t); setThemeState(t); }} /></Item>
+          <Item more k="look"><AppWindowCard /></Item>
+          <Item more k="look">
           <div className="card">
             <h2>Quick open from anywhere</h2>
             <p className="hint" style={{ marginTop: 0 }}>Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd> anywhere in Windows to bring Burrow to
@@ -244,7 +232,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <p className="hint" style={{ marginBottom: 0 }}>{MOTION_TIP}</p>
           </div>
           </Item>
-          <Item k="chat">
+          <Item more k="chat">
           <div className="card">
             <h2>Chat defaults</h2>
             <div className="row wrap" style={{ gap: 20 }}>
@@ -262,6 +250,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           <Item k="chat">
           <UsualsCard on={s.learn_usuals !== false} save={save} />
           </Item>
+          <Item first k="chat"><ReplyLengthCard value={g.max_tokens} set={(n) => save({ generation: { ...g, max_tokens: n } })} /></Item>
           <Item k="chat">
           <div className="card">
             <h2>Ready when you open Burrow</h2>
@@ -274,13 +263,13 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               Turn this off if you often start your PC for games and want the graphics card left free.</p>
           </div>
           </Item>
-          <Item k="capabilities"><CapabilitiesCard s={s} save={save} go={(id) => open(id)} /></Item>
+          <Item first k="capabilities"><CapabilitiesCard s={s} save={save} go={(id) => open(id)} /></Item>
           <Item k="you"><AboutYouCards /></Item>
           <Item k="you"><ImportMemoryCard /></Item>
-          <Item k="usage"><UsageCard sys={sys} /></Item>
-          <Item k="chat"><ProfileCard /></Item>
-          <Item k="chat"><TeamCard /></Item>
-          <Item k="chat"><MeaningCard /></Item>
+          <Item first k="usage"><UsageCard sys={sys} /></Item>
+          <Item more k="chat"><ProfileCard /></Item>
+          <Item more k="chat"><TeamCard /></Item>
+          <Item more k="chat"><MeaningCard /></Item>
           <Item k="skills"><SkillsCard /></Item>
           <Item k="skills"><AddonsCard /></Item>
           <Item k="skills"><ConnectorsCard /></Item>
@@ -306,7 +295,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
                 <span className="hint">Low = focused and predictable. High = wild and creative.</span></label>)}
           </div>
           </Item>
-          <Item k="chat">
+          <Item more k="chat">
           <div className="card">
             <h2>Stop repeating phrases</h2>
             <label className="field" style={{ maxWidth: 420 }}><span>Use it in</span>
@@ -332,7 +321,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               {s.sampling_now?.speed_up ? ` Now in use: ${s.sampling_now.speed_up === "mtp" ? "built-in look-ahead layers" : "reusing earlier words"}.` : ""}</p>
           </div>
           </Item>
-          <Item k="chat">
+          <Item more k="chat">
           <div className="card">
             <h2>Long chats</h2>
             <label className="toggle">
@@ -349,7 +338,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               more times. Stories and role-play keep the length you set, so scenes stay short; use <b>Continue</b> there.</p>
           </div>
           </Item>
-          <Item k="chat">
+          <Item more k="chat">
           <div className="card">
             <h2>Artifacts and building</h2>
             <label className="toggle">
@@ -376,7 +365,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
           </div>
           </Item>
           {tut && <TutorialModal id="artifacts" onClose={() => setTut(false)} />}
-          <Item k="chat"><VoiceCard /></Item>
+          <Item more k="chat"><VoiceCard /></Item>
           <Item k="pictures"><SpeedCard /></Item>
           <Item k="pictures">
           <div className="card">
@@ -474,11 +463,11 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               picture and press "Add words" to type what each person says. Burrow writes it in a clean comic font.</p>
           </div>
           </Item>
-          <Item k="memory"><FasterCard /></Item>
+          <Item more k="memory"><FasterCard /></Item>
           <Item k="memory"><AutopilotCard /></Item>
-          <Item k="memory"><AssistantCard /></Item>
-          <Item k="memory"><StoryPilotCard /></Item>
-          <Item k="memory"><FeelCard /></Item>
+          <Item more k="memory"><AssistantCard /></Item>
+          <Item more k="memory"><StoryPilotCard /></Item>
+          <Item more k="memory"><FeelCard /></Item>
           <Item k="memory">
           <div className="card">
             <h2>Graphics card sharing</h2>
@@ -490,7 +479,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               model use the whole graphics card, so you can run bigger, better models. If you turn it off, Burrow refuses instead of swapping.</p>
           </div>
           </Item>
-          <Item k="memory">
+          <Item more k="memory">
           <div className="card">
             <h2>Fast model swapping</h2>
             <label className="toggle">
@@ -521,19 +510,19 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               </ol></div>}
           </div>
           </Item>
-          <Item k="storage"><StorageCard /></Item>
+          <Item more k="storage"><StorageCard /></Item>
           <Item k="storage"><CleanupCard /></Item>
-          <Item k="storage"><DupesCard /></Item>
-          <Item k="storage"><TidyFolderCard /></Item>
+          <Item more k="storage"><DupesCard /></Item>
+          <Item more k="storage"><TidyFolderCard /></Item>
           <Item k="storage"><BackupCard /></Item>
-          <Item k="storage"><DesktopCard /></Item>
-          <Item k="storage"><ImportHistoryCard /></Item>
+          <Item more k="storage"><DesktopCard /></Item>
+          <Item more k="storage"><ImportHistoryCard /></Item>
           <Item k="privacy"><PrivacyCard /></Item>
           <Item k="privacy"><SafetyCard /></Item>
           <Item k="privacy"><OnlineCard /></Item>
           <Item k="privacy"><PhoneCard /></Item>
-          <Item k="privacy"><AppsCard /></Item>
-          <Item k="privacy">
+          <Item more k="privacy"><AppsCard /></Item>
+          <Item more k="privacy">
           <div className="card">
             <h2>Hugging Face token (optional)</h2>
             <p className="hint" style={{ marginTop: 0 }}>Only needed for "gated" models that ask you to log in and accept terms.
@@ -545,7 +534,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             </div>
           </div>
           </Item>
-          <Item k="privacy">
+          <Item more k="privacy">
           <div className="card">
             <h2>Civitai API key (optional)</h2>
             <p className="hint" style={{ marginTop: 0 }}>Many Civitai models need a free account to download. Log in at civitai.com, open{" "}
@@ -594,12 +583,12 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             </div>
           </div>
           </Item>
-          <Item k="updates"><SelfTestCard /></Item>
-          <Item k="updates"><ChatCheckCard /></Item>
-          <Item k="updates"><ProjectCheckCard /></Item>
-          <Item k="updates"><SelfCareCard /></Item>
+          <Item more k="updates"><SelfTestCard /></Item>
+          <Item more k="updates"><ChatCheckCard /></Item>
+          <Item more k="updates"><ProjectCheckCard /></Item>
+          <Item more k="updates"><SelfCareCard /></Item>
           <Item k="updates"><SafeUpdatesCard /></Item>
-          <Item k="updates"><AutoTimeline /></Item>
+          <Item more k="updates"><AutoTimeline /></Item>
           <Item k="updates"><ProblemCard /></Item>
           <Item k="updates">
           <div className="card">
@@ -639,52 +628,81 @@ function ramCommand(seenMb: number): string {
   ].join("; ");
 }
 
-const UI_OPTS: { id: UiStyle; name: string; blurb: string; bg: string; side: string; box: string; line: string; k: string; soon?: boolean }[] = [
-  { id: "hearth", name: "Today's look", blurb: "Burrow as you know it, with your color scheme below", bg: "#262421", side: "#1e1c1a", box: "#302d29", line: "#e3a66b", k: "#e3a66b" },
-  { id: "claude", name: "Claude style", blurb: "Calm, roomy and soft, laid out like Claude's app", bg: "#262624", side: "#1f1e1d", box: "#30302e", line: "#dedcd2", k: "#c6613f" },
-  { id: "den", name: "Den", blurb: "Burrow's own new look. Coming later", bg: "#f6f7f9", side: "#e8ebf0", box: "#ffffff", line: "#0f1b2d", k: "#0b7a75", soon: true },
-];
-
-/** v0.74.0: pick the whole look. Claude style has its own light / dark and font choice. */
-function UiStyleCard() {
-  const [ui, setUi] = useState<UiStyle>(getUiStyle);
+/** v1.0 Look and feel: the colour, solid or quiet glass, light or dark, and the font for buttons and menus. */
+function LookCard({ onTheme }: { onTheme: (t: ThemeId) => void }) {
+  const [theme, setT] = useState<ThemeId>(getTheme);
+  const [look, setL] = useState<Look>(getLook);
   const [mode, setMode] = useState<UiMode>(getUiMode);
   const [font, setFont] = useState<UiFont>(getUiFont);
+  const dark = document.documentElement.dataset.mode !== "light";
   return (
-    <div className="card">
-      <h2>UI style</h2>
-      <p className="hint" style={{ marginTop: 0 }}>Changes the whole look of Burrow. Everything works the same in every style.</p>
-      <div className="ui-styles" role="radiogroup" aria-label="UI style">
-        {UI_OPTS.map((o) => (
-          <button key={o.id} role="radio" aria-checked={ui === o.id} disabled={o.soon} className={"ui-opt" + (ui === o.id ? " on" : "")}
-            onClick={() => { setUiStyle(o.id); setUi(o.id); }}>
-            <span className="ui-thumb" style={{ background: o.bg }}>
-              <span className="s" style={{ background: o.side }}><i style={{ background: o.line }} /><i style={{ background: o.line }} /><i style={{ background: o.line, width: "70%" }} /></span>
-              <span className="m"><b style={{ background: o.line }} /><u style={{ background: o.box, ["--k" as string]: o.k }} /></span>
-            </span>
-            <span className="nm">{o.name}</span><span className="bl">{o.blurb}</span>
-          </button>
-        ))}
+    <div className="card look-card">
+      <h2>Look</h2>
+      <div className="set-row">
+        <div className="set-row-t"><b>Colour</b><small>{theme === "custom" ? "My own theme" : ACCENTS.find((a) => a.id === theme)?.name}</small></div>
+        <div className="swatches" role="radiogroup" aria-label="Colour">
+          {ACCENTS.map((a) => <button key={a.id} role="radio" aria-checked={theme === a.id} title={a.name} aria-label={a.name}
+            className={"swatch" + (theme === a.id ? " on" : "")} style={{ background: dark ? a.dark : a.light }}
+            onClick={() => { setTheme(a.id); setT(a.id); onTheme(a.id); }} />)}
+        </div>
       </div>
-      {ui === "claude" && <>
-        <div className="field" style={{ marginTop: 14 }}><span>Light or dark</span></div>
+      <div className="set-row">
+        <div className="set-row-t"><b>Style</b><small>Solid is the clearest. Glass gives the panels a soft frosted look.</small></div>
+        <div className="seg" role="radiogroup" aria-label="Style">
+          {([["solid", "Solid"], ["glass", "Glass"]] as [Look, string][]).map(([id, name]) =>
+            <button key={id} role="radio" aria-checked={look === id} className={look === id ? "on" : ""} onClick={() => { setLook(id); setL(id); }}>{name}</button>)}
+        </div>
+      </div>
+      <div className="set-row">
+        <div className="set-row-t"><b>Light or dark</b></div>
         <div className="seg" role="radiogroup" aria-label="Light or dark">
           {([["dark", "Dark"], ["light", "Light"], ["auto", "Match computer"]] as [UiMode, string][]).map(([id, name]) =>
-            <button key={id} role="radio" aria-checked={mode === id} className={mode === id ? "on" : ""}
-              onClick={() => { setUiMode(id); setMode(id); }}>{name}</button>)}
+            <button key={id} role="radio" aria-checked={mode === id} className={mode === id ? "on" : ""} onClick={() => { setUiMode(id); setMode(id); }}>{name}</button>)}
         </div>
-        <div className="field" style={{ marginTop: 12 }}><span>Font for buttons and menus</span></div>
+      </div>
+      <div className="set-row last">
+        <div className="set-row-t"><b>Font for buttons and menus</b></div>
         <div className="seg" role="radiogroup" aria-label="Font">
-          {([["inter", "Claude-like (Inter)"], ["lexend", "Easy to read (Lexend)"]] as [UiFont, string][]).map(([id, name]) =>
-            <button key={id} role="radio" aria-checked={font === id} className={font === id ? "on" : ""}
-              onClick={() => { setUiFont(id); setFont(id); }}>{name}</button>)}
+          {([["lexend", "Easy to read (Lexend)"], ["inter", "Compact (Inter)"]] as [UiFont, string][]).map(([id, name]) =>
+            <button key={id} role="radio" aria-checked={font === id} className={font === id ? "on" : ""} onClick={() => { setUiFont(id); setFont(id); }}>{name}</button>)}
         </div>
-        <p className="hint" style={{ marginBottom: 0 }}>In Claude style the color scheme below is not used. Switch back to Today's look any time.</p>
-      </>}
+      </div>
     </div>
   );
 }
 
+/** v1.0: making your own colours lives under More. */
+function CustomThemeCard({ theme, setTheme: pick }: { theme: ThemeId; setTheme: (t: ThemeId) => void }) {
+  const c = getCustom();
+  return (
+    <div className="card">
+      <h2>Make your own theme</h2>
+      <p className="hint" style={{ marginTop: 0 }}>Pick your own background, text and accent colours. Burrow checks they're easy to read.</p>
+      {c && <label className="toggle"><input type="checkbox" checked={theme === "custom"}
+        onChange={(e) => pick(e.target.checked ? "custom" : "teal")} /> Use my theme</label>}
+      <details className="tm-details" style={{ marginTop: 8 }}>
+        <summary>{c ? "Change my theme" : "Make one"}</summary>
+        <ThemeMaker onSaved={() => pick("custom")} />
+      </details>
+    </div>
+  );
+}
+
+const LENGTHS: [string, number][] = [["Short", 1024], ["Normal", 4096], ["Long", 12288]];
+/** v1.0 reply length as a plain choice instead of a number (the exact number is still under More → Chat defaults). */
+function ReplyLengthCard({ value, set }: { value: number; set: (n: number) => void }) {
+  const hit = LENGTHS.find(([, n]) => n === value);
+  return (
+    <div className="card">
+      <h2>Reply length</h2>
+      <div className="seg" role="radiogroup" aria-label="Reply length">
+        {LENGTHS.map(([name, n]) => <button key={n} role="radio" aria-checked={value === n} className={value === n ? "on" : ""} onClick={() => set(n)}>{name}</button>)}
+      </div>
+      <p className="hint" style={{ marginBottom: 0 }}>How long the AI's answers can get before they stop (long answers carry on by themselves when
+        Never cut off is on).{!hit && ` Now: your own length, ${value} words and word-pieces.`}</p>
+    </div>
+  );
+}
 
 /** v0.77.0 Capabilities, like Claude's settings: one switch for each thing the AI can do in chats. */
 function CapabilitiesCard({ s, save, go }: { s: Settings; save: (p: Parameters<typeof api.saveSettings>[0]) => Promise<void>; go: (id: SectionId) => void }) {

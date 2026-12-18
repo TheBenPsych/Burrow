@@ -121,7 +121,7 @@ def check_disk() -> list[dict[str, Any]]:
             out.append(_problem(f"disk:{name}", "bad", f"Almost no disk space left ({free / GB:.1f} GB)",
                                 f"The drive with your {name} is nearly full. Downloads and new pictures can fail. "
                                 "Burrow has cleared what it safely can; remove models you don't use in "
-                                "Settings → Storage.", "tidy", "Clear temporary files"))
+                                "Settings → Your PC.", "tidy", "Clear temporary files"))
         elif free < LOW_GB * GB:
             out.append(_problem(f"disk:{name}", "warn", f"Disk space is getting low ({free / GB:.0f} GB)",
                                 f"The drive with your {name} has under {LOW_GB} GB free.", "tidy", "Clear temporary files"))

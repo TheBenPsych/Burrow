@@ -1,0 +1,171 @@
+/* v1.0 look: neutral charcoal greys with one accent colour (Teal lagoon by default), the spiral logo,
+   and two styles: Solid (default) and Quiet glass (data-look="glass"). Loaded after ui/claude.css and wins on
+   specificity with [data-theme="v1"]. "My own theme" (data-theme="custom") keeps its own inline colours. */
+
+/* ---------------------------------------------------------------- neutral palettes */
+:root[data-ui="claude"][data-theme="v1"][data-mode="dark"] {
+  --bg: #161718; --panel: #111213; --panel-2: #1e2022; --surface: #1e2022; --bubble: #232628;
+  --line: #2c3033; --line-strong: #3b4044; --code-bg: #121314; --meter-other: #4a5156;
+  --text: #f4f5f5; --muted: #dde1e2; --faint: #c3c8ca;
+  --raised: #1e2022; --hover: #26292b;
+  --good: #7fd18b; --warn: #e6c46a; --bad: #f08a7a;
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .25);
+}
+:root[data-ui="claude"][data-theme="v1"][data-mode="light"] {
+  --bg: #f6f7f7; --panel: #eceeef; --panel-2: #e2e5e6; --surface: #ffffff; --bubble: #e9ecec;
+  --line: #dde0e2; --line-strong: #c6cbce; --code-bg: #eef0f1; --meter-other: #c6cbce;
+  --text: #121314; --muted: #34393c; --faint: #4b5155;
+  --raised: #ffffff; --hover: #e4e7e8;
+  --good: #2c7a3c; --warn: #85650a; --bad: #b0392a;
+  --shadow-pop: 0 14px 34px rgba(18, 19, 20, .12), 0 2px 6px rgba(18, 19, 20, .06);
+}
+
+/* ---------------------------------------------------------------- the accent (only for small things) */
+:root[data-theme="v1"][data-mode="dark"] { --accent: #3ec7b5; --accent-ink: #06201c; --logo-dot: #e8fbf8; }
+:root[data-theme="v1"][data-mode="light"] { --accent: #0b7a70; --accent-ink: #ffffff; --logo-dot: #0b7a70; }
+:root[data-theme="v1"][data-mode="dark"][data-accent="violet"] { --accent: #a594ff; --accent-ink: #160f3a; --logo-dot: #f1eeff; }
+:root[data-theme="v1"][data-mode="light"][data-accent="violet"] { --accent: #5b45d6; --logo-dot: #5b45d6; }
+:root[data-theme="v1"][data-mode="dark"][data-accent="ocean"] { --accent: #58a8ff; --accent-ink: #06182e; --logo-dot: #eaf4ff; }
+:root[data-theme="v1"][data-mode="light"][data-accent="ocean"] { --accent: #1f62c4; --logo-dot: #1f62c4; }
+:root[data-theme="v1"][data-mode="dark"][data-accent="rose"] { --accent: #ff7a9c; --accent-ink: #2e0812; --logo-dot: #fff0f4; }
+:root[data-theme="v1"][data-mode="light"][data-accent="rose"] { --accent: #b8325a; --logo-dot: #b8325a; }
+:root[data-theme="v1"][data-mode="dark"][data-accent="moss"] { --accent: #7fd18b; --accent-ink: #0b2410; --logo-dot: #effbf1; }
+:root[data-theme="v1"][data-mode="light"][data-accent="moss"] { --accent: #2c7a3c; --logo-dot: #2c7a3c; }
+:root[data-theme="v1"][data-mode="dark"][data-accent="silver"] { --accent: #d4dbe6; --accent-ink: #15181c; --logo-dot: #ffffff; }
+:root[data-theme="v1"][data-mode="light"][data-accent="silver"] { --accent: #3d4652; --logo-dot: #3d4652; }
+:root[data-ui="claude"][data-theme="v1"][data-mode] { --clay: var(--accent); }
+:root[data-ui="claude"][data-theme="v1"] .new-chat .plus, :root[data-ui="claude"][data-theme="v1"] .send-btn:not(.stop) { color: var(--accent-ink); }
+
+/* ---------------------------------------------------------------- calmer, more modern type: one font, no serif titles */
+:root[data-ui="claude"][data-theme="v1"] .page h1, :root[data-ui="claude"][data-theme="v1"] .page-title,
+:root[data-ui="claude"][data-theme="v1"] .calm-head h1, :root[data-ui="claude"][data-theme="v1"] .sec-head,
+:root[data-ui="claude"][data-theme="v1"] .settings-page h1, :root[data-ui="claude"][data-theme="v1"] .modal h2,
+:root[data-ui="claude"][data-theme="v1"] .topbar:not(.chat-top) h1, :root[data-ui="claude"][data-theme="v1"] .brand {
+  font-family: var(--font); font-weight: 500; letter-spacing: -.015em;
+}
+:root[data-ui="claude"][data-theme="v1"] .topbar:not(.chat-top) h1 { font-size: 24px; }
+:root[data-ui="claude"][data-theme="v1"] .home-hello { font-family: var(--font); font-weight: 400; letter-spacing: -.02em; }
+:root[data-ui="claude"][data-theme="v1"] .brand { font-size: 17px; font-weight: 600; }
+:root[data-ui="claude"][data-theme="v1"] .modal h2, :root[data-ui="claude"][data-theme="v1"] .modal h3:first-child { font-size: 18px; }
+:root[data-ui="claude"][data-theme="v1"] .modal h3 { color: var(--text); }
+:root[data-ui="claude"][data-theme="v1"][data-mode="dark"] .dd-menu, :root[data-ui="claude"][data-theme="v1"][data-mode="dark"] .modal { background: var(--raised); }
+:root[data-ui="claude"][data-theme="v1"] .card { background: var(--surface); }
+:root[data-ui="claude"][data-theme="v1"][data-mode="dark"] .card { background: color-mix(in srgb, var(--surface) 70%, var(--bg)); }
+:root[data-ui="claude"][data-theme="v1"] .msg.user .bubble { background: var(--bubble); }
+:root[data-ui="claude"][data-theme="v1"] .conv.on { background: var(--hover); }
+:root[data-ui="claude"][data-theme="v1"] .nav button.on { background: var(--hover); }
+
+/* ---------------------------------------------------------------- the spiral logo */
+.logo-spiral { display: block; }
+.logo-spiral .logo-dot { fill: var(--logo-dot, currentColor); }
+:root[data-theme="v1"] .brand .logo-spiral, :root[data-theme="v1"] .home-hello .logo-slot svg { color: var(--accent); }
+:root[data-theme="v1"] .home-hello .logo-slot .logo-dot { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 70%, transparent)); }
+
+/* ---------------------------------------------------------------- Quiet glass: frosted panels over a soft grey backdrop */
+:root[data-look="glass"][data-mode="dark"] body {
+  background:
+    radial-gradient(900px 600px at 82% 88%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(700px 500px at 10% 0%, #3a3f46, transparent 70%),
+    radial-gradient(800px 600px at 50% 40%, #2a2e33, transparent 75%), #17191b;
+  background-attachment: fixed;
+}
+:root[data-look="glass"][data-mode="light"] body {
+  background:
+    radial-gradient(900px 600px at 82% 88%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    radial-gradient(700px 500px at 10% 0%, #dfe4ea, transparent 70%), #f1f3f4;
+  background-attachment: fixed;
+}
+:root[data-look="glass"] .app, :root[data-look="glass"] .main { background: transparent; }
+:root[data-look="glass"][data-mode="dark"] { --glass: rgba(28, 30, 32, .58); --glass-card: rgba(40, 42, 45, .66); --glass-win: rgba(30, 32, 34, .82); --hover: rgba(255, 255, 255, .08); }
+:root[data-look="glass"][data-mode="light"] { --glass: rgba(255, 255, 255, .55); --glass-card: rgba(255, 255, 255, .7); --glass-win: rgba(250, 251, 251, .86); --hover: rgba(0, 0, 0, .06); }
+:root[data-look="glass"] .side {
+  background: var(--glass); backdrop-filter: blur(28px) saturate(120%); -webkit-backdrop-filter: blur(28px) saturate(120%);
+  margin: 10px 0 10px 10px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); height: calc(100vh - 20px);
+}
+:root[data-look="glass"] .composer-box, :root[data-look="glass"] .card, :root[data-look="glass"] .dd-menu, :root[data-look="glass"] .tools-drawer {
+  background: var(--glass-card); backdrop-filter: blur(22px) saturate(120%); -webkit-backdrop-filter: blur(22px) saturate(120%);
+  border-color: color-mix(in srgb, var(--text) 9%, transparent);
+}
+:root[data-look="glass"] .modal, :root[data-look="glass"] .settings-window {
+  background: var(--glass-win); backdrop-filter: blur(30px) saturate(120%); -webkit-backdrop-filter: blur(30px) saturate(120%);
+}
+:root[data-look="glass"] .msg.user .bubble { background: color-mix(in srgb, var(--text) 9%, transparent); }
+:root[data-look="glass"] .topbar { background: transparent; }
+@supports not (backdrop-filter: blur(1px)) { :root[data-look="glass"] .side, :root[data-look="glass"] .card { background: var(--panel); } }
+
+/* ---------------------------------------------------------------- Look and feel controls */
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); cursor: pointer; padding: 0; }
+.swatch.on { outline: 2px solid var(--text); outline-offset: 2px; }
+.swatch:hover:not(.on) { transform: scale(1.08); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.set-row.last { border-bottom: 0; padding-bottom: 2px; }
+.set-row-t { display: flex; flex-direction: column; gap: 2px; min-width: 180px; flex: 1; }
+.set-row-t b { font-weight: 500; }
+.set-row-t small { color: var(--muted); font-size: 12.5px; }
+.wc-looks.two { grid-template-columns: 1fr 1fr; }
+.wc-look small { color: var(--muted); font-size: 12px; }
+.wc-sw { justify-content: center; margin-top: 12px; }
+
+/* ---------------------------------------------------------------- Settings: main choices first, the rest under More */
+.set-stack { display: flex; flex-direction: column; }
+.set-first { order: -1; }
+.set-more-btn { order: 50; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left;
+  padding: 12px 16px; border: 1px dashed var(--line-strong); border-radius: 14px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.set-more-btn:hover { background: var(--hover, rgba(127, 127, 127, .08)); }
+.set-more-btn span { display: flex; flex-direction: column; gap: 2px; }
+.set-more-btn b { font-weight: 500; }
+.set-more-btn small { color: var(--muted); font-size: 12.5px; }
+.set-more-btn .ico { transition: transform .15s ease; }
+.set-more-btn .ico.turned { transform: rotate(90deg); }
+.set-more { order: 60; }
+.set-item.more-shut { display: none; }
+
+/* ---------------------------------------------------------------- sidebar: hidden all the way (Ctrl+B), no slim rail */
+@media (min-width: 761px) {
+  :root[data-look] .app.collapsed, :root[data-ui="claude"][data-look] .app.peeking { grid-template-columns: minmax(0, 1fr); }
+  :root[data-look] .app.collapsed .side { display: none; }
+  :root[data-ui="claude"][data-look] .app.peeking .main { grid-column: 1; }
+  :root[data-look] .app.collapsed .side-open { display: inline-flex; position: fixed; top: 12px; left: 12px; z-index: 20; }
+  :root[data-look] .app.collapsed .main > .topbar, :root[data-look] .app.collapsed .main .chat-top { padding-left: 58px; }
+}
+.side .nav .dot-count { margin-left: auto; }
+
+/* ---------------------------------------------------------------- project folders in the sidebar */
+.folders .folder-row { gap: 4px; padding-left: 4px; }
+.folder-flip { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 0; background: none; color: var(--faint); border-radius: 6px; cursor: pointer; padding: 0; }
+.folder-flip:hover { background: var(--hover, rgba(127, 127, 127, .12)); color: var(--text); }
+.folder-flip .ico { width: 14px; height: 14px; transition: transform .15s ease; }
+.folder.open .folder-flip .ico { transform: rotate(90deg); }
+.folder-row .t { display: flex; align-items: center; gap: 7px; color: var(--text); }
+.folder-row .pi.small { display: inline-grid !important; color: var(--faint); }
+.folder-n { font-size: 11.5px; color: var(--faint); padding-right: 4px; }
+.folder-chats { margin-left: 15px; padding-left: 8px; border-left: 1px solid var(--line); }
+.folder-chats .conv { font-size: 13.5px; }
+
+/* ---------------------------------------------------------------- model menu: graphics card and memory */
+.mm-gpu { padding: 4px 10px 8px; }
+.mm-gpu .gpu { border: 0; padding: 0; background: none; }
+
+/* ---------------------------------------------------------------- Settings as a window over the chat */
+.settings-back, .tools-back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .45); animation: fade-in .14s ease; }
+:root[data-look="glass"] .settings-back, :root[data-look="glass"] .tools-back { background: rgba(0, 0, 0, .28); backdrop-filter: blur(3px); }
+.settings-window { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1080px, calc(100vw - 64px));
+  height: min(820px, calc(100vh - 64px)); overflow-y: auto; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 18px;
+  box-shadow: var(--shadow-pop); }
+.settings-window .settings-page { padding: 26px 28px 40px; }
+.settings-window .settings-title h1 { font-size: 22px; }
+.settings-window .settings-nav { position: sticky; top: 0; align-self: start; }
+.settings-close { position: absolute; top: 14px; right: 14px; z-index: 3; }
+.settings-window > .settings-close { position: sticky; float: right; margin: 14px 14px 0 0; }
+@media (max-width: 760px) { .settings-window { width: 100vw; height: 100vh; border-radius: 0; border: 0; } }
+
+/* ---------------------------------------------------------------- All tools drawer */
+.tools-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); overflow-y: auto; background: var(--bg);
+  border-left: 1px solid var(--line-strong); box-shadow: var(--shadow-pop); animation: drawer-in .18s var(--ease, ease) both; }
+:root[data-look="glass"] .tools-drawer { background: var(--glass-win); }
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.tools-drawer .calm-page { padding: 22px 20px 30px; }
+.tools-drawer .calm-head h1 { font-size: 20px; }
+.tools-drawer .calm-lead { font-size: 13.5px; }
+.tools-drawer .tools-groups { grid-template-columns: minmax(0, 1fr); gap: 16px; }
