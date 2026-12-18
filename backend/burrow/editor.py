@@ -10,6 +10,13 @@ Two ways to use it:
   beach" -> a new picture where the people look like the references.
 
 The weights' licence (Qwen Research License) allows personal, non-commercial use; Burrow says so before downloading.
+
+v0.99.0: a second editor for changing a picture, Ideogram 4.6 Dev (December 2026, 9.3B, int8 copy about 9 GB plus the
+same Qwen3-VL reader the Qwen editor uses). It rewrites "make her coat red" into a full description with its Magic
+Prompt step, draws the change with the picture as its reference, and then "Snapback" puts back every part of the
+picture that wasn't meant to change, so the face, pose and framing stay put. Its node names are read from the engine
+(/object_info) by what they're called, so a renamed node in a newer engine still works. The model repo is gated on
+Hugging Face (free sign-in + accept the terms + a token in Settings); Burrow says so before the download.
 """
 
 from __future__ import annotations
@@ -43,8 +50,26 @@ FILES: dict[str, dict[str, Any]] = {
     "turbo": {"kind": "lora", "path": "loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors", "size_mb": 913,
               "label": "8-step speed-up"},
 }
-for _f in FILES.values():
+IDEO_REPO = "ideogram-ai/Ideogram-4.6-dev-Comfy"
+IDEO_FILES: dict[str, dict[str, Any]] = {
+    "model": {"kind": "diffusion_model", "repo": IDEO_REPO, "path": "diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+              "size_mb": 9100, "label": "Ideogram 4.6 Dev picture model (int8)", "gated": True},
+    "reader": {"kind": "text_encoder", "repo": "Comfy-Org/Qwen3-VL", "path": "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+               "size_mb": 9350, "label": "Qwen3-VL 8B reader (int8)"},
+    "magic": {"kind": "lora", "repo": IDEO_REPO, "path": "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+              "size_mb": 820, "label": "Magic Prompt add-on", "gated": True},
+    "vae": {"kind": "vae", "repo": "Comfy-Org/flux2-dev", "path": "split_files/vae/flux2-vae.safetensors", "size_mb": 330,
+            "label": "FLUX.2 VAE"},
+}
+for _f in [*FILES.values(), *IDEO_FILES.values()]:
     _f["file"] = _f["path"].rsplit("/", 1)[-1]
+    _f.setdefault("repo", REPO)
+ENGINES = {"qwen": FILES, "ideogram": IDEO_FILES}
+IDEO_LICENCE = ("Ideogram 4.6 Dev is free for personal, non-commercial use (Ideogram 4.6 Non-Commercial licence). "
+                "Fine for your own pictures; don't sell what it makes.")
+IDEO_STEPS = 12
+IDEO_MAX_PIXELS = 2_100_000  # its 2 MP default; 4 MP works but is much slower
+IDEO_TERMS = f"https://huggingface.co/{IDEO_REPO}"
 
 LICENCE = ("Qwen-Image-2.1 is free for personal, non-commercial use (Qwen Research License). Fine for your own "
            "stories and pictures; don't sell what it makes.")
@@ -64,13 +89,14 @@ class EditError(RuntimeError):
 
 # ---------------- files ----------------
 
-def file_model_id(key: str) -> str:
-    return downloads.model_id_for(REPO, FILES[key]["path"])
+def file_model_id(key: str, engine: str = "qwen") -> str:
+    f = ENGINES[engine][key]
+    return downloads.model_id_for(f["repo"], f["path"])
 
 
-def find_file(key: str) -> dict[str, Any] | None:
-    f = FILES[key]
-    m = db.get_model(file_model_id(key))
+def find_file(key: str, engine: str = "qwen") -> dict[str, Any] | None:
+    f = ENGINES[engine][key]
+    m = db.get_model(file_model_id(key, engine))
     if m and (config.kind_dir(m["kind"]) / m["files"][0]).exists():
         return m
     for m in db.list_models(f["kind"]):
@@ -82,11 +108,15 @@ def find_file(key: str) -> dict[str, Any] | None:
 def is_edit_model(m: dict[str, Any]) -> bool:
     """The editor's own files stay off the picture pages (they need their own workflow)."""
     meta = m.get("meta") or {}
-    return bool(meta.get("editor")) or Path(m["files"][0]).name in {f["file"] for f in FILES.values()}
+    return bool(meta.get("editor")) or Path(m["files"][0]).name in {f["file"] for fs in ENGINES.values() for f in fs.values()}
 
 
-def need_mb(width: int = 1024, height: int = 1024, refs: int = 1) -> dict[str, int]:
+def need_mb(width: int = 1024, height: int = 1024, refs: int = 1, engine: str = "qwen") -> dict[str, int]:
     act = int(1800 * (width * height / 1e6) * (1 + 0.25 * max(refs - 1, 0)))
+    if engine == "ideogram":
+        f = IDEO_FILES
+        least = f["model"]["size_mb"] + act + 900  # the reader (and its add-on) are moved off once they've read
+        return {"need_mb": least + f["reader"]["size_mb"] + f["magic"]["size_mb"], "min_mb": least}
     need = FILES["model"]["size_mb"] + FILES["turbo"]["size_mb"] + FILES["reader"]["size_mb"] + act + 700
     least = FILES["model"]["size_mb"] + FILES["turbo"]["size_mb"] + act + 700  # the reader is moved off once it's read
     return {"need_mb": need, "min_mb": least}
@@ -100,30 +130,55 @@ def _downloading(model_id: str) -> dict[str, Any] | None:
     return None
 
 
-def status() -> dict[str, Any]:
+def ready(engine: str = "qwen") -> bool:
+    return all(find_file(k, engine) for k in ENGINES[engine])
+
+
+def status(engine: str = "qwen") -> dict[str, Any]:
     files = []
-    for k, f in FILES.items():
-        m = find_file(k)
+    for k, f in ENGINES[engine].items():
+        m = find_file(k, engine)
         files.append({"key": k, "label": f["label"], "size_mb": f["size_mb"], "installed": bool(m),
-                      "download": None if m else _downloading(file_model_id(k))})
+                      "download": None if m else _downloading(file_model_id(k, engine))})
     missing = [f for f in files if not f["installed"]]
     budget = fit.total_budget_mb(gpu.status())
-    est = need_mb()
-    return {"ready": not missing, "files": files, "size_mb": sum(f["size_mb"] for f in files),
-            "missing_mb": sum(f["size_mb"] for f in missing), "licence": LICENCE,
-            "downloading": any(f["download"] and f["download"]["state"] in ("queued", "downloading") for f in files),
-            **est, "fit": fit.classify(est["min_mb"], budget) if budget else "unknown"}
+    est = need_mb(engine=engine)
+    out = {"ready": not missing, "files": files, "size_mb": sum(f["size_mb"] for f in files),
+           "missing_mb": sum(f["size_mb"] for f in missing), "licence": LICENCE if engine == "qwen" else IDEO_LICENCE,
+           "downloading": any(f["download"] and f["download"]["state"] in ("queued", "downloading") for f in files),
+           **est, "fit": fit.classify(est["min_mb"], budget) if budget else "unknown"}
+    if engine == "qwen":  # v0.99.0: the sharper editor for changing a picture, alongside
+        out["ideogram"] = status("ideogram")
+    else:
+        out.update(terms_url=IDEO_TERMS, hf_token_set=bool((db.get_setting("hf_token", "") or "").strip()),
+                   gated_error=any("gated" in ((f["download"] or {}).get("error") or "").lower()
+                                   or "refused" in ((f["download"] or {}).get("error") or "").lower() for f in files))
+    return out
 
 
-def install() -> list[dict[str, Any]]:
+async def resolve_paths(engine: str) -> None:
+    """The gated repo's folder layout isn't public: look the files up by name (keeps the guess when offline)."""
+    from . import hf
+    for repo in {f["repo"] for f in ENGINES[engine].values() if f.get("gated")}:
+        try:
+            tree = await asyncio.wait_for(hf.repo_tree(repo), 15)
+        except Exception:  # noqa: BLE001 - offline, or no token yet: the download says what's wrong
+            continue
+        paths = {Path(t.get("path", "")).name: t["path"] for t in tree if isinstance(t, dict) and t.get("path")}
+        for f in ENGINES[engine].values():
+            if f["repo"] == repo and f["file"] in paths:
+                f["path"] = paths[f["file"]]
+
+
+def install(engine: str = "qwen") -> list[dict[str, Any]]:
     started = []
-    for k, f in FILES.items():
-        if find_file(k):
+    for k, f in ENGINES[engine].items():
+        if find_file(k, engine):
             continue
         started.append(downloads.manager.start_image(
-            model_id=file_model_id(k), source="hf", repo=REPO, name=f["label"],
-            items=[{"url": downloads.hf_url(REPO, f["path"]), "dest": f["file"]}], size_bytes=f["size_mb"] * MB,
-            meta={"source": "hf", "hf_path": f["path"], "editor": k}, kind_hint=f["kind"]))
+            model_id=file_model_id(k, engine), source="hf", repo=f["repo"], name=f["label"],
+            items=[{"url": downloads.hf_url(f["repo"], f["path"]), "dest": f["file"]}], size_bytes=f["size_mb"] * MB,
+            meta={"source": "hf", "hf_path": f["path"], "editor": k, "kit": f"editor_{engine}"}, kind_hint=f["kind"]))
     return started
 
 
@@ -192,6 +247,123 @@ def _first_image(g: Graph) -> str:
     return next(nid for nid, n in g.nodes.items() if n["class_type"] == "LoadImage")
 
 
+# ---------------- Ideogram 4.6 (v0.99.0) ----------------
+
+def pick_engine(p: dict[str, Any]) -> str:
+    """Asked-for editor, else Ideogram for changing one picture when it's installed, else Qwen."""
+    want = p.get("engine") or ""
+    if want in ENGINES:
+        return want
+    if p.get("image_id") and ready("ideogram"):
+        return "ideogram"
+    return "qwen"
+
+
+def ideo_size(width: int, height: int) -> tuple[int, int]:
+    """The picture's own shape at about 2 MP at most, on a 32 px grid (what the model wants)."""
+    width, height = max(int(width or 1024), 64), max(int(height or 1024), 64)
+    scale = min(1.0, (IDEO_MAX_PIXELS / (width * height)) ** 0.5)
+    return max(256, round(width * scale / 32) * 32), max(256, round(height * scale / 32) * 32)
+
+
+# what each Ideogram node is called on screen, and the class name it had when it came out (December 2026)
+IDEO_NODES = {
+    "magic": (r"magic\s*prompt", "Ideogram46MagicPrompt"),
+    "sched": (r"ideogram\s*4\S*\s*scheduler", "Ideogram4Scheduler"),
+    "ref": (r"set\s*reference\s*multi\s*latent", "SetReferenceMultiLatent"),
+    "snap": (r"snapback", "Ideogram46Snapback"),
+}
+
+
+def _inputs(info: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
+    i = info.get("input") or {}
+    req = i.get("required") or {}
+    return {**req, **(i.get("optional") or {})}, set(req)
+
+
+def ideo_nodes(all_info: dict[str, Any]) -> dict[str, Any]:
+    """Find the Ideogram nodes in the engine's node list by their names, so a renamed class still works."""
+    import re
+    found: dict[str, Any] = {}
+    for key, (pattern, cls) in IDEO_NODES.items():
+        if cls in all_info:
+            found[key] = {"cls": cls, "info": all_info[cls]}
+            continue
+        for name, info in all_info.items():
+            shown = f"{name} {(info or {}).get('display_name', '')}"
+            if re.search(pattern, shown, re.I) and (key != "magic" or "ideogram" in shown.lower()):
+                found[key] = {"cls": name, "info": info}
+                break
+    missing = [k for k in IDEO_NODES if k not in found]
+    if missing:
+        raise EditError("The picture engine is too old for Ideogram 4.6 (it needs ComfyUI 0.48 or newer). Update "
+                        "Burrow's picture engine (Settings → Updates) and try again.", "old_engine")
+    return found
+
+
+def _fill(node: dict[str, Any], *, links: dict[str, Any], values: dict[str, Any], images: list[Any] | None = None,
+          image: Any = None, reference: Any = None, prefer: str = "keep") -> dict[str, Any]:
+    """Inputs for a node from its /object_info: by name first, then by type; picture lists go into the growing
+    list slots (images.image_1, ...). Raises when a required input can't be filled."""
+    spec, required = _inputs(node["info"])
+    out: dict[str, Any] = {}
+    for name, sp in spec.items():
+        t = sp[0] if isinstance(sp, (list, tuple)) and sp else ""
+        low = name.lower()
+        if name in values:
+            out[name] = values[name]
+        elif t == "IMAGE":
+            pic = reference if ("ref" in low or "orig" in low or "source" in low) and reference is not None else image
+            if pic is None and images:
+                pic = images[0]
+            if pic is not None:
+                out[name] = pic
+        elif isinstance(t, str) and t in links:
+            out[name] = links[t]
+        elif images is not None and (low.startswith("image") or "AUTOGROW" in str(t).upper()):
+            for n, pic in enumerate(images[:MAX_REFS], 1):
+                out[f"{name}.image_{n}"] = pic
+        elif isinstance(t, list) and t and name in required:  # a choice: the "keep ..." one if there is one
+            out[name] = next((o for o in t if prefer in str(o).lower()), t[0])
+    lost = [n for n in required if n not in out and not any(k.startswith(n + ".") for k in out)]
+    if lost:
+        raise EditError(f"The picture engine's {node['cls']} wants something Burrow doesn't know ({', '.join(lost)}). "
+                        "Update Burrow and try again.", "old_engine")
+    return out
+
+
+def build_ideogram(s: dict[str, Any], nodes: dict[str, Any]) -> dict[str, Any]:
+    """Edit one picture: Magic Prompt (reader + its add-on) writes the full description from the sentence, the
+    picture is the reference, 12 steps, then Snapback keeps everything that wasn't meant to change."""
+    g = Graph()
+    f, w, h = s["files"], s["width"], s["height"]
+    unet = g.add("UNETLoader", unet_name=f["model"], weight_dtype="default")
+    clip = g.add("CLIPLoader", clip_name=f["reader"], type="ideogram4", device="default")
+    vae = g.add("VAELoader", vae_name=f["vae"])
+    magic_clip = g.add("LoraLoader", model=[unet, 0], clip=[clip, 0], lora_name=f["magic"], strength_model=0.0,
+                       strength_clip=1.0)
+    pics = [[g.add("LoadImage", image=name), 0] for name in s["refs"]]
+    caption = g.add(nodes["magic"]["cls"], **_fill(nodes["magic"], links={"CLIP": [magic_clip, 1]}, images=pics,
+                    values={"prompt": s["prompt"], "width": w, "height": h, "seed": int(s["seed"])}))
+    cond = g.add("CLIPTextEncode", clip=[clip, 0], text=[caption, 0])
+    ref = g.add(nodes["ref"]["cls"], **_fill(nodes["ref"], links={"CONDITIONING": [cond, 0], "VAE": [vae, 0]},
+                images=pics, values={}))
+    outs = list(nodes["ref"]["info"].get("output") or ["CONDITIONING", "LATENT"])
+    ref_cond = [ref, outs.index("CONDITIONING") if "CONDITIONING" in outs else 0]
+    latent = ([ref, outs.index("LATENT")] if "LATENT" in outs
+              else [g.add("EmptyLatentImage", width=w, height=h, batch_size=1), 0])
+    sigmas = g.add(nodes["sched"]["cls"], **_fill(nodes["sched"], links={}, values={
+        "steps": IDEO_STEPS, "width": w, "height": h, "mu": 1.25, "std": 2.25, "alpha": 0.25}))
+    sampled = g.add("SamplerCustomAdvanced", noise=[g.add("RandomNoise", noise_seed=int(s["seed"])), 0],
+                    guider=[g.add("BasicGuider", model=[unet, 0], conditioning=ref_cond), 0],
+                    sampler=[g.add("KSamplerSelect", sampler_name="euler"), 0], sigmas=[sigmas, 0], latent_image=latent)
+    decoded = g.add("VAEDecode", samples=[sampled, 0], vae=[vae, 0])
+    snap = g.add(nodes["snap"]["cls"], **_fill(nodes["snap"], links={}, image=[decoded, 0], reference=pics[0], values={
+        "change_threshold": 15, "blur": 8, "feather": 60, "shade_match": True, "match_shade": True}))
+    g.add("SaveImage", images=[snap, 0], filename_prefix=s["prefix"])
+    return g.nodes
+
+
 # ---------------- jobs ----------------
 
 class EditJobs:
@@ -214,9 +386,9 @@ class EditJobs:
 
     @config.on_loop
     def start(self, p: dict[str, Any]) -> dict[str, Any]:
-        missing = [FILES[k]["label"] for k in FILES if not find_file(k)]
-        if missing:
-            raise EditError("The picture editor isn't installed yet. Press Get it (about 18 GB) first.", "missing_files")
+        p["engine"] = pick_engine(p)
+        if not ready(p["engine"]):
+            raise EditError("The picture editor isn't installed yet. Press Get it first.", "missing_files")
         if not (p.get("prompt") or "").strip():
             raise EditError("Say what to change or what to draw.", "no_prompt")
         ids = [i for i in ([p.get("image_id")] if p.get("image_id") else []) + list(p.get("refs") or []) if i]
@@ -229,7 +401,8 @@ class EditJobs:
                 raise EditError("One of the pictures isn't in the gallery any more.", "missing_image")
         jid = uuid.uuid4().hex[:16]
         job = {"id": jid, "state": "queued", "status": "Waiting…", "params": p, "error": "", "code": "",
-               "created_at": time.time(), "step": 0, "steps": STEPS, "image": None, "has_preview": False}
+               "created_at": time.time(), "step": 0, "steps": IDEO_STEPS if p["engine"] == "ideogram" else STEPS,
+               "image": None, "has_preview": False, "engine": p["engine"]}
         self.jobs[jid] = job
         done = sorted((j for j in self.jobs.values() if j["state"] in ("done", "error", "cancelled")),
                       key=lambda j: j["created_at"], reverse=True)
@@ -289,7 +462,9 @@ class EditJobs:
             waited += 0.5
         if self._cancelled(job):
             return
-        files = {k: (find_file(k) or {}).get("files", [""])[0] for k in FILES}
+        engine = p.get("engine") or "qwen"
+        kit = ENGINES[engine]
+        files = {k: (find_file(k, engine) or {}).get("files", [""])[0] for k in kit}
         if not all(files.values()):
             raise EditError("A picture editor file is missing. Press Get it on the Images page.", "missing_files")
         ids = [i for i in ([p.get("image_id")] if p.get("image_id") else []) + list(p.get("refs") or []) if i]
@@ -300,8 +475,10 @@ class EditJobs:
         if not p.get("image_id"):  # a new picture: its own size
             width, height = NEW_SIZES.get(p.get("shape") or "", NEW_SIZES["tall"])
         job.update(state="preparing", status="Checking your graphics card…")
-        est = need_mb(width or pics[0]["width"], height or pics[0]["height"], len(pics))
-        swapper.last_image_files = [config.kind_dir(FILES[k]["kind"]) / files[k] for k in FILES]
+        if engine == "ideogram":
+            width, height = ideo_size(pics[0]["width"], pics[0]["height"])
+        est = need_mb(width or pics[0]["width"], height or pics[0]["height"], len(pics), engine)
+        swapper.last_image_files = [config.kind_dir(kit[k]["kind"]) / files[k] for k in kit]
         swapper.begin("image")
         room = await swapper.make_room_for_image(est["need_mb"], est["min_mb"], "Picture editor")
         job["vram_level"] = room["level"]
@@ -319,11 +496,14 @@ class EditJobs:
             job["status"] = f"Starting the picture engine ({comfy.start_hint()})…"
             swapper.say(job["status"], "image")
             await comfy.manager.ensure_started()
-        info = await comfy.manager.object_info(NODE)
-        if not info:
-            raise EditError("The picture engine is too old for the editor. Update Burrow (Settings → Updates).",
-                            "old_engine")
-        shape = node_shape(info)
+        if engine == "ideogram":
+            shape = ideo_nodes(await comfy.manager.object_info_all())
+        else:
+            info = await comfy.manager.object_info(NODE)
+            if not info:
+                raise EditError("The picture engine is too old for the editor. Update Burrow (Settings → Updates).",
+                                "old_engine")
+            shape = node_shape(info)
         refs = [images.from_gallery(pic) for pic in pics]  # type: ignore[arg-type]
         seed = int(p.get("seed", -1))
         if seed < 0:
@@ -344,7 +524,8 @@ class EditJobs:
                     swapper.done()
                 job.update(step=ev["step"], steps=ev["steps"], status=f"Changing it… step {ev['step']} of {ev['steps']}")
         try:
-            outputs = await comfy.manager.run(build_workflow(settings, shape), progress,
+            wf = build_ideogram(settings, shape) if engine == "ideogram" else build_workflow(settings, shape)
+            outputs = await comfy.manager.run(wf, progress,
                                               lambda: job["id"] in self._cancel)
         finally:
             for name in refs:
@@ -357,11 +538,14 @@ class EditJobs:
         src = config.COMFY_WORK_DIR / "output" / (o.get("subfolder") or "") / o["filename"]
         base = pics[0] if p.get("image_id") else None
         bp = (base or {}).get("params") or {}
-        record = {"editor": "qwen_image_2.1", "user_prompt": prompt, "seed": seed, "model_name": "Qwen-Image-2.1",
+        record = {"editor": "ideogram_4.6" if engine == "ideogram" else "qwen_image_2.1", "user_prompt": prompt,
+                  "seed": seed, "model_name": "Ideogram 4.6 Dev" if engine == "ideogram" else "Qwen-Image-2.1",
                   "edited_from": p.get("image_id") or "", "references": list(p.get("refs") or []),
                   "character_ids": list(dict.fromkeys([*(bp.get("character_ids") or []), *(p.get("character_ids") or [])])),
                   "style": bp.get("style", ""), "took_s": round(time.time() - job["started_at"])}
         plan = {"width": width or (base or pics[0])["width"], "height": height or (base or pics[0])["height"]}
+        if engine == "ideogram":  # it keeps the picture's shape at about 2 MP
+            plan = {"width": width, "height": height}
         saved = images.manager._keep(src, plan, prompt, record)
         job.update(state="done", status="Done", image=saved)
         self.previews.pop(job["id"], None)
@@ -378,6 +562,7 @@ manager = EditJobs()
 
 class EditIn(BaseModel):
     prompt: str
+    engine: str = ""  # v0.99.0: "ideogram" or "qwen"; "" = the best one installed
     image_id: str = ""
     refs: list[str] = []
     character_ids: list[str] = []
@@ -391,8 +576,12 @@ def api_status() -> dict[str, Any]:
 
 
 @router.post("/api/editor/install")
-def api_install() -> dict[str, Any]:
-    return {"started": install(), **status()}
+async def api_install(engine: str = "qwen") -> dict[str, Any]:
+    if engine not in ENGINES:
+        raise HTTPException(400, "Unknown editor")
+    if engine == "ideogram":
+        await resolve_paths(engine)
+    return {"started": install(engine), **status()}
 
 
 @router.post("/api/editor/jobs")

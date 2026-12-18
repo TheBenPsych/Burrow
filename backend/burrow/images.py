@@ -260,8 +260,9 @@ class ImageJobs:
         te_bytes = 0
         vae_file = None
         if model["kind"] == "diffusion_model":
+            from . import lighthelper  # v0.98.0 the lighter text reader once it passed its test
             for key in families.FAMILIES[family]["helpers"]:
-                h = find_helper(key)
+                h = find_helper(lighthelper.pick(key, p))
                 assert h is not None
                 if families.HELPERS[key]["kind"] == "vae":
                     vae_file = h["files"][0]

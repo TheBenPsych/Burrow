@@ -3,6 +3,40 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [0.98.0] – 2026-12-18 · Change a picture with one sentence, sharper cut-outs and a faster first picture
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Change a picture with one sentence (Ideogram 4.6 Dev)**: open a picture, press Change with words and type what
+  should change ("make the sky stormy red"). Only that changes: the face, pose and framing stay put, and you can keep
+  changing the new picture one sentence at a time. It's a one-time download of about 19 GB (less if you already have
+  the picture editor, which shares its text reader), and it's free for personal use. Its maker asks for a free Hugging
+  Face sign-in and an "agree" click first; the Get it box walks you through it in four steps. Once it's in, it's used
+  for every change to a picture, and you can still pick the older editor on the same screen. Making a new scene from
+  your characters' portraits still uses the older editor.
+- **Sharper cut-outs (BiRefNet v2)**: stickers, game sprites, visual novel characters, figures and "remove the
+  background" now cut people out with a newer, sharper model that keeps fine hair, wires and thin straps. It runs on
+  the graphics card for a moment (about 3 GB, with the usual room checks) and is fetched by itself the first time you
+  cut something out (625 MB). Until then, or when the graphics card is busy for a long time, the old cut-out tool does
+  the job as before.
+
+### Changes
+- Two of the biggest code files were split into smaller ones, so fixes and new features are quicker and safer to make.
+  Nothing looks or works differently.
+
+### Performance fixes
+- **Faster first picture**: picture models that have a lighter copy of their text reader (about 5.6 GB instead of
+  8 GB) now use it, which cuts the wait for the first picture after opening. Burrow only keeps it after a test: it
+  draws the same picture with both, and keeps the light one only if the two look the same. If they don't, it stays on
+  the full one. You can see the result (and undo it) in "What Burrow did by itself", and turn it off in
+  Settings → Pictures → "Faster first picture".
+
+### Bug fixes
+- Every "Get it" button in Burrow is now checked on GitHub with each update: the check presses each one for real
+  (only the download itself is pretend) and fails if any of them stops starting a download. Six of these buttons were
+  broken for weeks in early December without anyone noticing, which is what this stops.
+
 ## [0.97.0] – 2026-12-18 · Three looks, take over the browser, and one search for everything
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

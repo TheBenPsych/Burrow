@@ -58,9 +58,11 @@ def _env(tmp_path_factory):
     os.environ["BURROW_AUTO_LOAD"] = "0"  # no chat model loading by itself at start (tests load what they need)
     os.environ["BURROW_NICE_TITLES"] = "0"  # no extra title request after replies (tests read the last request)
     os.environ["BURROW_FACE_FINDER"] = "off"  # no downloads in tests
+    os.environ["BURROW_LIGHT_HELPER"] = "off"  # v0.98.0 no lighter text reader downloads in tests
     os.environ["BURROW_MEASURE_MEDIA"] = "off"  # fake engines' memory use must not change other tests' fit checks
     os.environ["BURROW_POSE_FINDER"] = "off"
     os.environ["BURROW_TAGGER_AUTO"] = "off"
+    os.environ["BURROW_CUTOUT_V2"] = "off"
     os.environ["BURROW_TRAINER_PYTHON"] = sys.executable
     os.environ["BURROW_TRAINER_SCRIPT"] = str(HERE / "fake_trainer.py")
     os.environ["BURROW_TRAINER_DIR"] = str(root / "sd-scripts")

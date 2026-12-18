@@ -409,6 +409,12 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <label className="toggle">
               <input type="checkbox" checked={s.clip_check !== false} onChange={(e) => save({ clip_check: e.target.checked })} />
               Clips check themselves</label>
+            <label className="toggle">
+              <input type="checkbox" checked={s.light_text_reader !== false} onChange={(e) => save({ light_text_reader: e.target.checked })} />
+              Faster first picture (lighter text reader)</label>
+            <p className="hint">After you draw with Z-Image, Burrow gets a lighter copy of its text reader (5.6 GB instead of
+              8 GB) and draws the same test picture with both. It only switches if the two look the same. Turn this off
+              to always use the full one.</p>
             <p className="hint">After a clip is made, Burrow looks at a few frames on the processor: does it move, does it
               have what you asked for, do characters still look like themselves. A Fast clip that fails is made once more
               and the better one kept; others say what's off under them.</p>

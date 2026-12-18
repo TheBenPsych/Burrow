@@ -386,13 +386,13 @@ Windows file cache).
 | Bug sweep: every server route called (no crashes found) | Done 2026-12-18 |
 | Unplugged models drive, Audio and video job list, card statements with plus amounts | Done in v0.97.0 |
 | Batch 20 picks: Yes to 9, No to 8 (Try it buttons) | Done (logged) |
-| 20.1 Change a picture with one sentence (Ideogram 4.6 Dev) | To do |
-| 20.2 Sharper cut-outs (BiRefNet v2) | To do |
+| 20.1 Change a picture with one sentence (Ideogram 4.6 Dev) | Done in v0.98.0 |
+| 20.2 Sharper cut-outs (BiRefNet v2) | Done in v0.98.0 |
 | 20.3 Clips up to 20 s from one picture (FastPAN2, test clip first) | To do |
 | 20.4 Picture to 3D tool with a detail pass (Direct3D-V3) | To do |
 | 20.5 New model alerts (weekly Inbox card) | To do |
-| 20.6 Faster first picture (fp8 text reader, kept only if pictures match) | To do |
+| 20.6 Faster first picture (fp8 text reader, kept only if pictures match) | Done in v0.98.0 |
 | 20.7 Chat-first leftovers (chat tools for other pages, one Library, follow-ups act on last card) | To do |
-| 20.9 Every Get it button really starts (GitHub check) | To do |
-| 20.10 Split Chat.tsx and main.py | To do |
+| 20.9 Every Get it button really starts (GitHub check) | Done in v0.98.0 |
+| 20.10 Split Chat.tsx and main.py | Done in v0.98.0 |
 
