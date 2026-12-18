@@ -83,6 +83,8 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - ✏️ **Change pictures with words**: click a picture → **Change with words** and type "make her jacket red" or
   "add rain". **Characters in a new scene** draws your characters somewhere new, copying their faces from their
   portraits (no trained look needed). Uses Qwen-Image-2.1 (one-time download of about 18 GB, free for personal use).
+  For changing one picture you can also get Ideogram 4.6 Dev (about 19 GB, free for personal use, needs a free
+  Hugging Face sign-in): only what you ask for changes, and the face, pose and framing stay put.
 - 🔀 **Picture suite**: install an anime model and a real-looking model together (Recommended setups → Picture
   suite) and chat pictures pick the right one from your words: "manga panel" uses the anime one, "photo of a lake"
   the other.

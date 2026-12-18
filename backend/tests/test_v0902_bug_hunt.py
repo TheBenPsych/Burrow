@@ -25,7 +25,7 @@ def test_get_it_buttons_start_downloads_from_plain_handlers(client, monkeypatch)
     async def fake_run(job):
         return None
     monkeypatch.setattr(engine_jobs.Kit, "find", lambda self, k: None)  # nothing installed, whatever ran before
-    monkeypatch.setattr(editor, "find_file", lambda k: None)
+    monkeypatch.setattr(editor, "find_file", lambda k, engine="qwen": None)
     monkeypatch.setattr(downloads.manager, "_run", fake_run)
     monkeypatch.setattr(downloads.shutil, "disk_usage", lambda p: type("D", (), {"free": 10**13, "total": 10**13, "used": 0})())
     started = 0

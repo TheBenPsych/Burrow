@@ -613,7 +613,7 @@ def _words(t: str) -> list[str]:
 
 
 def _needs_heading(title: str, text: str) -> bool:
-    """v0.97.1 (Ben's fourth project check: the hamster guide read "## Handling" then "## Handling" again): a part
+    """v0.98.1 (Ben's fourth project check: the hamster guide read "## Handling" then "## Handling" again): a part
     whose text already opens with a heading for the same thing doesn't get the title put on top as well."""
     if not title:
         return False

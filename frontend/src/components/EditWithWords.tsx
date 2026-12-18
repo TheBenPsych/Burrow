@@ -16,6 +16,7 @@ export function EditWithWords({ image, onClose, onDone }: {
   const [text, setText] = useState("");
   const [shape, setShape] = useState<"tall" | "square" | "wide">("tall");
   const [job, setJob] = useState<EditJob | null>(null);
+  const [engine, setEngine] = useState<"" | "ideogram" | "qwen">("");
   const [err, setErr] = useState("");
   const timer = useRef<number | null>(null);
 
@@ -26,7 +27,7 @@ export function EditWithWords({ image, onClose, onDone }: {
     return () => { if (timer.current) window.clearTimeout(timer.current); };
   }, []);
   useEffect(() => {  // while downloading, check every few seconds
-    if (!st || st.ready || !st.downloading) return;
+    if (!st || !(st.downloading || st.ideogram?.downloading)) return;
     const t = window.setTimeout(load, 4000);
     return () => window.clearTimeout(t);
   }, [st]);
@@ -45,7 +46,7 @@ export function EditWithWords({ image, onClose, onDone }: {
   const start = async () => {
     setErr("");
     try {
-      const j = await api.startEdit({ prompt: text.trim(), image_id: image?.id, character_ids: picked, shape: image ? "" : shape });
+      const j = await api.startEdit({ engine: image ? engine : "qwen", prompt: text.trim(), image_id: image?.id, character_ids: picked, shape: image ? "" : shape });
       setJob(j); follow(j.id);
     } catch (e) { setErr((e as Error).message); }
   };
@@ -53,7 +54,10 @@ export function EditWithWords({ image, onClose, onDone }: {
   const title = image ? "Change with words" : "Your characters in a new scene";
 
   if (!st) return <Modal title={title} onClose={onClose}>{err ? <ErrorNote>{err}</ErrorNote> : <div className="row muted"><span className="spinner" /> Loading…</div>}</Modal>;
-  if (!st.ready) {
+  const ideo = st.ideogram;
+  const getIdeo = () => api.installEditor("ideogram").then(setSt).catch((e) => setErr((e as Error).message));
+  const offer = image && ideo && !ideo.ready ? <IdeogramOffer s={ideo} onGet={getIdeo} /> : null;
+  if (!st.ready && !(image && ideo?.ready)) {
     const got = st.files.filter((f) => f.download && f.download.total).reduce((a, f) => a + (f.download!.downloaded || 0), 0);
     return (
       <Modal title={title} onClose={onClose}>
@@ -64,6 +68,7 @@ export function EditWithWords({ image, onClose, onDone }: {
         {st.downloading
           ? <div className="row muted"><span className="spinner" /> Downloading… {got ? gb(got / 1048576) : ""} so far. You can close this; it keeps going.</div>
           : <button className="btn primary" onClick={() => api.installEditor().then(setSt).catch((e) => setErr((e as Error).message))}>Get it ({gb(st.missing_mb)})</button>}
+        {offer && <><p className="hint" style={{ marginTop: 14 }}>Or, for changing a picture:</p>{offer}</>}
         {err && <ErrorNote>{err}</ErrorNote>}
       </Modal>
     );
@@ -74,6 +79,13 @@ export function EditWithWords({ image, onClose, onDone }: {
         {image && (live && job?.has_preview
           ? <img className="lightbox-img" src={`/api/editor/jobs/${job.id}/preview?n=${job.preview_n ?? 0}`} alt="" />
           : <img className="lightbox-img" src={imageUrl(image.id)} alt="" style={{ maxHeight: "40vh" }} />)}
+        {image && ideo?.ready && st.ready && <div className="row wrap" style={{ gap: 6 }}>
+          <span className="hint">Editor:</span>
+          {([["", "Ideogram 4.6 (only that changes)"], ["qwen", "Qwen-Image (freer changes)"]] as const).map(([k, l]) =>
+            <button key={k} className={"chip" + (engine === k ? " on" : "")}
+              onClick={() => setEngine(k)} disabled={!!live}>{l}</button>)}
+        </div>}
+        {offer && !live && <details className="hint"><summary>Sharper edits: only what you ask for changes</summary>{offer}</details>}
         <label className="field"><span>{image ? "What should change?" : "What should the picture show?"}</span>
           <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} disabled={!!live} maxLength={1200}
             placeholder={image ? "e.g. make her jacket red, add rain, she's smiling now" : "e.g. the two of them sharing an umbrella in the rain, anime style"} /></label>
@@ -107,5 +119,34 @@ export function EditWithWords({ image, onClose, onDone }: {
         </div>
       </div>
     </Modal>
+  );
+}
+
+
+/** v0.99.0: the offer to get Ideogram 4.6 Dev, with the Hugging Face steps (its files are gated). */
+function IdeogramOffer({ s, onGet }: { s: NonNullable<EditorStatus["ideogram"]>; onGet: () => void }) {
+  const got = s.files.filter((f) => f.download && f.download.total).reduce((a, f) => a + (f.download!.downloaded || 0), 0);
+  const steps = !s.hf_token_set || s.gated_error;
+  return (
+    <div className="card" style={{ marginTop: 8 }}>
+      <p style={{ marginTop: 0 }}><b>Ideogram 4.6 Dev</b> changes only what you ask for: the face, pose and framing stay
+        put, and you can stack one change on another. It's a one-time download of about <b>{gb(s.missing_mb)}</b>
+        {s.fit === "fits" ? " and fits your graphics card." : s.fit === "too_big" ? ", but it's too big for your graphics card." : "."}</p>
+      <p className="hint">{s.licence}</p>
+      {steps && <>
+        <p className="hint" style={{ marginBottom: 4 }}>{s.gated_error ? "Hugging Face said no to the download. " : ""}Its
+          maker asks you to accept their terms first (free):</p>
+        <ol className="hint" style={{ marginTop: 0 }}>
+          <li>Sign in or make a free account at <a href="https://huggingface.co/join" target="_blank" rel="noreferrer">huggingface.co</a>.</li>
+          <li>Open <a href={s.terms_url} target="_blank" rel="noreferrer">the Ideogram 4.6 page</a> and press the button to agree and get access.</li>
+          <li>Make a "Read" token at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">huggingface.co/settings/tokens</a> and
+            paste it in <a href="#/settings/privacy">Settings → Privacy and online → Hugging Face token</a>.</li>
+          <li>Come back here and press Get it.</li>
+        </ol>
+      </>}
+      {s.downloading
+        ? <div className="row muted"><span className="spinner" /> Downloading… {got ? gb(got / 1048576) : ""} so far. You can close this; it keeps going.</div>
+        : <button className="btn primary" disabled={s.fit === "too_big"} onClick={onGet}>Get it ({gb(s.missing_mb)})</button>}
+    </div>
   );
 }

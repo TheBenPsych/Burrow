@@ -99,6 +99,28 @@ NODES = {
     "ReferenceLatent": {"conditioning", "latent"},
     "Flux2Scheduler": {"steps", "width", "height"},
     "EmptyFlux2LatentImage": {"width", "height", "batch_size"},
+    "BasicGuider": {"model", "conditioning"},
+    # v0.99.0 Ideogram 4.6 (one class renamed on purpose: Burrow finds it by its shown name)
+    "Ideogram46MagicPrompt": {"clip", "prompt", "seed"},
+    "Ideogram4Scheduler": {"steps", "width", "height", "mu", "std"},
+    "ReferenceMultiLatentSet": {"conditioning", "vae", "mode"},
+    "Ideogram46Snapback": {"image", "reference"},
+}
+IDEOGRAM_INFO = {
+    "Ideogram46MagicPrompt": {"display_name": "Ideogram 4.6 Magic Prompt", "input": {
+        "required": {"clip": ["CLIP"], "prompt": ["STRING", {}], "seed": ["INT", {}]},
+        "optional": {"width": ["INT", {}], "height": ["INT", {}], "images": ["COMFY_AUTOGROW_V3", {}]}},
+        "output": ["STRING"]},
+    "Ideogram4Scheduler": {"display_name": "Ideogram 4 Scheduler", "input": {
+        "required": {"steps": ["INT", {}], "width": ["INT", {}], "height": ["INT", {}], "mu": ["FLOAT", {}],
+                     "std": ["FLOAT", {}]}, "optional": {"alpha": ["FLOAT", {}]}}, "output": ["SIGMAS"]},
+    "ReferenceMultiLatentSet": {"display_name": "Set Reference Multi Latent", "input": {
+        "required": {"conditioning": ["CONDITIONING"], "vae": ["VAE"], "mode": [["new resolution", "keep resolution"]]},
+        "optional": {"images": ["COMFY_AUTOGROW_V3", {}]}}, "output": ["CONDITIONING", "LATENT"]},
+    "Ideogram46Snapback": {"display_name": "Ideogram 4.6 Snapback", "input": {
+        "required": {"image": ["IMAGE"], "reference": ["IMAGE"]},
+        "optional": {"change_threshold": ["INT", {}], "blur": ["INT", {}], "feather": ["INT", {}],
+                     "shade_match": ["BOOLEAN", {}]}}, "output": ["IMAGE"]},
 }
 # optional inputs (may be given or left out)
 OPTIONAL = {"TextEncodeAceStepAudio1.5": {"generate_audio_codes", "cfg_scale", "temperature", "top_p", "top_k", "min_p"},
@@ -107,11 +129,15 @@ OPTIONAL = {"TextEncodeAceStepAudio1.5": {"generate_audio_codes", "cfg_scale", "
             "ModelSamplingAuraFlow": {"sampling"},
             "CreateVideo": {"audio"}, "WanImageToVideo": {"start_image", "clip_vision_output", "ref_pad_image"},
             "Wan22ImageToVideoLatent": {"start_image"}, "CLIPLoader": {"device"},
-            "TextEncodeQwenImage21": {"vae", "negative_prompt", "resolution", *(f"images.image_{i}" for i in range(1, 11))}}
+            "TextEncodeQwenImage21": {"vae", "negative_prompt", "resolution", *(f"images.image_{i}" for i in range(1, 11))},
+            "Ideogram46MagicPrompt": {"width", "height", *(f"images.image_{i}" for i in range(1, 11))},
+            "Ideogram4Scheduler": {"alpha"},
+            "ReferenceMultiLatentSet": {f"images.image_{i}" for i in range(1, 11)},
+            "Ideogram46Snapback": {"change_threshold", "blur", "feather", "shade_match"}}
 FOLDERS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "clip_name": "text_encoders",
            "clip_name1": "text_encoders", "clip_name2": "text_encoders", "vae_name": "vae", "lora_name": "loras",
            "control_net_name": "controlnet", "name": "model_patches", "audio_encoder_name": "audio_encoders"}
-CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan", "qwen_image", "stable_audio", "flux2"}}
+CLIP_TYPES = {"DualCLIPLoader": {"flux", "sdxl", "sd3"}, "CLIPLoader": {"chroma", "lumina2", "stable_diffusion", "wan", "qwen_image", "stable_audio", "flux2", "ideogram4"}}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=8188)
@@ -212,7 +238,8 @@ def run(pid, prompt):
     lat = next((n for n in prompt.values() if n["class_type"].startswith("Empty")
                 and "length" not in n["inputs"]), None)
     w, h, b = ((lat["inputs"]["width"], lat["inputs"]["height"], lat["inputs"]["batch_size"]) if lat else (64, 64, 1))
-    text = " ".join(n["inputs"].get("text", "") for n in prompt.values() if n["class_type"] == "CLIPTextEncode")
+    text = " ".join(t for n in prompt.values() if n["class_type"] == "CLIPTextEncode"
+                    for t in [n["inputs"].get("text", "")] if isinstance(t, str))  # a linked text is a list
     if "TRIGGER_OOM" in text:
         history[pid] = {"outputs": {}, "status": {"status_str": "error", "completed": False, "messages": [
             ["execution_error", {"exception_type": "torch.OutOfMemoryError", "exception_message": "CUDA out of memory"}]]}}
@@ -259,6 +286,8 @@ class H(BaseHTTPRequestHandler):
         if p.startswith("/history/"):
             pid = p.split("/")[-1]
             return self._json({pid: history[pid]} if pid in history else {})
+        if p == "/object_info":  # the whole list (only what Burrow asks the whole list for)
+            return self._json({} if OLD_ENGINE else IDEOGRAM_INFO)
         if p == "/object_info/KSampler":
             return self._json({"KSampler": {"input": {"required": {"sampler_name": [["euler", "dpmpp_2m"]],
                                                                     "scheduler": [["normal", "karras"]]}}}})

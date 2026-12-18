@@ -18,6 +18,7 @@ Checked first: no card repeats a No. Card 1 is picture editing, not the batch 4 
 Card 5 is not "drop-in model import" (batch 2 No). Fixed without asking (bugs, in v0.97.0): unplugged models drive,
 Audio and video job list growth, card statements with plus amounts.
 - **Yes:** 1-7, 9, 10. **No:** 8 Try it buttons in What's new. Picked 2026-12-18 with no notes.
+- Then asked "Start building the 9?" on a card: Ben picked **Build them all in order** (2026-12-18).
 
 ## Idea batches, batch 18 (2026-12-18) — Yes to 13, No to 1
 Ben: "Find deeper mechanics and improvements". Shown 14 cards on the idea picker: 1 face match score on every

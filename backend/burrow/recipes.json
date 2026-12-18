@@ -26,6 +26,15 @@
       "path": "split_files/text_encoders/qwen_3_4b.safetensors",
       "size_mb": 7670
     },
+    "qwen3_4b_fp8": {
+      "kind": "text_encoder",
+      "file": "qwen_3_4b_fp8_mixed.safetensors",
+      "label": "Qwen3-4B text encoder (lighter fp8 copy, loads faster)",
+      "repo": "Comfy-Org/z_image_turbo",
+      "path": "split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+      "size_mb": 5369,
+      "light_of": "qwen3_4b"
+    },
     "ae": {
       "kind": "vae",
       "file": "ae.safetensors",

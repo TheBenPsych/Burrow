@@ -154,7 +154,7 @@ def thread_report(t: dict[str, Any]) -> dict[str, Any]:
         if k.startswith(("Wrote", "Plan")):
             k = k.split(" ", 1)[0]
         tools[k] = tools.get(k, 0) + 1
-    # v0.97.1: a repeat is the same part written twice, or a part with its heading twice on top; a "## Ingredients"
+    # v0.98.1: a repeat is the same part written twice, or a part with its heading twice on top; a "## Ingredients"
     # under each of three recipes is not one (Ben's fourth check flagged the booklet for that)
     titles, doubled = [], 0
     for tx in texts:
@@ -233,7 +233,7 @@ def check_scenario(sc: dict[str, Any], first: dict[str, Any], reports: list[dict
             later = [r for r in reports if r["after_id"]]
             out["in_order"] = {"ok": bool(later) and all(r["handed_over"] for r in later),
                                "why": f"{len(later)} thread(s) waited for another; handed over: {sum(r['handed_over'] for r in later)}"}
-        if ex.get("together") and n >= 2:  # v0.97.1 two pieces that don't need each other write at the same time
+        if ex.get("together") and n >= 2:  # v0.98.1 two pieces that don't need each other write at the same time
             pairs = [(a, b) for i, a in enumerate(reports) for b in reports[i + 1:]
                      if a.get("start_at") and b.get("start_at") and a["start_at"] < b["end_at"] and b["start_at"] < a["end_at"]]
             out["together"] = {"ok": bool(pairs), "why": (f"{pairs[0][0]['title']} and {pairs[0][1]['title']} wrote at once"
@@ -265,7 +265,7 @@ def check_then(nxt: dict[str, Any], turn: dict[str, Any], before: int, after: in
     if ex.get("short"):
         w = body_words(turn.get("reply") or "")
         out["short"] = {"ok": w <= ex["short"], "why": f"{w} words"}
-    for rx in ex.get("mention") or []:  # v0.97.1 the answer itself is right ("quickest" picked the slower dinner)
+    for rx in ex.get("mention") or []:  # v0.98.1 the answer itself is right ("quickest" picked the slower dinner)
         out[f"mention:{rx}"] = {"ok": bool(re.search(rx, turn.get("reply") or "", re.I)), "why": "in the reply"}
     if ex.get("answer_from_threads"):
         made = _content_words("\n".join(r["text"] for r in reports)) - _content_words(nxt["say"])
@@ -324,7 +324,7 @@ async def run_scenario(sc: dict[str, Any], keep: bool = False) -> dict[str, Any]
 
 
 def _together_line(results: list[dict[str, Any]]) -> str:
-    """v0.97.1: say whether two threads could write at once, and if not, why (Ben's fourth check: waits added up)."""
+    """v0.98.1: say whether two threads could write at once, and if not, why (Ben's fourth check: waits added up)."""
     why = next((r.get("one_at_a_time") for r in results if r.get("one_at_a_time")), "")
     if any(r.get("side_by_side") == 2 for r in results):
         return "Threads: two at once" + (f" (not always: {why})" if why else "")

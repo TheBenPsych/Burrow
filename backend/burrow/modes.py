@@ -253,7 +253,7 @@ _COMMON_CAPS = {"I", "I'm", "I've", "I'd", "I'll", "OK", "Ok", "AM", "PM", "TV",
 def named(text: str) -> bool:
     """Does the message name a specific person, place, product or title (a capitalised word that isn't the first)?"""
     first = True
-    for m in re.finditer(r"[A-Za-z][\w']*|[.?!]", text or ""):  # v0.97.1 a word after "." or "?" starts a sentence
+    for m in re.finditer(r"[A-Za-z][\w']*|[.?!]", text or ""):  # v0.98.1 a word after "." or "?" starts a sentence
         w = m.group(0)
         if w in ".?!":
             first = True
