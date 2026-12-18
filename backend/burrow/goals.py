@@ -188,7 +188,7 @@ PLAN_PROMPT = ("You plan work; you don't do it. Read the goal, then reply with O
                "Each step is one thing you will make or do. Pictures come last, in one step. Never start the work "
                "itself: no research notes, no document, no code.")
 
-# v1.1.2 (Ben's Minecraft mod test): the plan writer was handed a long brief and wrote the design document itself, and
+# v1.1.3 (Ben's Minecraft mod test): the plan writer was handed a long brief and wrote the design document itself, and
 # every line of it ("# DEEPHOLLOW", "*Version Target:*", "[Mod Identity](#1-mod-identity)") became one of 20 steps.
 _NOT_A_STEP = re.compile(
     r"^(#|\||>|```|\[.*\]\(|\*\*?[^*]+:\*|[-=*_]{3,}$)|"
@@ -269,7 +269,7 @@ async def _write_plan(gid: str) -> None:
 
 
 def say_plan(g: dict[str, Any], waiting: bool = False) -> None:
-    """v1.1.2 (Ben: "the thread was supposed to have the chunk of response and questions"): a thread opens with its
+    """v1.1.3 (Ben: "the thread was supposed to have the chunk of response and questions"): a thread opens with its
     own reply, like Claude's threads: what it will do, step by step, and what it needs from you."""
     from . import threads  # late import
     if not threads.by_goal(g["id"]) or not g.get("plan"):
@@ -292,7 +292,7 @@ def say_plan(g: dict[str, Any], waiting: bool = False) -> None:
 
 
 def replan(gid: str, change: str) -> None:
-    """v1.1.2 a change for a plan that waits for Start: it joins the ask and the plan is written again (still waiting)."""
+    """v1.1.3 a change for a plan that waits for Start: it joins the ask and the plan is written again (still waiting)."""
     g = get(gid)
     if not g or g["state"] not in ("draft", "planning"):
         return
@@ -376,7 +376,7 @@ def why_one_at_a_time() -> str:
         return f"chat memory {int(st.ctx or 0) // 1024}K is under {reuse.LANE_MIN_CTX // 1024}K"
     if not reuse.lane_on():
         return "the side lane setting is off"
-    if getattr(st, "lane_why", ""):  # v1.1.2: what the engine start itself found
+    if getattr(st, "lane_why", ""):  # v1.1.3: what the engine start itself found
         return st.lane_why
     if llm.extras_off(st.model_id or ""):
         return "this model's engine failed to start with the second lane before"
@@ -505,7 +505,7 @@ async def run(gid: str) -> dict[str, Any]:
     from . import threads  # late import
     in_thread = bool(threads.by_goal(gid))
     if in_thread and g["plan"] and (g.get("extra") or {}).get("said_plan") == "wait":
-        say_plan(g)  # v1.1.2 a plan you started: the thread says it's starting, in its chat
+        say_plan(g)  # v1.1.3 a plan you started: the thread says it's starting, in its chat
     if in_thread and conv.get("project_id"):  # v0.62.0 every thread reads the shared project memory
         shared = threads.project_context(conv["project_id"])
         if shared:
@@ -758,7 +758,7 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         q = str(args.get("question") or "").strip()[:300]
         opts = [str(o)[:80] for o in (args.get("options") or [])][:5]
         inbox.add("question", q, f"From the goal: {g['goal'][:200]}", opts, ref={"handler": "goal_answer", "goal": g["id"]})
-        from . import threads  # late import: v1.1.2 a thread asks in its own chat too, with the choices under it
+        from . import threads  # late import: v1.1.3 a thread asks in its own chat too, with the choices under it
         if threads.by_goal(g["id"]):
             db.add_message(g["conversation_id"], "assistant", f"**A question for you:** {q}"
                            + ("\n\n" + "\n".join(f"- {o}" for o in opts) if opts else "")
@@ -850,7 +850,7 @@ def _on_answer(item: dict[str, Any], text: str) -> str:
         from . import threads
         threads.on_answer(item["ref"].get("goal", ""), item.get("title", ""), text)
         gg = get(item["ref"].get("goal", ""))
-        if gg and threads.by_goal(gg["id"]):  # v1.1.2 the answer shows in the thread's chat, under its question
+        if gg and threads.by_goal(gg["id"]):  # v1.1.3 the answer shows in the thread's chat, under its question
             db.add_message(gg["conversation_id"], "user", text)
     except Exception:  # noqa: BLE001
         pass

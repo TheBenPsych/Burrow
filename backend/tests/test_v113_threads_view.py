@@ -1,4 +1,4 @@
-"""v1.1.2 (Ben's Minecraft mod test): plans that are documents, threads that speak in their own chat, go-aheads."""
+"""v1.1.3 (Ben's Minecraft mod test): plans that are documents, threads that speak in their own chat, go-aheads."""
 
 DOC_REPLY = """Researching Minecraft Java Edition 26.1.2 world generation
 Now let me research the current state of mods
@@ -62,7 +62,7 @@ def client():
 
 @pytest.fixture()
 def project(client):
-    p = client.post("/api/projects", json={"name": "v1.1.2 thread test"}).json()
+    p = client.post("/api/projects", json={"name": "v1.1.3 thread test"}).json()
     yield p
     client.delete(f"/api/projects/{p['id']}")
 

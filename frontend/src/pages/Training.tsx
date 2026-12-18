@@ -102,6 +102,12 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
   const [drawWith, setDrawWith] = useState(info.session?.draw_model_id || lockedId || models[0]?.id || "");
   const [trainOn, setTrainOn] = useState(info.session?.draw_model_id || lockedId || models[0]?.id || "");
   const trainModel = models.find((m) => m.id === trainOn);
+  const zWorking = o.zimage_trainer?.state === "working";
+  useEffect(() => {  // v1.1.2 follow the Z-Image trainer's setup
+    if (!zWorking) return;
+    const t = setInterval(onChanged, 3000);
+    return () => clearInterval(t);
+  }, [zWorking, onChanged]);
   const familyBase = trainModel && !trainModel.is_base ? o.family_bases?.[trainModel.tree] : undefined;
   const haveBase = trainModel ? models.find((m) => m.tree === trainModel.tree && m.is_base) : undefined;
   const [upload, setUpload] = useState<{ done: number; total: number; untagged: number } | null>(null);
@@ -322,6 +328,15 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
             <select value={trainOn} onChange={(e) => setTrainOn(e.target.value)}>
               {models.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.tree_label || "SDXL"}){m.is_base ? " · family base: works on the whole family" : ""}</option>)}
             </select></label>}
+          {trainModel?.family === "zimage" && !(o.zimage_trainer?.ready && o.zimage_trainer?.adapter) && (
+            <div className="notice">Z-Image looks need their own trainer (Musubi Tuner, a few hundred MB of parts, plus a
+              small add-on that keeps Z-Image Turbo fast). Training takes about an hour on an RTX 3090.
+              {" "}{o.zimage_trainer?.state === "working"
+                ? <span><span className="spinner" /> {o.zimage_trainer.step}</span>
+                : <button className="btn small primary" onClick={() => api.zimageTrainerInstall().then(() => { setErr(""); onChanged(); })
+                    .catch((e) => setErr((e as Error).message))}>Get the Z-Image trainer</button>}
+              {o.zimage_trainer?.error && <span className="hint"> {o.zimage_trainer.error}</span>}
+            </div>)}
           {trainModel && !trainModel.is_base && (haveBase
             ? <p className="hint">Tip: train on <button className="link" onClick={() => setTrainOn(haveBase.id)}>{haveBase.name}</button> instead and the look works
                 about equally well on every {trainModel.tree_label} model. Training on {trainModel.name} makes it best on that one model.</p>
@@ -359,9 +374,9 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
             <button className="btn small ghost" onClick={() => { setSt({ ...o.defaults }); setTrigger(info.default_trigger); }}>Back to the recommended settings</button>
           </details>
           <div className="row wrap">
-            <button className="btn primary" disabled={n < o.min || !o.installed} onClick={() => run(() => api.trainStart(c.id, { ...st, steps: o.presets[st.preset] ? undefined : st.steps, trigger, base_model_id: trainOn || undefined }))}>
+            <button className="btn primary" disabled={n < o.min || (trainModel?.family === "zimage" ? !o.zimage_trainer?.ready : !o.installed)} onClick={() => run(() => api.trainStart(c.id, { ...st, steps: o.presets[st.preset] ? undefined : st.steps, trigger, base_model_id: trainOn || undefined }))}>
               Start training</button>
-            {!o.installed && <span className="hint">Update Burrow first (Settings → Update).</span>}
+            {trainModel?.family !== "zimage" && !o.installed && <span className="hint">Update Burrow first (Settings → Update).</span>}
             <span className="grow" />
             <button className="btn ghost" onClick={async () => {
               if (sure !== "discard") { setSure("discard"); return; }

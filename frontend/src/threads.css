@@ -52,7 +52,7 @@
 .dupe-group img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; display: block; }
 .dupe-group input { position: absolute; top: 6px; left: 6px; }
 .dupe-group .keep { position: absolute; bottom: 4px; left: 4px; font-size: 11px; background: var(--panel); padding: 1px 5px; border-radius: 6px; }
-/* v1.1.2 a thread opens inside the threads side, which widens to half the screen (like Claude's project view) */
+/* v1.1.3 a thread opens inside the threads side, which widens to half the screen (like Claude's project view) */
 .thr-panel.wide { flex: 0 0 min(50%, 860px); min-width: 380px; padding-bottom: 10px; overflow: hidden; }
 .thr-view-list { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface); max-height: 38%; overflow: auto; flex: none; }
