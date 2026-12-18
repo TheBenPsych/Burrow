@@ -476,10 +476,24 @@ def late_notes(conv: dict[str, Any], text: str, story: bool) -> list[str]:
     if pc:
         out.append(pc)
     for extra in ("" if story else days_note(text), "" if story else length_note(text),
-                  "" if story else casual_note(text), "" if story else pick_after_vague(conv, text)):
+                  "" if story else casual_note(text), "" if story else pick_after_vague(conv, text),
+                  "" if story else ability_note(text)):
         if extra:
             out.append(extra)
     return out
+
+
+_ABILITY = re.compile(r"^\s*((can|could|do) you (make|draw|create|write|code|search|read|see|hear|sing|play|do|help)( me)?"
+                      r" (?!(a|an|the|my|me|this|that|it|some|one|with|fix|out)\b)[\w' -]{0,25}\?*\s*$|what (can|else can) you (do|make|help( me)? with)\b|how can you help\b)", re.I)
+
+
+def ability_note(text: str) -> str:
+    """v1.0.1 (Ben's fourth chat check: "Can you make pictures?" got a picture drawn as a demo): a question about
+    what Burrow can do gets a short answer, not the thing itself."""
+    if not _ABILITY.search(text or "") or len((text or "").split()) > 9:
+        return ""
+    return ("NOTE: the user asks WHETHER you can, not for one yet. Answer yes or no and how to ask for it, in two or "
+            "three sentences. Make nothing now: no <picture>, <artifact>, <sound> or other tags, and no example.")
 
 
 # v0.91.1 (Ben's chat check, 2026-12-18): six everyday answers ran 182-260 words though the base rules ask for about
@@ -562,8 +576,26 @@ _MY_PC = re.compile(
     r"i (have|got)\b|\bcan (i|my (pc|computer|laptop)) run\b", re.I)
 
 
+# v1.0.1 (Ben's fourth chat check: "my laptop fan is loud" was told about the RAM free on the PC running Burrow)
+_OTHER_DEVICE = re.compile(r"\b(laptop|notebook|macbook|mac|phone|iphone|android|tablet|ipad|chromebook|xbox|"
+                           r"playstation|ps[45]|router|printer)\b|\b(kid|son|daughter|wife|husband|work|friend|mom|"
+                           r"dad|school)'?s? (pc|computer)\b", re.I)
+
+
+def _on_battery_pc() -> bool:
+    """Is the PC running Burrow a laptop (it has a battery)? Then "my laptop" means this one."""
+    try:
+        import psutil
+        return psutil.sensors_battery() is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def pc_note(text: str) -> str:
     if not text or not _MY_PC.search(text):
+        return ""
+    other = _OTHER_DEVICE.search(text)
+    if other and not (re.match(r"(laptop|notebook)", other.group(0), re.I) and _on_battery_pc()):
         return ""
     import platform
 

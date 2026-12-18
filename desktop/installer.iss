@@ -39,7 +39,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 ; Burrow reopens itself after an update: the installer must never start a second copy
 RestartApplications=no
-; v1.0.1: tell Windows the icons changed, so the taskbar and Start menu show the new logo after an update
+; v1.0.2: tell Windows the icons changed, so the taskbar and Start menu show the new logo after an update
 ChangesAssociations=yes
 
 [Tasks]
@@ -72,7 +72,7 @@ Name: "{group}\Reset Burrow PIN"; Filename: "{app}\Burrow.exe"; Parameters: "--r
 Name: "{autodesktop}\Burrow"; Filename: "{app}\Burrow.exe"; Tasks: desktopicon
 
 [Run]
-; v1.0.1: clear Windows' saved copy of the old icon (a pinned taskbar icon otherwise keeps the old logo)
+; v1.0.2: clear Windows' saved copy of the old icon (a pinned taskbar icon otherwise keeps the old logo)
 Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait skipifdoesntexist runasoriginaluser
 Filename: "{app}\Burrow.exe"; Description: "Open Burrow now"; Flags: nowait postinstall skipifsilent runasoriginaluser
 

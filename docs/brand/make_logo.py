@@ -1,8 +1,8 @@
-"""Makes every Burrow logo file from one spiral path (v1.0.1).
+"""Makes every Burrow logo file from one spiral path (v1.0.2).
 
 Run from the repo root:  python docs/brand/make_logo.py      (needs Playwright's Chromium and Pillow)
 
-v1.0.1 (Ben): no centre dot, and a no-background version. The Windows icon (desktop/burrow.ico) and the browser tab icon
+v1.0.2 (Ben): no centre dot, and a no-background version. The Windows icon (desktop/burrow.ico) and the browser tab icon
 are now just the teal spiral on a see-through background; the phone/home-screen icons keep their dark tile because
 phones need a filled square.
 """

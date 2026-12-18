@@ -374,6 +374,17 @@ CACHE_RAM_MB = 2048  # the old fixed size, and the size on PCs with 24 to 40 GB 
 BITES = 2048  # tokens read at a time when there is room (the engine's own default is 512)
 BITES_MB = 768  # extra graphics memory bigger bites may take (working space), counted in the fit check
 EXTRAS_MARGIN_MB = 1024  # graphics memory that must stay free after an extra is switched on
+def extras_off(model_id: str) -> bool:
+    """v1.0.1 (Ben's fourth project check: threads still took turns): one engine start that failed with the extras
+    used to switch off the second lane for that model for good, so two threads could never write at once. Now it is
+    tried again after a few days (3, then 6, 9 ...: longer each time it fails), and after an engine update sooner
+    or later anyway. The old mark (True) gets one more try."""
+    v = (db.get_setting(EXTRAS_OFF, {}) or {}).get(model_id)
+    if not isinstance(v, dict):
+        return False
+    return time.time() - float(v.get("at") or 0) < 3 * 86400 * max(1, int(v.get("n") or 1))
+
+
 EXTRAS_OFF = "engine_extras_off"  # {model_id: True}: this model's engine didn't start with the extras, so skip them
 
 
@@ -605,7 +616,7 @@ class LlamaManager:
             lane: list[str] = []
             self.lanes, self.bites = 1, 0
             extras_ok = (extras and gpu_layers is None and not cpu_moe and not force and plan["budget_mb"] > 0
-                         and model_id not in (db.get_setting(EXTRAS_OFF, {}) or {}))
+                         and not extras_off(model_id))
             if extras_ok:
                 info = model_info(model)
                 room = plan["budget_mb"] - plan["need_mb"]
@@ -703,7 +714,8 @@ class LlamaManager:
             # v0.74.1: the engine didn't start with the second lane or the bigger bites: load it the plain way and
             # remember, so this model doesn't try them again.
             off = dict(db.get_setting(EXTRAS_OFF, {}) or {})
-            off[model_id] = True
+            was = off.get(model_id)
+            off[model_id] = {"at": time.time(), "n": (int(was.get("n") or 0) if isinstance(was, dict) else 0) + 1}
             db.set_setting(EXTRAS_OFF, off)
             return await self.load(model_id, asked_ctx, gpu_layers, force, shrink, fast=fast, vision=vision,
                                    extras=False)
