@@ -408,6 +408,12 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
                 onChange={(e) => save({ scene_check_redraw: e.target.checked })} />
               Draw it once more when something is missing</label>
             <label className="toggle">
+              <input type="checkbox" checked={s.story_refs !== false} onChange={(e) => save({ story_refs: e.target.checked })} />
+              Keep untrained characters the same with a reference picture</label>
+            <p className="hint">With the picture editor installed (Qwen-Image 2.1), a character with no trained look is drawn
+              from their reference picture, so their face stays the same. The first picture of them becomes the reference;
+              you can pick another on their character page.</p>
+            <label className="toggle">
               <input type="checkbox" checked={s.light_text_reader !== false} onChange={(e) => save({ light_text_reader: e.target.checked })} />
               Faster first picture (lighter text reader)</label>
             <p className="hint">After you draw with Z-Image, Burrow gets a lighter copy of its text reader (5.6 GB instead of

@@ -737,6 +737,12 @@ async def act_choice(f: dict[str, Any], index: int) -> dict[str, Any]:
             raise HTTPException(409, "That picture isn't in the chat any more.")
         story_clips.start_clip(pic, shots[0], then=shots[1:])
         result = {"note": f"Started the {5 * len(shots)} second clip. It plays in the picture's spot when it's done."}
+    elif kind == "lookbank_train":  # v1.1.2 (batch 27, 5) Train on a look bank card in chat
+        from . import lookbank
+        c = db.get_character(value)
+        if not c:
+            raise HTTPException(409, "That character was deleted.")
+        result = {"note": lookbank.start_retrain(c)}
     elif kind == "get_video":
         from . import video
         video.install(value)
