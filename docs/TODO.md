@@ -443,13 +443,14 @@ Windows file cache).
 | Read Ben's logs after v1.0.5: picture s/it, MTP flags, lanes, swap times | To do |
 | 11 new method ideas on the idea picker (batch 27) | Done: Ben picked Yes to all 11 |
 | 27.1 Picture check test bank | Done in v1.1.0 |
-| 27.2 Reference pictures for story pictures (Yes since 2026-12-04) | To do |
+| 27.2 Reference pictures for story pictures (Yes since 2026-12-04) | Done in v1.1.1 |
 | 27.3 Scene check with the chat model's eyes | Done in v1.1.0 |
-| 27.4 Train looks for Z-Image (AI-Toolkit) | To do |
-| 27.5 Look bank offers training at 15 good pictures | To do |
+| 27.4 Train looks for Z-Image (built with Musubi Tuner, which runs like the SDXL trainer) | Done in v1.1.1 |
+| 27.5 Look bank offers training at 15 good pictures | Done in v1.1.1 |
 | 27.6 Instant-pictures story setup (story paused: build as an option, test later) | To do |
 | 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | To do |
 | 27.8 Character voices with moods (read aloud only) | To do |
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
 | 27.10 Planner and writer blind test (story paused: test only) | To do |
 | 27.11 Try Anima Turbo (asks before download) | To do |
+| Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |

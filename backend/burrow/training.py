@@ -48,7 +48,7 @@ TRAIN_DIR = config.DATA_DIR / "training"
 LOG_FILE = config.LOG_DIR / "training.log"
 
 # Image model families the trainer understands (sdxl covers Illustrious, NoobAI, Pony and JANKU).
-TRAINABLE = ("sdxl",)
+TRAINABLE = ("sdxl", "zimage")  # v1.1.1 (batch 27, 4): Z-Image through Musubi Tuner (zimagetrain.py)
 SAVES = 3  # the run is saved at 1/3 and 2/3 of the way, and at the end
 SAVES_DIR = "burrow-saves"
 MIN_PICKED, BEST_LOW, BEST_HIGH, MAX_PICKED = 10, 15, 30, 60
@@ -586,9 +586,6 @@ class Trainer:
                                      f"{len(picked)}. Press Make more pictures to get extra.")
         if len(picked) > MAX_PICKED:
             raise HTTPException(400, f"That's a lot of pictures. Pick {MAX_PICKED} or fewer ({BEST_LOW} to {BEST_HIGH} is best).")
-        if not installed():
-            raise HTTPException(409, "The trainer isn't installed in this copy of Burrow yet. Update Burrow (Settings → "
-                                     "Update) and try again.")
         # v0.53.0: train on any installed SDXL-type model: the family's base model makes a look that works on every
         # model of that family; else the model the practice pictures were drawn with, else the locked look's model
         want = settings.get("base_model_id") or s.get("draw_model_id") or (c.get("look_recipe") or {}).get("model_id") or ""
@@ -598,9 +595,20 @@ class Trainer:
         if not model or not images.model_path(model).exists():
             raise HTTPException(400, "Pick a model to train on (the image model of the locked look isn't installed any "
                                      "more).")
-        if (model.get("meta") or {}).get("family") not in TRAINABLE:
-            raise HTTPException(400, f"Training works with SDXL-type models (Illustrious, NoobAI, Pony, SDXL) for now, "
-                                     f"and {model['name']} isn't one. Pick another model to train on.")
+        fam = (model.get("meta") or {}).get("family")
+        if fam not in TRAINABLE:
+            raise HTTPException(400, f"Training works with SDXL-type models (Illustrious, NoobAI, Pony, SDXL) and Z-Image "
+                                     f"for now, and {model['name']} isn't one. Pick another model to train on.")
+        if fam == "zimage":
+            from . import zimagetrain
+            if not zimagetrain.trainable(model):
+                raise HTTPException(400, f"{model['name']} is a smaller copy that can't be trained. Train on the full "
+                                         "Z-Image file (Get it in Models), and the look works on the smaller copy too.")
+            if not zimagetrain.ready(model):
+                raise HTTPException(409, "Get the Z-Image trainer first (the Get it button on this page).")
+        elif not installed():
+            raise HTTPException(409, "The trainer isn't installed in this copy of Burrow yet. Update Burrow (Settings → "
+                                     "Update) and try again.")
         trigger = re.sub(r"[^A-Za-z0-9_]+", "_", (trigger or s["trigger"]).strip()).strip("_")[:40] or default_trigger(c["name"])
         st = {**DEFAULTS, **{k: v for k, v in settings.items() if v is not None and k != "base_model_id"}}
         if st.get("preset") in PRESETS and not settings.get("steps"):
@@ -708,7 +716,11 @@ class Trainer:
                 os.link(src, dest)
             except OSError:
                 shutil.copy2(src, dest)
-            dest.with_suffix(".txt").write_text(self.caption(c, im, s["trigger"]))
+            if (model.get("meta") or {}).get("family") == "zimage":
+                from . import zimagetrain
+                dest.with_suffix(".txt").write_text(zimagetrain.caption(c, im, s["trigger"]))
+            else:
+                dest.with_suffix(".txt").write_text(self.caption(c, im, s["trigger"]))
         if n < MIN_PICKED:
             raise TrainError(f"Only {n} of the picked pictures are still in the gallery. Pick at least {MIN_PICKED}.")
         base = run / "base.safetensors"
@@ -717,6 +729,11 @@ class Trainer:
         except OSError:
             base = images.model_path(model)
         res = int(st["resolution"])
+        s["image_count"] = n
+        if (model.get("meta") or {}).get("family") == "zimage":
+            from . import zimagetrain
+            (run / "dataset.toml").write_text(zimagetrain.dataset_toml(img_dir, run / "cache", res, int(st["batch"])))
+            return base
         toml = (
             "[general]\nenable_bucket = true\ncaption_extension = \".txt\"\nshuffle_caption = false\nkeep_tokens = 1\n\n"
             f"[[datasets]]\nresolution = {res}\nbatch_size = {int(st['batch'])}\nmin_bucket_reso = {res // 2}\n"
@@ -778,6 +795,9 @@ class Trainer:
             s["state"] = "training"
             LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
             log = open(LOG_FILE, "w", buffering=1)
+            if (model.get("meta") or {}).get("family") == "zimage":  # v1.1.1 Z-Image: its own trainer, start to end
+                await self._run_zimage(s, c, model, run, log)
+                return
             while True:
                 cmd = self.command(s, run, base, extra)
                 self._say(s, "Starting the trainer…")
@@ -847,11 +867,54 @@ class Trainer:
             # In the background, so the app stays responsive while it deletes.
             await asyncio.shield(asyncio.to_thread(_wipe, run))
 
-    async def _launch(self, s: dict[str, Any], cmd: list[str], run: Path, log: Any) -> tuple[int, list[str]]:
+    async def _run_zimage(self, s: dict[str, Any], c: dict[str, Any], model: dict[str, Any], run: Path,
+                          log: Any) -> None:
+        """v1.1.1 (batch 27, 4) Z-Image: cache the pictures and captions, train, convert for the picture engine."""
+        from . import zimagetrain
+        g = gpu.status(0)
+        free = (g["total_mb"] - g["used_mb"] - config.VRAM_SAFETY_MB) if g.get("available") else 0
+        prep, cmd = zimagetrain.commands(s, run, model, free)
+        env = zimagetrain.env()
+        log.write(f"Burrow {config.VERSION}: training {s['name']} ({s['trigger']}) for Z-Image, "
+                  f"{s['image_count']} pictures\n")
+        for i, step in enumerate(prep):
+            self._say(s, ["Studying the pictures…", "Reading the captions…"][min(i, 1)])
+            log.write(" ".join(step) + "\n\n")
+            code, tail = await self._launch(s, step, run, log, env, zimagetrain.SRC)
+            if self._cancel:
+                raise TrainCancelled()
+            if code != 0:
+                raise TrainError(_explain(tail, code))
+        self._say(s, "Starting the trainer…")
+        s["progress"].update(step=0, steps=s["settings"]["steps"])
+        self.save(s)
+        log.write(" ".join(cmd) + "\n\n")
+        code, tail = await self._launch(s, cmd, run, log, env, zimagetrain.SRC)
+        if self._cancel:
+            raise TrainCancelled()
+        if s.get("_ram_stop"):
+            raise TrainError("Free RAM got too low while training, so Burrow stopped it to keep your PC "
+                             "responsive. Close other programs and try again.", "low_ram")
+        raw = run / "out" / f"{s['trigger']}-raw.safetensors"
+        if code != 0 or not raw.exists():
+            raise TrainError(_explain(tail, code))
+        self._say(s, "Getting the look ready for the picture engine…")
+        for src in sorted((run / "out").glob(f"{s['trigger']}-raw*.safetensors")):
+            dest = src.with_name(src.name.replace("-raw", ""))
+            code, tail = await self._launch(s, zimagetrain.convert_command(src, dest), run, log, env, zimagetrain.SRC)
+            if code != 0 or not dest.exists():
+                raise TrainError(_explain(tail, code))
+            src.unlink(missing_ok=True)
+        self._say(s, "Adding the LoRA to the character…")
+        self._finish(s, c, model, run / "out" / f"{s['trigger']}.safetensors")
+
+    async def _launch(self, s: dict[str, Any], cmd: list[str], run: Path, log: Any,
+                      extra_env: dict[str, str] | None = None, cwd: Path | None = None) -> tuple[int, list[str]]:
         self.proc = await asyncio.create_subprocess_exec(
-            *cmd, cwd=str(TRAINER_DIR if TRAINER_DIR.exists() else run), stdout=asyncio.subprocess.PIPE,
+            *cmd, cwd=str(cwd or (TRAINER_DIR if TRAINER_DIR.exists() else run)), stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(),
-            env={**os.environ, "PYTHONUNBUFFERED": "1", "TQDM_MININTERVAL": "1", "PYTHONIOENCODING": "utf-8"})
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "TQDM_MININTERVAL": "1", "PYTHONIOENCODING": "utf-8",
+                 **(extra_env or {})})
         watch = asyncio.create_task(self._watch(s))
         tail: list[str] = []
         try:
@@ -1163,18 +1226,29 @@ def _tuned_view(t: dict[str, Any]) -> list[dict[str, Any]]:
 def train_models() -> list[dict[str, Any]]:
     """Installed models a look can be trained on (SDXL-type), with their family and whether each is a family base."""
     out = []
-    for m in db.list_models("checkpoint"):
+    from . import zimagetrain
+    for m in db.list_models("checkpoint") + [x for x in db.list_models("diffusion_model") if zimagetrain.trainable(x)]:
         if (m.get("meta") or {}).get("family") in TRAINABLE:
             t = lineage.tree(m)
             out.append({"id": m["id"], "name": m["name"], "tree": t, "tree_label": lineage.label(t),
+                        "family": (m.get("meta") or {}).get("family", ""),
                         "is_base": lineage.is_family_base(m)})
     return out
+
+
+@router.post("/api/training/zimage/install")
+async def zimage_trainer_install() -> dict[str, Any]:
+    """v1.1.1 the Z-Image trainer (Musubi Tuner + the Turbo training adapter), on the user's Get it press."""
+    from . import zimagetrain
+    return zimagetrain.install(adapter=True)
 
 
 @router.get("/api/training")
 async def training_overview() -> dict[str, Any]:
     chars = db.list_characters()
-    return {"installed": installed(), "running": trainer.status(), "presets": PRESETS, "defaults": DEFAULTS,
+    from . import zimagetrain
+    return {"installed": installed(), "zimage_trainer": zimagetrain.status(),
+            "running": trainer.status(), "presets": PRESETS, "defaults": DEFAULTS,
             "optimizers": OPTIMIZERS, "best": [BEST_LOW, BEST_HIGH], "min": MIN_PICKED, "max": MAX_PICKED,
             "sec_per_step": _speed(), "prep_s": PREP_S, "train_models": train_models(),
             "family_bases": lineage.FAMILY_BASES,

@@ -3,6 +3,25 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.1.1] – 2026-12-18 · Same faces (batch 27, part 2)
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded
+by itself: the Z-Image trainer has its own Get it button.
+
+### Additions
+- **Reference pictures keep characters the same.** A character with no trained look is now drawn from a reference
+  picture (their portrait) when you use a word-prompted picture model such as Z-Image. It goes through the picture
+  editor's "same person, new scene" mode, so the face stays the same from picture to picture. The first picture of a
+  character on their own becomes their reference by itself, and a note in the chat says so. This needs the picture
+  editor (Qwen-Image 2.1) to be installed, and there's a switch for it in Settings → Pictures.
+- **Train looks for Z-Image.** Trained looks used to work only with SDXL-type models. The Train look page can now
+  train on the full Z-Image file too. It takes about an hour on an RTX 3090. Press "Get the Z-Image trainer" once
+  first: it gets the trainer and a small add-on that keeps Z-Image Turbo fast. The look also works on the smaller
+  INT8 copy.
+- **The look bank offers training sooner.** Once a character has 15 pictures with a very good face match, a card in
+  that chat (and in the Inbox) offers to train their look, and says how long it will take. A character who already
+  has a trained look is offered a retrain at 30, as before.
+
 ## [1.1.0] – 2026-12-18 · Picture checks (batch 27, part 1)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

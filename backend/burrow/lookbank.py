@@ -15,7 +15,8 @@ from typing import Any
 from . import db
 
 KEY = "look_bank"
-FULL = 30  # pictures in the bank before the offer
+FULL = 30  # pictures in the bank before the offer to retrain a trained look
+FIRST = 15  # v1.1.1 (batch 27, 5): a character with no trained look yet is offered training sooner
 PER_PROMPT = 3
 KEEP = 60  # the most kept per character (the best scores stay)
 OFFER_EVERY_S = 30 * 86400
@@ -57,7 +58,7 @@ def add(cid: str, image: dict[str, Any], score: int) -> bool:
     bank.sort(key=lambda e: -int(e.get("score") or 0))
     banks[cid] = bank[:KEEP]
     db.set_setting(KEY, banks)
-    maybe_offer(cid)
+    maybe_offer(cid, image["id"])
     return True
 
 
@@ -66,23 +67,55 @@ def _offers() -> dict[str, float]:
     return got if isinstance(got, dict) else {}
 
 
-def maybe_offer(cid: str) -> dict[str, Any] | None:
-    """Once the bank is full: one inbox card asking to retrain the look (again at most once a month)."""
+def needed(c: dict[str, Any]) -> int:
+    """Good pictures before the offer: fewer for a first look than for a retrain."""
+    return FULL if (c.get("trained") or {}).get("lora_id") else FIRST
+
+
+def train_minutes(n: int) -> int:
+    """About how long training from n pictures takes on this PC (learned from earlier runs)."""
+    from . import training
+    batch = 2
+    pics = min(n, training.BEST_HIGH)
+    return max(5, round(training.estimate_s(training.preset_steps("normal", pics, batch), batch, 1024) / 60))
+
+
+def chat_of(image_id: str) -> str:
+    """The chat a picture was drawn in ("" when it wasn't a chat picture)."""
+    with db.tx() as conn:
+        r = conn.execute("SELECT conversation_id FROM message_pictures WHERE image_ids LIKE ? ORDER BY created_at DESC",
+                         (f"%{image_id}%",)).fetchone()
+    return r[0] if r else ""
+
+
+def maybe_offer(cid: str, image_id: str = "") -> dict[str, Any] | None:
+    """Once the bank holds enough: one inbox card, and a card in the chat the picture came from, asking to train (or
+    retrain) the look, with how long it takes (again at most once a month)."""
     from . import inbox
     c = db.get_character(cid)
     n = count(cid)
-    if not c or n < FULL or time.time() - _offers().get(cid, 0) < OFFER_EVERY_S:
+    if not c or n < needed(c) or time.time() - _offers().get(cid, 0) < OFFER_EVERY_S:
         return None
     offers = _offers()
     offers[cid] = time.time()
     db.set_setting("look_bank_offers", offers)
     trained = bool((c.get("trained") or {}).get("lora_id"))
     what = "Retrain" if trained else "Train"
-    return inbox.add("approval", f"{what} {c['name']}'s look from your best pictures?",
-                     f"{n} of your pictures of {c['name']} matched their face very well and show them in different "
-                     f"scenes. Training a look from them makes {c['name']} steadier in every picture. It uses the "
-                     "graphics card for a while (pictures and chat wait until it's done). Your current look is kept "
-                     "until the new one is ready.",
+    mins = train_minutes(n)
+    body = (f"{n} of your pictures of {c['name']} matched their face very well and show them in different scenes. "
+            f"Training a look from them makes {c['name']} steadier in every picture. It takes about {mins} minutes "
+            "on the graphics card (pictures and chat wait until it's done), so it's best started when you step away."
+            + (" Your current look is kept until the new one is ready." if trained else ""))
+    chat = chat_of(image_id) if image_id else ""
+    if chat:
+        try:
+            from . import helpful
+            helpful.note_now(chat, f"{what} {c['name']}'s look from your {n} best pictures? About {mins} minutes.",
+                             [{"label": f"{what} now", "detail": body, "do": {"type": "lookbank_train", "value": cid}},
+                              {"label": "Not now", "detail": "", "do": {"type": "skip", "value": ""}}], kind="open")
+        except Exception:  # noqa: BLE001 - the inbox card is still there
+            pass
+    return inbox.add("approval", f"{what} {c['name']}'s look from your best pictures?", body,
                      [f"{what} now", "Not now"], ref={"handler": "lookbank", "cid": cid})
 
 
@@ -127,7 +160,8 @@ def start_retrain(c: dict[str, Any]) -> str:
 
 def view(cid: str) -> dict[str, Any]:
     e = entries(cid)
-    return {"count": len(e), "full": FULL, "ids": [x["id"] for x in e]}
+    c = db.get_character(cid) or {}
+    return {"count": len(e), "full": needed(c) if c else FULL, "ids": [x["id"] for x in e]}
 
 
 def _register() -> None:

@@ -648,6 +648,12 @@ def _group_params(conv: dict[str, Any], model: dict[str, Any], scene: str, extra
 
 def _start(pic: dict[str, Any], conv: dict[str, Any], shape: str = "",
            opts: dict[str, Any] | None = None) -> dict[str, Any]:
+    if not opts:  # v1.1.1 (batch 27, 2): untrained characters are drawn from their reference picture
+        from . import refpics
+        ej = refpics.start(pic, conv, shape)
+        if ej:
+            _update(pic["id"], job_id=ej["id"], state="queued", error="", image_ids=[])
+            return {**pic, "job_id": ej["id"], "state": "queued", "error": "", "image_ids": []}
     try:
         params = job_params(conv, pic["prompt"], pic["who"], shape, opts)
         job = images.manager.start(params)
@@ -658,6 +664,25 @@ def _start(pic: dict[str, Any], conv: dict[str, Any], shape: str = "",
     except (images.ImageError, ValueError) as e:
         _update(pic["id"], state="error", error=str(e), job_id="")
         return {**pic, "state": "error", "error": str(e)}
+
+
+def _job(jid: str) -> dict[str, Any] | None:
+    """A chat picture's job: a picture job, or (v1.1.1) a reference picture made by the editor."""
+    job = images.manager.jobs.get(jid)
+    if job:
+        return job
+    from . import editor
+    ej = editor.manager.jobs.get(jid)
+    if not ej:
+        return None
+    return {**ej, "images": [ej["image"]] if ej.get("image") else [], "batch": 1, "model_name": "Qwen-Image-2.1"}
+
+
+def _cancel_job(jid: str) -> bool:
+    if images.manager.cancel(jid):
+        return True
+    from . import editor
+    return editor.manager.cancel(jid)
 
 
 def start_for_message(conv: dict[str, Any], msg: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -710,7 +735,7 @@ def tidy(cid: str) -> None:
         if p["message_id"] in shown:
             continue
         if p["state"] in PENDING and p["job_id"]:
-            images.manager.cancel(p["job_id"])
+            _cancel_job(p["job_id"])
             _update(p["id"], state="cancelled", error="Cancelled")
         if f'"{p["message_id"]}"' not in saved:  # not in any saved version either
             with db.tx() as conn:
@@ -745,7 +770,7 @@ def live(pic: dict[str, Any]) -> dict[str, Any]:
                 "face_match": face_match_view(kept[0])}
     if pic["state"] not in PENDING:
         return pic
-    job = images.manager.jobs.get(pic["job_id"])
+    job = _job(pic["job_id"])
     if not job:  # Burrow restarted while it waited
         _update(pic["id"], state="error", error="Burrow restarted before this picture was made. Press Redo.")
         return {**pic, "state": "error", "error": "Burrow restarted before this picture was made. Press Redo."}
@@ -805,7 +830,7 @@ async def redo_picture(pid: str, body: RedoIn | None = None) -> dict[str, Any]:
     if not conv:
         raise HTTPException(404, "Conversation not found")
     if pic["state"] in PENDING and pic["job_id"]:
-        images.manager.cancel(pic["job_id"])
+        _cancel_job(pic["job_id"])
     return _start(pic, conv, opts=body.model_dump() if body else None)
 
 
@@ -830,7 +855,7 @@ def cancel_picture(pid: str) -> dict[str, bool]:
     pic = get(pid)
     if not pic:
         raise HTTPException(404, "Picture not found")
-    return {"ok": bool(pic["job_id"]) and images.manager.cancel(pic["job_id"])}
+    return {"ok": bool(pic["job_id"]) and _cancel_job(pic["job_id"])}
 
 
 DRAW_SYSTEM = (
