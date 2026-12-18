@@ -28,6 +28,17 @@ Batch 17: ideas from ChatGPT (GPT-6.3 Astra) and Gemini (Gemini 4 Neon), all 16 
 | E1 | Keep at it with a time limit, tell a running job more, no re-reading, proof for "done", rules for each kind of action, videos seen and heard, ask about a video, clip self-check, shot list, page checks, 3D fit and drawing | Done (v0.96.0) |
 | E2 | Batch 17: three looks before a page, take over the browser, research both sides, forgotten subscriptions, one question across your things | Done (v0.97.0) |
 
+## Idea batch 20 (from v0.98.0)
+
+Ben (2026-12-18): "Find more things we need to fix or add". Yes to 9 of 10 (No to Try it buttons). Built in order:
+
+| Release | What | Status |
+| --- | --- | --- |
+| F | Every Get it button checked for real on GitHub, the two biggest code files split up, faster first picture (lighter text reader, kept only if pictures match) | Done (v0.98.0) |
+| G | Change a picture with one sentence (Ideogram 4.6 Dev), sharper cut-outs (BiRefNet v2) | Done (v0.98.0, shipped with F) |
+| H | Clips up to 20 seconds from one picture (FastPAN2, test clip first), Picture to 3D with a detail pass (Direct3D-V3) | Next |
+| I | Chat-first leftovers, new model alerts | Planned |
+
 ## Chat-first, like Claude (from v0.80.0)
 
 Ben (2026-12-06): too many pages and buttons. Burrow should be as close to Claude and as automatic as possible: you
