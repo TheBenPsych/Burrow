@@ -52,6 +52,17 @@ ENGINES: dict[str, dict[str, Any]] = {
     },
 }
 
+# v1.0.4: which ComfyUI portable package to take. The default package ("..._nvidia.7z") is built for CUDA 13 and runs
+# ComfyUI's fast maths; "..._nvidia_cu126.7z" is ComfyUI's package for 10-series and older cards, where the fast maths
+# is switched off ("Performance will be terrible", in ComfyUI's own log). Before v1.0.4 Burrow took the file whose name
+# sorts last, which is the cu126 one. CUDA 13 needs an RTX 20-series or newer (Turing, compute 7.5+) and driver 580+.
+PICTURE_ASSETS = {
+    "13": [(r"^ComfyUI_windows_portable_nvidia\.7z$", True)],
+    "12": [(r"^ComfyUI_windows_portable_nvidia(_cu12\d*)?\.7z$", True)],
+}
+CUDA13_DRIVER = 580
+CUDA13_COMPUTE = 7.5
+
 
 # Helper programs Burrow downloads for itself (not shown on the setup screen).
 TOOLS: dict[str, dict[str, Any]] = {
@@ -86,6 +97,54 @@ def card_kind() -> str:
         return gpu.card_kind()
     except Exception:  # noqa: BLE001
         return "nvidia"
+
+
+_cuda_line: str | None = None
+
+
+def _driver_and_compute() -> tuple[float, float]:
+    """The NVIDIA driver version (e.g. 591.44) and the card's compute level (e.g. 8.6). (0, 0) when unknown."""
+    import shutil
+    import subprocess
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return 0.0, 0.0
+    try:
+        out = subprocess.run([exe, "--query-gpu=driver_version,compute_cap", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=10, check=True, **host.no_window()).stdout
+        return parse_driver_line(out)
+    except Exception:  # noqa: BLE001 - an old driver that doesn't know compute_cap: treat as unknown
+        return 0.0, 0.0
+
+
+def parse_driver_line(out: str) -> tuple[float, float]:
+    first = (out or "").strip().splitlines()[0] if (out or "").strip() else ""
+    parts = [p.strip() for p in first.split(",")]
+    try:
+        driver = float(".".join(parts[0].split(".")[:2])) if parts and parts[0] else 0.0
+        compute = float(parts[1]) if len(parts) > 1 and parts[1] else 0.0
+    except ValueError:
+        return 0.0, 0.0
+    return driver, compute
+
+
+def cuda_line(driver: float | None = None, compute: float | None = None) -> str:
+    """"13" when this PC's card and driver can run the CUDA 13 picture engine, else "12" (the safe one). Env
+    BURROW_PICTURE_CUDA=12|13 forces it."""
+    global _cuda_line
+    forced = os.environ.get("BURROW_PICTURE_CUDA", "")
+    if forced in ("12", "13"):
+        return forced
+    if driver is None and compute is None and _cuda_line is not None:
+        return _cuda_line
+    if driver is None or compute is None:
+        if card_kind() != "nvidia":
+            _cuda_line = "12"
+            return _cuda_line
+        driver, compute = _driver_and_compute()
+        _cuda_line = "13" if driver >= CUDA13_DRIVER and compute >= CUDA13_COMPUTE else "12"
+        return _cuda_line
+    return "13" if driver >= CUDA13_DRIVER and compute >= CUDA13_COMPUTE else "12"
 
 
 def wanted_tag() -> str:
@@ -244,6 +303,39 @@ def pictures_tag(root: Path | None = None) -> str:
         return "0.46.0"
 
 
+def pictures_cuda(root: Path | None = None) -> str:
+    """The CUDA line ("12", "13") of the PyTorch inside a picture engine folder, "" when it can't be read."""
+    base = (root or comfy_root()) / "python_embeded"
+    for f in (base / "Lib" / "site-packages" / "torch" / "version.py", *base.glob("lib/python3*/site-packages/torch/version.py")):
+        try:
+            m = re.search(r"^cuda\s*(?::\s*\S+\s*)?=\s*['\"](\d+)\.", f.read_text(errors="replace"), re.M)
+        except OSError:
+            continue
+        if m:
+            return m.group(1)
+    return ""
+
+
+def pictures_build(root: Path | None = None) -> str:
+    """Version plus CUDA line, e.g. "0.49.1+cu13": what a refusal or a speed note is about."""
+    cuda = pictures_cuda(root)
+    return pictures_tag(root) + (f"+cu{cuda}" if cuda else "")
+
+
+def pictures_cuda_upgrade(root: Path | None = None) -> bool:
+    """The engine in use runs on CUDA 12 while this PC can run the faster CUDA 13 one."""
+    have = pictures_cuda(root)
+    return bool(have) and have != "13" and cuda_line() == "13"
+
+
+def _newer(new: Path, cur: Path) -> bool:
+    """The engine in `new` is worth swapping in: a newer ComfyUI, or the same one on a faster CUDA line."""
+    if _ver(pictures_tag(new)) > _ver(pictures_tag(cur)):
+        return True
+    return (_ver(pictures_tag(new)) == _ver(pictures_tag(cur)) and pictures_cuda(new) == "13"
+            and pictures_cuda(cur) not in ("", "13"))
+
+
 def _new_comfy_root() -> Path:
     return comfy_root().with_name(comfy_root().name + ".new")
 
@@ -273,8 +365,12 @@ def pictures_wanted() -> str:
 def pictures_outdated() -> bool:
     from . import db
     want = pictures_wanted()
-    return (host.DESKTOP and installed("pictures") and _ver(pictures_tag()) < _ver(want)
-            and db.get_setting("picture_engine_refused", "") != want
+    refused = db.get_setting("picture_engine_refused", "")
+    newer = _ver(pictures_tag()) < _ver(want) and str(refused).split("+")[0] != want
+    # the faster CUDA line waits until a picture was timed on the engine in use, so the new one can be compared
+    faster = (pictures_cuda_upgrade() and refused not in (f"{want}+cu13", f"{pictures_tag()}+cu13")
+              and bool((db.get_setting(STEP_KEY, {}) or {}).get(pictures_build())))
+    return (host.DESKTOP and installed("pictures") and (newer or faster)
             and Path(config.COMFY_MAIN).resolve().is_relative_to(comfy_root().resolve()))
 
 
@@ -296,16 +392,17 @@ async def update_picture_engine() -> bool:
     if job["state"] == "working":
         return False
     new = _new_comfy_root()
-    if not (pictures_ready(new) and pictures_tag(new) == pictures_wanted()):
+    if not (pictures_ready(new) and pictures_tag(new) == pictures_wanted()
+            and (pictures_cuda(new) == "13" or cuda_line() != "13")):
         await install_engine("pictures", dest=new)
         if job["state"] != "done" or not pictures_ready(new):
             return False
-        if _ver(pictures_tag(new)) <= _ver(pictures_tag()):  # GitHub had nothing newer than what's in use
+        if not _newer(new, comfy_root()):  # GitHub had nothing newer or faster than what's in use
             await asyncio.to_thread(remove_tree, new)
             return False
     problem = await asyncio.to_thread(pictures_check, new)
     if problem:
-        tag = pictures_tag(new)
+        tag = pictures_build(new)
         await asyncio.to_thread(remove_tree, new)
         from . import autolog, db
         db.set_setting("picture_engine_refused", tag)
@@ -319,10 +416,10 @@ def swap_in_new_pictures() -> bool:
     """Put a downloaded, checked picture engine in place. Only while the engine isn't running. The old one is kept
     until a picture is made with the new one (pictures_trial_passed); if the new one won't start, roll back."""
     new, cur = _new_comfy_root(), comfy_root()
-    if not pictures_ready(new) or _ver(pictures_tag(new)) <= _ver(pictures_tag(cur)):
+    if not pictures_ready(new) or not _newer(new, cur):
         return False
     old = cur.with_name(cur.name + ".old")
-    old_tag = pictures_tag(cur) if cur.exists() else ""
+    old_tag = pictures_build(cur) if cur.exists() else ""
     try:
         remove_tree(old)
         if cur.exists():
@@ -336,7 +433,7 @@ def swap_in_new_pictures() -> bool:
     except OSError:
         return False
     from . import db
-    db.set_setting(PIC_TRIAL_KEY, {"tag": pictures_tag(cur), "old_tag": old_tag, "at": time.time()} if old.exists() else None)
+    db.set_setting(PIC_TRIAL_KEY, {"tag": pictures_build(cur), "old_tag": old_tag, "at": time.time()} if old.exists() else None)
     return True
 
 
@@ -345,14 +442,51 @@ def pictures_on_trial() -> bool:
     return bool(db.get_setting(PIC_TRIAL_KEY, None)) and comfy_root().with_name(comfy_root().name + ".old").exists()
 
 
-def pictures_trial_passed() -> None:
+STEP_KEY = "picture_step_speed"  # v1.0.4: {build: {model: seconds per step}} measured on this PC
+SLOWER_BY = 1.25  # a new engine more than 25% slower per step on the same model is rolled back
+
+
+def note_step_speed(model: str, seconds: float, build: str | None = None) -> None:
+    """Remember how long one step took with this model on the engine in use (the latest wins)."""
+    if not model or not seconds or seconds <= 0:
+        return
+    from . import db
+    speeds = dict(db.get_setting(STEP_KEY, {}) or {})
+    b = build or pictures_build()
+    per = dict(speeds.get(b) or {})
+    per[model] = round(float(seconds), 3)
+    speeds[b] = dict(list(per.items())[-20:])
+    db.set_setting(STEP_KEY, dict(list(speeds.items())[-4:]))
+
+
+def step_speed(build: str, model: str) -> float:
+    from . import db
+    return float(((db.get_setting(STEP_KEY, {}) or {}).get(build) or {}).get(model) or 0)
+
+
+def pictures_trial_passed(model: str = "", seconds: float = 0.0) -> None:
+    """A picture came out of the engine on trial. Keep it, unless the same model is clearly slower per step than on
+    the old engine: then mark it so the next engine start goes back (the engine can't be swapped while running)."""
     from . import autolog, db
     trial = db.get_setting(PIC_TRIAL_KEY, None)
-    if not trial:
+    if not trial or trial.get("slower"):
+        return
+    before = step_speed(str(trial.get("old_tag") or ""), model) if model else 0.0
+    if before and seconds and seconds > before * SLOWER_BY:
+        db.set_setting(PIC_TRIAL_KEY, {**trial, "slower": {"model": model, "before": before, "after": seconds}})
+        autolog.record("engine", f"The new picture engine ({trial.get('tag')}) drew {seconds:.2f} s per step against "
+                                 f"{before:.2f} s before, so Burrow goes back to the old one at the next start.")
         return
     db.set_setting(PIC_TRIAL_KEY, None)
     remove_tree(comfy_root().with_name(comfy_root().name + ".old"))
-    autolog.record("engine", f"Updated the picture engine to {trial.get('tag')} and checked it makes your pictures.")
+    speed = f" ({before:.2f} s per step before, {seconds:.2f} s now)" if before and seconds else ""
+    autolog.record("engine", f"Updated the picture engine to {trial.get('tag')} and checked it makes your pictures"
+                             f"{speed}.")
+
+
+def pictures_slower_on_trial() -> bool:
+    from . import db
+    return pictures_on_trial() and bool((db.get_setting(PIC_TRIAL_KEY, None) or {}).get("slower"))
 
 
 def pictures_roll_back() -> bool:
@@ -375,8 +509,12 @@ def pictures_roll_back() -> bool:
     remove_tree(bad)
     db.set_setting(PIC_TRIAL_KEY, None)
     db.set_setting("picture_engine_refused", trial.get("tag") or pictures_wanted())
-    autolog.record("engine", f"The new picture engine ({trial.get('tag') or 'update'}) didn't work on this PC, so "
-                             "Burrow went back to the one that worked.")
+    if trial.get("slower"):
+        autolog.record("engine", f"The new picture engine ({trial.get('tag')}) was slower on this PC, so Burrow went "
+                                 "back to the one you had.")
+    else:
+        autolog.record("engine", f"The new picture engine ({trial.get('tag') or 'update'}) didn't work on this PC, so "
+                                 "Burrow went back to the one that worked.")
     return True
 
 
@@ -485,6 +623,7 @@ async def resolve(name: str) -> list[dict[str, Any]]:
         e = {**e, "assets": CHAT_ASSETS[card_kind()]}
     async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
         if name == "pictures":
+            e = {**e, "assets": PICTURE_ASSETS[cuda_line()] if card_kind() == "nvidia" else e["assets"]}
             e, assets = await _picture_release(client, e)
         else:
             assets = await release_assets(client, e["repo"], e["tag"])
