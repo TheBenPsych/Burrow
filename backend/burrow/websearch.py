@@ -460,7 +460,7 @@ def topic_of(text: str) -> str:
 
 # v0.91.2 (Ben's 12th check: "Narrow it down for a specific size or room" after 4K TV deals searched TV sizes with no
 # "4K" or "deals"): short follow-ups that point back at the last answer keep its topic too.
-_VAGUE_FOLLOW = re.compile(r"^\s*(narrow (it|that|them|this) down|which (one|of (them|those|these))|any (cheaper|better|other)|"
+_VAGUE_FOLLOW = re.compile(r"^\s*(narrow (it|that|them|this) down|dig (into|deeper)|go deeper|which (one|of (them|those|these))|any (cheaper|better|other)|"
                            r"(show|give) me (more|others|cheaper|the best)|more (like|on) (that|this|those)|"
                            r"(the )?(cheapest|best) (one|of them))\b|\b(that one|this one|those ones|these ones)\b", re.I)
 
