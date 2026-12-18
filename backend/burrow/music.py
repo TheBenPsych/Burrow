@@ -48,10 +48,21 @@ SFX = register(Kit("sfx", "Sound effects", {
     need_mb=lambda p: {"need_mb": 12000, "min_mb": 10500},
     about="Footsteps, doors, rain, explosions, creature sounds, short ambience. Up to 2 minutes."))
 
-KITS = {"music": SONG, "sfx": SFX}
+# v0.95.0 (idea batch 18, 11): whole songs up to 10 minutes, stereo, vocals in 30 languages. It needs picture engine
+# 0.49 or newer (its nodes are new), so it is only used once the engine has them (flash_ready).
+LONG = register(Kit("music_long", "Full songs up to 10 minutes", {
+    "model": {"repo": "Comfy-Org/ACE-Music-V1-Flash", "path": "checkpoints/ace_music_v1_flash_int8_convrot.safetensors",
+              "kind": "checkpoint", "size_mb": 6920, "label": "ACE Music V1 Flash (full songs, vocals in 30 languages)"},
+}, licence="ACE Music v1 Flash Community Licence (free for you; not as a paid music service)", ram_mb=8000,
+    need_mb=lambda p: {"need_mb": 10000, "min_mb": 8000},
+    about="Whole songs up to 10 minutes with singing in 30 languages. Burrow uses it for songs longer than 4 minutes."))
+
+KITS = {"music": SONG, "sfx": SFX, "music_long": LONG}
 SONG_STEPS = 8
 SFX_STEPS = 8
-MAX_SECONDS = {"music": 240, "sfx": 120}
+FLASH_STEPS = 15
+MAX_SECONDS = {"music": 240, "sfx": 120, "music_long": 600}
+FLASH_NODES = ("AceMusicFlashGenerateABC", "TextEncodeAceMusicFlash", "EmptyAceMusicFlashLatentAudio")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tracks (
@@ -173,6 +184,67 @@ def sfx_workflow(s: dict[str, Any]) -> dict[str, Any]:
     return g.nodes
 
 
+def flash_workflow(s: dict[str, Any]) -> dict[str, Any]:
+    """ACE Music V1 Flash, as in ComfyUI's own template: the model writes a score (ABC) from the style and lyrics,
+    then the song is drawn from that score. Inputs not named here are filled from the engine's defaults
+    (fill_defaults), so a renamed extra setting in a newer engine doesn't break it."""
+    g = Graph()
+    ck = g.add("CheckpointLoaderSimple", ckpt_name=s["files"]["model"])
+    caption = s["tags"] + (f", {int(s['bpm'])} BPM" if s.get("bpm") else "") + (f", {s['keyscale']}" if s.get("keyscale") else "")
+    lyrics = s["lyrics"] or "[Instrumental]"
+    abc = g.add("AceMusicFlashGenerateABC", clip=[ck, 1], caption=caption, lyrics=lyrics, duration=float(s["seconds"]),
+                seed=s["seed"])
+    pos = g.add("TextEncodeAceMusicFlash", clip=[ck, 1], caption=caption, lyrics=lyrics, duration=float(s["seconds"]),
+                seed=s["seed"], abc=[abc, 0], plan_mode="use supplied plan", **{"plan_mode.plan": [abc, 1]})
+    neg = g.add("ConditioningZeroOut", conditioning=[pos, 0])
+    lat = g.add("EmptyAceMusicFlashLatentAudio", seconds=[pos, 1], batch_size=1)
+    k = g.add("KSampler", model=[ck, 0], seed=s["seed"], steps=FLASH_STEPS, cfg=1.0, sampler_name="ab3",
+              scheduler="simple", positive=[pos, 0], negative=[neg, 0], latent_image=[lat, 0], denoise=1.0)
+    audio = g.add("VAEDecodeAudio", samples=[k, 0], vae=[ck, 2])
+    g.add("SaveAudioMP3", audio=[audio, 0], filename_prefix=s["prefix"], quality="V0")
+    return g.nodes
+
+
+def default_of(spec: Any) -> Any:
+    """The default value of one input from the engine's /object_info ([type or options, {default...}])."""
+    if not isinstance(spec, (list, tuple)) or not spec:
+        return None
+    kind, opts = spec[0], (spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {})
+    if "default" in opts:
+        return opts["default"]
+    if isinstance(kind, list):
+        return kind[0] if kind else None
+    if kind == "COMBO":
+        return (opts.get("options") or [None])[0]
+    return None
+
+
+async def fill_defaults(nodes: dict[str, Any], classes: tuple[str, ...]) -> dict[str, Any]:
+    """Give the named nodes every required input they're missing, from the engine's own defaults."""
+    from . import comfy
+    for node in nodes.values():
+        if node["class_type"] not in classes:
+            continue
+        info = await comfy.manager.object_info(node["class_type"])
+        for name, spec in ((info.get("input") or {}).get("required") or {}).items():
+            if name in node["inputs"]:
+                continue
+            v = default_of(spec)
+            if v is not None:
+                node["inputs"][name] = v
+    return nodes
+
+
+async def flash_ready() -> bool:
+    """The picture engine in use has ACE Music Flash's nodes (0.49 and newer)."""
+    from . import comfy
+    try:
+        await comfy.manager.ensure_started()
+        return all([await comfy.manager.object_info(n) for n in FLASH_NODES])
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def ogg_copy(mp3: Any) -> str:
     """A Minecraft-ready .ogg next to the MP3 (mono, 44.1 kHz). '' when it can't be made."""
     try:
@@ -191,8 +263,14 @@ def _runner(kind: str, s: dict[str, Any]):  # type: ignore[no-untyped-def]
     async def run(job: dict[str, Any], files: dict[str, str], ctx: Context) -> None:
         s["files"] = files
         s["prefix"] = f"burrow-audio/{job['id']}"
-        flow = song_workflow(s) if kind == "music" else sfx_workflow(s)
-        outs = await ctx.run(flow, "Making the song" if kind == "music" else "Making the sound")
+        if kind == "music_long":
+            if not await flash_ready():
+                raise JobError("Full songs need the newer picture engine. Burrow is updating it in the background; "
+                               "try again after the next restart, or pick 4 minutes or less.", "engine_old")
+            flow = await fill_defaults(flash_workflow(s), FLASH_NODES)
+        else:
+            flow = song_workflow(s) if kind == "music" else sfx_workflow(s)
+        outs = await ctx.run(flow, "Making the song" if kind != "sfx" else "Making the sound")
         if ctx.cancelled():
             return
         if not outs:
@@ -202,27 +280,36 @@ def _runner(kind: str, s: dict[str, Any]):  # type: ignore[no-untyped-def]
         name = f"{job['id']}.mp3"
         shutil.move(str(src), AUDIO_DIR / name)
         ogg = ogg_copy(AUDIO_DIR / name) if kind == "sfx" else ""
-        track = add_track(kind, s["title"], s.get("tags") or s.get("prompt") or "", s.get("lyrics") or "",
+        track = add_track("music" if kind == "music_long" else kind, s["title"], s.get("tags") or s.get("prompt") or "", s.get("lyrics") or "",
                           s["seconds"], name, s.get("conversation_id") or "",
                           {"seed": s["seed"], "bpm": s.get("bpm"), "ogg": ogg, "idea": s.get("idea", ""),
-                           "message_id": s.get("message_id") or "", "idx": s.get("idx")})
+                           "message_id": s.get("message_id") or "", "idx": s.get("idx"),
+                           "engine": "ace-music-flash" if kind == "music_long" else ""})
         job["result"] = track
     return run
 
 
+def pick_kind(kind: str, seconds: float) -> str:
+    """v0.95.0 songs longer than 4 minutes (or any song, when only it is installed) use ACE Music Flash."""
+    if kind == "music" and LONG.status()["ready"] and (seconds > MAX_SECONDS["music"] or not SONG.status()["ready"]):
+        return "music_long"
+    return kind
+
+
 def start(kind: str, s: dict[str, Any]) -> dict[str, Any]:
+    kind = pick_kind(kind, float(s.get("seconds") or 30))
     kit = KITS[kind]
     s["seconds"] = max(3.0 if kind == "sfx" else 10.0, min(float(s.get("seconds") or 30), MAX_SECONDS[kind]))
     s["seed"] = int(s.get("seed") or -1)
     if s["seed"] < 0:
         s["seed"] = random.randint(0, 2**48)
-    if kind == "music" and not (s.get("tags") or "").strip():
+    if kind in ("music", "music_long") and not (s.get("tags") or "").strip():
         raise JobError("Say what kind of music you want.", "no_prompt")
     if kind == "sfx" and not (s.get("prompt") or "").strip():
         raise JobError("Say what the sound is.", "no_prompt")
     s["title"] = (s.get("title") or s.get("idea") or s.get("tags") or s.get("prompt") or "Untitled")[:80]
     label = ("Song" if (s.get("lyrics") or "").strip() and "[Instrumental]" not in s.get("lyrics", "")
-             else "Music") if kind == "music" else "Sound effect"
+             else "Music") if kind != "sfx" else "Sound effect"
     return manager.start(kit, dict(s), _runner(kind, s), label)
 
 

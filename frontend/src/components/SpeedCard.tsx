@@ -3,9 +3,10 @@ import { req } from "../api";
 
 type Result = { what: string; seconds?: number; keep?: boolean; why?: string; gain?: number };
 type Speed = {
-  prefs: { cache: boolean; sage: boolean; compile: boolean; finish_upscale: boolean; quick_draw?: boolean; light_decode?: boolean };
+  prefs: { cache: boolean; sage: boolean; compile: boolean; finish_upscale: boolean; quick_draw?: boolean; light_decode?: boolean; sparse_attention?: boolean };
   profiles: Record<string, { cache?: boolean; compile?: boolean; tested_at?: number; results?: Result[] }>;
   engine: { installed: boolean; sage: boolean | null; ck?: boolean | null; quick_ready?: boolean; error: string; extras_ready: boolean | null; compile_ready: boolean | null };
+  sparse?: { off?: boolean; kept?: boolean; why?: string };
   install: { state: string; status: string; error: string };
   tune: { state: string; status: string; model: string; results: Result[]; error: string };
 };
@@ -49,6 +50,9 @@ export function SpeedCard() {
         set yourself always win.</p>
       <label className="toggle"><input type="checkbox" checked={sp.prefs.light_decode !== false} onChange={(e) => set("light_decode", e.target.checked)} />
         Light decoder for Fast clips: the last step of a clip takes seconds and far less graphics memory</label>
+      <label className="toggle"><input type="checkbox" checked={sp.prefs.sparse_attention !== false} onChange={(e) => set("sparse_attention", e.target.checked)} />
+        Spark Attention for big clips: Burrow times a few clips with and without it and keeps the faster way</label>
+      {sp.sparse?.why && <p className="hint">{sp.sparse.why}.</p>}
       <label className="toggle"><input type="checkbox" checked={sp.prefs.finish_upscale} onChange={(e) => set("finish_upscale", e.target.checked)} />
         Make new pictures twice the size straight away</label>
       <p className="hint">Done right after the face touch-up, while the picture model is still loaded, so there's no

@@ -40,6 +40,10 @@ backend/burrow/      FastAPI app (Python 3.12)
                      (chatfirst._ask_choice, card kind "usual" with Change); /api/usuals, Settings → Chat
   bestmodel.py       v0.94.0 best installed model per job (coding, writing, quick) from Test models runs; used by
                      jobswitch.builder and jobswitch.writer; /api/best-models
+  (v0.95.0)          desktop.update_picture_engine: newer ComfyUI (COMFY_VERSION) to comfy-portable.new, load-tested,
+                     swapped in on next start, first picture is a trial (comfy.ensure_started rolls back on failure).
+                     video.sparse_*: Spark Attention found via object_info, timed vs plain, kept if 10% faster.
+                     music LONG kit (music_long): ACE Music V1 Flash, flash_workflow + fill_defaults.
   comfy.py           starts/stops ComfyUI as a hidden child process, queues workflows, follows progress
   families.py        image recipes (loaded from recipes.json + /data/recipes/*.json), VRAM estimates,
                      workflow builder (API-format graphs), styles and prompt composing

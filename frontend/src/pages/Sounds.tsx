@@ -13,13 +13,13 @@ const LIVE = ["queued", "preparing", "running"];
 
 /** v0.39.0 sidebar page "Music & sounds": songs (with singing or instrumental) and sound effects. */
 export function SoundsPage() {
-  const [kits, setKits] = useState<Record<Kind, KitStatus> | null>(null);
+  const [kits, setKits] = useState<Record<Kind | "music_long", KitStatus> | null>(null);
   const [tab, setTab] = useState<Kind | "listen">("music");
   const [tracks, setTracks] = useState<Track[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [err, setErr] = useState("");
   const reload = useCallback(() => {
-    req<{ kits: Record<Kind, KitStatus> }>("GET", "/api/music/status").then((r) => setKits(r.kits)).catch((e) => setErr(e.message));
+    req<{ kits: Record<Kind | "music_long", KitStatus> }>("GET", "/api/music/status").then((r) => setKits(r.kits)).catch((e) => setErr(e.message));
     req<Track[]>("GET", "/api/music/tracks").then(setTracks).catch(() => {});
   }, []);
   useEffect(() => { reload(); }, [reload]);
@@ -56,8 +56,10 @@ export function SoundsPage() {
         {tab !== "listen" && <>
         {err && <ErrorNote>{err}</ErrorNote>}
         {kit && !kit.ready && <KitCard kit={kit} installUrl={`/api/music/install/${tab}`} onChanged={reload} primary />}
-        {kit?.ready && <MakeForm kind={tab} onStarted={(j) => setJobs((js) => [j, ...js])} />}
-        {jobs.filter((j) => j.kit === tab && (LIVE.includes(j.state) || j.state === "error")).map((j) => (
+        {kit?.ready && <MakeForm kind={tab} long={tab === "music" && !!kits?.music_long?.ready} onStarted={(j) => setJobs((js) => [j, ...js])} />}
+        {tab === "music" && kit?.ready && kits?.music_long && !kits.music_long.ready &&
+          <KitCard kit={kits.music_long} installUrl="/api/music/install/music_long" onChanged={reload} />}
+        {jobs.filter((j) => (j.kit === tab || (tab === "music" && j.kit === "music_long")) && (LIVE.includes(j.state) || j.state === "error")).map((j) => (
           <div key={j.id} className="card" style={{ padding: 12, marginTop: 10 }}>
             {LIVE.includes(j.state)
               ? <div className="row" style={{ gap: 10 }}><span className="spinner" /><span className="grow">{j.status}</span>
@@ -76,7 +78,7 @@ export function SoundsPage() {
   );
 }
 
-function MakeForm({ kind, onStarted }: { kind: Kind; onStarted: (j: Job) => void }) {
+function MakeForm({ kind, long, onStarted }: { kind: Kind; long?: boolean; onStarted: (j: Job) => void }) {
   const [aiWrites, setAiWrites] = useState(true);
   const [idea, setIdea] = useState("");
   const [tags, setTags] = useState("");
@@ -115,8 +117,8 @@ function MakeForm({ kind, onStarted }: { kind: Kind; onStarted: (j: Job) => void
         <label className="row" style={{ gap: 8, marginTop: 6 }}>
           <input type="checkbox" checked={instrumental} onChange={(e) => setInstrumental(e.target.checked)} /> No singing (instrumental)</label>
       </>}
-      <label className="field" style={{ marginTop: 8, maxWidth: 260 }}><span>Length: {seconds} seconds</span>
-        <input type="range" min={kind === "music" ? 10 : 3} max={kind === "music" ? 240 : 60} step={kind === "music" ? 5 : 1}
+      <label className="field" style={{ marginTop: 8, maxWidth: 260 }}><span>Length: {seconds >= 120 ? `${Math.floor(seconds / 60)} min ${seconds % 60 ? `${seconds % 60} s` : ""}` : `${seconds} seconds`}{kind === "music" && seconds > 240 ? " (full-song model)" : ""}</span>
+        <input type="range" min={kind === "music" ? 10 : 3} max={kind === "music" ? (long ? 600 : 240) : 60} step={kind === "music" ? 5 : 1}
           value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} /></label>
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="row" style={{ marginTop: 10 }}>
