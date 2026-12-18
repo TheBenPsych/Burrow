@@ -1,12 +1,13 @@
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
-import { Character, Project, ProjectNote, api, fmtAgo, fmtBytes, req, thumbUrl } from "../api";
+import { Character, Conversation, Project, ProjectNote, api, fmtAgo, fmtBytes, req, thumbUrl } from "../api";
+import { ReplyBody } from "./ReplyBody";
 import { TEXT_FILES, readNoteFile } from "../notefiles";
 import { ProjectIcon } from "./ProjectIcon";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
 import { CardLine, Decision, LibItem, Storage, Thread, Waiting, isActive, threadsApi, tidyApi } from "../threads";
 import { toast } from "./Toast";
-import { IconBook, IconCheck, IconChevronRight, IconDots, IconEdit, IconFolder, IconImage, IconLayers, IconNote, IconPin, IconPlus, IconSearch, IconUpload, IconUsers, IconWand, IconX } from "./icons";
+import { IconBook, IconCheck, IconChevronLeft, IconChevronRight, IconExpand, IconSend, IconDots, IconEdit, IconFolder, IconImage, IconLayers, IconNote, IconPin, IconPlus, IconSearch, IconUpload, IconUsers, IconWand, IconX } from "./icons";
 
 /** v0.61.0 the right side of a coordinator chat. v1.0 (Ben): laid out like Claude's project view: tabs for Threads and
  * Context, things the threads made in a row at the top, then the threads grouped by what they're doing, each with a
@@ -26,6 +27,7 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
   const [q, setQ] = useState("");
   const [made, setMade] = useState<LibItem[]>([]);
   const [shut, setShut] = useState<string[]>(["done"]);
+  const [openTid, setOpenTid] = useState<string | null>(null);  // v1.0.4 a thread opens right here, in this half
   const load = useCallback(() => threadsApi.list(pid).then((r) => { setThreads(r.threads); setWaiting(r.waiting); setLine(r.line); setErr(""); })
     .catch((e) => setErr(e.message)), [pid]);
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
@@ -58,6 +60,7 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
   const nameOf = (id: string) => all.find((x) => x.id === id)?.title || "another thread";
   const flip = (id: string) => setShut((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]);
   const tabName = { threads: "Threads", context: "Context", library: "Library", decisions: "Decisions", ask: "Ask the project" };
+  if (openTid) return <ThreadView tid={openTid} go={go} onBack={() => { setOpenTid(null); load(); }} onClose={onClose} />;
   return (
     <aside className="thr-panel prj" aria-label="Threads">
       <div className="prj-head">
@@ -111,7 +114,7 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
         {line.next.length > 0 && <span className="faint"> · next: {line.next.join(", ")}</span>}</div>}
       {waiting.length > 0 && <div className="thr-wait">
         <div className="prj-sub">Waiting on you · {waiting.length}</div>
-        {waiting.map((w) => <WaitCard key={w.id} w={w} onDone={load} onOpen={() => { const t = threads?.find((x) => x.id === w.thread_id); if (t) go("chat", t.conversation_id); }} />)}
+        {waiting.map((w) => <WaitCard key={w.id} w={w} onDone={load} onOpen={() => setOpenTid(w.thread_id)} />)}
       </div>}
       {threads === null && <div className="empty"><span className="spinner" /></div>}
       {threads && threads.length === 0 && <p className="hint">No threads yet. Ask the coordinator for something that takes a while,
@@ -123,7 +126,7 @@ export function ThreadsPanel({ pid, go, onClose }: { pid: string; go: (page: str
           <button className="prj-sub" aria-expanded={open} onClick={() => flip(g.id)}>{g.name} · {g.list.length}
             <IconChevronRight className={"ico" + (open ? " turned" : "")} /></button>
           {open && g.list.sort((a, b) => b.updated_at - a.updated_at).map((t) =>
-            <ThreadRow key={t.id} t={t} afterName={t.after_id ? nameOf(t.after_id) : ""} onOpen={() => go("chat", t.conversation_id)}
+            <ThreadRow key={t.id} t={t} afterName={t.after_id ? nameOf(t.after_id) : ""} onOpen={() => setOpenTid(t.id)}
               act={(a, d) => act(t, a, d)} redo={async () => { await tidyApi.redoThread(t.id); load(); }} />)}
         </section>;
       })}
@@ -374,48 +377,135 @@ function WaitCard({ w, onDone, onOpen }: { w: Waiting; onDone: () => void; onOpe
 
 /** v0.61.0 the right side of a thread's chat: its live checklist, plan to check first, and pause, stop or change. */
 export function ThreadSide({ tid, go, onClose }: { tid: string; go: (page: string, id?: string) => void; onClose: () => void }) {
-  const [t, setT] = useState<Thread | null>(null);
-  const [steps, setSteps] = useState<string[] | null>(null);
-  const [change, setChange] = useState("");
-  const [err, setErr] = useState("");
-  const load = useCallback(() => threadsApi.get(tid).then(setT).catch((e) => setErr(e.message)), [tid]);
-  useEffect(() => { load(); const i = setInterval(load, 3000); return () => clearInterval(i); }, [load]);
-  useEffect(() => { if (t && t.state === "draft" && steps === null) setSteps(t.plan.map((s) => s.text)); }, [t, steps]);
-  const act = async (a: "pause" | "resume" | "stop" | "change" | "plan", text = "", st?: string[]) => {
-    try { setT(await threadsApi.act(tid, a, text, st)); setErr(""); } catch (e) { setErr((e as Error).message); }
-  };
+  const { t, err, act } = useThread(tid);
   if (!t) return <aside className="thr-panel">{err ? <p className="warn-text">{err}</p> : <span className="spinner" />}</aside>;
   return (
     <aside className="thr-panel" aria-label="Thread checklist">
       <div className="thr-head"><strong className="grow">{t.title}</strong>
         <button className="icon-btn" onClick={onClose} aria-label="Hide the checklist" title="Hide"><IconX className="ico" /></button></div>
-      <div className={"thr-state s-" + t.state}>{t.state === "running" && <span className="spinner sm" />}{t.state_label}</div>
-      {t.state === "planning" && <p className="hint"><span className="spinner sm" /> Writing the plan…</p>}
-      {t.state === "draft" && steps && <>
-        <p className="hint">Check the plan. Change, add or remove steps, then press Start. Nothing runs before that.</p>
-        <ol className="flow-plan">{steps.map((s, i) => <li key={i}>
-          <input value={s} aria-label={`Step ${i + 1}`} onChange={(e) => setSteps(steps.map((x, k) => k === i ? e.target.value : x))} />
-          <button className="icon-btn" title="Remove this step" onClick={() => setSteps(steps.filter((_, k) => k !== i))}>✕</button></li>)}</ol>
-        <div className="row" style={{ gap: 8 }}>
-          <button className="btn small" onClick={() => setSteps([...steps, ""])}>Add a step</button>
-          <button className="btn small primary" disabled={!steps.some((s) => s.trim())} onClick={() => act("plan", "", steps.filter((s) => s.trim()))}>Start</button></div>
-      </>}
-      {t.state !== "draft" && t.state !== "planning" && <ul className="build-steps">{t.plan.map((s, i) => (
-        <li key={i} className={s.done ? "done" : "todo"}><span className="tick">{s.done ? "✓" : ""}</span>{s.text}</li>))}</ul>}
-      {t.last && t.state !== "draft" && <p className="hint">Latest: {t.last}</p>}
-      {t.summary && <p>{t.summary}</p>}
-      {(err || t.error) && <p className="warn-text">{err || t.error}</p>}
-      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-        {["running", "queued"].includes(t.state) && <button className="btn small" onClick={() => act("pause")}>Pause</button>}
-        {["paused", "stopped", "error"].includes(t.state) && <button className="btn small" onClick={() => act("resume")}>Carry on</button>}
-        {!["stopped", "done"].includes(t.state) && <button className="btn small ghost" onClick={() => act("stop")}>Stop</button>}
-        <button className="btn small ghost" onClick={() => go("project", t.project_id)}>Project</button>
-        <button className="btn small ghost" title="Puts its chat and the notes it saved aside (nothing is deleted). Bring it back from the threads list."
-          onClick={async () => { await tidyApi.undoThread(t.id); toast("Undid this thread. Bring it back from the threads list (Undone)."); go("project", t.project_id); }}>Undo this whole thread</button>
+      <ThreadChecklist t={t} err={err} act={act} go={go} />
+      <ChangeBox act={act} />
+    </aside>
+  );
+}
+
+type Act = (a: "pause" | "resume" | "stop" | "change" | "plan", text?: string, st?: string[]) => Promise<void>;
+
+function useThread(tid: string) {
+  const [t, setT] = useState<Thread | null>(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => threadsApi.get(tid).then(setT).catch((e) => setErr(e.message)), [tid]);
+  useEffect(() => { setT(null); load(); const i = setInterval(load, 3000); return () => clearInterval(i); }, [load]);
+  const act: Act = async (a, text = "", st) => {
+    try { setT(await threadsApi.act(tid, a, text, st)); setErr(""); } catch (e) { setErr((e as Error).message); }
+  };
+  return { t, err, act, load };
+}
+
+function ChangeBox({ act }: { act: Act }) {
+  const [change, setChange] = useState("");
+  return <>
+    <div className="thr-sub">Change it</div>
+    <textarea rows={2} value={change} placeholder="A new instruction. It reads it at its next step." onChange={(e) => setChange(e.target.value)} />
+    <button className="btn small" disabled={!change.trim()} onClick={() => { act("change", change.trim()); setChange(""); }}>Send to the thread</button>
+  </>;
+}
+
+/** The checklist: the plan to check and Start, then live ticks, with pause, carry on and stop. */
+function ThreadChecklist({ t, err, act, go, compact }: { t: Thread; err: string; act: Act; go: (page: string, id?: string) => void; compact?: boolean }) {
+  const [steps, setSteps] = useState<string[] | null>(null);
+  useEffect(() => { if (t.state === "draft" && steps === null) setSteps(t.plan.map((s) => s.text)); }, [t, steps]);
+  useEffect(() => { if (t.state !== "draft") setSteps(null); }, [t.state]);
+  return <>
+    <div className={"thr-state s-" + t.state}>{t.state === "running" && <span className="spinner sm" />}{t.state_label}
+      {t.total > 0 && t.state !== "draft" && <span className="faint"> · {t.done} of {t.total}</span>}</div>
+    {t.state === "planning" && <p className="hint"><span className="spinner sm" /> Writing the plan…</p>}
+    {t.state === "draft" && steps && <>
+      <p className="hint">Check the plan. Change, add or remove steps, then press Start. Nothing runs before that.</p>
+      <ol className="flow-plan">{steps.map((s, i) => <li key={i}>
+        <input value={s} aria-label={`Step ${i + 1}`} onChange={(e) => setSteps(steps.map((x, k) => k === i ? e.target.value : x))} />
+        <button className="icon-btn" title="Remove this step" onClick={() => setSteps(steps.filter((_, k) => k !== i))}>✕</button></li>)}</ol>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn small" onClick={() => setSteps([...steps, ""])}>Add a step</button>
+        <button className="btn small primary" disabled={!steps.some((s) => s.trim())} onClick={() => act("plan", "", steps.filter((s) => s.trim()))}>Start</button></div>
+    </>}
+    {t.state !== "draft" && t.state !== "planning" && t.plan.length > 0 && <ul className="build-steps">{t.plan.map((s, i) => (
+      <li key={i} className={s.done ? "done" : "todo"}><span className="tick">{s.done ? "✓" : ""}</span>{s.text}</li>))}</ul>}
+    {t.last && t.state !== "draft" && !compact && <p className="hint">Latest: {t.last}</p>}
+    {t.summary && !compact && <p>{t.summary}</p>}
+    {(err || t.error) && <p className="warn-text">{err || t.error}</p>}
+    <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+      {["running", "queued"].includes(t.state) && <button className="btn small" onClick={() => act("pause")}>Pause</button>}
+      {["paused", "stopped", "error"].includes(t.state) && <button className="btn small" onClick={() => act("resume")}>Carry on</button>}
+      {!["stopped", "done"].includes(t.state) && <button className="btn small ghost" onClick={() => act("stop")}>Stop</button>}
+      {!compact && <button className="btn small ghost" onClick={() => go("project", t.project_id)}>Project</button>}
+      {!compact && <button className="btn small ghost" title="Puts its chat and the notes it saved aside (nothing is deleted). Bring it back from the threads list."
+        onClick={async () => { await tidyApi.undoThread(t.id); toast("Undid this thread. Bring it back from the threads list (Undone)."); go("project", t.project_id); }}>Undo this whole thread</button>}
+    </div>
+  </>;
+}
+
+/** v1.0.4 (Ben: "when I click a thread, don't open a whole new window: show it in that same half of the screen, like
+ * Claude does"): a thread opens inside the threads side, wider, with its checklist, its own chat (its plan, the parts
+ * it wrote, its questions) and a box to answer or change it. The coordinator chat stays on the left. */
+function ThreadView({ tid, go, onBack, onClose }: { tid: string; go: (page: string, id?: string) => void; onBack: () => void; onClose: () => void }) {
+  const { t, err, act } = useThread(tid);
+  const [conv, setConv] = useState<Conversation | null>(null);
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [listOpen, setListOpen] = useState(true);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const cid = t?.conversation_id || "";
+  const pid = t?.project_id || "";
+  const loadChat = useCallback(() => {
+    if (!cid) return;
+    api.conversation(cid).then((c) => setConv((x) => x && x.id === c.id && (x.messages?.length || 0) === (c.messages?.length || 0)
+      && x.messages?.[x.messages.length - 1]?.content === c.messages?.[c.messages.length - 1]?.content ? x : c)).catch(() => {});
+    if (pid) threadsApi.list(pid).then((r) => setWaiting(r.waiting.filter((w) => w.thread_id === tid))).catch(() => {});
+  }, [cid, pid, tid]);
+  useEffect(() => { loadChat(); const i = setInterval(loadChat, 3000); return () => clearInterval(i); }, [loadChat]);
+  const count = conv?.messages?.length || 0;
+  useEffect(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, [count, waiting.length]);
+  const send = async () => {
+    const v = text.trim();
+    if (!v || busy) return;
+    setBusy(true);
+    try { await act("change", v); setText(""); loadChat(); } finally { setBusy(false); }
+  };
+  const msgs = (conv?.messages || []).filter((m) => m.role !== "system" && m.content.trim());
+  return (
+    <aside className="thr-panel thr-view wide" aria-label="Thread">
+      <div className="thr-head">
+        <button className="icon-btn" onClick={onBack} aria-label="Back to the threads" title="Back to the threads"><IconChevronLeft className="ico" /></button>
+        <strong className="grow" title={t?.title}>{t?.title || "Thread"}</strong>
+        {cid && <button className="icon-btn" onClick={() => go("chat", cid)} aria-label="Open as a full page" title="Open as a full page"><IconExpand className="ico" /></button>}
+        <button className="icon-btn" onClick={onClose} aria-label="Hide threads" title="Hide threads"><IconX className="ico" /></button>
       </div>
-      <div className="thr-sub">Change it</div>
-      <textarea rows={2} value={change} placeholder="A new instruction. It reads it at its next step." onChange={(e) => setChange(e.target.value)} />
-      <button className="btn small" disabled={!change.trim()} onClick={() => { act("change", change.trim()); setChange(""); }}>Send to the thread</button>
+      {!t ? (err ? <p className="warn-text">{err}</p> : <span className="spinner" />) : <>
+        <div className="thr-view-list">
+          <button className="prj-sub" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>
+            {t.state === "draft" ? "Plan waiting for Start" : "Checklist"}<IconChevronRight className={"ico" + (listOpen ? " turned" : "")} /></button>
+          {listOpen ? <ThreadChecklist t={t} err={err} act={act} go={go} compact />
+            : <div className={"thr-state s-" + t.state}>{t.state_label}{t.total > 0 && ` · ${t.done} of ${t.total}`}</div>}
+        </div>
+        <div className="thr-view-chat" ref={scroller}>
+          {conv === null && <span className="spinner" />}
+          {msgs.map((m) => <div key={m.id} className={"thr-msg " + m.role}>
+            {m.role === "user" ? <div className="thr-bubble">{m.content}</div>
+              : <ReplyBody text={m.content} versionOf={() => ({ n: 1, total: 1 })} onOpen={() => go("chat", cid)} pickable={false} convId={cid} messageId={m.id} />}
+          </div>)}
+          {t.state === "running" && <div className="thr-state"><span className="spinner sm" />{t.last || "Working…"}</div>}
+          {waiting.map((w) => <WaitCard key={w.id} w={w} onDone={loadChat} onOpen={() => {}} />)}
+        </div>
+        <div className="thr-view-reply">
+          <textarea rows={2} value={text} disabled={busy}
+            placeholder={t.state === "draft" ? "Tell it what to change in the plan, or press Start above" : "Reply to this thread: an answer, a change or something to add"}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
+          <button className="icon-btn send" disabled={busy || !text.trim()} onClick={send} aria-label="Send to the thread" title="Send to the thread"><IconSend className="ico" /></button>
+        </div>
+      </>}
     </aside>
   );
 }

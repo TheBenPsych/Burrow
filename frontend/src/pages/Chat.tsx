@@ -505,6 +505,14 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   // A reply that is still being written although this page isn't following it (the page was reloaded, or the
   // connection dropped): show that, and pick the reply up when it's done.
   const orphan = !!conv?.busy && live === null;
+  const threadChat = typeof conv?.settings?.thread === "string";
+  useEffect(() => {  // v1.0.4 a thread writes into its chat on its own: show its new parts as they come
+    if (!threadChat) return;
+    const t = setInterval(() => {
+      api.conversation(convId).then((c) => setConv((x) => x && x.id === c.id && (x.messages?.length || 0) !== (c.messages?.length || 0) ? c : x)).catch(() => {});
+    }, 3000);
+    return () => clearInterval(t);
+  }, [threadChat, convId]);
   useEffect(() => {
     if (!orphan) return;
     const t = setInterval(() => {
@@ -692,6 +700,12 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
     if (t && (streaming || conv?.busy) && !ready_atts.length && !queued) { setQueued(t); setText(""); return; }  // sent when this reply ends
     if ((!t && !ready_atts.length) || streaming || !conv || conv.busy) return;
     if (atts.some((a) => a.uploading)) { setError("Wait a moment: a file is still being added."); return; }
+    const tid = typeof conv.settings?.thread === "string" ? conv.settings.thread as string : "";
+    if (tid && t && !ready_atts.length) {  // v1.0.4 in a thread's chat, what you type goes to the thread itself
+      setText(""); saveDraft(convId, "");
+      threadsApi.act(tid, "change", t).then(() => api.conversation(convId).then(setConv)).catch((e) => setError((e as Error).message));
+      return;
+    }
     if (!ready) { setError("Pick a chat model first (the button next to Send)."); return; }
     setText(""); saveDraft(convId, "");
     setAtts([]);
@@ -1180,7 +1194,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
                 <div className="step active"><span className="spinner" /><span>Burrow is still writing the reply to this chat. It shows up here when it's done.</span></div>
               </div>
             )}
-            {!streaming && !orphan && msgs.length > 0 && msgs[msgs.length - 1].role === "user" && (
+            {!streaming && !orphan && !threadChat && msgs.length > 0 && msgs[msgs.length - 1].role === "user" && (
               <div className="think-note" style={{ alignSelf: "flex-start" }}><IconRefresh className="ico" />
                 <span>This message didn't get a reply.</span>
                 <button className="btn small primary" disabled={!ready} onClick={() => run({ regenerate: true, speaker: nextSpeaker || null })}>Get a reply</button></div>

@@ -183,14 +183,57 @@ def create(goal: str, cid: str = "", when_away: bool = False, draft: bool = Fals
     return get(gid) or {}
 
 
-PLAN_PROMPT = ("Plan this goal as 3 to 10 short steps, one per line, nothing else (no numbers, no bullets, no "
-               "explanations). Each step is one thing you will make or do, in order. Pictures come last, in one step.")
+PLAN_PROMPT = ("You plan work; you don't do it. Read the goal, then reply with ONLY its plan: 3 to 10 short steps, one "
+               "per line, each under 12 words, in order (no numbers, bullets, headings, explanations or questions). "
+               "Each step is one thing you will make or do. Pictures come last, in one step. Never start the work "
+               "itself: no research notes, no document, no code.")
+
+# v1.0.4 (Ben's Minecraft mod test): the plan writer was handed a long brief and wrote the design document itself, and
+# every line of it ("# DEEPHOLLOW", "*Version Target:*", "[Mod Identity](#1-mod-identity)") became one of 20 steps.
+_NOT_A_STEP = re.compile(
+    r"^(#|\||>|```|\[.*\]\(|\*\*?[^*]+:\*|[-=*_]{3,}$)|"
+    r"^(now |here is|here's|okay|ok,|sure|let me|i will|i'll|i have|i need|i found|researching|searching|looking|"
+    r"first,? let me|based on|this (plan|document)|the goal)\b", re.I)
+MAX_PLAN = 10
 
 
 def parse_plan(text: str) -> list[str]:
     import re
-    lines = [re.sub(r"^\s*(?:[-*•]|\d+[.)]|step \d+:?)\s*", "", ln, flags=re.I).strip() for ln in (text or "").splitlines()]
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    lines = [re.sub(r"^\s*(?:[-*\u2022]|\d+[.)]|step \d+:?)\s*", "", ln, flags=re.I).strip() for ln in text.splitlines()]
     return [ln[:300] for ln in lines if len(ln) > 2][:20]
+
+
+def clean_plan(text: str) -> list[str]:
+    """Only the lines that read like steps; [] when the reply wasn't a plan at all."""
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    raw = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    steps = []
+    for ln in raw:
+        bare = re.sub(r"^(?:[-\u2022]\s+|\*\s+|\d+[.)]\s*|step \d+:?\s*)", "", ln, flags=re.I).strip()
+        if (_NOT_A_STEP.search(ln) or _NOT_A_STEP.search(bare) or len(bare) < 3 or len(bare.split()) > 20
+                or bare.endswith((":", "?"))):
+            continue
+        steps.append(re.sub(r"[*_`]+", "", bare).strip().rstrip(".")[:200])
+    if not steps or len(raw) > 2 * MAX_PLAN or len(steps) < max(2, len(raw) // 2):
+        return []  # a document, notes or a cut-off answer: not a plan
+    return steps[:MAX_PLAN]
+
+
+def plan_from_goal(goal: str) -> list[str]:
+    """No usable plan from the model: one step per numbered or headed item in the ask itself, else simple steps."""
+    import re
+    items = []
+    for ln in (goal or "").splitlines():
+        m = re.match(r"^\s*(?:\d+[.)]|[-*\u2022]|#+)\s*(.+)", ln)
+        if m:
+            t = re.sub(r"[*_`#]+", "", m.group(1)).strip()
+            t = re.split(r"(?<=\w)[:\u2014]\s|\s[-\u2013]\s", t, 1)[0].strip()
+            if 2 < len(t) <= 80:
+                items.append(t[0].upper() + t[1:])
+    if len(items) >= 2:
+        return [f"Write: {t}" for t in items[:MAX_PLAN - 1]] + ["Check it all fits together and finish"]
+    return ["Work out what's needed and note anything to ask", "Do the main work", "Check it against the ask and finish"]
 
 
 async def _write_plan(gid: str) -> None:
@@ -201,16 +244,66 @@ async def _write_plan(gid: str) -> None:
     steps: list[str] = []
     try:
         await _ensure_model()
-        out: list[str] = []
-        async for ev in llm.manager.chat_stream([{"role": "system", "content": PLAN_PROMPT},
-                                                 {"role": "user", "content": g["goal"]}],
-                                                {"think": False, "max_tokens": 500, "temperature": 0.4}):
-            if ev["type"] == "content":
-                out.append(ev["text"])
-        steps = parse_plan("".join(out))
+        for attempt in range(2):
+            out: list[str] = []
+            ask = ("Goal to plan (don't do it, only list the steps):\n<goal>\n" + g["goal"][:6000] + "\n</goal>"
+                   + ("\n\nYour last answer wasn't a plan. Reply with 3 to 10 short step lines and nothing else."
+                      if attempt else ""))
+            async for ev in llm.manager.chat_stream([{"role": "system", "content": PLAN_PROMPT},
+                                                     {"role": "user", "content": ask}],
+                                                    {"think": False, "max_tokens": 400, "temperature": 0.3}):
+                if ev["type"] == "content":
+                    out.append(ev["text"])
+            steps = clean_plan("".join(out))
+            if steps:
+                break
     except Exception as e:  # noqa: BLE001 - an empty plan you can fill in yourself is still useful
         _save(gid, error=f"Couldn't write a plan: {str(e)[:200]}")
+    steps = steps or plan_from_goal(g["goal"])
+    now = get(gid) or g
+    if now["state"] not in ("planning", "draft"):  # Start was pressed while it was planning: keep going with this plan
+        _save(gid, plan=[{"text": t, "done": False} for t in steps])
+        return
     _save(gid, state="draft", plan=[{"text": t, "done": False} for t in steps])
+    say_plan(get(gid) or g, waiting=True)
+
+
+def say_plan(g: dict[str, Any], waiting: bool = False) -> None:
+    """v1.0.4 (Ben: "the thread was supposed to have the chunk of response and questions"): a thread opens with its
+    own reply, like Claude's threads: what it will do, step by step, and what it needs from you."""
+    from . import threads  # late import
+    if not threads.by_goal(g["id"]) or not g.get("plan"):
+        return
+    extra = g.setdefault("extra", {})
+    if extra.get("said_plan") == ("wait" if waiting else "go"):
+        return
+    steps = "\n".join(f"{i}. {s['text']}" for i, s in enumerate(g["plan"], 1))
+    if waiting:
+        text = (f"Here's my plan ({len(g['plan'])} steps):\n\n{steps}\n\nPress **Start** when it looks right, or tell "
+                "me what to change first. Nothing runs before that.")
+    elif extra.get("said_plan") == "wait":
+        text = "Starting now. I'll write each part here as it's done and ask here if I need anything."
+    else:
+        text = (f"On it. My plan ({len(g['plan'])} steps):\n\n{steps}\n\nI'll write each part here as it's done and "
+                "ask here if I need anything.")
+    db.add_message(g["conversation_id"], "assistant", text)
+    extra["said_plan"] = "wait" if waiting else "go"
+    _save(g["id"], extra=extra)
+
+
+def replan(gid: str, change: str) -> None:
+    """v1.0.4 a change for a plan that waits for Start: it joins the ask and the plan is written again (still waiting)."""
+    g = get(gid)
+    if not g or g["state"] not in ("draft", "planning"):
+        return
+    goal = (g["goal"] + "\n\nChange from the user: " + change.strip())[:8000]
+    extra = g.get("extra") or {}
+    extra.pop("said_plan", None)
+    _save(gid, goal=goal, state="planning", extra=extra)
+    try:
+        asyncio.get_running_loop().create_task(_write_plan(gid))
+    except RuntimeError:
+        _save(gid, state="draft")
 
 
 def set_plan(gid: str, steps: list[str]) -> dict[str, Any]:
@@ -409,6 +502,8 @@ async def run(gid: str) -> dict[str, Any]:
                      + "\n".join(f"- [{'x' if s.get('done') else ' '}] {s['text']}" for s in g["plan"])})
     from . import threads  # late import
     in_thread = bool(threads.by_goal(gid))
+    if in_thread and g["plan"] and (g.get("extra") or {}).get("said_plan") == "wait":
+        say_plan(g)  # v1.0.4 a plan you started: the thread says it's starting, in its chat
     if in_thread and conv.get("project_id"):  # v0.62.0 every thread reads the shared project memory
         shared = threads.project_context(conv["project_id"])
         if shared:
@@ -641,6 +736,7 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
             _mark_proof(g, before)
             done = sum(s["done"] for s in steps)
             _log(g, f"Plan: {done} of {len(steps)} steps done")
+            say_plan(g)
         return "Plan saved."
     if name == "write_part":
         text = str(args.get("text") or "").strip()
@@ -660,6 +756,11 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         q = str(args.get("question") or "").strip()[:300]
         opts = [str(o)[:80] for o in (args.get("options") or [])][:5]
         inbox.add("question", q, f"From the goal: {g['goal'][:200]}", opts, ref={"handler": "goal_answer", "goal": g["id"]})
+        from . import threads  # late import: v1.0.4 a thread asks in its own chat too, with the choices under it
+        if threads.by_goal(g["id"]):
+            db.add_message(g["conversation_id"], "assistant", f"**A question for you:** {q}"
+                           + ("\n\n" + "\n".join(f"- {o}" for o in opts) if opts else "")
+                           + "\n\nAnswer below. I'll carry on with what doesn't depend on it meanwhile.")
         _log(g, f"Asked you: {q}")
         return "Asked. Carry on with what doesn't depend on the answer."
     if name == "finish":
@@ -746,6 +847,9 @@ def _on_answer(item: dict[str, Any], text: str) -> str:
     try:  # v0.63.0 project decision list
         from . import threads
         threads.on_answer(item["ref"].get("goal", ""), item.get("title", ""), text)
+        gg = get(item["ref"].get("goal", ""))
+        if gg and threads.by_goal(gg["id"]):  # v1.0.4 the answer shows in the thread's chat, under its question
+            db.add_message(gg["conversation_id"], "user", text)
     except Exception:  # noqa: BLE001
         pass
     g = get(item["ref"].get("goal", ""))
