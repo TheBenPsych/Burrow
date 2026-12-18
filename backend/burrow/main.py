@@ -2370,6 +2370,9 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             if _is_story(conv) and ask_text and not cont_msg and not code_mode and modes.real_task(ask_text):
                 # v0.39.1: "check online … build this mod" in a Storyteller chat gets a real answer, not a scene
                 system = (system + "\n\n" if system else "") + modes.REAL_TASK_NOTE
+            if web == "maybe" and ask_text and not cont_msg and threads.is_coordinator(conv) and \
+                    threads.missed(ask_text, conv.get("project_id") or ""):
+                web = "off"  # v0.91.3 the coordinator hands this work to threads; they search if they need to
             if web != "off":
                 found = ""
                 web_q = f"{ask_text}\n(The user's photo shows: {photo_q})" if photo_q else ask_text
@@ -2512,7 +2515,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
             # it already read of this chat (before, a long story was read again from the start before every reply).
             extra = system[fixed_len:].strip()
             system = system[:fixed_len]
-            if ask_text and not cont_msg and not _is_story(conv) and (web_found[0] or files or "WHAT YOU JUST DID" in extra):
+            if ask_text and not cont_msg and not _is_story(conv) and (web_found[0] or files or (
+                    "WHAT YOU JUST DID" in extra and not threads.is_coordinator(conv))):  # v0.91.3 no "Checked:" on status
                 late.append(smarts.CHECKED_NOTE)  # v0.89.0 (batch 16, 3) what it checked, and what's a guess
             late_text = "\n\n".join([*late, extra] if extra else late).strip()
             # v0.83.6: web pages and files read for this turn never take more than half the model's memory (they

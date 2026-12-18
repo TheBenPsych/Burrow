@@ -351,7 +351,8 @@ def _begin(tid: str, plan_first: bool, handoff: str = "") -> None:
     t = _need(tid)
     ask = t["ask"] + (f"\n\nTry it this way: {t['way']}" if t.get("way") else "")
     if handoff:
-        ask += "\n\nWhat the thread before this one made (build on it):\n" + handoff
+        ask += ("\n\nWhat the thread before this one made (build on it; this is all of it, so there's no need to ask "
+                "that thread or the project again):\n" + handoff)
         db.add_message(t["conversation_id"], "assistant", "**Handed over from the thread before:**\n\n" + handoff[:3000])
     g = goals.create(ask, t["conversation_id"], draft=plan_first)
     _set(tid, goal_id=g["id"])
@@ -533,8 +534,15 @@ async def _a_split(args: dict[str, Any], ctx: dict[str, Any]) -> str:
         return "Give the threads as a list of {title, ask}."
     chain = bool(args.get("in_order"))
     made, prev = [], ""
-    for p in parts:
-        t = start(pid, str(p.get("title") or ""), str(p.get("ask") or p.get("title")), from_ref="split", after=prev if chain else "")
+    for i, p in enumerate(parts):
+        ask = str(p.get("ask") or p.get("title"))
+        # v0.91.3 (Ben's project check: the "characters" thread also wrote a 1,900-word scene, which the next thread
+        # then wrote again): each thread knows what the others do, so it sticks to its own piece
+        others = [f"\"{q.get('title') or q.get('ask', '')[:40]}\"" for j, q in enumerate(parts) if j != i]
+        if others:
+            ask += ("\n\n(Other threads do the rest: " + ", ".join(others) + ". Do only this piece; don't write "
+                    "theirs.)")
+        t = start(pid, str(p.get("title") or ""), ask, from_ref="split", after=prev if chain else "")
         made.append(t["title"])
         prev = t["id"]
     return f"Started {len(made)} threads: " + ", ".join(made) + (" (each starts when the one before is done)" if chain else "")

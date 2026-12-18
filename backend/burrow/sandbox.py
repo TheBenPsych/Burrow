@@ -318,17 +318,20 @@ class Run:
 
 
 async def run(project_id: str, command: str, *, internet: bool, on_output: Callable[[str], Awaitable[None] | None],
-              handle: Run | None = None, timeout_min: int | None = None) -> dict[str, Any]:
-    """Run `command` in a fresh sandbox; streams output to on_output. Returns {exit, seconds, timed_out, oom}."""
+              handle: Run | None = None, timeout_min: int | None = None, mem_mb: int | None = None) -> dict[str, Any]:
+    """Run `command` in a fresh sandbox; streams output to on_output. Returns {exit, seconds, timed_out, oom}.
+    mem_mb (v0.91.3): a smaller memory cap for tiny jobs (a quick sum needs far less than a build)."""
     handle = handle or Run()
     if native():
         from . import winsandbox
         return await winsandbox.run(project_id, command, internet=internet, on_output=on_output, handle=handle,
-                                    timeout_min=timeout_min)
+                                    timeout_min=timeout_min, mem_mb=mem_mb)
     root = CODE_DIR / project_id
     if not root.is_dir():
         raise SandboxError("This project's folder is missing.")
     lim = limits()
+    if mem_mb:
+        lim["mem_mb"] = min(lim["mem_mb"], mem_mb)
     r = warm.ram()
     if r["total_mb"] and r["available_mb"] - lim["mem_mb"] < config.RAM_FLOOR_MB:
         raise SandboxError(f"Not enough free memory to run this safely (the sandbox may use up to {lim['mem_mb'] // 1024} "

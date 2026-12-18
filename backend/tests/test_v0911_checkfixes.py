@@ -229,3 +229,50 @@ def test_banks_have_fresh_cases():
     assert len(active) >= 40 and len({c["id"] for c in selfcheck.bank(True)}) == len(selfcheck.bank(True))
     assert {"recipe-booklet", "facts-then-story", "status-check"} <= {s["id"] for s in projectcheck.bank()}
     json.dumps(active)
+
+
+# ---------------------------------------------------------------- v0.91.3 (looking further)
+
+def test_page_prose_is_not_a_misspelled_name():
+    from burrow import coding
+    html = ("```html\n<div><li>Balloon arch</li><li>balloons x 12</li><p>balloons</p><p>balloons</p></div>\n"
+            "<script>const balloons = 1; balloons++; balloons--; let Balloon = 2;</script>\n```")
+    assert not [p for p in coding._typos(html) if "Balloon" in p]
+    assert coding._typos("glowcap glowcap glowcap glowcat")  # real code typos still found
+
+
+def test_quick_sum_that_cannot_run_is_not_an_error(monkeypatch):
+    from burrow import calc, sandbox
+
+    async def complete(msgs, tools, params):
+        return {"content": "", "tool_calls": [{"id": "a", "name": "run_python", "arguments": '{"code": "print(3)"}'}]}
+
+    async def low(*a, **k):
+        raise sandbox.SandboxError("Not enough free memory", "low_ram")
+    monkeypatch.setattr(calc, "run_code", low)
+
+    async def go():
+        return [ev async for ev in calc.work_out("c1", "How many r's in strawberry?", [], [], complete)]
+    evs = asyncio.run(go())
+    steps = [e for e in evs if e[0] == "step"]
+    assert steps and all(e[3] != "error" for e in steps)
+
+
+def test_split_threads_know_each_others_pieces(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from burrow import goals, threads
+    from burrow.main import app
+    monkeypatch.setattr(goals, "kick", lambda: None)
+    monkeypatch.setattr(threads, "_begin", lambda *a, **k: None)
+    with TestClient(app) as c:
+        p = c.post("/api/projects", json={"name": "Split test"}).json()
+        cid = c.post(f"/api/projects/{p['id']}/coordinator").json()["id"]
+        from burrow import db
+        out = asyncio.run(threads._a_split({"threads": [{"title": "Characters", "ask": "Make two characters"},
+                                                        {"title": "Scene", "ask": "Write the scene"}], "in_order": True},
+                                           {"conv": db.get_conversation(cid)}))
+        assert "Started 2 threads" in out
+        rows = {t["title"]: t for t in threads.list_threads(p["id"])}
+        assert '"Scene"' in rows["Characters"]["ask"] and '"Characters"' in rows["Scene"]["ask"]
+        c.delete(f"/api/projects/{p['id']}")

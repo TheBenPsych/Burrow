@@ -483,6 +483,10 @@ def _typos(text: str) -> list[str]:
     glowcap, GowlcapMod next to GlowcapMod."""
     # other people's names (imports from net.minecraft, java., org.) are not the answer's own: leave them out
     own = re.sub(r"(?m)^\s*import\s+(?:static\s+)?(net|java|javax|org|com\.mojang|io|kotlin)\.[\w.*]+\s*;", "", text)
+    # v0.91.3 (Ben's chat check: a party checklist page flagged "Balloon" next to "balloons"): the words people read
+    # on a page (text between HTML tags) are prose, not names in the code
+    if re.search(r"<(html|body|div|p|li|span|h\d)\b", own, re.I):
+        own = re.sub(r">[^<>]*<", "><", own)
     words = _WORD.findall(own)
     counts: dict[str, int] = {}
     for w in words:
@@ -495,7 +499,8 @@ def _typos(text: str) -> list[str]:
         for c in common:
             if c == w or abs(len(c) - len(w)) > 1 or c.lower() == w.lower():
                 continue
-            if c.rstrip("s") == w.rstrip("s") or c + "s" == w or w + "s" == c:
+            cl, wl = c.lower(), w.lower()
+            if cl.rstrip("s") == wl.rstrip("s") or cl + "s" == wl or wl + "s" == cl or cl + "es" == wl or wl + "es" == cl:
                 continue
             if c[0].lower() != w[0].lower():
                 continue
