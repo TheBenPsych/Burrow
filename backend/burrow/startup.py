@@ -88,13 +88,29 @@ _background: list[asyncio.Task[bool]] = []  # kept so the task isn't collected m
 async def auto_load(delay: float = 0.25) -> None:
     """Started by the app at launch. Never raises."""
     try:
+        await _auto_load(delay)
+    finally:
+        _picture_update_later()
+
+
+def _picture_update_later() -> None:
+    """v0.95.0 the newer picture engine downloads in the background (about 2 GB). v0.96.2: only once the chat model is
+    ready (or wasn't loaded): unpacking it while Qwen4 was read from the same drive made loading take 75 s, not 44."""
+    try:
+        from . import desktop
+        if desktop.pictures_outdated():
+            _background.append(asyncio.get_running_loop().create_task(desktop.update_picture_engine()))
+    except Exception:  # noqa: BLE001 - only an update
+        pass
+
+
+async def _auto_load(delay: float) -> None:
+    try:
         await asyncio.sleep(delay)  # let the page and the other start-up jobs go first (v0.90.3: 1 s -> 0.25 s)
         from . import desktop
         if desktop.engine_outdated():  # v0.48.0: a newer chat engine first (Qwen4 needs it); the old one stays on failure
             swapper.say("Updating the chat engine so newer models (like Qwen4) can run…")
             await desktop.update_chat_engine()
-        if desktop.pictures_outdated():  # v0.95.0: the newer picture engine downloads in the background (about 2 GB)
-            _background.append(asyncio.get_running_loop().create_task(desktop.update_picture_engine()))
         if not enabled():
             _set("off")
             return

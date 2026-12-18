@@ -334,7 +334,9 @@ Windows file cache).
 | Picture model load itself (20-40 s for Z-Image bf16 + text reader, ~20 GB from the drive) not changed yet | To do (idea: smaller fp8 text reader) |
 | Check the new load times on Ben's PC (the number next to "Ready", and the first picture) | Checked 2026-12-18: the direct read took 44 s (slower) |
 | Ben's model menu (2026-12-18 screenshot): "loads in 32 s" and "Tight fit" on Qwen4. Time each read way per model and keep the faster; menu shows the last 3 loads; running model shows "Fits" | Done in v0.91.5 |
-| Check the next two Qwen4 loads after v0.91.5 (the second one tries the direct read once, then the faster way sticks) | To do (Ben) |
+| Check the next two Qwen4 loads after v0.91.5 (the second one tries the direct read once, then the faster way sticks) | Superseded by v0.96.2 check below |
+| Ben's menu 2026-12-18 showed "loads in 78 s": log had 75 s because the v0.95 picture engine update downloaded and unpacked during the Qwen4 load. Update now waits for the chat model; loads during Burrow's own disk work aren't timed; read timings reset | Done in v0.96.2 |
+| Check the next three Qwen4 loads after v0.96.2 (the second tries the direct read once) | To do (Ben) |
 
 ## Ideas from ChatGPT and Gemini (batch 17, 2026-12-18)
 
