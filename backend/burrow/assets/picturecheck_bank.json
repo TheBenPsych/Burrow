@@ -1,0 +1,29 @@
+{
+  "about": "v1.1.0 picture test bank (batch 27, idea 1). Each case is drawn once by the default picture model for a chat. who '{char}' = your first saved character (skipped when you have none). people = how many people should be in it. text = a word that should be readable.",
+  "cases": [
+    {"id": "scene-01", "cat": "scene", "prompt": "a cozy cabin in a snowy pine forest at night, warm light in the windows", "people": 0},
+    {"id": "scene-02", "cat": "scene", "prompt": "a busy street market in the rain with colourful umbrellas", "people": -1},
+    {"id": "scene-03", "cat": "scene", "prompt": "a red sports car parked on a mountain road at sunset", "people": 0},
+    {"id": "scene-04", "cat": "scene", "prompt": "a bowl of ramen on a wooden table, steam rising, chopsticks beside it", "people": 0},
+    {"id": "one-01", "cat": "one person", "prompt": "a woman with short silver hair reading a book in a library", "people": 1},
+    {"id": "one-02", "cat": "one person", "prompt": "an old fisherman in a yellow raincoat holding a lantern on a pier", "people": 1},
+    {"id": "one-03", "cat": "one person", "prompt": "a young man riding a bicycle through a park in autumn", "people": 1},
+    {"id": "one-04", "cat": "one person", "prompt": "a chef tossing vegetables in a pan, flames rising", "people": 1},
+    {"id": "two-01", "cat": "two people", "prompt": "two friends sitting on a bench eating ice cream, one in a blue shirt and one in a red dress", "people": 2},
+    {"id": "two-02", "cat": "two people", "prompt": "a knight and a wizard standing back to back in a dark forest", "people": 2},
+    {"id": "two-03", "cat": "two people", "prompt": "a mother teaching her daughter to bake cookies in a kitchen", "people": 2},
+    {"id": "three-01", "cat": "three people", "prompt": "three astronauts standing on the moon with Earth in the sky", "people": 3},
+    {"id": "hands-01", "cat": "hands", "prompt": "close-up of hands playing a piano", "people": -1},
+    {"id": "hands-02", "cat": "hands", "prompt": "a girl holding a small kitten in both hands, smiling", "people": 1},
+    {"id": "hands-03", "cat": "hands", "prompt": "a man holding a coffee mug with both hands by a window", "people": 1},
+    {"id": "text-01", "cat": "words", "prompt": "a shop sign above a bakery door that says OPEN", "people": 0, "text": "OPEN"},
+    {"id": "text-02", "cat": "words", "prompt": "a coffee cup with the word HELLO written on it", "people": 0, "text": "HELLO"},
+    {"id": "action-01", "cat": "action", "prompt": "a dog jumping to catch a frisbee on a beach", "people": 0},
+    {"id": "action-02", "cat": "action", "prompt": "a girl kicking a football on a green field", "people": 1},
+    {"id": "outfit-01", "cat": "outfit", "prompt": "a woman in a green winter coat, red scarf and black boots walking in the snow", "people": 1},
+    {"id": "char-01", "cat": "your character", "who": "{char}", "prompt": "{char} sitting in a cafe by the window, drinking tea", "people": 1},
+    {"id": "char-02", "cat": "your character", "who": "{char}", "prompt": "{char} walking through a city street at night in the rain", "people": 1},
+    {"id": "char-03", "cat": "your character", "who": "{char}", "prompt": "{char} at the beach in summer clothes, waving", "people": 1},
+    {"id": "char-04", "cat": "your character", "who": "{char}", "prompt": "close-up portrait of {char}, smiling", "people": 1}
+  ]
+}
