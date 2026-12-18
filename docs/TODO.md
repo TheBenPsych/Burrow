@@ -441,4 +441,15 @@ Windows file cache).
 | 8-bit chat memory for expert models (Qwen4) | Done in v1.0.5 |
 | INT8 picture picks on PCs with 32 GB RAM or less | Done in v1.0.5 |
 | Read Ben's logs after v1.0.5: picture s/it, MTP flags, lanes, swap times | To do |
-| 11 new method ideas on the idea picker (batch 27) | Waiting for Ben's picks |
+| 11 new method ideas on the idea picker (batch 27) | Done: Ben picked Yes to all 11 |
+| 27.1 Picture check test bank | To do |
+| 27.2 Reference pictures for story pictures (Yes since 2026-12-04) | To do |
+| 27.3 Scene check with the chat model's eyes | To do |
+| 27.4 Train looks for Z-Image (AI-Toolkit) | To do |
+| 27.5 Look bank offers training at 15 good pictures | To do |
+| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | To do |
+| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | To do |
+| 27.8 Character voices with moods (read aloud only) | To do |
+| 27.9 AI judge in Check chat answers | To do |
+| 27.10 Planner and writer blind test (story paused: test only) | To do |
+| 27.11 Try Anima Turbo (asks before download) | To do |

@@ -609,3 +609,4 @@ Ben asked for in-depth research on whether Burrow uses the best methods and mode
   pictures, 3 scene check with the chat model's eyes, 4 train looks for Z-Image, 5 look bank offers training at 15,
   6 instant-pictures story setup, 7 clips with sound (LTX-2.5), 8 character voices with moods, 9 AI judge in Check
   chat answers, 10 planner and writer test (story, later), 11 try Anima Turbo.
+- Batch 27 picks (2026-12-18 22:29 UTC, "Picks made"): **YES all 11**, no notes.
