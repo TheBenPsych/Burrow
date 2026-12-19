@@ -22,7 +22,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import agent, autolog, db, inbox, llm
+from . import agent, artifacts, autolog, db, inbox, llm
 
 router = APIRouter()
 
@@ -58,6 +58,38 @@ RULES = """You are working on a goal for the user, on your own, step by step, un
 5. Each write_part ticks the next step by itself. Call update_plan again only for a step that wrote nothing, or to
    change the plan. Several tool calls in one turn are fine (e.g. the last write_part and finish).
 6. When every step is done, call finish with a two-sentence summary. Don't stop early and don't add extra steps."""
+
+# v1.2.3 (Ben's Pocket Tavern test): the thread planned "Ask 3 questions" and "Split the build into threads", ticked
+# them with nothing to show, ticked four build steps off one 315-word part, made its "mockup" out of ASCII boxes and
+# finished a game that broke as soon as it was played.
+THREAD_RULES = """
+7. You are ONE thread of a project. The user's questions were asked before you started (the answers are in the goal),
+   and other threads are started by the coordinator. So never plan steps to ask questions, split into threads or
+   assemble threads.
+8. Every step needs its own work (its own write_part or tool result) before it counts as done."""
+
+VISUAL_RULES = """
+9. Anything visual (a mockup, a screen design, a game, a page) is an HTML page in an artifact, never ASCII boxes or a
+   text description: <artifact type="html" title="...">...</artifact>. A mockup looks like the real screen.
+10. Pixel art is drawn, not described: small sprites as grids of letters turned into coloured squares on a <canvas>
+   (CSS image-rendering: pixelated), e.g. const S=["..kk..",".kyyk.","kyyyyk"]; with a colour per letter. Draw the
+   characters, furniture and items the game needs this way.
+11. Each page you write is opened in a browser, its Start button pressed and the game played a little. Problems come
+   back in the tool result: fix them by writing the whole page again before you finish."""
+
+_VISUAL = re.compile(r"\b(game|mock-?ups?|pixel|sprites?|screens?|ui|layout|web ?page|html|app)\b", re.I)
+_NOT_THREAD_STEP = re.compile(r"^\s*(ask|get|gather|collect)\b.*\b(questions?|answers?|preferences)\b|"
+                              r"\b(split|divide)\b.*\bthreads?\b|\b(assembl\w*|combin\w*|merg\w*)\b.*\bthreads?\b", re.I)
+
+
+def thread_steps(steps: list[str]) -> list[str]:
+    """A thread's own steps: no "ask the user 3 questions" or "split into threads" (the coordinator does those)."""
+    kept = [s for s in steps if not _NOT_THREAD_STEP.search(s)]
+    return kept or steps
+
+
+def rules_for(goal: str, in_thread: bool) -> str:
+    return RULES + (THREAD_RULES if in_thread else "") + (VISUAL_RULES if _VISUAL.search(goal or "") else "")
 
 GOAL_TOOLS = {
     "update_plan": {"desc": "Set the plan: every step with done true/false.",
@@ -260,6 +292,9 @@ async def _write_plan(gid: str) -> None:
     except Exception as e:  # noqa: BLE001 - an empty plan you can fill in yourself is still useful
         _save(gid, error=f"Couldn't write a plan: {str(e)[:200]}")
     steps = steps or plan_from_goal(g["goal"])
+    from . import threads  # late import
+    if threads.by_goal(gid):
+        steps = thread_steps(steps)
     now = get(gid) or g
     if now["state"] not in ("planning", "draft"):  # Start was pressed while it was planning: keep going with this plan
         _save(gid, plan=[{"text": t, "done": False} for t in steps])
@@ -494,7 +529,8 @@ async def run(gid: str) -> dict[str, Any]:
     _save(gid, state="running", error="")
     g["state"] = "running"
     _log(g, "Working on it")
-    msgs: list[dict[str, Any]] = [{"role": "system", "content": RULES},
+    from . import threads  # late import
+    msgs: list[dict[str, Any]] = [{"role": "system", "content": rules_for(g["goal"], bool(threads.by_goal(gid)))},
                                   {"role": "user", "content": f"The goal: {g['goal']}"}]
     if g["plan"] and all(s.get("done") for s in g["plan"]):  # v0.61.0 a finished thread was given something new
         msgs.append({"role": "user", "content": "Your earlier plan is all done. Read the new instruction below, add "
@@ -726,19 +762,38 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
     if name == "update_plan":
         steps = [{"text": str(s.get("text") or "")[:200], "done": bool(s.get("done"))}
                  for s in (args.get("steps") or []) if isinstance(s, dict) and s.get("text")][:20]
+        from . import threads  # late import
+        in_thread = bool(threads.by_goal(g["id"]))
+        if in_thread and steps:  # v1.2.3 no "ask questions" or "split into threads" steps in a thread
+            keep = set(thread_steps([st["text"] for st in steps]))
+            steps = [st for st in steps if st["text"] in keep]
+        refused: list[str] = []
         if steps:
             # v0.91.1 (Ben's project check: both threads ended at 1/6 and 1/7 though every part was written): a step
             # once done stays done when the model sends the plan again without the tick.
             was = {s["text"].strip().lower() for s in g["plan"] if s.get("done")}
             before = _done_set(g)
+            # v1.2.3 (Ben's Pocket Tavern test: four build steps ticked off one part): a step only becomes done with
+            # work of its own; one new tick per new piece of work (one with nothing new to show at most)
+            room = max(1, len(g.get("_ev") or []))
             for st in steps:
-                st["done"] = st["done"] or st["text"].strip().lower() in was
+                if st["text"].strip().lower() in was:
+                    st["done"] = True
+                elif st["done"] and in_thread:
+                    if room > 0:
+                        room -= 1
+                    else:
+                        st["done"] = False
+                        refused.append(st["text"])
             g["plan"] = steps
             _save(g["id"], plan=steps)
             _mark_proof(g, before)
             done = sum(s["done"] for s in steps)
             _log(g, f"Plan: {done} of {len(steps)} steps done")
             say_plan(g)
+        if refused:
+            return ("Plan saved, but these steps are not ticked: each needs its own work first (its own write_part or "
+                    "tool result): " + "; ".join(refused[:6]) + ".")
         return "Plan saved."
     if name == "write_part":
         text = str(args.get("text") or "").strip()
@@ -753,7 +808,7 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
         tick_for_part(g)
         _mark_proof(g, before)
         _log(g, f"Wrote {title or 'a part'} ({len(text.split())} words)")
-        return f"Written (part {len(g['parts'])})."
+        return f"Written (part {len(g['parts'])})." + await _part_checks(g, title, text)
     if name == "ask_user":
         q = str(args.get("question") or "").strip()[:300]
         opts = [str(o)[:80] for o in (args.get("options") or [])][:5]
@@ -774,6 +829,14 @@ async def _tool(g: dict[str, Any], name: str, args: dict[str, Any], ctx: dict[st
             _log(g, f"Asked to finish with {len(open_steps)} step(s) still open: sent back once")
             return ("Not finished yet: these steps have nothing done for them: " + "; ".join(open_steps[:8])
                     + ". Do them now, or call finish again and say in the summary why each one isn't needed.")
+        from . import threads  # late import
+        if threads.by_goal(g["id"]):
+            more = _finish_problems(g)
+            if more and extra.get("pushed_more", 0) < 2 and not extra.get("time_up"):
+                extra["pushed_more"] = extra.get("pushed_more", 0) + 1
+                _save(g["id"], extra=extra)
+                _log(g, "Asked to finish with work missing: sent back")
+                return "Not finished yet. " + " ".join(more) + " Fix this first, then call finish again."
         return "Finished."
     if name in ("save_to_project", "ask_thread", "ask_project"):
         from . import threads  # late import
@@ -815,10 +878,92 @@ async def _draw(g: dict[str, Any]) -> int:
     return n
 
 
+_ASCII_BOX = re.compile(r"^[ \t]*[+|][-=+| \t\[\]\w:/.()]{20,}[+|][ \t]*$", re.M)
+_PIXELS = re.compile(r"<canvas|image-rendering\s*:\s*(pixelated|crisp-edges)|<rect\b[^>]*\bwidth=[\"']?1\b", re.I)
+
+
+def _pages(g: dict[str, Any]) -> list[str]:
+    """The html pages a goal wrote, oldest first."""
+    out = []
+    for mid in g.get("parts") or []:
+        m = db.get_message(mid)
+        for a in artifacts.parse((m or {}).get("content") or "")["artifacts"]:
+            if a.get("type") == "html" and (a.get("content") or "").strip():
+                out.append(a["content"])
+    return out
+
+
+async def _part_checks(g: dict[str, Any], title: str, text: str) -> str:
+    """v1.2.3 what a thread's part is checked for: a mockup in ASCII boxes, and a page that breaks when it's played."""
+    from . import pagecheck, threads  # late import
+    if not threads.by_goal(g["id"]):
+        return ""
+    notes = []
+    pages = [a["content"] for a in artifacts.parse(text)["artifacts"] if a.get("type") == "html" and (a.get("content") or "").strip()]
+    if not pages and re.search(r"mock-?up|layout|screen design|wireframe", title + "\n" + text[:400], re.I) \
+            and len(_ASCII_BOX.findall(text)) >= 3:
+        notes.append("This mockup is ASCII text. Write it again as an HTML page artifact that looks like the real "
+                     "screen (with the pixel art drawn), as a new part.")
+    extra = g.setdefault("extra", {})
+    if pages and pagecheck.on():
+        r = await pagecheck.check(pages[-1])
+        probs = [p for p in r.get("problems") or [] if p.startswith(("Script error", "The page", "The page's"))]
+        extra["page_problems"] = probs
+        _save(g["id"], extra=extra)
+        if probs:
+            _log(g, "The page check found: " + " ".join(probs)[:200])
+            notes.append("The page was opened in a browser and played, and it has problems: " + " ".join(probs)[:700]
+                         + " Fix them and write the whole page again as a new part.")
+        elif r.get("ran"):
+            _log(g, "The page check opened and played the page: no errors")
+    return (" " + " ".join(notes)) if notes else ""
+
+
+def _finish_problems(g: dict[str, Any]) -> list[str]:
+    """What still stops a thread from being done (v1.2.3)."""
+    out = []
+    extra = g.get("extra") or {}
+    if extra.get("page_problems"):
+        out.append("The last page still has problems: " + " ".join(extra["page_problems"])[:500])
+    pages = _pages(g)
+    if re.search(r"\bpixel", g.get("goal") or "", re.I) and pages and not any(_PIXELS.search(p) for p in pages):
+        out.append("No pixel art was drawn: the pages have no <canvas> sprites or pixel grids.")
+    if re.search(r"mock-?up", g.get("goal") or "", re.I) and len(pages) < 2 and \
+            any(_ASCII_BOX.search((db.get_message(m) or {}).get("content") or "") for m in g.get("parts") or []):
+        out.append("The mockup is ASCII text: show it as an HTML page that looks like the real screen.")
+    return out
+
+
+def _tick_covered(g: dict[str, Any]) -> None:
+    """Open steps that a written part covers (most of the step's words are in it) are ticked, with that part as proof;
+    the rest stay open, so the checklist says what really was done."""
+    texts = [(db.get_message(m) or {}).get("content") or "" for m in g.get("parts") or []]
+    proof = g.setdefault("extra", {}).setdefault("proof", {})
+    for st in g.get("plan") or []:
+        if st.get("done"):
+            continue
+        words = {w for w in re.findall(r"[a-z]{4,}", st["text"].lower())} - {"with", "that", "this", "from", "into",
+                                                                              "make", "create", "build", "write", "final"}
+        for i, tx in enumerate(texts, 1):
+            low = tx.lower()
+            hit = sum(1 for w in words if w in low)
+            if words and hit >= max(2, round(len(words) * 0.6)):
+                st["done"] = True
+                proof[st["text"]] = f"covered in part {i}"
+                break
+    _save(g["id"], plan=g["plan"], extra=g["extra"])
+
+
 async def _finish(g: dict[str, Any], summary: str, all_done: bool = True) -> None:
+    from . import threads  # late import
     if all_done and g.get("plan") and not all(st.get("done") for st in g["plan"]):  # v0.91.1 finish = every step done
-        g["plan"] = [{**st, "done": True} for st in g["plan"]]
-        _save(g["id"], plan=g["plan"])
+        if threads.by_goal(g["id"]):
+            # v1.2.3 a thread's step is done only when something it wrote covers it (Ben's Pocket Tavern test: every
+            # step ticked at the end, the pixel art one with none made)
+            _tick_covered(g)
+        else:
+            g["plan"] = [{**st, "done": True} for st in g["plan"]]
+            _save(g["id"], plan=g["plan"])
     pics = await _draw(g)
     _save(g["id"], state="done", summary=summary[:1000], extra=g.get("extra") or {})
     _log(g, "Done" + (f"; drawing {pics} pictures" if pics else ""))

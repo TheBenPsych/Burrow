@@ -53,6 +53,11 @@ The same idea for projects: `backend/burrow/projectcheck.py` runs the scenarios 
   (character names carried into the later thread). Always checked when threads ran: finished (no step-limit stop),
   wrote, plan ticked, no duplicate threads or parts, a done note per thread. `then` rules: `no_new_threads`, `tool`,
   `short`, `answer_from_threads`. `final.mention` checks a mid-way change reached the work.
+- Since the Pocket Tavern test (v1.3): `card_questions` (how many questions the coordinator's first card asked),
+  `no_thread_first` (no thread before the answers), `page` (each thread's last page is opened, Start pressed and played;
+  no script errors), `mockup` (at least two pages: the mockup and the result), `pixel` (a canvas or pixel grid).
+  Always checked: `titles_read_right` (no "And ..." titles) and `own_work` (no step ticked with nothing of its own or
+  sharing one part with another step).
 - How Claude judges: did the coordinator split the work sensibly and stay short, did threads hand over and keep names,
   is the writing good and the right length, how long threads waited vs worked, and how many steps they wasted.
 

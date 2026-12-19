@@ -505,3 +505,9 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | --- | --- |
 | Release train: fixes merge without a version number, one release bundles what is waiting | Done (first train release after v1.2.0) |
 | Faster checks: tests on every core, quick Windows check on fixes, full Windows build once per release | Done (first train release after v1.2.0) |
+| Thread artifacts open beside the coordinator chat, not in the main window (Pocket Tavern test) | Done (release train) |
+| Drag the divider to resize the thread side, like Claude | Done (release train) |
+| "Ask me N questions first": all on one card, no thread before answers; titles without "And" | Done (release train) |
+| Steps need their own work; no "ask questions"/"split into threads" steps in a thread | Done (release train) |
+| Mockups as pages, pixel art drawn, page check plays the game before a thread can finish | Done (release train) |
+| Project check scenario questions-then-game (titles, all questions, own work, page works, mockup, pixel art) | Done (release train) |
