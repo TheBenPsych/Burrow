@@ -48,6 +48,7 @@ export function SetupGallery({ go, onStarted }: { go: (page: string, id?: string
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [started, setStarted] = useState<Record<string, boolean>>({});
+  const [note, setNote] = useState<{ label: string; r: RecInstallResult } | null>(null);
 
   const load = useCallback((o: { uncensored?: boolean; tier?: string; refresh?: boolean } = {}) => {
     setBusy(true);
@@ -105,6 +106,21 @@ export function SetupGallery({ go, onStarted }: { go: (page: string, id?: string
         {data.detected_tier && <> <button className="linkish" onClick={() => pickTier(data.detected_tier!)}>Back to your card</button></>}</div>}
       {data.error && <div className="hint">{data.error}</div>}
       {err && <ErrorNote>{err}</ErrorNote>}
+      {note && <div className={"notice sg-started" + (note.r.results.some((x) => x.state === "error") ? " warn" : "")}>
+        <div className="row" style={{ alignItems: "flex-start" }}>
+          <div className="grow">
+            <b>{note.label}:</b> {note.r.results.filter((x) => x.state === "started").length > 0
+              ? "downloading now. Progress is in Downloads at the top of this page." : "everything was already downloaded."}
+            {note.r.results.map((x) => (
+              <div key={x.slot} className="hint">
+                {x.state === "started" && <><IconDownload className="ico" /> {x.name}</>}
+                {x.state === "installed" && <><IconCheck className="ico" /> {x.name}: already downloaded</>}
+                {x.state === "error" && <><IconX className="ico" /> {x.name}: {x.error}</>}
+              </div>))}
+          </div>
+          <button className="icon-btn" title="Hide" onClick={() => setNote(null)}><IconX /></button>
+        </div>
+      </div>}
       {data.newer.length > 0 && <div className="notice warn">Better models are now recommended for: {data.newer.map((n) => n.label).join(", ")}.
         Open the setup and press Install to get them. Your old models stay until you delete them in My models.</div>}
 
@@ -129,7 +145,16 @@ export function SetupGallery({ go, onStarted }: { go: (page: string, id?: string
       </div>
 
       {openProject && <SetupDetail project={openProject} onClose={() => setOpen(null)}
-        onInstalled={(r) => { if (r?.results) setStarted((s) => ({ ...s, [openProject.id]: true })); onStarted(); reload(); }} />}
+        onInstalled={(r) => {
+          onStarted(); reload();
+          if (!r?.results) return;
+          setStarted((s) => ({ ...s, [openProject.id]: true }));
+          // v1.2.2 (Ben): once the downloads start, close the window and show them at the top of the page
+          if (r.results.some((x) => x.state === "started" || x.state === "installed")) {
+            setNote({ label: openProject.label, r }); setOpen(null);
+            document.querySelector(".models-page")?.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        }} />}
     </div>
   );
 }
