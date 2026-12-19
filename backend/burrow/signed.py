@@ -1,6 +1,6 @@
 """Signed updates: Burrow only trusts an installer whose signature was made with Burrow's release key.
 
-The release build signs "burrow-update-v1 / version / SHA-256 of Burrow-Setup.exe" with a private key that only the
+The release build signs (RSA 3072, SHA-256) "burrow-update-v1 / version / SHA-256 of Burrow-Setup.exe" with a private key that only the
 release build can read (a GitHub secret). The public half is below. A file hash alone comes from the same place as
 the file, so it can't catch a release that was swapped on GitHub; a signature can."""
 from __future__ import annotations
@@ -9,7 +9,9 @@ import base64
 import hashlib
 from pathlib import Path
 
-RELEASE_KEY = "MLLcAfZFSyU1ywYHGVo86aItmFRgRfGdiYMbPGjCHuc="  # public half (Ed25519, base64); safe to publish
+# Public half of the release key: the RSA modulus (base64) as the key-making command prints it. Safe to publish.
+# "" until the key has been made on the owner's PC: the private half never leaves his PC and GitHub's secret store.
+RELEASE_KEY = ""
 SIG_ASSET = "Burrow-Setup.exe.sig"
 # False while the first signed releases go out: a release with a signature must pass it, one without is still
 # accepted. Set to True once a signed release has been seen working on a real PC, so a stripped signature is refused.
@@ -28,13 +30,21 @@ def file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def public_key(key: str | None = None):  # noqa: ANN201 - cryptography's key object
+    from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicNumbers
+    return RSAPublicNumbers(65537, int.from_bytes(base64.b64decode(key or RELEASE_KEY, validate=True), "big")).public_key()
+
+
 def good(version: str, sha256: str, signature: str, key: str | None = None) -> bool:
-    """The base64 signature is the release key's signature of this version and file hash."""
+    """The base64 signature is the release key's signature (RSA, SHA-256) of this version and file hash."""
     from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding
+    if not (key or RELEASE_KEY):
+        return False
     try:
-        Ed25519PublicKey.from_public_bytes(base64.b64decode(key or RELEASE_KEY)).verify(
-            base64.b64decode((signature or "").strip(), validate=True), message(version, sha256))
+        public_key(key).verify(base64.b64decode((signature or "").strip(), validate=True), message(version, sha256),
+                               padding.PKCS1v15(), hashes.SHA256())
         return True
     except (InvalidSignature, ValueError, TypeError):
         return False
@@ -42,6 +52,8 @@ def good(version: str, sha256: str, signature: str, key: str | None = None) -> b
 
 def check(path: Path, version: str, signature: str | None) -> str:
     """"" when the installer may be run, else the reason to show. No signature is only fine while REQUIRED is off."""
+    if not RELEASE_KEY and not REQUIRED:
+        return ""  # no release key in this build yet: nothing to check against
     if not signature:
         return ("This update has no signature from Burrow's release key, so Burrow didn't install it."
                 if REQUIRED else "")

@@ -119,6 +119,9 @@ jobs:
           # signed with a key only this job can read, and checked against the key inside the app before publishing
           if [ -z "$BURROW_RELEASE_KEY" ]; then echo "::warning::no release key yet: this release is not signed"; exit 0; fi
           python3 -m pip install -q cryptography==50.0.2
+          if ! grep -q '^RELEASE_KEY = "[A-Za-z0-9+/=]\{100,\}"' backend/burrow/signed.py; then
+            echo "::warning::the app holds no release key yet: this release is not signed"; exit 0
+          fi
           python3 tools/sign_release.py sign "$V" dist/Burrow-Setup.exe
       - name: Publish the installer
         env:

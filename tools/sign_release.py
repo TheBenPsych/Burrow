@@ -16,14 +16,31 @@ signed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(signed)
 
 
+def private_key(xml: str):  # noqa: ANN201
+    """The private key from the XML that Windows' key-making command puts on the clipboard."""
+    import re
+
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    def n(tag: str) -> int:
+        return int.from_bytes(base64.b64decode(re.search(rf"<{tag}>([^<]+)</{tag}>", xml).group(1)), "big")
+    pub = rsa.RSAPublicNumbers(n("Exponent"), n("Modulus"))
+    return rsa.RSAPrivateNumbers(n("P"), n("Q"), n("D"), n("DP"), n("DQ"), n("InverseQ"), pub).private_key()
+
+
 def main() -> int:
     what, version, path = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     sig = path.with_name(path.name + ".sig")
     digest = signed.file_sha256(path)
     if what == "sign":
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-        key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(os.environ["BURROW_RELEASE_KEY"].strip()))
-        sig.write_text(base64.b64encode(key.sign(signed.message(version, digest))).decode() + "\n")
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import padding
+        key = private_key(os.environ["BURROW_RELEASE_KEY"])
+        made = key.sign(signed.message(version, digest), padding.PKCS1v15(), hashes.SHA256())
+        sig.write_text(base64.b64encode(made).decode() + "\n")
+    if not signed.RELEASE_KEY:
+        print("no release key inside the app yet: nothing to check against")
+        return 1
     if not signed.good(version, digest, sig.read_text()):
         print("the signature does not match the release key inside the app")
         return 1
