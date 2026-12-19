@@ -102,6 +102,7 @@ export function SetupCard({ project, onInstalled, startHere = false }: {
         ))}
       </div>}
       <div className="hint setup-mode">{MODE_TEXT[s.mode]}</div>
+      {s.instant && <InstantChoice s={s.instant} onInstalled={onInstalled} />}
       {s.chat.ctx && <div className="hint">Recommended settings: memory (context) {s.chat.ctx.toLocaleString()} tokens
         {s.chat.temperature !== undefined && <>, creativity (temperature) {s.chat.temperature}</>}.</div>}
       {s.tips.length > 0 && <ul className="setup-tips">{s.tips.map((t) => <li key={t}>{t}</li>)}</ul>}
@@ -153,6 +154,38 @@ export function RecommendedSetup({ defaultProject = "allround" }: { defaultProje
         </div>
         <SetupCard project={project} />
       </>}
+    </div>
+  );
+}
+
+/** v1.2.1 (batch 27, 6) the "instant pictures" choice beside a story setup: smaller writer, no swaps. */
+export function InstantChoice({ s, onInstalled }: { s: NonNullable<RecProject["setup"]>; onInstalled?: (r: RecInstallResult) => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const tooBig = s.picks.some((p) => p.fit === "too_big");
+  if (!open) return <button className="btn ghost small" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>
+    Or: instant pictures (no waiting for swaps)…</button>;
+  return (
+    <div className="setup-picks" style={{ marginTop: 8 }}>
+      <div className="lbl">Instant pictures option {s.applied && <span className="badge fits">In use</span>}</div>
+      <p className="hint">{s.summary}</p>
+      {s.picks.map((p) => (
+        <div key={"inst" + p.slot + p.key} className="row wrap" style={{ gap: 8 }}>
+          <span className="lbl">{SLOT_LABEL[p.slot]}</span><span className="pick-name">{p.name}</span>
+          <span className="badge">{p.size_gb.toFixed(1)} GB</span>
+          {p.installed && <span className="badge fits"><IconCheck className="ico" /> Downloaded</span>}
+        </div>))}
+      <div className="hint">{MODE_TEXT[s.mode]}</div>
+      {!s.applied && <button className="btn small" disabled={busy || tooBig} style={{ marginTop: 6 }} onClick={async () => {
+        setBusy(true); setErr("");
+        try { const r = await recApi.install(s.id, true); setMsg(s.download_gb ? "Downloading. Watch it on the Models page." : "Set up."); onInstalled?.(r); }
+        catch (e) { setErr((e as Error).message); }
+        setBusy(false);
+      }}>{busy ? "Starting…" : `Use instant pictures${s.download_gb ? ` (${s.download_gb.toFixed(1)} GB)` : ""}`}</button>}
+      {msg && <div className="hint">{msg}</div>}
+      {err && <ErrorNote>{err}</ErrorNote>}
     </div>
   );
 }

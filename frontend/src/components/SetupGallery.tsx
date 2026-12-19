@@ -2,6 +2,7 @@
 // size and whether it fits), a filter by kind, and a big details window with one-click install. Replaces the old
 // one-long-column "Recommended setups" page, which now opens here.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { InstantChoice } from "./RecommendedSetup";
 import { MODE_TEXT, RecInstallResult, RecOverview, RecPick, RecProject, RecSetup, SLOT_LABEL, recApi } from "../recommend";
 import { api } from "../api";
 import { Glyph } from "./glyphs";
@@ -223,6 +224,7 @@ function SetupDetail({ project, onClose, onInstalled }: { project: RecProject; o
         </div>
 
         <HowItRuns s={s} />
+        {s.instant && <InstantChoice s={s.instant} onInstalled={(r) => onInstalled(r)} />}
 
         {!!s.alternatives?.length && <>
           <h4>Other strong picks for this</h4>

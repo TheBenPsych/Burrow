@@ -448,17 +448,18 @@ Windows file cache).
 | 27.3 Scene check with the chat model's eyes | Done in v1.1.0 |
 | 27.4 Train looks for Z-Image (built with Musubi Tuner, which runs like the SDXL trainer) | Done in v1.1.2 |
 | 27.5 Look bank offers training at 15 good pictures | Done in v1.1.2 |
-| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | To do |
-| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | To do |
-| 27.8 Character voices with moods (read aloud only) | To do |
+| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | Done in v1.2.1 |
+| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | Done in v1.2.1 |
+| 27.8 Character voices with moods (read aloud only) | Done in v1.2.1 |
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
-| 27.10 Planner and writer blind test (story paused: test only) | To do |
-| 27.11 Try Anima Turbo (asks before download) | To do |
+| 27.10 Planner and writer blind test (story paused: test only) | Done in v1.2.1 |
+| 27.11 Try Anima Turbo (asks before download) | Done in v1.2.1 |
 | Recommended setups shown inside Get models (Models page), easy to navigate, pretty and modern (Ben, 2026-12-18) | Done in v1.2.0 |
 | Models page shows every kind of model Burrow can use (video, voices, music, picture tools, 3D, helpers) | Done in v1.2.0 |
 | Models page uses the whole window on big screens | Done in v1.2.0 |
 | Ben to check the new Models page on his PC | To do (Ben) |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
+| Test on Ben's PC: one LTX-2.5 clip with sound and the Anima Turbo side-by-side (untested on a GPU) | To do |
 
 
 ## Results in the chat (Ben, 2026-12-18)
@@ -479,10 +480,10 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Item | Status |
 | --- | --- |
 | Deep research and findings document | Done (2026-12-18) |
-| Batch A: chat engines ask for a private key (the engine log warned "no API key is set and CORS allows all origins") | Done in v1.2.1 |
-| Batch A: licences list (docs/THIRD-PARTY.md) | Done in v1.2.1 |
+| Batch A: chat engines ask for a private key (the engine log warned "no API key is set and CORS allows all origins") | Done in v1.2.2 |
+| Batch A: licences list (docs/THIRD-PARTY.md) | Done in v1.2.2 |
 | Batch A: address check in Burrow's own guard | Already there since v0.8.1 (guard.host_ok); the report was corrected |
-| Batch A: check Ben's llama-server.log after v1.2.1: the "no API key" warning must be gone | To do |
+| Batch A: check Ben's llama-server.log after v1.2.2: the "no API key" warning must be gone | To do |
 | Batch A: signed updates (release key), locked build steps (actions pinned), chat template check, sandbox network test, licence on each model card | To do |
 | Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
 | Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |

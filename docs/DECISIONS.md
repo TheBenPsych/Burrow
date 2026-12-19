@@ -610,5 +610,7 @@ Ben asked for in-depth research on whether Burrow uses the best methods and mode
   6 instant-pictures story setup, 7 clips with sound (LTX-2.5), 8 character voices with moods, 9 AI judge in Check
   chat answers, 10 planner and writer test (story, later), 11 try Anima Turbo.
 - Batch 27 picks (2026-12-18 22:29 UTC, "Picks made"): **YES all 11**, no notes.
+- Then asked "Build all 11 batch 27 ideas now, in order?" on a card: Ben picked **Build them all in order**
+  (2026-12-18). Built in four parts: checks, same faces, new models (each asks before download), story options.
 - Ben (2026-12-18, after v1.0.3): the logo inside Burrow has the right line thickness; the taskbar and every other
   icon must match it. Done in v1.1.1 (make_logo.py STROKE = 5).

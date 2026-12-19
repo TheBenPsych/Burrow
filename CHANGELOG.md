@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.2.1] – 2026-12-19 · Safety: the chat engines only answer Burrow
+## [1.2.2] – 2026-12-19 · Safety: the chat engines only answer Burrow
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -12,6 +12,33 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
   talked to the chat model on your PC behind Burrow's back. The key is new every time Burrow starts and is never
   written to a log. Nothing looks or works differently for you.
 - **A list of the engines and tools Burrow uses and their licences**: docs/THIRD-PARTY.md.
+## [1.2.1] – 2026-12-19 · New models to try and story options (batch 27, parts 3 and 4)
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded
+by itself: each new model has its own Get it button and says its size first. Story work is paused, so the two story
+items are an option and a test only: nothing about how stories are written changes by itself.
+
+### Additions
+- **Clips with sound.** Video → "Clip with sound and connected shots" makes a picture move with matching sound
+  (voices, footsteps, rain) using LTX-2.5, and can join up to four shots into one scene. It's a big download (about
+  37 GB, from a Hugging Face page whose terms you accept once). Part of the model waits in RAM, so the first time a short
+  test clip runs while Burrow watches your PC's memory; if memory gets too tight it stops and keeps using Wan.
+- **Try Anima Turbo.** Settings → Pictures → More → "Try Anima Turbo": a small, fast anime model (about 5 GB) that
+  understands both tags and sentences. Burrow draws six test pictures with it and the same six with your current anime
+  model, side by side, with how long each took. Then Keep it or Remove it (Remove deletes its files).
+- **Characters get their own voices.** When a story is read aloud with Character voices installed, a character with no
+  voice yet is given one that fits their description (a woman's or a man's voice, older or younger), different from
+  the other characters where possible, and it's saved so they always sound the same.
+- **Read-aloud moods.** Before an audiobook is recorded, the chat model reads the story and marks how each line should
+  sound (happy, sad, angry, whispering and more), so the voices follow the scene. Both have switches in
+  Settings → Pictures.
+- **Instant pictures story setup.** The Story setup for 24 GB cards now has an "instant pictures" choice beside it: a
+  mid-size writer and an anime picture model that fit on the card together, so story pictures appear in seconds
+  instead of after a 1 to 2 minute swap. The writing is a little simpler than the main pick, which stays the default.
+- **Story writer blind test** (Settings → Updates and help → More): your chat model writes three short chapters on its
+  own and also plans them, then a second model you pick writes the same chapters from those plans. You see both
+  versions without knowing which is which, pick the better one, and only then see who wrote it. The result is saved in
+  your logs folder.
 
 ## [1.2.0] – 2026-12-19 · A new Models page: recommended setups, every kind of model, the whole window
 
