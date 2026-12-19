@@ -481,3 +481,10 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
 | Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |
 | Hands-on tour of every page on Ben's PC with one real job each | To do (needs the graphics card for about an hour) |
+
+## Faster updates and releases (Ben, 2026-12-19)
+
+| Item | Status |
+| --- | --- |
+| Release train: fixes merge without a version number, one release bundles what is waiting | In progress |
+| Faster checks: tests on every core, quick Windows check on fixes, full Windows build once per release | In progress |

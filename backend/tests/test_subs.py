@@ -42,8 +42,14 @@ def test_finds_repeating_charges():
     assert "price went up" in subs.summary(list(found.values()))
 
 
-def test_statement_chat_card_and_buttons(client):
+def test_statement_chat_card_and_buttons(client, monkeypatch):
     from burrow import chatfirst, db, everyday, flows, subs
+
+    class _Day(date):  # v1.2.0: the statement is from 2026; a fixed "today" keeps the test from going stale
+        @classmethod
+        def today(cls):
+            return date(2026, 12, 18)
+    monkeypatch.setattr(subs, "date", _Day)
     assert client.post("/api/everyday/statement", json={"text": "hello,world\n1,2"}).status_code == 422
     r = client.post("/api/everyday/statement", json={"text": STATEMENT}).json()
     assert r == {"read": 8, "added": 8}

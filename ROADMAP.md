@@ -14,6 +14,13 @@ tuned to run smoothly on one RTX 3090 (24 GB) PC.
 | 7 | Polish: settings, more themes (one-click updates shipped early in v0.2.0; the "Hearth" look with six color schemes shipped early in v0.3.2; Burrow's own drawn icons replaced every emoji in v0.5.9; easier-to-read Lexend font and brighter text in v0.6.6; space used and clean up in v0.7.2; safety checks before restarts and a faster gallery in v0.7.5; backups with trained looks in a folder you choose in v0.7.6, from any browser in v0.7.8; Settings in sections with search, Automatic light/dark, reading text size, wide chat, less motion, What's new after updates, the full change list and optional night-time updates in v0.9.0) | ✅ Done (v0.9.0) |
 | 8 | Local coding agent: an in-Burrow helper that opens a project folder, edits files, runs commands (you approve each one) and fixes its own errors, like Claude Code but with local models. First big test: build a Minecraft mod end to end | ✅ Done (v0.10.0, first version; untested on the GPU yet) |
 
+## Faster updates (2026-12-19)
+
+| What | Status |
+| --- | --- |
+| Release train: fixes merge without version numbers, one update bundles everything waiting, 10 quiet minutes after the last fix | ✅ Done |
+| Checks about three times faster (tests on every core, quick Windows check on fixes, full Windows build once per release) | ✅ Done |
+
 ## Methods check-up (from v1.0.5)
 
 A regular check of how Burrow runs against the best current methods and models (report:

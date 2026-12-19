@@ -254,7 +254,7 @@ buttons are clicked. Needs `python -m playwright install chromium` once (or `BUR
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
-.venv/bin/python -m pytest -q backend/tests   # CI also runs this on windows-latest; Docker-only tests use @docker_only
+.venv/bin/python -m pytest -q -n 4 --dist loadgroup backend/tests   # CI also runs this on windows-latest; Docker-only tests use @docker_only
 (cd frontend && npm ci && npm run build)
 # fake engine + fake Hub:
 python3 backend/tests/fake_hub.py 9999 &
@@ -265,15 +265,35 @@ cd backend && BURROW_DATA_DIR=/tmp/b/data BURROW_MODELS_DIR=/tmp/b/models \
 ```
 
 ## GitHub checks (CI) and Actions minutes
-- `ci.yml` (Linux tests + frontend build, and the tests on Windows) and `desktop.yml` (builds Burrow-Setup.exe, runs
-  its self-tests, publishes the release on main) run on every pull request and every push to main.
+- `ci.yml` runs on every pull request and every push to main: the Linux tests, the click-through of every page (its
+  own job, next to the tests), and the tests on Windows. The tests run on every core at once (`pytest -n 4 --dist loadgroup`,
+  pytest-xdist). conftest.py gives each worker a run of neighbouring test files in A-Z order (weighted by
+  tests/durations.json), so the split is the same every time, and its own fake engine ports (100 apart): never hard-code
+  a port. About 2 minutes on Linux.
+- `desktop.yml` on a pull request is the quick check: build Burrow.exe and start it offline (about 4 minutes). The full
+  check (engine downloads, coding sandbox, installer, installing for everyone and for one account) runs once per
+  release, when `release-build.yml` calls it.
 - They skip changes that only touch top-level `*.md` files, `docs/` or `screenshots/`. A newer push to the same pull
-  request cancels the older run (main is never cancelled, so every release still publishes). pip and npm downloads
-  are cached, and every job has a time limit. The installer is kept as a run artifact only on pull requests, for 1 day
-  (main builds go to the release instead), so Actions storage stays small.
+  request cancels the older run. pip and npm downloads are cached, and every job has a time limit.
 - The repo is public, so GitHub-hosted runners are free for it. Windows minutes cost 2x and macOS 10x on private
   repos, so keep new jobs on Linux unless they really need Windows, and never add a macOS job to a private repo.
 - To run the checks by hand (for example after a docs-only push): Actions tab, pick the workflow, Run workflow.
+
+## Releases: the release train (v1.2.0)
+Pull requests never pick a version number, so several threads can merge at once without clashing.
+1. A pull request that changes the app adds a note in `changes/` (format in `changes/README.md`) and does **not**
+   touch `VERSION` or `CHANGELOG.md`. Merge it as soon as its checks pass.
+2. `release.yml` starts on every merge with a note. It waits 10 quiet minutes (a newer merge restarts the wait), then
+   starts `release-build.yml`. To ship at once: Actions, Release, Run workflow, or
+   `gh api -X POST repos/TheBenPsych/Burrow/actions/workflows/release.yml/dispatches -f ref=main -f inputs[now]=true`.
+3. `release-build.yml` (one at a time): `tools/release.py apply` writes one CHANGELOG section from all the notes and
+   the next version (the biggest `bump` wins), the full Windows build checks that exact commit, and only then the
+   commit goes on main and `Burrow-Setup.exe` is published as `desktop-vX.Y.Z`. If the build fails, nothing is
+   published, the notes stay waiting, and GitHub emails Ben; fix it in a pull request and the next merge retries.
+4. A thread tells Ben the version only after the release is out:
+   `gh api repos/TheBenPsych/Burrow/releases/latest --jq .tag_name`, and the release run's state with
+   `gh api "repos/TheBenPsych/Burrow/actions/workflows/release-build.yml/runs?per_page=1"`.
+A pull request that still bumps VERSION the old way is released as it is by the same workflow.
 
 ## Updating llama.cpp
 Bump `LLAMA_IMAGE` in `docker/Dockerfile` to a newer `server-cuda12-bNNNN` tag, check the server README at that
@@ -313,8 +333,9 @@ artifacts, so `test_artifacts.py` and UI previews work without a GPU.
 ## Rules
 - Never commit models, `.db` files or anything under `data/` or `models/`.
 - Every stage: tests pass, CHANGELOG + ROADMAP + README updated, "How to test" checklist for Ben.
-- Every user-facing push: bump `VERSION` in `backend/burrow/config.py` and add a CHANGELOG section using only these
-  headings: `### Additions`, `### Changes`, `### Performance fixes`, `### Bug fixes`.
+- Every user-facing change: add a release note in `changes/` (see `changes/README.md`) using only these headings:
+  `### Additions`, `### Changes`, `### Performance fixes`, `### Bug fixes`. Never bump `VERSION` or edit
+  `CHANGELOG.md` by hand: the release train does both.
 - Chat page parts that don't need ChatPage's state (files panel, chat settings, thumbs down, retry, story facts,
   attachments, next steps) live in `frontend/src/components/ChatExtras.tsx` (v0.98.0); pages/Chat.tsx keeps the page.
 - Every "Get it" / install address a button calls must be listed in `backend/tests/test_get_it_buttons.py`, which
