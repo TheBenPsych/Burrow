@@ -259,3 +259,28 @@ def test_future_model_kinds_are_skipped_not_fatal():
     bad["setups"][0]["picks"].append({"slot": "chat", "model": "no-such-model"})
     assert recommend.validate(recommend.drop_future(bad))
     assert recommend.drop_future(recommend.bundled()) is not None
+
+
+def test_civitai_key_step(client, monkeypatch):
+    """v1.2.3: setups with a Civitai pick ask for the key first, and saving it retries refused Civitai downloads."""
+    from burrow import db, downloads
+    db.set_setting("civitai_token", "")
+    setups = [p["setup"] for p in client.get("/api/recommendations", params={"uncensored": True, "tier": "24"}).json()["projects"]
+              if p["setup"]]
+    civ = [s for s in setups if any(x["source"] == "civitai" and not x["installed"] for x in s["picks"] if not x["soon"])]
+    assert civ and all(s["needs_civitai_key"] for s in civ)
+    assert client.post("/api/civitai/key", json={"key": "short"}).status_code == 400
+    retried = []
+    downloads.manager.jobs["civ_x"] = {"id": "civ_x", "source": "civitai", "state": "error",
+                                       "error": "Civitai refused the download. Many Civitai models need a free account"}
+    monkeypatch.setattr(downloads.manager, "retry", lambda jid: retried.append(jid) or {"id": jid})
+    try:
+        r = client.post("/api/civitai/key", json={"key": " 0123456789abcdef0123456789abcdef "}).json()
+    finally:
+        downloads.manager.jobs.pop("civ_x", None)
+    assert r == {"ok": True, "retried": 1} and retried == ["civ_x"]
+    assert db.get_setting("civitai_token") == "0123456789abcdef0123456789abcdef"
+    setups = [p["setup"] for p in client.get("/api/recommendations", params={"uncensored": True, "tier": "24"}).json()["projects"]
+              if p["setup"]]
+    assert not any(s["needs_civitai_key"] for s in setups)
+    db.set_setting("civitai_token", "")

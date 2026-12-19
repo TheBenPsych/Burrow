@@ -442,9 +442,15 @@ def describe_setup(s: dict[str, Any], data: dict[str, Any], budget_mb: int) -> d
         "chat": s.get("chat", {}), "image": s.get("image", {}), "picks": picks, "alternatives": alternatives,
         "download_gb": round(sum(p["size_gb"] for p in real if not p["installed"]), 1),
         "ready": bool(real) and all(p["installed"] for p in real),
+        # v1.2.3: Civitai refuses most downloads without a (free) account key: ask for it before starting
+        "needs_civitai_key": civitai_key_missing() and any(p["source"] == "civitai" and not p["installed"] for p in real),
         "applied": bool(applied and applied.get("id") == setup_id(s)),
         "instant": describe_setup(instant_of(s), data, budget_mb) if instant_of(s) else None,
     }
+
+
+def civitai_key_missing() -> bool:
+    return not (db.get_setting("civitai_token", "") or "").strip()
 
 
 def overview(uncensored: bool | None = None, tier: str | None = None) -> dict[str, Any]:

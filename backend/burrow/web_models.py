@@ -327,6 +327,26 @@ class RecInstallIn(BaseModel):
     apply_settings: bool = True
 
 
+class CivitaiKeyIn(BaseModel):
+    key: str
+
+
+@router.post("/api/civitai/key")
+async def save_civitai_key(body: CivitaiKeyIn) -> dict[str, Any]:
+    """v1.2.3: save the Civitai key from the setup window or a refused download, then try every Civitai download that
+    was refused again, so nothing else has to be clicked."""
+    key = body.key.strip()
+    if len(key) < 16 or any(ch.isspace() for ch in key):
+        raise HTTPException(400, "That doesn't look like a Civitai API key. Copy the whole key from your Civitai account page.")
+    db.set_setting("civitai_token", key)
+    retried = []
+    for j in list(downloads.manager.jobs.values()):
+        if j.get("source") == "civitai" and j.get("state") == "error" and "Civitai refused" in (j.get("error") or ""):
+            if downloads.manager.retry(j["id"]):
+                retried.append(j["id"])
+    return {"ok": True, "retried": len(retried)}
+
+
 @router.post("/api/recommendations/models/{key}/get")
 async def get_recommended_model(key: str) -> dict[str, Any]:
     return await recommend.get_model(key)
