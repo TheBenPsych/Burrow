@@ -64,7 +64,7 @@ def problems_of(size: str, r: dict[str, Any], errors: list[str]) -> list[str]:
         out.append(f"On a phone, {r['tiny']} bits of text are smaller than 12 px (hard to read).")
     if size == "phone" and r.get("small_taps", 0) >= 2:
         out.append(f"On a phone, {r['small_taps']} buttons or links are smaller than 30 px (hard to tap).")
-    if size == "PC" and "words" in r and not r["words"] and r.get("shown", 0) < 2:  # v1.2.1 Ben's piano page: only its background
+    if size == "PC" and "words" in r and not r["words"] and r.get("shown", 0) < 2:  # v1.2.2 Ben's piano page: only its background
         out.append("The page shows nothing but its background: no text, buttons or other parts appear.")
     if r.get("broken"):
         out.append(f"{r['broken']} picture(s) don't load.")
@@ -73,7 +73,7 @@ def problems_of(size: str, r: dict[str, Any], errors: list[str]) -> list[str]:
 
 
 def cut_off(html: str) -> str:
-    """v1.2.1 (Ben's "calm piano loop" page came out blank: its code stops partway through the styles): a page whose
+    """v1.2.2 (Ben's "calm piano loop" page came out blank: its code stops partway through the styles): a page whose
     code was cut off before the end. Returns the problem in plain words, or ""."""
     h = html or ""
     low = h.lower()

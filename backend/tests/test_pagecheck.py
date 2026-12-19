@@ -46,7 +46,7 @@ def test_three_looks_card():
 
 
 def test_cut_off_and_blank_pages_are_found():
-    """v1.2.1 Ben's "calm piano loop" page came out as only its background."""
+    """v1.2.2 Ben's "calm piano loop" page came out as only its background."""
     from burrow import pagecheck
     cut = "<!DOCTYPE html><html><head><style>body{background:purple} .bar{width:4px;background:rgba(255,255,255"
     assert "stops partway" in pagecheck.cut_off(cut)

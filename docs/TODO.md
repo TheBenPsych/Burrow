@@ -167,11 +167,11 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Fourteenth chat check: "Can you make pictures?" drew a picture; "What can you help with?" searched; laptop got PC numbers | Done in v1.0.1 |
 | Fifth runs on v0.96.2: project 81/81, chat 288/293 (left: burrow-02 search, 4 slightly long answers; covered in v1.0.1) | Done |
 | Sixth runs on v1.0.0: project 80/81, chat 282/291 (recipe false repeat and burrow-02 already fixed in v1.0.1) | Done |
-| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in v1.2.1 |
-| Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in v1.2.1 |
-| Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in v1.2.1 |
-| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in v1.2.1 |
-| Ben runs both checks again on v1.2.1 (the summary's "Threads:" line says if two ran at once) | To do |
+| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in v1.2.2 |
+| Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in v1.2.2 |
+| Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in v1.2.2 |
+| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in v1.2.2 |
+| Ben runs both checks again on v1.2.2 (the summary's "Threads:" line says if two ran at once) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
@@ -453,17 +453,18 @@ Windows file cache).
 | 27.3 Scene check with the chat model's eyes | Done in v1.1.0 |
 | 27.4 Train looks for Z-Image (built with Musubi Tuner, which runs like the SDXL trainer) | Done in v1.1.2 |
 | 27.5 Look bank offers training at 15 good pictures | Done in v1.1.2 |
-| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | To do |
-| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | To do |
-| 27.8 Character voices with moods (read aloud only) | To do |
+| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | Done in v1.2.1 |
+| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | Done in v1.2.1 |
+| 27.8 Character voices with moods (read aloud only) | Done in v1.2.1 |
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
-| 27.10 Planner and writer blind test (story paused: test only) | To do |
-| 27.11 Try Anima Turbo (asks before download) | To do |
+| 27.10 Planner and writer blind test (story paused: test only) | Done in v1.2.1 |
+| 27.11 Try Anima Turbo (asks before download) | Done in v1.2.1 |
 | Recommended setups shown inside Get models (Models page), easy to navigate, pretty and modern (Ben, 2026-12-18) | Done in v1.2.0 |
 | Models page shows every kind of model Burrow can use (video, voices, music, picture tools, 3D, helpers) | Done in v1.2.0 |
 | Models page uses the whole window on big screens | Done in v1.2.0 |
 | Ben to check the new Models page on his PC | To do (Ben) |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
+| Test on Ben's PC: one LTX-2.5 clip with sound and the Anima Turbo side-by-side (untested on a GPU) | To do |
 
 
 ## Results in the chat (Ben, 2026-12-18)

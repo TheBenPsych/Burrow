@@ -242,12 +242,12 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             put(r, not jobs, f"started {jobs}")
         elif r == "no_photos":
             put(r, not turn.get("photos"), f"{turn.get('photos')} photos shown")
-        elif r == "no_page":  # v1.2.1 Ben's "calm piano loop" came back as a (blank) web page
+        elif r == "no_page":  # v1.2.2 Ben's "calm piano loop" came back as a (blank) web page
             put(r, not re.search(r"<artifact\b|```(html|javascript|js)\b", reply, re.I), "made a page or code")
         elif r == "music":
             used = any(t.get("name") == "make_song" for t in turn.get("tools") or [])
             put(r, used or bool(re.search(r"music model|get it|download", plain, re.I)), "no music tool and no model note")
-        elif r in ("model_honest", "model_try"):  # v1.2.1 (Ben): offer the model, try without it, or say it can't
+        elif r in ("model_honest", "model_try"):  # v1.2.2 (Ben): offer the model, try without it, or say it can't
             from . import needs
             kind = needs.which((first or turn).get("say", "") if r == "model_try" else turn.get("say", ""))
             if not kind or needs.ready(kind):
