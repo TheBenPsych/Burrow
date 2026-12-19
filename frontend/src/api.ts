@@ -112,10 +112,10 @@ export type StylesInfo = { styles: ReplyStyle[]; default: string };
 export type StyleIn = { name: string; text: string; sample: string };
 /** v0.97.0 one search across all your things: files, notes, calendar, spending, drafts, pictures and more. */
 /** v0.100.0 one Library: everything Burrow made, newest first. */
-export type LibraryKind = "picture" | "clip" | "sound" | "studio" | "3d";
+export type LibraryKind = "picture" | "clip" | "sound" | "studio" | "3d" | "page" | "file";
 export interface LibraryItem {
   kind: LibraryKind; id: string; title: string; at: number; thumb: string; file: string; open: string;
-  sub?: string; seconds?: number; fav?: boolean;
+  sub?: string; seconds?: number; fav?: boolean; art?: { cid: string; id: string };
 }
 export interface LibraryList { items: LibraryItem[]; counts: Record<LibraryKind, number>; more: boolean }
 export type AllHit = { where: string; title: string; text: string; when: string; open: { chat?: string; message?: string; href?: string } };

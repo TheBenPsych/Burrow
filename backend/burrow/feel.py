@@ -186,7 +186,10 @@ def offer_steps(reply: str) -> list[str]:
         s = re.sub(r"\b(your|you)\b", lambda m: "my" if m.group(1).lower() == "your" else "me", s)
         s = s[0].upper() + s[1:]
         return [s[:60].rsplit(" ", 1)[0] if len(s) > 60 else s]
-    if re.search(r"^\s*(\*\*)?sources?(\*\*)?\s*:", reply or "", re.I | re.M):
+    # v1.3.1 (Ben's six-part test): not under an answer that also made pages, files or pictures (it would search
+    # the whole list of asks again)
+    many = len(re.findall(r"(?m)^#{1,4}\s", reply or "")) >= 3 or re.search(r"<(artifact|file|picture)\b", reply or "", re.I)
+    if not many and re.search(r"^\s*(\*\*)?sources?(\*\*)?\s*:", reply or "", re.I | re.M):
         return ["Search again with different wording"]
     return []
 

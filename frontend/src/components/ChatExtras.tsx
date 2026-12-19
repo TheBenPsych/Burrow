@@ -1,3 +1,5 @@
+import { FILE_LABEL, FilePart, extOf, splitFiles } from "../files";
+import { downloadMade } from "./ReplyBody";
 // Chat page parts moved out of pages/Chat.tsx in v0.98.0 so that file stays easier to work on.
 import { toast } from "./Toast";
 import { work } from "../work";
@@ -17,7 +19,10 @@ export function ChatFiles({ cid, msgs, pics, pages, onPage, onClose }: { cid: st
   onPage: (id: string) => void; onClose: () => void }) {
   const atts = msgs.flatMap((m) => attachmentsOf(m));
   const imgs = pics.flatMap((p) => p.image_ids.slice(0, 1));
-  const none = !atts.length && !imgs.length && !pages.length;
+  // v1.3.1 (Ben: a Word document the chat made was nowhere to be found): files the AI wrote are listed too
+  const made = msgs.filter((m) => m.role === "assistant").flatMap((m) => splitFiles(m.content || "")
+    .filter((p): p is Extract<FilePart, { kind: "file" }> => p.kind === "file" && p.complete && !!p.content.trim()));
+  const none = !atts.length && !imgs.length && !pages.length && !made.length;
   return (
     <aside className="code-panel side-panel chat-files" aria-label="Files in this chat">
       <div className="cp-head"><b>Files in this chat</b>
@@ -27,6 +32,10 @@ export function ChatFiles({ cid, msgs, pics, pages, onPage, onClose }: { cid: st
         {pages.length > 0 && <><h3 className="cf-h">Pages and documents</h3>
           {pages.map((v) => <button key={v.id} className="cf-row" onClick={() => onPage(v.id)}><IconBook className="ico" />
             <span className="cf-t">{v.title}</span><span className="hint">{v.n > 1 ? `version ${v.n}` : v.type}</span></button>)}</>}
+        {made.length > 0 && <><h3 className="cf-h">Documents it made</h3>
+          {made.map((f, i) => <button key={i} className="cf-row" title="Download" onClick={() => void downloadMade(f.name, f.content)}>
+            <IconFile className="ico" /><span className="cf-t">{f.name}</span>
+            <span className="hint">{FILE_LABEL[extOf(f.name)] ?? "File"} · download</span></button>)}</>}
         {atts.length > 0 && <><h3 className="cf-h">Files you added</h3>
           {atts.map((a) => <button key={a.id} className="cf-row" onClick={() => openSide(a.kind === "image"
             ? { title: a.name, kind: "image", url: attachmentUrl(cid, a.id) }

@@ -952,7 +952,7 @@ def artifact_messages(limit: int = 2000) -> list[dict[str, Any]]:
     rows = connect().execute(
         "SELECT m.id, m.conversation_id, m.content, m.created_at, c.title AS chat_title, c.project_id FROM messages m "
         "JOIN conversations c ON c.id = m.conversation_id WHERE m.role = 'assistant' AND (m.content LIKE '%<artifact%' "
-        "OR m.content LIKE '%```html%' OR m.content LIKE '%```svg%' OR m.content LIKE '%```mermaid%' OR m.content LIKE '%<svg%') "
+        "OR m.content LIKE '%```html%' OR m.content LIKE '%```svg%' OR m.content LIKE '%```mermaid%' OR m.content LIKE '%<svg%' OR m.content LIKE '%<file %') "
         "AND (NOT json_valid(c.settings) OR (COALESCE(json_extract(c.settings, '$.incognito'), 0) = 0 "
         "AND COALESCE(json_extract(c.settings, '$.trashed'), 0) = 0)) "  # v0.90.2 not from chats in the Trash
         "ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?", (limit,)).fetchall()

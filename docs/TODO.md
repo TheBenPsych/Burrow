@@ -174,6 +174,10 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Ben runs both checks again on v1.2.2 (the summary's "Threads:" line says if two ran at once) | To do |
 | Ben: a quick way to press yes on update cards (the autopilot's better picture model card had only "Not now") | Done in v1.2.3 |
 | Ben: "How does Burrow differ from Atomic Chat?" described another project called Burrow, and left a "[4]" with no source | Done in v1.2.3 |
+| Ben's six-part chat test (v1.3.0): made Word doc and game picker page not found anywhere (now in Library, Files in this chat) | Done in v1.3.1 |
+| Ben: "a better way to display everything generated with documents or artifacts in a chat output" ("Made in this reply" strip) | Done in v1.3.1 |
+| Six-part test: Word card overlapped, Thought process showed page code, stale plan card + "Search again" chip, picture lost "pixel style" | Done in v1.3.1 |
+| One good picture per ask instead of 4 (Ben) | Research thread |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
