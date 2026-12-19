@@ -23,6 +23,7 @@ All notable changes to Burrow, newest first. Each version is sorted into **Addit
 - A change sent to a plan that waits for Start now rewrites the plan with the change.
 - Pressing Start while a plan was still being written could put it back to waiting.
 - Threads no longer show "This message didn't get a reply" under their first message.
+- A subscriptions test failed on any day more than two weeks after its sample statement; it now uses a fixed date.
 ## [1.1.3] – 2026-12-18 · What you make shows up in the chat, and real Minecraft blocks
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
