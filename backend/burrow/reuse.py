@@ -21,7 +21,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter
 
-from . import db
+from . import config, db
 
 router = APIRouter()
 
@@ -225,7 +225,7 @@ async def measure(base_url: str, model_id: str | None, text: str) -> float | Non
     if not model_id or len(text) < 2000:
         return None
     try:
-        async with httpx.AsyncClient(timeout=30) as c:
+        async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=30) as c:
             r = await c.post(f"{base_url}/tokenize", json={"content": text})
         n = len(r.json().get("tokens") or []) if r.status_code == 200 else 0
     except (httpx.HTTPError, ValueError):

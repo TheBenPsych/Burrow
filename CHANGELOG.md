@@ -3,6 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.1.4] – 2026-12-19 · Safety: the chat engines only answer Burrow
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **The chat engines now ask for a key that only Burrow knows.** Before, a web page open in your browser could have
+  talked to the chat model on your PC behind Burrow's back. The key is new every time Burrow starts and is never
+  written to a log. Nothing looks or works differently for you.
+- **A list of the engines and tools Burrow uses and their licences**: docs/THIRD-PARTY.md.
+
 ## [1.1.3] – 2026-12-18 · What you make shows up in the chat, and real Minecraft blocks
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

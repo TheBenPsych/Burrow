@@ -721,7 +721,7 @@ class LlamaManager:
             try:
                 self.proc = await asyncio.create_subprocess_exec(
                     *args, stdout=log, stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(),
-                    cwd=os.path.dirname(config.LLAMA_SERVER_BIN) or None,
+                    cwd=os.path.dirname(config.LLAMA_SERVER_BIN) or None, env=config.engine_env(),
                 )
             except OSError as e:
                 self.state, self.error = "error", f"Couldn't start the chat engine: {e}"
@@ -866,7 +866,7 @@ class LlamaManager:
 
     async def _wait_ready(self, proc: asyncio.subprocess.Process | None, timeout: float) -> bool:
         deadline = time.monotonic() + timeout
-        async with httpx.AsyncClient(timeout=3) as client:
+        async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=3) as client:
             while time.monotonic() < deadline:
                 if proc is None or self.proc is not proc or proc.returncode is not None:
                     return False
@@ -933,7 +933,7 @@ class LlamaManager:
                 body["id_slot"] = slot
             finished = wrote = False
             try:
-                async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
+                async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=httpx.Timeout(None, connect=5)) as client:
                     async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
                         if r.status_code != 200:
                             text = (await r.aread()).decode(errors="replace")
@@ -1034,7 +1034,7 @@ class LlamaManager:
             if slot is not None and "id_slot" not in body:
                 body["id_slot"] = slot
             try:
-                async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
+                async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=httpx.Timeout(None, connect=5)) as client:
                     async with client.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
                         if r.status_code != 200:
                             text = (await r.aread()).decode(errors="replace")
@@ -1111,7 +1111,7 @@ class LlamaManager:
         if 1 in goals._active.values():  # v0.91.4 a thread is writing in that lane: never wipe its work mid-step
             return
         try:
-            async with httpx.AsyncClient(timeout=5) as c:
+            async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=5) as c:
                 await c.post(self.base_url + "/slots/1", params={"action": "erase"})
         except Exception:  # noqa: BLE001 - an engine without the slots endpoint just tries again as it is
             pass

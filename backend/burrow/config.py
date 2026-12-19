@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "1.1.3"
+VERSION = "1.1.4"
 
 
 def _path(name: str, default: str) -> Path:
@@ -109,6 +109,18 @@ PRELOAD = os.environ.get("BURROW_PRELOAD", "1") != "0"
 # (a better chat title, a voice install, shut down...) could be garbage-collected halfway. background() holds on to
 # each one until it finishes.
 _background: set = set()
+
+
+# v1.1.4: both chat engines only answer callers that know this key (new at every start of Burrow). Without it any web
+# page open in a browser on this PC could talk to the engine on its local port. Handed to the engine through its
+# environment (LLAMA_API_KEY), so it never shows in a log or a process list.
+ENGINE_KEY = os.environ.get("BURROW_ENGINE_KEY") or __import__("secrets").token_urlsafe(32)
+ENGINE_AUTH = {"Authorization": "Bearer " + ENGINE_KEY}
+
+
+def engine_env(extra: dict | None = None) -> dict:
+    """The environment for a chat engine process: Burrow's own plus the key the engine must ask callers for."""
+    return {**os.environ, **(extra or {}), "LLAMA_API_KEY": ENGINE_KEY}
 
 
 def background(coro):  # noqa: ANN001 - any coroutine; returns its Task

@@ -23,7 +23,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, HTTPException
 
-from . import db
+from . import config, db
 
 router = APIRouter()
 
@@ -270,7 +270,7 @@ async def check_levels(base_url: str, model_id: str) -> bool | None:
             {"role": "user", "content": marker}]
     out: dict[str, str] = {}
     try:
-        async with httpx.AsyncClient(timeout=20) as client:
+        async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=20) as client:
             for level in ("low", "high"):
                 r = await client.post(base_url + "/apply-template",
                                       json={"messages": msgs, "chat_template_kwargs": {"reasoning_effort": level}})
