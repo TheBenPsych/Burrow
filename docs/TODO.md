@@ -551,3 +551,9 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Lag while browsing and downloading: lighter Hugging Face size checks | Done (release train) |
 | One memory slider (card first, then normal RAM) that the lists and picks follow | Done (release train) |
 | Friend to check the numbers and lag on his PC | To do (Ben's friend) |
+
+## Windows test fix (2026-12-19)
+
+| Item | Status |
+| --- | --- |
+| Windows CI: fast-mode training test failed because the second start came before the first run's clean-up ended | Done (release train) |

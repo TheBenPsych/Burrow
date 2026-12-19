@@ -43,6 +43,13 @@ def wait_state(client, cid, states, timeout=60):
     while time.time() < deadline:
         s = client.get(f"/api/characters/{cid}/training").json()["session"]
         if s and s["state"] in states:
+            if s["state"] in ("done", "error", "cancelled"):
+                # The run says done before its clean-up ends (deleting the run folder takes a few tries on Windows).
+                # Until then a new start is refused as "already training", so wait for the clean-up too.
+                from burrow import training
+                task = training.trainer.task
+                while task and not task.done() and time.time() < deadline:
+                    time.sleep(0.05)
             return s
         time.sleep(0.1)
     raise AssertionError(f"training stuck: {s}")
@@ -281,7 +288,8 @@ def test_fast_mode_falls_back_to_the_memory_saver(client, monkeypatch):
     assert "gradient_checkpointing" in seen["flags"]
     # plenty of room and no trouble: trains without the memory saver
     monkeypatch.setenv("FAKE_TRAIN_FAIL", "")
-    client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
+    r = client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
+    assert r.status_code == 200, r.text
     s = wait_state(client, ch["id"], ["done", "error"])
     assert s["state"] == "done" and s["settings"]["fast"] is True
     assert "gradient_checkpointing" not in json.loads(open(os.environ["FAKE_TRAIN_SEEN"]).read())["flags"]
@@ -310,7 +318,8 @@ def test_fast_mode_that_crawls_restarts_with_the_memory_saver(client, monkeypatc
         float(db.get_setting("train_sec_per_step")) <= training.SPILL_FACTOR * 0.02 * 2
     # next time: straight to the memory saver
     monkeypatch.setenv("FAKE_TRAIN_FAIL", "")
-    client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
+    r = client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
+    assert r.status_code == 200, r.text
     s = wait_state(client, ch["id"], ["done", "error"])
     assert s["state"] == "done" and s["settings"]["fast"] is False
     db.set_setting("train_no_fast", False)
