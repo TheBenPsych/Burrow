@@ -71,3 +71,18 @@ export const MODE_TEXT: Record<RecSetup["mode"], string> = {
   image_only: "Just a picture model.",
   video_only: "Video models. Burrow puts the chat model away while a clip renders.",
 };
+
+// v1.1.0: every other kind of model Burrow uses (video, voices, music, picture tools, 3D, helpers), for Models → Tools.
+export type ExtraItem = {
+  id: string; group: string; label: string; about: string; size_mb: number; missing_mb: number; ready: boolean;
+  downloading: boolean; need_mb: number; fit: "fits" | "tight" | "too_big" | "unknown" | "cpu"; progress: number | null;
+  error: string; licence: string; page: string; page_section?: string; page_label: string; recommended?: boolean;
+  auto?: boolean; gated?: boolean; needs?: string; status?: string;
+};
+export type ExtraGroup = { id: string; label: string; about: string };
+export type Extras = { groups: ExtraGroup[]; items: ExtraItem[]; budget_mb: number; installed: number; total: number };
+
+export const extrasApi = {
+  list: () => call<Extras>("GET", "/api/models/extras"),
+  install: (id: string) => call<{ ok: boolean; items: ExtraItem[] }>("POST", `/api/models/extras/${encodeURIComponent(id)}/install`),
+};

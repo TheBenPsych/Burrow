@@ -49,7 +49,6 @@ import { BrowserPage } from "./pages/Browser";
 import { ImagesPage } from "./pages/Images";
 import { ModelsPage } from "./pages/Models";
 import { SettingsPage } from "./pages/Settings";
-import { SetupsPage } from "./pages/Setups";
 import { TrainingPage } from "./pages/Training";
 import { CodePage } from "./pages/Code";
 import { WritePage } from "./pages/Write";
@@ -345,7 +344,7 @@ export function App() {
   const pageFor = (route: { page: string; id: string | null }): ReactNode => {
   let body: ReactNode;
   switch (route.page) {
-    case "setups": body = <SetupsPage go={go} />; break;
+    case "setups": body = <ModelsPage sys={sys} refreshSys={refreshSys} section="setups" go={go} />; break;  // v1.1.0: now inside Models
     case "models": body = <ModelsPage sys={sys} refreshSys={refreshSys} section={route.id} go={go} />; break;
     case "characters": body = <CharactersPage onChat={(id) => newChatWith(id)} />; break;
     case "projects": body = <ProjectsPage go={go} onChanged={refreshConvs} />; break;

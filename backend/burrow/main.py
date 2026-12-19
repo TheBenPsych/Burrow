@@ -36,7 +36,7 @@ from . import agent, goals, inbox, learn, storypilot
 from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
 from . import scenecheck, picturecheck, refpics  # noqa: F401  (v1.1.0 picture checks; v1.1.2 reference pictures)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
-from . import usage
+from . import usage, extras
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -146,6 +146,7 @@ app.include_router(recipes.router)
 app.include_router(scanner.router)
 app.include_router(bridges.router)
 app.include_router(usage.router)  # v0.77.0
+app.include_router(extras.router)  # v1.1.0 every other kind of model on the Models page
 app.include_router(everyday.router)
 app.include_router(learning.router)
 app.include_router(studio.router)

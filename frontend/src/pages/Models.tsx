@@ -1,26 +1,32 @@
 import { AutopilotNotes } from "../components/Autopilot";
-import { useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useState } from "react";
 import { Download, HubRepo, HubResult, InstalledModel, ModelUpdate, SystemInfo, api, fmtBytes, fmtGB, fmtNum } from "../api";
 import { ImageBrowse, ImageInstalled } from "./ImageModels";
-import { IconCheck, IconDownload, IconGauge, IconHeart, IconImage, IconPause, IconPlay, IconRefresh, IconStar, IconTrash, IconX } from "../components/icons";
+import { IconBox, IconChat, IconCheck, IconDownload, IconGauge, IconHeart, IconImage, IconLayers, IconWand, IconPause, IconPlay, IconRefresh, IconStar, IconTrash, IconX } from "../components/icons";
 import { GlyphSvg } from "../components/glyphs";
 import { Modal } from "../components/Modal";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
 import { ChatPicks } from "../components/ChatPicks";
+import { SetupGallery } from "../components/SetupGallery";
+import { ToolModels } from "../components/ToolModels";
 
 const QUICK = ["uncensored", "abliterated", "roleplay", "story", "Qwen", "Gemma", "Mistral"];
 
-type Tab = "installed" | "get" | "images" | "get-image";
+type Tab = "installed" | "images" | "setups" | "get" | "get-image" | "tools";
+const TABS: Tab[] = ["installed", "images", "setups", "get", "get-image", "tools"];
 
+// v1.1.0 (Ben): one place to get every kind of model. Recommended setups come first, then searching for chat and
+// picture models, then everything else Burrow's tools use; "My models" holds what is installed (chat and pictures).
 export function ModelsPage({ sys, refreshSys, section, go }: {
   sys: SystemInfo | null; refreshSys: () => void; section: string | null; go: (page: string, id?: string) => void;
 }) {
-  const tab: Tab = (["get", "images", "get-image"].includes(section || "") ? section : "installed") as Tab;
-  const setTab = (t: Tab) => go("models", t === "installed" ? undefined : t);
+  const asked = (TABS.includes(section as Tab) ? section : null) as Tab | null;
   const [imageReload, setImageReload] = useState(0);
   const [dls, setDls] = useState<Download[]>([]);
   const [installed, setInstalled] = useState<InstalledModel[] | null>(null);
+  const tab: Tab = asked ?? (installed && installed.length === 0 ? "setups" : "installed");
+  const setTab = (t: Tab) => go("models", t === "installed" ? undefined : t);
 
   const loadInstalled = useCallback(() => api.models().then(setInstalled).catch(() => setInstalled([])), []);
   useEffect(() => { loadInstalled(); }, [loadInstalled]);
@@ -48,33 +54,47 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
     return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", shown); };
   }, [loadInstalled]);
 
-  useEffect(() => {
-    if (installed && installed.length === 0 && tab === "installed") setTab("get");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [installed?.length]);
+  const started = () => api.downloads().then(setDls);
+  const mine = tab === "installed" || tab === "images";
+  const NAV: { id: Tab; label: string; icon: ReactNode; hint: string; on?: boolean }[] = [
+    { id: "setups", label: "Recommended", icon: <IconWand />, hint: "Ready-made setups that fit your PC" },
+    { id: "get", label: "Chat models", icon: <IconChat />, hint: "Search Hugging Face for chat models" },
+    { id: "get-image", label: "Picture models", icon: <IconImage />, hint: "Search Civitai and Hugging Face for picture models and LoRAs" },
+    { id: "tools", label: "Video, voice & more", icon: <IconLayers />, hint: "Video, voices, music, picture tools, 3D and helpers" },
+    { id: "installed", label: "My models", icon: <IconBox />, hint: "What you have installed", on: mine },
+  ];
 
   return (
     <>
-      <div className="topbar"><h1>Models</h1>
+      <div className="topbar models-top"><h1>Models</h1>
         <button className="btn ghost" onClick={() => go("compare")} title="Send one message to two models and pick the better reply">Compare two models</button>
         <button className="btn ghost" onClick={() => go("modeltest")} title="Ready-made coding, reasoning and writing tests on several models, with speed and memory numbers">Test models</button></div>
-      <div className="page narrow">
-        <div>
+      <div className="page models-page">
+        <div className="models-wrap">
           <FirstTime id="memory" />
           <AutopilotNotes />
-          <Downloads dls={dls} onChange={() => api.downloads().then(setDls)} />
-          <div className="tabs">
-            <button className={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
-              My chat models {installed ? `(${installed.length})` : ""}</button>
-            <button className={tab === "get" ? "on" : ""} onClick={() => setTab("get")}>Get chat models</button>
-            <button className={tab === "images" ? "on" : ""} onClick={() => setTab("images")}>My image models</button>
-            <button className={tab === "get-image" ? "on" : ""} onClick={() => setTab("get-image")}>Get image models</button>
-          </div>
-          {tab === "installed" && <Installed models={installed} sys={sys} reload={loadInstalled} refreshSys={refreshSys} onGet={() => setTab("get")}
-            onStarted={() => api.downloads().then(setDls)} />}
-          {tab === "get" && <Browse sys={sys} go={go} onStarted={() => api.downloads().then(setDls)} />}
-          {tab === "images" && <ImageInstalled reloadKey={imageReload} onGet={() => setTab("get-image")} onStarted={() => api.downloads().then(setDls)} />}
-          {tab === "get-image" && <ImageBrowse onStarted={() => api.downloads().then(setDls)} />}
+          <nav className="models-nav" aria-label="Models">
+            {NAV.map((n) => (
+              <button key={n.id} className={(n.on ?? tab === n.id) ? "on" : ""} aria-current={(n.on ?? tab === n.id) ? "page" : undefined}
+                onClick={() => setTab(n.id)} title={n.hint}>
+                {n.icon}<span>{n.label}</span>
+                {n.id === "installed" && installed ? <span className="n">{installed.length}</span> : null}
+              </button>))}
+          </nav>
+          <Downloads dls={dls} onChange={started} />
+          {mine && <div className="seg models-sub" role="tablist" aria-label="Which models">
+            <button role="tab" aria-selected={tab === "installed"} className={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
+              Chat models {installed ? `(${installed.length})` : ""}</button>
+            <button role="tab" aria-selected={tab === "images"} className={tab === "images" ? "on" : ""} onClick={() => setTab("images")}>Picture models and LoRAs</button>
+            <button role="tab" aria-selected={false} onClick={() => setTab("tools")}>Video, voice & more</button>
+          </div>}
+          {tab === "setups" && <SetupGallery go={go} onStarted={started} />}
+          {tab === "installed" && <Installed models={installed} sys={sys} reload={loadInstalled} refreshSys={refreshSys} onGet={() => setTab("setups")}
+            onStarted={started} />}
+          {tab === "get" && <Browse sys={sys} go={go} onStarted={started} />}
+          {tab === "images" && <ImageInstalled reloadKey={imageReload} onGet={() => setTab("get-image")} onStarted={started} />}
+          {tab === "get-image" && <ImageBrowse onStarted={started} />}
+          {tab === "tools" && <ToolModels go={go} onStarted={started} reloadKey={imageReload} />}
         </div>
       </div>
     </>
@@ -86,7 +106,8 @@ function Downloads({ dls, onChange }: { dls: Download[]; onChange: () => void })
   const live = dls.filter((d) => d.state === "queued" || d.state === "downloading").length;
   const paused = dls.filter((d) => d.state === "paused").length;
   return (
-    <div className="list" style={{ marginBottom: 20 }}>
+    <div className="list models-dls" style={{ marginBottom: 20 }}>
+      <div className="models-dls-head">Downloads</div>
       {(live > 1 || paused > 1 || (live && paused)) && (
         <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
           {live > 0 && <button className="btn small ghost" onClick={() => api.pauseAll().then(onChange)}><IconPause /> Pause all</button>}
