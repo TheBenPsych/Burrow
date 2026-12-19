@@ -140,3 +140,26 @@ def test_better_model_is_downloaded_while_away_then_offered(client, monkeypatch)
     assert autopilot._offers()["s1"]["state"] == "ready" and tested == [(state["row"]["id"], old)]
     assert client.post("/api/autopilot/offers/s1/dismiss").json()["ok"]
     assert not client.get("/api/autopilot").json()["offers"]
+
+
+def test_picture_offer_has_a_switch_now_button(client, monkeypatch):
+    """v1.2.3 (Ben: "a quick way to press yes"): a better picture model offer could only be dismissed."""
+    from burrow import autopilot, db, pictures
+    db.upsert_model({"id": "ckpt__pilot_old", "kind": "checkpoint", "repo": "o", "name": "Old real", "files": ["o.safetensors"],
+                     "size_bytes": 1})
+    db.upsert_model({"id": "ckpt__pilot_new", "kind": "checkpoint", "repo": "z", "name": "Z-Image Turbo",
+                     "files": ["z.safetensors"], "size_bytes": 1})
+    row = db.get_model("ckpt__pilot_new")
+    monkeypatch.setattr(autopilot, "_chat_pick", lambda sid: ({"name": "Z-Image Turbo"}, row))
+    db.set_setting("model_offers", {"real1": {"project": "realistic", "label": "Realistic pictures", "state": "ready",
+                                              "old": "", "names": ["Z-Image Turbo"], "at": 0}})
+    offer = client.get("/api/autopilot").json()["offers"][0]
+    assert offer["new"] == "ckpt__pilot_new"  # an offer saved before the fix gets its model too
+    monkeypatch.setattr(pictures, "image_models", lambda: [db.get_model("ckpt__pilot_old"), row])
+    assert client.post("/api/autopilot/switch/ckpt__pilot_new").json()["ok"]
+    assert db.get_setting("picture_default") == "ckpt__pilot_new"
+    assert autopilot._offers()["real1"]["state"] == "switched"
+    conv = client.post("/api/conversations", json={}).json()
+    assert pictures.pick_model(conv)["id"] == "ckpt__pilot_new"
+    db.set_setting("picture_default", "")
+    db.set_setting("model_offers", {})

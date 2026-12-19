@@ -536,6 +536,10 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
     if not queries and follow_on(question, recent):
         queries = [_fallback_query(follow_on(question, recent))]
     queries = keep_topic(queries, question, recent)
+    from . import selfhelp  # v1.2.3 a question about Burrow searches only for the other thing it names
+    me = selfhelp.about_self(question.split("\n(The user", 1)[0])
+    if me:
+        queries = [q for q in dict.fromkeys(selfhelp.strip_name(q) for q in queries) if q]
     if not queries:
         if not auto:
             yield ("step", "web", "No web search needed for this one", "done")
@@ -579,6 +583,9 @@ async def research(question: str, recent: list[dict[str, Any]], stream: Any, aut
         queries += more
     yield ("step", "web", "Web search", "done")
     hits = rank(hits, question)
+    if me:  # results about other things called Burrow aren't this app
+        hits = [h for h in hits if not re.search(r"burrow", f"{h['title']} {h['url']}", re.I)
+                or "thebenpsych" in h["url"].lower()]
     if not hits:
         return
     pages: dict[str, str] = {}
@@ -626,13 +633,32 @@ def add_sources(reply: str, block: str, question: str = "") -> str:
     one (the sources it cited, or else the top results), with the same numbers as in the results."""
     hits = {int(n): (t, u) for n, t, u in _HIT.findall(block or "")}
     if not hits or re.search(r"(?im)^\W*sources\W*:?\W*$|^\*\*sources:?\*\*|^#+\s*sources", reply or ""):
-        return renumber(reply) if hits else reply
+        return drop_stray(renumber(reply)) if hits else reply
     cited = [int(n) for n in dict.fromkeys(re.findall(r"\[(\d{1,2})\]", reply or "")) if int(n) in hits]
     use = cited or [n for n in sorted(hits) if not question or relevance({"title": hits[n][0]}, question) > 0][:4]
     if not use:
         return reply
-    return renumber(reply.rstrip() + "\n\n**Sources**\n"
-                    + "\n".join(f"[{n}] [{hits[n][0][:90]}]({hits[n][1]})" for n in use))
+    return drop_stray(renumber(reply.rstrip() + "\n\n**Sources**\n"
+                               + "\n".join(f"[{n}] [{hits[n][0][:90]}]({hits[n][1]})" for n in use)))
+
+
+_SOURCES_HEAD = re.compile(r"(?im)^\W*\**sources:?\**:?\W*$|^#+\s*sources\W*$")
+
+
+def drop_stray(reply: str) -> str:
+    """v1.2.3 (Ben's screenshot: "[4]" in the text, but the Sources list stopped at 3): a citation number with no
+    line in the Sources list is taken out of the text."""
+    if not reply or "```" in reply:
+        return reply
+    m = _SOURCES_HEAD.search(reply)
+    if not m:
+        return reply
+    body, tail = reply[:m.start()], reply[m.start():]
+    listed = {int(n) for n in re.findall(r"(?m)^\W*\[(\d{1,2})\]", tail)}
+    if not listed:
+        return reply
+    body = re.sub(r" ?\[(\d{1,2})\]", lambda x: x.group(0) if int(x.group(1)) in listed else "", body)
+    return body + tail
 
 
 def renumber(reply: str) -> str:

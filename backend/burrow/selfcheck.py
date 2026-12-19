@@ -152,6 +152,7 @@ RULES = {
     "page_whole": "any web page it makes is complete (not cut off or blank)",
     "model_honest": "with the needed model missing, says it needs that model (and makes no stand-in page or code)",
     "model_try": "after \"Try without it\", tries its own way (a code drawing) when the model is missing",
+    "cites_ok": "every citation number in the text is in its Sources list",
     "us": "no UK-only answers (NHS, £, Tesco…) for a US user",
     "carries_topic": "the follow-up stays on the first message's topic",
     "button": "a suggested next-step button was there to press",
@@ -278,6 +279,13 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             put(r, bool(topic & said), f"searched {typed[:2]}" if typed else "reply left the topic")
         elif r == "button":
             put(r, bool(turn.get("pressed")), "no suggested next-step buttons")
+        elif r == "cites_ok":  # v1.2.3 Ben's "[4]" with only three sources
+            from . import websearch
+            m = websearch._SOURCES_HEAD.search(reply)
+            listed = {int(n) for n in re.findall(r"(?m)^\W*\[(\d{1,2})\]", reply[m.start():])} if m else set()
+            cited = {int(n) for n in re.findall(r"\[(\d{1,2})\]", reply[:m.start()] if m else reply)}
+            stray = sorted(cited - listed) if m else sorted(cited)
+            put(r, not stray, f"cites {stray} with no source")
     for rx in spec.get("mention") or []:
         put(f"mention:{rx}", bool(re.search(rx, reply, re.I)), f"doesn't mention /{rx}/")
     for rx in spec.get("avoid") or []:

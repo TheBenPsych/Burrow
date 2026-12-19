@@ -348,10 +348,12 @@ def _chat_pick(sid: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     if not s:
         return None, None
     data = recommend.current()
-    for p in s.get("picks", []):
-        m = data["models"].get(p["model"]) or {}
-        if m.get("role") == "chat":
-            return m, recommend.installed(m)
+    # v1.2.3 (Ben's "Realistic pictures" offer had only "Not now"): a setup with no chat model offers its picture model
+    for role in ("chat", "image"):
+        for p in s.get("picks", []):
+            m = data["models"].get(p["model"]) or {}
+            if m.get("role") == role and m.get("source") != "soon":
+                return m, recommend.installed(m)
     return None, None
 
 
@@ -396,16 +398,21 @@ async def check_offers() -> None:
 def switch(new_id: str) -> dict[str, Any]:
     """Use the new model from now on. The old one stays installed (remove it when you're happy)."""
     m = db.get_model(new_id)
-    if not m or m["kind"] != "llm":
+    if not m or m["kind"] not in ("llm", "checkpoint", "diffusion_model"):
         raise HTTPException(404, "That model isn't installed.")
-    before = db.get_setting("last_model", None)
-    db.set_setting("last_model", {"model_id": new_id, "ctx": tuned_ctx(new_id), "gpu_layers": None})
+    if m["kind"] == "llm":
+        key, before = "last_model", db.get_setting("last_model", None)
+        db.set_setting("last_model", {"model_id": new_id, "ctx": tuned_ctx(new_id), "gpu_layers": None})
+        said = "It loads next time a chat needs the model."
+    else:  # v1.2.3 a picture model: new pictures use it (a chat's own pick and a character's trained look still win)
+        key, before = "picture_default", db.get_setting("picture_default", "")
+        db.set_setting("picture_default", new_id)
+        said = "New pictures use it from now on."
     for sid, offer in _offers().items():
         if offer.get("new") == new_id:
             offer["state"] = "switched"
             _save_offer(sid, offer)
-    autolog.record("settings", f"Switched to {m['name']}. It loads next time a chat needs the model.",
-                   {"kind": "settings", "before": {"last_model": before}})
+    autolog.record("settings", f"Switched to {m['name']}. {said}", {"kind": "settings", "before": {key: before}})
     return {"ok": True, "name": m["name"]}
 
 
@@ -456,13 +463,29 @@ class TasteIn(BaseModel):
     old_id: str = Field("", max_length=200)
 
 
+def _fill_new() -> dict[str, Any]:
+    """v1.2.3 offers that became ready without the new model's id (picture setups, before this fix) get it now, so
+    the card has a Switch now button."""
+    offers = _offers()
+    for sid, o in offers.items():
+        if o.get("state") == "ready" and not o.get("new"):
+            try:
+                _entry, row = _chat_pick(sid)
+            except Exception:  # noqa: BLE001
+                row = None
+            if row:
+                o["new"] = row["id"]
+                _save_offer(sid, o)
+    return offers
+
+
 @router.get("/api/autopilot")
 def overview() -> dict[str, Any]:
     tuning = _tuning()
     models = {m["id"]: m["name"] for m in db.list_models("llm")}
     return {
         "on": on(), "downloads": bool(db.get_setting("auto_model_downloads", True)),
-        "offers": [{"id": sid, **o} for sid, o in _offers().items() if o.get("state") != "dismissed"],
+        "offers": [{"id": sid, **o} for sid, o in _fill_new().items() if o.get("state") != "dismissed"],
         "tests": [public(t) for t in _tests().values()],
         "tuning": [{"id": k, "name": models[k], **v} for k, v in tuning.items() if k in models],
         "unused": unused(),

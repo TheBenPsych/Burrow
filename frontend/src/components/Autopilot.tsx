@@ -18,7 +18,7 @@ function Taste({ t, onChange }: { t: TasteTest; onChange: (t: TasteTest | null) 
       <b>Taste test: {t.new_name} against {t.old_name}</b>
       <div>{won ? `You preferred ${won} (${t.verdict === "new" ? t.new_wins : t.old_wins} of ${t.items.length}).` : "It was a tie."}</div>
       <div className="row" style={{ marginTop: 8 }}>
-        {t.verdict === "new" && <button className="btn small" onClick={async () => { const r = await pilot.switchTo(t.new); toast(`Switched to ${r.name}`); }}>
+        {t.verdict === "new" && <button className="btn small primary" onClick={async () => { const r = await pilot.switchTo(t.new); toast(`Switched to ${r.name}`); }}>
           Switch to {t.new_name}</button>}
         <button className="btn small ghost" onClick={async () => { await pilot.dropTest(t.new); onChange(null); }}>Done</button>
       </div>
@@ -65,7 +65,11 @@ export function AutopilotNotes() {
           <div>{o.state === "downloading" ? "Downloading while you're away." : o.state === "testing" ? "Downloaded. Burrow is testing it."
             : "Ready. Your current model stays until you switch."}</div>
           {o.state === "ready" && <div className="row" style={{ marginTop: 8 }}>
-            {o.new && <button className="btn small" onClick={async () => { const r = await pilot.switchTo(o.new!); toast(`Switched to ${r.name}`); setA(await pilot.get()); }}>Switch to it</button>}
+            {/* v1.2.3 (Ben: "a quick way to press yes"): a clear yes button on every ready offer */}
+            {o.new ? <button className="btn small primary" onClick={async () => {
+              try { const r = await pilot.switchTo(o.new!); toast(`Switched to ${r.name}`); setA(await pilot.get()); }
+              catch (e) { toast((e as Error).message); } }}>Switch now</button>
+              : <button className="btn small primary" onClick={() => { location.hash = "#/models"; }}>Open Models</button>}
             <button className="btn small ghost" onClick={async () => { await pilot.dismiss(o.id); setA(await pilot.get()); }}>Not now</button>
           </div>}
         </div>

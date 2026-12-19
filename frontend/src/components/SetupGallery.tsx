@@ -122,7 +122,15 @@ export function SetupGallery({ go, onStarted }: { go: (page: string, id?: string
         </div>
       </div>}
       {data.newer.length > 0 && <div className="notice warn">Better models are now recommended for: {data.newer.map((n) => n.label).join(", ")}.
-        Open the setup and press Install to get them. Your old models stay until you delete them in My models.</div>}
+        Press Get it to download them. Your old models stay until you delete them in My models.
+        {/* v1.2.3 (Ben: "a quick way to press yes"): one press per setup, no hunting for its Install button */}
+        <div className="row" style={{ marginTop: 8, flexWrap: "wrap" }}>
+          {data.newer.map((n) => <button key={n.id} className="btn small primary" disabled={!!started["new:" + n.id]} onClick={async () => {
+            setErr("");
+            try { await recApi.install(n.id); setStarted((s) => ({ ...s, ["new:" + n.id]: true })); onStarted(); reload(); }
+            catch (e) { setErr((e as Error).message); }
+          }}>{started["new:" + n.id] ? `Getting ${n.label}…` : `Get it: ${n.label}`}</button>)}
+        </div></div>}
 
       <div className="sg-filters" role="tablist" aria-label="Show setups for">
         {FILTERS.filter((f) => f.id === "all" || counts[f.id]).map((f) => (
