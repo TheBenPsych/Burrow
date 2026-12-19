@@ -1,7 +1,7 @@
 """Story music and sound effects (v0.39.0).
 
 Two optional engines, both run by the picture engine like everything else on the graphics card:
-- **Songs and music**: ACE-Step 1.5 (turbo, all-in-one file from Comfy-Org/ace_step_1.5_ComfyUI_files, MIT). Style
+- **Songs and music**: ACE-Step 1.5 (turbo, all-in-one file from Comfy-Org/ACE-Step-1.5 (renamed from ace_step_1.5_ComfyUI_files, Dec 2026), MIT). Style
   words plus optional lyrics make a song with singing, or an instrumental, from 10 seconds to 4 minutes. A song
   takes seconds on an RTX 3090.
 - **Sound effects**: Stable Audio 3 Medium (Comfy-Org/stable-audio-3, Stability AI Community Licence: free for
@@ -34,7 +34,7 @@ router = APIRouter()
 AUDIO_DIR = config.DATA_DIR / "audio"
 
 SONG = register(Kit("music", "Songs and music", {
-    "aio": {"repo": "Comfy-Org/ace_step_1.5_ComfyUI_files", "path": "ace_step_1.5_turbo_aio.safetensors",
+    "aio": {"repo": "Comfy-Org/ACE-Step-1.5", "path": "checkpoints/ace_step_1.5_turbo_aio.safetensors",
             "kind": "checkpoint", "size_mb": 9800, "label": "ACE-Step 1.5 turbo (music, singing and lyrics)"},
 }, licence="MIT", ram_mb=8000, need_mb=lambda p: {"need_mb": 12500, "min_mb": 9000},
     about="Songs with singing (your lyrics or the AI's), or instrumentals. 10 seconds to 4 minutes."))

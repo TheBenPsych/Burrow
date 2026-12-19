@@ -53,7 +53,8 @@ export type TrainChar = { character_id: string; name: string; session: TrainSess
   tuned?: { model_id: string; model_name: string; strength: number; main: boolean }[];  // v0.93.0
   bank?: { count: number; full: number; ids: string[] } };
 export type ZimageTrainer = { state: string; step: string; error: string; done: number; total: number; ready: boolean; adapter: boolean };
-export type TrainOverview = { installed: boolean; zimage_trainer?: ZimageTrainer; running: TrainRunning | null;
+export type SdxlTrainer = { state: string; step: string; error: string; ready: boolean; can_install: boolean };
+export type TrainOverview = { installed: boolean; zimage_trainer?: ZimageTrainer; sdxl_trainer?: SdxlTrainer; running: TrainRunning | null;
   presets: Record<string, { label: string; passes: number; hint: string }>; defaults: TrainSettings; optimizers: string[];
   best: [number, number]; min: number; max: number; sec_per_step: number; prep_s: number; characters: TrainChar[];
   train_models?: TrainModel[]; family_bases?: Record<string, { name: string; civitai_model: number; size_gb: number }> };
@@ -450,6 +451,7 @@ export const api = {
     req<ImageJob>("POST", `/api/characters/${id}/picture`, p),
   training: () => req<TrainOverview>("GET", "/api/training"),
   zimageTrainerInstall: () => req<ZimageTrainer>("POST", "/api/training/zimage/install"),
+  sdxlTrainerInstall: () => req<SdxlTrainer>("POST", "/api/training/sdxl/install"),
   charTraining: (id: string) => req<TrainChar>("GET", `/api/characters/${id}/training`),
   trainCollect: (id: string, count: number, outfits: TrainOutfits = "same", model_id = "") =>
     req<TrainSession>("POST", `/api/characters/${id}/training/collect`, { count, outfits, model_id }),

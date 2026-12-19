@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import logging
 import re
 import threading
 import time
@@ -236,11 +237,35 @@ async def speak(body: SpeakIn) -> Response:
 
 # ---------------- speech to text ----------------
 
+def decode_audio(data: bytes, rate: int = 16000) -> Any:
+    """The recording as 16 kHz mono float32, for Whisper. faster-whisper 1.2.1's own decoder passes
+    metadata_errors= to av.open, which PyAV 17+ no longer takes (TypeError on every recording; found on Ben's PC,
+    v1.3.0). Same steps, without that argument."""
+    import av
+    import numpy as np
+    resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=rate)
+    parts: list[Any] = []
+    with av.open(io.BytesIO(data), mode="r") as container:
+        for frame in container.decode(audio=0):
+            try:
+                frame.pts = None
+                for out in resampler.resample(frame):
+                    parts.append(out.to_ndarray().reshape(-1))
+            except av.error.InvalidDataError:  # a damaged frame in a browser recording: skip it
+                continue
+        for out in resampler.resample(None):  # what the resampler still holds
+            parts.append(out.to_ndarray().reshape(-1))
+    if not parts:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(parts).astype(np.float32) / 32768.0
+
+
 def transcribe(data: bytes, language: str | None) -> dict[str, Any]:
     model = _whisper()
+    audio = decode_audio(data)
     t0 = time.monotonic()
     with _run_lock:
-        segments, info = model.transcribe(io.BytesIO(data), language=language or None, vad_filter=True, beam_size=1)
+        segments, info = model.transcribe(audio, language=language or None, vad_filter=True, beam_size=1)
         text = " ".join(s.text.strip() for s in segments).strip()
     return {"text": text, "language": getattr(info, "language", ""), "seconds": round(time.monotonic() - t0, 2)}
 
@@ -263,6 +288,7 @@ async def listen(request: Request, language: str = "") -> dict[str, Any]:
     except HTTPException:
         raise
     except Exception as e:  # noqa: BLE001 - a broken recording shouldn't look like a crash
+        logging.exception("Talk to type failed")  # v1.3.x: the reason was lost before (only the class name was shown)
         raise HTTPException(400, f"Couldn't understand that recording ({e.__class__.__name__}). Try again.") from e
 
 

@@ -22,6 +22,7 @@ COVERED = {
     "/api/3d/scan/install", "/api/editor/install", "/api/figures/install", "/api/music/install/{}",
     "/api/talk/install/{}", "/api/colorizer/install", "/api/video/engines/{}/install", "/api/voice/install",
     "/api/voice/feeling/install", "/api/speed/install", "/api/video/long/install", "/api/training/zimage/install",
+    "/api/training/sdxl/install",
     "/api/video/sound/install", "/api/anima/install",
     "/api/models/extras/{}/install",  # v1.2.0 Models → Video, voice & more (test_tool_models_get_it below)
     # these go through recommend.get_model / recommend.install, checked in test_recommend*.py with a fake Hub
@@ -103,7 +104,7 @@ def test_every_model_get_it_queues_a_download(client):
 
 def test_engine_installers_start(client, monkeypatch):
     """Talk to type, feelings and the speed kit install with their own steps: the route must start them."""
-    from burrow import speedup, voice, voice_plus, zimagetrain
+    from burrow import config, sdxltrain, speedup, voice, voice_plus, zimagetrain
     started = []
 
     async def fake(*a, **k):
@@ -115,19 +116,22 @@ def test_engine_installers_start(client, monkeypatch):
     monkeypatch.setattr(voice_plus, "installed", lambda: False)
     monkeypatch.setattr(speedup, "_install_task", fake)
     monkeypatch.setattr(zimagetrain, "_do_install", fake)
+    monkeypatch.setattr(sdxltrain, "_do_install", fake)
+    monkeypatch.setattr(config, "_NATIVE", True)  # the Windows app sets the SDXL trainer up itself
     part = next(iter(voice._state))
     for path, body in (("/api/voice/install", {"part": part}), ("/api/voice/feeling/install", None),
-                       ("/api/speed/install", None), ("/api/training/zimage/install", None)):
+                       ("/api/speed/install", None), ("/api/training/zimage/install", None),
+                       ("/api/training/sdxl/install", None)):
         r = client.post(path, json=body)
         assert r.status_code < 400, (path, r.status_code, r.text[:200])
     for _ in range(20):
-        if len(started) >= 4:
+        if len(started) >= 5:
             break
         asyncio.run(asyncio.sleep(0.05))
     voice._state[part].update(state="idle")
     voice_plus._install.update(state="idle")
     speedup.install.update(state="idle")
-    assert len(started) >= 4, started
+    assert len(started) >= 5, started
 
 
 def test_tool_models_get_it_queues_a_download(client):

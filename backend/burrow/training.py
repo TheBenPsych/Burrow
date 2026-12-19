@@ -34,7 +34,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import cards, comfy, config, db, downloads, gpu, hold, host, images, lineage, llm, lookbank, warm
+from . import cards, comfy, config, db, downloads, gpu, hold, host, images, lineage, llm, lookbank, sdxltrain, warm
 from .vram import swapper
 
 router = APIRouter()
@@ -273,7 +273,8 @@ def look_model(c: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def installed() -> bool:
-    return Path(TRAINER_SCRIPT).exists() and Path(TRAINER_PYTHON).exists()
+    """The SDXL trainer is there: its own venv (Docker), or set up on the picture engine's Python (Windows app)."""
+    return Path(TRAINER_SCRIPT).exists() and (Path(TRAINER_PYTHON).exists() or sdxltrain.parts_ok())
 
 
 def _speed() -> float:
@@ -607,8 +608,9 @@ class Trainer:
             if not zimagetrain.ready(model):
                 raise HTTPException(409, "Get the Z-Image trainer first (the Get it button on this page).")
         elif not installed():
-            raise HTTPException(409, "The trainer isn't installed in this copy of Burrow yet. Update Burrow (Settings → "
-                                     "Update) and try again.")
+            raise HTTPException(409, "Get the look trainer first (the Get the trainer button on this page)."
+                                if config._NATIVE else "The trainer isn't installed in this copy of Burrow yet. Update "
+                                "Burrow (Settings → Update) and try again.")
         trigger = re.sub(r"[^A-Za-z0-9_]+", "_", (trigger or s["trigger"]).strip()).strip("_")[:40] or default_trigger(c["name"])
         st = {**DEFAULTS, **{k: v for k, v in settings.items() if v is not None and k != "base_model_id"}}
         if st.get("preset") in PRESETS and not settings.get("steps"):
@@ -747,7 +749,7 @@ class Trainer:
     def command(self, s: dict[str, Any], run: Path, base: Path, extra: list[str]) -> list[str]:
         st = s["settings"]
         cmd = [
-            TRAINER_PYTHON, TRAINER_SCRIPT,
+            sdxltrain.python(), TRAINER_SCRIPT,
             f"--pretrained_model_name_or_path={base}",
             f"--dataset_config={run / 'dataset.toml'}",
             f"--output_dir={run / 'out'}", f"--output_name={s['trigger']}", "--save_model_as=safetensors",
@@ -805,7 +807,7 @@ class Trainer:
                 self.save(s)
                 log.write(f"Burrow {config.VERSION}: training {s['name']} ({s['trigger']}), {s['image_count']} pictures"
                           f"{', fast (no memory saver)' if s['settings'].get('fast') else ''}\n" + " ".join(cmd) + "\n\n")
-                code, tail = await self._launch(s, cmd, run, log)
+                code, tail = await self._launch(s, cmd, run, log, sdxltrain.env())
                 if self._cancel:
                     raise TrainCancelled()
                 if s.get("_ram_stop"):
@@ -1247,11 +1249,19 @@ async def zimage_trainer_install() -> dict[str, Any]:
     return zimagetrain.install(adapter=True)
 
 
+@router.post("/api/training/sdxl/install")
+async def sdxl_trainer_install() -> dict[str, Any]:
+    """The SDXL look trainer (kohya-ss sd-scripts) for the Windows app, on the user's Get the trainer press."""
+    if not config._NATIVE:
+        raise HTTPException(400, "This copy of Burrow brings the trainer with it. Update Burrow (Settings → Update).")
+    return sdxltrain.install()
+
+
 @router.get("/api/training")
 async def training_overview() -> dict[str, Any]:
     chars = db.list_characters()
     from . import zimagetrain
-    return {"installed": installed(), "zimage_trainer": zimagetrain.status(),
+    return {"installed": installed(), "zimage_trainer": zimagetrain.status(), "sdxl_trainer": sdxltrain.status(),
             "running": trainer.status(), "presets": PRESETS, "defaults": DEFAULTS,
             "optimizers": OPTIMIZERS, "best": [BEST_LOW, BEST_HIGH], "min": MIN_PICKED, "max": MAX_PICKED,
             "sec_per_step": _speed(), "prep_s": PREP_S, "train_models": train_models(),
