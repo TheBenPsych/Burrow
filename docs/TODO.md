@@ -466,6 +466,21 @@ Windows file cache).
 | Ask for changes to a design from the chat | Done in v1.1.3 |
 | Ben to re-test "Make a minecraft grass block" on his PC | To do |
 
+
+## All-in-one check-up (2026-12-18)
+
+Ben asked for a deep check of what Burrow is missing or has out of date as an all-in-one AI. Report:
+https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only after Ben says which).
+
+| Item | Status |
+| --- | --- |
+| Deep research and findings document | Done (2026-12-18) |
+| Batch A: safety (engine keys and caller list, address check, signed updates, locked build steps, template check, sandbox network test, licences page) | To do (waits for Ben's go) |
+| Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
+| Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |
+| Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
+| Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |
+| Hands-on tour of every page on Ben's PC with one real job each | To do (needs the graphics card for about an hour) |
 | Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
 | Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
 | Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.4 |
