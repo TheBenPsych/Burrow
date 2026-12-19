@@ -533,7 +533,7 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 
 | Item | Status |
 | --- | --- |
-| Continued chats (Continue in a new chat, Next chapter) show as one long chat; the AI works from the summary only | Done (release train) |
+| Continued chats (Continue in a new chat, Next chapter) show as one long chat; the AI works from the summary only | Done in v1.4.0 |
 
 ## One good picture (Ben, 2026-12-19)
 
