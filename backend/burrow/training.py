@@ -992,6 +992,10 @@ class Trainer:
                 _kill(self.proc)
                 return
             last = s.get("_last_step_at")
+            pr = s.get("progress") or {}
+            if str(pr.get("phase") or "").startswith("Saving") or (
+                    pr.get("steps") and int(pr.get("step") or 0) >= int(pr["steps"])):
+                continue  # v1.2.2: every step is done and it's saving; a slow save is not a full card
             if last and self._spilling(s, time.monotonic() - last, 2):
                 return
 
