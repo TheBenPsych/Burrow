@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from typing import Any
 from urllib.parse import quote
@@ -188,36 +189,90 @@ MAX_HEADER_PROBES = 16  # v0.83.5: every size worth a look (was 6, which left th
 MOE_NAME_RE = re.compile(r"(?<![a-z0-9])a\d+(?:\.\d+)?b(?![a-z0-9])", re.I)  # "-A3B": a mixture-of-experts model
 
 
+HEADER_STEP = 2 * 1024 * 1024  # v1.3.2: try to read the header after every 2 MB that arrives, and stop once it reads
+HEADER_PROBES_AT_ONCE = 2  # v1.3.2: 16 sizes read at once (up to 48 MB each) made pages and downloads lag
+HEADER_SAVED_KEY = "hf_headers"  # v1.3.2: what was read stays known after a restart (a file id never changes)
+HEADER_SAVED_MAX = 300
+_probe_sem: asyncio.Semaphore | None = None
+
+
+def _saved_header(key: str) -> dict[str, Any] | None:
+    got = (db.get_setting(HEADER_SAVED_KEY, {}) or {}).get(key)
+    return dict(got) if isinstance(got, dict) else None
+
+
+def _save_header(key: str, info: dict[str, Any]) -> None:
+    try:
+        json.dumps(info)
+    except (TypeError, ValueError):
+        return
+    got = dict(db.get_setting(HEADER_SAVED_KEY, {}) or {})
+    got[key] = info
+    while len(got) > HEADER_SAVED_MAX:
+        got.pop(next(iter(got)))
+    db.set_setting(HEADER_SAVED_KEY, got)
+
+
+async def _stream_header(url: str, size: int, auth: bool) -> tuple[int, dict[str, Any] | None]:
+    """Read the start of a file only until its header is complete (most are 3-10 MB), never more than the last of
+    HEADER_TRIES. Returns (HTTP status, (metadata, tensor sizes) or None)."""
+    limit = min(HEADER_TRIES[-1], size) if size else HEADER_TRIES[-1]
+    buf = bytearray()
+    next_try = HEADER_STEP
+    async with client(auth=auth, timeout=30) as c:
+        async with c.stream("GET", url, headers={"Range": f"bytes=0-{limit - 1}", "Accept-Encoding": "identity"}) as r:
+            if r.status_code not in (200, 206):
+                return r.status_code, None
+            async for chunk in r.aiter_bytes(256 * 1024):
+                buf += chunk
+                done = len(buf) >= limit
+                if len(buf) >= next_try or done:
+                    next_try = len(buf) + HEADER_STEP
+                    try:
+                        # reading a big header takes CPU: do it off the event loop (v1.2.2)
+                        got = await asyncio.to_thread(gguf.header_from_bytes, bytes(buf[:limit]), size)
+                        return r.status_code, got
+                    except gguf.GGUFError as e:
+                        if "Unexpected end" not in str(e) or done:
+                            return r.status_code, None
+                if done:
+                    break
+    try:
+        return 206, await asyncio.to_thread(gguf.header_from_bytes, bytes(buf[:limit]), size)
+    except gguf.GGUFError:
+        return 206, None
+
+
 async def _remote_header(repo: str, path: str, size: int, oid: str) -> dict[str, Any] | None:
     """Metadata summary + the bytes that stay on the disk, read from the start of a file on Hugging Face."""
+    global _probe_sem
     key = oid or f"{repo}/{path}:{size}"
     if key in _HEADER_CACHE:
         return _HEADER_CACHE[key]
+    if oid and (saved := _saved_header(oid)) is not None:
+        _HEADER_CACHE[key] = saved
+        return saved
     url = f"/{quote(repo, safe='/')}/resolve/main/{quote(path, safe='/')}"
-    for want in HEADER_TRIES:
-        want = min(want, size) if size else want
+    if _probe_sem is None:
+        _probe_sem = asyncio.Semaphore(HEADER_PROBES_AT_ONCE)
+    async with _probe_sem:
+        if key in _HEADER_CACHE:  # another page asked for the same file while this one waited
+            return _HEADER_CACHE[key]
         try:
-            async with client(auth=False, timeout=30) as c:
-                r = await c.get(url, headers={"Range": f"bytes=0-{want - 1}", "Accept-Encoding": "identity"})
-            if r.status_code in (401, 403) and "Authorization" in headers():
-                async with client(timeout=30) as c:
-                    r = await c.get(url, headers={"Range": f"bytes=0-{want - 1}", "Accept-Encoding": "identity"})
-            if r.status_code not in (200, 206):
-                return None
-            # v1.2.2: reading a big header (Qwen4's word list is several MB) takes seconds of CPU: do it off the
-            # event loop, or every other page (and the Models page itself) freezes while a download is being set up
-            meta, sizes = await asyncio.to_thread(gguf.header_from_bytes, r.content[:want], size)
-        except gguf.GGUFError as e:
-            if "Unexpected end" in str(e) and want < size:
-                continue
-            return None
+            status, got = await _stream_header(url, size, auth=False)
+            if status in (401, 403) and "Authorization" in headers():
+                status, got = await _stream_header(url, size, auth=True)
         except (httpx.HTTPError, ValueError, OverflowError, MemoryError):
             return None
-        info = await asyncio.to_thread(gguf.summarize, meta)
-        info["lazy_bytes"] = sum(n for name, n in sizes.items() if name.startswith(gguf.LAZY_TENSORS))
-        _HEADER_CACHE[key] = info
-        return info
-    return None
+    if got is None:
+        return None
+    meta, sizes = got
+    info = await asyncio.to_thread(gguf.summarize, meta)
+    info["lazy_bytes"] = sum(n for name, n in sizes.items() if name.startswith(gguf.LAZY_TENSORS))
+    _HEADER_CACHE[key] = info
+    if oid:
+        _save_header(oid, info)
+    return info
 
 
 async def _group_header(repo: str, grp: dict[str, Any]) -> dict[str, Any] | None:
@@ -241,6 +296,27 @@ def _worth_probing(repo: str, grp: dict[str, Any], budget_mb: int) -> bool:
     return budget_mb <= 0 or budget_mb * 0.5 <= size_mb <= budget_mb * 3
 
 
+# v1.3.2: plan with this PC's own RAM, the same way Recommended setups do: everything but what Windows, the browser and
+# Burrow need. What happens to be free while you browse also counts the chat model Burrow has loaded right now, which
+# it lets go of before the new one loads, so sizes showed as too big on a 32 GB PC.
+RAM_KEEP_MB = 8 * 1024
+
+
+def _warm_ram() -> dict[str, int]:
+    from . import warm  # here, not at the top: warm imports this module's neighbours
+    return warm.ram()
+
+
+def ram_for_experts(ram: dict[str, int]) -> int:
+    """The RAM figure moe_spill gets (it keeps its own floor of MOE_RAM_FLOOR_MB on top). The Models page's memory
+    slider can lower it (v1.3.2)."""
+    from . import llm, memlimit
+    total, free = int(ram.get("total_mb") or 0), int(ram.get("available_mb") or 0)
+    got = free if not total else max(free, total - RAM_KEEP_MB + llm.MOE_RAM_FLOOR_MB)
+    allowed = memlimit.ram_allowed_mb(ram)
+    return got if allowed is None else min(got, allowed + llm.MOE_RAM_FLOOR_MB)
+
+
 def _rate(grp: dict[str, Any], ctx: int, budget: int, info: dict[str, Any] | None) -> None:
     """Fill in need_mb / fit / fit_text, the same way the My chat models list does after a download."""
     lazy = int(info["lazy_bytes"]) if info is not None else grp.get("lazy_bytes", 0)
@@ -253,13 +329,18 @@ def _rate(grp: dict[str, Any], ctx: int, budget: int, info: dict[str, Any] | Non
         level, text = "tight", "Fits: Burrow will shrink its memory a little when it loads"
     elif level == "too_big" and info is not None:
         from . import llm, warm  # here, not at the top: llm imports this module's neighbours
-        spill = llm.moe_spill(info, weights, ctx, kv, budget, warm.ram().get("available_mb", 0))
+        spill = llm.moe_spill(info, weights, ctx, kv, budget, ram_for_experts(warm.ram()))
         if spill:
             level, text = "tight", "Fits: some of its experts will sit in normal RAM (a little slower)"
             need = spill["need_mb"]
             grp["ram_mb"] = spill["ram_mb"]
             grp["ram_layers"] = spill["n_cpu_moe"]
             grp["layers"] = int(info.get("layers") or 0)
+        elif (want := llm.moe_spill(info, weights, ctx, kv, budget, 1 << 30)) is not None:
+            # v1.3.2: an expert model that would run with more normal RAM: say how much it needs, so the list can
+            # show "needs 20 GB in RAM, you have 32 GB" instead of a plain red mark
+            grp["ram_need_mb"] = want["ram_mb"]
+            text = "Too big for your graphics card plus your normal RAM"
     grp["need_mb"] = need
     grp["fit"] = level
     grp["fit_text"] = text
@@ -344,7 +425,8 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     tree = await repo_tree(repo)
     groups = group_gguf_files(tree)
     g = gpu.status()
-    budget = fit.total_budget_mb(g)
+    from . import memlimit
+    budget = memlimit.card_budget(fit.total_budget_mb(g))  # v1.3.2: the Models page's memory slider
     probe = [grp for grp in groups if _worth_probing(repo, grp, budget)][:MAX_HEADER_PROBES]
     headers_got = await asyncio.gather(*(_group_header(repo, grp) for grp in probe)) if probe else []
     found = {id(grp): h for grp, h in zip(probe, headers_got)}
@@ -365,6 +447,9 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     tags = info.get("tags") or []
     return {
         "repo": repo,
+        "gpu_name": str(g.get("name") or ""),  # v1.3.2: the list says which card its sums are for
+        "gpu_total_mb": int(g.get("total_mb") or 0) if g.get("available") else 0,
+        "ram_total_mb": int(_warm_ram().get("total_mb") or 0),
         "vision": vision_choice(tree),
         "gated": bool(info.get("gated")),
         "license": next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), ""),

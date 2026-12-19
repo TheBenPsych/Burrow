@@ -32,6 +32,7 @@ def _header(tensors: list[tuple[str, int]], arch: str = "qwen4exp", experts: int
 def _hub(monkeypatch, repo: str, files: dict[str, tuple[int, bytes]], seen: list | None = None):
     from burrow import hf
     hf._HEADER_CACHE.clear()
+    hf.db.set_setting(hf.HEADER_SAVED_KEY, {})
 
     def handler(req: httpx.Request) -> httpx.Response:
         p = req.url.path
@@ -119,16 +120,45 @@ def test_bad_header_falls_back_to_the_guess(monkeypatch):
     assert not g.get("measured") and g["need_mb"] > 0
 
 
-def test_long_header_is_read_in_a_second_try(monkeypatch):
+def test_long_header_is_read_in_one_go_and_kept(monkeypatch):
+    """v1.3.2: one request that stops once the header is complete (was two fixed-size reads of up to 48 MB), and
+    what was read is kept for next time, even after a restart."""
     from burrow import hf
     monkeypatch.setattr(hf, "HEADER_TRIES", (64 * 1024, 4 * 1024 * 1024))
+    monkeypatch.setattr(hf, "HEADER_STEP", 64 * 1024)
     seen: list = []
     repo = "someone/Qwen4-35B-A3B-Long-GGUF"
     f = "Qwen4-35B-A3B-Long-IQ4_XS.gguf"
     _hub(monkeypatch, repo, {f: (int(30 * GiB), _header([("blk.0.w", int(19 * GiB)), ("per_layer_token_embd.weight", 0)],
                                                           pad_kb=200))}, seen)
     out = asyncio.run(hf.repo_files(repo, 8192))
-    assert out["files"][0]["measured"] and len(seen) == 2
+    assert out["files"][0]["measured"] and len(seen) == 1
+    hf._HEADER_CACHE.clear()  # as after a restart
+    again = asyncio.run(hf.repo_files(repo, 8192))
+    assert again["files"][0]["measured"] and len(seen) == 1
+
+
+def test_expert_ram_plan_uses_the_pcs_ram_not_whats_free_now():
+    """v1.3.2: a 32 GB PC with Burrow's own chat model loaded has little RAM free while browsing; the list plans
+    with the PC's RAM (as Recommended setups do), since Burrow lets go of its model before loading another."""
+    from burrow import hf, llm
+    assert hf.ram_for_experts({"total_mb": 32768, "available_mb": 4000}) == 32768 - hf.RAM_KEEP_MB + llm.MOE_RAM_FLOOR_MB
+    assert hf.ram_for_experts({"total_mb": 0, "available_mb": 4000}) == 4000
+    assert hf.ram_for_experts({"total_mb": 65536, "available_mb": 64000}) == 64000
+
+
+def test_sizes_are_planned_for_a_16_gb_card(monkeypatch):
+    """A friend's RTX 4080 (16 GB): the parts on the card follow that card, not a 24 GB one."""
+    from burrow import hf
+    repo = "someone/Qwen4-35B-A3B-Small-GGUF"
+    f = "Qwen4-35B-A3B-Small-IQ4_XS.gguf"
+    _hub(monkeypatch, repo, {f: (int(28 * GiB), _header([("blk.0.w", int(17 * GiB)), ("per_layer_token_embd.weight", 0)]))})
+    monkeypatch.setattr(hf.gpu, "status", lambda: {"available": True, "total_mb": 16376, "name": "RTX 4080"})
+    from burrow import warm
+    monkeypatch.setattr(warm, "ram", lambda: {"total_mb": 32768, "available_mb": 6000})
+    g = asyncio.run(hf.repo_files(repo, 8192))["files"][0]
+    assert g["need_mb"] <= (16376 - hf.config.VRAM_SAFETY_MB) * 0.9
+    assert g["ram_mb"] > 0 and g["lazy_bytes"] > 10 * GiB
 
 
 def _g(quant, size_gb, fit="fits", ram_layers=0, key=None, parts=1):

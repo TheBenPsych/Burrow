@@ -1,5 +1,6 @@
 import { AutopilotNotes } from "../components/Autopilot";
 import { ReactNode, useCallback, useEffect, useState } from "react";
+import { MemorySlider, useMemoryLimitChange } from "../components/MemorySlider";
 import { Download, HubRepo, HubResult, InstalledModel, ModelUpdate, SystemInfo, api, fmtBytes, fmtGB, fmtNum } from "../api";
 import { ImageBrowse, ImageInstalled } from "./ImageModels";
 import { IconBox, IconChat, IconCheck, IconDownload, IconGauge, IconHeart, IconImage, IconLayers, IconWand, IconPause, IconPlay, IconRefresh, IconStar, IconTrash, IconX } from "../components/icons";
@@ -83,6 +84,7 @@ export function ModelsPage({ sys, refreshSys, section, go }: {
               </button>))}
           </nav>
           <Downloads dls={dls} onChange={started} />
+          {(tab === "setups" || tab === "get") && <MemorySlider />}
           {mine && <div className="seg models-sub" role="tablist" aria-label="Which models">
             <button role="tab" aria-selected={tab === "installed"} className={tab === "installed" ? "on" : ""} onClick={() => setTab("installed")}>
               Chat models {installed ? `(${installed.length})` : ""}</button>
@@ -326,6 +328,7 @@ function RepoModal({ repo, go, onClose, onStarted }: {
   const [err, setErr] = useState("");
   const [withEyes, setWithEyes] = useState(true);
   useEffect(() => { api.hubRepo(repo).then(setData).catch((e) => setErr(e.message)); }, [repo]);
+  useMemoryLimitChange(() => { api.hubRepo(repo).then(setData).catch((e) => setErr(e.message)); });
   const get = async (f: HubRepo["files"][number]) => {
     setErr("");
     try { await api.download(repo, f, withEyes ? data?.vision : null); onStarted(); } catch (e) { setErr((e as Error).message); }
@@ -341,7 +344,10 @@ function RepoModal({ repo, go, onClose, onStarted }: {
         </div>
         <div className="hint">Each file is the same model at a different quality: higher is smarter but needs more memory.
           {" "}<IconStar className="ico inline filled" /> marks the best quality that fits on your graphics card. <b>Uses RAM</b> marks
-          the best quality that still runs well with part of it in your normal RAM (smarter, a little slower).</div>
+          the best quality that still runs well with part of it in your normal RAM (smarter, a little slower).
+          {" "}The coloured number is the part on your graphics card; <b>in RAM</b> is the part in your normal RAM.</div>
+        {data?.gpu_name && <div className="muted" style={{ fontSize: 13 }}>Worked out for your PC: {data.gpu_name}{data.gpu_total_mb ? ` (${fmtGB(data.gpu_total_mb)})` : ""}
+          {data.ram_total_mb ? ` and ${fmtGB(data.ram_total_mb)} of normal RAM` : ""}.</div>}
         {data?.gated && (hasToken === false ? (
           <div className="notice warn">
             <b>This one needs a free Hugging Face account before it can download.</b> Its makers ask everyone to sign in and
@@ -374,7 +380,12 @@ function RepoModal({ repo, go, onClose, onStarted }: {
               {f.recommended && <span className="file-flag" title="Best pick for your GPU"><IconStar className="ico filled" /></span>}
               {f.ram_recommended && <span className="badge accent" title={`Best quality that runs well using your normal RAM too${f.ram_mb ? ` (about ${fmtGB(f.ram_mb)} goes in RAM)` : ""}`}>Uses RAM</span>}
               <div className="grow sub">{f.variant && <b>{f.variant} · </b>}{fmtBytes(f.size_bytes)}{f.parts > 1 ? ` · ${f.parts} parts` : ""}
-                {!!f.ram_mb && ` · ${fmtGB(f.ram_mb)} in RAM`}</div>
+                {!!f.ram_mb && <span title="The part of the model that sits in your normal RAM while it runs"> · {fmtGB(f.ram_mb)} in RAM
+                  {data?.ram_total_mb ? ` (you have ${fmtGB(data.ram_total_mb)})` : ""}</span>}
+                {!f.ram_mb && !!f.ram_need_mb && <span style={{ color: "var(--bad)" }} title="It could run with part of it in normal RAM, but this PC doesn't have enough RAM for that (Burrow keeps 8 GB for Windows and your browser)">
+                  {" "}· needs {fmtGB(f.ram_need_mb)} in RAM{data?.ram_total_mb ? `, you have ${fmtGB(data.ram_total_mb)}` : ""}</span>}
+                {(f.lazy_bytes ?? 0) > 512 * 1024 * 1024 && <span title="A big word table this model keeps on your drive and reads a little at a time. It never goes on the graphics card.">
+                  {" "}· {fmtBytes(f.lazy_bytes!)} stays on the drive</span>}</div>
               {f.unsupported ? <span className="badge too_big" title={f.unsupported_text}>Won't run</span>
                 : <FitBadge fit={f.fit} text={f.fit_text} need={f.need_mb} />}
               {f.installed ? <span className="badge fits">Installed</span>

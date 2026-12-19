@@ -145,10 +145,13 @@ export type HubResult = { repo: string; author: string; name: string; downloads:
   updated: string; gated: boolean; tags: string[]; arch?: string; unsupported?: boolean; unsupported_text?: string };
 export type HubFile = { key: string; files: string[]; size_bytes: number; oids: Record<string, string>;
   quant: string; parts: number; need_mb: number; fit: FitLevel; fit_text: string; recommended?: boolean;
-  room_for_images?: boolean; ram_recommended?: boolean; ram_mb?: number; variant?: string;
+  room_for_images?: boolean; ram_recommended?: boolean; ram_mb?: number; lazy_bytes?: number; ram_need_mb?: number; variant?: string;
   model_id: string; installed: boolean; arch?: string; unsupported?: boolean; unsupported_text?: string };
 export type HubRepo = { repo: string; gated: boolean; license: string; tags: string[]; budget_mb: number;
-  ctx: number; files: HubFile[]; vision?: HubVision | null; arch?: string; unsupported?: boolean; unsupported_text?: string };
+  ctx: number; files: HubFile[]; vision?: HubVision | null; gpu_name?: string; gpu_total_mb?: number; ram_total_mb?: number; arch?: string; unsupported?: boolean; unsupported_text?: string };
+export type MemoryLimit = { auto: boolean; value_mb: number; max_mb: number; min_mb: number; card_max_mb: number;
+  ram_max_mb: number; card_mb: number; ram_mb: number; gpu_name: string; gpu_total_mb: number; ram_total_mb: number;
+  safety_mb: number };
 export type HubVision = { path: string; size_bytes: number; oid: string };
 export type Download = { id: string; model_id: string; repo: string; name: string; total: number; kind?: "llm" | "image";
   downloaded: number; speed: number; state: "queued" | "downloading" | "done" | "error" | "cancelled" | "paused"; error: string;
@@ -581,6 +584,8 @@ export const api = {
 
   hubSearch: (q: string, sort: string) =>
     req<HubResult[]>("GET", `/api/hub/search?q=${encodeURIComponent(q)}&sort=${sort}`),
+  memoryLimit: () => req<MemoryLimit>("GET", "/api/memory-limit"),
+  setMemoryLimit: (value_mb: number) => req<MemoryLimit>("PUT", "/api/memory-limit", { value_mb }),
   hubRepo: (repo: string) => req<HubRepo>("GET", `/api/hub/repo?repo=${encodeURIComponent(repo)}`),
 
   downloads: () => req<Download[]>("GET", "/api/downloads"),

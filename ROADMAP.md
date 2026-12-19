@@ -188,6 +188,7 @@ docs/DECISIONS.md). Built in this order:
 | Chats know their project | project name, description, instructions and file names reach every chat; suggestions fit the chat | Done (v0.78.4) |
 | Windows app only | coding sandbox, night updates, phone access and backup folder work without Docker; README shows only the Windows app | Done (v0.79.0) |
 | One long chat | continued chats and next chapters show as one chat; the AI works from the summary only | Done (release train) |
+| Memory slider | one slider (graphics card first, then normal RAM) that model lists and picks follow; sums for every card and RAM size | Done (release train) |
 | Uncensored depth | reference picture, body and hands touch-up with upscale, heat level (uncensored models only), private vault | Next |
 
 ## Improvements to what's built (v0.50.0)
