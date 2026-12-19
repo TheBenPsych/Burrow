@@ -108,7 +108,7 @@ def section(version: str, items: list[dict], day: str) -> str:
         got = [i["sections"][h] for i in items if h in i["sections"]]
         if got:
             out += [f"### {h}", *got, ""]
-    return "\n".join(out).rstrip() + "\n"
+    return "\n".join(out).rstrip() + "\n\n"
 
 
 def plan(folder: Path = CHANGES, config_path: Path = CONFIG) -> dict:
