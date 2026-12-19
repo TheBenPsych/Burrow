@@ -1,0 +1,127 @@
+# v1.2.0 release train, part 2: make one release from everything waiting.
+# 1. prepare: gather changes/*.md into a CHANGELOG section and the next version (tools/release.py), commit that on top
+#    of main as the branch release-candidate. A version that was bumped the old way and never released is released
+#    as it is. Nothing waiting: stop.
+# 2. build: the full Windows check of that exact commit (desktop.yml: engines, sandbox, installer, install checks).
+# 3. publish: only if the build passed, put the release commit on main and publish Burrow-Setup.exe as desktop-vX.
+# Started by release.yml (after the quiet wait) or by hand. One release at a time; a later one waits its turn.
+name: Release build
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-build
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      go: ${{ steps.plan.outputs.go }}
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      bumped: ${{ steps.plan.outputs.bumped }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements*.txt
+            desktop/requirements.txt
+      - name: Write the release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/release.py plan
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          v=$(python tools/release.py apply)
+          if [ -n "$v" ]; then
+            title=$(sed -n "s/^## \[$v\] – [0-9-]* · //p" CHANGELOG.md | head -1)
+            git add -A CHANGELOG.md backend/burrow/config.py changes
+            git commit -q -m "v$v: $title" -m "Release train: gathered the waiting notes in changes/ (tools/release.py)."
+            git push -f origin HEAD:refs/heads/release-candidate
+            echo "bumped=true" >> "$GITHUB_OUTPUT"
+          else
+            v=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' backend/burrow/config.py)
+            if gh release view "desktop-v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Nothing waiting and v$v is already released."
+              echo "go=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "v$v was bumped the old way and isn't released yet: releasing it as it is."
+            echo "bumped=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "go=true" >> "$GITHUB_OUTPUT"
+      - name: Check the new change list reads well in the app
+        if: steps.plan.outputs.go == 'true'
+        run: |
+          pip install -r backend/requirements-dev.txt
+          python -m pytest -q backend/tests/test_stage7.py backend/tests/test_release_train.py
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.go == 'true'
+    uses: ./.github/workflows/desktop.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  publish:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: Burrow-Setup
+          path: dist
+      - name: Put the release commit on main
+        if: needs.prepare.outputs.bumped == 'true'
+        env:
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin release-candidate
+          # main may have moved while the app was built: the release commit only touches the version, the change list
+          # and the notes it used, so it goes on top of whatever merged since (those wait for the next release)
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse "$SHA^")" ]; then
+            git merge -q --ff-only "$SHA"
+          else
+            git cherry-pick "$SHA" || { git cherry-pick --abort; echo "the release commit doesn't fit on main"; exit 1; }
+          fi
+          for i in 1 2 3 4; do
+            git push origin HEAD:main && break
+            sleep $((i * 5)); git fetch -q origin main; git rebase -q origin/main || exit 1
+          done
+      - name: Publish the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          tag="desktop-v$V"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/Burrow-Setup.exe --clobber
+          else
+            gh release create "$tag" dist/Burrow-Setup.exe --target "$SHA" --title "Burrow $V (desktop app)" --latest \
+              --notes "Download Burrow-Setup.exe below and double-click it. See the README for step-by-step help."
+          fi
+          git push origin --delete release-candidate 2>/dev/null || true
