@@ -130,3 +130,21 @@ def test_light_picture_picks_on_32_gb():
     assert out["setups"][0]["alternatives"] == ["zimage-turbo", "janku"]
     assert out["setups"][1] == data["setups"][1]
     assert recommend.light_picks(data, 64 * 1024) is data
+
+
+def test_faster_engine_is_fetched_without_a_timed_picture(tmp_path, monkeypatch):
+    """The CUDA 13 engine used to wait for a timed picture; a PC that rarely draws stayed on the slow one."""
+    from burrow import config, db, desktop, host
+    monkeypatch.setenv("BURROW_PICTURE_CUDA", "13")
+    cur = _engine(tmp_path / "comfy-portable", "12.6", desktop.COMFY_VERSION)
+    monkeypatch.setattr(desktop, "comfy_root", lambda: cur)
+    monkeypatch.setattr(desktop, "installed", lambda name: True)
+    monkeypatch.setattr(host, "DESKTOP", True)
+    monkeypatch.setattr(config, "COMFY_MAIN", str(cur / "ComfyUI" / "main.py"))
+    db.set_setting(desktop.STEP_KEY, {})
+    db.set_setting("picture_engine_refused", "")
+    assert desktop.pictures_outdated()
+    db.set_setting("picture_engine_refused", f"{desktop.COMFY_VERSION}+cu13")
+    assert not desktop.pictures_outdated()  # one that didn't start here isn't fetched again
+    db.set_setting("picture_engine_refused", "")
+    assert "CUDA 13" in desktop.pictures_note() and "cu12" in desktop.pictures_note()

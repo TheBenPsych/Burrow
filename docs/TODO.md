@@ -493,6 +493,7 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch A: check Ben's llama-server.log after the engine key release: the "no API key" warning must be gone | To do |
 | Batch A: signed updates (release key), locked build steps (actions pinned), chat template check, sandbox network test, licence on each model card | To do |
 | Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
+| Batch B: picture engine stayed on the slow package (it waited for a timed picture that never came); report line says which engine and why | Done (fast picture engine release, after v1.2.2) |
 | Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |
 | Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
 | Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |

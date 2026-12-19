@@ -328,6 +328,21 @@ def pictures_cuda_upgrade(root: Path | None = None) -> bool:
     return bool(have) and have != "13" and cuda_line() == "13"
 
 
+def pictures_note() -> str:
+    """One line for the problem report: which picture engine is in use and why it is or isn't the fast one."""
+    if not host.DESKTOP or not installed("pictures"):
+        return ""
+    from . import db
+    try:
+        driver, compute = _driver_and_compute() if card_kind() == "nvidia" else (0.0, 0.0)
+    except Exception:  # noqa: BLE001 - a report line must never break the report
+        driver, compute = 0.0, 0.0
+    return (f"Picture engine build: {pictures_build()} · wanted {pictures_wanted()} · this PC can run CUDA "
+            f"{cuda_line()} (driver {driver:g}, needs {CUDA13_DRIVER}; compute {compute:g}) · "
+            f"refused: {db.get_setting('picture_engine_refused', '') or 'none'} · "
+            f"waiting to swap in: {'yes' if pictures_ready(_new_comfy_root()) else 'no'}")
+
+
 def _newer(new: Path, cur: Path) -> bool:
     """The engine in `new` is worth swapping in: a newer ComfyUI, or the same one on a faster CUDA line."""
     if _ver(pictures_tag(new)) > _ver(pictures_tag(cur)):
@@ -367,9 +382,10 @@ def pictures_outdated() -> bool:
     want = pictures_wanted()
     refused = db.get_setting("picture_engine_refused", "")
     newer = _ver(pictures_tag()) < _ver(want) and str(refused).split("+")[0] != want
-    # the faster CUDA line waits until a picture was timed on the engine in use, so the new one can be compared
-    faster = (pictures_cuda_upgrade() and refused not in (f"{want}+cu13", f"{pictures_tag()}+cu13")
-              and bool((db.get_setting(STEP_KEY, {}) or {}).get(pictures_build())))
+    # The faster CUDA line used to wait until a picture was timed on the engine in use, so the two could be compared.
+    # On a PC that rarely draws that never happened and the slow engine stayed for good. Now it's fetched straight
+    # away: with a timing the trial still compares, without one the new engine only has to start and draw.
+    faster = pictures_cuda_upgrade() and refused not in (f"{want}+cu13", f"{pictures_tag()}+cu13")
     return (host.DESKTOP and installed("pictures") and (newer or faster)
             and Path(config.COMFY_MAIN).resolve().is_relative_to(comfy_root().resolve()))
 

@@ -98,6 +98,7 @@ def report(body: ReportIn) -> str:
         f"Chat: {st['state']} {st.get('model_name') or ''} ctx={st.get('ctx')} layers={st.get('gpu_layers')}"
         + (f"\nChat error: {st['error']}" if st.get("error") else ""),
         f"Image engine: {comfy.manager.status()}",
+        *([_pic] if (_pic := _picture_note()) else []),
         "Recent picture jobs: " + ("; ".join(jobs) if jobs else "none"),
         f"Settings: {settings}",
     ]
@@ -131,3 +132,11 @@ def report(body: ReportIn) -> str:
 @router.post("/api/diagnostics")
 def diagnostics(body: ReportIn) -> dict[str, str]:
     return {"text": "```\n" + report(body) + "\n```"}
+
+
+def _picture_note() -> str:
+    try:
+        from . import desktop
+        return desktop.pictures_note()
+    except Exception:  # noqa: BLE001 - the report is made when something is already wrong
+        return ""
