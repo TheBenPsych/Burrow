@@ -283,7 +283,9 @@ def test_fast_mode_falls_back_to_the_memory_saver(client, monkeypatch):
     monkeypatch.setenv("FAKE_TRAIN_FAIL", "")
     client.post(f"/api/characters/{ch['id']}/training/start", json={"steps": 100})
     s = wait_state(client, ch["id"], ["done", "error"])
-    assert s["state"] == "done" and s["settings"]["fast"] is True
+    from burrow import db
+    assert s["state"] == "done" and s["settings"]["fast"] is True, (
+        s, db.get_setting("train_no_fast", None), training.LOG_FILE.read_text()[-3000:])
     assert "gradient_checkpointing" not in json.loads(open(os.environ["FAKE_TRAIN_SEEN"]).read())["flags"]
 
 
