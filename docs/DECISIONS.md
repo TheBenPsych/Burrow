@@ -614,3 +614,10 @@ Ben asked for in-depth research on whether Burrow uses the best methods and mode
   (2026-12-18). Built in four parts: checks, same faces, new models (each asks before download), story options.
 - Ben (2026-12-18, after v1.0.3): the logo inside Burrow has the right line thickness; the taskbar and every other
   icon must match it. Done in v1.1.1 (make_logo.py STROKE = 5).
+
+## 2026-12-19 · Faster updates and releases
+
+- Ben asked whether updates and releases could be faster. Offered a "release train" (fixes merge without a version
+  number, one release bundles everything waiting, quicker checks). Ben: **Yes**, "if it can be cut further and still
+  work well". Built 2026-12-19 (the release train picks its number): tests on every core at once, quick Windows check on fixes, full
+  Windows build once per release, release 10 quiet minutes after the last merge.

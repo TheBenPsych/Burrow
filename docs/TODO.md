@@ -493,3 +493,10 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
 | Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
 | Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.4 |
+
+## Faster updates and releases (Ben, 2026-12-19)
+
+| Item | Status |
+| --- | --- |
+| Release train: fixes merge without a version number, one release bundles what is waiting | Done (first train release after v1.2.0) |
+| Faster checks: tests on every core, quick Windows check on fixes, full Windows build once per release | Done (first train release after v1.2.0) |

@@ -1,23 +1,26 @@
-# Builds the Burrow desktop app (v0.33.0) on a Windows machine, checks it really starts, and makes the installer.
-# On main, the installer is published as a GitHub release, so Burrow-Setup.exe is always at
-# https://github.com/TheBenPsych/Burrow/releases/latest/download/Burrow-Setup.exe
+# Builds the Burrow desktop app (v0.33.0) on a Windows machine and checks it really starts.
+# v1.2.0 release train: on a pull request this is the quick check (build Burrow.exe, start it offline, about 4
+# minutes). The full check (engine downloads, coding sandbox, installer, installing for everyone and for one account)
+# runs once per release, when release-build.yml calls this file; that run keeps Burrow-Setup.exe for the release.
 name: Desktop app
 on:
-  push:
-    branches: [main]
-    # v0.88.1: changes that only touch the notes at the top (README, CHANGELOG...), docs/ or screenshots/ don't need the app tested again
-    paths-ignore: ["*.md", "docs/**", "screenshots/**"]
   pull_request:
-    paths-ignore: ["*.md", "docs/**", "screenshots/**"]
+    paths-ignore: ["*.md", "docs/**", "screenshots/**", "changes/**"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The commit to build (the release commit)"
+        type: string
+        required: true
 
-# v0.88.1: a newer push to the same branch or pull request stops the older, now pointless run
+# a newer push to the same pull request stops the older, now pointless run; release builds are never stopped
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: desktop-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   desktop:
@@ -26,6 +29,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -50,7 +55,21 @@ jobs:
         run: pip install -r backend/requirements.txt -r desktop/requirements.txt
       - name: Build Burrow.exe
         run: pyinstaller desktop/burrow.spec --noconfirm --distpath dist --workpath build
+      - name: Quick check that Burrow.exe starts (pull requests)
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $env:BURROW_SELFTEST_OUT = "$PWD\quick-selftest.json"
+          $env:BURROW_HOME = "$PWD\quick-home"
+          $p = Start-Process dist\Burrow\Burrow.exe -ArgumentList "--self-test","--offline" -PassThru
+          if (-not $p.WaitForExit(420000)) { Stop-Process -Id $p.Id -Force; Write-Output "self-test hung" }
+          if (Test-Path quick-selftest.json) { Get-Content quick-selftest.json } else { Write-Output "no self-test output" }
+          if (Test-Path quick-selftest.json.crash.txt) { Write-Output "crash:"; Get-Content quick-selftest.json.crash.txt }
+          if (Test-Path quick-selftest.json.last-import.txt) { Write-Output "last import:"; Get-Content quick-selftest.json.last-import.txt }
+          exit $p.ExitCode
       - name: Check that Burrow.exe starts, downloads and unpacks its engines
+        if: github.event_name != 'pull_request'
         shell: pwsh
         timeout-minutes: 25
         env:
@@ -67,6 +86,7 @@ jobs:
           Get-ChildItem -Recurse selftest-home\data\logs -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
           exit $p.ExitCode
       - name: Check the coding sandbox works without Docker
+        if: github.event_name != 'pull_request'
         # v0.79.0: sets up the Windows sandbox for real (Git bash, Python, Node, Java), runs commands in it and checks
         # that it can change the project but nothing outside it
         shell: pwsh
@@ -86,12 +106,14 @@ jobs:
           if (-not $j.sandbox_status.locked) { throw "Windows didn't lock the sandbox" }
           if ($p.ExitCode -ne 0) { throw "sandbox self-test exit $($p.ExitCode)" }
       - name: Make the installer
+        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $v = (Select-String -Path backend/burrow/config.py -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
           "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
           & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" "/DAppVersion=$v" desktop\installer.iss
       - name: Check installing for everyone and for one account
+        if: github.event_name != 'pull_request'
         # v0.54.0: "for everyone" goes to Program Files with a shared folder every account can save into; "for me
         # only" stays where it always was, without the shared folder note
         shell: pwsh
@@ -126,25 +148,11 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Programs\Burrow\Burrow.exe") { throw "a second copy was installed for one account next to the shared one" }
           if (-not (Test-Path "$env:ProgramFiles\Burrow\Burrow.exe")) { throw "the shared copy went missing" }
           Start-Process "$env:ProgramFiles\Burrow\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
-      # Pull requests keep their installer for 1 day (to try a change before it merges). On main it is already in the
-      # release, so it isn't stored twice. Stored files count against the account's Actions storage.
+      # The release run hands the installer to release-build.yml, which publishes it. Kept 1 day, so Actions storage
+      # stays small.
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'pull_request'
         with:
           name: Burrow-Setup
           path: dist/Burrow-Setup.exe
           retention-days: 1
-      - name: Publish the installer
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = "desktop-v$env:VERSION"
-          gh release view $tag 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag dist/Burrow-Setup.exe --clobber
-          } else {
-            gh release create $tag dist/Burrow-Setup.exe --title "Burrow $env:VERSION (desktop app)" --latest `
-              --notes "Download Burrow-Setup.exe below and double-click it. See the README for step-by-step help."
-          }

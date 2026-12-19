@@ -1,0 +1,37 @@
+# v1.2.0 release train, part 1: wait for a quiet moment, then start the release.
+# Every merge that adds a release note (changes/*.md) starts this. It waits 10 minutes; a newer merge in that time
+# stops the older wait and starts its own, so a burst of fixes becomes ONE release 10 minutes after the last of them.
+# "Run workflow" with now = true skips the wait. The release itself is release-build.yml (one at a time, never stopped).
+name: Release
+on:
+  push:
+    branches: [main]
+    # release notes, or a pull request that still bumped VERSION the old way (it gets released as it is)
+    paths: ["changes/**", "backend/burrow/config.py"]
+  workflow_dispatch:
+    inputs:
+      now:
+        description: "Release right away, without the 10 minute wait"
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-wait
+  cancel-in-progress: true
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  wait-then-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Wait 10 quiet minutes for more fixes
+        if: github.event_name == 'push'
+        run: sleep 600
+      - name: Start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-build.yml --repo "$GITHUB_REPOSITORY" --ref main
