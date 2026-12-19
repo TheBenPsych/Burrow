@@ -158,19 +158,42 @@ def missed(question: str, pid: str) -> str:
     q = (question or "").strip()
     if not q or not pid:
         return ""
-    if _CHANGE.search(q) and list_threads(pid):
+    rows = list_threads(pid)
+    if _CHANGE.search(q) and rows:
         return "change"
+    if (any(t["state"] in ("draft", "planning") for t in rows) and len(q.split()) <= 8 and "?" not in q
+            and not _ASKING.search(q) and not _NO.search(q) and (_GO.search(q) or _picked_card(pid, q))):
+        return "start"  # v1.1.4 a short go-ahead ("Design document first", "yes, go") while a plan waits for Start
     if _WORK.search(q) and not _ASKING.search(q) and len(q.split()) >= 5:
         return "work"
     return ""
 
 
+_GO = re.compile(r"\b(yes|yeah|yep|yup|go|start|ok|okay|sure|good|great|perfect|do it|proceed|approved?|fine|"
+                 r"let'?s)\b", re.I)
+
+
+def _picked_card(pid: str, q: str) -> bool:
+    """The message is one of the options on a choice card in this project's coordinator chat (a tap)."""
+    from . import flows  # late import
+    cid, want = coordinator_id(pid), q.strip().lower()
+    for f in flows._all().values():
+        if f.get("conversation_id") == cid and f.get("kind") == "choice":
+            if any(str(o.get("label") or "").strip().lower() == want for o in (f.get("data") or {}).get("options") or []):
+                return True
+    return False
+
+
+_NO = re.compile(r"\b(no|not|don't|dont|wait|hold|stop|later|cancel|never)\b", re.I)
+
 NUDGE = {"work": "(Burrow: this message asks for a piece of work, and no thread was started. Start it now with "
                  "split_into_threads: one thread per separate piece, in_order true when a later piece needs an earlier "
                  "one.)",
          "change": "(Burrow: this message changes a thread's work, and no thread was told. Send it now with "
-                   "message_thread, naming the thread.)"}
-NUDGE_TOOLS = {"work": ["split_into_threads", "start_thread"], "change": ["message_thread"]}
+                   "message_thread, naming the thread.)",
+         "start": "(Burrow: a thread's plan is waiting for Start and this message reads as the user's go-ahead. If it "
+                  "is, call message_thread for that thread with start true and the user's pick as the message.)"}
+NUDGE_TOOLS = {"work": ["split_into_threads", "start_thread"], "change": ["message_thread"], "start": ["message_thread"]}
 
 _LEAD = re.compile(r"^\s*(please |can you |could you |i need you to |help me |i want you to |i'd like you to )*"
                    r"(write|make|create|draft|design|plan|build|draw|compose|outline|come up with|put together|"
@@ -195,6 +218,13 @@ def fallback(kind: str, pid: str, question: str) -> str:
         t = start(pid, title_from(question), question, from_ref="coordinator-net")
         return f"Started the thread \"{t['title']}\"."
     rows = list_threads(pid)
+    if kind == "start":
+        waiting = [t for t in rows if t["state"] in ("draft", "planning")]
+        if not waiting:
+            return ""
+        t = max(waiting, key=lambda x: x.get("updated_at") or 0)
+        change(t["id"], question, start_now=True)
+        return f"Sent to \"{t['title']}\", and its plan started."
     if not rows:
         return ""
     words = {w for w in re.findall(r"\w{4,}", question.lower())}
@@ -208,7 +238,9 @@ def coordinator_note(pid: str) -> str:
     rows = list_threads(pid)
     lines = []
     for t in rows[:20]:
-        lines.append(f"- \"{t['title']}\" ({t['state_label']}, {t['done']}/{t['total']} steps)"
+        lines.append(f"- \"{t['title']}\" ({t['state_label']}"
+                     + (": waits for the user to press Start or say go" if t["state"] in ("draft", "planning") else "")
+                     + f", {t['done']}/{t['total']} steps)"
                      + (f": {t['summary'][:160]}" if t.get("summary") else ""))
     waiting = waiting_on_you(pid)
     if waiting:
@@ -411,17 +443,45 @@ def stop(tid: str) -> dict[str, Any]:
     return get(tid) or {}
 
 
-def change(tid: str, text: str) -> dict[str, Any]:
-    """A new instruction: read at the thread's next step; a thread that had ended picks up again."""
+def change(tid: str, text: str, start_now: bool = False) -> dict[str, Any]:
+    """A new instruction: read at the thread's next step; a thread that had ended picks up again. start_now (v1.1.4):
+    a plan waiting for Start starts too (the user said go)."""
     t = _need(tid)
     text = text.strip()
     if not text:
         raise HTTPException(400, "Write the change first.")
     db.add_message(t["conversation_id"], "user", text)
-    if t["goal_id"]:
+    g = goals.get(t["goal_id"]) if t["goal_id"] else None
+    if g and g["state"] in ("draft", "planning"):
+        # v1.1.4 a plan still waiting for Start: the change goes into the ask and the plan is written again
+        if start_now:
+            goals.tell(t["goal_id"], text)
+            goals.start_draft(t["goal_id"])
+        else:
+            goals.replan(t["goal_id"], text)
+    elif t["goal_id"]:
         goals.tell(t["goal_id"], text)
+    if t["goal_id"]:
+        _close_questions(t["goal_id"])
     if t["hold"] == "stopped":
         _set(tid, hold="")
+    return get(tid) or {}
+
+
+def _close_questions(gid: str) -> None:
+    """v1.1.4 an answer typed in the thread's own chat also answers its open questions (they leave Waiting on you)."""
+    for it in inbox.items("open"):
+        if (it.get("ref") or {}).get("goal") == gid and it.get("kind") == "question":
+            inbox.close(it["id"])
+
+
+def start_waiting(tid: str) -> dict[str, Any]:
+    """v1.1.4 (Ben's mod test: he picked "Design document first" and the coordinator said it told the thread, but the
+    plan sat at 0 of 20): the user's go starts a plan that waits for Start."""
+    t = _need(tid)
+    g = goals.get(t["goal_id"]) if t["goal_id"] else None
+    if g and g["state"] in ("draft", "planning"):
+        goals.start_draft(t["goal_id"])
     return get(tid) or {}
 
 
@@ -527,7 +587,14 @@ async def _a_message(args: dict[str, Any], ctx: dict[str, Any]) -> str:
     t = find(pid, str(args.get("thread") or "")) if pid else None
     if not t:
         return "No thread by that name in this project."
-    change(t["id"], str(args.get("message") or ""))
+    waiting = t["state"] in ("draft", "planning")
+    go = waiting and str(args.get("start") or "").lower() in ("true", "1", "yes")
+    change(t["id"], str(args.get("message") or "") or "Go ahead.", start_now=go)
+    if go:
+        return f"Sent to \"{t['title']}\", and its plan started (the user said go)."
+    if waiting:  # v1.1.4 say so plainly, so the reply doesn't claim the thread is writing
+        return (f"Sent to \"{t['title']}\". Its plan was written again with this change and still waits for the user to "
+                "press Start (nothing is running yet). Send it again with start true only once the user says go.")
     return f"Sent to \"{t['title']}\"."
 
 
@@ -606,8 +673,10 @@ ACTIONS = {
                     "desc": "Answer from the project: its notes and what the threads made. Name a thread to ask only that one.",
                     "params": {"question": "string", "thread": "string (optional thread title)"}, "required": ["question"]},
     "message_thread": {"fn": _a_message, "changes": False, "coordinator": True, "say": "Telling a thread",
-                       "desc": "Send a running or finished thread a change or a new instruction.",
-                       "params": {"thread": "string (the thread's title)", "message": "string"},
+                       "desc": "Send a thread a change or a new instruction. For a thread whose plan waits for Start: "
+                               "set start true when the user said go (picked an option, said yes, go ahead).",
+                       "params": {"thread": "string (the thread's title)", "message": "string",
+                                  "start": "boolean (start a plan that waits for Start)"},
                        "required": ["thread", "message"]},
     "list_threads": {"fn": _a_list, "changes": False, "coordinator": True, "say": "Checking the threads",
                      "desc": "See every thread in this project, how far each is, and what waits on the user.",

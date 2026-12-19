@@ -22,6 +22,7 @@ COVERED = {
     "/api/3d/scan/install", "/api/editor/install", "/api/figures/install", "/api/music/install/{}",
     "/api/talk/install/{}", "/api/colorizer/install", "/api/video/engines/{}/install", "/api/voice/install",
     "/api/voice/feeling/install", "/api/speed/install", "/api/video/long/install", "/api/training/zimage/install",
+    "/api/models/extras/{}/install",  # v1.2.0 Models → Video, voice & more (test_tool_models_get_it below)
     # these go through recommend.get_model / recommend.install, checked in test_recommend*.py with a fake Hub
     "/api/designer/get/{}", "/api/recommendations/{}/install", "/api/recommendations/models/{}/get",
 }
@@ -125,3 +126,23 @@ def test_engine_installers_start(client, monkeypatch):
     voice_plus._install.update(state="idle")
     speedup.install.update(state="idle")
     assert len(started) >= 4, started
+
+
+def test_tool_models_get_it_queues_a_download(client):
+    """v1.1.0: every Get it on Models → Video, voice & more goes through one route; each model kind must really start."""
+    from burrow import downloads
+    items = client.get("/api/models/extras").json()["items"]
+    bad = []
+    for i in items:
+        if i["auto"] if "auto" in i else False:
+            continue
+        if not i["id"].startswith(("kit:", "video:", "editor:")) or i["id"] == "kit:direct3d":
+            continue
+        before = set(downloads.manager.jobs)
+        r = client.post(f"/api/models/extras/{i['id']}/install")
+        new = set(downloads.manager.jobs) - before
+        if r.status_code >= 400 or not new:
+            bad.append(f"{i['id']}: {r.status_code} {r.text[:160]} (new downloads: {len(new)})")
+        for j in new:
+            downloads.manager.jobs.pop(j, None)
+    assert not bad, "\n".join(bad)

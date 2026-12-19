@@ -36,7 +36,7 @@ from . import agent, goals, inbox, learn, storypilot
 from . import smarts  # noqa: F401  (v0.82.0 picture check listener, blanks)
 from . import scenecheck, picturecheck, refpics  # noqa: F401  (v1.1.0 picture checks; v1.1.2 reference pictures)
 from . import ahead, avstudio, bridges, design, three, mc, mcserver, gamemaker, apps, dupes, everyday, faster, feel, flows, learning, msgbox, notify, recipes, reuse, scanner, speedup, speedwatch, studio, threads, tidy, tuneup
-from . import usage
+from . import usage, extras
 from . import health as healthcheck
 from . import context as ctxm
 from .vram import RoomError, swapper
@@ -146,6 +146,7 @@ app.include_router(recipes.router)
 app.include_router(scanner.router)
 app.include_router(bridges.router)
 app.include_router(usage.router)  # v0.77.0
+app.include_router(extras.router)  # v1.1.0 every other kind of model on the Models page
 app.include_router(everyday.router)
 app.include_router(learning.router)
 app.include_router(studio.router)
@@ -299,7 +300,7 @@ async def gpu_watch() -> dict[str, Any]:
 
 @app.get("/api/tools/ready")
 def tools_ready() -> dict[str, bool]:
-    """v1.1.3 which tool pages have their model (All tools shows Ask examples only for those)."""
+    """v1.2.1 which tool pages have their model (All tools shows Ask examples only for those)."""
     return chatfirst.tools_ready()
 
 
@@ -907,7 +908,7 @@ async def _design_reply(conv: dict[str, Any], said: str, want: dict[str, Any]) -
     to the Game art texture maker (it needs only the picture model)."""
     t0 = time.time()
     plan = await asyncio.to_thread(designer.check, "texture" if want["kind"] == "sheet" else want["kind"])
-    if plan["verdict"] == "none" and want["kind"] == "sheet":
+    if plan["verdict"] == "none" and want["kind"] in ("sheet", "texture"):
         what = want.get("name") or (coding.texture_request(said) or {}).get("what") or said[:120]
         return await _texture_reply(conv, said, {"what": what, "kind": want.get("tex_kind") or "item"})
     user_msg = db.add_message(conv["id"], "user", said)
@@ -928,6 +929,13 @@ async def _design_reply(conv: dict[str, Any], said: str, want: dict[str, Any]) -
                     f"{d['size']}×{d['size']} {d['tex_kind']} textures in the Pixel Designer. {how} The sheet fills in "
                     "below as each version is finished. Open any version to change it in plain words, or download it.")
             step = {"text": f"Design sheet started ({d['count']} versions)", "state": "done"}
+        elif want["kind"] == "texture":  # v1.1.3 one whole block (side, top and bottom), shown as a cube
+            d = designer.chat_job("texture", want["what"], want.get("tex_kind") or "block")
+            start = f" It starts from a real Minecraft {d['starter']}, then gets your changes." if d.get("starter") else ""
+            text = (f"I'm designing this Minecraft {d['tex_kind']} pixel by pixel in the Pixel Designer, with its "
+                    f"side, top and bottom faces.{start} {how} It shows below as a 3D block when it's ready; ask "
+                    "me for changes right here, or download it for a mod.")
+            step = {"text": "Pixel Designer started (a whole block)", "state": "done"}
         else:
             d = designer.chat_job(want["kind"], want["what"])
             label = "building" if want["kind"] == "build" else "3D block model"
@@ -2067,7 +2075,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
                 system = (system + "\n\n" if system else "") + music.chat_note()
-            # v1.1.3 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
+            # v1.2.1 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
             # this PC, nothing downloads without a press) and a reply that says so: "I can try my own way" where
             # Burrow can, "this needs that model" where it can't
             from . import needs

@@ -18,7 +18,7 @@ export function AllToolsPage({ go, inboxOpen = 0, modelUpdates = 0, newerSetups 
   go: (page: string, id?: string) => void; inboxOpen?: number; modelUpdates?: number; newerSetups?: number;
 }) {
   const [q, setQ] = useState("");
-  // v1.1.3 (Ben: "make sure suggestions only show if we have the model"): a tool whose model isn't installed shows
+  // v1.2.1 (Ben: "make sure suggestions only show if we have the model"): a tool whose model isn't installed shows
   // "Get a model first" instead of an example to ask, so an Ask never ends in something that can't work.
   const [ready, setReady] = useState<Record<string, boolean>>(lastReady);
   useEffect(() => {

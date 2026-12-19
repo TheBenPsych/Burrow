@@ -29,6 +29,12 @@ https://claude.ai/artifact/6pjZAZVmvX2LUvBmthrc6r), repeated on the 1st and 15th
   - ⏳ New models (ask before download): Anima Turbo trial, clips with sound (LTX-2.5), character voices with moods.
   - ⏳ Story options (story is paused, so tests only): instant-pictures setup, planner and writer blind test.
 
+## Models page overhaul (v1.2.0)
+
+- ✅ v1.2.0: Recommended setups as cards on the Models page (filters, details window, one Install), a "Video, voice &
+  more" tab listing every other kind of model with Get it buttons, and a full-width layout.
+- Later: delete buttons for tool models in My models, and a 3D / video filter in the picture search.
+
 ## Idea batches 17 and 18 (from v0.92.0)
 
 Batch 17: ideas from ChatGPT (GPT-6.3 Astra) and Gemini (Gemini 4 Neon), all 16 Yes. Batch 18: deeper mechanics,
@@ -121,6 +127,8 @@ memory to run both, and answers "what could it look like" with design sheets ins
 | Buildings | real blocks, data pack placed with one command | Done (v0.87.0) |
 | Memory check | each model fits the card and RAM covers swapping; else chat model alone | Done (v0.87.0) |
 | Design sheets from a chat | several different 16×16 textures for "what could it look like" | Done (v0.87.0) |
+| Whole blocks in the chat | "make a minecraft grass block": real material start, side/top/bottom, 3D cube, Change it box | Done (v1.1.3) |
+| Results in the chat | every chat tool's result (logos, icons, sounds, 3D props, textures) fills in under the reply | Done (v1.1.3) |
 | Next | animated textures and texture sets from the designer; mobs and armor | Later |
 
 ## Burrow runs itself (automation list, from 2026-12-04)

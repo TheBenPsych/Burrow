@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.1.3] – 2026-12-18 · Music asks make music, no blank pages, and suggestions you can use
+## [1.2.1] – 2026-12-18 · Music asks make music, no blank pages, and suggestions you can use
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
@@ -27,6 +27,71 @@ This update takes about 1 to 2 minutes for the desktop app. Everything you made 
 - Check chat answers: the diamonds question accepts "Y −59" written with a real minus sign, and a question that was
   asked twice is replaced with a new one. New questions check that music asks use the music tool and that pages
   come out whole.
+## [1.2.0] – 2026-12-19 · A new Models page: recommended setups, every kind of model, the whole window
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Recommended setups live on the Models page now**, as the first tab. Each setup is a card that shows what it is
+  for, every model in it, the download size and whether it fits your graphics card. Click a card for the full
+  details: what you get, how the models share the card, other strong picks you can get one by one, the recommended
+  settings and tips, and one Install button. Filter by Chat & stories, Pictures, Video or Coding.
+- **New "Video, voice & more" tab**: every other kind of model Burrow's tools use, in one place: video models, long
+  clips, read aloud, talk to Burrow, voices with feeling, songs and sound effects, picture editing, talking pictures,
+  the Manga Colorizer, 3D models and the small helpers. Each one shows its size, whether it fits, whether you have it,
+  a Get it button and a link to the tool that uses it.
+
+### Changes
+- **The Models page uses the whole window.** On wide screens the setups, tool models and search results spread into
+  more columns instead of one narrow strip.
+- New, cleaner tabs: Recommended, Chat models, Picture models, Video voice & more, and My models (chat and picture
+  models you have). "Get more models" in the model menu opens Recommended.
+- The old Recommended setups page opens the new tab.
+## [1.1.4] – 2026-12-18 · Project threads talk in their own chat and open beside the coordinator
+
+### Changes
+- **A thread opens in the right half of the screen**, next to the coordinator chat, the way Claude's projects do,
+  instead of on a page of its own. You see its checklist, everything it wrote, its questions with answer buttons and a
+  box to reply to it. A back arrow returns to the thread list; the expand button still opens it as a full page.
+- **Every thread starts with its own reply**: its plan, step by step, and either "press Start" (when the plan waits for
+  you) or "on it". Questions a thread asks now show in its chat too, and your answer appears under them.
+- **Typing in a thread's own chat goes to the thread** (as an answer or a change) instead of getting a separate reply.
+
+### Bug fixes
+- **A thread's plan could turn into 20 lines of a document.** The plan writer sometimes did the work instead of
+  planning it, and every line became a step. It now asks again, and if it still gets no real plan it builds the steps
+  from the items in your ask. Plans are at most 10 steps.
+- **Picking an option in the coordinator didn't start the thread** waiting for Start, though the reply said it had.
+  A go-ahead (an option you tapped, "yes", "go ahead") now starts the waiting plan, and the coordinator is told plainly
+  when a plan is still waiting so it can't claim otherwise.
+- A change sent to a plan that waits for Start now rewrites the plan with the change.
+- Pressing Start while a plan was still being written could put it back to waiting.
+- Threads no longer show "This message didn't get a reply" under their first message.
+- A subscriptions test failed on any day more than two weeks after its sample statement; it now uses a fixed date.
+## [1.1.3] – 2026-12-18 · What you make shows up in the chat, and real Minecraft blocks
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **What the chat makes appears right in the chat**, like Claude shows its work: textures, blocks, 3D block models,
+  buildings, logo ideas, icon packs, game tiles, sound effects, game music and 3D props now fill in under the reply
+  as they are made, with Download buttons and sound players. The page button is still there as an extra, not the
+  only place to see the result.
+- **Change a design from the chat**: a block, model or building made in the chat has a "Change it" box under it
+  ("more moss", "darker top"), so you don't have to open the Pixel Designer.
+- **"Make a Minecraft grass block" makes a whole block**: its side, top and bottom, shown as a 3D cube from a corner
+  next to the flat side, and downloaded as every face ready for a mod.
+
+### Performance fixes
+- Blocks Burrow knows (grass, dirt, stone, cobblestone, ores, logs, planks, bricks, sand, gravel, leaves, snow) skip
+  the slow, blurry picture-model draft and start straight from a real Minecraft-style block.
+
+### Bug fixes
+- **Blocks came out as one flat, blurry square.** Textures asked for in a normal chat used the old picture-shrinking
+  maker. They now go to the Pixel Designer, which starts from a proper material (grass hanging over dirt, stone
+  streaks, plank seams, ore clusters) and lets the chat model add the details and check its work.
+- The chat model can now paint those materials itself too, so new blocks start from real texture instead of flat colour.
+
 ## [1.1.2] – 2026-12-18 · Same faces (batch 27, part 2)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded
@@ -46,11 +111,13 @@ by itself: the Z-Image trainer has its own Get it button.
   that chat (and in the Inbox) offers to train their look, and says how long it will take. A character who already
   has a trained look is offered a retrain at 30, as before.
 
+
 ## [1.1.1] – 2026-12-18 · One logo thickness everywhere
 
 ### Changes
 - **The logo has the same line thickness everywhere**: the taskbar, Start menu, desktop icon, browser tab and logo
   files now match the logo inside Burrow (the taskbar one was drawn thicker).
+
 ## [1.1.0] – 2026-12-18 · Picture checks (batch 27, part 1)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

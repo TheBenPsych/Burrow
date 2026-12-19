@@ -167,11 +167,11 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Fourteenth chat check: "Can you make pictures?" drew a picture; "What can you help with?" searched; laptop got PC numbers | Done in v1.0.1 |
 | Fifth runs on v0.96.2: project 81/81, chat 288/293 (left: burrow-02 search, 4 slightly long answers; covered in v1.0.1) | Done |
 | Sixth runs on v1.0.0: project 80/81, chat 282/291 (recipe false repeat and burrow-02 already fixed in v1.0.1) | Done |
-| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in v1.1.3 |
-| Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in v1.1.3 |
-| Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in v1.1.3 |
-| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in v1.1.3 |
-| Ben runs both checks again on v1.1.3 (the summary's "Threads:" line says if two ran at once) | To do |
+| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in v1.2.1 |
+| Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in v1.2.1 |
+| Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in v1.2.1 |
+| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in v1.2.1 |
+| Ben runs both checks again on v1.2.1 (the summary's "Threads:" line says if two ran at once) | To do |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
@@ -459,4 +459,37 @@ Windows file cache).
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
 | 27.10 Planner and writer blind test (story paused: test only) | To do |
 | 27.11 Try Anima Turbo (asks before download) | To do |
+| Recommended setups shown inside Get models (Models page), easy to navigate, pretty and modern (Ben, 2026-12-18) | Done in v1.2.0 |
+| Models page shows every kind of model Burrow can use (video, voices, music, picture tools, 3D, helpers) | Done in v1.2.0 |
+| Models page uses the whole window on big screens | Done in v1.2.0 |
+| Ben to check the new Models page on his PC | To do (Ben) |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
+
+
+## Results in the chat (Ben, 2026-12-18)
+
+| Item | Status |
+|---|---|
+| Show what tools make (textures, blocks, logos, icons, sounds, 3D) inside the chat, page only as an extra | Done in v1.1.3 |
+| "Make a minecraft grass block" made a flat, basic square: make proper blocks (all faces, real texture) | Done in v1.1.3 |
+| Ask for changes to a design from the chat | Done in v1.1.3 |
+| Ben to re-test "Make a minecraft grass block" on his PC | To do |
+
+
+## All-in-one check-up (2026-12-18)
+
+Ben asked for a deep check of what Burrow is missing or has out of date as an all-in-one AI. Report:
+https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only after Ben says which).
+
+| Item | Status |
+| --- | --- |
+| Deep research and findings document | Done (2026-12-18) |
+| Batch A: safety (engine keys and caller list, address check, signed updates, locked build steps, template check, sandbox network test, licences page) | To do (waits for Ben's go) |
+| Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
+| Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |
+| Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
+| Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |
+| Hands-on tour of every page on Ben's PC with one real job each | To do (needs the graphics card for about an hour) |
+| Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
+| Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
+| Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.4 |

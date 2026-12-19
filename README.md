@@ -95,7 +95,7 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
   portraits (no trained look needed). Uses Qwen-Image-2.1 (one-time download of about 18 GB, free for personal use).
   For changing one picture you can also get Ideogram 4.6 Dev (about 19 GB, free for personal use, needs a free
   Hugging Face sign-in): only what you ask for changes, and the face, pose and framing stay put.
-- 🔀 **Picture suite**: install an anime model and a real-looking model together (Recommended setups → Picture
+- 🔀 **Picture suite**: install an anime model and a real-looking model together (Models → Recommended → Picture
   suite) and chat pictures pick the right one from your words: "manga panel" uses the anime one, "photo of a lake"
   the other.
 - 🎭 **Voices with feeling and audiobooks**: an optional voice that whispers, laughs and shouts with the story, voices
@@ -120,7 +120,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🎨 **Pixel Designer**: **All tools → Pixel Designer** designs Minecraft textures, 3D block models and whole buildings
   from a sentence. Your picture model draws a draft, your chat model fixes the real pixels or blocks and checks its own
   work, and you ask for changes in plain words. Ask a chat "what could my Minecraft item look like?" and you get a
-  design sheet of real 16×16 textures. Buildings download as a data pack you place with one command.
+  design sheet of real 16×16 textures. Buildings download as a data pack you place with one command. Ask any chat to
+  "make a Minecraft grass block" and the whole block (side, top and bottom) appears right in the chat as a 3D cube,
+  with a Download button and a "Change it" box.
 - 🖍️ **Manga Colorizer**: **All tools → Manga Colorizer** colours black-and-white manga pages, a chapter folder or a
   .zip/.cbz. Lines and lettering stay exactly as drawn, a colour reference (or your saved characters) keeps everyone's
   colours the same on every page, and a before/after slider shows page 1 before the rest. Download as .cbz, .zip or PDF.
@@ -293,10 +295,10 @@ settings are never touched. Updates ask Windows' **Yes** once, and wait if Burro
 3. When the card goes away, type in the box and press Enter. Burrow loads the model by itself.
 
 Want something else (stories, anime, uncensored)? Click **Other choices** on the card, or later click your name at the
-bottom left, then **All tools** → **Recommended setups**. Or just ask in a chat: "what models fit my PC?"
+bottom left, then **All tools** → **Models** → **Recommended**. Or just ask in a chat: "what models fit my PC?"
 
 Prefer to choose yourself? Do this instead:
-1. In Burrow, click **Models → Get chat models**.
+1. In Burrow, click **Models → Chat models** (or **Picture models**, or **Video, voice & more** for everything else).
 2. Search for something (try the quick buttons like **story** or **uncensored**), click a result.
 3. Click the orange **Download** button next to the ⭐ file. It's the best pick for your GPU.
 4. When it says **✓ Installed**, go to **Chat**, pick a character, click **Load**, and start typing.

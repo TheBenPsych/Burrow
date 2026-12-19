@@ -154,10 +154,10 @@ def check_ask_buttons(browser, base: str, conv_id: str) -> list[str]:  # noqa: A
                 page.goto(f"{base}/#/{start}")
                 page.wait_for_timeout(600)
                 page.evaluate("window.dispatchEvent(new Event('burrow-tools-drawer'))")
-                page.wait_for_timeout(500)  # v1.1.3 the drawer checks which tools have their model first
+                page.wait_for_timeout(500)  # v1.2.1 the drawer checks which tools have their model first
                 row = page.locator(".tools-drawer button:has-text('Ask')").nth(nth)
                 row.wait_for(timeout=3000)
-                # v1.1.3 the example comes from the Ask button's own tile (tools without their model have no Ask button)
+                # v1.2.1 the example comes from the Ask button's own tile (tools without their model have no Ask button)
                 say = row.evaluate("b => ((b.closest('.tool-tile') || b.parentElement).innerText.match(/[\"\u201c](.+?)[\"\u201d]/) || [])[1] || ''")
                 row.click()
                 page.wait_for_timeout(500)
