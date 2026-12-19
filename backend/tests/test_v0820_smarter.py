@@ -81,7 +81,12 @@ def test_next_steps_offer_real_actions(client, monkeypatch):
     m = db.add_message(cid, "assistant", "Here it is.")
     monkeypatch.setattr(pictures, "list_for", lambda c: [{"message_id": m["id"], "state": "done"}])
     monkeypatch.setattr(helper, "picked_id", lambda: "")
+    from burrow import chatfirst
+    # v1.2.2 "Make it move" only shows when a video model is installed
+    monkeypatch.setattr(chatfirst, "tools_ready", lambda: {"video": True})
     assert asyncio.new_event_loop().run_until_complete(feel.next_steps(cid)) == ["Make it move"]
+    monkeypatch.setattr(chatfirst, "tools_ready", lambda: {"video": False})
+    assert asyncio.new_event_loop().run_until_complete(feel.next_steps(cid)) == []
 
 
 def test_web_search_tries_again_by_itself(monkeypatch):
