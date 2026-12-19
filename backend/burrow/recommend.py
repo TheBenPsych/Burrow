@@ -124,7 +124,7 @@ def validate(data: Any) -> list[str]:
                 errs.append(f"setup {sid}: bad pick {p}")
             elif models[p["model"]]["role"] not in ROLES[p["slot"]]:
                 errs.append(f"setup {sid}: {p['model']} can't fill the {p['slot']} slot")
-        inst = s.get("instant")  # v1.1.5 optional "instant pictures" choice
+        inst = s.get("instant")  # v1.2.1 optional "instant pictures" choice
         if inst is not None and not (isinstance(inst, dict) and inst.get("picks")):
             errs.append(f"setup {sid}: instant needs picks")
         for p in (inst.get("picks") or []) if isinstance(inst, dict) else []:
@@ -405,7 +405,7 @@ def setup_id(s: dict[str, Any]) -> str:
 
 
 def instant_of(s: dict[str, Any]) -> dict[str, Any] | None:
-    """v1.1.5 (batch 27, 6) a setup's optional "instant pictures" choice: a smaller writer and a picture model that
+    """v1.2.1 (batch 27, 6) a setup's optional "instant pictures" choice: a smaller writer and a picture model that
     share the card (no swap). The main setup stays the default; this is offered beside it."""
     inst = s.get("instant")
     if not isinstance(inst, dict) or s.get("is_instant"):

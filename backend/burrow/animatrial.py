@@ -1,4 +1,4 @@
-"""v1.1.5 (batch 27, idea 11) try Anima Turbo next to your anime model.
+"""v1.2.1 (batch 27, idea 11) try Anima Turbo next to your anime model.
 
 Anima (CircleStone Labs and Comfy Org, 2B, built on NVIDIA Cosmos-Predict2) is a small anime model that reads both
 Danbooru tags and sentences. Its Turbo copy draws in 8 to 12 steps. Burrow doesn't switch to it: it runs a side-by-side

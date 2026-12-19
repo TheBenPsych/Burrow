@@ -237,7 +237,7 @@ export function ChatHome({ sys, refreshSys, onConvsChanged, onOpen, go }: {
                 ))}
               </div>
             )}
-            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} think={thinkMode} onThink={(on) => setThinkMode(on ? "on" : "auto")} />}
+            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models", "setups")} think={thinkMode} onThink={(on) => setThinkMode(on ? "on" : "auto")} />}
             left={<>
               <PlusMenu add={{ onClick: () => homePick.current?.click(), hint: "Add files or pictures for the AI to look at" }}
                 actions={[PROMPTS_ROW(() => setPromptsOpen(true)),
@@ -1305,7 +1305,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               : members.length >= 2 ? (nextSpeaker ? `Message ${members.find((c) => c.id === nextSpeaker)?.name ?? "the group"}…`
                 : `Message the group (${members.map((c) => c.name).join(", ")})…`)
               : character ? `Message ${character.name}…` : "Reply…"}
-            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} think={triOf(conv.settings.think)} onThink={(on) => setMode("think", on ? "on" : "auto")} />}
+            right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models", "setups")} think={triOf(conv.settings.think)} onThink={(on) => setMode("think", on ? "on" : "auto")} />}
             left={<>
               <PlusMenu
                 add={{ onClick: () => attPick.current?.click(),

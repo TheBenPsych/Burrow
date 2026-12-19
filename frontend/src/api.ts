@@ -513,7 +513,7 @@ export const api = {
   installSoundClip: () => req<LongClipStatus>("POST", "/api/video/sound/install"),
   startSoundClip: (body: { image_id: string; prompt: string; shots: string[] }) => req<KitJob>("POST", "/api/video/sound", body),
   soundClipJobs: () => req<KitJob[]>("GET", "/api/video/sound/jobs"),
-  // v1.1.5 (batch 27, 11) Anima Turbo side-by-side trial
+  // v1.2.1 (batch 27, 11) Anima Turbo side-by-side trial
   anima: () => req<import("./components/AnimaTrial").AnimaStatus>("GET", "/api/anima"),
   installAnima: () => req<import("./components/AnimaTrial").AnimaStatus>("POST", "/api/anima/install"),
   startAnima: () => req<KitJob>("POST", "/api/anima/start"),

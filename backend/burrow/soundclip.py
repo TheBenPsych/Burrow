@@ -1,4 +1,4 @@
-"""v1.1.5 (batch 27, idea 7) clips with sound and connected shots: LTX-2.5.
+"""v1.2.1 (batch 27, idea 7) clips with sound and connected shots: LTX-2.5.
 
 LTX-2.5 (Lightricks, open weights, 22B) makes a clip from one picture with matching sound (voices, footsteps, rain) in
 one go, and can join several shots into one connected scene when the description lists them. It sits next to Wan as

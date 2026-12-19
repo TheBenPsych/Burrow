@@ -158,8 +158,8 @@ export function RecommendedSetup({ defaultProject = "allround" }: { defaultProje
   );
 }
 
-/** v1.1.5 (batch 27, 6) the "instant pictures" choice beside a story setup: smaller writer, no swaps. */
-function InstantChoice({ s, onInstalled }: { s: NonNullable<RecProject["setup"]>; onInstalled?: (r: RecInstallResult) => void }) {
+/** v1.2.1 (batch 27, 6) the "instant pictures" choice beside a story setup: smaller writer, no swaps. */
+export function InstantChoice({ s, onInstalled }: { s: NonNullable<RecProject["setup"]>; onInstalled?: (r: RecInstallResult) => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");

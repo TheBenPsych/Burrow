@@ -448,12 +448,16 @@ Windows file cache).
 | 27.3 Scene check with the chat model's eyes | Done in v1.1.0 |
 | 27.4 Train looks for Z-Image (built with Musubi Tuner, which runs like the SDXL trainer) | Done in v1.1.2 |
 | 27.5 Look bank offers training at 15 good pictures | Done in v1.1.2 |
-| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | Done in v1.1.5 |
-| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | Done in v1.1.5 |
-| 27.8 Character voices with moods (read aloud only) | Done in v1.1.5 |
+| 27.6 Instant-pictures story setup (story paused: build as an option, test later) | Done in v1.2.1 |
+| 27.7 Clips with sound and connected shots (LTX-2.5, asks before download) | Done in v1.2.1 |
+| 27.8 Character voices with moods (read aloud only) | Done in v1.2.1 |
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
-| 27.10 Planner and writer blind test (story paused: test only) | Done in v1.1.5 |
-| 27.11 Try Anima Turbo (asks before download) | Done in v1.1.5 |
+| 27.10 Planner and writer blind test (story paused: test only) | Done in v1.2.1 |
+| 27.11 Try Anima Turbo (asks before download) | Done in v1.2.1 |
+| Recommended setups shown inside Get models (Models page), easy to navigate, pretty and modern (Ben, 2026-12-18) | Done in v1.2.0 |
+| Models page shows every kind of model Burrow can use (video, voices, music, picture tools, 3D, helpers) | Done in v1.2.0 |
+| Models page uses the whole window on big screens | Done in v1.2.0 |
+| Ben to check the new Models page on his PC | To do (Ben) |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
 | Test on Ben's PC: one LTX-2.5 clip with sound and the Anima Turbo side-by-side (untested on a GPU) | To do |
 

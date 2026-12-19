@@ -56,14 +56,14 @@ FEELINGS = [
     (re.compile(r"\b(laugh|giggl|chuckl)", re.I), "Laughing, warm and amused."),
     (re.compile(r"\b(furious|snarl|growl|angr)", re.I), "Angry and tense."),
     (re.compile(r"\b(terrified|trembl|scared|afraid)", re.I), "Frightened, the voice shaking."),
-    # v1.1.5 (batch 27, 8) more moods
+    # v1.2.1 (batch 27, 8) more moods
     (re.compile(r"\b(murmur|mutter|softly|gently|tender)", re.I), "Soft and tender, close and warm."),
     (re.compile(r"\b(snapp|hiss|spat|sneer)", re.I), "Sharp and cold, clipped words."),
     (re.compile(r"\b(stammer|stutter|nervous|hesitat)", re.I), "Nervous and unsure, small pauses."),
     (re.compile(r"\b(grinn|beam|cheer|delight|joy)", re.I), "Happy and bright."),
     (re.compile(r"\b(yawn|sleepy|drows)", re.I), "Sleepy and slow."),
 ]
-MOODS = {  # v1.1.5 a mood word from the chat model -> how the voice reads it
+MOODS = {  # v1.2.1 a mood word from the chat model -> how the voice reads it
     "calm": "Calm and steady.", "angry": "Angry and tense.", "furious": "Furious, loud and sharp.",
     "whisper": "Whispering softly, close and quiet.", "sad": "Sad, the voice breaking a little.",
     "happy": "Happy and bright.", "excited": "Excited and full of energy.", "scared": "Frightened, the voice shaking.",
@@ -300,7 +300,7 @@ engine = Engine()
 
 
 def auto_voice(c: dict[str, Any]) -> dict[str, Any]:
-    """v1.1.5 (batch 27, 8) a character with no voice gets one of their own, saved, so they always sound the same:
+    """v1.2.1 (batch 27, 8) a character with no voice gets one of their own, saved, so they always sound the same:
     a woman's or man's voice from their description (older, Japanese and Korean voices when it says so), one no other
     character has yet where possible, read in a style that fits their description."""
     text = f"{c.get('description') or ''} {c.get('look') or ''} {c.get('system_prompt') or ''}".lower()
@@ -361,7 +361,7 @@ def parse_moods(text: str, n: int) -> list[str]:
 
 
 async def moods_for(lines: list[str], batch: int = 25) -> list[str]:
-    """v1.1.5 (batch 27, 8) how each line should be read, from the story itself (the chat model, or the helper, reads
+    """v1.2.1 (batch 27, 8) how each line should be read, from the story itself (the chat model, or the helper, reads
     them in groups before recording starts). A line it can't place keeps the mood from its own words."""
     from . import helper, llm
     out: list[str] = []
@@ -607,7 +607,7 @@ async def _make_book(bid: str, kind: str, oid: str, feeling: bool, voices: bool 
         samples, rate, finished = 0, 24000, False
         last_chapter = -1
         moods: dict[str, str] = {}
-        if feeling and db.get_setting("voice_moods", True) is not False:  # v1.1.5 moods read from the story first
+        if feeling and db.get_setting("voice_moods", True) is not False:  # v1.2.1 moods read from the story first
             b["status"] = "Reading the story for moods…"
             segs_all = [seg for _, piece in plan for _, seg in (speakers_in(piece, list(people)) if people else [(None, piece)])]
             moods = dict(zip(segs_all, await moods_for(segs_all)))
