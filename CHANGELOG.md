@@ -3,6 +3,31 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.4.0] – 2026-12-19 · One picture per ask, so pictures come back faster; Continued chats show as one long chat; Train looks in the Windows app; talk to type and songs fixed
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **One long chat.** After "Continue in a new chat" or "Next chapter", the new chat shows everything from the earlier
+  parts above it, with a thin line where each part starts. You can read, copy and open pages from the earlier parts.
+  The AI still works only from a short summary of them, so it stays fast and uses less memory.
+- The chat list shows only the newest part. Opening an older part (from Search) shows a button to jump to the newest.
+- The Windows app can now set up the look trainer for Illustrious, NoobAI, Pony and other SDXL-type models: one
+  "Get the trainer" press on the LoRA training page. Before, it only said "Update Burrow", which didn't help.
+
+### Changes
+- **Each picture is drawn once.** Chat and story pictures no longer draw 4 versions to pick from, and a picture is no
+  longer drawn again by itself when a check finds a problem. The checks still run and tell you if something looks
+  off. Pictures come back several times faster.
+- Two new choices in Settings → Pictures bring the old way back: "Draw 4 of every chat picture" and "Draw again when a
+  check finds a problem". You can still ask for more versions of one picture from its Redo menu.
+
+### Bug fixes
+- Talk to type failed on every recording ("Couldn't understand that recording (TypeError)"). It works again.
+- Picture to 3D with TRELLIS.2 stopped with "no 3D shape came out": the newer picture engine's workflow has new
+  kinds of settings (a colour picker, a list that adds its own settings) that Burrow read one place off.
+- The Songs and music download stopped with "isn't on the server any more": its files moved to a new place.
+
 ## [1.3.1] – 2026-12-19 · Safety: signed updates and locked build steps
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
