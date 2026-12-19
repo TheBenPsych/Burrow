@@ -202,7 +202,8 @@ async def check_one(item: dict[str, Any]) -> dict[str, Any] | None:
     what = ", ".join(got["missing"][:3]) or "what you asked for"
     pic = pictures.get(item["pid"])
     done = _redone()
-    if pic and db.get_setting(REDRAW, True) is not False and item["pid"] not in done:
+    from .images import extra_draws
+    if pic and extra_draws() and db.get_setting(REDRAW, True) is not False and item["pid"] not in done:
         conv = db.get_conversation(item["cid"])
         if conv:
             db.set_setting(REDONE, (done + [item["pid"]])[-200:])

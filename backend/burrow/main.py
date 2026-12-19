@@ -81,6 +81,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         faces.fetch_in_background()  # the small face finder for touch-ups (once, about 40 MB)
     if db.get_setting("look_check", True) and pictures.image_models():
         tagger.fetch_auto()  # v0.35.0: the look check reads pictures with the tagger (CPU, once, about 450 MB)
+    if not db.get_setting("one_picture_reset", False):  # 2026-12-19 (Ben): one good picture per ask, for everyone
+        db.set_setting("chat_pick4", False)
+        db.set_setting("extra_draws", False)
+        db.set_setting("one_picture_reset", True)
     if not db.get_setting("people_extras_reset", False):  # v0.7.22: these group-picture extras are now off for everyone
         for key in ("fix_people", "retry_people", "chat_pose"):
             db.set_setting(key, False)
@@ -306,7 +310,7 @@ async def gpu_watch() -> dict[str, Any]:
 
 @app.get("/api/tools/ready")
 def tools_ready() -> dict[str, bool]:
-    """v1.2.2 which tool pages have their model (All tools shows Ask examples only for those)."""
+    """2026-12-19 which tool pages have their model (All tools shows Ask examples only for those)."""
     return chatfirst.tools_ready()
 
 
@@ -2083,7 +2087,7 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
                 system = (system + "\n\n" if system else "") + music.chat_note()
-            # v1.2.2 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
+            # 2026-12-19 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
             # this PC, nothing downloads without a press) and a reply that says so: "I can try my own way" where
             # Burrow can, "this needs that model" where it can't
             from . import needs
