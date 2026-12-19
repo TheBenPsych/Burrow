@@ -45,7 +45,7 @@ def chat_model(client):
 
 def test_pause_keeps_progress_and_resume_finishes(client, monkeypatch):
     from burrow import config, hf
-    payload = os.urandom(6000)
+    payload = b"GGUF" + os.urandom(6000 - 4)  # real header: random bytes can look like a program to the safety check
     gate = {"slow": True}
 
     async def handler(req: httpx.Request) -> httpx.Response:
