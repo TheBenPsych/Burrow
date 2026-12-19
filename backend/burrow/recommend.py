@@ -481,6 +481,7 @@ def overview(uncensored: bool | None = None, tier: str | None = None) -> dict[st
         "gpu_name": g.get("name", ""), "budget_mb": budget, "projects": projects,
         "newer": newer_available(),
         "ram_picks": ram_picks(data, chosen["id"], want, budget),
+        "picks_collapsed": bool(db.get_setting("rec_picks_collapsed", False)),
     }
 
 

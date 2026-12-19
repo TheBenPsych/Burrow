@@ -469,6 +469,7 @@ Windows file cache).
 | Models page shows every kind of model Burrow can use (video, voices, music, picture tools, 3D, helpers) | Done in v1.2.0 |
 | Models page uses the whole window on big screens | Done in v1.2.0 |
 | Ben to check the new Models page on his PC | To do (Ben) |
+| Chat models: fold "Recommended for your PC" and remember it through updates (Ben, 2026-12-19) | Done (release train) |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
 | Test on Ben's PC: one LTX-2.5 clip with sound and the Anima Turbo side-by-side (untested on a GPU) | To do |
 

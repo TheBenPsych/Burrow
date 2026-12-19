@@ -314,13 +314,18 @@ async def recommendations(uncensored: bool | None = None, tier: str | None = Non
 
 
 class RecPrefsIn(BaseModel):
-    uncensored: bool
+    uncensored: bool | None = None
+    picks_collapsed: bool | None = None  # v1.2.x: "Recommended for your PC" folded in Chat models (kept in the db)
 
 
 @router.put("/api/recommendations/prefs")
 def recommendation_prefs(p: RecPrefsIn) -> dict[str, Any]:
-    db.set_setting("rec_uncensored", p.uncensored)
-    return {"uncensored": p.uncensored}
+    if p.uncensored is not None:
+        db.set_setting("rec_uncensored", p.uncensored)
+    if p.picks_collapsed is not None:
+        db.set_setting("rec_picks_collapsed", p.picks_collapsed)
+    return {"uncensored": bool(db.get_setting("rec_uncensored", True)),
+            "picks_collapsed": bool(db.get_setting("rec_picks_collapsed", False))}
 
 
 class RecInstallIn(BaseModel):

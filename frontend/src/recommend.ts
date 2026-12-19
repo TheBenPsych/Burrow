@@ -25,6 +25,7 @@ export type RecOverview = {
   detected_tier: string | null; tier: string; gpu_name: string; budget_mb: number; projects: RecProject[];
   newer: { project: string; label: string; id: string }[];
   ram_picks?: RamPick[];  // v0.83.5: bigger models that keep part of themselves in normal RAM
+  picks_collapsed?: boolean;  // "Recommended for your PC" folded in Chat models; saved in Burrow's settings
 };
 export type RamPick = RecPick & { ram_gb: number; ram_ok: boolean; ram_total_gb: number; speed: string };
 export type RecInstallResult = { id: string; ok: boolean;
@@ -55,6 +56,7 @@ export const recApi = {
     return call<RecOverview>("GET", `/api/recommendations?${q}`);
   },
   setUncensored: (uncensored: boolean) => call("PUT", "/api/recommendations/prefs", { uncensored }),
+  setPicksCollapsed: (picks_collapsed: boolean) => call("PUT", "/api/recommendations/prefs", { picks_collapsed }),
   install: (id: string, apply_settings = true) =>
     call<RecInstallResult>("POST", `/api/recommendations/${encodeURIComponent(id)}/install`, { apply_settings }),
   // v1.2.3: save the Civitai key and retry refused Civitai downloads
