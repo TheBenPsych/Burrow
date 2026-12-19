@@ -280,7 +280,7 @@ class ImageJobs:
         h = _snap(int(p.get("height") or d["height"]))
         batch = max(1, min(int(p.get("batch") or 1), 8))
         tries = 0
-        if batch == 1 and self.two_pass(p, family) and not quick_test(p):  # two or three people: draw a few scenes, keep the best one
+        if batch == 1 and self.two_pass(p, family) and not quick_test(p) and extra_draws():  # two or three people: a few scenes, keep the best
             tries = batch = max(1, min(int(db.get_setting("scene_tries", SCENE_TRIES) or SCENE_TRIES), 8))
         control_file = ""
         if p.get("pose") and family == "sdxl" and not p.get("init_image"):  # the optional pose guide (ControlNet)
@@ -758,7 +758,8 @@ class ImageJobs:
         job["status"] = "Checking the picture has what you asked for…"
         pool = [(o, *(await asyncio.to_thread(askcheck.score, src_of(o), wanted))) for o in outputs]
         redrawn = 0
-        while max(sc for _, sc, _ in pool) < askcheck.PASS and redrawn < askcheck.MAX_REDRAWS and not self._cancelled(job):
+        while max(sc for _, sc, _ in pool) < askcheck.PASS and redrawn < askcheck.MAX_REDRAWS and not self._cancelled(job) \
+                and extra_draws():
             best_missing = min(pool, key=lambda x: -x[1])[2]
             job["status"] = f"Something you asked for was missing ({', '.join(best_missing[:3])}): drawing again…"
             try:
@@ -805,7 +806,7 @@ class ImageJobs:
         got = await scores(outputs)
         pool = list(zip(outputs, got))
         redrawn = False
-        if max(got) < LOOK_OK and not self._cancelled(job):
+        if max(got) < LOOK_OK and not self._cancelled(job) and extra_draws():
             job["status"] = f"{who[0]['name'] or 'They'} didn't look right: drawing again…"
             try:
                 more = await comfy.manager.run(families.build_workflow({**settings, "seed": int(settings["seed"]) + 7919}),
@@ -1294,7 +1295,7 @@ class ImageJobs:
             if all(g is None for g in got):
                 return outputs
             pool = [(o, -1 if g is None else g) for o, g in zip(outputs, got)]
-            tries = 1 if (job.get("look_check") or {}).get("redrawn") else facematch.REDRAWS
+            tries = (1 if (job.get("look_check") or {}).get("redrawn") else facematch.REDRAWS) if extra_draws() else 0
             redrawn = 0
             while max(g for _, g in pool) < facematch.PASS and redrawn < tries and not self._cancelled(job):
                 best = max(g for _, g in pool)
@@ -1337,7 +1338,7 @@ class ImageJobs:
             if score is None:
                 return src
             touched = False
-            if score < facematch.PASS and may_touch and not self._cancelled(job):
+            if score < facematch.PASS and may_touch and not self._cancelled(job) and extra_draws():
                 job["status"] = f"Touching up {c['name']}'s face ({score}% match)…"
                 better = await self._touch_up(job, settings, src, n, masks, force=True)
                 if better:
@@ -1491,6 +1492,16 @@ def _undressed_scores(outputs: list[dict[str, Any]], p: dict[str, Any]) -> list[
         except Exception:  # noqa: BLE001 - never lose a picture over the check
             out.append(0.0)
     return out
+
+
+EXTRA_DRAWS = "extra_draws"  # 2026-12-19 (Ben): one good picture per ask; drawing extras to pick from is a switch
+
+
+def extra_draws() -> bool:
+    """2026-12-19 Ben: "make 1 good one". Off (the default): each picture is drawn once. The checks still run and score
+    it (they're quick, on the processor), but nothing is drawn again because of them. On: the older way, where a
+    miss is drawn again (look, words, face, hands, scene) and group pictures draw a few scenes to keep the best."""
+    return db.get_setting(EXTRA_DRAWS, False) is True
 
 
 def quick_test(p: dict[str, Any]) -> bool:

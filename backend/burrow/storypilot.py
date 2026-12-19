@@ -329,7 +329,8 @@ async def best_first(mgr: Any, job: dict[str, Any], p: dict[str, Any], settings:
     job["status"] = "Checking hands and faces…"
     got = [await score(o) for o in outputs]
     looks = job.get("look_scores")
-    if len(outputs) == 1 and got[0] >= 3 and not mgr._cancelled(job):
+    from .images import extra_draws
+    if len(outputs) == 1 and got[0] >= 3 and not mgr._cancelled(job) and extra_draws():
         job["status"] = "The hands looked wrong: drawing it once more…"
         try:
             more = await comfy.manager.run(families.build_workflow({**settings, "seed": int(settings["seed"]) + 104729}),

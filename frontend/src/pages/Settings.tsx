@@ -407,7 +407,7 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
             <p className="hint">When your chat model can see pictures, it looks at each chat picture once it's back and
               checks it shows what was asked: the right number of people, the main things, the place and what they're doing.</p>
             <label className="toggle">
-              <input type="checkbox" checked={s.scene_check_redraw !== false} disabled={s.scene_check === false}
+              <input type="checkbox" checked={s.scene_check_redraw !== false} disabled={s.scene_check === false || s.extra_draws !== true}
                 onChange={(e) => save({ scene_check_redraw: e.target.checked })} />
               Draw it once more when something is missing</label>
             <label className="toggle">
@@ -453,8 +453,8 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               <input type="checkbox" checked={s.picture_check !== false} onChange={(e) => save({ picture_check: e.target.checked })} />
               Check every picture has what you asked for (recommended)</label>
             <p className="hint">On anime and tag-style models, Burrow reads each finished picture and ticks off what you asked for:
-              how many people, clothes, things they hold, the place. If something clear is missing, it draws again (up to
-              twice) and keeps the best one. It runs on the processor.</p>
+              how many people, clothes, things they hold, the place. It runs on the processor. With "Draw again when a
+              check finds a problem" on, a picture that misses is drawn again (up to twice).</p>
             <label className="toggle">
               <input type="checkbox" checked={s.story_keeper} onChange={(e) => save({ story_keeper: e.target.checked })} />
               Story keeper in story chats (recommended)</label>
@@ -462,15 +462,21 @@ export function SettingsPage({ sys, update, checkUpdate, onUpdate, updateFail, s
               don't forget. See it in a story chat: click the chat's name → <strong>Story keeper</strong>.</p>
             <label className="toggle">
               <input type="checkbox" checked={s.chat_pick4} onChange={(e) => save({ chat_pick4: e.target.checked })} />
-              Draw 4 of every chat picture, and I pick one (recommended)</label>
-            <p className="hint">Each picture in a chat or story is drawn 4 times. The best guess shows big and the other 3
-              sit under it: click one to put it in the story instead. Takes about 4 times as long. With Quick test on
-              (Images page), only one is drawn.</p>
+              Draw 4 of every chat picture, and I pick one</label>
+            <p className="hint">Off: each picture in a chat or story is drawn once. On: it's drawn 4 times, the best guess
+              shows big and the other 3 sit under it. Takes about 4 times as long. You can still ask for more of one
+              picture from its Redo menu.</p>
+            <label className="toggle">
+              <input type="checkbox" checked={s.extra_draws === true} onChange={(e) => save({ extra_draws: e.target.checked })} />
+              Draw again when a check finds a problem</label>
+            <p className="hint">Off: each picture is drawn once. Burrow still checks it (look, face, hands, what you asked
+              for) and tells you if something's off, but doesn't draw it again by itself. On: a picture that misses is drawn
+              again (up to twice) and the best one is kept, and group pictures draw 4 scenes to keep the best. Slower.</p>
             <label className="toggle">
               <input type="checkbox" checked={s.people_two_pass} onChange={(e) => save({ people_two_pass: e.target.checked })} />
               Draw two or three people in two steps (recommended)</label>
-            <p className="hint">This is how people who make AI comics keep characters right. First Burrow draws 4 versions of
-              the scene with nobody's trained look in it and keeps the one with everybody in it. Then it works out who is
+            <p className="hint">This is how people who make AI comics keep characters right. First Burrow draws the scene with
+              nobody's trained look in it (4 versions to keep the best one when "Draw again" is on). Then it works out who is
               who by their hair and eye colours and redraws each person on their own with only their own look and trained
               look. Last, it touches up each face. It takes longer than one drawing. The other 3 versions are kept
               hidden. Works with SDXL models (Illustrious, Pony, NoobAI) and SD 1.5. Burrow downloads a body finder

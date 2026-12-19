@@ -167,11 +167,11 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Fourteenth chat check: "Can you make pictures?" drew a picture; "What can you help with?" searched; laptop got PC numbers | Done in v1.0.1 |
 | Fifth runs on v0.96.2: project 81/81, chat 288/293 (left: burrow-02 search, 4 slightly long answers; covered in v1.0.1) | Done |
 | Sixth runs on v1.0.0: project 80/81, chat 282/291 (recipe false repeat and burrow-02 already fixed in v1.0.1) | Done |
-| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in v1.2.2 |
-| Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in v1.2.2 |
-| Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in v1.2.2 |
-| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in v1.2.2 |
-| Ben runs both checks again on v1.2.2 (the summary's "Threads:" line says if two ran at once) | To do |
+| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in 2026-12-19 |
+| Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in 2026-12-19 |
+| Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in 2026-12-19 |
+| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in 2026-12-19 |
+| Ben runs both checks again on 2026-12-19 (the summary's "Threads:" line says if two ran at once) | To do |
 | Ben: a quick way to press yes on update cards (the autopilot's better picture model card had only "Not now") | Done in v1.2.3 |
 | Ben: "How does Burrow differ from Atomic Chat?" described another project called Burrow, and left a "[4]" with no source | Done in v1.2.3 |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
@@ -497,7 +497,7 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch A: after a signed release installs fine on a real PC, set signed.REQUIRED = True | To do |
 | Batch A: chat template check, sandbox network test, licence on each model card | To do |
 | Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
-| Batch B: picture engine stayed on the slow package (it waited for a timed picture that never came); report line says which engine and why | Done (fast picture engine release, after v1.2.2) |
+| Batch B: picture engine stayed on the slow package (it waited for a timed picture that never came); report line says which engine and why | Done (fast picture engine release, after 2026-12-19) |
 | Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |
 | Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
 | Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |
@@ -524,3 +524,10 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Item | Status |
 | --- | --- |
 | Continued chats (Continue in a new chat, Next chapter) show as one long chat; the AI works from the summary only | Done (release train) |
+
+## One good picture (Ben, 2026-12-19)
+
+| Item | Status |
+| --- | --- |
+| Pictures: make one good picture per ask, no extra versions or automatic redraws (switches bring them back) | Done (release train) |
+| Ben to check picture speed on his PC | To do (Ben) |

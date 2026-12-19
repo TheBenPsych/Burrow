@@ -516,7 +516,7 @@ def chat_batch() -> int:
     test on, so a test stays quick."""
     if images.quick_test({}):
         return 1
-    return 4 if db.get_setting("chat_pick4", True) else 1
+    return 4 if db.get_setting("chat_pick4", False) is True else 1  # 2026-12-19 (Ben): one picture by default
 
 
 def job_params(conv: dict[str, Any], prompt: str, who: str, shape: str = "",
