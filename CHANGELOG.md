@@ -3,6 +3,16 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.3.1] – 2026-12-19 · Safety: signed updates and locked build steps
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Changes
+- **Updates are signed.** Each new Burrow installer carries a signature made with Burrow's own release key, and
+  Update now refuses an installer whose signature doesn't match. Burrow also never installs an older version than
+  the one you have.
+- The steps that build Burrow on GitHub are pinned to exact versions, so a hijacked build tool can't slip in.
+
 ## [1.3.0] – 2026-12-19 · Burrow answers questions about itself; Steadier training finish; and 5 more
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
