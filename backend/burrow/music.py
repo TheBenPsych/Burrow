@@ -325,6 +325,29 @@ def asks_for_sound(text: str) -> bool:
     return bool(_ASKS_SOUND.search(text or ""))
 
 
+_ASKS_MUSIC = re.compile(r"\b(make|create|generate|compose|write|play|give me)\b.{0,40}\b(song|music|loop|melody|beat|"
+                         r"jingle|soundtrack|lullaby|tune|instrumental)\b", re.I)
+
+
+def asks_for_music(text: str) -> bool:
+    """v1.2.2 "Make a calm piano loop" (Ben's test: a blank web page came back instead of music)."""
+    return bool(_ASKS_MUSIC.search(text or "")) and not re.search(r"\b(playlist|recommend|suggest|lyrics? (to|of))\b",
+                                                                  text or "", re.I)
+
+
+def any_ready() -> bool:
+    return bool(SONG.status()["ready"] or LONG.status()["ready"])
+
+
+def music_note() -> str:
+    if any_ready():
+        return ("MUSIC: Burrow makes real music with its make_song tool. If it wasn't used this turn, say in one line "
+                "that you can make it and ask them to say go. Never write a web page, code or a player that plays music.")
+    return ("MUSIC: no music model is installed yet, so say in one line that music needs one: a card under this reply "
+            "has a Get it button (or sidebar → All tools → Music and sounds). Never write a web page, code or a player "
+            "that plays music instead.")
+
+
 def chat_note() -> str:
     """For the AI's notes when the message asks for a sound effect: Burrow makes real ones."""
     if SFX.status()["ready"]:

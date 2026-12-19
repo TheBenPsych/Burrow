@@ -304,6 +304,12 @@ async def gpu_watch() -> dict[str, Any]:
     return await asyncio.to_thread(gpu.watch)
 
 
+@app.get("/api/tools/ready")
+def tools_ready() -> dict[str, bool]:
+    """v1.2.2 which tool pages have their model (All tools shows Ask examples only for those)."""
+    return chatfirst.tools_ready()
+
+
 @app.get("/api/system")
 async def system() -> dict[str, Any]:
     du = shutil.disk_usage(config.MODELS_DIR)
@@ -2075,6 +2081,19 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 system = (system + "\n\n" if system else "") + modes.web_note(conv, web)
             if ask_text and not cont_msg and music.asks_for_sound(ask_text):  # v0.39.1: real sounds, not scripts
                 system = (system + "\n\n" if system else "") + music.chat_note()
+            # v1.2.2 (Ben): an ask for something a model you don't have would do gets a Get it card (models that fit
+            # this PC, nothing downloads without a press) and a reply that says so: "I can try my own way" where
+            # Burrow can, "this needs that model" where it can't
+            from . import needs
+            need = needs.which(ask_text) if ask_text and not cont_msg and not _is_story(conv) else ""
+            if need and not needs.ready(need):
+                extra = (needs.note(need) if selfcheck.is_dry(conv) else needs.offer(cid, need))
+                system = (system + "\n\n" if system else "") + extra
+            elif need == "music":
+                system = (system + "\n\n" if system else "") + music.music_note()
+            tried = needs.tried_without(ask_text) if ask_text and not cont_msg else ""
+            if tried:
+                system = (system + "\n\n" if system else "") + tried
             if _is_story(conv) and ask_text and not cont_msg and not code_mode and modes.real_task(ask_text):
                 # v0.39.1: "check online … build this mod" in a Storyteller chat gets a real answer, not a scene
                 system = (system + "\n\n" if system else "") + modes.REAL_TASK_NOTE

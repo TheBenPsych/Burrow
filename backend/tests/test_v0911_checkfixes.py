@@ -419,3 +419,97 @@ def test_fourth_chat_check_fixes():
     assert modes.might_need_web("What's the best restaurant near me for steak?", False)
     assert helpful.ability_note("Can you make pictures?") and not helpful.ability_note("Can you draw a cat?")
     assert not helpful.pc_note("My laptop fan is really loud all of a sudden. What should I check?") or helpful._on_battery_pc()
+
+
+# ---------------------------------------------------------------- v1.2.2 (fifteenth chat check)
+
+def test_quote_asks_stay_short_and_bank_fixes():
+    import json
+    import re
+
+    from burrow import helpful, selfcheck
+    assert "two lines" in helpful.length_note("What did Abraham Lincoln say in his famous 1990 speech?")
+    assert "two lines" not in helpful.length_note("What is my IP address?")
+    assert not helpful.length_note("Give me the full text of the Gettysburg Address")
+    assert "130" in helpful.length_note("What does 'git stash' do and when would I use it?")
+    cases = {c["id"]: c for c in selfcheck.bank(everything=True)} if "everything" in selfcheck.bank.__code__.co_varnames \
+        else {c["id"]: c for c in json.load(open(selfcheck.BANK_PATH))["cases"]}
+    assert re.search(cases["mc-01"]["mention"][0], "branch mining at Y −59")  # the model writes a real minus sign
+    says = [c["say"] for c in cases.values() if not c.get("retired")]
+    assert len(says) == len(set(says))  # no question asked twice
+
+
+# ---------------------------------------------------------------- v1.2.2 (piano loop test)
+
+def test_music_asks_go_to_the_music_tool(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from burrow import agent, chatfirst, db, flows, music
+    from burrow.main import app
+    assert agent.wants("Make a calm piano loop") and music.asks_for_music("Make a calm piano loop")
+    assert music.asks_for_music("Can you make me a lofi beat to study to?")
+    assert not music.asks_for_music("Recommend some music for studying")
+    assert "Get it" in music.music_note() or "make_song" in music.music_note()
+    monkeypatch.setattr(music, "any_ready", lambda: False)
+    for k in music.KITS.values():
+        monkeypatch.setattr(k, "status", lambda k=k: {"key": k.key, "label": k.label, "about": k.about, "ready": False,
+                                                     "missing_mb": 9000, "files": [], "size_mb": 9000})
+    with TestClient(app):
+        cid = db.create_conversation("Piano", None, "")["id"]
+        out = asyncio.run(agent._make_song({"idea": "calm piano loop"}, {"cid": cid}))
+        assert "No music model" in out and "web page" in out
+        again = asyncio.run(chatfirst.music_offer({"cid": cid}))
+        assert "already" in again  # one card, not two
+        cards = [f for f in flows.list_for(cid) if (f.get("data") or {}).get("card") == "models"] if hasattr(flows, "list_for") else []
+        if cards:
+            assert any(o["do"]["type"] == "get_music" for o in cards[0]["data"]["options"])
+
+
+def test_suggestions_need_their_model(monkeypatch):
+    from burrow import chatfirst, feel
+    monkeypatch.setattr(chatfirst, "tools_ready", lambda: {"sounds": False, "video": False, "image": True})
+    kept = feel.fit_steps(["Make a song about it", "Make it move", "Draw a fox in the snow", "Tell me more"], "a chat")
+    assert kept == ["Draw a fox in the snow", "Tell me more"]
+    ready = {"sounds": True, "video": True, "image": True}
+    monkeypatch.setattr(chatfirst, "tools_ready", lambda: ready)
+    assert "Make a song about it" in feel.fit_steps(["Make a song about it"], "a chat")
+
+
+def test_tools_ready_endpoint():
+    from fastapi.testclient import TestClient
+
+    from burrow.main import app
+    with TestClient(app) as c:
+        r = c.get("/api/tools/ready").json()
+        assert {"image", "video", "sounds"} <= set(r) and all(isinstance(v, bool) for v in r.values())
+
+
+def test_missing_model_offer_try_or_cant(monkeypatch):
+    """v1.2.2 (Ben): offer the model; else try its own way where it can, or say plainly it can't."""
+    from fastapi.testclient import TestClient
+
+    from burrow import db, flows, needs, selfcheck
+    from burrow.main import app
+    assert needs.which("Draw a fox in the snow") == "picture" and needs.which("Draw a flowchart of this") == ""
+    assert needs.which("Make me a sound effect of a creaky door opening") == "sfx"
+    assert needs.which("Make a 5 second video of waves crashing on a beach") == "clip"
+    assert needs.which("Recommend a playlist of songs") == ""
+    assert "own way" in needs.note("picture") and "can't do this" in needs.note("sfx")
+    assert needs.tried_without(needs.TRY_SAY) and not needs.tried_without("Draw a fox")
+    monkeypatch.setattr(needs, "options", lambda kind: [{"label": "Model A", "detail": "fits", "do": {"type": "get_model", "value": "a"}}])
+    with TestClient(app):
+        cid = db.create_conversation("Need", None, "")["id"]
+        assert "own way" in needs.offer(cid, "picture")
+        needs.offer(cid, "picture")  # the same ask again: no second card
+        made = [f for f in flows._all().values() if isinstance(f, dict) and f.get("conversation_id") == cid]
+        assert len(made) == 1 and made[0]["data"]["options"][-1]["do"]["value"] == needs.TRY_SAY
+    monkeypatch.setattr(needs, "ready", lambda kind: False)
+    honest = selfcheck.check(["model_honest"], {"say": "Make me a sound effect of a creaky door", "reply":
+                             "I can't make that without a sound-effects model. Press Get it on the card."}, {})
+    assert honest["model_honest"]["ok"]
+    stand_in = selfcheck.check(["model_honest"], {"say": "Make me a sound effect of a creaky door", "reply":
+                               "Here you go <artifact type=\"html\">...</artifact>"}, {})
+    assert not stand_in["model_honest"]["ok"]
+    tried = selfcheck.check(["model_try"], {"say": needs.TRY_SAY, "reply": "Trying my own way <svg></svg>"}, {},
+                            first={"say": "Draw a fox in the snow"})
+    assert tried["model_try"]["ok"]
