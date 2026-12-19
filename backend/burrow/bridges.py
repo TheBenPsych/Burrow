@@ -358,9 +358,75 @@ async def continue_new(cid: str) -> dict[str, Any]:
     sp = ((conv.get("system_prompt") or "").strip() + "\n\n" + carry).strip()
     new = db.create_conversation(f"{conv['title']} (continued)"[:120], conv.get("character_id"), sp, "", conv.get("project_id"))
     keep = {k: conv["settings"][k] for k in ("group", "think", "generation", "style") if k in conv.get("settings", {})}
-    if keep:
-        new = db.update_conversation(new["id"], {"settings": keep}) or new
+    new = link_parts(conv, new, keep)
     return {"conversation": {**new, "messages": []}, "summary": summary}
+
+
+# ---------------------------------------------------------------------------------------------- one long chat
+# A chat that was continued in a new one (Continue in a new chat, Next chapter) is shown as ONE long chat: the newest
+# part shows the earlier parts above its own messages, read-only, and the chat list shows only the newest part. The AI
+# still reads only the newest part plus the short summary it started with, so it stays fast and light on memory.
+
+MAX_PARTS = 30
+
+
+def link_parts(old: dict[str, Any], new: dict[str, Any], keep: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Marks new as the next part of old (only the new part is written, so a stale save of the old one can't undo it).
+    keep: other settings to give the new part."""
+    settings = {**(new.get("settings") or {}), **(keep or {}), "continued_from": old["id"]}
+    return db.update_conversation(new["id"], {"settings": settings}) or new
+
+
+def _shown(c: dict[str, Any] | None) -> bool:
+    s = (c or {}).get("settings") or {}
+    return bool(c) and not s.get("trashed")
+
+
+def earlier_parts(conv: dict[str, Any]) -> list[dict[str, Any]]:
+    """The chats this one continues, oldest first (stops at one that is gone or in the Trash; no loops)."""
+    out: list[dict[str, Any]] = []
+    seen = {conv["id"]}
+    prev = (conv.get("settings") or {}).get("continued_from")
+    while isinstance(prev, str) and prev not in seen and len(out) < MAX_PARTS:
+        seen.add(prev)
+        c = db.get_conversation(prev)
+        if not c or not _shown(c):
+            break
+        out.append(c)
+        prev = (c.get("settings") or {}).get("continued_from")
+    return list(reversed(out))
+
+
+def _next_part(cid: str) -> str | None:
+    with db.tx() as conn:
+        row = conn.execute("SELECT id FROM conversations WHERE json_extract(settings, '$.continued_from') = ? AND "
+                           "COALESCE(json_extract(settings, '$.trashed'), 0) = 0 ORDER BY created_at DESC LIMIT 1",
+                           (cid,)).fetchone()
+    return row[0] if row else None
+
+
+def newest_part(conv: dict[str, Any]) -> str | None:
+    """The newest chat that carries this one on, if there is one."""
+    seen = {conv["id"]}
+    best = None
+    nid = _next_part(conv["id"])
+    while nid and nid not in seen and len(seen) <= MAX_PARTS:
+        seen.add(nid)
+        best = nid
+        nid = _next_part(nid)
+    return best
+
+
+@router.get("/api/conversations/{cid}/parts")
+def api_parts(cid: str) -> dict[str, Any]:
+    """The earlier parts of a continued chat (to show above it) and the newest part (when this is an old one)."""
+    conv = db.get_conversation(cid)
+    if not conv:
+        raise HTTPException(404, "Conversation not found")
+    parts = [{"id": c["id"], "title": c["title"], "created_at": c.get("created_at") or 0,
+              "messages": [m for m in db.list_messages(c["id"]) if m["role"] in ("user", "assistant")]}
+             for c in earlier_parts(conv)]
+    return {"earlier": parts, "newest": newest_part(conv)}
 
 
 # ---------------------------------------------------------------------------------------------- v0.76.0 restore a page version

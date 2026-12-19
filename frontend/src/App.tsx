@@ -284,7 +284,11 @@ export function App() {
   }, []);
 
   const refreshConvs = useCallback(() => {
-    api.conversations().then((l) => setConvs(l.filter((c) => !isHidden(c.id)))).catch(() => {});
+    api.conversations().then((l) => {
+      // One long chat: a chat that goes on in a newer part is shown inside that part, not on its own in the list
+      const goesOn = new Set(l.map((c) => c.settings?.continued_from).filter((x): x is string => typeof x === "string"));
+      setConvs(l.filter((c) => !isHidden(c.id) && !goesOn.has(c.id)));
+    }).catch(() => {});
     api.projects().then(setProjects).catch(() => {});
   }, []);
   useEffect(() => { refreshConvs(); return onHiddenChange(refreshConvs); }, [refreshConvs]);
