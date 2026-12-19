@@ -81,6 +81,7 @@ export function VideoPage({ id, sys, go }: { id: string | null; sys: SystemInfo 
         {eng && anyReady && <MakeClip key={id || "new"} startId={id} eng={eng} loras={loras} sys={sys} go={go}
           onStarted={(j) => setJobs((x) => [j, ...x])} onLorasChanged={() => api.videoLoras().then(setLoras)} />}
         {anyReady && <LongClip onDone={() => api.clips().then(setClips).catch(() => {})} />}
+        {anyReady && <SoundClip onDone={() => api.clips().then(setClips).catch(() => {})} />}
         {jobs.filter((j) => j.state !== "done").map((j) => <JobCard key={j.id} j={j} onClear={() => api.clearVideoJob(j.id).then(() => setJobs((x) => x.filter((y) => y.id !== j.id)))} />)}
         {clips.length > 0 && <>
           <div className="panel-sec" style={{ marginTop: 18 }}>Your clips</div>
@@ -612,6 +613,76 @@ function LongClip({ onDone }: { onDone: () => void }) {
           <button className="btn small" style={{ marginTop: 6 }} onClick={() => api.cancelLongClip(job!.id)}>Stop</button></div>
           : <button className="btn primary" disabled={!pic || !text.trim()} onClick={() => { setErr("");
             api.startLongClip({ image_id: pic!.id, prompt: text.trim(), seconds: Math.min(secs, max) }).then(setJob).catch((e) => setErr((e as Error).message)); }}>Make it</button>}
+      </>}
+      {err && <ErrorNote>{err}</ErrorNote>}
+      {picking && <PickPicture onPick={(g) => { setPic(g); setPicking(false); }} onClose={() => setPicking(false)} />}
+    </div>
+  );
+}
+
+/** v1.2.1 (batch 27, 7) clips with sound and connected shots (LTX-2.5). */
+function SoundClip({ onDone }: { onDone: () => void }) {
+  const [st, setSt] = useState<LongClipStatus | null>(null);
+  const [open, setOpen] = useState(false);
+  const [pic, setPic] = useState<GalleryImage | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [text, setText] = useState("");
+  const [shots, setShots] = useState("");
+  const [job, setJob] = useState<KitJob | null>(null);
+  const [err, setErr] = useState("");
+  const load = () => api.soundClip().then(setSt).catch((e) => setErr((e as Error).message));
+  useEffect(() => { if (open && !st) load(); }, [open]);
+  useEffect(() => {
+    if (!st?.downloading) return;
+    const t = window.setTimeout(load, 4000);
+    return () => window.clearTimeout(t);
+  }, [st]);
+  const live = !!job && ["queued", "preparing", "running"].includes(job.state);
+  useEffect(() => {
+    if (!live) return;
+    const t = window.setInterval(async () => {
+      const js = await api.soundClipJobs().catch(() => [] as KitJob[]);
+      const j = js.find((x) => x.id === job!.id);
+      if (!j) return;
+      setJob(j);
+      if (j.state === "done") { onDone(); load(); }
+      if (j.state === "error") { setErr(j.error); load(); }
+    }, 1500);
+    return () => window.clearInterval(t);
+  }, [live]);
+  const gb = (mb: number) => `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} GB`;
+  if (!open) return <button className="btn ghost" style={{ marginTop: 14 }} onClick={() => setOpen(true)}>Clip with sound and connected shots…</button>;
+  const shotList = shots.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 4);
+  return (
+    <div className="card" style={{ marginTop: 14 }}>
+      <div className="row"><h2 style={{ margin: 0 }}>Clip with sound</h2><span className="grow" />
+        <button className="btn ghost small" onClick={() => setOpen(false)}><IconX /></button></div>
+      <p className="hint">LTX-2.5 makes your picture move with matching sound (voices, footsteps, rain), and can join up to
+        four shots into one scene. Wan stays your usual clip maker.</p>
+      {!st ? <span className="spinner" /> : !st.ready ? <>
+        <p>It's a one-time download of about <b>{gb(st.missing_mb)}</b>. {st.licence}</p>
+        <p className="hint">The model is bigger than most graphics cards, so part of it waits in RAM. The first time, Burrow
+          makes a short test clip and watches your PC's memory. If it gets too tight, Burrow stops and keeps using Wan.</p>
+        {st.downloading ? <div className="row muted"><span className="spinner" /> Downloading… You can leave this page; it keeps going.</div>
+          : <button className="btn primary" onClick={() => api.installSoundClip().then(setSt).catch((e) => setErr((e as Error).message))}>Get it ({gb(st.missing_mb)})</button>}
+      </> : st.safety?.ok === false ? <p className="hint">The test clip showed LTX-2.5 isn't safe on this PC (only
+        {" "}{gb(st.safety.ram_low_mb || 0)} of RAM was left free). Burrow keeps using Wan clips.</p> : <>
+        <div className="row" style={{ gap: 10 }}>
+          {pic ? <img src={thumbUrl(pic.id)} alt="" style={{ width: 96, borderRadius: 8 }} /> : null}
+          <button className="btn" onClick={() => setPicking(true)} disabled={live}>{pic ? "Another picture" : "Pick a picture"}</button>
+        </div>
+        <label className="field"><span>What happens, and what can be heard?</span>
+          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} disabled={live} maxLength={2000}
+            placeholder="e.g. she laughs and says &quot;Told you so!&quot;, rain on the window" /></label>
+        <label className="field"><span>Shots (optional, one per line, up to 4)</span>
+          <textarea rows={3} value={shots} onChange={(e) => setShots(e.target.value)} disabled={live}
+            placeholder={"close-up of her face\nwide shot of the street"} /></label>
+        {!st.safety?.ok && <p className="hint">The first time, a short test clip runs first to check your PC's memory.</p>}
+        {live ? <div><div className="hint">{job!.status}</div>
+          <div className="progress" style={{ marginTop: 6 }}><div style={{ width: `${job!.steps ? (job!.step / job!.steps) * 100 : 3}%` }} /></div>
+          <button className="btn small" style={{ marginTop: 6 }} onClick={() => api.cancelSoundClip(job!.id)}>Stop</button></div>
+          : <button className="btn primary" disabled={!pic || !text.trim()} onClick={() => { setErr("");
+            api.startSoundClip({ image_id: pic!.id, prompt: text.trim(), shots: shotList }).then(setJob).catch((e) => setErr((e as Error).message)); }}>Make it</button>}
       </>}
       {err && <ErrorNote>{err}</ErrorNote>}
       {picking && <PickPicture onPick={(g) => { setPic(g); setPicking(false); }} onClose={() => setPicking(false)} />}
