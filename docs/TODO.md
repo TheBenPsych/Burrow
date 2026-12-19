@@ -505,6 +505,7 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Proof round: picture engine on CUDA 13 on Ben's PC | Done: cu130 running on v1.3.0 after one restart (on trial until a picture) |
 | Proof round: Windows app couldn't set up the SDXL look trainer (only Docker had sd-scripts) | Done (release train, proof-round-fixes) |
 | Proof round: talk to type failed on every recording (faster-whisper + PyAV 17+ TypeError) | Done (release train, proof-round-fixes) |
+| Proof round: TRELLIS.2 picture to 3D failed on picture engine 0.49 (new widget kinds read one place off) | Done (release train, proof-round-fixes) |
 | Proof round: Songs and music download 404 (repo renamed to Comfy-Org/ACE-Step-1.5) | Done (release train, proof-round-fixes) |
 | Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
 | Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
