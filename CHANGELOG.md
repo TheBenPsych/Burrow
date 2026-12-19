@@ -3,15 +3,6 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.2.2] – 2026-12-19 · Safety: the chat engines only answer Burrow
-
-This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
-
-### Changes
-- **The chat engines now ask for a key that only Burrow knows.** Before, a web page open in your browser could have
-  talked to the chat model on your PC behind Burrow's back. The key is new every time Burrow starts and is never
-  written to a log. Nothing looks or works differently for you.
-- **A list of the engines and tools Burrow uses and their licences**: docs/THIRD-PARTY.md.
 ## [1.2.1] – 2026-12-19 · New models to try and story options (batch 27, parts 3 and 4)
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept. Nothing new is downloaded

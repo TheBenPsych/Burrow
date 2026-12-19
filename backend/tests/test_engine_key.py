@@ -1,4 +1,4 @@
-"""v1.2.1: both chat engines ask every caller for a key that only this run of Burrow knows."""
+"""both chat engines ask every caller for a key that only this run of Burrow knows."""
 import inspect
 
 

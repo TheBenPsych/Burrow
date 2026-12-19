@@ -21,7 +21,7 @@ for _k, _v in NO_TELEMETRY.items():
     os.environ.setdefault(_k, _v)
 
 APP_NAME = "Burrow"
-VERSION = "1.2.2"
+VERSION = "1.2.1"
 
 
 def _path(name: str, default: str) -> Path:
@@ -113,7 +113,7 @@ PRELOAD = os.environ.get("BURROW_PRELOAD", "1") != "0"
 _background: set = set()
 
 
-# v1.2.1: both chat engines only answer callers that know this key (new at every start of Burrow). Without it any web
+# both chat engines only answer callers that know this key (new at every start of Burrow). Without it any web
 # page open in a browser on this PC could talk to the engine on its local port. Handed to the engine through its
 # environment (LLAMA_API_KEY), so it never shows in a log or a process list.
 ENGINE_KEY = os.environ.get("BURROW_ENGINE_KEY") or __import__("secrets").token_urlsafe(32)

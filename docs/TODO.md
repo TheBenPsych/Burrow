@@ -480,10 +480,10 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Item | Status |
 | --- | --- |
 | Deep research and findings document | Done (2026-12-18) |
-| Batch A: chat engines ask for a private key (the engine log warned "no API key is set and CORS allows all origins") | Done in v1.2.2 |
-| Batch A: licences list (docs/THIRD-PARTY.md) | Done in v1.2.2 |
+| Batch A: chat engines ask for a private key (the engine log warned "no API key is set and CORS allows all origins") | Done (engine key release, after v1.2.1) |
+| Batch A: licences list (docs/THIRD-PARTY.md) | Done (engine key release, after v1.2.1) |
 | Batch A: address check in Burrow's own guard | Already there since v0.8.1 (guard.host_ok); the report was corrected |
-| Batch A: check Ben's llama-server.log after v1.2.2: the "no API key" warning must be gone | To do |
+| Batch A: check Ben's llama-server.log after the engine key release: the "no API key" warning must be gone | To do |
 | Batch A: signed updates (release key), locked build steps (actions pinned), chat template check, sandbox network test, licence on each model card | To do |
 | Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
 | Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |
