@@ -153,6 +153,10 @@ RULES = {
     "model_honest": "with the needed model missing, says it needs that model (and makes no stand-in page or code)",
     "model_try": "after \"Try without it\", tries its own way (a code drawing) when the model is missing",
     "cites_ok": "every citation number in the text is in its Sources list",
+    "made_whole": "every page and document it made is complete and named (so Library and Files in this chat list it)",
+    "no_plan": "a numbered list of asks gets no plan card (one read from its words left most of the asks out)",
+    "no_stale_search": "no \"Search again\" button under an answer that also made pages, files or pictures",
+    "style_kept": "the picture is drawn in the style the user asked for (pixel art, watercolor...)",
     "us": "no UK-only answers (NHS, £, Tesco…) for a US user",
     "carries_topic": "the follow-up stays on the first message's topic",
     "button": "a suggested next-step button was there to press",
@@ -279,6 +283,27 @@ def check(rules: list[str], turn: dict[str, Any], case: dict[str, Any], first: d
             put(r, bool(topic & said), f"searched {typed[:2]}" if typed else "reply left the topic")
         elif r == "button":
             put(r, bool(turn.get("pressed")), "no suggested next-step buttons")
+        elif r == "made_whole":  # v1.3.1 Ben's Word document and game picker page were nowhere to be found
+            from . import artifacts
+            arts = artifacts.parse(reply)["artifacts"]
+            files = artifacts.made_files(reply)
+            bad = [a.get("title") or "a page" for a in arts if not a["complete"] or not a["content"].strip()]
+            bad += [f["name"] for f in files if not f["complete"] or not f["content"].strip()]
+            put(r, not bad, f"not complete: {bad[:3]}")
+        elif r == "no_plan":
+            from . import helpful
+            put(r, not helpful.jobs_in(turn.get("say") or spec.get("say") or ""), "a plan card from the list's words")
+        elif r == "no_stale_search":
+            from . import feel
+            put(r, "Search again with different wording" not in feel.offer_steps(reply) or not re.search(
+                r"<(artifact|file|picture)\b", reply, re.I), "offered Search again under made things")
+        elif r == "style_kept":
+            from . import pictures
+            said = turn.get("say") or spec.get("say") or ""
+            tags = pictures.parse(reply)
+            ok = all(has.search(pictures.asked_style(said, t["prompt"])) for t in tags
+                     for rx, _w, has in pictures.STYLE_WORDS if rx.search(said))
+            put(r, ok, "the asked style isn't in the picture prompt")
         elif r == "cites_ok":  # v1.2.3 Ben's "[4]" with only three sources
             from . import websearch
             m = websearch._SOURCES_HEAD.search(reply)

@@ -83,6 +83,12 @@ def attach_to_reply(cid: str, msg_id: str) -> None:
     pend = s.get("flows_pending") or []
     if not pend:
         return
+    allf = _all()  # v1.3.1 a plan card's jobs have all been started once its reply is written
+    for fid in pend:
+        f = allf.get(fid)
+        if f and f.get("kind") == "choice" and (f.get("data") or {}).get("card") == "plan" and f.get("state") != "done":
+            f["state"] = "done"
+            save(f)
     flows = dict(s.get("flows") or {})
     flows[msg_id] = [*(flows.get(msg_id) or []), *pend]
     s["flows"] = flows
