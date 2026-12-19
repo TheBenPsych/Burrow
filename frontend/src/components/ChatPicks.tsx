@@ -8,15 +8,19 @@ import { ErrorNote } from "./CopyForClaude";
 
 const FIT: Record<string, string> = { fits: "Fits your card", tight: "Fits (just)", too_big: "Too big for your card" };
 
-export function ChatPicks({ go, onStarted }: { go: (page: string, id?: string) => void; onStarted: () => void }) {
-  const [data, setData] = useState<RecOverview | null>(null);
+export function ChatPicks({ go, onStarted, external }: {
+  go: (page: string, id?: string) => void; onStarted: () => void;
+  external?: RecOverview;  // v1.1.0: inside Models → Recommended, which already has the card and Standard/Uncensored
+}) {
+  const [own, setData] = useState<RecOverview | null>(null);
+  const data = external ?? own;
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const [done, setDone] = useState<Record<string, string>>({});
 
   const load = useCallback((uncensored?: boolean) =>
     recApi.overview(uncensored === undefined ? {} : { uncensored }).then(setData).catch((e) => setErr((e as Error).message)), []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (!external) load(); }, [load, external]);
 
   // Every chat model the setups recommend for this card, best (the default setup's) first, no repeats.
   const picks = useMemo(() => {
@@ -49,8 +53,8 @@ export function ChatPicks({ go, onStarted }: { go: (page: string, id?: string) =
   const setUncensored = async (v: boolean) => { await recApi.setUncensored(v).catch(() => {}); load(v); };
 
   return (
-    <div className="card" style={{ marginBottom: 18 }}>
-      <div className="row wrap" style={{ gap: 10, alignItems: "center", marginBottom: 6 }}>
+    <div className={external ? "chat-picks bare" : "card chat-picks"} style={{ marginBottom: 18 }}>
+      {!external && <><div className="row wrap" style={{ gap: 10, alignItems: "center", marginBottom: 6 }}>
         <h2 className="grow" style={{ margin: 0, fontSize: 17 }}>Recommended for your PC</h2>
         <div className="seg" role="radiogroup" aria-label="Censorship">
           <button role="radio" aria-checked={!data.uncensored} className={!data.uncensored ? "on" : ""} onClick={() => setUncensored(false)}>Standard</button>
@@ -60,7 +64,7 @@ export function ChatPicks({ go, onStarted }: { go: (page: string, id?: string) =
       <div className="hint" style={{ marginBottom: 8 }}>
         {data.detected_tier ? <>Picked for your <b>{data.gpu_name}</b>. </> : <>Burrow couldn't read your graphics card, so these are for {data.tiers.find((t) => t.id === data.tier)?.label ?? data.tier} cards. </>}
         The list is updated on GitHub as better models come out (last update {data.updated}).
-      </div>
+      </div></>}
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="setup-picks">
         <div className="lbl">Fits on your graphics card: fastest</div>
@@ -85,9 +89,9 @@ export function ChatPicks({ go, onStarted }: { go: (page: string, id?: string) =
         ))}
       </div>
       <RamPicks picks={data.ram_picks || []} busy={busy} done={done} get={get} />
-      <div className="row" style={{ marginTop: 6 }}>
-        <button className="btn small ghost" onClick={() => go("setups")}>See full setups (chat + pictures)</button>
-      </div>
+      {!external && <div className="row" style={{ marginTop: 6 }}>
+        <button className="btn small ghost" onClick={() => go("models", "setups")}>See full setups (chat + pictures)</button>
+      </div>}
     </div>
   );
 }

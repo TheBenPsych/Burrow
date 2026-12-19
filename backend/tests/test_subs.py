@@ -45,11 +45,11 @@ def test_finds_repeating_charges():
 def test_statement_chat_card_and_buttons(client, monkeypatch):
     from burrow import chatfirst, db, everyday, flows, subs
 
-    class _Day(date):  # v1.2.0: the statement is from 2026; a fixed "today" keeps the test from going stale
+    class Dec10(subs.date):  # the statement's charges are "current" on this day, whatever day the tests run
         @classmethod
         def today(cls):
-            return date(2026, 12, 18)
-    monkeypatch.setattr(subs, "date", _Day)
+            return cls(2026, 12, 10)
+    monkeypatch.setattr(subs, "date", Dec10)
     assert client.post("/api/everyday/statement", json={"text": "hello,world\n1,2"}).status_code == 422
     r = client.post("/api/everyday/statement", json={"text": STATEMENT}).json()
     assert r == {"read": 8, "added": 8}

@@ -454,6 +454,10 @@ Windows file cache).
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
 | 27.10 Planner and writer blind test (story paused: test only) | To do |
 | 27.11 Try Anima Turbo (asks before download) | To do |
+| Recommended setups shown inside Get models (Models page), easy to navigate, pretty and modern (Ben, 2026-12-18) | Done in v1.2.0 |
+| Models page shows every kind of model Burrow can use (video, voices, music, picture tools, 3D, helpers) | Done in v1.2.0 |
+| Models page uses the whole window on big screens | Done in v1.2.0 |
+| Ben to check the new Models page on his PC | To do (Ben) |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
 
 
@@ -481,10 +485,13 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
 | Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |
 | Hands-on tour of every page on Ben's PC with one real job each | To do (needs the graphics card for about an hour) |
+| Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
+| Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
+| Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.4 |
 
 ## Faster updates and releases (Ben, 2026-12-19)
 
 | Item | Status |
 | --- | --- |
-| Release train: fixes merge without a version number, one release bundles what is waiting | In progress |
-| Faster checks: tests on every core, quick Windows check on fixes, full Windows build once per release | In progress |
+| Release train: fixes merge without a version number, one release bundles what is waiting | Done (first train release after v1.2.0) |
+| Faster checks: tests on every core, quick Windows check on fixes, full Windows build once per release | Done (first train release after v1.2.0) |

@@ -310,7 +310,7 @@ export function ProjectPage({ id, sys, refreshSys, go, onChanged }: {
               <button className="icon-btn" title="Rename / change icon" onClick={() => setEditHead(true)}><IconEdit /></button>
             </div>
             <Composer value={text} onChange={setText} onSend={start}
-              right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models")} />}
+              right={<ModelMenu sys={sys} refresh={refreshSys} onGoModels={() => go("models", "setups")} />}
               placeholder={ready ? `Start a new chat in ${p.name}…` : "Pick a chat model to start (next to Send)"} />
             <ReadyNote sys={sys} />
             <ProjectModelNote p={p} sys={sys} refreshSys={refreshSys} />

@@ -9,5 +9,3 @@ title: Faster updates
 ### Performance fixes
 - Burrow's own checks run about three times faster, so fixes reach you sooner.
 
-### Bug fixes
-- One of Burrow's checks went stale with the date and failed on its own; it no longer depends on today's date.
