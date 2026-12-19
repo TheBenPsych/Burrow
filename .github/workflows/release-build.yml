@@ -26,11 +26,11 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       bumped: ${{ steps.plan.outputs.bumped }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.12"
           cache: pip
@@ -84,11 +84,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         with:
           name: Burrow-Setup
           path: dist
@@ -111,6 +111,15 @@ jobs:
             git push origin HEAD:main && break
             sleep $((i * 5)); git fetch -q origin main; git rebase -q origin/main || exit 1
           done
+      - name: Sign the installer
+        env:
+          BURROW_RELEASE_KEY: ${{ secrets.BURROW_RELEASE_KEY }}
+          V: ${{ needs.prepare.outputs.version }}
+        run: |
+          # signed with a key only this job can read, and checked against the key inside the app before publishing
+          if [ -z "$BURROW_RELEASE_KEY" ]; then echo "::warning::no release key yet: this release is not signed"; exit 0; fi
+          python3 -m pip install -q cryptography==50.0.2
+          python3 tools/sign_release.py sign "$V" dist/Burrow-Setup.exe
       - name: Publish the installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,10 +127,12 @@ jobs:
           SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           tag="desktop-v$V"
+          files="dist/Burrow-Setup.exe"
+          [ -f dist/Burrow-Setup.exe.sig ] && files="$files dist/Burrow-Setup.exe.sig"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/Burrow-Setup.exe --clobber
+            gh release upload "$tag" $files --clobber
           else
-            gh release create "$tag" dist/Burrow-Setup.exe --target "$SHA" --title "Burrow $V (desktop app)" --latest \
+            gh release create "$tag" $files --target "$SHA" --title "Burrow $V (desktop app)" --latest \
               --notes "Download Burrow-Setup.exe below and double-click it. See the README for step-by-step help."
           fi
           git push origin --delete release-candidate 2>/dev/null || true
