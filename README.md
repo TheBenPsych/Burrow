@@ -120,7 +120,9 @@ and short video clips, all in one simple app. No node graphs, no command lines, 
 - 🎨 **Pixel Designer**: **All tools → Pixel Designer** designs Minecraft textures, 3D block models and whole buildings
   from a sentence. Your picture model draws a draft, your chat model fixes the real pixels or blocks and checks its own
   work, and you ask for changes in plain words. Ask a chat "what could my Minecraft item look like?" and you get a
-  design sheet of real 16×16 textures. Buildings download as a data pack you place with one command.
+  design sheet of real 16×16 textures. Buildings download as a data pack you place with one command. Ask any chat to
+  "make a Minecraft grass block" and the whole block (side, top and bottom) appears right in the chat as a 3D cube,
+  with a Download button and a "Change it" box.
 - 🖍️ **Manga Colorizer**: **All tools → Manga Colorizer** colours black-and-white manga pages, a chapter folder or a
   .zip/.cbz. Lines and lettering stay exactly as drawn, a colour reference (or your saved characters) keeps everyone's
   colours the same on every page, and a before/after slider shows page 1 before the rest. Download as .cbz, .zip or PDF.
