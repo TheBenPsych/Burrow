@@ -72,8 +72,8 @@ async def next_chapter(cid: str, body: NextChapterIn) -> dict[str, Any]:
     settings: dict[str, Any] = {k: conv["settings"][k] for k in ("group", "think", "generation") if k in conv["settings"]}
     new = db.create_conversation(title, conv.get("character_id"), conv.get("system_prompt") or "", "",
                                  conv["project_id"])
-    if settings:
-        new = db.update_conversation(new["id"], {"settings": settings}) or new
+    from .bridges import link_parts  # v1.3: shown as one long chat with the chapters before it
+    new = link_parts(conv, new, settings)
     db.touch_project(conv["project_id"])
     extras: dict[str, Any] = {}
     if recap_note:  # v0.47.0: a chapter title from the recap (when you didn't give one) and a cover picture
