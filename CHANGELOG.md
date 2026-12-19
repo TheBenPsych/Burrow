@@ -3,7 +3,7 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
-## [1.2.2] – 2026-12-18 · Music asks make music, no blank pages, and suggestions you can use
+## [1.2.2] – 2026-12-19 · Music asks make music, no blank pages, and suggestions you can use
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
 
