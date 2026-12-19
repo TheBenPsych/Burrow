@@ -32,8 +32,29 @@ async def latest_release() -> dict[str, Any] | None:
     asset = next((a for a in rel.get("assets") or [] if a.get("name") == ASSET), None)
     if not m or not asset:
         return None
+    from . import signed
+    sig = next((a for a in rel.get("assets") or [] if a.get("name") == signed.SIG_ASSET), None)
     return {"version": m.group(1), "name": ASSET, "url": asset["browser_download_url"], "size": int(asset.get("size") or 0),
-            "sha256": str(asset.get("digest") or "").removeprefix("sha256:")}
+            "sha256": str(asset.get("digest") or "").removeprefix("sha256:"),
+            "sig_url": sig["browser_download_url"] if sig else ""}
+
+
+async def signature_problem(rel: dict[str, Any], setup: Path) -> str:
+    """"" when the downloaded installer carries a good signature from Burrow's release key (see signed.py)."""
+    import asyncio
+
+    from . import signed
+    text = None
+    if rel.get("sig_url"):
+        try:
+            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
+                r = await c.get(rel["sig_url"])
+            if r.status_code != 200:
+                return "Couldn't read this update's signature from GitHub. Try again in a few minutes."
+            text = r.text
+        except httpx.HTTPError:
+            return "Couldn't read this update's signature from GitHub. Try again in a few minutes."
+    return await asyncio.to_thread(signed.check, setup, rel["version"], text)
 
 
 def _desktop_notes(notes: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -153,6 +174,9 @@ async def apply() -> dict[str, Any]:
     rel = await latest_release()
     if not rel:
         raise RuntimeError("Couldn't find the newest Burrow installer on GitHub. Try again in a few minutes.")
+    if updater.parse_version(rel["version"]) < updater.parse_version(config.VERSION):
+        raise RuntimeError(f"GitHub offers version {rel['version']}, which is older than the one you have "
+                           f"({config.VERSION}). Burrow never goes back to an older version by itself.")
     from . import safeupdate, sharing
     others = sharing.others_open()
     if others:  # v0.54.0: one program for everyone: it can't be replaced while another account has it open
@@ -167,6 +191,11 @@ async def apply() -> dict[str, Any]:
     except Exception as e:
         job.update(state="error", error=str(e))
         raise RuntimeError(f"Couldn't download the new version: {e}") from e
+    problem = await signature_problem(rel, setup)
+    if problem:
+        setup.unlink(missing_ok=True)
+        job.update(state="error", error=problem)
+        raise RuntimeError(problem)
     from . import sharing
     shared = host.shared_home() is not None or sharing.shared_install() is not None
     job.update(state="installing", step=("Windows asks to allow changes: click Yes. " if shared else "")
@@ -205,6 +234,11 @@ async def share_with_everyone() -> dict[str, Any]:
     except Exception as e:
         job.update(state="error", error=str(e))
         raise RuntimeError(f"Couldn't download Burrow: {e}") from e
+    problem = await signature_problem(rel, setup)
+    if problem:
+        setup.unlink(missing_ok=True)
+        job.update(state="error", error=problem)
+        raise RuntimeError(problem)
     pf = Path(os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles") or r"C:\Program Files")
     job.update(state="installing", step="Windows asks to allow changes: click Yes. Burrow closes and opens again.")
     run_installer(setup, everyone=True, then_open=pf / "Burrow" / "Burrow.exe")
