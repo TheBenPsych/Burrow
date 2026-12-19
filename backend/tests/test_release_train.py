@@ -37,6 +37,7 @@ def test_gathers_notes_into_one_release(tmp_path):
     assert 'VERSION = "1.2.0"' in cfg.read_text(encoding="utf-8")
     text = log.read_text(encoding="utf-8")
     assert text.index("## [1.2.0] – 2026-12-19 · Faster swaps; Picture checks") < text.index("## [1.1.3]")
+    assert "- fix two\n\n## [1.1.3]" in text  # a blank line before the older version
     new = text.split("## [1.1.3]")[0]
     assert "3 to 5 minutes" in new and release.DEFAULT_NOTE not in new
     assert new.index("### Additions") < new.index("### Bug fixes") and "- fix one\n- fix two" in new
