@@ -3,6 +3,13 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.5.1] – 2026-12-19 · Steadier Windows checks for look training
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Bug fixes
+- A look-training check that sometimes failed on Windows now waits for the clean-up after a run, so every Windows build is checked properly again.
+
 ## [1.5.0] – 2026-12-19 · Memory slider for models; fit numbers for every graphics card
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
