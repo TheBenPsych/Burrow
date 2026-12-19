@@ -491,7 +491,11 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch A: licences list (docs/THIRD-PARTY.md) | Done (engine key release, after v1.2.1) |
 | Batch A: address check in Burrow's own guard | Already there since v0.8.1 (guard.host_ok); the report was corrected |
 | Batch A: check Ben's llama-server.log after the engine key release: the "no API key" warning must be gone | To do |
-| Batch A: signed updates (release key), locked build steps (actions pinned), chat template check, sandbox network test, licence on each model card | To do |
+| Batch A: signed updates (backend/burrow/signed.py, tools/sign_release.py, Sign step in release-build.yml), never installs an older version, build steps pinned to exact commits | Done (signed updates release, after v1.3.0) |
+| Batch A: Ben made the release key on his PC and added the secret BURROW_RELEASE_KEY; public half is in signed.RELEASE_KEY | Done (2026-12-19) |
+| Batch A: check the first release after this one has Burrow-Setup.exe.sig (the Sign step warns if the secret does not match) | To do |
+| Batch A: after a signed release installs fine on a real PC, set signed.REQUIRED = True | To do |
+| Batch A: chat template check, sandbox network test, licence on each model card | To do |
 | Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
 | Batch B: picture engine stayed on the slow package (it waited for a timed picture that never came); report line says which engine and why | Done (fast picture engine release, after v1.2.2) |
 | Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |
