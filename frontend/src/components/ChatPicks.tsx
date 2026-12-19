@@ -18,6 +18,8 @@ export function ChatPicks({ go, onStarted, external }: {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const [done, setDone] = useState<Record<string, string>>({});
+  // Folded or open: saved in Burrow's own settings (not the browser), so it stays that way through updates.
+  const [folded, setFolded] = useState<boolean | null>(null);
 
   const load = useCallback((uncensored?: boolean) =>
     recApi.overview(uncensored === undefined ? {} : { uncensored }).then(setData).catch((e) => setErr((e as Error).message)), []);
@@ -42,6 +44,12 @@ export function ChatPicks({ go, onStarted, external }: {
   }, [data]);
 
   if (!data) return err ? <ErrorNote>{err}</ErrorNote> : null;
+  const collapsed = !external && (folded ?? !!data.picks_collapsed);
+  const toggle = () => {
+    const v = !collapsed;
+    setFolded(v);
+    recApi.setPicksCollapsed(v).catch(() => {});
+  };
 
   const get = async (key: string) => {
     setBusy(key); setErr("");
@@ -56,18 +64,24 @@ export function ChatPicks({ go, onStarted, external }: {
 
   return (
     <div className={external ? "chat-picks bare" : "card chat-picks"} style={{ marginBottom: 18 }}>
-      {!external && <><div className="row wrap" style={{ gap: 10, alignItems: "center", marginBottom: 6 }}>
-        <h2 className="grow" style={{ margin: 0, fontSize: 17 }}>Recommended for your PC</h2>
-        <div className="seg" role="radiogroup" aria-label="Censorship">
+      {!external && <><div className="row wrap" style={{ gap: 10, alignItems: "center", marginBottom: collapsed ? 0 : 6 }}>
+        <button className="chat-picks-fold grow" aria-expanded={!collapsed} onClick={toggle}
+          title={collapsed ? "Show the picks" : "Hide the picks (Burrow remembers this)"}>
+          <span className={"chev" + (collapsed ? "" : " open")} aria-hidden>▸</span>
+          <h2 style={{ margin: 0, fontSize: 17 }}>Recommended for your PC</h2>
+          {collapsed && <span className="hint">{picks.length} pick{picks.length === 1 ? "" : "s"} hidden. Click to show.</span>}
+        </button>
+        {!collapsed && <div className="seg" role="radiogroup" aria-label="Censorship">
           <button role="radio" aria-checked={!data.uncensored} className={!data.uncensored ? "on" : ""} onClick={() => setUncensored(false)}>Standard</button>
           <button role="radio" aria-checked={data.uncensored} className={data.uncensored ? "on" : ""} onClick={() => setUncensored(true)}>Uncensored</button>
-        </div>
+        </div>}
       </div>
-      <div className="hint" style={{ marginBottom: 8 }}>
+      {!collapsed && <div className="hint" style={{ marginBottom: 8 }}>
         {data.detected_tier ? <>Picked for your <b>{data.gpu_name}</b>. </> : <>Burrow couldn't read your graphics card, so these are for {data.tiers.find((t) => t.id === data.tier)?.label ?? data.tier} cards. </>}
         The list is updated on GitHub as better models come out (last update {data.updated}).
-      </div></>}
+      </div>}</>}
       {err && <ErrorNote>{err}</ErrorNote>}
+      {!collapsed && <>
       <div className="setup-picks">
         <div className="lbl">Fits on your graphics card: fastest</div>
         {picks.length === 0 && <div className="hint">No chat picks for this card yet.</div>}
@@ -94,6 +108,7 @@ export function ChatPicks({ go, onStarted, external }: {
       {!external && <div className="row" style={{ marginTop: 6 }}>
         <button className="btn small ghost" onClick={() => go("models", "setups")}>See full setups (chat + pictures)</button>
       </div>}
+      </>}
     </div>
   );
 }

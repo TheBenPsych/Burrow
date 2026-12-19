@@ -3,6 +3,57 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.4.1] – 2026-12-19 · Fold away "Recommended for your PC; Everything a reply makes is easy to find
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **"Made in this reply"**: when an answer makes more than one thing (documents, pages, pictures, sounds), a strip at
+  its end lists them all. Click one to open the page, download the document or jump to the pictures.
+- **Library has Pages and Documents**: pages and documents the chats made (Word, PDF, Excel and more) are in the
+  Library now, next to pictures and clips. A page opens beside its chat; a document downloads.
+- **Files in this chat** lists the documents the chat made, each with a download.
+
+### Changes
+- Models → Chat models: click "Recommended for your PC" to fold it away. Burrow remembers it, even after updates.
+- Check chat answers: two new multi-part questions check that every made page and document is complete, that
+  numbered asks get no plan card, that there's no stray "Search again" button and that pictures keep the asked style.
+
+### Bug fixes
+- The Word document card no longer squashes its name and buttons on top of each other.
+- The closed "Thought process" line no longer shows raw page code; code in the thinking gets the heading
+  "Drafting the code".
+- A list of numbered asks no longer gets a "Doing these in order" card that leaves most of them out, and a plan
+  card says "Started all of these" once its answer is written.
+- No "Search again with different wording" button under an answer that also made pages, files or pictures.
+- A picture keeps the style you asked for (pixel art, watercolor, anime and more), even when the AI's picture
+  description left it out.
+
+## [1.4.0] – 2026-12-19 · One picture per ask, so pictures come back faster; Continued chats show as one long chat; Train looks in the Windows app; talk to type and songs fixed
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **One long chat.** After "Continue in a new chat" or "Next chapter", the new chat shows everything from the earlier
+  parts above it, with a thin line where each part starts. You can read, copy and open pages from the earlier parts.
+  The AI still works only from a short summary of them, so it stays fast and uses less memory.
+- The chat list shows only the newest part. Opening an older part (from Search) shows a button to jump to the newest.
+- The Windows app can now set up the look trainer for Illustrious, NoobAI, Pony and other SDXL-type models: one
+  "Get the trainer" press on the LoRA training page. Before, it only said "Update Burrow", which didn't help.
+
+### Changes
+- **Each picture is drawn once.** Chat and story pictures no longer draw 4 versions to pick from, and a picture is no
+  longer drawn again by itself when a check finds a problem. The checks still run and tell you if something looks
+  off. Pictures come back several times faster.
+- Two new choices in Settings → Pictures bring the old way back: "Draw 4 of every chat picture" and "Draw again when a
+  check finds a problem". You can still ask for more versions of one picture from its Redo menu.
+
+### Bug fixes
+- Talk to type failed on every recording ("Couldn't understand that recording (TypeError)"). It works again.
+- Picture to 3D with TRELLIS.2 stopped with "no 3D shape came out": the newer picture engine's workflow has new
+  kinds of settings (a colour picker, a list that adds its own settings) that Burrow read one place off.
+- The Songs and music download stopped with "isn't on the server any more": its files moved to a new place.
+
 ## [1.3.1] – 2026-12-19 · Safety: signed updates and locked build steps
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.

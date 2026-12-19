@@ -55,7 +55,7 @@ export function SoundCard({ convId, messageId, index, title, prompt, writing }: 
 
   const busy = job && LIVE.includes(job.state);
   return (
-    <div className="file-card">
+    <div className="made-file">
       <div className="file-row">
         <span className="art-ico">{writing || busy ? <span className="spinner" /> : <GlyphSvg name="play" />}</span>
         <span className="art-meta">

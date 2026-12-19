@@ -1,4 +1,4 @@
-// v1.3.2 (Ben, 2026-12-19): one slider for how much memory Burrow plans with. It fills the graphics card first, then
+// 2026-12-19 (Ben, 2026-12-19): one slider for how much memory Burrow plans with. It fills the graphics card first, then
 // adds normal RAM (expert models keep part of themselves there). The file lists and Recommended setups follow it.
 import { useEffect, useRef, useState } from "react";
 import { MemoryLimit, api, fmtGB } from "../api";

@@ -1,4 +1,4 @@
-"""v1.3.2: one memory slider (card first, then normal RAM) that the Models lists and Recommended setups follow."""
+"""2026-12-19: one memory slider (card first, then normal RAM) that the Models lists and Recommended setups follow."""
 G16 = {"available": True, "total_mb": 16376, "name": "RTX 4080"}
 RAM32 = {"total_mb": 32768, "available_mb": 9000}
 

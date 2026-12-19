@@ -189,9 +189,9 @@ MAX_HEADER_PROBES = 16  # v0.83.5: every size worth a look (was 6, which left th
 MOE_NAME_RE = re.compile(r"(?<![a-z0-9])a\d+(?:\.\d+)?b(?![a-z0-9])", re.I)  # "-A3B": a mixture-of-experts model
 
 
-HEADER_STEP = 2 * 1024 * 1024  # v1.3.2: try to read the header after every 2 MB that arrives, and stop once it reads
-HEADER_PROBES_AT_ONCE = 2  # v1.3.2: 16 sizes read at once (up to 48 MB each) made pages and downloads lag
-HEADER_SAVED_KEY = "hf_headers"  # v1.3.2: what was read stays known after a restart (a file id never changes)
+HEADER_STEP = 2 * 1024 * 1024  # 2026-12-19: try to read the header after every 2 MB that arrives, and stop once it reads
+HEADER_PROBES_AT_ONCE = 2  # 2026-12-19: 16 sizes read at once (up to 48 MB each) made pages and downloads lag
+HEADER_SAVED_KEY = "hf_headers"  # 2026-12-19: what was read stays known after a restart (a file id never changes)
 HEADER_SAVED_MAX = 300
 _probe_sem: asyncio.Semaphore | None = None
 
@@ -296,7 +296,7 @@ def _worth_probing(repo: str, grp: dict[str, Any], budget_mb: int) -> bool:
     return budget_mb <= 0 or budget_mb * 0.5 <= size_mb <= budget_mb * 3
 
 
-# v1.3.2: plan with this PC's own RAM, the same way Recommended setups do: everything but what Windows, the browser and
+# 2026-12-19: plan with this PC's own RAM, the same way Recommended setups do: everything but what Windows, the browser and
 # Burrow need. What happens to be free while you browse also counts the chat model Burrow has loaded right now, which
 # it lets go of before the new one loads, so sizes showed as too big on a 32 GB PC.
 RAM_KEEP_MB = 8 * 1024
@@ -309,7 +309,7 @@ def _warm_ram() -> dict[str, int]:
 
 def ram_for_experts(ram: dict[str, int]) -> int:
     """The RAM figure moe_spill gets (it keeps its own floor of MOE_RAM_FLOOR_MB on top). The Models page's memory
-    slider can lower it (v1.3.2)."""
+    slider can lower it (2026-12-19)."""
     from . import llm, memlimit
     total, free = int(ram.get("total_mb") or 0), int(ram.get("available_mb") or 0)
     got = free if not total else max(free, total - RAM_KEEP_MB + llm.MOE_RAM_FLOOR_MB)
@@ -337,7 +337,7 @@ def _rate(grp: dict[str, Any], ctx: int, budget: int, info: dict[str, Any] | Non
             grp["ram_layers"] = spill["n_cpu_moe"]
             grp["layers"] = int(info.get("layers") or 0)
         elif (want := llm.moe_spill(info, weights, ctx, kv, budget, 1 << 30)) is not None:
-            # v1.3.2: an expert model that would run with more normal RAM: say how much it needs, so the list can
+            # 2026-12-19: an expert model that would run with more normal RAM: say how much it needs, so the list can
             # show "needs 20 GB in RAM, you have 32 GB" instead of a plain red mark
             grp["ram_need_mb"] = want["ram_mb"]
             text = "Too big for your graphics card plus your normal RAM"
@@ -426,7 +426,7 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     groups = group_gguf_files(tree)
     g = gpu.status()
     from . import memlimit
-    budget = memlimit.card_budget(fit.total_budget_mb(g))  # v1.3.2: the Models page's memory slider
+    budget = memlimit.card_budget(fit.total_budget_mb(g))  # 2026-12-19: the Models page's memory slider
     probe = [grp for grp in groups if _worth_probing(repo, grp, budget)][:MAX_HEADER_PROBES]
     headers_got = await asyncio.gather(*(_group_header(repo, grp) for grp in probe)) if probe else []
     found = {id(grp): h for grp, h in zip(probe, headers_got)}
@@ -447,7 +447,7 @@ async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
     tags = info.get("tags") or []
     return {
         "repo": repo,
-        "gpu_name": str(g.get("name") or ""),  # v1.3.2: the list says which card its sums are for
+        "gpu_name": str(g.get("name") or ""),  # 2026-12-19: the list says which card its sums are for
         "gpu_total_mb": int(g.get("total_mb") or 0) if g.get("available") else 0,
         "ram_total_mb": int(_warm_ram().get("total_mb") or 0),
         "vision": vision_choice(tree),

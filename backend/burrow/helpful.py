@@ -48,6 +48,10 @@ def jobs_in(text: str) -> list[tuple[str, str]]:
     text = text or ""
     if len(text) > 1200 or not _JOIN.search(text):
         return []
+    # v1.3.1 (Ben's six-part test): a numbered list of asks is answered in its own order; a plan card read from its
+    # words listed only two of the six ("Search the web, Draw the picture") and sat under the finished answer
+    if len(re.findall(r"(?m)^\s*\d+[.)]\s+\S", text)) >= 3:
+        return []
     found = []
     for key, rx, label in JOBS:
         m = rx.search(text)

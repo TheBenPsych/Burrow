@@ -688,6 +688,28 @@ def _cancel_job(jid: str) -> bool:
     return editor.manager.cancel(jid)
 
 
+# v1.3.1 (Ben's test: "Draw cover art for the first one, cozy pixel style" came out as four gothic paintings): the style
+# words the user asked for always reach the picture prompt, even when the AI's own tag left them out
+STYLE_WORDS: list[tuple[re.Pattern[str], str, re.Pattern[str]]] = [
+    (re.compile(r"\bpixel[- ]?(art|style|ated)?\b|\b(8|16)[- ]?bit\b", re.I), "pixel art, retro game sprite style", re.compile(r"pixel|\b(8|16)[- ]?bit", re.I)),
+    (re.compile(r"\bwatercolou?r\b", re.I), "watercolor painting", re.compile(r"watercolou?r", re.I)),
+    (re.compile(r"\boil painting\b", re.I), "oil painting", re.compile(r"oil paint", re.I)),
+    (re.compile(r"\b(anime|manga)( style)?\b", re.I), "anime style", re.compile(r"anime|manga", re.I)),
+    (re.compile(r"\blow[- ]?poly\b", re.I), "low poly 3d render", re.compile(r"low[- ]?poly", re.I)),
+    (re.compile(r"\b(cartoon|comic)( style)?\b", re.I), "cartoon style", re.compile(r"cartoon|comic", re.I)),
+    (re.compile(r"\b(pencil )?sketch\b|\bline art\b", re.I), "pencil sketch, line art", re.compile(r"sketch|line ?art", re.I)),
+    (re.compile(r"\bcozy\b|\bcosy\b", re.I), "cozy, warm and inviting", re.compile(r"\bco[sz]y\b|warm", re.I)),
+]
+
+
+def asked_style(asked: str, prompt: str) -> str:
+    """The prompt with any style the user asked for (and the AI's tag left out) put first."""
+    if not re.search(r"\b(draw|paint|picture|image|illustrat|portrait|sketch)\w*|\b(cover|fan) ?art|\bartwork", asked or "", re.I):
+        return prompt  # only a message that asks for a picture sets its style
+    add = [words for rx, words, has in STYLE_WORDS if rx.search(asked or "") and not has.search(prompt or "")]
+    return ", ".join([*add, prompt]) if add else prompt
+
+
 def start_for_message(conv: dict[str, Any], msg: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Queue a picture for each new <picture> tag in a saved reply. Safe to call again (continued replies)."""
     if not msg or msg.get("role") != "assistant":
@@ -706,8 +728,18 @@ def start_for_message(conv: dict[str, Any], msg: dict[str, Any] | None) -> list[
             if not remember_look(conv, t["who"], t["look"]) and not chat_look_tags(conv, t["who"]) \
                     and not resolve_who(conv, t["who"]):
                 t["prompt"] = f"{t['look']}, {t['prompt']}"  # couldn't be saved (several names): use it this once
-        out.append(_start(_add(conv["id"], msg["id"], i, t["prompt"], t["who"]), conv, t["shape"]))
+        out.append(_start(_add(conv["id"], msg["id"], i, asked_style(_asked(conv, msg), t["prompt"]), t["who"]), conv,
+                          t["shape"]))
     return out
+
+
+def _asked(conv: dict[str, Any], msg: dict[str, Any]) -> str:
+    """The user's message this reply answers: of a numbered list of asks, only the lines about drawing."""
+    msgs = conv.get("messages") or db.list_messages(conv["id"])
+    before = [m for m in msgs if m["role"] == "user" and m.get("created_at", 0) <= msg.get("created_at", 1e18)]
+    text = (before[-1]["content"] if before else "") or ""
+    lines = [ln for ln in text.splitlines() if re.search(r"\b(draw|paint|picture|image|illustrat|portrait|sketch)\w*|\b(cover|fan) ?art|\bartwork", ln, re.I)]
+    return "\n".join(lines) if len(text.splitlines()) > 2 and lines else text
 
 
 def on_job_finished(job: dict[str, Any]) -> None:

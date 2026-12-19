@@ -1,4 +1,4 @@
-"""v1.3.2: one "memory to use" slider for the Models page (Ben, 2026-12-19). It fills the graphics card first, then adds
+"""2026-12-19: one "memory to use" slider for the Models page (Ben, 2026-12-19). It fills the graphics card first, then adds
 normal RAM (experts of expert models move there). The file lists, fit marks and Recommended setups follow it.
 
 It can only make Burrow MORE careful than the automatic plan: the card part never passes the card minus Burrow's safety

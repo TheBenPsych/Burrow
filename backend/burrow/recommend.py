@@ -459,7 +459,7 @@ def overview(uncensored: bool | None = None, tier: str | None = None) -> dict[st
     if uncensored is None:
         uncensored = bool(db.get_setting("rec_uncensored", True))
     from . import memlimit
-    card = memlimit.card_budget(fit.total_budget_mb(g))  # v1.3.2: the Models page's memory slider
+    card = memlimit.card_budget(fit.total_budget_mb(g))  # 2026-12-19: the Models page's memory slider
     if g.get("available") and card < fit.total_budget_mb(g):
         g = {**g, "total_mb": card + config.VRAM_SAFETY_MB}  # a lower slider picks from a smaller card's tier
     detected = tier_for(g, data)
@@ -485,6 +485,7 @@ def overview(uncensored: bool | None = None, tier: str | None = None) -> dict[st
         "gpu_name": g.get("name", ""), "budget_mb": budget, "projects": projects,
         "newer": newer_available(),
         "ram_picks": ram_picks(data, chosen["id"], want, budget),
+        "picks_collapsed": bool(db.get_setting("rec_picks_collapsed", False)),
     }
 
 
@@ -524,7 +525,7 @@ def ram_picks(data: dict[str, Any], tier: str, want: str, budget_mb: int) -> lis
     from . import memlimit
     total = int(warm.ram().get("total_mb", 0) or 0)
     allowed = memlimit.ram_allowed_mb()
-    plan_total = total if allowed is None else min(total, allowed + RAM_PICK_RESERVE_MB)  # v1.3.2: the slider
+    plan_total = total if allowed is None else min(total, allowed + RAM_PICK_RESERVE_MB)  # 2026-12-19: the slider
     out = []
     for r in data.get("ram_picks", []) or []:
         if r.get("tier") != tier or r.get("variant") != want or r.get("model") not in data["models"]:

@@ -13,7 +13,7 @@ from fastapi import APIRouter
 from . import db
 
 router = APIRouter()
-KINDS = ("picture", "clip", "sound", "studio", "3d")
+KINDS = ("picture", "clip", "sound", "studio", "3d", "page", "file")
 EACH = 300
 
 
@@ -60,7 +60,47 @@ def _models3d(n: int) -> list[dict[str, Any]]:
             for f in figure.list_all()[:n]]
 
 
-SOURCES = {"picture": _pictures, "clip": _clips, "sound": _sounds, "studio": _studio, "3d": _models3d}
+_PAGE_SUB = {"html": "web page", "svg": "drawing", "mermaid": "diagram", "markdown": "document", "code": "code"}
+
+
+def _made(n: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """v1.3.1 (Ben's test: the Word document and the game picker page the chat made were nowhere to be found):
+    pages and documents from chats (newest version of each) and files the AI wrote (Word, PDF, Excel...)."""
+    from . import artifacts
+    pages: dict[tuple[str, str], dict[str, Any]] = {}
+    files: list[dict[str, Any]] = []
+    for m in db.artifact_messages(2000):
+        try:
+            found = artifacts.parse(m["content"] or "")["artifacts"]
+        except Exception:  # noqa: BLE001
+            found = []
+        for a in found:
+            key = (m["conversation_id"], a["id"])
+            if not a["complete"] or not a["content"].strip() or key in pages:
+                continue
+            pages[key] = {"kind": "page", "id": f"{m['conversation_id']}:{a['id']}", "title": a["title"] or "A page",
+                          "at": m["created_at"], "thumb": "", "file": "", "open": f"#/chat/{m['conversation_id']}",
+                          "art": {"cid": m["conversation_id"], "id": a["id"]},
+                          "sub": f"{_PAGE_SUB.get(a['type'], a['type'])} · {m.get('chat_title') or 'a chat'}"}
+        for i, f in enumerate(artifacts.made_files(m["content"] or "")):
+            if f["complete"] and f["content"].strip():
+                ext = f["name"].rsplit(".", 1)[-1].lower() if "." in f["name"] else "txt"
+                files.append({"kind": "file", "id": f"{m['id']}:{i}", "title": f["name"], "at": m["created_at"],
+                              "thumb": "", "file": f"/api/library/made/{m['id']}/{i}", "open": f"#/chat/{m['conversation_id']}",
+                              "sub": f"{ext.upper()} · {m.get('chat_title') or 'a chat'}"})
+    return list(pages.values())[:n], files[:n]
+
+
+def _pages(n: int) -> list[dict[str, Any]]:
+    return _made(n)[0]
+
+
+def _files(n: int) -> list[dict[str, Any]]:
+    return _made(n)[1]
+
+
+SOURCES = {"picture": _pictures, "clip": _clips, "sound": _sounds, "studio": _studio, "3d": _models3d,
+           "page": _pages, "file": _files}
 
 
 def everything(kind: str = "", q: str = "", limit: int = 200, before: float = 0) -> dict[str, Any]:
@@ -87,3 +127,17 @@ def everything(kind: str = "", q: str = "", limit: int = 200, before: float = 0)
 @router.get("/api/library")
 def api_library(kind: str = "", q: str = "", limit: int = 200, before: float = 0) -> dict[str, Any]:
     return everything(kind if kind in KINDS else "", q[:200], limit, before)
+
+
+@router.get("/api/library/made/{message_id}/{index}")
+def made_file(message_id: str, index: int) -> Any:
+    """v1.3.1 a file the AI wrote in a chat, made into the real file (Word, PDF, Excel...) for download."""
+    from fastapi import HTTPException, Response
+    from urllib.parse import quote
+    from . import artifacts, docmake
+    m = db.get_message(message_id)
+    files = artifacts.made_files((m or {}).get("content") or "")
+    if not m or not 0 <= index < len(files):
+        raise HTTPException(404, "That file isn't there any more.")
+    data, mime, name = docmake.make(files[index]["name"], files[index]["content"])
+    return Response(data, media_type=mime, headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})

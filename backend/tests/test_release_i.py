@@ -97,7 +97,7 @@ def test_one_library_lists_everything(client):
     from burrow import db, video
     pic = db.add_image("lib-pic-1.png", 512, 512, "a red fox in the library test", {})
     r = client.get("/api/library").json()
-    assert set(r["counts"]) == {"picture", "clip", "sound", "studio", "3d"}
+    assert set(r["counts"]) == {"picture", "clip", "sound", "studio", "3d", "page", "file"}  # v1.3.1 pages + documents too
     ats = [i["at"] for i in r["items"]]
     assert ats == sorted(ats, reverse=True)
     sounds = client.get("/api/library?kind=sound").json()["items"]

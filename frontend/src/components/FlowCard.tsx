@@ -193,9 +193,11 @@ function ChoiceCard({ f, busy, err, pick }: { f: Flow; busy: boolean; err: strin
     </div>;
   }
   if (c.kind === "plan") {  // v0.83.0 several jobs from one message, in order
-    return <div className="build-card choice-card" role="group" aria-label={c.question}>
-      <div className="build-head"><b className="grow">{c.question}</b></div>
-      <ol className="plan-list">{c.options.map((o, i) => <li key={i}>{o.label}</li>)}</ol>
+    // v1.3.1 once the reply is written every job has started: the card says so instead of looking still to do
+    const started = f.state === "done";
+    return <div className={"build-card choice-card" + (started ? " ok" : "")} role="group" aria-label={c.question}>
+      <div className="build-head"><b className="grow">{started ? "Started all of these" : c.question}</b></div>
+      <ol className="plan-list">{c.options.map((o, i) => <li key={i}>{started && <IconCheck className="ico" />} {o.label}</li>)}</ol>
     </div>;
   }
   if (c.kind === "go") {  // v0.83.0 heads-up before a job that holds the graphics card for minutes

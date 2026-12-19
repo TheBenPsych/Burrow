@@ -15,8 +15,14 @@ function cap(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
+// v1.3.1 (Ben's test: the closed line read "```html <!DOCTYPE html> <html lang=…"): code in the thinking gets a plain
+// heading, and the summary never shows it
+const CODE = /^\s*(```|<\/?[a-z!][^>]*>|[{}[\]();]|(function|const|let|var|import|export|def|class|return|if|for)\b[^.?!]*[({=:])/i;
+export const CODE_TITLE = "Drafting the code";
+
 /** A short heading from a paragraph's first words ("Okay so the user wants a sword" -> "What you're asking"). */
 export function titleOf(text: string): string {
+  if (CODE.test(text)) return CODE_TITLE;
   let t = text.trim().replace(/^[-*>#\d.)\s]+/, "").replace(/\*\*/g, "");
   for (let i = 0; i < 4; i++) {
     const next = t.replace(FILLER, "");
@@ -63,7 +69,13 @@ export function splitThinking(text: string): ThinkStep[] {
 }
 
 /** Keep at most six steps: neighbours are joined, keeping the first one's title. */
-function merge(steps: ThinkStep[]): ThinkStep[] {
+function merge(all: ThinkStep[]): ThinkStep[] {
+  const steps: ThinkStep[] = [];
+  for (const st of all) {  // v1.3.1 code split over several paragraphs is one step
+    const prev = steps[steps.length - 1];
+    if (prev && st.title === CODE_TITLE && prev.title === CODE_TITLE) prev.body += "\n\n" + st.body;
+    else steps.push({ ...st });
+  }
   if (steps.length <= MAX_STEPS) return steps;
   const per = Math.ceil(steps.length / MAX_STEPS);
   const out: ThinkStep[] = [];
@@ -82,7 +94,7 @@ const META = /\b(format(ting)?|words?|length|long|short|concise|brief|tone|style
 export function decided(steps: ThinkStep[]): string {
   if (steps.length < 2) return "";
   for (let i = steps.length - 1; i >= 1; i--) {
-    if (!META.test(steps[i].title)) return steps[i].title;
+    if (!META.test(steps[i].title) && steps[i].title !== CODE_TITLE && !CODE.test(steps[i].title)) return steps[i].title;
   }
   return "";
 }

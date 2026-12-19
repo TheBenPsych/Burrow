@@ -240,3 +240,22 @@ def wants_builder(text: str) -> bool:
     if _STRONG.search(t):
         return True
     return bool(_VERB.search(t) and _NOUN.search(t))
+
+
+# v1.3.1 (Ben's test: a Word document the chat made was nowhere to be found afterwards): files the AI writes as
+# <file name="x.docx">...</file> (the frontend's splitFiles) are listed too.
+FILE_RE = re.compile(r"<file\b([^>]*)>\n?(.*?)(</file\s*>|$)", re.I | re.S)
+
+
+def made_files(text: str) -> list[dict[str, Any]]:
+    out = []
+    for m in FILE_RE.finditer(text or ""):
+        a = m.group(1)
+        name = (re.search(r"""name\s*=\s*(?:"([^"]*)"|'([^']*)')""", a, re.I) or [None, ""])
+        name = (name[1] or name[2] or "") if not isinstance(name, list) else ""
+        content = m.group(2)
+        fence = re.match(r"^\s*```[\w-]*\n(.*?)\n```\s*$", content, re.S)
+        if fence:
+            content = fence.group(1)
+        out.append({"name": (name or "Burrow file.txt").strip(), "content": content.rstrip(), "complete": bool(m.group(3))})
+    return out

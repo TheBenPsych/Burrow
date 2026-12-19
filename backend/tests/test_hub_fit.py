@@ -121,7 +121,7 @@ def test_bad_header_falls_back_to_the_guess(monkeypatch):
 
 
 def test_long_header_is_read_in_one_go_and_kept(monkeypatch):
-    """v1.3.2: one request that stops once the header is complete (was two fixed-size reads of up to 48 MB), and
+    """2026-12-19: one request that stops once the header is complete (was two fixed-size reads of up to 48 MB), and
     what was read is kept for next time, even after a restart."""
     from burrow import hf
     monkeypatch.setattr(hf, "HEADER_TRIES", (64 * 1024, 4 * 1024 * 1024))
@@ -139,7 +139,7 @@ def test_long_header_is_read_in_one_go_and_kept(monkeypatch):
 
 
 def test_expert_ram_plan_uses_the_pcs_ram_not_whats_free_now():
-    """v1.3.2: a 32 GB PC with Burrow's own chat model loaded has little RAM free while browsing; the list plans
+    """2026-12-19: a 32 GB PC with Burrow's own chat model loaded has little RAM free while browsing; the list plans
     with the PC's RAM (as Recommended setups do), since Burrow lets go of its model before loading another."""
     from burrow import hf, llm
     assert hf.ram_for_experts({"total_mb": 32768, "available_mb": 4000}) == 32768 - hf.RAM_KEEP_MB + llm.MOE_RAM_FLOOR_MB

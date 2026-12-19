@@ -58,7 +58,7 @@ export function SetupGallery({ go, onStarted }: { go: (page: string, id?: string
   }, []);
   useEffect(() => { load(); }, [load]);
   const reload = () => load({ uncensored: data?.uncensored, tier });
-  useMemoryLimitChange(() => { setTier(undefined); load({ uncensored: data?.uncensored }); });  // v1.3.2: the slider can change the card's tier
+  useMemoryLimitChange(() => { setTier(undefined); load({ uncensored: data?.uncensored }); });  // 2026-12-19: the slider can change the card's tier
 
   const setUncensored = async (v: boolean) => { await recApi.setUncensored(v).catch(() => {}); load({ uncensored: v, tier }); };
   const pickTier = (t: string) => { setTier(t); load({ uncensored: data?.uncensored, tier: t }); };
