@@ -115,7 +115,9 @@ class H(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'{"ok":true}' if ok else b'{"error":"no"}')
             return
-        if os.environ.get("FAKE_LLAMA_BODIES"):  # tests check the sampling settings Burrow sent
+        # tests check the sampling settings Burrow sent. Not tuneup's background think-level probe (it runs after a
+        # load and could land after the chat body a test reads, which made several tests flaky on Windows)
+        if os.environ.get("FAKE_LLAMA_BODIES") and "burrow-level-check" not in json.dumps(body.get("messages") or []):
             with open(os.environ["FAKE_LLAMA_BODIES"], "a") as _f:
                 _f.write(json.dumps(body) + "\n")
         limit = int(os.environ.get("FAKE_LLAMA_NCTX_CHARS") or 0)  # v0.83.6: a model with little memory
