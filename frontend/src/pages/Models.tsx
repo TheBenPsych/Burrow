@@ -108,7 +108,7 @@ function Downloads({ dls, onChange }: { dls: Download[]; onChange: () => void })
   return (
     <div className="list models-dls" style={{ marginBottom: 20 }}>
       <div className="models-dls-head">Downloads</div>
-      {(live > 1 || paused > 1 || (live && paused)) && (
+      {(live > 1 || paused > 1 || (live > 0 && paused > 0)) && (
         <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
           {live > 0 && <button className="btn small ghost" onClick={() => api.pauseAll().then(onChange)}><IconPause /> Pause all</button>}
           {paused > 0 && <button className="btn small ghost" onClick={() => api.resumeAll().then(onChange)}><IconPlay /> Resume all</button>}

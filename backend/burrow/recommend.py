@@ -546,10 +546,13 @@ def newer_available() -> list[dict[str, Any]]:
 # ---------------- one-click install ----------------
 
 async def _start_chat(key: str, m: dict[str, Any], ctx: int) -> dict[str, Any]:
-    info = await hf.repo_files(m["repo"], ctx)
+    # v1.2.2: only the file list is needed to start a known size. The full repo_files() also reads the header of
+    # every size on Hugging Face to rate its fit, which took minutes for Qwen4 before the download even began.
+    info = await hf.repo_file_list(m["repo"], ctx)
+    files = info["files"]
     vision = info.get("vision") if m.get("vision") else None  # v0.48.0: its picture reader comes along
     for q in m["quants"]:
-        grp = next((g for g in info["files"] if g["quant"].upper() == q.upper()), None)
+        grp = next((g for g in files if g["quant"].upper() == q.upper()), None)
         if grp:
             more = {"extras": [vision["path"]]} if vision else {}
             job = downloads.manager.start(m["repo"], grp["key"], grp["files"], grp["size_bytes"], grp["oids"],
@@ -638,7 +641,7 @@ async def start_helper() -> dict[str, Any] | None:
     if have:
         db.set_setting("helper_model", have["id"])
         return {"slot": "helper", "name": HELPER["name"], "state": "installed", "model": have["id"]}
-    info = await hf.repo_files(HELPER["repo"], 4096)
+    info = await hf.repo_file_list(HELPER["repo"], 4096)
     for q in HELPER["quants"]:
         grp = next((g for g in info["files"] if g["quant"].upper() == q), None)
         if grp:
@@ -657,28 +660,28 @@ async def install(sid: str, apply_settings: bool = True) -> dict[str, Any]:
     ctx = int((s.get("chat") or {}).get("ctx", 8192))
     g = gpu.status()
     budget = fit.total_budget_mb(g)
-    results = []
-    for p in s.get("picks", []):
+    async def one(p: dict[str, Any]) -> dict[str, Any]:
         m = data["models"][p["model"]]
         name = m.get("name", p["model"])
         if m["source"] == "soon":
-            results.append({"slot": p["slot"], "name": name, "state": "soon"})
-            continue
+            return {"slot": p["slot"], "name": name, "state": "soon"}
         if budget and _fit(m, ctx, budget) == "too_big":
-            results.append({"slot": p["slot"], "name": name, "state": "error",
-                            "error": "Too big for your graphics card. Pick a smaller tier."})
-            continue
+            return {"slot": p["slot"], "name": name, "state": "error",
+                    "error": "Too big for your graphics card. Pick a smaller tier."}
         try:
             r = await _start_one(p["model"], data, ctx)
             used = data["models"][r["model"]]
-            results.append({"slot": p["slot"], "name": used.get("name", r["model"]), **r})
             if r["state"] == "started" and used["role"] != "chat":
                 from .main import start_helpers, HelpersIn
                 need = _helpers_for(used)
                 if need:
                     await start_helpers(HelpersIn(keys=need))
+            return {"slot": p["slot"], "name": used.get("name", r["model"]), **r}
         except RecError as e:
-            results.append({"slot": p["slot"], "name": name, "state": "error", "error": str(e)})
+            return {"slot": p["slot"], "name": name, "state": "error", "error": str(e)}
+
+    # v1.2.2: every model of the setup is looked up at the same time, so they all appear in Downloads at once
+    results = list(await asyncio.gather(*(one(p) for p in s.get("picks", []))))
     ok = any(r["state"] in ("started", "installed") for r in results)
     if ok and any(data["models"].get(p["model"], {}).get("role") == "chat" for p in s.get("picks", [])):
         try:  # a chat setup comes with its small helper, as one package

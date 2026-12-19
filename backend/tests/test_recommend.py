@@ -131,9 +131,14 @@ def test_one_click_install(client, monkeypatch):
         started.append(("image", d.source, d.civitai_model))
         return {"id": f"civitai__{d.civitai_model}"}
 
-    monkeypatch.setattr(hf, "repo_files", fake_repo_files)
+    monkeypatch.setattr(hf, "repo_file_list", fake_repo_files)
     monkeypatch.setattr(downloads.manager, "start", fake_start)
     monkeypatch.setattr(main, "start_image_download", fake_image)
+
+    async def slow_path(*a, **k):  # v1.2.2: rating every size on the Hub took minutes; installs must not use it
+        raise AssertionError("install used the slow repo_files()")
+
+    monkeypatch.setattr(hf, "repo_files", slow_path)
     db.set_setting("applied_setups", {})
 
     r = client.post("/api/recommendations/story.24.uncensored/install", json={"apply_settings": True}).json()
@@ -159,7 +164,7 @@ def test_one_click_install(client, monkeypatch):
             raise hf.HubError("Not found on Hugging Face.")
         return {"files": [{"key": "Qwen3.8-27B-abliterated.Q4_K_M", "files": ["Qwen3.8-27B-abliterated.Q4_K_M.gguf"],
                            "size_bytes": 1, "oids": {}, "quant": "Q4_K_M"}]}
-    monkeypatch.setattr(hf, "repo_files", gone)
+    monkeypatch.setattr(hf, "repo_file_list", gone)
     r = client.post("/api/recommendations/story.24.uncensored/install", json={"apply_settings": False}).json()
     chat = next(x for x in r["results"] if x["slot"] == "chat")
     assert chat["state"] == "started" and chat["model"] == "qwen38-27b-abl"
@@ -223,7 +228,7 @@ def test_uncensored_qwen4_and_chat_alternatives(client, monkeypatch):
         started.append((repo, quant, extras))
         return {"id": downloads.model_id_for(repo, key)}
 
-    monkeypatch.setattr(hf, "repo_files", fake_repo_files)
+    monkeypatch.setattr(hf, "repo_file_list", fake_repo_files)
     monkeypatch.setattr(downloads.manager, "start", fake_start)
     got = client.post("/api/recommendations/models/qwen4-35b-heretic/get").json()
     assert got["state"] == "started" and got["model"] == "qwen4-35b-heretic"

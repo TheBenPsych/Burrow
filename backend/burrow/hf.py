@@ -204,14 +204,16 @@ async def _remote_header(repo: str, path: str, size: int, oid: str) -> dict[str,
                     r = await c.get(url, headers={"Range": f"bytes=0-{want - 1}", "Accept-Encoding": "identity"})
             if r.status_code not in (200, 206):
                 return None
-            meta, sizes = gguf.header_from_bytes(r.content[:want], size)
+            # v1.2.2: reading a big header (Qwen4's word list is several MB) takes seconds of CPU: do it off the
+            # event loop, or every other page (and the Models page itself) freezes while a download is being set up
+            meta, sizes = await asyncio.to_thread(gguf.header_from_bytes, r.content[:want], size)
         except gguf.GGUFError as e:
             if "Unexpected end" in str(e) and want < size:
                 continue
             return None
         except (httpx.HTTPError, ValueError, OverflowError, MemoryError):
             return None
-        info = gguf.summarize(meta)
+        info = await asyncio.to_thread(gguf.summarize, meta)
         info["lazy_bytes"] = sum(n for name, n in sizes.items() if name.startswith(gguf.LAZY_TENSORS))
         _HEADER_CACHE[key] = info
         return info
@@ -328,6 +330,13 @@ def label_duplicates(groups: list[dict[str, Any]]) -> None:
         for g, sh in zip(same, shorts):  # same name: tell them apart by how they're stored
             folder = g["key"].rsplit("/", 1)[0] if "/" in g["key"] else ""
             g["variant"] = sh or (f"{folder} folder" if folder else ("split download" if g["parts"] > 1 else "single file"))
+
+
+async def repo_file_list(repo: str, ctx: int = 8192) -> dict[str, Any]:
+    """v1.2.2: just the sizes on offer and the picture reader, with no fit check: enough to start a download of a
+    known size. repo_files() below also reads headers on Hugging Face to rate every size, which is slow."""
+    tree = await repo_tree(repo)
+    return {"repo": repo, "files": group_gguf_files(tree), "vision": vision_choice(tree)}
 
 
 async def repo_files(repo: str, ctx: int = 8192) -> dict[str, Any]:
