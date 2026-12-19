@@ -111,6 +111,9 @@ backend/burrow/      FastAPI app (Python 3.12)
   hf.py              Hugging Face search + file grouping
   recommend.py       recommended setups: loads recommendations.json (bundled, or the newer copy fetched daily from
                      GitHub main), picks the GPU tier, one-click install with fallbacks (see docs/RECOMMENDATIONS.md)
+  extras.py          v1.2.0 Models → "Video, voice & more": every non-chat, non-picture model (video engines, voices,
+                     music kits, editor, talk, colorizer, 3D, helpers) with status + one install route that calls each
+                     tool's own installer. A new tool with models must add itself here (and to test_extras.py)
   downloads.py       background downloads with resume
   artifacts.py       the artifact / pick-list format taught to the model (PROMPT), a parser (mirrored in
                      frontend/src/artifacts.ts) and the "is this a building job?" guess

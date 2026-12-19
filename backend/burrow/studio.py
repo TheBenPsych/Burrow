@@ -272,7 +272,7 @@ def _default_model() -> str:
     want = ((last or {}).get("params") or {}).get("model_id", "")
     pick = next((m for m in ms if m["id"] == want), None) or (ms[0] if ms else None)
     if not pick:
-        raise HTTPException(409, "Get a picture model first (Models → Get image models).")
+        raise HTTPException(409, "Get a picture model first (Models → Picture models).")
     return pick["id"]
 
 

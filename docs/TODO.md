@@ -454,6 +454,10 @@ Windows file cache).
 | 27.9 AI judge in Check chat answers | Done in v1.1.0 |
 | 27.10 Planner and writer blind test (story paused: test only) | To do |
 | 27.11 Try Anima Turbo (asks before download) | To do |
+| Recommended setups shown inside Get models (Models page), easy to navigate, pretty and modern (Ben, 2026-12-18) | Done in v1.2.0 |
+| Models page shows every kind of model Burrow can use (video, voices, music, picture tools, 3D, helpers) | Done in v1.2.0 |
+| Models page uses the whole window on big screens | Done in v1.2.0 |
+| Ben to check the new Models page on his PC | To do (Ben) |
 | Test on Ben's PC: Z-Image trainer setup + one training run (untested on a GPU) | To do |
 
 

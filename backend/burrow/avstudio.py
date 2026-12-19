@@ -746,7 +746,7 @@ def split(j: dict[str, Any], body: SplitIn) -> dict[str, Any]:
         raise HTTPException(400, "That's over 15 minutes. Split songs one at a time.")
     py = config.COMFY_PYTHON
     if not Path(py).exists():
-        raise HTTPException(409, "The song splitter uses the picture engine's tools. Set up pictures first (Models → Get image models).")
+        raise HTTPException(409, "The song splitter uses the picture engine's tools. Set up pictures first (Models → Picture models).")
     tmp = work_dir() / "in" / f"split-{uuid.uuid4().hex[:8]}"
     np.save(f"{tmp}.npy", x)
     script = Path(f"{tmp}.py")
