@@ -490,14 +490,18 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch A: chat engines ask for a private key (the engine log warned "no API key is set and CORS allows all origins") | Done (engine key release, after v1.2.1) |
 | Batch A: licences list (docs/THIRD-PARTY.md) | Done (engine key release, after v1.2.1) |
 | Batch A: address check in Burrow's own guard | Already there since v0.8.1 (guard.host_ok); the report was corrected |
-| Batch A: check Ben's llama-server.log after the engine key release: the "no API key" warning must be gone | To do |
+| Batch A: check Ben's llama-server.log after the engine key release: the "no API key" warning must be gone | Done: gone on v1.3.0 (proof round, 2026-12-19) |
 | Batch A: signed updates (release key), locked build steps (actions pinned), chat template check, sandbox network test, licence on each model card | To do |
 | Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
 | Batch B: picture engine stayed on the slow package (it waited for a timed picture that never came); report line says which engine and why | Done (fast picture engine release, after v1.2.2) |
 | Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |
 | Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
 | Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |
-| Hands-on tour of every page on Ben's PC with one real job each | To do (needs the graphics card for about an hour) |
+| Hands-on tour of every page on Ben's PC with one real job each | In progress (proof round thread, 2026-12-19; Ben picked the 67 GB test set) |
+| Proof round: picture engine on CUDA 13 on Ben's PC | Done: cu130 running on v1.3.0 after one restart (on trial until a picture) |
+| Proof round: Windows app couldn't set up the SDXL look trainer (only Docker had sd-scripts) | Done (release train, proof-round-fixes) |
+| Proof round: talk to type failed on every recording (faster-whisper + PyAV 17+ TypeError) | Done (release train, proof-round-fixes) |
+| Proof round: Songs and music download 404 (repo renamed to Comfy-Org/ACE-Step-1.5) | Done (release train, proof-round-fixes) |
 | Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
 | Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
 | Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.4 |
