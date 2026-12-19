@@ -3,6 +3,62 @@
 All notable changes to Burrow, newest first. Each version is sorted into **Additions**, **Changes**,
 **Performance fixes** and **Bug fixes**.
 
+## [1.3.0] – 2026-12-19 · Burrow answers questions about itself; Steadier training finish; and 5 more
+
+This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
+
+### Additions
+- **Drag to resize the thread side.** The bar between the coordinator chat and an open thread can be dragged to make
+  the thread wider or narrower, like Claude. Burrow remembers the width; double-click the bar to reset it.
+- **The project check has a new test** built from your Pocket Tavern run: questions asked first, a picture-style
+  mockup, pixel art, a page that works when it's played, and steps that each have their own work.
+
+### Changes
+- Check chat answers: three new questions comparing Burrow with other apps, and a check that every citation has a
+  source.
+- **Setups with a picture model from Civitai ask for your free Civitai key before downloading**, with three short
+  steps and a paste box right in the setup window. The setup then installs by itself.
+- **A download Civitai refused now shows the same paste box.** Saving the key starts every refused Civitai download
+  again on its own.
+- **Pages, code and pictures a thread made open right beside the coordinator chat**, in the same half of the screen,
+  instead of moving the thread to the main window. Close the page to go back to the thread.
+- **"Ask me 3 questions first" asks all three on one card** before any thread starts. The work starts once you answer,
+  with your answers in it.
+- **Mockups and games are drawn.** A mockup is now a page that looks like the real screen, not text boxes, and pixel art
+  is drawn as real pixels.
+- **Pages are played before they count as done.** The page check now presses Start and clicks around for a few seconds.
+  A thread with a page that still has errors is sent back to fix it before it can finish, and the same check runs on
+  pages in normal chats.
+- **Get better models in one press**: when the Models page says better models are recommended for a setup, each
+  setup now has its own **Get it** button, instead of having to open the setup and find its Install button.
+
+### Bug fixes
+- **"How does Burrow differ from …?" is about this Burrow**: the answer used to search the web for "Burrow", find a
+  different project with the same name and describe that one. Questions that name Burrow now answer from what
+  Burrow knows about itself, the web search only looks up the other thing you named, and results about other
+  things called Burrow are left out.
+- **No citation numbers without a source**: a number like [4] with no matching line in the Sources list is taken
+  out of the answer.
+- Training in fast mode could be stopped and started again with the memory saver while it was saving the finished
+  look, if saving took a while. Saving no longer counts as a slow step.
+- **The faster picture engine now downloads by itself.** It was waiting for a picture to be timed first, so a PC
+  that hadn't drawn since the update stayed on the slow engine. It is still tried out and rolled back if it's slower
+  or won't start.
+- The problem report (Copy for Claude) now says which picture engine is in use and why.
+- **Installing a recommended setup took minutes to start**, and meanwhile the Models pages stopped loading. Burrow
+  was checking every size of the chat model on Hugging Face first. It now starts all of the setup's downloads at
+  once, in a second or two.
+- **The setup window stayed open** after pressing Install. It now closes and shows what is downloading at the top
+  of the page.
+- A stray "0" no longer shows under Downloads.
+- Thread names no longer start with "And" (for example "And build a small browser game").
+- A thread no longer plans steps like "Ask 3 questions" or "Split into threads", which only the coordinator does.
+- Steps are no longer ticked off together from one written part. Each step needs its own work, and steps with nothing
+  done stay open instead of being ticked at the end.
+- **"A better model for your Realistic pictures setup" can be used right away**: the card only had "Not now". It
+  now has a **Switch now** button, and new pictures use that model from then on (a chat's own picture model and a
+  character's trained look still come first). Better chat models already had this button; it now stands out too.
+
 ## [1.2.2] – 2026-12-19 · Safety: the chat engines only answer Burrow; Music asks make music, no blank pages, and suggestions you can use; Faster updates
 
 This update takes about 1 to 2 minutes for the desktop app. Everything you made is kept.
