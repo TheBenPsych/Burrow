@@ -301,6 +301,24 @@ async def clear_download(jid: str) -> dict[str, bool]:
     return {"ok": True}
 
 
+# ---------------- memory slider (2026-12-19) ----------------
+
+@router.get("/api/memory-limit")
+def memory_limit() -> dict[str, Any]:
+    from . import memlimit
+    return memlimit.limits()
+
+
+class MemoryLimitIn(BaseModel):
+    value_mb: int = 0  # 0 = automatic
+
+
+@router.put("/api/memory-limit")
+def set_memory_limit(p: MemoryLimitIn) -> dict[str, Any]:
+    from . import memlimit
+    return memlimit.set_value(p.value_mb)
+
+
 # ---------------- recommended setups ----------------
 
 

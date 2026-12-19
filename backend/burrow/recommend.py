@@ -458,6 +458,10 @@ def overview(uncensored: bool | None = None, tier: str | None = None) -> dict[st
     g = gpu.status()
     if uncensored is None:
         uncensored = bool(db.get_setting("rec_uncensored", True))
+    from . import memlimit
+    card = memlimit.card_budget(fit.total_budget_mb(g))  # 2026-12-19: the Models page's memory slider
+    if g.get("available") and card < fit.total_budget_mb(g):
+        g = {**g, "total_mb": card + config.VRAM_SAFETY_MB}  # a lower slider picks from a smaller card's tier
     detected = tier_for(g, data)
     chosen = next((t for t in data["tiers"] if t["id"] == tier), None) or detected \
         or max(data["tiers"], key=lambda t: t["min_gb"])
@@ -518,13 +522,16 @@ def ram_plan(model: dict[str, Any], budget_mb: int, ram_total_mb: int, ctx: int 
 def ram_picks(data: dict[str, Any], tier: str, want: str, budget_mb: int) -> list[dict[str, Any]]:
     """The list's "uses your RAM too" chat picks for this tier, standard or uncensored, best first."""
     from . import warm
+    from . import memlimit
     total = int(warm.ram().get("total_mb", 0) or 0)
+    allowed = memlimit.ram_allowed_mb()
+    plan_total = total if allowed is None else min(total, allowed + RAM_PICK_RESERVE_MB)  # 2026-12-19: the slider
     out = []
     for r in data.get("ram_picks", []) or []:
         if r.get("tier") != tier or r.get("variant") != want or r.get("model") not in data["models"]:
             continue
         m = data["models"][r["model"]]
-        plan = ram_plan(m, budget_mb, total)
+        plan = ram_plan(m, budget_mb, plan_total)
         out.append({**_model_out(r["model"], m, RAM_PICK_CTX, budget_mb), "slot": "chat",
                     "ram_gb": plan["ram_gb"], "ram_ok": plan["ok"], "ram_total_gb": round(total / 1024),
                     "card_gb": plan["card_gb"], "speed": plan["speed"]})

@@ -8,6 +8,7 @@ import { api } from "../api";
 import { Glyph } from "./glyphs";
 import { IconChat, IconCheck, IconChevronRight, IconChip, IconDownload, IconImage, IconRefresh, IconSpark, IconVideo, IconX } from "./icons";
 import { ErrorNote } from "./CopyForClaude";
+import { useMemoryLimitChange } from "./MemorySlider";
 import { Modal } from "./Modal";
 import { ChatPicks } from "./ChatPicks";
 import { CivitaiKeyBox } from "./CivitaiKey";
@@ -57,6 +58,7 @@ export function SetupGallery({ go, onStarted }: { go: (page: string, id?: string
   }, []);
   useEffect(() => { load(); }, [load]);
   const reload = () => load({ uncensored: data?.uncensored, tier });
+  useMemoryLimitChange(() => { setTier(undefined); load({ uncensored: data?.uncensored }); });  // 2026-12-19: the slider can change the card's tier
 
   const setUncensored = async (v: boolean) => { await recApi.setUncensored(v).catch(() => {}); load({ uncensored: v, tier }); };
   const pickTier = (t: string) => { setTier(t); load({ uncensored: data?.uncensored, tier: t }); };

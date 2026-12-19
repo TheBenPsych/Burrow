@@ -5,6 +5,7 @@ import { RamPick, RecOverview, RecPick, recApi } from "../recommend";
 import "../setups.css";
 import { IconCheck, IconDownload } from "./icons";
 import { ErrorNote } from "./CopyForClaude";
+import { useMemoryLimitChange } from "./MemorySlider";
 
 const FIT: Record<string, string> = { fits: "Fits your card", tight: "Fits (just)", too_big: "Too big for your card" };
 
@@ -23,6 +24,7 @@ export function ChatPicks({ go, onStarted, external }: {
   const load = useCallback((uncensored?: boolean) =>
     recApi.overview(uncensored === undefined ? {} : { uncensored }).then(setData).catch((e) => setErr((e as Error).message)), []);
   useEffect(() => { if (!external) load(); }, [load, external]);
+  useMemoryLimitChange(() => { if (!external) load(); });
 
   // Every chat model the setups recommend for this card, best (the default setup's) first, no repeats.
   const picks = useMemo(() => {

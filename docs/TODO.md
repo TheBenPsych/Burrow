@@ -541,3 +541,13 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | --- | --- |
 | Pictures: make one good picture per ask, no extra versions or automatic redraws (switches bring them back) | Done (release train) |
 | Ben to check picture speed on his PC | To do (Ben) |
+
+## Memory numbers on other PCs (Ben, 2026-12-19)
+
+| Item | Status |
+| --- | --- |
+| File list: RAM part, PC's RAM, drive part and which card the sums are for (friend's RTX 4080 16 GB, 32 GB RAM) | Done (release train) |
+| RAM sums use the PC's RAM, not what's free while browsing | Done (release train) |
+| Lag while browsing and downloading: lighter Hugging Face size checks | Done (release train) |
+| One memory slider (card first, then normal RAM) that the lists and picks follow | Done (release train) |
+| Friend to check the numbers and lag on his PC | To do (Ben's friend) |
