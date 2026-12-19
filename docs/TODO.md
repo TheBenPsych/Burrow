@@ -172,6 +172,7 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in v1.2.2 |
 | Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in v1.2.2 |
 | Ben runs both checks again on v1.2.2 (the summary's "Threads:" line says if two ran at once) | To do |
+| Ben: a quick way to press yes on update cards (the autopilot's better picture model card had only "Not now") | Done in v1.2.2 |
 | Routing: sums, unit questions, name ideas, rewrites and "what can you do?" go through the "should I search?" step (extra model call) | Done in v0.83.1 |
 | Routing: "make this sound more professional: …" is offered clip, song and page-job tools | Done in v0.83.1 |
 | Routing: coding questions not spotted (pasted Python error, "write a batch file", "fix this: <code>") | Done in v0.83.1 |
