@@ -66,3 +66,13 @@
   background: var(--surface); flex: none; }
 .thr-view-reply textarea { flex: 1; resize: none; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
 @media (max-width: 1000px) { .thr-panel.wide { width: min(100%, 560px); } }
+/* v1.2.3 the thread side can be dragged wider or narrower, and a thread's pages open in it */
+.thr-panel.wide, .thr-art-wrap { position: relative; }
+.thr-art-wrap { flex: 0 0 min(50%, 860px); min-width: 320px; display: flex; min-height: 0; }
+.thr-art-wrap > .art-panel { flex: 1 1 auto; min-width: 0; }
+.side-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; }
+.side-resize::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .15s; }
+.side-resize:hover::after, .side-resize:focus-visible::after, body.resizing-side .side-resize::after { background: var(--accent); }
+body.resizing-side { cursor: col-resize; user-select: none; }
+body.resizing-side iframe { pointer-events: none; }
+.thr-panel.wide[style] { max-width: none; }

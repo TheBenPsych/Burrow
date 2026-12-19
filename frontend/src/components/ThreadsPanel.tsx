@@ -1,7 +1,9 @@
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Character, Conversation, Project, ProjectNote, api, fmtAgo, fmtBytes, req, thumbUrl } from "../api";
 import { ReplyBody } from "./ReplyBody";
+import { ArtifactPanel } from "./ArtifactPanel";
+import { Artifact, collectVersions } from "../artifacts";
 import { TEXT_FILES, readNoteFile } from "../notefiles";
 import { ProjectIcon } from "./ProjectIcon";
 import { Dropdown, MenuItem, MenuLine } from "./Menu";
@@ -474,8 +476,29 @@ function ThreadView({ tid, go, onBack, onClose }: { tid: string; go: (page: stri
     try { await act("change", v); setText(""); loadChat(); } finally { setBusy(false); }
   };
   const msgs = (conv?.messages || []).filter((m) => m.role !== "system" && m.content.trim());
+  // v1.2.3 (Ben: "If I click any artifact in chat it moves the thread to the main window. It's supposed to open the
+  // artifact as a window like Claude does"): a page, picture or code a thread made opens right here, in this half
+  const versions = useMemo(() => collectVersions(conv?.messages || []), [conv?.messages]);
+  const [art, setArt] = useState<{ id: string; index: number | null } | null>(null);
+  const mine = (msgId: string, a: Artifact, occ: number): [number, number] => {
+    const list = versions.get(a.id) ?? [];
+    const v = list.filter((x) => x.msgId === msgId)[occ];
+    return [v ? list.indexOf(v) : list.length - 1, list.length];
+  };
+  const { width, handle } = useSideWidth();
+  const artList = art ? versions.get(art.id) : undefined;
+  if (art && artList && artList.length > 0) return (
+    <div className="thr-art-wrap" style={width ? { flex: `0 0 ${width}px` } : undefined}>
+      {handle}
+      <ArtifactPanel versions={artList} index={art.index ?? artList.length - 1} streaming={false}
+        onIndex={(i) => setArt({ id: art.id, index: i >= artList.length - 1 ? null : i })}
+        onClose={() => setArt(null)} onHelp={() => {}} appId={cid}
+        onSend={(v) => { act("change", v); setArt(null); }} onRestored={() => { setArt(null); loadChat(); }} />
+    </div>
+  );
   return (
-    <aside className="thr-panel thr-view wide" aria-label="Thread">
+    <aside className="thr-panel thr-view wide" aria-label="Thread" style={width ? { flex: `0 0 ${width}px` } : undefined}>
+      {handle}
       <div className="thr-head">
         <button className="icon-btn" onClick={onBack} aria-label="Back to the threads" title="Back to the threads"><IconChevronLeft className="ico" /></button>
         <strong className="grow" title={t?.title}>{t?.title || "Thread"}</strong>
@@ -493,7 +516,9 @@ function ThreadView({ tid, go, onBack, onClose }: { tid: string; go: (page: stri
           {conv === null && <span className="spinner" />}
           {msgs.map((m) => <div key={m.id} className={"thr-msg " + m.role}>
             {m.role === "user" ? <div className="thr-bubble">{m.content}</div>
-              : <ReplyBody text={m.content} versionOf={() => ({ n: 1, total: 1 })} onOpen={() => go("chat", cid)} pickable={false} convId={cid} messageId={m.id} />}
+              : <ReplyBody text={m.content} pickable={false} convId={cid} messageId={m.id}
+                  versionOf={(a, occ) => { const [i, n] = mine(m.id, a, occ); return { n: i + 1, total: n }; }}
+                  onOpen={(a, occ) => { const [i, n] = mine(m.id, a, occ); setArt({ id: a.id, index: i >= n - 1 ? null : i }); }} openId={art?.id} />}
           </div>)}
           {t.state === "running" && <div className="thr-state"><span className="spinner sm" />{t.last || "Working…"}</div>}
           {waiting.map((w) => <WaitCard key={w.id} w={w} onDone={loadChat} onOpen={() => {}} />)}
@@ -508,4 +533,41 @@ function ThreadView({ tid, go, onBack, onClose }: { tid: string; go: (page: stri
       </>}
     </aside>
   );
+}
+
+const WIDTH_KEY = "burrow.threadSideWidth";
+
+/** v1.2.3 (Ben: "the bar separating the coordinator chat and the thread chat: I click and drag to resize, like
+ * Claude"): the thread side is as wide as you drag it, and keeps that width. Double-click the bar to reset it. */
+function useSideWidth(): { width: number | null; handle: ReactNode } {
+  const [width, setWidth] = useState<number | null>(() => {
+    const v = Number(localStorage.getItem(WIDTH_KEY) || 0);
+    return v >= 320 ? v : null;
+  });
+  const clamp = (w: number) => Math.round(Math.max(320, Math.min(w, window.innerWidth - 420)));
+  const start = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const bar = e.currentTarget;
+    bar.setPointerCapture(e.pointerId);
+    document.body.classList.add("resizing-side");
+    let last = width;
+    const move = (ev: PointerEvent) => { last = clamp(window.innerWidth - ev.clientX); setWidth(last); };
+    const up = () => {
+      bar.removeEventListener("pointermove", move);
+      bar.removeEventListener("pointerup", up);
+      document.body.classList.remove("resizing-side");
+      if (last) localStorage.setItem(WIDTH_KEY, String(last));
+    };
+    bar.addEventListener("pointermove", move);
+    bar.addEventListener("pointerup", up);
+  };
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const w = clamp((width || window.innerWidth / 2) + (e.key === "ArrowLeft" ? 40 : -40));
+    setWidth(w); localStorage.setItem(WIDTH_KEY, String(w));
+  };
+  const handle = <div className="side-resize" role="separator" aria-orientation="vertical" aria-label="Drag to make the thread side wider or narrower"
+    title="Drag to resize (double-click to reset)" tabIndex={0} onPointerDown={start} onKeyDown={key}
+    onDoubleClick={() => { setWidth(null); localStorage.removeItem(WIDTH_KEY); }} />;
+  return { width, handle };
 }

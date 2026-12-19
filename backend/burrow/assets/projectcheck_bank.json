@@ -113,6 +113,19 @@
          "expect": {"no_new_threads": true, "tool": "message_thread", "short": 80}}
       ],
       "final": {"mention": ["Pip"]}
+    },
+    {
+      "id": "questions-then-game",
+      "kind": "work",
+      "added": "v1.2.3, from Ben's Pocket Tavern test",
+      "say": "Plan and build a small browser game where you look after a tiny space station: fix leaks, earn energy, buy upgrades. Ask me 3 questions first, then show a design mockup in the chat, then split the build into threads and give me a playable page at the end.",
+      "answer": "Your choice.",
+      "minutes": 30,
+      "expect": {"threads": [1, 3], "card_questions": 3, "no_thread_first": true, "page": true, "mockup": true,
+                 "pixel": true, "mention": ["upgrade"]},
+      "then": [
+        {"when": "started", "say": "Cute pixel art, quick arcade rounds, about 5 upgrades.", "expect": {}}
+      ]
     }
   ]
 }

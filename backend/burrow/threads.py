@@ -130,11 +130,37 @@ GATHER_RULES = (
     "thread only to assemble, combine or format the others' pieces: their parts already show in the project. When the "
     "user changes or adds to work a thread is doing or did, call "
     "message_thread with that thread's title and the change. For a quick question or a question about what the "
-    "threads made, use no tool or ask_project. Never put the work itself in a tool call.")
+    "threads made, use no tool or ask_project. Never put the work itself in a tool call. When the user asks you to "
+    "ask them questions first, put ALL of them on ONE ask_choice card (the first in question, the rest in more) and "
+    "start no thread until the answers come back; then start the threads with the answers in their asks.")
 
 
 _THEN = re.compile(r"\b(and )?then\b|\bafter that\b|\busing (those|these|them|that|it)\b|\bmust wait\b|\bshould wait\b",
                    re.I)
+
+
+# v1.2.3 (Ben's Pocket Tavern test: "Ask me 3 questions first" got one question, a thread started with defaults for
+# the other two, and "next question coming" never came)
+_QFIRST = re.compile(r"\b(ask|give) me (\d+|a few|some|one|two|three|four|five|a couple of)\s+(\w+\s+)?questions?\b", re.I)
+
+
+def questions_first(question: str) -> bool:
+    return bool(_QFIRST.search(question or ""))
+
+
+def pending_ask(pid: str, answers: str) -> str:
+    """The user's earlier ask that wanted questions first, with these answers, when no thread was started since."""
+    msgs = [m for m in db.list_messages(coordinator_id(pid)) if m["role"] in ("user", "assistant")]
+    users = [i for i, m in enumerate(msgs) if m["role"] == "user"]
+    if len(users) < 2:
+        return ""
+    prev_i = users[-2]
+    prev = msgs[prev_i]["content"]
+    if not (questions_first(prev) and _WORK.search(prev)):
+        return ""
+    if any(m["role"] == "assistant" and m["content"].startswith("Started a thread") for m in msgs[prev_i:]):
+        return ""
+    return f"{prev}\n\nThe user's answers to the questions: {answers.strip()}"
 
 
 def coordinator_tools(question: str = "") -> list[str]:
@@ -142,6 +168,8 @@ def coordinator_tools(question: str = "") -> list[str]:
     with pieces in order gets split_into_threads only, so both pieces start, chained."""
     from . import agent  # late import (agent imports this module)
     skip = HANDS_OFF | ({"start_thread"} if _THEN.search(question or "") and _WORK.search(question or "") else set())
+    if questions_first(question):  # the questions come first: no thread until they're answered
+        skip |= {"start_thread", "split_into_threads", "try_two_ways"}
     return [n for n in agent.ACTIONS if n not in skip]
 
 
@@ -158,6 +186,10 @@ def missed(question: str, pid: str) -> str:
     q = (question or "").strip()
     if not q or not pid:
         return ""
+    if questions_first(q):
+        return "ask"
+    if pending_ask(pid, q):
+        return "work"  # the answers to the questions asked first: now the work starts
     rows = list_threads(pid)
     if _CHANGE.search(q) and rows:
         return "change"
@@ -186,35 +218,50 @@ def _picked_card(pid: str, q: str) -> bool:
 
 _NO = re.compile(r"\b(no|not|don't|dont|wait|hold|stop|later|cancel|never)\b", re.I)
 
-NUDGE = {"work": "(Burrow: this message asks for a piece of work, and no thread was started. Start it now with "
+NUDGE = {"ask": "(Burrow: the user asked for questions first. Call ask_choice ONCE with every question on the same "
+                "card: the first in question and options, the others in more (each with its own question and "
+                "options). Start no thread yet: the work starts when the answers come back.)",
+         "work": "(Burrow: this message asks for a piece of work, and no thread was started. Start it now with "
                  "split_into_threads: one thread per separate piece, in_order true when a later piece needs an earlier "
                  "one.)",
          "change": "(Burrow: this message changes a thread's work, and no thread was told. Send it now with "
                    "message_thread, naming the thread.)",
          "start": "(Burrow: a thread's plan is waiting for Start and this message reads as the user's go-ahead. If it "
                   "is, call message_thread for that thread with start true and the user's pick as the message.)"}
-NUDGE_TOOLS = {"work": ["split_into_threads", "start_thread"], "change": ["message_thread"], "start": ["message_thread"]}
+NUDGE_TOOLS = {"ask": ["ask_choice"], "work": ["split_into_threads", "start_thread"], "change": ["message_thread"], "start": ["message_thread"]}
 
+_VERB = (r"(write|make|create|draft|design|plan|build|draw|compose|outline|come up with|put together|generate|prepare|"
+         r"invent|code|program)")
+# v1.2.3 (Ben's Pocket Tavern test: "Plan and build a small browser game" became the thread "And build a small
+# browser game"): every leading verb goes, "plan and build", "design, then make" too
 _LEAD = re.compile(r"^\s*(please |can you |could you |i need you to |help me |i want you to |i'd like you to )*"
-                   r"(write|make|create|draft|design|plan|build|draw|compose|outline|come up with|put together|"
-                   r"generate|prepare|invent)( me| us)?\s+(a |an |the |some |my )?", re.I)
+                   + _VERB + r"((,| and| then| and then|,? then)\s+" + _VERB + r")*( me| us)?\s+(a |an |the |some |my )?", re.I)
 _TAIL = {"a", "an", "the", "for", "to", "of", "and", "with", "in", "on", "about", "my", "your", "at", "by"}
 
 
 def title_from(question: str) -> str:
     """A short thread title from the ask: "Write a beginner's guide to caring for a pet hamster, in four…" ->
     "Beginner's guide to caring"."""
-    first = re.split(r"[,.;:!?\n]", question.strip(), 1)[0]
-    words = _LEAD.sub("", first).split()[:6]
+    first = re.split(r"[,.;:!?\n]", _LEAD.sub("", question.strip(), 1), 1)[0]
+    words = first.split()[:6]
     while words and words[-1].lower() in _TAIL:
         words.pop()
     t = " ".join(words) or "New piece of work"
-    return t[0].upper() + t[1:]
+    return clean_title(t)
+
+
+def clean_title(t: str) -> str:
+    """No title starts with "And", "Then" or "Also" (they read like half a sentence)."""
+    t = re.sub(r"^\s*(and|then|also|and then|so)\b[\s,]*", "", t.strip(), flags=re.I).strip() or t.strip()
+    return t[:1].upper() + t[1:] if t else t
 
 
 def fallback(kind: str, pid: str, question: str) -> str:
     """The model still used no thread tool: Burrow does what it should have."""
+    if kind == "ask":
+        return ""  # only the model can write the questions
     if kind == "work":
+        question = pending_ask(pid, question) or question
         t = start(pid, title_from(question), question, from_ref="coordinator-net")
         return f"Started the thread \"{t['title']}\"."
     rows = list_threads(pid)
@@ -366,7 +413,7 @@ def start(pid: str, title: str, ask: str, from_ref: str = "", plan_first: bool |
     ask = ask.strip()
     if not ask:
         raise HTTPException(400, "Say what the thread should do.")
-    title = (title.strip() or ask)[:80]
+    title = clean_title(title.strip() or title_from(ask))[:80]
     _db()
     conv = db.create_conversation(title, None, "", project_id=pid)
     tid, now = db.new_id(), time.time()
@@ -919,3 +966,10 @@ def api_act(tid: str, body: ActIn) -> dict[str, Any]:
         t = out(tid) if out else change(tid, body.text)
     goals.kick()
     return t
+
+try:  # v1.2.3 register the thread tools here too: when this module is imported before agent, agent's own
+    # registration ran while this module was half loaded and was skipped (tests that import threads first lost them)
+    from . import agent as _agent
+    _agent.ACTIONS.update(ACTIONS)
+except Exception:  # noqa: BLE001
+    pass

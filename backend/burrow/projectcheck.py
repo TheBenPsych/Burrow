@@ -177,9 +177,30 @@ def thread_report(t: dict[str, Any]) -> dict[str, Any]:
             "waited_s": round(start - (g or {}).get("created_at", start), 1) if g and start else 0.0,
             "work_s": round(end - start, 1) if start else 0.0,
             "start_at": start, "end_at": end if start else 0.0,
+            # v1.2.3 (Ben's Pocket Tavern test): steps ticked off one shared part or with nothing to show, and pages
+            "shared_proof": _shared_proof(g or {}),
+            "pages": len(_pages_of(texts)), "pixel": any(goals._PIXELS.search(p) for p in _pages_of(texts)),
+            "last_page": (_pages_of(texts) or [""])[-1][:60000],
             "handed_over": any(m["role"] == "assistant" and m["content"].startswith("**Handed over")
                                for m in db.list_messages(t["conversation_id"])) if t.get("conversation_id") else False,
             "text": text[:12000]}
+
+
+def _pages_of(texts: list[str]) -> list[str]:
+    from . import artifacts
+    return [a["content"] for tx in texts for a in artifacts.parse(tx)["artifacts"]
+            if a.get("type") == "html" and (a.get("content") or "").strip()]
+
+
+def _shared_proof(g: dict[str, Any]) -> int:
+    """Done steps with nothing of their own to show, or sharing one piece of proof with another step."""
+    proof = (g.get("extra") or {}).get("proof") or {}
+    done = [st["text"] for st in g.get("plan") or [] if st.get("done")]
+    seen: dict[str, int] = {}
+    for t in done:
+        if proof.get(t):
+            seen[proof[t]] = seen.get(proof[t], 0) + 1
+    return sum(1 for t in done if not proof.get(t)) + sum(n - 1 for n in seen.values() if n > 1)
 
 
 def _content_words(text: str) -> set[str]:
@@ -217,6 +238,21 @@ def check_scenario(sc: dict[str, Any], first: dict[str, Any], reports: list[dict
             out["long_enough"] = {"ok": total >= ex["min_words"], "why": f"{total} words in all, wanted {ex['min_words']}+"}
         out["plan_ticked"] = {"ok": all(r["plan_done"] == r["plan_total"] for r in reports if r["state"] == "done"),
                               "why": ", ".join(f"{r['title']}: {r['plan_done']}/{r['plan_total']}" for r in reports)}
+        bad_titles = [r["title"] for r in reports if re.match(r"(and|then|also|so)\b", r["title"], re.I)]
+        out["titles_read_right"] = {"ok": not bad_titles, "why": ", ".join(bad_titles) or "every title reads as a name"}
+        shared = [f"{r['title']}: {r['shared_proof']}" for r in reports if r.get("shared_proof")]
+        out["own_work"] = {"ok": not shared, "why": "steps ticked without work of their own: " + "; ".join(shared)
+                           if shared else "every done step has its own work"}
+        if ex.get("page"):
+            probs = [f"{r['title']}: " + " ".join(r.get("page_problems") or []) for r in reports if r.get("page_problems")]
+            has = any(r.get("pages") for r in reports)
+            out["page_works"] = {"ok": has and not probs, "why": ("; ".join(probs)[:300] if probs else
+                                                                   "opened and played with no errors" if has else "no page made")}
+        if ex.get("mockup"):
+            n_pages = sum(r.get("pages") or 0 for r in reports)
+            out["visual_mockup"] = {"ok": n_pages >= 2, "why": f"{n_pages} page(s): a mockup page and the game"}
+        if ex.get("pixel"):
+            out["pixel_art"] = {"ok": any(r.get("pixel") for r in reports), "why": "a canvas or pixel grid in a page"}
         titles = [r["title"].lower() for r in reports]
         out["no_duplicates"] = {"ok": len(titles) == len(set(titles)) and not any(r["repeated_parts"] for r in reports),
                                 "why": "; ".join(f"{r['title']} ({r['repeated_parts']} repeated)" for r in reports
@@ -246,6 +282,12 @@ def check_scenario(sc: dict[str, Any], first: dict[str, Any], reports: list[dict
     if ex.get("short"):
         w = body_words(first.get("reply") or "")
         out["short"] = {"ok": w <= ex["short"], "why": f"{w} words"}
+    if ex.get("card_questions"):  # v1.2.3 every question asked first is on the coordinator's card
+        got = first.get("card_questions", 0)
+        out["all_questions"] = {"ok": got >= ex["card_questions"], "why": f"{got} question(s) on the card, wanted {ex['card_questions']}"}
+    if ex.get("no_thread_first"):
+        out["asked_before_starting"] = {"ok": first.get("threads_after", 0) == 0,
+                                        "why": f"{first.get('threads_after', 0)} thread(s) started before the answers"}
     for rx in ex.get("reply_mentions") or []:
         out[f"reply:{rx}"] = {"ok": bool(re.search(rx, first.get("reply") or "", re.I)), "why": "in the coordinator's reply"}
     return out
@@ -290,6 +332,8 @@ async def run_scenario(sc: dict[str, Any], keep: bool = False) -> dict[str, Any]
         first = await selfcheck.run_turn(cid, sc["say"])
         turns.append(first)
         ts = threads.list_threads(pid)
+        first["threads_after"] = len(ts)
+        first["card_questions"] = _card_questions(cid)
         first_thread_s = round(min((t["created_at"] for t in ts), default=t0) - t0, 1) if ts else 0.0
         pending = list(sc.get("then") or [])
         then_checks: list[tuple[dict[str, Any], dict[str, Any], int, int]] = []
@@ -305,6 +349,14 @@ async def run_scenario(sc: dict[str, Any], keep: bool = False) -> dict[str, Any]
         if not ending:
             ending = await settle(pid, sc.get("answer", ""), deadline, asked)
         reports = [thread_report(t) for t in reversed(threads.list_threads(pid))]  # oldest first
+        if (sc.get("expect") or {}).get("page"):
+            from . import pagecheck
+            for r in reports:
+                if r.get("last_page"):
+                    res = await pagecheck.check(r["last_page"])
+                    r["page_problems"] = [p for p in res.get("problems") or [] if p.startswith(("Script error", "The page"))]
+        for r in reports:
+            r.pop("last_page", None)
         coord = db.list_messages(cid)
         checks.update(check_scenario(sc, first, reports, coord, ending))
         for n, (nxt, turn, before, after) in enumerate(then_checks, 1):
@@ -321,6 +373,16 @@ async def run_scenario(sc: dict[str, Any], keep: bool = False) -> dict[str, Any]
     return {"id": sc["id"], "kind": sc.get("kind", ""), "say": sc["say"], "turns": turns, "threads": reports,
             "questions": asked, "coordinator_messages": notes, "checks": checks, "passed": passed, "total": len(checks),
             "secs": round(time.time() - t0, 1), "first_thread_s": first_thread_s, "ending": ending}
+
+
+def _card_questions(cid: str) -> int:
+    """How many questions the coordinator's choice cards in this chat asked (a card can hold up to 3)."""
+    from . import flows
+    best = 0
+    for f in flows._all().values():
+        if f.get("conversation_id") == cid and f.get("kind") == "choice":
+            best = max(best, 1 + len((f.get("data") or {}).get("groups") or []))
+    return best
 
 
 def _together_line(results: list[dict[str, Any]]) -> str:

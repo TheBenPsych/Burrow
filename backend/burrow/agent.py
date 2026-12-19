@@ -508,6 +508,8 @@ async def gather(question: str, history: list[dict[str, Any]], conv: dict[str, A
             if coord and not nudged and n < MAX_CALLS:
                 from . import threads as _th
                 kind = "" if used & _th.THREAD_TOOLS else _th.missed(question, pid)
+                if kind == "ask" and "ask_choice" in used:
+                    kind = ""  # v1.2.3 the questions are on the card
                 if kind:
                     nudged = kind
                     msgs.append({"role": "assistant", "content": reply.get("content") or ""})

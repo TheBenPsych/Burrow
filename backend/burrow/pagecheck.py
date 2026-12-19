@@ -17,7 +17,7 @@ from typing import Any
 from . import db
 
 SIZES = {"phone": {"width": 390, "height": 844}, "PC": {"width": 1366, "height": 768}}
-TIMEOUT = 25
+TIMEOUT = 35
 
 CHECK_JS = r"""
 (W) => {
@@ -102,6 +102,42 @@ async def check(html: str) -> dict[str, Any]:
     return r
 
 
+PLAY_JS = r"""
+(round) => {
+  const seen = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.disabled; };
+  const label = (el) => (el.innerText || el.value || el.getAttribute('aria-label') || el.id || el.tagName).trim().slice(0, 30);
+  const all = [...document.querySelectorAll('button,input[type=button],input[type=submit],[onclick],[role=button]')]
+    .filter((el) => seen(el) && !el.closest('a[href]') && !(el.form && el.type === 'submit' && el.form.action));
+  const start = all.find((el) => /\b(start|play|begin|new game|go|open)\b/i.test(label(el)));
+  const pick = round === 0 ? (start ? [start] : all.slice(0, 1)) : all.slice(0, 6);
+  const done = [];
+  for (const el of pick) { try { el.click(); done.push(label(el)); } catch (e) { /* the page's own error shows */ } }
+  // things to click in a game: cells, customers, tiles (anything with a pointer cursor)
+  if (round > 0) for (const el of [...document.querySelectorAll('div,span,canvas,li,td,img')]
+      .filter((x) => seen(x) && getComputedStyle(x).cursor === 'pointer').slice(0, 6)) {
+    try { el.click(); el.dispatchEvent(new MouseEvent('mousedown', {bubbles: true})); } catch (e) { /* shows */ }
+  }
+  return done.join(', ');
+}
+"""
+
+
+async def _play(page: Any) -> str:
+    """Press Start (or the first button), let it run, then press a few more things. Returns what was pressed."""
+    pressed = []
+    try:
+        for rnd in range(3):
+            got = await page.evaluate(PLAY_JS, rnd)
+            if got:
+                pressed.append(got)
+            await page.wait_for_timeout(1800 if rnd == 0 else 900)
+        await page.wait_for_timeout(1500)
+    except Exception:  # noqa: BLE001 - a page that navigated away or hung: what was caught still counts
+        pass
+    return pressed[0].split(", ")[0] if pressed else ""
+
+
 async def _offline(route: Any) -> None:
     """No internet for the page being checked (nothing it loads can reach out)."""
     if route.request.url.startswith(("data:", "about:", "blob:")):
@@ -135,6 +171,11 @@ async def _check(html: str) -> dict[str, Any]:
                 await page.set_content(html, wait_until="load", timeout=10000)
                 await page.wait_for_timeout(400)
                 r = await page.evaluate(CHECK_JS, vp["width"])
+                if size == "PC":  # v1.2.3 (Ben's Pocket Tavern game broke once it was played): press Start and play
+                    before = len(errors)
+                    pressed = await _play(page)
+                    if len(errors) > before and pressed:
+                        errors[before:] = [f"{e} (after pressing {pressed})" for e in errors[before:]]
                 for p in problems_of(size, r, errors):
                     if p not in problems:
                         problems.append(p)
