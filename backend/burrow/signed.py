@@ -10,8 +10,15 @@ import hashlib
 from pathlib import Path
 
 # Public half of the release key: the RSA modulus (base64) as the key-making command prints it. Safe to publish.
-# "" until the key has been made on the owner's PC: the private half never leaves his PC and GitHub's secret store.
-RELEASE_KEY = ""
+# Made on the owner's PC on 2026-12-19: the private half never left his PC and GitHub's secret store.
+RELEASE_KEY = (
+    "w/PHM6QRUYmTFlfWMQ0TCvcRa40ggp4t4nDTuKetxR9sAvyi5Kwn4hKSISQ0mJkpkhDw38m+zNj8fdAmZYM2KFUb6Zk+tD1Zt+OX"
+    "MUiKNvPRvLOFLc5irEyZwJH5u/iYSHzzY94aVZxNsaB8Cxkl9/hC5wwGOZyKnibdeMlso8HU8dOEiuTfi7kgIBxmn4reToyGrmmQ"
+    "aBDzFfzk8uZUCgaxDCh7J6JXpwwMFNQpWizMFCT2LQLjtmxQNxOTdYInIoLyNuqCgKZP/HYengJWmxKPXE3lC2gXEHdid2gYv5Ug"
+    "/K/dU0MJ8m0SzI3DQ9Bn+ot7M5oydS7oXoQ/5a4J9gzj2fg2+FOAD4tsqNPMgNNlYGV2I/f7DuYj8nv2XbQPulGSVjhRaHpBj5YL"
+    "kObItxdVaUJIxCAggRFWTO3Gt413mtYq/SqMJuyqQeBczWv5fYhAYwQmqCsluoVDKAlnCpSYlhdlP8Q3DpWR+iEeXuljptaTl9XT"
+    "FShkYOwSPwUh"
+)
 SIG_ASSET = "Burrow-Setup.exe.sig"
 # False while the first signed releases go out: a release with a signature must pass it, one without is still
 # accepted. Set to True once a signed release has been seen working on a real PC, so a stripped signature is refused.

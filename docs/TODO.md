@@ -492,7 +492,8 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch A: address check in Burrow's own guard | Already there since v0.8.1 (guard.host_ok); the report was corrected |
 | Batch A: check Ben's llama-server.log after the engine key release: the "no API key" warning must be gone | To do |
 | Batch A: signed updates (backend/burrow/signed.py, tools/sign_release.py, Sign step in release-build.yml), never installs an older version, build steps pinned to exact commits | Done (signed updates release, after v1.3.0) |
-| Batch A: Ben makes the release key on his PC (PowerShell command), adds the secret BURROW_RELEASE_KEY on GitHub and sends the public half; then put it in signed.RELEASE_KEY (until then releases go out unsigned with a warning) | To do (Ben, then Claude) |
+| Batch A: Ben made the release key on his PC and added the secret BURROW_RELEASE_KEY; public half is in signed.RELEASE_KEY | Done (2026-12-19) |
+| Batch A: check the first release after this one has Burrow-Setup.exe.sig (the Sign step warns if the secret does not match) | To do |
 | Batch A: after a signed release installs fine on a real PC, set signed.REQUIRED = True | To do |
 | Batch A: chat template check, sandbox network test, licence on each model card | To do |
 | Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
