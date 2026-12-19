@@ -85,6 +85,12 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        key = os.environ.get("LLAMA_API_KEY")  # like the real engine, refuse callers without the key
+        if key and self.headers.get("Authorization") != "Bearer " + key:
+            self.send_response(401)
+            self.end_headers()
+            self.wfile.write(b'{"error":{"code":401,"message":"Invalid API Key","type":"authentication_error"}}')
+            return
         if self.path.startswith("/slots/") and "action=erase" in self.path:  # v0.90.7: clear a lane
             if os.environ.get("FAKE_LLAMA_SLOTS"):
                 with open(os.environ["FAKE_LLAMA_SLOTS"], "a") as f:

@@ -113,6 +113,18 @@ PRELOAD = os.environ.get("BURROW_PRELOAD", "1") != "0"
 _background: set = set()
 
 
+# both chat engines only answer callers that know this key (new at every start of Burrow). Without it any web
+# page open in a browser on this PC could talk to the engine on its local port. Handed to the engine through its
+# environment (LLAMA_API_KEY), so it never shows in a log or a process list.
+ENGINE_KEY = os.environ.get("BURROW_ENGINE_KEY") or __import__("secrets").token_urlsafe(32)
+ENGINE_AUTH = {"Authorization": "Bearer " + ENGINE_KEY}
+
+
+def engine_env(extra: dict | None = None) -> dict:
+    """The environment for a chat engine process: Burrow's own plus the key the engine must ask callers for."""
+    return {**os.environ, **(extra or {}), "LLAMA_API_KEY": ENGINE_KEY}
+
+
 def background(coro):  # noqa: ANN001 - any coroutine; returns its Task
     import asyncio
     import contextvars

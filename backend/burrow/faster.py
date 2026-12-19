@@ -108,7 +108,7 @@ async def save_before_stop(base_url: str, model_id: str | None, ctx: int, kv_cac
         return False
     name = f"{_safe(cid)}.bin"
     try:
-        async with httpx.AsyncClient(timeout=30) as c:
+        async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=30) as c:
             r = await c.post(f"{base_url}/slots/0", params={"action": "save"}, json={"filename": name})
         if r.status_code != 200:
             return False
@@ -141,7 +141,7 @@ async def before_reply(conv_id: str, base_url: str, model_id: str | None, ctx: i
     if not (KV_DIR / s["file"]).exists():
         return False
     try:
-        async with httpx.AsyncClient(timeout=60) as c:
+        async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=60) as c:
             r = await c.post(f"{base_url}/slots/0", params={"action": "restore"}, json={"filename": s["file"]})
         return r.status_code == 200
     except httpx.HTTPError:

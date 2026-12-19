@@ -126,7 +126,7 @@ class Helper:
                 log.flush()
                 try:
                     # on the processor it must never touch the graphics card
-                    env = dict(os.environ) if on_card else {**os.environ, "CUDA_VISIBLE_DEVICES": ""}
+                    env = config.engine_env(None if on_card else {"CUDA_VISIBLE_DEVICES": ""})
                     self.proc = await asyncio.create_subprocess_exec(
                         *args, stdout=log, stderr=asyncio.subprocess.STDOUT, **host.spawn_kwargs(), env=env,
                         cwd=os.path.dirname(config.LLAMA_SERVER_BIN) or None)
@@ -152,7 +152,7 @@ class Helper:
 
     async def _wait(self, proc: asyncio.subprocess.Process, timeout: float) -> bool:
         deadline = time.monotonic() + timeout
-        async with httpx.AsyncClient(timeout=3) as c:
+        async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=3) as c:
             while time.monotonic() < deadline:
                 if proc.returncode is not None:
                     return False
@@ -196,7 +196,7 @@ class Helper:
                                 "chat_template_kwargs": {"enable_thinking": False}}
         self.last_used = time.monotonic()
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=3)) as c:
+            async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=httpx.Timeout(120, connect=3)) as c:
                 async with c.stream("POST", self.base_url + "/v1/chat/completions", json=body) as r:
                     if r.status_code != 200:
                         raise HelperError(f"helper error {r.status_code}")

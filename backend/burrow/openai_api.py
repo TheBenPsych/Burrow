@@ -24,7 +24,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import db, llm
+from . import config, db, llm
 
 router = APIRouter()
 
@@ -115,7 +115,7 @@ async def chat(request: Request) -> Any:
     if not stream:
         llm.manager.active += 1  # a reply is being written: the swapper waits before it unloads the model
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=5)) as client:
+            async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=httpx.Timeout(600, connect=5)) as client:
                 r = await client.post(url, json=body)
             try:
                 out = r.json()
@@ -132,7 +132,7 @@ async def chat(request: Request) -> Any:
     async def relay() -> AsyncIterator[bytes]:
         llm.manager.active += 1
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=5)) as client:
+            async with httpx.AsyncClient(headers=config.ENGINE_AUTH, timeout=httpx.Timeout(None, connect=5)) as client:
                 async with client.stream("POST", url, json=body) as r:
                     if r.status_code != 200:
                         text = (await r.aread()).decode(errors="replace")[:500]
