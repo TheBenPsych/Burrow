@@ -518,3 +518,9 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Steps need their own work; no "ask questions"/"split into threads" steps in a thread | Done (release train) |
 | Mockups as pages, pixel art drawn, page check plays the game before a thread can finish | Done (release train) |
 | Project check scenario questions-then-game (titles, all questions, own work, page works, mockup, pixel art) | Done (release train) |
+
+## One long chat (Ben, 2026-12-19)
+
+| Item | Status |
+| --- | --- |
+| Continued chats (Continue in a new chat, Next chapter) show as one long chat; the AI works from the summary only | Done (release train) |

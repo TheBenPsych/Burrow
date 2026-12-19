@@ -30,6 +30,7 @@ import { StoryMapDialog } from "../components/StoryMap";
 import { NovelDialog } from "../components/VisualNovel";
 import { PictureHandlers, ReplyBody } from "../components/ReplyBody";
 import { ChatPicture, ChatPictures, PENDING } from "../pictures";
+type ChatPart = { id: string; title: string; created_at: number; messages: Message[]; pictures?: ChatPicture[] };
 import { TutorialModal, seen } from "../tutorials";
 import { ContextMeter } from "../components/ContextMeter";
 import { DirectorBox, directorNote } from "../components/DirectorNote";
@@ -406,6 +407,19 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   const [art, setArt] = useState<{ id: string; index: number | null } | null>(null);
   const [tut, setTut] = useState(false);
   const [pics, setPics] = useState<ChatPictures | null>(null);
+  // One long chat: the earlier parts this chat continues (shown above, read-only) and the newest part, if this is an old one
+  const [parts, setParts] = useState<{ earlier: ChatPart[]; newest: string | null } | null>(null);
+  useEffect(() => {
+    let off = false;
+    setParts(null);
+    req<{ earlier: ChatPart[]; newest: string | null }>("GET", `/api/conversations/${convId}/parts`).then(async (r) => {
+      const withPics = await Promise.all(r.earlier.map(async (p) => {
+        try { return { ...p, pictures: (await api.chatPictures(p.id)).items }; } catch { return p; }
+      }));
+      if (!off) setParts({ earlier: withPics, newest: r.newest });
+    }).catch(() => {});
+    return () => { off = true; };
+  }, [convId]);
   const [picNote, setPicNote] = useState(false);
   const artClosed = useRef(false);
   const autoKey = useRef("");  // closed by hand during this reply: don't pop it open again
@@ -500,7 +514,7 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
       if (y != null && y < el.scrollHeight - el.clientHeight - 80) { stick.current = false; el.scrollTop = y; setAtBottom(false); return; }
     }
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [conv?.messages, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [conv?.messages, live, parts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A reply that is still being written although this page isn't following it (the page was reloaded, or the
   // connection dropped): show that, and pick the reply up when it's done.
@@ -730,10 +744,11 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
   // ---------- artifacts: every version in this chat, the open panel, popping it open while the AI writes ----------
   const allMsgs = conv?.messages;
   const versions = useMemo(() => {
-    const base = allMsgs || [];
+    // earlier parts count too, so a page made before "Continue in a new chat" opens and keeps its versions
+    const base = [...(parts?.earlier.flatMap((p) => p.messages) || []), ...(allMsgs || [])];
     const msgs2 = contId && live ? base.map((m) => (m.id === contId ? { ...m, content: m.content + live.content } : m)) : base;
     return collectVersions(msgs2, live && !contId ? { id: "live", content: live.content } : null);
-  }, [allMsgs, live?.content, contId]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allMsgs, live?.content, contId, parts]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!live?.content || artClosed.current) return;
     const text = contId ? ((allMsgs || []).find((m) => m.id === contId)?.content ?? "") + live.content : live.content;
@@ -1105,7 +1120,25 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
               <CoordinatorHello project={project} name={(you?.personas.find((x) => x.id === you.persona_default) || you?.personas[0])?.name || ""}
                 onPick={sendText} />
             )}
-            {msgs.length === 0 && !live && conv.settings?.coordinator !== true && (
+            {parts?.newest && (
+              <div className="long-note" role="note"><span>This chat goes on in a newer part. Open it to see the whole chat and keep going.</span>
+                <button className="btn small primary" onClick={() => go("chat", parts.newest!)}>Open the newest part</button></div>
+            )}
+            {parts?.earlier.map((p, pi) => (
+              <div key={p.id} className="earlier-part" style={{ display: "contents" }}>
+                <div className="fold-line part-line"><span>{pi === 0 ? p.title : `Next part: ${p.title}`}</span></div>
+                {p.messages.map((m) => (
+                  <MessageView key={m.id} m={m} readOnly avatar={speakerOf(m)?.avatar} name={speakerOf(m)?.name} voiceChar={speakerOf(m)?.id}
+                    versionOf={versionOf(m.id)} onOpen={openArt(m.id)} openId={art?.id} editing={false} onEdit={() => {}} onCancelEdit={() => {}} onSaveEdit={() => {}}
+                    pictures={p.pictures?.filter((x) => x.message_id === m.id)} />
+                ))}
+              </div>
+            ))}
+            {!!parts?.earlier.length && (
+              <div className="fold-line part-line" title="Everything above stays here for you to read. The AI works from a short summary of it, so it stays fast and uses less memory.">
+                <span>{conv.title} · the AI carries on from a summary of everything above</span></div>
+            )}
+            {msgs.length === 0 && !live && !parts?.earlier.length && conv.settings?.coordinator !== true && (
               <div className="empty"><div className="big">{character ? <Glyph v={character.avatar} label={character.name} /> : <GlyphSvg name="chat" />}</div>Say hello to start.</div>
             )}
             {msgs.map((m, i) => {
@@ -1268,8 +1301,8 @@ export function ChatPage({ convId, sys, refreshSys, onConvsChanged, go }: {
           )}
           {ctxInfo && !longHidden && (ctxInfo.messages_summarized > 0 || ctxInfo.percent >= 85) && (
             <div className="long-note" role="note">
-              <span>This chat is getting long. Burrow sums up the older parts so the AI keeps up, but a fresh chat is faster
-                {conv.project_id ? " (Next chapter writes a recap first)." : "."}</span>
+              <span>This chat is getting long. Burrow sums up the older parts so the AI keeps up, but a fresh part is faster. You
+                still see it all as one chat; the AI works from a short summary{conv.project_id ? " (Next chapter writes a recap first)." : "."}</span>
               {conv.project_id
                 ? <button className="btn small" disabled={chapterBusy || streaming} onClick={nextChapter}>Next chapter</button>
                 : <button className="btn small" disabled={contBusy} onClick={continueNew}>{contBusy ? "Summing up…" : "Continue in a new chat"}</button>}
@@ -1377,6 +1410,7 @@ type MessageViewProps = {
   last?: boolean; onRetryWith?: (modelId: string) => void; folderPid?: string;
   pictures?: ChatPicture[]; picHandlers?: PictureHandlers; onDraw?: () => void; onCode?: () => void; onBuild?: () => void;
   m: Message; avatar?: string; name?: string; voiceChar?: string; extra?: string; onContinue?: () => void;
+  readOnly?: boolean;  // an earlier part of a continued chat: read and copy, no editing
   versionOf: (a: Artifact, occ: number) => { n: number; total: number }; onOpen: (a: Artifact, occ: number) => void;
   onPick?: (t: string) => void; openId?: string | null;
   versions?: VersionInfo[] | null; onSwitch?: (vid: string) => void;
@@ -1423,7 +1457,7 @@ const MessageRow = memo(function MessageRow({ store, epoch: _epoch, ...props }: 
   return sameProp(pa, pb);
 });
 
-function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, onRewind, versions, onSwitch,
+function MessageView({ m, readOnly, avatar, name, voiceChar, extra, editing, onEdit, onCancelEdit, onSaveEdit, onRegenerate, onContinue, onDelete, onRewind, versions, onSwitch,
   versionOf, onOpen, onPick, openId, pictures, picHandlers, onDraw, onCode, onBuild, last, onRetryWith, folderPid }: MessageViewProps) {
   const [draft, setDraft] = useState(m.content);
   useEffect(() => { if (editing) setDraft(m.content); }, [editing, m.content]);
@@ -1466,7 +1500,7 @@ function MessageView({ m, avatar, name, voiceChar, extra, editing, onEdit, onCan
             {!isUser && <SpeakButton id={m.id} text={m.content} characterId={voiceChar} />}
             <button className={"icon-btn" + (copied ? " done" : "")} title={copied ? "Copied" : "Copy"} onClick={copy}>{copied ? <IconCheck /> : <IconCopy />}</button>
             {!isUser && <CopyMenu text={m.content} mid={m.id} />}
-            <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>
+            {!readOnly && <button className="icon-btn" title="Edit" onClick={onEdit}><IconEdit /></button>}
             {!isUser && extra === undefined && looksLikeReport(m.content) && <button className="btn small" title="Read it as a tidy document beside the chat"
               onClick={() => openSide({ title: reportTitle(m.content), sub: "Research report", kind: "doc", text: m.content })}><IconBook className="ico" /> Open as a document</button>}
             {!isUser && extra === undefined && looksLikeReport(m.content) && <SaveReport text={m.content} />}

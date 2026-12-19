@@ -104,6 +104,30 @@ def test_continue_in_new_chat(client):
         client.delete(f"/api/conversations/{new['id']}")
 
 
+def test_continued_chats_show_as_one(client):
+    """A continued chat shows its earlier parts (oldest first); the old part points to the newest one; the AI's
+    own history (the new chat's messages) stays empty, so it works from the summary only."""
+    from burrow import db
+    a = db.create_conversation("Quest", None, "")
+    db.add_message(a["id"], "user", "Start the quest.")
+    db.add_message(a["id"], "assistant", "You stand at the gate.")
+    b = client.post(f"/api/conversations/{a['id']}/continue-new").json()["conversation"]
+    db.add_message(b["id"], "user", "Open the gate.")
+    c = client.post(f"/api/conversations/{b['id']}/continue-new").json()["conversation"]
+    try:
+        assert c["settings"]["continued_from"] == b["id"] and db.list_messages(c["id"]) == []
+        r = client.get(f"/api/conversations/{c['id']}/parts").json()
+        assert [p["id"] for p in r["earlier"]] == [a["id"], b["id"]] and r["newest"] is None
+        assert r["earlier"][0]["messages"][1]["content"] == "You stand at the gate."
+        assert client.get(f"/api/conversations/{a['id']}/parts").json()["newest"] == c["id"]
+        client.delete(f"/api/conversations/{c['id']}")  # the newest part in the Trash: the one before is newest again
+        assert client.get(f"/api/conversations/{a['id']}/parts").json()["newest"] == b["id"]
+        assert client.get("/api/conversations/nope/parts").status_code == 404
+    finally:
+        for x in (a, b, c):
+            client.delete(f"/api/conversations/{x['id']}")
+
+
 def test_retry_notes():
     from burrow.main import RETRY_NOTES, ChatIn
     assert ChatIn(regenerate=True, retry="shorter").retry == "shorter"
