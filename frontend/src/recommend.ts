@@ -14,6 +14,7 @@ export type RecSetup = {
   mode: "swap" | "together" | "chat_only" | "image_only" | "video_only"; summary: string; tips: string[];
   chat: { ctx?: number; temperature?: number; top_p?: number; min_p?: number };
   image: { style?: string; tamer?: boolean }; picks: RecPick[]; alternatives?: RecPick[]; download_gb: number; ready: boolean; applied: boolean; own_card?: boolean;
+  needs_civitai_key?: boolean;  // v1.2.3
   instant?: RecSetup | null;  // v1.2.1 optional: writer and pictures share the card (no swap)
 };
 export type RecProject = { id: string; label: string; icon: string; about: string; default?: boolean; soon?: boolean;
@@ -56,6 +57,8 @@ export const recApi = {
   setUncensored: (uncensored: boolean) => call("PUT", "/api/recommendations/prefs", { uncensored }),
   install: (id: string, apply_settings = true) =>
     call<RecInstallResult>("POST", `/api/recommendations/${encodeURIComponent(id)}/install`, { apply_settings }),
+  // v1.2.3: save the Civitai key and retry refused Civitai downloads
+  saveCivitaiKey: (key: string) => call<{ ok: boolean; retried: number }>("POST", "/api/civitai/key", { key }),
   // v0.55.0: download one model from "Other strong picks"
   getModel: (key: string) =>
     call<{ state: string; name: string; model: string }>("POST", `/api/recommendations/models/${encodeURIComponent(key)}/get`),

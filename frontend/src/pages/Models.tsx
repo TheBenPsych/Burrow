@@ -8,6 +8,7 @@ import { Modal } from "../components/Modal";
 import { FirstTime } from "../tutorials";
 import { ErrorNote } from "../components/CopyForClaude";
 import { ChatPicks } from "../components/ChatPicks";
+import { CivitaiKeyBox } from "../components/CivitaiKey";
 import { SetupGallery } from "../components/SetupGallery";
 import { ToolModels } from "../components/ToolModels";
 
@@ -131,6 +132,8 @@ function Downloads({ dls, onChange }: { dls: Download[]; onChange: () => void })
                 </span></div>
               {(active || d.state === "paused") && <div className={"progress" + (d.state === "paused" ? " paused" : "")} style={{ marginTop: 8 }}><div style={{ width: `${pct}%` }} /></div>}
               {d.error && <ErrorNote style={{ marginTop: 8 }}>{d.error}</ErrorNote>}
+              {d.error?.includes("Civitai refused") && d.id === dls.find((x) => x.error?.includes("Civitai refused"))?.id &&
+                <CivitaiKeyBox button="Save key and try again" onSaved={() => onChange()} />}
             </div>
             <div className="dl-actions">
               {active && <>

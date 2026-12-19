@@ -10,6 +10,7 @@ import { IconChat, IconCheck, IconChevronRight, IconChip, IconDownload, IconImag
 import { ErrorNote } from "./CopyForClaude";
 import { Modal } from "./Modal";
 import { ChatPicks } from "./ChatPicks";
+import { CivitaiKeyBox } from "./CivitaiKey";
 import "../setups.css";
 
 type Filter = "all" | "chat" | "pictures" | "video" | "coding";
@@ -207,6 +208,7 @@ function SetupDetail({ project, onClose, onInstalled }: { project: RecProject; o
   const [gotten, setGotten] = useState<Record<string, string>>({});
   const real = s.picks.filter((p) => !p.soon);
   const tooBig = real.some((p) => p.fit === "too_big");
+  const [keyStep, setKeyStep] = useState(!!s.needs_civitai_key);  // v1.2.3: ask for the Civitai key first
 
   const install = async () => {
     setBusy(true); setErr(""); setResult(null);
@@ -242,6 +244,9 @@ function SetupDetail({ project, onClose, onInstalled }: { project: RecProject; o
           </div>
         </div>
         {s.summary && <p className="sgd-summary">{s.summary}</p>}
+        {keyStep && !s.ready && !result && <CivitaiKeyBox button="Save key and install"
+          intro={`${real.filter((p) => p.source === "civitai" && !p.installed).map((p) => p.name).join(" and ")} comes from Civitai, which needs a free account key`}
+          onSaved={() => { setKeyStep(false); install(); }} onSkip={() => setKeyStep(false)} />}
 
         <h4>What you get</h4>
         <div className="sgd-picks">
@@ -291,9 +296,10 @@ function SetupDetail({ project, onClose, onInstalled }: { project: RecProject; o
               <input type="checkbox" checked={applySettings} onChange={(e) => setApplySettings(e.target.checked)} />
               Also use the recommended chat settings</label>}
             {tooBig && <div className="hint" style={{ color: "var(--bad)" }}>Part of this setup is too big for your graphics card.</div>}
+            {keyStep && !s.ready && !result && <div className="hint">Add your Civitai key at the top of this window to install.</div>}
           </div>
           <button className="btn ghost" onClick={onClose}>Close</button>
-          {real.length > 0 && !s.ready && <button className="btn primary" disabled={busy || tooBig || !!result} onClick={install}>
+          {real.length > 0 && !s.ready && !keyStep && <button className="btn primary" disabled={busy || tooBig || !!result} onClick={install}>
             <IconDownload /> {busy ? "Starting…" : result ? "Started" : "Install this setup"}</button>}
         </div>
       </div>

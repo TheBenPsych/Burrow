@@ -151,3 +151,10 @@
 .tm-progress { display: grid; gap: 4px; }
 .tm-foot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; }
 .tm-open { white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; font-size: 13px; }
+
+/* v1.2.3 Civitai key step */
+.civ-key { margin-top: 14px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent); display: grid; gap: 8px; }
+.civ-key-head { display: flex; align-items: center; gap: 8px; }
+.civ-key ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--muted); }
+.civ-key input { min-width: 0; }
