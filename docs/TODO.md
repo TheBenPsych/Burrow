@@ -167,11 +167,11 @@ is done, and marks items as they ship. Status is one of **To do**, **In progress
 | Fourteenth chat check: "Can you make pictures?" drew a picture; "What can you help with?" searched; laptop got PC numbers | Done in v1.0.1 |
 | Fifth runs on v0.96.2: project 81/81, chat 288/293 (left: burrow-02 search, 4 slightly long answers; covered in v1.0.1) | Done |
 | Sixth runs on v1.0.0: project 80/81, chat 282/291 (recipe false repeat and burrow-02 already fixed in v1.0.1) | Done |
-| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in v1.2.2 |
-| Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in v1.2.2 |
-| Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in v1.2.2 |
-| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in v1.2.2 |
-| Ben runs both checks again on v1.2.2 (the summary's "Threads:" line says if two ran at once) | To do |
+| Fifteenth chat check: whole Gettysburg Address pasted, "Y −59" not matched, mc-06 asked the same as mc-01 | Done in 2026-12-19 |
+| Ben's test: "Make a calm piano loop" wrote a blank web page (no music tool, no music model offer) | Done in 2026-12-19 |
+| Ben: suggestions (All tools Ask examples, next-step buttons) only when the model is installed | Done in 2026-12-19 |
+| Ben: offer a missing model in chat (fits the PC, no download without OK); else try its own way, or say it can't | Done in 2026-12-19 |
+| Ben runs both checks again on 2026-12-19 (the summary's "Threads:" line says if two ran at once) | To do |
 | Ben: a quick way to press yes on update cards (the autopilot's better picture model card had only "Not now") | Done in v1.2.3 |
 | Ben: "How does Burrow differ from Atomic Chat?" described another project called Burrow, and left a "[4]" with no source | Done in v1.2.3 |
 | Ben's six-part chat test (v1.3.0): made Word doc and game picker page not found anywhere (now in Library, Files in this chat) | Done in v1.3.1 |
@@ -494,18 +494,23 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch A: chat engines ask for a private key (the engine log warned "no API key is set and CORS allows all origins") | Done (engine key release, after v1.2.1) |
 | Batch A: licences list (docs/THIRD-PARTY.md) | Done (engine key release, after v1.2.1) |
 | Batch A: address check in Burrow's own guard | Already there since v0.8.1 (guard.host_ok); the report was corrected |
-| Batch A: check Ben's llama-server.log after the engine key release: the "no API key" warning must be gone | To do |
+| Batch A: check Ben's llama-server.log after the engine key release: the "no API key" warning must be gone | Done: gone on v1.3.0 (proof round, 2026-12-19) |
 | Batch A: signed updates (backend/burrow/signed.py, tools/sign_release.py, Sign step in release-build.yml), never installs an older version, build steps pinned to exact commits | Done (signed updates release, after v1.3.0) |
 | Batch A: Ben made the release key on his PC and added the secret BURROW_RELEASE_KEY; public half is in signed.RELEASE_KEY | Done (2026-12-19) |
 | Batch A: check the first release after this one has Burrow-Setup.exe.sig (the Sign step warns if the secret does not match) | To do |
 | Batch A: after a signed release installs fine on a real PC, set signed.REQUIRED = True | To do |
 | Batch A: chat template check, sandbox network test, licence on each model card | To do |
 | Batch B: prove what exists (whole Burrow check on the card, job logs for pictures/clips/voices/training, picture engine still on the slow package, reuse log, harder test banks) | To do (waits for Ben's go) |
-| Batch B: picture engine stayed on the slow package (it waited for a timed picture that never came); report line says which engine and why | Done (fast picture engine release, after v1.2.2) |
+| Batch B: picture engine stayed on the slow package (it waited for a timed picture that never came); report line says which engine and why | Done (fast picture engine release, after 2026-12-19) |
 | Batch C: modernise the core (reference-edit characters, smaller Qwen4 test, no-swap story setup, writer blind test, newer search model and re-ranker, structured story memory, Parakeet, strict tool calls, MCP July 2026, llama.cpp 1.2 trial) | To do (ideas go to the picker) |
 | Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
 | Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |
-| Hands-on tour of every page on Ben's PC with one real job each | To do (needs the graphics card for about an hour) |
+| Hands-on tour of every page on Ben's PC with one real job each | In progress (proof round thread, 2026-12-19; Ben picked the 67 GB test set) |
+| Proof round: picture engine on CUDA 13 on Ben's PC | Done: cu130 running on v1.3.0 after one restart (on trial until a picture) |
+| Proof round: Windows app couldn't set up the SDXL look trainer (only Docker had sd-scripts) | Done (release train, proof-round-fixes) |
+| Proof round: talk to type failed on every recording (faster-whisper + PyAV 17+ TypeError) | Done (release train, proof-round-fixes) |
+| Proof round: TRELLIS.2 picture to 3D failed on picture engine 0.49 (new widget kinds read one place off) | Done (release train, proof-round-fixes) |
+| Proof round: Songs and music download 404 (repo renamed to Comfy-Org/ACE-Step-1.5) | Done (release train, proof-round-fixes) |
 | Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
 | Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
 | Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.4 |
@@ -522,3 +527,16 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Steps need their own work; no "ask questions"/"split into threads" steps in a thread | Done (release train) |
 | Mockups as pages, pixel art drawn, page check plays the game before a thread can finish | Done (release train) |
 | Project check scenario questions-then-game (titles, all questions, own work, page works, mockup, pixel art) | Done (release train) |
+
+## One long chat (Ben, 2026-12-19)
+
+| Item | Status |
+| --- | --- |
+| Continued chats (Continue in a new chat, Next chapter) show as one long chat; the AI works from the summary only | Done (release train) |
+
+## One good picture (Ben, 2026-12-19)
+
+| Item | Status |
+| --- | --- |
+| Pictures: make one good picture per ask, no extra versions or automatic redraws (switches bring them back) | Done (release train) |
+| Ben to check picture speed on his PC | To do (Ben) |

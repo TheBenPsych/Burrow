@@ -57,6 +57,8 @@ def test_look_tags_and_the_short_avoid_list():
 
 
 def test_scene_first_without_trained_looks(client, monkeypatch):
+    from burrow import images as _im
+    monkeypatch.setattr(_im, "extra_draws", lambda: True)  # 2026-12-19 redraws are a switch now
     from burrow import db, faces, images
     model, lora, p = setup(client)
     monkeypatch.setattr(faces, "touch_up_boxes", lambda *a, **k: [])
@@ -83,6 +85,8 @@ def test_scene_first_without_trained_looks(client, monkeypatch):
 
 
 def test_best_scene_who_is_who_and_each_person_repainted(client, monkeypatch):
+    from burrow import images as _im
+    monkeypatch.setattr(_im, "extra_draws", lambda: True)  # 2026-12-19 redraws are a switch now
     from burrow import faces, images, pose
     model, lora, p = setup(client)
     monkeypatch.setattr(faces, "touch_up_boxes", lambda *a, **k: [])

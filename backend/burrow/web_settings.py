@@ -87,6 +87,7 @@ class SettingsIn(BaseModel):
     split_people: bool | None = None
     people_two_pass: bool | None = None
     chat_pick4: bool | None = None
+    extra_draws: bool | None = None  # 2026-12-19 draw again when a check misses (off: one picture per ask)
     quick_test: bool | None = None
     fix_people: bool | None = None
     chat_pose: bool | None = None
@@ -158,7 +159,8 @@ def _settings() -> dict[str, Any]:
         "story_keeper": bool(db.get_setting("story_keeper", True)),
         "split_people": bool(db.get_setting("split_people", True)),
         "people_two_pass": bool(db.get_setting("people_two_pass", True)),
-        "chat_pick4": bool(db.get_setting("chat_pick4", True)),
+        "chat_pick4": db.get_setting("chat_pick4", False) is True,
+        "extra_draws": db.get_setting("extra_draws", False) is True,
         "web_auto": modes.web_auto_pref(),
         "quick_test": bool(db.get_setting("quick_test", False)),
         "fix_people": bool(db.get_setting("fix_people", False)),
@@ -291,6 +293,8 @@ def put_settings(s: SettingsIn) -> dict[str, Any]:
         db.set_setting("quick_test", s.quick_test)
     if s.chat_pick4 is not None:
         db.set_setting("chat_pick4", s.chat_pick4)
+    if s.extra_draws is not None:
+        db.set_setting("extra_draws", s.extra_draws)
     if s.people_two_pass is not None:
         db.set_setting("people_two_pass", s.people_two_pass)
         if s.people_two_pass:

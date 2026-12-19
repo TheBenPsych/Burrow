@@ -621,3 +621,6 @@ Ben asked for in-depth research on whether Burrow uses the best methods and mode
   number, one release bundles everything waiting, quicker checks). Ben: **Yes**, "if it can be cut further and still
   work well". Built 2026-12-19 (the release train picks its number): tests on every core at once, quick Windows check on fixes, full
   Windows build once per release, release 10 quiet minutes after the last merge.
+- Ben (2026-12-19): "remove the requirement for every time a photo is being made ... That takes too long. Let's have
+  it make 1 good one." Done: one draw per picture by default; "Draw 4 of every chat picture" and "Draw again when a
+  check finds a problem" are off-by-default switches (all redraw passes: look, words, face, hands, scene, group scenes).

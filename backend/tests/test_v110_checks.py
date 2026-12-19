@@ -29,6 +29,8 @@ def _chat_picture(prompt="a dog on a beach"):
 
 
 def test_chat_pictures_wait_for_the_check_and_redraw_once(monkeypatch):
+    from burrow import images as _im
+    monkeypatch.setattr(_im, "extra_draws", lambda: True)  # 2026-12-19 redraws are a switch now
     from burrow import db, helpful, llm, pictures, scenecheck
     scenecheck._pending.clear()
     conv, pic, img = _chat_picture()

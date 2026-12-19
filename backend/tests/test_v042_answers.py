@@ -28,7 +28,9 @@ def _load(client):
 
 
 def _last_system(path):
-    msgs = json.loads(path.read_text().splitlines()[-1])["messages"]
+    # the newest chat body; tuneup's background think-level check (after a load) can land after it, so skip that one
+    lines = [ln for ln in path.read_text().splitlines() if "burrow-level-check" not in ln]
+    msgs = json.loads(lines[-1])["messages"]
     last = msgs[-1]["content"]
     if isinstance(last, list):
         last = " ".join(p.get("text", "") for p in last if p.get("type") == "text")

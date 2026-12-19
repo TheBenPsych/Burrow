@@ -60,6 +60,8 @@ def test_good_picture_is_kept(client, monkeypatch):
 
 
 def test_wrong_look_is_drawn_again(client, monkeypatch):
+    from burrow import images as _im
+    monkeypatch.setattr(_im, "extra_draws", lambda: True)  # 2026-12-19 redraws are a switch now
     job, runs = _run(client, monkeypatch, [["blue_hair", "green_eyes"], ["pink_hair", "green_eyes"]])
     assert job["state"] == "done", job
     assert runs == 2 and job["look_check"]["redrawn"] is True and job["look_check"]["best"] == 1.0
@@ -73,3 +75,14 @@ def test_switched_off(client, monkeypatch):
         assert runs == 1 and "look_check" not in job
     finally:
         db.set_setting("look_check", True)
+
+
+def test_one_picture_by_default(client, monkeypatch):
+    """2026-12-19 (Ben): "make 1 good one". A look that misses is scored but not drawn again, and chat pictures are one each."""
+    from burrow import db, pictures
+    db.set_setting("extra_draws", False)
+    db.set_setting("chat_pick4", None)
+    job, runs = _run(client, monkeypatch, [["blue_hair", "green_eyes"], ["pink_hair", "green_eyes"]])
+    assert job["state"] == "done", job
+    assert runs == 1 and job["look_check"]["redrawn"] is False
+    assert pictures.chat_batch() == 1

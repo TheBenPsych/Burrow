@@ -37,7 +37,7 @@ class Info:
 
 class FakeWhisper:
     def transcribe(self, audio, language=None, vad_filter=True, beam_size=1):
-        assert audio.read(4) == b"RIFF"
+        assert audio.dtype.name == "float32" and audio.shape == (1600,)  # decoded by Burrow (v1.3.x)
         return iter([Seg(" Hello there,"), Seg(" fox. ")]), Info()
 
 

@@ -38,8 +38,7 @@ export function TrainingPage({ id, go }: { id: string | null; go: (page: string,
             every picture. Burrow makes practice pictures from their locked look, you untick the bad ones, and it learns
             from the rest. Nothing to set up.</p>
           {err && <ErrorNote>{err}</ErrorNote>}
-          {o && !o.installed && <div className="notice">The trainer isn't in this copy of Burrow yet. Update Burrow from
-            Settings → Update, then come back.</div>}
+          {o && !o.installed && <SdxlTrainerNotice o={o} onChanged={reload} onError={setErr} />}
           {sel && char && o
             ? <>
                 <button className="btn small ghost" style={{ marginBottom: 10 }} onClick={() => go("training")}>← Everyone</button>
@@ -376,7 +375,8 @@ function TrainLook({ c, info, o, onChanged, go }: { c: Character; info: TrainCha
           <div className="row wrap">
             <button className="btn primary" disabled={n < o.min || (trainModel?.family === "zimage" ? !o.zimage_trainer?.ready : !o.installed)} onClick={() => run(() => api.trainStart(c.id, { ...st, steps: o.presets[st.preset] ? undefined : st.steps, trigger, base_model_id: trainOn || undefined }))}>
               Start training</button>
-            {trainModel?.family !== "zimage" && !o.installed && <span className="hint">Update Burrow first (Settings → Update).</span>}
+            {trainModel?.family !== "zimage" && !o.installed && <span className="hint">{o.sdxl_trainer?.can_install
+              ? "Get the look trainer first (the button at the top of this page)." : "Update Burrow first (Settings → Update)."}</span>}
             <span className="grow" />
             <button className="btn ghost" onClick={async () => {
               if (sure !== "discard") { setSure("discard"); return; }
@@ -415,3 +415,27 @@ function Progress({ s, onCancel, sure }: { s: TrainSession; onCancel: () => void
 }
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** The SDXL look trainer: the Windows app sets it up on one press; the Docker version brings it with the update. */
+function SdxlTrainerNotice({ o, onChanged, onError }: { o: TrainOverview; onChanged: () => void; onError: (e: string) => void }) {
+  const t = o.sdxl_trainer;
+  const working = t?.state === "working";
+  useEffect(() => {
+    if (!working) return;
+    const id = setInterval(onChanged, 3000);
+    return () => clearInterval(id);
+  }, [working, onChanged]);
+  if (!t?.can_install) {
+    return <div className="notice">The trainer isn't in this copy of Burrow yet. Update Burrow from Settings → Update, then come back.</div>;
+  }
+  return (
+    <div className="notice">Training looks for Illustrious, NoobAI, Pony and other SDXL-type models needs the look trainer
+      (kohya-ss sd-scripts, a few hundred MB). It runs on the picture engine, so nothing else changes.
+      {" "}{working
+        ? <span><span className="spinner" /> {t.step}</span>
+        : <button className="btn small primary" onClick={() => api.sdxlTrainerInstall().then(() => { onError(""); onChanged(); })
+            .catch((e) => onError((e as Error).message))}>Get the trainer</button>}
+      {t.error && <span className="hint"> {t.error}</span>}
+    </div>
+  );
+}

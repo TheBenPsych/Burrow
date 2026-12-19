@@ -110,13 +110,53 @@ def _spec_order(info: dict[str, Any]) -> list[tuple[str, Any]]:
     return [(n, spec.get(n)) for n in names if n in spec]
 
 
-def _is_widget(spec: Any) -> bool:
+DYNAMIC_COMBO = "COMFY_DYNAMICCOMBO_V3"  # a list whose pick adds its own widgets (named "<combo>.<widget>")
+
+
+def _is_widget(spec: Any, sockets: set[str] | None = None, name: str = "") -> bool:
+    """A value typed on the node (not a wire). v1.3.x: also the newer widget kinds (a colour picker, a 3D viewport,
+    a list that adds widgets), which the engine marks socketless / widgetType, or which the page simply doesn't show
+    as a socket. Missed, every value after them landed one place off (TRELLIS.2 on picture engine 0.49)."""
     if not isinstance(spec, (list, tuple)) or not spec:
         return False
     t, opts = spec[0], (spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {})
     if opts.get("forceInput") or opts.get("rawLink"):
         return False
-    return isinstance(t, list) or t in WIDGET_TYPES
+    if isinstance(t, list) or t in WIDGET_TYPES or t == DYNAMIC_COMBO:
+        return True
+    if opts.get("socketless") or opts.get("widgetType"):
+        return True
+    return sockets is not None and bool(name) and name not in sockets
+
+
+def _dynamic_options(spec: Any) -> dict[str, list[tuple[str, Any]]]:
+    """A dynamic list's choices: {choice: [(widget name, spec), ...]} in the engine's order."""
+    opts = spec[1] if isinstance(spec, (list, tuple)) and len(spec) > 1 and isinstance(spec[1], dict) else {}
+    out: dict[str, list[tuple[str, Any]]] = {}
+    for o in opts.get("options") or []:
+        inp = o.get("inputs") or {}
+        out[str(o.get("key"))] = [*(inp.get("required") or {}).items(), *(inp.get("optional") or {}).items()]
+    return out
+
+
+def _take_widgets(specs: list[tuple[str, Any]], values: list[Any], k: int, node: "_Node", prefix: str = "",
+                  sockets: set[str] | None = None) -> int:
+    """Put the page's widget values on the node's inputs in the engine's order; returns how many were used."""
+    for name, spec in specs:
+        if not _is_widget(spec, sockets, name):
+            continue
+        key = f"{prefix}{name}"
+        val = values[k] if k < len(values) else None
+        if k < len(values) and key not in node.inputs:
+            node.inputs[key] = val
+        k += 1
+        if _has_control(name, spec) and k < len(values) and isinstance(values[k], str) \
+                and values[k] in ("fixed", "increment", "decrement", "randomize"):
+            k += 1
+        if isinstance(spec, (list, tuple)) and spec and spec[0] == DYNAMIC_COMBO:
+            picked = _dynamic_options(spec).get(str(val), [])
+            k = _take_widgets(picked, values, k, node, f"{key}.")  # nested widgets are never sockets
+    return k
 
 
 def _has_control(name: str, spec: Any) -> bool:
@@ -177,18 +217,18 @@ def _flatten(graph: dict[str, Any], subgraphs: dict[str, dict[str, Any]], info: 
             for name, spec in _spec_order(info[cls]):
                 if name in values and _is_widget(spec) and name not in node.inputs:
                     node.inputs[name] = values[name]
+            for name, v in values.items():  # a dynamic list's own widgets ("sign_mode.fill")
+                if "." in name and name not in node.inputs:
+                    node.inputs[name] = v
             continue
+        # the page's sockets (a widget turned into a socket keeps its value in the list: it still counts as a widget)
+        # Only when the engine's own widget kinds don't account for every value (a kind Burrow doesn't know yet).
         values = list(values or [])
-        k = 0
-        for name, spec in _spec_order(info[cls]):
-            if not _is_widget(spec):
-                continue
-            if k < len(values) and name not in node.inputs:
-                node.inputs[name] = values[k]
-            k += 1
-            if _has_control(name, spec) and k < len(values) and isinstance(values[k], str) \
-                    and values[k] in ("fixed", "increment", "decrement", "randomize"):
-                k += 1
+        before = dict(node.inputs)
+        if _take_widgets(_spec_order(info[cls]), values, 0, node) != len(values) and "inputs" in n:
+            sockets = {i.get("name", "") for i in n.get("inputs") or [] if not i.get("widget")}
+            node.inputs = before
+            _take_widgets(_spec_order(info[cls]), values, 0, node, sockets=sockets)
 
 
 def _resolve(nodes: dict[str, _Node], ports: dict[str, Any], src: Any, seen: int = 0) -> Any:
