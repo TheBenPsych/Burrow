@@ -52,3 +52,17 @@
 .dupe-group img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; display: block; }
 .dupe-group input { position: absolute; top: 6px; left: 6px; }
 .dupe-group .keep { position: absolute; bottom: 4px; left: 4px; font-size: 11px; background: var(--panel); padding: 1px 5px; border-radius: 6px; }
+/* v1.1.4 a thread opens inside the threads side, which widens to half the screen (like Claude's project view) */
+.thr-panel.wide { flex: 0 0 min(50%, 860px); min-width: 380px; padding-bottom: 10px; overflow: hidden; }
+.thr-view-list { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); max-height: 38%; overflow: auto; flex: none; }
+.thr-view-list .build-steps { margin: 0; }
+.thr-view-chat { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 4px 2px; }
+.thr-msg.user { align-self: flex-end; max-width: 85%; }
+.thr-msg.user .thr-bubble { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; white-space: pre-wrap;
+  max-height: 220px; overflow: auto; font-size: 14px; }
+.thr-msg.assistant { font-size: 14.5px; line-height: 1.6; min-width: 0; }
+.thr-view-reply { display: flex; gap: 8px; align-items: flex-end; border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px;
+  background: var(--surface); flex: none; }
+.thr-view-reply textarea { flex: 1; resize: none; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+@media (max-width: 1000px) { .thr-panel.wide { width: min(100%, 560px); } }

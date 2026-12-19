@@ -481,3 +481,6 @@ https://claude.ai/artifact/BXjZiyCGhLEg48bWX85uFT (batches A to E, built only af
 | Batch D: new things (paint-to-fix, find pictures by description, talking characters, extend a clip, lore library, chat to skill, picture to 3D) | To do (ideas go to the picker) |
 | Batch E: bigger decisions (installer signature, away-from-home access, help outside Burrow, split big files, fewer pages) | To do (Ben to decide) |
 | Hands-on tour of every page on Ben's PC with one real job each | To do (needs the graphics card for about an hour) |
+| Thread shows its own reply (plan, questions) in its chat (Ben's mod test) | Done in v1.1.4 |
+| Clicking a thread opens it in the same right half, not a new page | Done in v1.1.4 |
+| Coordinator card pick starts the waiting thread plan; plan no longer becomes a document | Done in v1.1.4 |
