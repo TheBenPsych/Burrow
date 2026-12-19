@@ -57,3 +57,50 @@ def note_for(text: str) -> str:
         return ""
     hits = [ans for pat, ans in GUIDE if pat.search(text)][:2]
     return (NOTE_HEAD + "\n" + "\n".join(f"- {h}" for h in hits)) if hits else ""
+
+
+# v1.2.3 (Ben asked his chat "How does Burrow differ from Atomic Chat?": it searched the web for "Burrow", found a
+# different GitHub project with the same name and described that one as itself). A question that names Burrow as an
+# app is about this app: it answers from what Burrow knows about itself, and web searches leave the name out.
+_NAMES_ME = re.compile(r"\bburrow('?s)?\b", re.I)
+_NOT_ME = re.compile(r"\b(rabbits?|bunny|bunnies|animals?|fox(es)?|badgers?|moles?|wombats?|meerkats?|groundhogs?|"
+                     r"prairie dogs?|owls?|digs?|dig(ging)?|tunnels? (under|in) the|underground|furniture|sofas?|couch(es)?|"
+                     r"burrow (owl|furniture)|nest|hole in (my|the) (yard|garden|lawn))\b", re.I)
+
+
+def about_self(text: str) -> bool:
+    """The message names Burrow (this app), not an animal's burrow or the furniture brand."""
+    return bool(text and _NAMES_ME.search(text) and not _NOT_ME.search(text))
+
+
+ABOUT_ME = (
+    "THIS QUESTION IS ABOUT YOU. You are Burrow, the app the user is running right now: an all-in-one AI studio "
+    "that runs on their own PC (a Windows desktop app; nothing is sent to the cloud unless they search the web). "
+    "What you do: chat with local models they pick and download in Burrow (llama.cpp engine), with web search "
+    "when needed; pictures with characters who keep the same look in every picture (trained character looks); "
+    "story writing with pictures; short video clips; music and sound effects; 3D props; pages, apps and "
+    "Minecraft mods with a coding helper; projects with a coordinator chat and side threads; memory of what they "
+    "ask you to remember; Models page with setups picked to fit their graphics card, and checks so a model "
+    "never overloads it. Answer from these facts. Any web result about a different project, company or product "
+    "also called Burrow (for example a GitHub project or a furniture brand) is NOT you: never describe it as you "
+    "and never cite it. Only use the web for the OTHER thing the user names.")
+
+
+def about_note(text: str) -> str:
+    return ABOUT_ME if about_self(text) else ""
+
+
+def strip_name(query: str) -> str:
+    """A web search for a question about Burrow leaves Burrow's name out (it would find other things called
+    Burrow). Returns "" when nothing else is left to search."""
+    q = _NAMES_ME.sub(" ", query)
+    q = re.sub(r"\b(vs\.?|versus|compared? (to|with)|differ(s|ence)? from|or|and)\s*$", " ", q.strip(), flags=re.I)
+    q = re.sub(r"^\s*(vs\.?|versus|and|or)\b", " ", q, flags=re.I)
+    q = re.sub(r"\s+", " ", q).strip(" -,:")
+    real = [w for w in re.findall(r"[a-z0-9]{2,}", q.lower()) if w not in _GENERIC]
+    return q if real else ""
+
+
+_GENERIC = set("ai app apps the a an local chat chatbot software tool tools program features feature review reviews "
+               "github alternative alternatives vs versus compare comparison difference differences best free open "
+               "source what is does do can how about".split())

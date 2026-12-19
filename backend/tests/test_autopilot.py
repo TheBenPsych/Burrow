@@ -143,7 +143,7 @@ def test_better_model_is_downloaded_while_away_then_offered(client, monkeypatch)
 
 
 def test_picture_offer_has_a_switch_now_button(client, monkeypatch):
-    """v1.2.2 (Ben: "a quick way to press yes"): a better picture model offer could only be dismissed."""
+    """v1.2.3 (Ben: "a quick way to press yes"): a better picture model offer could only be dismissed."""
     from burrow import autopilot, db, pictures
     db.upsert_model({"id": "ckpt__pilot_old", "kind": "checkpoint", "repo": "o", "name": "Old real", "files": ["o.safetensors"],
                      "size_bytes": 1})

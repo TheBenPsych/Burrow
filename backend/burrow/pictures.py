@@ -240,7 +240,7 @@ def pick_model(conv: dict[str, Any], char_ids: list[str] | None = None, text: st
     if auto:
         return auto
     pref = str(db.get_setting("picture_default", "") or "")
-    if pref in ok:  # v1.2.2 the model you switched to on the autopilot's "better model" card
+    if pref in ok:  # v1.2.3 the model you switched to on the autopilot's "better model" card
         return ok[pref]
     last = _last_image()
     if last and last["params"].get("model_id") in ok:

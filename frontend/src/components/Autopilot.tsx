@@ -65,7 +65,7 @@ export function AutopilotNotes() {
           <div>{o.state === "downloading" ? "Downloading while you're away." : o.state === "testing" ? "Downloaded. Burrow is testing it."
             : "Ready. Your current model stays until you switch."}</div>
           {o.state === "ready" && <div className="row" style={{ marginTop: 8 }}>
-            {/* v1.2.2 (Ben: "a quick way to press yes"): a clear yes button on every ready offer */}
+            {/* v1.2.3 (Ben: "a quick way to press yes"): a clear yes button on every ready offer */}
             {o.new ? <button className="btn small primary" onClick={async () => {
               try { const r = await pilot.switchTo(o.new!); toast(`Switched to ${r.name}`); setA(await pilot.get()); }
               catch (e) { toast((e as Error).message); } }}>Switch now</button>

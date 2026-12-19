@@ -1998,6 +1998,8 @@ async def chat(cid: str, body: ChatIn) -> StreamingResponse:
                 history[-1]["content"] if body.regenerate and history and history[-1]["role"] == "user" else "")
             if ask_text and not cont_msg and selfhelp.note_for(ask_text):
                 late.append(selfhelp.note_for(ask_text))  # v0.85.1 "where do I see...?" about Burrow itself
+            if ask_text and not cont_msg and selfhelp.about_self(ask_text):
+                late.append(selfhelp.ABOUT_ME)  # v1.2.3 "How does Burrow differ from X?" is about this app
             if ask_text and not cont_msg and not _is_story(conv) and history and modes.pushback(ask_text):
                 late.append(modes.PUSHBACK_NOTE)  # v0.90.8 don't cave to a wrong correction
             web = modes.web_now(conv, ask_text, _is_story(conv)) if ask_text and not cont_msg else "off"

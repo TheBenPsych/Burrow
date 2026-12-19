@@ -513,3 +513,47 @@ def test_missing_model_offer_try_or_cant(monkeypatch):
     tried = selfcheck.check(["model_try"], {"say": needs.TRY_SAY, "reply": "Trying my own way <svg></svg>"}, {},
                             first={"say": "Draw a fox in the snow"})
     assert tried["model_try"]["ok"]
+
+
+# ---------------------------------------------------------------- v1.2.3 (Burrow answers about itself)
+def test_questions_about_burrow_use_its_own_facts():
+    """v1.2.3 Ben: "How does Burrow differ from Atomic Chat?" described a different GitHub project called Burrow."""
+    from burrow import selfcheck, selfhelp, websearch
+    assert selfhelp.about_self("How does Burrow differ from Atomic Chat?")
+    assert not selfhelp.about_self("How do I get a rabbit out of its burrow?")
+    assert "You are Burrow" in selfhelp.about_note("What can Burrow do?")
+    assert selfhelp.strip_name("Burrow vs Atomic Chat") == "Atomic Chat"
+    assert selfhelp.strip_name("Burrow AI app features") == ""  # nothing else to search for
+    reply = "Atomic Chat [2][3][4] is free.\n\nSources:\n[1] a - x\n[2] b - y\n[3] c - z"
+    assert "[4]" not in websearch.drop_stray(reply) and "[3]" in websearch.drop_stray(reply)
+    block = "[1] Burrow (https://github.com/someone/Burrow)\nx\n\n[2] Atomic (https://atomic.chat/)\ny"
+    assert "[4]" not in websearch.add_sources("It is [2][4].", block)
+    case = next(c for c in selfcheck.bank(everything=True) if c["id"] == "burrow-06")
+    bad = selfcheck.check(case["expect"], {"reply": "Burrow [4] is a self-hosted AI agent.\n\nSources:\n[1] a - x"}, case)
+    assert not bad["cites_ok"]["ok"] and not bad["avoid:self-hosted (ai )?agent"]["ok"]
+
+
+def test_web_search_for_a_burrow_question_drops_the_name(monkeypatch):
+    import asyncio
+    from burrow import websearch
+    searched = []
+
+    async def search(q, n=6):
+        searched.append(q)
+        return [{"title": "GoblinKing-Burrow/Burrow", "url": "https://github.com/GoblinKing-Burrow/Burrow", "snippet": "Burrow agent"},
+                {"title": "Atomic Chat", "url": "https://atomic.chat/", "snippet": "Atomic Chat local app"}]
+
+    async def read(url, limit=0):
+        return {"text": "page"}
+
+    async def stream(msgs, opts):
+        yield {"type": "content", "text": "Burrow vs Atomic Chat"}
+    monkeypatch.setattr(websearch, "search", search)
+    monkeypatch.setattr(websearch, "read", read)
+
+    async def go():
+        return [ev async for ev in websearch.research("How does Burrow differ from Atomic Chat?", [], stream, force=True)]
+    evs = asyncio.run(go())
+    assert searched and all("burrow" not in q.lower() for q in searched)
+    found = next(e[2] for e in evs if e[0] == "found")
+    assert "GoblinKing" not in found and "atomic.chat" in found

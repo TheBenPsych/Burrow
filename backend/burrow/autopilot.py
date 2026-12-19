@@ -348,7 +348,7 @@ def _chat_pick(sid: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     if not s:
         return None, None
     data = recommend.current()
-    # v1.2.2 (Ben's "Realistic pictures" offer had only "Not now"): a setup with no chat model offers its picture model
+    # v1.2.3 (Ben's "Realistic pictures" offer had only "Not now"): a setup with no chat model offers its picture model
     for role in ("chat", "image"):
         for p in s.get("picks", []):
             m = data["models"].get(p["model"]) or {}
@@ -404,7 +404,7 @@ def switch(new_id: str) -> dict[str, Any]:
         key, before = "last_model", db.get_setting("last_model", None)
         db.set_setting("last_model", {"model_id": new_id, "ctx": tuned_ctx(new_id), "gpu_layers": None})
         said = "It loads next time a chat needs the model."
-    else:  # v1.2.2 a picture model: new pictures use it (a chat's own pick and a character's trained look still win)
+    else:  # v1.2.3 a picture model: new pictures use it (a chat's own pick and a character's trained look still win)
         key, before = "picture_default", db.get_setting("picture_default", "")
         db.set_setting("picture_default", new_id)
         said = "New pictures use it from now on."
@@ -464,7 +464,7 @@ class TasteIn(BaseModel):
 
 
 def _fill_new() -> dict[str, Any]:
-    """v1.2.2 offers that became ready without the new model's id (picture setups, before this fix) get it now, so
+    """v1.2.3 offers that became ready without the new model's id (picture setups, before this fix) get it now, so
     the card has a Switch now button."""
     offers = _offers()
     for sid, o in offers.items():
