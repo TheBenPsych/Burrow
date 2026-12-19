@@ -73,8 +73,8 @@ class SettingsIn(BaseModel):
     scene_check_redraw: bool | None = None
     selfcheck_judge: bool | None = None  # v1.1.0 AI judge in Check chat answers
     story_refs: bool | None = None  # v1.1.2 untrained characters drawn from their reference picture
-    auto_character_voices: bool | None = None  # v1.1.4 characters get their own voice when read aloud
-    voice_moods: bool | None = None  # v1.1.4 read-aloud lines take the mood of the scene
+    auto_character_voices: bool | None = None  # v1.1.5 characters get their own voice when read aloud
+    voice_moods: bool | None = None  # v1.1.5 read-aloud lines take the mood of the scene
     light_text_reader: bool | None = None  # v0.98.0 a lighter text reader for picture models, after a test
     both_sides: bool | None = None  # v0.97.0: research weighs both sides of a question with more than one answer
     face_match: bool | None = None  # v0.93.0
