@@ -284,3 +284,15 @@ def test_civitai_key_step(client, monkeypatch):
               if p["setup"]]
     assert not any(s["needs_civitai_key"] for s in setups)
     db.set_setting("civitai_token", "")
+
+
+def test_picks_collapsed_is_remembered(client):
+    """Folding "Recommended for your PC" in Chat models is saved in Burrow's db, so it lasts through updates."""
+    assert client.get("/api/recommendations").json()["picks_collapsed"] is False
+    r = client.put("/api/recommendations/prefs", json={"picks_collapsed": True})
+    assert r.status_code == 200 and r.json()["picks_collapsed"] is True
+    assert client.get("/api/recommendations").json()["picks_collapsed"] is True
+    # Changing Standard/Uncensored alone leaves the fold as it was.
+    client.put("/api/recommendations/prefs", json={"uncensored": False})
+    data = client.get("/api/recommendations").json()
+    assert data["picks_collapsed"] is True and data["uncensored"] is False

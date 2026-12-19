@@ -158,3 +158,11 @@
 .civ-key-head { display: flex; align-items: center; gap: 8px; }
 .civ-key ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--muted); }
 .civ-key input { min-width: 0; }
+
+/* "Recommended for your PC" fold button in Chat models (state kept in Burrow's settings) */
+.chat-picks-fold { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 2px 0;
+  color: inherit; font: inherit; cursor: pointer; text-align: left; min-width: 0; }
+.chat-picks-fold .hint { margin: 0; }
+.chat-picks-fold .chev { display: inline-block; transition: transform .15s ease; opacity: .7; font-size: 13px; }
+.chat-picks-fold .chev.open { transform: rotate(90deg); }
+.chat-picks-fold:hover h2 { text-decoration: underline; text-underline-offset: 3px; }
